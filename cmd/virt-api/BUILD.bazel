@@ -1,0 +1,48 @@
+load(
+    "@io_bazel_rules_docker//container:container.bzl",
+    "container_image",
+)
+load("@io_bazel_rules_go//go:def.bzl", "go_binary", "go_library")
+load("//staging/src/kubevirt.io/client-go/version:def.bzl", "version_x_defs")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["virt-api.go"],
+    importpath = "kubevirt.io/kubevirt/cmd/virt-api",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//pkg/service:go_default_library",
+        "//pkg/virt-api:go_default_library",
+        "//staging/src/kubevirt.io/client-go/log:go_default_library",
+    ],
+)
+
+go_binary(
+    name = "virt-api",
+    embed = [":go_default_library"],
+    static = "on",
+    visibility = ["//visibility:public"],
+    x_defs = version_x_defs(),
+)
+
+container_image(
+    name = "version-container",
+    base = "//:passwd-image",
+    directory = "/",
+    files = ["//:get-version"],
+)
+
+container_image(
+    name = "virt-api-image",
+    architecture = select({
+        "@io_bazel_rules_go//go/platform:linux_arm64": "arm64",
+        "@io_bazel_rules_go//go/platform:linux_s390x": "s390x",
+        "//conditions:default": "amd64",
+    }),
+    base = ":version-container",
+    directory = "/usr/bin/",
+    entrypoint = ["/usr/bin/virt-api"],
+    files = [":virt-api"],
+    user = "1001",
+    visibility = ["//visibility:public"],
+)
