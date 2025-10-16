@@ -1,0 +1,3 @@
+common_instancetypes_version=${COMMON_INSTANCETYPES_VERSION:-"v1.4.0"}
+cluster_instancetypes_sha256=${CLUSTER_INSTANCETYPES_SHA256:-"3846b46aa28a6a5d01f0be1b0378c126dd11eec9078574c7f1e14d6b8da9f686"}
+cluster_preferences_sha256=${CLUSTER_PREFERENCES_SHA256:-"58aa71e5f1743ecded5150b17e93f49525b4cbef8f79ea946877b36545052457"}
