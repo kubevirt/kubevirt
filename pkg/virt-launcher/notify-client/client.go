@@ -277,7 +277,6 @@ func (n *Notifier) StartDomainNotifier(
 	qemuAgentFileInterval time.Duration,
 	qemuAgentUserInterval time.Duration,
 	qemuAgentVersionInterval time.Duration,
-	qemuAgentFSFreezeStatusInterval time.Duration,
 	metadataCache *metadata.Cache,
 	nonRoot bool,
 ) error {
@@ -299,7 +298,6 @@ func (n *Notifier) StartDomainNotifier(
 			qemuAgentFileInterval,
 			qemuAgentUserInterval,
 			qemuAgentVersionInterval,
-			qemuAgentFSFreezeStatusInterval,
 		), agentStore, nonRoot, domainName)
 
 	return registerLibvirtCallbacks(eventChan, metadataCache, domainName, domainConn)
