@@ -1200,10 +1200,7 @@
         "checkpointName": "checkpointNameValue",
         "volumes": [
           {
-            "volumeName": "volumeNameValue",
-            "diskTarget": "diskTargetValue",
-            "dataEndpoint": "dataEndpointValue",
-            "mapEndpoint": "mapEndpointValue"
+            "volumeName": "volumeNameValue"
           }
         ],
         "quiesceStatus": "quiesceStatusValue"
