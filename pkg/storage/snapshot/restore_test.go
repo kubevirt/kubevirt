@@ -285,6 +285,8 @@ var _ = Describe("Restore controller", func() {
 				volumeSnapshots: []*vsv1.VolumeSnapshot{},
 			}
 
+			k8sClient = k8sfake.NewSimpleClientset()
+
 			controller = &VMRestoreController{
 				VirtClient:                virtClient,
 				K8sClient:                 k8sClient,
@@ -317,11 +319,8 @@ var _ = Describe("Restore controller", func() {
 			virtClient.EXPECT().VirtualMachineSnapshotContent(testNamespace).
 				Return(kubevirtClient.SnapshotV1beta1().VirtualMachineSnapshotContents(testNamespace)).AnyTimes()
 
-			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
-
 			cdiClient = cdifake.NewSimpleClientset()
 			virtClient.EXPECT().CdiClient().Return(cdiClient).AnyTimes()
-			virtClient.EXPECT().AppsV1().Return(k8sClient.AppsV1()).AnyTimes()
 
 			k8sClient.Fake.PrependReactor("*", "*", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 				Expect(action).To(BeNil())

@@ -241,7 +241,6 @@ var _ = Describe("Export controller", func() {
 		vmExportClient = kubevirtfake.NewSimpleClientset()
 		recorder = record.NewFakeRecorder(100)
 
-		virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 		virtClient.EXPECT().VirtualMachineExport(testNamespace).
 			Return(vmExportClient.ExportV1().VirtualMachineExports(testNamespace)).AnyTimes()
 

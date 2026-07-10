@@ -5445,7 +5445,6 @@ var _ = Describe("Template", func() {
 						}
 						return true, &pvc, nil
 					})
-					virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 				})
 				It("should add the pvc to Pod and mount in sidecar", func() {
 					config, kvStore, svc = configFactory(defaultArch)
@@ -5520,7 +5519,6 @@ var _ = Describe("Template", func() {
 				k8sClient.Fake.PrependReactor("get", "pvcs", func(action testing.Action) (handled bool, obj k8sruntime.Object, err error) {
 					return true, pvc, nil
 				})
-				virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			})
 
 			It("should add the pvc to Pod of a new VMI", func() {

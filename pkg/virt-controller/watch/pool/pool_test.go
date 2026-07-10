@@ -157,6 +157,8 @@ var _ = Describe("Pool", func() {
 				},
 			})
 
+			k8sClient = k8sfake.NewSimpleClientset()
+
 			controller, _ = NewController(virtClient,
 				k8sClient,
 				vmiInformer,
@@ -180,8 +182,6 @@ var _ = Describe("Pool", func() {
 			virtClient.EXPECT().VirtualMachinePool(testNamespace).Return(fakeVirtClient.PoolV1beta1().VirtualMachinePools(testNamespace)).AnyTimes()
 
 			cdiClient = cdiv1fake.NewSimpleClientset()
-			virtClient.EXPECT().AppsV1().Return(k8sClient.AppsV1()).AnyTimes()
-			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			virtClient.EXPECT().CdiClient().Return(cdiClient).AnyTimes()
 		})
 

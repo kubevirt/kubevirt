@@ -381,6 +381,8 @@ var _ = Describe("Snapshot controlleer", func() {
 			recorder = record.NewFakeRecorder(100)
 			recorder.IncludeObject = true
 
+			k8sClient = k8sfake.NewSimpleClientset()
+
 			controller = &VMSnapshotController{
 				VirtClient:                virtClient,
 				K8sClient:                 k8sClient,
@@ -425,9 +427,6 @@ var _ = Describe("Snapshot controlleer", func() {
 
 			k8sSnapshotClient = k8ssnapshotfake.NewSimpleClientset()
 			virtClient.EXPECT().KubernetesSnapshotClient().Return(k8sSnapshotClient).AnyTimes()
-
-			virtClient.EXPECT().StorageV1().Return(k8sClient.StorageV1()).AnyTimes()
-			virtClient.EXPECT().AppsV1().Return(k8sClient.AppsV1()).AnyTimes()
 
 			k8sClient.Fake.PrependReactor("*", "*", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 				Expect(action).To(BeNil())
