@@ -346,6 +346,14 @@ const (
 	// VMs already created with the field keep using the declarative path even if
 	// the gate is later disabled.
 	DeclarativeVMState = "DeclarativeVMState"
+
+	// Owner: sig-compute / @nhoriguchi
+	// Alpha: v1.10.0
+	//
+	// DataVolumeOwnershipProtection enables strict isolation of ownership handling
+	// for DataVolume, ensuring that existing DataVolumes are never reused by
+	// subsequent VM creation with dataVolumeTemplates.
+	DataVolumeOwnershipProtection = "DataVolumeOwnershipProtection"
 )
 
 func init() {
@@ -399,4 +407,5 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: DeclarativeVMState, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ExternalVMSnapshotGate, State: Alpha})
+	RegisterFeatureGate(FeatureGate{Name: DataVolumeOwnershipProtection, State: Alpha})
 }
