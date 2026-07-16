@@ -91,7 +91,8 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 
 		fakeVMClient = fakeclientset.NewSimpleClientset()
 		virtClient.EXPECT().VirtualMachine(metav1.NamespaceDefault).Return(
-			fakeVMClient.KubevirtV1().VirtualMachines(metav1.NamespaceDefault)).AnyTimes()
+			fakeVMClient.KubevirtV1().VirtualMachines(metav1.NamespaceDefault),
+		).AnyTimes()
 
 		virtClient.EXPECT().VirtualMachineClusterInstancetype().Return(
 			fakeclientset.NewSimpleClientset().InstancetypeV1beta1().VirtualMachineClusterInstancetypes(),
