@@ -26,3 +26,18 @@ in the builder environment, use, for example:
 ```sh
 hack/dockerized "go test -race ./tests/integration/compute -count=1 -v"
 ```
+
+## Simulating pod failures
+
+Install a hook with `f.PodSimulator().SetHook(...)` before creating the VM.
+Return `ActionSkip` to leave a pod untouched, `ActionFail` for a terminal failure,
+or `ActionNotReady` for a Running pod without readiness. With no hook, the
+simulator binds launcher pods and reports them Running and Ready.
+
+`CustomStatus` replaces the generated status after binding the pod.
+
+Hooks receive a deep copy of the pod and can run repeatedly. Return stable status
+for persistent failures; unchanged status does not cause another API write.
+`ResetHook()` restores the default behavior for subsequent reconciliations.
+Setting or resetting a hook does not requeue existing pods, and Running or terminal
+pods are no longer simulated. A hook's optional delay is canceled on shutdown.
