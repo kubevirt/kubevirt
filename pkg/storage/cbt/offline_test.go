@@ -123,7 +123,7 @@ var _ = Describe("Offline backup", func() {
 			vm.Status.ChangedBlockTracking = &v1.ChangedBlockTrackingStatus{State: v1.ChangedBlockTrackingEnabled}
 			podInformer, _ := testutils.NewFakeInformerFor(&corev1.Pod{})
 			ctrl := &VMBackupController{
-				client:     virtClient,
+				virtClient: virtClient,
 				podIndexer: podInformer.GetIndexer(),
 				recorder:   record.NewFakeRecorder(100),
 			}
@@ -171,7 +171,7 @@ var _ = Describe("Offline backup", func() {
 				Expect(err).ToNot(HaveOccurred())
 			}
 			return &VMBackupController{
-				client:                virtClient,
+				virtClient:            virtClient,
 				vmStore:               vmStore.GetStore(),
 				backupTrackerInformer: trackerInformer,
 			}, kubevirtCli
@@ -442,7 +442,7 @@ var _ = Describe("Offline tracker advance gating", func() {
 		virtClient.EXPECT().VirtualMachineExport(testNamespace).
 			Return(kubevirtCli.ExportV1().VirtualMachineExports(testNamespace)).AnyTimes()
 		ctrl = &VMBackupController{
-			client:                virtClient,
+			virtClient:            virtClient,
 			vmStore:               vmInformer.GetStore(),
 			vmExportStore:         exportInformer.GetStore(),
 			podIndexer:            podInformer.GetIndexer(),

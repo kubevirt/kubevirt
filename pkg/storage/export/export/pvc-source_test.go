@@ -143,7 +143,7 @@ var _ = Describe("PVC source", func() {
 			Return(vmExportClient.ExportV1().VirtualMachineExports(testNamespace)).AnyTimes()
 
 		controller = &VMExportController{
-			Client:                      virtClient,
+			VirtClient:                  virtClient,
 			Recorder:                    recorder,
 			PVCInformer:                 pvcInformer,
 			PodInformer:                 podInformer,

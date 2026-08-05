@@ -406,7 +406,7 @@ func (ctrl *VMBackupController) holdSourceVM(backup *backupv1.VirtualMachineBack
 
 	vmCopy := vm.DeepCopy()
 	vmCopy.Status.BackupInProgress = pointer.P(backup.Name)
-	if _, err := ctrl.client.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vmCopy, metav1.UpdateOptions{}); err != nil {
+	if _, err := ctrl.virtClient.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vmCopy, metav1.UpdateOptions{}); err != nil {
 		return false, fmt.Errorf("failed to hold VM %s for backup %s: %w", vm.Name, backup.Name, err)
 	}
 	log.Log.Object(backup).Infof("Holding VM %s for an offline backup", vm.Name)
@@ -422,7 +422,7 @@ func (ctrl *VMBackupController) releaseSourceVM(backup *backupv1.VirtualMachineB
 
 	vmCopy := vm.DeepCopy()
 	vmCopy.Status.BackupInProgress = nil
-	if _, err := ctrl.client.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vmCopy, metav1.UpdateOptions{}); err != nil {
+	if _, err := ctrl.virtClient.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vmCopy, metav1.UpdateOptions{}); err != nil {
 		return fmt.Errorf("failed to release VM %s from backup %s: %w", vm.Name, backup.Name, err)
 	}
 	log.Log.Object(backup).Infof("Released VM %s from its offline backup", vm.Name)

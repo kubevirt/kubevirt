@@ -285,7 +285,7 @@ var _ = Describe("Restore controller", func() {
 			}
 
 			controller = &VMRestoreController{
-				Client:                    virtClient,
+				VirtClient:                virtClient,
 				VMRestoreInformer:         vmRestoreInformer,
 				VMSnapshotInformer:        vmSnapshotInformer,
 				VMSnapshotContentInformer: vmSnapshotContentInformer,
@@ -3386,7 +3386,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 		virtClient = kubecli.NewMockKubevirtClient(mockCtrl)
 		k8sClient = k8sfake.NewSimpleClientset()
 		virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
-		ctrl = &VMRestoreController{Client: virtClient}
+		ctrl = &VMRestoreController{VirtClient: virtClient}
 	})
 
 	newVMRestore := func() *snapshotv1.VirtualMachineRestore {

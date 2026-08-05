@@ -381,7 +381,7 @@ var _ = Describe("Snapshot controlleer", func() {
 			recorder.IncludeObject = true
 
 			controller = &VMSnapshotController{
-				Client:                    virtClient,
+				VirtClient:                virtClient,
 				VMSnapshotInformer:        vmSnapshotInformer,
 				VMSnapshotContentInformer: vmSnapshotContentInformer,
 				VMInformer:                vmInformer,

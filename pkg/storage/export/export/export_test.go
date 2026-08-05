@@ -246,7 +246,7 @@ var _ = Describe("Export controller", func() {
 			Return(vmExportClient.ExportV1().VirtualMachineExports(testNamespace)).AnyTimes()
 
 		controller = &VMExportController{
-			Client:                      virtClient,
+			VirtClient:                  virtClient,
 			Recorder:                    recorder,
 			PVCInformer:                 pvcInformer,
 			PodInformer:                 podInformer,
@@ -600,11 +600,11 @@ var _ = Describe("Export controller", func() {
 
 		It("does not expire an offline push export past the default TTL, since it has no pull client", func() {
 			vmExport.CreationTimestamp = metav1.NewTime(time.Now().Add(-3 * time.Hour))
-			_, err := controller.Client.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
+			_, err := controller.VirtClient.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			pod := succeededPod()
 			Expect(controller.checkPod(vmExport, pod, pushSource())).To(Succeed())
-			_, err = controller.Client.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
+			_, err = controller.VirtClient.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 		})
 
@@ -622,11 +622,11 @@ var _ = Describe("Export controller", func() {
 
 		It("still expires an offline pull export past the default TTL", func() {
 			vmExport.CreationTimestamp = metav1.NewTime(time.Now().Add(-3 * time.Hour))
-			_, err := controller.Client.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
+			_, err := controller.VirtClient.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			pod := succeededPod()
 			Expect(controller.checkPod(vmExport, pod, pullSource())).To(Succeed())
-			_, err = controller.Client.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
+			_, err = controller.VirtClient.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
 			Expect(errors.IsNotFound(err)).To(BeTrue())
 		})
 

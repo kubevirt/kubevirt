@@ -220,7 +220,7 @@ var _ = Describe("Overlay scratch volume", func() {
 			vmiInterface = kubecli.NewMockVirtualMachineInstanceInterface(ctrl)
 			virtClient.EXPECT().VirtualMachineInstance(testNamespace).Return(vmiInterface).AnyTimes()
 
-			controller = &VMSnapshotController{Client: virtClient}
+			controller = &VMSnapshotController{VirtClient: virtClient}
 			content = overlayContent(volumeBackup("disk1", "10Gi", nil))
 			vmi = &v1.VirtualMachineInstance{
 				ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: testNamespace, UID: overlayVMIUID, ResourceVersion: "1"},
@@ -303,7 +303,7 @@ var _ = Describe("Overlay scratch volume", func() {
 			recorder = record.NewFakeRecorder(10)
 
 			controller = &VMSnapshotController{
-				Client:      virtClient,
+				VirtClient:  virtClient,
 				PVCInformer: pvcInformer,
 				Recorder:    recorder,
 			}
@@ -527,7 +527,7 @@ var _ = Describe("Overlay scratch volume", func() {
 			recorder = record.NewFakeRecorder(10)
 
 			controller = &VMSnapshotController{
-				Client:      virtClient,
+				VirtClient:  virtClient,
 				PVCInformer: pvcInformer,
 				VMIInformer: vmiInformer,
 				Recorder:    recorder,
@@ -808,7 +808,7 @@ var _ = Describe("Overlay scratch volume", func() {
 				content.Spec.VirtualMachineSnapshotName = &vmSnapshot.Name
 				content.Spec.VolumeBackups[0].VolumeSnapshotName = pointer.P("vs-disk1")
 				snapshots = kubevirtfake.NewSimpleClientset(vmSnapshot, content)
-				client := controller.Client.(*kubecli.MockKubevirtClient)
+				client := controller.VirtClient.(*kubecli.MockKubevirtClient)
 				client.EXPECT().VirtualMachineSnapshot(testNamespace).Return(snapshots.SnapshotV1beta1().VirtualMachineSnapshots(testNamespace)).AnyTimes()
 				client.EXPECT().VirtualMachineSnapshotContent(testNamespace).Return(snapshots.SnapshotV1beta1().VirtualMachineSnapshotContents(testNamespace)).AnyTimes()
 				controller.VMSnapshotInformer, _ = testutils.NewFakeInformerFor(vmSnapshot)
@@ -1338,7 +1338,7 @@ var _ = Describe("Overlay scratch volume", func() {
 				controller.VMInformer, _ = testutils.NewFakeInformerFor(vm)
 				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
 				restores := kubevirtfake.NewSimpleClientset(r)
-				controller.Client.(*kubecli.MockKubevirtClient).EXPECT().VirtualMachineRestore(testNamespace).Return(restores.SnapshotV1beta1().VirtualMachineRestores(testNamespace)).AnyTimes()
+				controller.VirtClient.(*kubecli.MockKubevirtClient).EXPECT().VirtualMachineRestore(testNamespace).Return(restores.SnapshotV1beta1().VirtualMachineRestores(testNamespace)).AnyTimes()
 				vmiInterface.EXPECT().Get(context.Background(), vm.Name, metav1.GetOptions{}).Return(nil, k8serrors.NewNotFound(v1.Resource("virtualmachineinstances"), vm.Name)).AnyTimes()
 				pvc := addScratch()
 				if state == "scratch in use" || state == "manual commit in use" {

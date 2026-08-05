@@ -233,7 +233,7 @@ func (ctrl *VMExportController) getPVCsFromVMI(vmi *virtv1.VirtualMachineInstanc
 	var pvcs []*corev1.PersistentVolumeClaim
 
 	// No need to handle error when using VMI to fetch volumes
-	volumes, _ := storageutils.GetVolumes(vmi, ctrl.Client, storageutils.WithAllVolumes)
+	volumes, _ := storageutils.GetVolumes(vmi, ctrl.VirtClient, storageutils.WithAllVolumes)
 
 	for _, volume := range volumes {
 		pvcName := storagetypes.PVCNameFromVirtVolume(&volume)
@@ -341,7 +341,7 @@ func (ctrl *VMExportController) getSourceVolumesFromVM(vm *virtv1.VirtualMachine
 	var volumesToExport []sourceVolume
 	allPopulated := true
 
-	volumes, err := storageutils.GetVolumes(vm, ctrl.Client, storageutils.WithAllVolumes)
+	volumes, err := storageutils.GetVolumes(vm, ctrl.VirtClient, storageutils.WithAllVolumes)
 	if err != nil {
 		if storageutils.IsErrNoBackendPVC(err) {
 			// No backend pvc when we should have one, lets wait

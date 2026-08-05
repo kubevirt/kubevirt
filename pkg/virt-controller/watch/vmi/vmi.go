@@ -69,7 +69,7 @@ func NewController(config ControllerConfig) (*Controller, error) {
 		pvcIndexer:        informers.PVC.GetIndexer(),
 		migrationIndexer:  informers.Migration.GetIndexer(),
 		recorder:          config.Recorder,
-		clientset:         config.Client,
+		virtClient:        config.Client,
 		podExpectations:   controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectations()),
 		vmiExpectations:   controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectations()),
 		pvcExpectations:   controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectations()),
@@ -196,7 +196,7 @@ type vsockAllocator interface {
 
 type Controller struct {
 	templateService                   templateService
-	clientset                         kubecli.KubevirtClient
+	virtClient                        kubecli.KubevirtClient
 	Queue                             workqueue.TypedRateLimitingInterface[string]
 	vmiIndexer                        cache.Indexer
 	vmStore                           cache.Store
@@ -311,7 +311,7 @@ func (c *Controller) execute(key string) error {
 		controller.SetLatestApiVersionAnnotation(vmi)
 		key := controller.VirtualMachineInstanceKey(vmi)
 		c.vmiExpectations.SetExpectations(key, 1, 0)
-		_, err = c.clientset.VirtualMachineInstance(vmi.ObjectMeta.Namespace).Update(context.Background(), vmi, v1.UpdateOptions{})
+		_, err = c.virtClient.VirtualMachineInstance(vmi.ObjectMeta.Namespace).Update(context.Background(), vmi, v1.UpdateOptions{})
 		if err != nil {
 			c.vmiExpectations.SetExpectations(key, 0, 0)
 			return err

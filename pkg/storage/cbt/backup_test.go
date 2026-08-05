@@ -328,7 +328,7 @@ var _ = Describe("Backup Controller", func() {
 		podInformer, _ := testutils.NewFakeInformerFor(&corev1.Pod{})
 
 		controller = &VMBackupController{
-			client:                virtClient,
+			virtClient:            virtClient,
 			backupInformer:        backupInformer,
 			backupTrackerInformer: backupTrackerInformer,
 			vmStore:               vmInformer.GetStore(),
