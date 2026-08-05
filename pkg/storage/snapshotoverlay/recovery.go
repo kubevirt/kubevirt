@@ -29,6 +29,7 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -162,7 +163,7 @@ func AnnotateRecovery(vmi *v1.VirtualMachineInstance, scratch *k8sv1.PersistentV
 // HotplugRecoveryScratch adds the scratch volume to the recovering VMI, since
 // the VMI create admitter rejects utility volumes, then hands its overlays to
 // that VMI so the snapshot controller follows what its launcher reports.
-func HotplugRecoveryScratch(client kubecli.KubevirtClient, vmi *v1.VirtualMachineInstance, scratch *k8sv1.PersistentVolumeClaim) error {
+func HotplugRecoveryScratch(virtClient kubecli.KubevirtClient, k8sClient kubernetes.Interface, vmi *v1.VirtualMachineInstance, scratch *k8sv1.PersistentVolumeClaim) error {
 	found, err := utilityvolume.Find(vmi, scratch.Name, scratch.Name, v1.SnapshotOverlay)
 	if err != nil {
 		return err
@@ -172,7 +173,7 @@ func HotplugRecoveryScratch(client kubecli.KubevirtClient, vmi *v1.VirtualMachin
 		if err != nil {
 			return err
 		}
-		if _, err := client.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{}); err != nil {
+		if _, err := virtClient.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{}); err != nil {
 			return err
 		}
 	}
@@ -192,7 +193,7 @@ func HotplugRecoveryScratch(client kubecli.KubevirtClient, vmi *v1.VirtualMachin
 	if err != nil {
 		return err
 	}
-	if _, err := client.CoreV1().PersistentVolumeClaims(scratch.Namespace).Patch(context.Background(), scratch.Name, types.JSONPatchType, payload, metav1.PatchOptions{}); err != nil {
+	if _, err := k8sClient.CoreV1().PersistentVolumeClaims(scratch.Namespace).Patch(context.Background(), scratch.Name, types.JSONPatchType, payload, metav1.PatchOptions{}); err != nil {
 		return err
 	}
 	log.Log.Object(vmi).Infof("Recovering the snapshot overlays from scratch volume %s", scratch.Name)
@@ -200,7 +201,7 @@ func HotplugRecoveryScratch(client kubecli.KubevirtClient, vmi *v1.VirtualMachin
 }
 
 // HandlePendingRecovery finishes a recovery that failed after its VMI was created
-func HandlePendingRecovery(client kubecli.KubevirtClient, pvcStore cache.Store, vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) error {
+func HandlePendingRecovery(virtClient kubecli.KubevirtClient, k8sClient kubernetes.Interface, pvcStore cache.Store, vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) error {
 	if vmi == nil || vmi.DeletionTimestamp != nil || vmi.IsFinal() {
 		return nil
 	}
@@ -212,7 +213,7 @@ func HandlePendingRecovery(client kubecli.KubevirtClient, pvcStore cache.Store, 
 	if err != nil || reference == nil || name != storagetypes.ScratchPVCName(reference.ContentUID) {
 		return fmt.Errorf("the recovery reference of scratch volume %s is missing or invalid", name)
 	}
-	scratch, err := getPVC(client, pvcStore, vmi.Namespace, name)
+	scratch, err := getPVC(k8sClient, pvcStore, vmi.Namespace, name)
 	if err != nil {
 		return err
 	}
@@ -225,7 +226,7 @@ func HandlePendingRecovery(client kubecli.KubevirtClient, pvcStore cache.Store, 
 	}
 	// The annotations alone do not prove the overlays are this VM's
 	if scratch.Annotations[storagetypes.OverlayOwnerVMIUIDAnnotation] != string(vmi.UID) {
-		content, err := scratchContent(client, scratch, vm)
+		content, err := scratchContent(virtClient, scratch, vm)
 		if err != nil {
 			return err
 		}
@@ -233,7 +234,7 @@ func HandlePendingRecovery(client kubecli.KubevirtClient, pvcStore cache.Store, 
 			return fmt.Errorf("scratch volume %s does not hold overlays of VM %s", name, vm.Name)
 		}
 	}
-	return HotplugRecoveryScratch(client, vmi, scratch)
+	return HotplugRecoveryScratch(virtClient, k8sClient, vmi, scratch)
 }
 
 // AwaitingRecoveryScratch reports a VMI still waiting for the scratch volume it recovers
@@ -247,7 +248,7 @@ func AwaitingRecoveryScratch(vmi *v1.VirtualMachineInstance) bool {
 }
 
 // getPVC confirms a cache miss against the API
-func getPVC(client kubecli.KubevirtClient, pvcStore cache.Store, namespace, name string) (*k8sv1.PersistentVolumeClaim, error) {
+func getPVC(client kubernetes.Interface, pvcStore cache.Store, namespace, name string) (*k8sv1.PersistentVolumeClaim, error) {
 	pvc, err := storagetypes.GetPersistentVolumeClaimFromCache(namespace, name, pvcStore)
 	if err != nil || pvc != nil {
 		return pvc, err

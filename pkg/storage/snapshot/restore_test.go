@@ -266,6 +266,7 @@ var _ = Describe("Restore controller", func() {
 		BeforeEach(func() {
 			ctrl := gomock.NewController(GinkgoT())
 			virtClient := kubecli.NewMockKubevirtClient(ctrl)
+			k8sClient = k8sfake.NewSimpleClientset()
 
 			vmRestoreInformer, _ := testutils.NewFakeInformerWithIndexersFor(&snapshotv1.VirtualMachineRestore{}, virtcontroller.GetVirtualMachineRestoreInformerIndexers())
 			vmSnapshotInformer, _ := testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineSnapshot{})
@@ -286,6 +287,7 @@ var _ = Describe("Restore controller", func() {
 
 			controller = &VMRestoreController{
 				VirtClient:                virtClient,
+				K8sClient:                 k8sClient,
 				VMRestoreInformer:         vmRestoreInformer,
 				VMSnapshotInformer:        vmSnapshotInformer,
 				VMSnapshotContentInformer: vmSnapshotContentInformer,
@@ -315,7 +317,6 @@ var _ = Describe("Restore controller", func() {
 			virtClient.EXPECT().VirtualMachineSnapshotContent(testNamespace).
 				Return(kubevirtClient.SnapshotV1beta1().VirtualMachineSnapshotContents(testNamespace)).AnyTimes()
 
-			k8sClient = k8sfake.NewSimpleClientset()
 			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 
 			cdiClient = cdifake.NewSimpleClientset()
@@ -3386,7 +3387,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 		virtClient = kubecli.NewMockKubevirtClient(mockCtrl)
 		k8sClient = k8sfake.NewSimpleClientset()
 		virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
-		ctrl = &VMRestoreController{VirtClient: virtClient}
+		ctrl = &VMRestoreController{VirtClient: virtClient, K8sClient: k8sClient}
 	})
 
 	newVMRestore := func() *snapshotv1.VirtualMachineRestore {

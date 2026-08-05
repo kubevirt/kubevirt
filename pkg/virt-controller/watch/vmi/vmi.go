@@ -29,6 +29,7 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/client-go/util/workqueue"
@@ -69,7 +70,8 @@ func NewController(config ControllerConfig) (*Controller, error) {
 		pvcIndexer:        informers.PVC.GetIndexer(),
 		migrationIndexer:  informers.Migration.GetIndexer(),
 		recorder:          config.Recorder,
-		virtClient:        config.Client,
+		virtClient:        config.VirtClient,
+		k8sClient:         config.K8sClient,
 		podExpectations:   controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectations()),
 		vmiExpectations:   controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectations()),
 		pvcExpectations:   controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectations()),
@@ -80,7 +82,7 @@ func NewController(config ControllerConfig) (*Controller, error) {
 		topologyHinter:    config.TopologyHinter,
 		cidsMap:           config.VsockAllocator,
 		backendStorage: backendstorage.NewBackendStorage(
-			config.Client, config.ClusterConfig,
+			config.K8sClient, config.ClusterConfig,
 			informers.StorageClass.GetStore(), informers.StorageProfile.GetStore(), informers.PVC.GetIndexer(),
 		),
 		netAnnotationsGenerator:           config.Network.AnnotationsGenerator,
@@ -197,6 +199,7 @@ type vsockAllocator interface {
 type Controller struct {
 	templateService                   templateService
 	virtClient                        kubecli.KubevirtClient
+	k8sClient                         kubernetes.Interface
 	Queue                             workqueue.TypedRateLimitingInterface[string]
 	vmiIndexer                        cache.Indexer
 	vmStore                           cache.Store

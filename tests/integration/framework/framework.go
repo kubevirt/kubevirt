@@ -321,6 +321,7 @@ func buildVMIController(
 		"",
 		factory.PersistentVolumeClaim().GetStore(),
 		virtClient,
+		nil,
 		clusterConfig,
 		launcherSubGID,
 		"virt-exportserver:latest",
@@ -333,7 +334,8 @@ func buildVMIController(
 	)
 	ctrl, err := vmi.NewController(vmi.ControllerConfig{
 		Queue:           queue,
-		Client:          virtClient,
+		VirtClient:      virtClient,
+		K8sClient:       nil,
 		Recorder:        recorder,
 		ClusterConfig:   clusterConfig,
 		TemplateService: templateService,
@@ -387,6 +389,7 @@ func buildVMController(
 		factory.ControllerRevision(),
 		recorder,
 		virtClient,
+		nil,
 		clusterConfig,
 		&noopSynchronizer{},
 		instancetypevmcontroller.NewControllerStub(),

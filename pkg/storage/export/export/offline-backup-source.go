@@ -303,7 +303,7 @@ func (ctrl *VMExportController) findStatePVC(namespace, vmName string) (*corev1.
 	if err != nil || !exists {
 		return nil, err
 	}
-	volumes, err := storageutils.GetVolumes(vm, ctrl.VirtClient, storageutils.WithBackendVolume)
+	volumes, err := storageutils.GetVolumes(vm, ctrl.K8sClient, storageutils.WithBackendVolume)
 	if err != nil {
 		if storageutils.IsErrNoBackendPVC(err) {
 			return nil, nil

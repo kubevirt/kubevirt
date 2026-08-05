@@ -91,6 +91,7 @@ var _ = Describe("VirtualMachine", func() {
 		BeforeEach(func() {
 			virtClient = kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
 			virtFakeClient = fake.NewSimpleClientset()
+			k8sClient = k8sfake.NewSimpleClientset()
 			// enable /status, this assumes that no other reactor will be prepend.
 			// if you need to prepend reactor it need to not handle the object or use the
 			// modify function
@@ -154,6 +155,7 @@ var _ = Describe("VirtualMachine", func() {
 				crInformer,
 				recorder,
 				virtClient,
+				k8sClient,
 				config,
 				nil,
 				instancetypecontroller.NewControllerStub(),
@@ -179,7 +181,6 @@ var _ = Describe("VirtualMachine", func() {
 				return true, nil, nil
 			})
 
-			k8sClient = k8sfake.NewSimpleClientset()
 			virtClient.EXPECT().AppsV1().Return(k8sClient.AppsV1()).AnyTimes()
 			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			virtClient.EXPECT().AuthorizationV1().Return(k8sClient.AuthorizationV1()).AnyTimes()
@@ -7629,7 +7630,7 @@ var _ = Describe("VirtualMachine", func() {
 				It("should finish a recovery interrupted after the VMI was created", func() {
 					addPVC(scratch)
 
-					Expect(snapshotoverlay.HandlePendingRecovery(virtClient, controller.pvcStore, vm, vmi)).To(Succeed())
+					Expect(snapshotoverlay.HandlePendingRecovery(virtClient, k8sClient, controller.pvcStore, vm, vmi)).To(Succeed())
 					Expect(createdVMIs()).To(HaveLen(1))
 					expectRecovering(createdVMIs()[0])
 				})
@@ -7639,7 +7640,7 @@ var _ = Describe("VirtualMachine", func() {
 					other := vm.DeepCopy()
 					other.UID = "other-vm-uid"
 
-					Expect(snapshotoverlay.HandlePendingRecovery(virtClient, controller.pvcStore, other, vmi)).To(MatchError(ContainSubstring("does not hold overlays of VM")))
+					Expect(snapshotoverlay.HandlePendingRecovery(virtClient, k8sClient, controller.pvcStore, other, vmi)).To(MatchError(ContainSubstring("does not hold overlays of VM")))
 					Expect(createdVMIs()[0].Spec.UtilityVolumes).To(BeEmpty())
 					stored, err := k8sClient.CoreV1().PersistentVolumeClaims(metav1.NamespaceDefault).Get(context.TODO(), scratchName, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
@@ -7650,7 +7651,7 @@ var _ = Describe("VirtualMachine", func() {
 					scratch.Finalizers = nil
 					addPVC(scratch)
 
-					Expect(snapshotoverlay.HandlePendingRecovery(virtClient, controller.pvcStore, vm, vmi)).To(Succeed())
+					Expect(snapshotoverlay.HandlePendingRecovery(virtClient, k8sClient, controller.pvcStore, vm, vmi)).To(Succeed())
 					Expect(createdVMIs()[0].Spec.UtilityVolumes).To(BeEmpty())
 				})
 			})
@@ -8057,6 +8058,7 @@ var _ = Describe("VirtualMachine", func() {
 				crInformer,
 				record.NewFakeRecorder(100),
 				virtClient,
+				nil,
 				config,
 				nil,
 				nil,

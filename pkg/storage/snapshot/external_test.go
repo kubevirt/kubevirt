@@ -528,6 +528,7 @@ var _ = Describe("Overlay scratch volume", func() {
 
 			controller = &VMSnapshotController{
 				VirtClient:  virtClient,
+				K8sClient:   k8sClient,
 				PVCInformer: pvcInformer,
 				VMIInformer: vmiInformer,
 				Recorder:    recorder,
