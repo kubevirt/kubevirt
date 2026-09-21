@@ -10,6 +10,13 @@
 			]
 		},
 		{
+			"name": "acl-0__2.3.2-4.el10.ppc64le",
+			"integrity": "sha256-oQgvPokY2vLStm1XTnXjeOMY1O+/HHYT180sPgWOCsI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/acl-2.3.2-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "acl-0__2.4.0-2.el10.aarch64",
 			"integrity": "sha256-bWW7IJhEJjmuUZnsTI7jQrll28Mfcyd99j8EtCc/Ang=",
 			"urls": [
@@ -106,6 +113,13 @@
 			]
 		},
 		{
+			"name": "alternatives-0__1.30-2.el10.ppc64le",
+			"integrity": "sha256-RTjmlt24a0aBa2kEyjbvNVwwVhDlFn0mX/htcSq0yzI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/alternatives-1.30-2.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "alternatives-0__1.30-2.el10.s390x",
 			"integrity": "sha256-q0+AB1n2AsJfSDaBsSa07O1rqBMxybYT3UeiKTecceE=",
 			"urls": [
@@ -151,6 +165,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/audit-libs-3.1.5-4.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/d1482f65e84e761f0282e9e2c2a7111f0638dc889d6f34e4cde160e465855d1e"
+			]
+		},
+		{
+			"name": "audit-libs-0__4.0.3-5.el10.ppc64le",
+			"integrity": "sha256-qR8Dp8iGEghm7Y9hE+tOGKMK5nyMhRiv8TKbU9JA/Jc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/audit-libs-4.0.3-5.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -226,6 +247,13 @@
 			]
 		},
 		{
+			"name": "authselect-0__1.5.3-1.el10.ppc64le",
+			"integrity": "sha256-6w+tOk8Vh9MJI+GzRwlcgPrJBCqfvzDcO98WZ81mON0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/authselect-1.5.3-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "authselect-0__1.5.3-1.el10.s390x",
 			"integrity": "sha256-QmD4GUpDWEFB7o8t/U+zY4aSBQMhTlWBs7wtrhRlwQM=",
 			"urls": [
@@ -247,6 +275,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/authselect-libs-1.5.3-1.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/8e7dfb2e946f99d60c9913196c760a83ed1cce2f8cdd3f5c1c8957d4f3ab41ae"
+			]
+		},
+		{
+			"name": "authselect-libs-0__1.5.3-1.el10.ppc64le",
+			"integrity": "sha256-t3q/k1mhbTXQFhF6PdsMIIFPZQtghirHPb9SrKcEDCI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/authselect-libs-1.5.3-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -290,6 +325,13 @@
 			]
 		},
 		{
+			"name": "basesystem-0__11-22.el10.ppc64le",
+			"integrity": "sha256-dv9X9NdWXNDkn15tw483B9/mprYTF9iDwnAb5Cd/Kr8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/basesystem-11-22.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "bash-0__5.1.8-10.el9.aarch64",
 			"integrity": "sha256-905TqU78n/KDGwuT9Akcfc1N6zaYvuXZGi2MaJr40Fo=",
 			"urls": [
@@ -319,6 +361,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/bash-5.1.8-9.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/823859a9e8fad83004fa0d9f698ff223f6f7d38fd8e7629509d98b5ba6764c03"
+			]
+		},
+		{
+			"name": "bash-0__5.2.26-6.el10.ppc64le",
+			"integrity": "sha256-jXRiVgMxyoqAhX8sg92yAOECKnkcnNlNeFfTD1Y3snQ=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/bash-5.2.26-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -370,6 +419,13 @@
 			]
 		},
 		{
+			"name": "binutils-0__2.41-65.el10.ppc64le",
+			"integrity": "sha256-TLaLIfsIGnZXSePZ/gR149aWOthptbfmjTO5QfwdAn4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/binutils-2.41-65.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "binutils-0__2.41-66.el10.aarch64",
 			"integrity": "sha256-iSsr/bjr+/nyXs0ulTozo41XtFr5WYMT16J6wvIw3ZQ=",
 			"urls": [
@@ -415,6 +471,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/binutils-gold-2.35.2-73.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/cd9ecf1af1d1b8110192910762fe8b4f233d0f8d6127b249f00288ff595e3d33"
+			]
+		},
+		{
+			"name": "binutils-gold-0__2.41-65.el10.ppc64le",
+			"integrity": "sha256-nUPxn0X6yio04mGXCBNqGwuFuonT8VXk1WRSWzTQpdk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/binutils-gold-2.41-65.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -482,6 +545,13 @@
 			]
 		},
 		{
+			"name": "bzip2-0__1.0.8-25.el10.ppc64le",
+			"integrity": "sha256-fG6FvafrLzjDgvbCg/frseIrVgnXV4kp7lXHDHCAA1s=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/bzip2-1.0.8-25.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "bzip2-0__1.0.8-25.el10.s390x",
 			"integrity": "sha256-ySCLl6aj4st/yEp76k4zA5nMbviSw/Cr4g1d8QeX6t4=",
 			"urls": [
@@ -538,6 +608,13 @@
 			]
 		},
 		{
+			"name": "bzip2-libs-0__1.0.8-25.el10.ppc64le",
+			"integrity": "sha256-LVLvOX9dsPupCJQFq6uDWVzni9s2YC1jacKc0O29M4c=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/bzip2-libs-1.0.8-25.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "bzip2-libs-0__1.0.8-25.el10.s390x",
 			"integrity": "sha256-IZrepWuS7PIstj+tOGOOFhFd8nC3jqH708wbGDyvaaQ=",
 			"urls": [
@@ -559,6 +636,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/ca-certificates-2024.2.69_v8.0.303-91.4.el9.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/d18c1b9763c22dc93da804f96ad3d92b3157195c9eff6e923c33e9011df3e246"
+			]
+		},
+		{
+			"name": "ca-certificates-0__2025.2.80_v9.0.305-102.el10.ppc64le",
+			"integrity": "sha256-pajPlbfK5InfL2tESLbVEAWTJWsAMzdtJbJwWYX62dw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/ca-certificates-2025.2.80_v9.0.305-102.el10.noarch.rpm"
 			]
 		},
 		{
@@ -618,6 +702,13 @@
 			]
 		},
 		{
+			"name": "capstone-0__5.0.1-8.el10.ppc64le",
+			"integrity": "sha256-wOFauJasaf1pD65TuSiXuhZ31Aeonz5OQIeoNMUjPus=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/capstone-5.0.1-8.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "capstone-0__5.0.1-8.el10.s390x",
 			"integrity": "sha256-hGh/KhX5sY2ACprjt3QjpjYSEPZAvfRHQ0OSbgmfXPE=",
 			"urls": [
@@ -639,6 +730,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/centos-gpg-keys-10.0-23.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/f223143fc00d956376d9f6361a538037e738a469ad79d4d82555e99a307c510f"
+			]
+		},
+		{
+			"name": "centos-gpg-keys-0__10.0-23.el10.ppc64le",
+			"integrity": "sha256-8iMUP8ANlWN22fY2GlOAN+c4pGmtedTYJVXpmjB8UQ8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/centos-gpg-keys-10.0-23.el10.noarch.rpm"
 			]
 		},
 		{
@@ -665,6 +763,13 @@
 			]
 		},
 		{
+			"name": "centos-stream-release-0__10.0-23.el10.ppc64le",
+			"integrity": "sha256-PAyorZTntN/b46DG7QiMVgxXgVd5ze4zsAuJgIlNdg8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/centos-stream-release-10.0-23.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "centos-stream-release-0__9.0-26.el9.x86_64",
 			"integrity": "sha256-PWDcjthnF/aDlPx0aLgCRVfEOsKtl7jkCRHQVs1tZNM=",
 			"urls": [
@@ -688,6 +793,13 @@
 			]
 		},
 		{
+			"name": "centos-stream-repos-0__10.0-23.el10.ppc64le",
+			"integrity": "sha256-8IvhDin/GQ+UH60TNd0FKPJk7hr68YNnWGCaVUwCjQA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/centos-stream-repos-10.0-23.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "centos-stream-repos-0__9.0-26.el9.x86_64",
 			"integrity": "sha256-6ztVpc8OGpOpHNLTkDW9F1S0b2n/PQYrMzHnZbI0UDU=",
 			"urls": [
@@ -700,6 +812,20 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/centos-stream-repos-9.0-38.el9.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d"
+			]
+		},
+		{
+			"name": "coreutils-0__9.5-12.el10.ppc64le",
+			"integrity": "sha256-gpxHWfvpDy+67G0cT9yczrpOWqGZN3rkT2ia5Mt17/k=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/coreutils-9.5-12.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "coreutils-common-0__9.5-12.el10.ppc64le",
+			"integrity": "sha256-NdKOuwDhRhoQFQF7CMpyuJU6/fkn0Oocc9YkrE7shnk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/coreutils-common-9.5-12.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -735,6 +861,13 @@
 			]
 		},
 		{
+			"name": "coreutils-single-0__9.5-12.el10.ppc64le",
+			"integrity": "sha256-2sCbhl/17/e/ZTh1LUeVhkTzHrm4U7MT/Sm1kd5Fups=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/coreutils-single-9.5-12.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "coreutils-single-0__9.5-14.el10.aarch64",
 			"integrity": "sha256-SWdEcn5H0X/CMDpDt11bY8v70ILfhS7PIKNQupqNzAY=",
 			"urls": [
@@ -759,6 +892,13 @@
 			]
 		},
 		{
+			"name": "cpio-0__2.15-3.el10.ppc64le",
+			"integrity": "sha256-MGJXwbWtB05aFc415xydbfvWKGcekQUaMc68OUAY6W4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/cpio-2.15-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "cpp-0__11.5.0-17.el9.aarch64",
 			"integrity": "sha256-T6xUGSe0sM1PVHnTbZuAmORLIun5HTD4ZL9BX4Zw8fs=",
 			"urls": [
@@ -780,6 +920,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/cpp-11.5.0-17.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/0f7f1074355ea8922ff394bbd0ec5ecbebb2971ef4a4c194acf4161a2138bbe0"
+			]
+		},
+		{
+			"name": "cpp-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-fnLA26trmEoo/XTaXGp0hBoswkifX53YSEg582JNark=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/cpp-14.4.1-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -812,6 +959,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/cracklib-2.9.11-8.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/04112224e2f1b7027ef15ee4cb9ede5bb89426b29f150692778d8f7ca155eea9"
+			]
+		},
+		{
+			"name": "cracklib-0__2.9.11-8.el10.ppc64le",
+			"integrity": "sha256-FBMzNGK4ESaOPAAEZlrOFseqCa3Aeubaa5cPV+ZGdLQ=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/cracklib-2.9.11-8.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -871,6 +1025,13 @@
 			]
 		},
 		{
+			"name": "cracklib-dicts-0__2.9.11-8.el10.ppc64le",
+			"integrity": "sha256-sQAoBbcxEbSGLXjkt8rKiYD7FM9KRL1ZD89g+5tBOQ0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/cracklib-dicts-2.9.11-8.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "cracklib-dicts-0__2.9.11-8.el10.s390x",
 			"integrity": "sha256-Rc+U+rzoycA13325Gxn+/sXP71zuVFBcq+vOGCLjCZ0=",
 			"urls": [
@@ -926,6 +1087,13 @@
 			]
 		},
 		{
+			"name": "crypto-policies-0__20260708-1.git988eb15.el10.ppc64le",
+			"integrity": "sha256-tQ5lYz+JzTWv6ef53vre1rT38qbEpCmiSDih838+ejs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/crypto-policies-20260708-1.git988eb15.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "crypto-policies-0__20260714-1.git65b74f7.el9.noarch",
 			"integrity": "sha256-aUZ0LJDbvrt0hA/Qs1EBFEtRvXqTqu85Q6Lsh/za/f4=",
 			"urls": [
@@ -939,6 +1107,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/crypto-policies-20260811-1.git4dcd294.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/6935c44a0cce68eddfe12c7e84f09263ae0a270f9834d9bf2b3d9c538af79007"
+			]
+		},
+		{
+			"name": "curl-0__8.12.1-6.el10.ppc64le",
+			"integrity": "sha256-g0CGctHLtEYkncMusoVVoeY3rWD8efNJLr7SFJtGZoA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/curl-8.12.1-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1029,6 +1204,13 @@
 			]
 		},
 		{
+			"name": "cyrus-sasl-gssapi-0__2.1.28-27.el10.ppc64le",
+			"integrity": "sha256-HW3fuGaRShHw/FmuH4TZv5Ci12BJskNQrjVmDqXilWA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/cyrus-sasl-gssapi-2.1.28-27.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "cyrus-sasl-gssapi-0__2.1.28-27.el10.s390x",
 			"integrity": "sha256-KMdaUM8/CSkgrFb7ZYBenIdfyV1Odrzg4cxrbSHj+6M=",
 			"urls": [
@@ -1074,6 +1256,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/cyrus-sasl-lib-2.1.28-27.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/917d6b8d2eff0dd71b55646c758b938ac7b9f0a298f2dffae5948c9865215067"
+			]
+		},
+		{
+			"name": "cyrus-sasl-lib-0__2.1.28-27.el10.ppc64le",
+			"integrity": "sha256-pFjLI5E1wDlODHRGcmyzbPDE0QvT72uFXNTOhusF03I=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/cyrus-sasl-lib-2.1.28-27.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1133,6 +1322,13 @@
 			]
 		},
 		{
+			"name": "dbus-1__1.14.10-5.el10.ppc64le",
+			"integrity": "sha256-be90Vne4Xh04zNQAYrj+5ygHBonso7RsLOImoXDIdTc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/dbus-1.14.10-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "dbus-1__1.14.10-6.el10.aarch64",
 			"integrity": "sha256-t9j129yzl3sgQfHG9UXWcg5tvCnkdTxLzhFZLMVfrfQ=",
 			"urls": [
@@ -1181,6 +1377,13 @@
 			]
 		},
 		{
+			"name": "dbus-broker-0__36-4.el10.ppc64le",
+			"integrity": "sha256-aRm0bq/DOdih9iFLYJDFxgBP5BOWvgAeYxsYXaFAqpU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/dbus-broker-36-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "dbus-broker-0__36-5.el10.aarch64",
 			"integrity": "sha256-LUic/AZBfCMqnzKgzAa96lFiIlyMngcz+Ui7ABOa0sk=",
 			"urls": [
@@ -1210,6 +1413,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/dbus-common-1.12.20-10.el9.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2"
+			]
+		},
+		{
+			"name": "dbus-common-1__1.14.10-5.el10.ppc64le",
+			"integrity": "sha256-YH4mXkFeme2JdSuEXwjArj4P/oI+9V1Ge9Qd/EmhRhM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/dbus-common-1.14.10-4.el10.noarch.rpm"
 			]
 		},
 		{
@@ -1269,6 +1479,13 @@
 			]
 		},
 		{
+			"name": "device-mapper-10__1.02.215-3.el10.ppc64le",
+			"integrity": "sha256-5co9bTVg/OnECdnlYV6hUXffJ+9RL/kqUfAP4jFxqg8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/device-mapper-1.02.215-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "device-mapper-10__1.02.218-1.el10.aarch64",
 			"integrity": "sha256-UOO6AVmugwsXfDsOM7GmVWphfW6kzrbTqK4uO13B/6o=",
 			"urls": [
@@ -1321,6 +1538,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/device-mapper-1.02.207-6.el9.1.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/c6c68a4ef5f46781f5110c2dbefe238690a30df8ba877454e090ddec116282c8"
+			]
+		},
+		{
+			"name": "device-mapper-libs-10__1.02.215-3.el10.ppc64le",
+			"integrity": "sha256-qXFtW0RXZd6KuOXTGAqsKxCGbIVM5lo6KEpsJAZA06k=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/device-mapper-libs-1.02.215-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1395,6 +1619,13 @@
 			]
 		},
 		{
+			"name": "device-mapper-multipath-libs-0__0.9.9-19.el10.ppc64le",
+			"integrity": "sha256-D67qqL1+jlTEdkYQW2c2ODbI7ieqs6YQM6C9QlrrJUE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/device-mapper-multipath-libs-0.9.9-19.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "device-mapper-multipath-libs-0__0.9.9-20.el10.aarch64",
 			"integrity": "sha256-JfzI5fI3BjXEYwLUtFCjTtAJBvIsvbH/oXK6ZD0bNlg=",
 			"urls": [
@@ -1416,6 +1647,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/diffutils-3.10-8.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/d06031d2cd612618343d29186bc873cafd52c9e71efae6d04dcb494de2b53b58"
+			]
+		},
+		{
+			"name": "diffutils-0__3.10-8.el10.ppc64le",
+			"integrity": "sha256-Fp0DMduam9liYOvhdxfIc3X5Bj5YA+o2A0avI5VXLX8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/diffutils-3.10-8.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1504,6 +1742,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/duktape-2.7.0-10.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/c390a43273231fec4a25199690e0106268e3eb46a1592d4cd68cf56909efce5e"
+			]
+		},
+		{
+			"name": "duktape-0__2.7.0-10.el10.ppc64le",
+			"integrity": "sha256-3gCZK9OtqxOjx9xgDYujWijdz5oEEmc+xIXx8uwhD4o=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/duktape-2.7.0-10.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1658,6 +1903,13 @@
 			]
 		},
 		{
+			"name": "elfutils-debuginfod-client-0__0.195-1.el10.ppc64le",
+			"integrity": "sha256-SEn6OLE9Ukku1Zkz3f0+fD1V2n0Seid/d8w+Pl/WV5E=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/elfutils-debuginfod-client-0.195-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "elfutils-debuginfod-client-0__0.197-1.el10.aarch64",
 			"integrity": "sha256-UVCOjwxDvg6evBsi3xp0SCI4UIW/QjnE3Py0ZEASCcw=",
 			"urls": [
@@ -1706,6 +1958,13 @@
 			]
 		},
 		{
+			"name": "elfutils-default-yama-scope-0__0.195-1.el10.ppc64le",
+			"integrity": "sha256-r+ZPA8/1+i0H5KzuASZveDxtlfT1nt1vjkH+Z4KUIwk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/elfutils-default-yama-scope-0.195-1.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "elfutils-default-yama-scope-0__0.197-1.el10.noarch",
 			"integrity": "sha256-V680zR9/zP/ljLjWFsLuPXy+0BC8eYprUv1y8fWYPUU=",
 			"urls": [
@@ -1727,6 +1986,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/elfutils-libelf-0.192-5.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/be527a162e856c28841d407aa2b4845ef1095f6730f71602da3782009f956ba5"
+			]
+		},
+		{
+			"name": "elfutils-libelf-0__0.195-1.el10.ppc64le",
+			"integrity": "sha256-1WwyRPsZM0AcbcVBcH68Jprl1WVOE/IFVFjk0wm9O+4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/elfutils-libelf-0.195-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1775,6 +2041,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/elfutils-libelf-0.197-1.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/d3d18f2e8eabf629559df841fdc9e2d72edab9e77a0a072d078a915fff46264e"
+			]
+		},
+		{
+			"name": "elfutils-libs-0__0.195-1.el10.ppc64le",
+			"integrity": "sha256-k4YYDDJXW1lPMi3HdORzWb5QCFWWFVm4Sy7NNI/W41Q=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/elfutils-libs-0.195-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1857,6 +2130,13 @@
 			]
 		},
 		{
+			"name": "expat-0__2.7.3-2.el10.ppc64le",
+			"integrity": "sha256-uXUND3EQjJUa0XoLfi4VAtDQQhTtTaO1C7KiDtAQnyo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/expat-2.7.3-2.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "expat-0__2.7.3-4.el10.aarch64",
 			"integrity": "sha256-Ls6fivtNparuq4Ka32j/wwuXkMit97gAE0LUt00GFyo=",
 			"urls": [
@@ -1913,6 +2193,13 @@
 			]
 		},
 		{
+			"name": "filesystem-0__3.18-17.el10.ppc64le",
+			"integrity": "sha256-e92EnkvoIuI9sRuHvc0AhItGmTPQUDH75a38kDe8l04=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/filesystem-3.18-17.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "filesystem-0__3.18-17.el10.s390x",
 			"integrity": "sha256-CH6N7xje0t0qlvekKSo2VHBIB9BfRCTEPA9chz1/nLU=",
 			"urls": [
@@ -1934,6 +2221,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/findutils-4.10.0-5.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/f0e4db5b6e713c75e097e80218c592de4e6cb85d353f0933f64714df11b178b2"
+			]
+		},
+		{
+			"name": "findutils-1__4.10.0-5.el10.ppc64le",
+			"integrity": "sha256-Pr6EieL2kit15O7pdimx5oubaX+5j5IR4KX3cPFvP3w=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/findutils-4.10.0-5.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -1974,6 +2268,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/findutils-4.8.0-7.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/393fc651dddb826521d528d78819515c09b93e551701cafb62b672c2c4701d04"
+			]
+		},
+		{
+			"name": "fips-provider-next-0__1.5.2-4.el10.ppc64le",
+			"integrity": "sha256-XhoIpycNF6ltKQFmW2FL332qmJON4SL1B5rMJf4/OCs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/fips-provider-next-1.5.2-4.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2201,6 +2502,13 @@
 			]
 		},
 		{
+			"name": "gawk-0__5.3.0-6.el10.ppc64le",
+			"integrity": "sha256-2nkh7N8TF6s71SqJQcCIWcWUYCiFQCkJjfEbU5d4g24=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gawk-5.3.0-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gawk-0__5.3.0-7.el10.aarch64",
 			"integrity": "sha256-1AypI38cE47evxW4sGdOxYcbBiLU/wThLhQX1bpZPGM=",
 			"urls": [
@@ -2249,6 +2557,13 @@
 			]
 		},
 		{
+			"name": "gcc-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-kGRuxE8jWXYKfGvB7VWuZOefLpCe0fEZaGJXexkBGLw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/gcc-14.4.1-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gcc-0__14.4.1-5.el10.aarch64",
 			"integrity": "sha256-evIUAMB0y67B0iDJ+GyvsMWobObjm59HjXuaxmNXZok=",
 			"urls": [
@@ -2270,6 +2585,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/gcc-14.4.1-5.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/13d4c720d4b820e6bef7e882a80956af43d9ad9262ced574b965fd85ad7930b5"
+			]
+		},
+		{
+			"name": "gdbm-1__1.23-14.el10.ppc64le",
+			"integrity": "sha256-4UWRzkZoXKw60al6EetD3KahIdd5deY5/7Xa/sPORsA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gdbm-1.23-14.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2318,6 +2640,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/gdbm-libs-1.23-1.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/cada66331cc07a4f8a0701fc1ad13c346913a0d6f913e35c0257a68b6a1e6ce0"
+			]
+		},
+		{
+			"name": "gdbm-libs-1__1.23-14.el10.ppc64le",
+			"integrity": "sha256-h1qZo5Z9rnilEx0cLfiJx3EtgAVV7BB6SElGTvjiFRU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gdbm-libs-1.23-14.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2377,6 +2706,13 @@
 			]
 		},
 		{
+			"name": "gettext-0__0.22.5-6.el10.ppc64le",
+			"integrity": "sha256-dj5C9XZLy5fTrRb8lYl6DeR24dMzp/uNZjdGf9m+ekU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gettext-0.22.5-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gettext-0__0.22.5-6.el10.s390x",
 			"integrity": "sha256-AqsLNXaaUX4KLCVcTk8jz7n2YReTVfgWh6LVtRmCidY=",
 			"urls": [
@@ -2398,6 +2734,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/gettext-envsubst-0.22.5-6.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/ae3a179fff748702f7ad12bc2d8e58910d724a1d42f4cafb22af8ddfaf2eb216"
+			]
+		},
+		{
+			"name": "gettext-envsubst-0__0.22.5-6.el10.ppc64le",
+			"integrity": "sha256-d3Ru+7wXcwgDehjrAVYbv7de1SZEt0jv1fHnEQq0MFk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gettext-envsubst-0.22.5-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2449,6 +2792,13 @@
 			]
 		},
 		{
+			"name": "gettext-libs-0__0.22.5-6.el10.ppc64le",
+			"integrity": "sha256-txrJRfxQFzotax2TnfnX+aQIWQFQYM8qCBH0/K8Yqa0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gettext-libs-0.22.5-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gettext-libs-0__0.22.5-6.el10.s390x",
 			"integrity": "sha256-rr6v7nvHs1E7UhADkhREcwT0c06LpOWQy/dM/g+wQ5M=",
 			"urls": [
@@ -2470,6 +2820,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/gettext-runtime-0.22.5-6.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/76d58cbcdddca202c4eecc30df7692d5f6e847f0ac233227349942b6f860a5da"
+			]
+		},
+		{
+			"name": "gettext-runtime-0__0.22.5-6.el10.ppc64le",
+			"integrity": "sha256-/MK0rGI9w5DJwVdf0kKRTTLPR9HiWbNyjKmw2EBFG6k=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gettext-runtime-0.22.5-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2544,6 +2901,13 @@
 			]
 		},
 		{
+			"name": "glib2-0__2.80.4-13.el10.ppc64le",
+			"integrity": "sha256-GjUkOcgksoQZeLzgQPXwGoQkEgkV3GkC1B9ceJZegos=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glib2-2.80.4-13.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "glib2-0__2.80.4-23.el10.aarch64",
 			"integrity": "sha256-7uVPlCL0+y0p9xrQWSafvTfgoONoS62gF1xM1BC9qgw=",
 			"urls": [
@@ -2596,6 +2960,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-2.34-295.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/fb5ed5c228692ca83ddb79f3887437c80f52c07546e9d0ba0fa9d8670dbe86be"
+			]
+		},
+		{
+			"name": "glibc-0__2.39-141.el10.ppc64le",
+			"integrity": "sha256-nL9aab7AOcWRj2V+W+Y4S+wi2pTs+C8/R+J+6JujPHo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-2.39-141.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2678,6 +3049,13 @@
 			]
 		},
 		{
+			"name": "glibc-common-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-jXZZKEojmj7xHLpkkg5bgGcWmhs2won0nJ890Z5cCc0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-common-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "glibc-common-0__2.39-153.el10.aarch64",
 			"integrity": "sha256-UJFCipEPHU7cUcG21rWWL05U3KJSJxbzy1V+iqc9Asg=",
 			"urls": [
@@ -2726,6 +3104,13 @@
 			]
 		},
 		{
+			"name": "glibc-devel-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-vzKzRjJ/YtzQRbM2fDbQpjLNJcr1A30Hz65+FYhw3Hk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/glibc-devel-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "glibc-devel-0__2.39-153.el10.aarch64",
 			"integrity": "sha256-zcfi+RtsGggNQWIfDKLjDZeqeIEb6mwyJCDNHcP+nZE=",
 			"urls": [
@@ -2766,11 +3151,39 @@
 			]
 		},
 		{
+			"name": "glibc-langpack-ak-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-B9ZeCjJVh6AZapkiG40e7VNP/55rvjzrDETHuTflAZI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-ak-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "glibc-langpack-an-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-dKNVFX0FlvzYaurbiN8xvdHkgisZekfPNaQqz/2Kxgs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-an-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "glibc-langpack-doi-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-RJvFKq9BHg5SssltY5T4EDDumW5j+b55WANjV+C1s1Q=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-doi-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "glibc-langpack-fy-0__2.39-153.el10.s390x",
 			"integrity": "sha256-PhRXl0vrNtS2tWkVB+OsNseJ5vZ3D9iIFbeYUrRSu3Y=",
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-langpack-fy-2.39-153.el10.s390x.rpm",
 				"https://storage.googleapis.com/builddeps/3e1457974beb36d4b6b5691507e3ac36c789e6f6770fd88815b79852b452bb76"
+			]
+		},
+		{
+			"name": "glibc-langpack-gd-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-7kOCaz0DCgqR6C9/bgiP6IYAa/d2/KU1txnojv6+vkk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-gd-2.39-141.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2782,11 +3195,39 @@
 			]
 		},
 		{
+			"name": "glibc-langpack-hsb-0__2.39-141.el10.ppc64le",
+			"integrity": "sha256-n0Yiq4xc4nf2aymdrKlvxv5z8tX8AotAB6bS/RUb3Tk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-hsb-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "glibc-langpack-ja-0__2.39-141.el10.ppc64le",
+			"integrity": "sha256-/MAMPXfRrV1mdG/G+gY/evPf83MwPqBW2z8zZtpr5uQ=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-ja-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "glibc-langpack-ka-0__2.34-295.el9.x86_64",
 			"integrity": "sha256-2Omz/OQ8DKwKIuZYshpduHYUvXwC133lKyrv1tZEZ/k=",
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-langpack-ka-2.34-295.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/d8e9b3fce43c0cac0a22e658b21a5db87614bd7c02d77de52b2aefd6d64467f9"
+			]
+		},
+		{
+			"name": "glibc-langpack-ka-0__2.39-141.el10.ppc64le",
+			"integrity": "sha256-IBS7I3l95vBG2az+rml9pqgo9KYzUd+T4pRwS+R9gdE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-ka-2.39-141.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "glibc-langpack-mt-0__2.39-141.el10.ppc64le",
+			"integrity": "sha256-060pzhW1hTinaugMMe+pwzyHNqn3mVgM1ZLMLr6M4SA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-langpack-mt-2.39-141.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2818,6 +3259,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-minimal-langpack-2.34-295.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/70b3b0ce6745c8e1692dc4eb486c993faa72f55151533c229fc1fd62ccdf82ac"
+			]
+		},
+		{
+			"name": "glibc-minimal-langpack-0__2.39-130.el10.ppc64le",
+			"integrity": "sha256-7L6hoey8t1ZAz0JoXc2OfDxZq+RT+JBHquvIlLKhJas=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/glibc-minimal-langpack-2.39-141.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2866,6 +3314,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/CRB/x86_64/os/Packages/glibc-static-2.34-295.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/44cd2a52ff6c5995dd8c9817a80a187061b08f51c37012c75710099f5691a139"
+			]
+		},
+		{
+			"name": "glibc-static-0__2.39-141.el10.ppc64le",
+			"integrity": "sha256-q1eywyqi/fdf6DHgaGhQWUBsLPludbv/vj+bQOsNtnA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/CRB/ppc64le/os/Packages/glibc-static-2.39-141.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -2925,6 +3380,13 @@
 			]
 		},
 		{
+			"name": "gmp-1__6.2.1-12.el10.ppc64le",
+			"integrity": "sha256-pjpYqO3tnu6HOna9iXJhKL5Ld8L8EpsF2rYIe5rN8Hg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gmp-6.2.1-12.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gmp-1__6.2.1-12.el10.s390x",
 			"integrity": "sha256-VNQ3eIU5kzqm3gljxrEwPlCwfxfbnqhHpx4Z0bTvamY=",
 			"urls": [
@@ -2978,6 +3440,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/gnupg2-2.4.5-5.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/b91831f705df214ca8fb10a5d9d649e13453445a6e7b59758ff646f6b1dbc72c"
+			]
+		},
+		{
+			"name": "gnutls-0__3.8.10-4.el10.ppc64le",
+			"integrity": "sha256-OQqNlqpz9nJ0BWvDW1ACR4j4WpgJNcfc+4+jYBvs2Io=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gnutls-3.8.10-4.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -3036,6 +3505,13 @@
 			]
 		},
 		{
+			"name": "gnutls-dane-0__3.8.10-4.el10.ppc64le",
+			"integrity": "sha256-sXAN8dxBEuLTqRc/Is/nhIhk2n7OBjUtXvg2B/W0xx4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/gnutls-dane-3.8.10-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gnutls-dane-0__3.8.10-7.el10.aarch64",
 			"integrity": "sha256-4OQM4/ojVFs4L9VopyX6AOcS2M038Ol77aZuel/q0zg=",
 			"urls": [
@@ -3081,6 +3557,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/gnutls-dane-3.8.10-9.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/c615525d0547a22eda640bcea5149eac2709dabd9a27cd32a5c9cd7d6cd01de0"
+			]
+		},
+		{
+			"name": "gnutls-utils-0__3.8.10-4.el10.ppc64le",
+			"integrity": "sha256-wiGZ6mp0xn87ZOdHwwpdhLTdmc0OYFdDfzEqIpO9heI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/gnutls-utils-3.8.10-4.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -3177,6 +3660,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/gobject-introspection-1.79.1-7.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/5568b6dc55df70312b37674cf01cb3502178c62c5242a4a0cbd3e104c35ddb59"
+			]
+		},
+		{
+			"name": "grep-0__3.11-10.el10.ppc64le",
+			"integrity": "sha256-B4qUKD9T8dTIWCK/4RER5DOqWK7eQqXfw+73pObYa18=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/grep-3.11-10.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -3324,6 +3814,13 @@
 			]
 		},
 		{
+			"name": "gzip-0__1.13-3.el10.ppc64le",
+			"integrity": "sha256-7QdY4gIWxxhTq7BimKlOiqWdyYfcwdoEvukMDtge8xE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/gzip-1.13-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "gzip-0__1.13-4.el10.aarch64",
 			"integrity": "sha256-7QjSoTKXk1ZmAytYDn4fun5hWvHbM3PpGwd810k8z/w=",
 			"urls": [
@@ -3442,6 +3939,13 @@
 			]
 		},
 		{
+			"name": "iproute-0__6.17.0-2.el10.ppc64le",
+			"integrity": "sha256-SNZN2M2GTKMkk1ePqUH7l0R5p3MRXYtwMazON/J1zRU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/iproute-6.17.0-2.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "iproute-0__7.3.0-1.el10.aarch64",
 			"integrity": "sha256-2Gye805pn4O+DDa5eFogYG2y/DupaL3aFxLkMJctWBk=",
 			"urls": [
@@ -3494,6 +3998,13 @@
 			"integrity": "sha256-DdZF0JjgKh68McvdyNHNbzajvZIZC7SWss/B6YSZWO0=",
 			"urls": [
 				"https://storage.googleapis.com/builddeps/0dd645d098e02a1ebc31cbddc8d1cd6f36a3bd92190bb496b2cfc1e9849958ed"
+			]
+		},
+		{
+			"name": "iproute-tc-0__6.17.0-2.el10.ppc64le",
+			"integrity": "sha256-+eZFU3Hjd77UqCMQgKH4c26Vmy5VFBz8yqMPffdpmdg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/iproute-tc-6.17.0-2.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -3569,6 +4080,13 @@
 			]
 		},
 		{
+			"name": "iptables-libs-0__1.8.11-15.el10.ppc64le",
+			"integrity": "sha256-ioEyOj/a8d1cfGjejR2NUopbxH+Z/SDBANsvSQkWduk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/iptables-libs-1.8.11-15.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "iptables-libs-0__1.8.13-1.el10.aarch64",
 			"integrity": "sha256-seF/7/g+nU7p17fdSXPuQGFiCXJwIA+OjMPN2e44RDc=",
 			"urls": [
@@ -3625,6 +4143,13 @@
 			]
 		},
 		{
+			"name": "iputils-0__20240905-5.el10.ppc64le",
+			"integrity": "sha256-kNU4Bo9uGdJujnl8X5Aw7X34DWiq3EmSNOEwzrbxUDg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/iputils-20240905-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "iputils-0__20240905-5.el10.s390x",
 			"integrity": "sha256-vwn3ePaMR1FfB2PnxKqVLtMt6ldgipRzy47dUHQuimo=",
 			"urls": [
@@ -3665,6 +4190,13 @@
 			]
 		},
 		{
+			"name": "ipxe-roms-qemu-0__20240119-5.gitde8a0821.el10.ppc64le",
+			"integrity": "sha256-C4NN9ET/5ZLRZPHdWizmkEF+RZuM1tbGmyB1u7nItMs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/ipxe-roms-qemu-20240119-5.gitde8a0821.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "jansson-0__2.14-1.el9.aarch64",
 			"integrity": "sha256-I6gDPa6QmmuH2xmeBOy8l5iCCxuTnhLVFzP+1FVLknk=",
 			"urls": [
@@ -3694,6 +4226,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/jansson-2.14-3.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/a838d217420f9f10eb80a221b6cda50ff65e729c15be94f33cbb420f206ee880"
+			]
+		},
+		{
+			"name": "jansson-0__2.14-3.el10.ppc64le",
+			"integrity": "sha256-bVwHul2PQcHl77ky74UlWW5gT/kkEHFGa75vaHjA2xs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/jansson-2.14-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -3745,6 +4284,13 @@
 			]
 		},
 		{
+			"name": "json-c-0__0.18-3.el10.ppc64le",
+			"integrity": "sha256-ssJKrKobHU2hRTKFOdjGfmYMwu9ftmTI3qqCw/wvLJM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/json-c-0.18-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "json-c-0__0.18-3.el10.s390x",
 			"integrity": "sha256-1Lx1l69klucP+gSFjI0kGCZ7MClZ252j+Jxu38cjzNQ=",
 			"urls": [
@@ -3793,6 +4339,13 @@
 			]
 		},
 		{
+			"name": "json-glib-0__1.8.0-5.el10.ppc64le",
+			"integrity": "sha256-LAMxFIrKSWSlH2tKQZbvFP8gMcMGKOg5GyM2lfrzB70=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/json-glib-1.8.0-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "json-glib-0__1.8.0-6.el10.aarch64",
 			"integrity": "sha256-mS6rDrfo0rWZl0MmhGQltoQBJvmG56XQuTjMQs7qZ/4=",
 			"urls": [
@@ -3838,6 +4391,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/kernel-headers-5.14.0-775.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/358280b68146bed9fa36e741389eb847cc33b475dcaaf39b48285f799dd6e223"
+			]
+		},
+		{
+			"name": "kernel-headers-0__6.12.0-281.el10.ppc64le",
+			"integrity": "sha256-rE+2DvgWJbGnd4ctew6RtLntuUY2xc8k3azgIzOSmf0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/kernel-headers-6.12.0-281.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -3897,6 +4457,13 @@
 			]
 		},
 		{
+			"name": "keyutils-libs-0__1.6.3-5.el10.ppc64le",
+			"integrity": "sha256-oFKjkBy9vL7BbqSQtQ7KKnihrBFujEi/gwmR9UnYqFY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/keyutils-libs-1.6.3-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "keyutils-libs-0__1.6.3-5.el10.s390x",
 			"integrity": "sha256-8u1pDI7G7yoLkSujJCaNNU0oL0N7MARKRDBFQ+eNkjg=",
 			"urls": [
@@ -3934,6 +4501,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/kmod-31-1.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/71910c43934cbe758defbdc608bcfb3f468dbd68635238538cd1d0e18d8461e4"
+			]
+		},
+		{
+			"name": "kmod-0__31-13.el10.ppc64le",
+			"integrity": "sha256-GvxyTLeJ/+GAIv6qMpdEwfrAU40tw8Y1E2YspsHInG0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/kmod-31-13.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4022,6 +4596,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/krb5-libs-1.21.1-6.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/50edf4089d0480048aeba2bfd736b93aa89dc25735cd02e80bad57e562e1e001"
+			]
+		},
+		{
+			"name": "krb5-libs-0__1.21.3-11.el10.ppc64le",
+			"integrity": "sha256-eUQ+2I6uynPBFG4D+KyLJs60AnUbi84H2PZBCgSckiM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/krb5-libs-1.21.3-11.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4121,6 +4702,13 @@
 			]
 		},
 		{
+			"name": "libacl-0__2.3.2-4.el10.ppc64le",
+			"integrity": "sha256-q9ZKZv5u+Bn0NYy7yEbzaS4kDjnHWjxo7T02cbV1GGo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libacl-2.3.2-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libacl-0__2.4.0-2.el10.aarch64",
 			"integrity": "sha256-OmZuWiFR+/ECV//COTkwjhxfw+mDf9hxbHAsKltyWks=",
 			"urls": [
@@ -4182,6 +4770,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libaio-0.3.112-1.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/d20625b3950196395eb38bbcac752ab15148c1b69c5f8e083c723734e55781f2"
+			]
+		},
+		{
+			"name": "libaio-0__0.3.112-1.el10.ppc64le",
+			"integrity": "sha256-IdSQbzBWcM5hO9Zj2lMSfUS5Wf12JjPfsIQ+yqFLNrI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libaio-0.3.112-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4288,6 +4883,13 @@
 			]
 		},
 		{
+			"name": "libasan-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-FyhM1mPK6ZA3Cj347qTbtE6diPHpXo8foqOwamQFkJg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libasan-14.4.1-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libasan-0__14.4.1-5.el10.aarch64",
 			"integrity": "sha256-SaO7jkfSDS7ckv+bPT0iGbXhW44CQJQToIwrQoHQ+l4=",
 			"urls": [
@@ -4352,6 +4954,13 @@
 			]
 		},
 		{
+			"name": "libatomic-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-wCLoQge+P10GLIy0n2k2yoU4li/2UE6+ubQPOOeS0xk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libatomic-14.4.1-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libatomic-0__14.4.1-5.el10.aarch64",
 			"integrity": "sha256-8avUrsY/8+5WN2BGHBDnn61SZvlDNV6xjzCnHf/sT8A=",
 			"urls": [
@@ -4381,6 +4990,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libattr-2.6.0-2.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/e0884432ed6ac6f470ccec6a9b5df8fd7d68d6500d405dd5b18554591c3f1658"
+			]
+		},
+		{
+			"name": "libattr-0__2.6.0-2.el10.ppc64le",
+			"integrity": "sha256-hkCC63bltHtS7raV/n1hXv04sJSZBeRreEGDur2ayb8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libattr-2.6.0-2.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4456,6 +5072,13 @@
 			]
 		},
 		{
+			"name": "libblkid-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-LFUpi2tM1mOO7NUm+1pDF+GlRMDXho/UYxRzDKF64kY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libblkid-2.40.2-20.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libblkid-0__2.40.2-23.el10.aarch64",
 			"integrity": "sha256-eq3OCieMhQYO1UoGrGG4bI9C8jQevFnIcaGOXEZ2osU=",
 			"urls": [
@@ -4512,6 +5135,13 @@
 			]
 		},
 		{
+			"name": "libbpf-2__1.7.0-2.el10.ppc64le",
+			"integrity": "sha256-mhUKRkx9EfwDxrPShuMgoa3mRDcdzI1zQ3gtqBkyzzU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libbpf-1.7.0-2.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libbpf-2__1.8.0-1.el10.aarch64",
 			"integrity": "sha256-43kKJl2ijn8TonpNAcwZpfJVUvHNBKJmaZQlx3JUFl4=",
 			"urls": [
@@ -4560,6 +5190,13 @@
 			]
 		},
 		{
+			"name": "libbrotli-0__1.1.0-7.el10.ppc64le",
+			"integrity": "sha256-8KVq1KaSFY4K9m6WAZXs4bAGsIPouBDjttvFpcqY8xw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libbrotli-1.1.0-7.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libbrotli-0__1.1.0-9.el10.s390x",
 			"integrity": "sha256-zGURW8nfRzz++x2ejfZ47YZxNSo+uY0RXz3qRyN3WS0=",
 			"urls": [
@@ -4605,6 +5242,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libburn-1.5.6-6.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/221ced92933bca63eb94d1ed60699f364e5d0b0b9915a0fba39d8b98d513d887"
+			]
+		},
+		{
+			"name": "libburn-0__1.5.6-6.el10.ppc64le",
+			"integrity": "sha256-1hilRTQ2Uq1pTLUMTJ3WuZ6N6j0wvPgwzqtREcn94zE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libburn-1.5.6-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4664,6 +5308,13 @@
 			]
 		},
 		{
+			"name": "libcap-0__2.69-7.el10.ppc64le",
+			"integrity": "sha256-MHaOOL5T6IoUTcKuCQZOcHhbBmMwgARerM/dEveSVzM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libcap-2.69-7.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libcap-0__2.69-7.el10.s390x",
 			"integrity": "sha256-P3AWko51mhd+QQPWwx3Agz7EPq5YNthxvF6lQP09DHs=",
 			"urls": [
@@ -4704,6 +5355,13 @@
 			]
 		},
 		{
+			"name": "libcap-ng-0__0.9.3-1.el10.ppc64le",
+			"integrity": "sha256-z3bx1xGqxxeNL0ISPV7DXpgDJa7RrkbbTWRkPQQsUaI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libcap-ng-0.9.3-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libcap-ng-0__0.9.3-2.el10.aarch64",
 			"integrity": "sha256-wiM8eB58/JFz9KlPl8FS/9q/jkfk/hiGGauwT/6en3w=",
 			"urls": [
@@ -4733,6 +5391,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libcbor-0.11.0-3.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/588538490e8d295a4b0833bfcec72eeb378e7175e5d1df3c50341f6537ba15a9"
+			]
+		},
+		{
+			"name": "libcbor-0__0.11.0-3.el10.ppc64le",
+			"integrity": "sha256-fm18Q3dCv9C5yvEJKOwv727IKw3+bpmieWHOJdJzGEw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libcbor-0.11.0-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4792,6 +5457,13 @@
 			]
 		},
 		{
+			"name": "libcom_err-0__1.47.1-5.el10.ppc64le",
+			"integrity": "sha256-Zdh2ykjfIO8y8Rnyhc2nnYkhExGbnNDe3AthvaenXe4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libcom_err-1.47.1-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libcom_err-0__1.47.1-5.el10.s390x",
 			"integrity": "sha256-CfMDLrr+To2TFSyUDxYLaN+YsaHJeProa4UkqNdxNGc=",
 			"urls": [
@@ -4840,6 +5512,13 @@
 			]
 		},
 		{
+			"name": "libcurl-0__8.12.1-6.el10.ppc64le",
+			"integrity": "sha256-eqSpgJiWKLVOCYMEmpdPHHiwbkYKqMlE8BU5JtRCcMI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libcurl-8.12.1-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libcurl-minimal-0__7.76.1-31.el9.x86_64",
 			"integrity": "sha256-ZDhIXjhGXulE4lq+3PShdhVk/lIC8FoCxx5MiAJVtTk=",
 			"urls": [
@@ -4868,6 +5547,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libcurl-minimal-7.76.1-45.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/2bc477a5d448b8242861cc59ac4d0e561a63f86f36f8541e7aacd3eb8367d55b"
+			]
+		},
+		{
+			"name": "libcurl-minimal-0__8.12.1-6.el10.ppc64le",
+			"integrity": "sha256-IsupRlWdxOfj7j6gYB0fRFlI3X3J8rLa6IbiUhRQ4xg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libcurl-minimal-8.12.1-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -4967,6 +5653,13 @@
 			]
 		},
 		{
+			"name": "libeconf-0__0.6.2-4.el10.ppc64le",
+			"integrity": "sha256-bQc8A7M7QrMizB9Kry8kuoOpVBOvwBXeY3R8e4ehLPo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libeconf-0.6.2-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libeconf-0__0.6.2-4.el10.s390x",
 			"integrity": "sha256-6zFMxW/+gKZB+XZktNWnMT475/G+955mNryqtXUbNQ8=",
 			"urls": [
@@ -4980,6 +5673,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libeconf-0.6.2-4.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/1cdb8e5bf4d7680e41ebb2b76da3aab34c1ece4bba2fed952d8f49da69117dfa"
+			]
+		},
+		{
+			"name": "libevent-0__2.1.12-16.el10.ppc64le",
+			"integrity": "sha256-iEmpMLVdpUO7DsgAaqVF7dTeTNMlt9QPiyVZFmETIAY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libevent-2.1.12-16.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5071,6 +5771,13 @@
 			]
 		},
 		{
+			"name": "libfdisk-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-to/vTi2lXaGZPT5tZOuevABdynDtXp/nC4zapISfkvY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libfdisk-2.40.2-20.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libfdisk-0__2.40.2-23.el10.aarch64",
 			"integrity": "sha256-U4bjIofAzlKCh9huBrX0Y4bir1W9bOuPgBeHO6/JX3Y=",
 			"urls": [
@@ -5127,6 +5834,13 @@
 			]
 		},
 		{
+			"name": "libfdt-0__1.7.0-12.el10.ppc64le",
+			"integrity": "sha256-AHgnkMEbmnIX2wc2/xE6iZOgyQtIZs+E7aEiaIvfN5Y=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libfdt-1.7.0-12.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libfdt-0__1.7.0-12.el10.s390x",
 			"integrity": "sha256-vUmg2sRBGspDGbbcZw4Pqw+5Zy6u3YOqtARSh4++Rqw=",
 			"urls": [
@@ -5175,6 +5889,13 @@
 			]
 		},
 		{
+			"name": "libffi-0__3.4.4-10.el10.ppc64le",
+			"integrity": "sha256-i2sHRO/vwERPzHsqsfF6mo080GNhme0FnG4xQBBpDUg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libffi-3.4.4-10.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libffi-0__3.4.4-10.el10.s390x",
 			"integrity": "sha256-WSvmCj9O5wI2zCVIlPWHASzlM6b0/HQDG/ZnR5J4Izg=",
 			"urls": [
@@ -5196,6 +5917,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libfido2-1.14.0-7.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/8ac9963cf2e29f6450213363a9f963747e185cbab7b9d472d0cd275768139d4a"
+			]
+		},
+		{
+			"name": "libfido2-0__1.14.0-7.el10.ppc64le",
+			"integrity": "sha256-cHMzZXks7YYjosqz/YfLoQ8aAilSoUBI4nO1JmMJ3OY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libfido2-1.14.0-7.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5243,6 +5971,13 @@
 			"integrity": "sha256-RCwGWoFSEqwhdg/58L2T6fXVlykl2emHpCHL9uu6QdI=",
 			"urls": [
 				"https://storage.googleapis.com/builddeps/442c065a815212ac21760ff9f0bd93e9f5d5972925d9e987a421cbf6ebba41d2"
+			]
+		},
+		{
+			"name": "libgcc-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-7S4u1Je5DUyyn/i87CWWo+cd0dl33QYJ1OIPEur1btc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libgcc-14.4.1-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5346,6 +6081,13 @@
 			"integrity": "sha256-AVjVZA0fSzhBtoH6JqFzYcVtexIx5k6xY+PXUVWRMFM=",
 			"urls": [
 				"https://storage.googleapis.com/builddeps/0158d5640d1f4b3841b681fa26a17361c56d7b1231e64eb163e3d75155913053"
+			]
+		},
+		{
+			"name": "libgomp-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-tnzQgZiqwor7sbJYsI61VRtv5uTrqCjAT09sBVbXzts=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libgomp-14.4.1-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5483,6 +6225,13 @@
 			]
 		},
 		{
+			"name": "libibverbs-0__62.0-2.el10.ppc64le",
+			"integrity": "sha256-4aqiJx+NkMlz3VueF6fqSdKdJ+9Y+RfLnxhe93UiARY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libibverbs-62.0-2.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libibverbs-0__62.0-3.el10.aarch64",
 			"integrity": "sha256-2o4DobL89V2+VIXwHnkaBIwuh3E1s5f1EnilSkZqUv4=",
 			"urls": [
@@ -5539,6 +6288,13 @@
 			]
 		},
 		{
+			"name": "libidn2-0__2.3.7-3.el10.ppc64le",
+			"integrity": "sha256-C55OZzCEbAV8JhhRRWDWo/9e8GNRX6jeQlYdv/a3JrM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libidn2-2.3.7-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libidn2-0__2.3.7-3.el10.s390x",
 			"integrity": "sha256-fXVUIhHJt7jlOq9q7g3EMPCRQU+yynVbqtw1+ES97XU=",
 			"urls": [
@@ -5587,6 +6343,13 @@
 			]
 		},
 		{
+			"name": "libisoburn-0__1.5.6-6.el10.ppc64le",
+			"integrity": "sha256-qt6A548UwlAmPYs/o4WR0eZteT6Vubn9aMQY5/ylWtE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libisoburn-1.5.6-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libisoburn-0__1.5.6-6.el10.s390x",
 			"integrity": "sha256-UvpbVYFDML8AzoNN4/qGwN/ylpH+skKADwTME8RPLzo=",
 			"urls": [
@@ -5632,6 +6395,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libisofs-1.5.6-6.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/cacea726d7dd126a364ec2431f49417b884287c84664042d51d59011acac34d6"
+			]
+		},
+		{
+			"name": "libisofs-0__1.5.6-6.el10.ppc64le",
+			"integrity": "sha256-bAVgEOwV8LSrWCwprYuap3lApBVKfCS3mQrr4/gpFK4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libisofs-1.5.6-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5715,6 +6485,13 @@
 			]
 		},
 		{
+			"name": "libmnl-0__1.0.5-7.el10.ppc64le",
+			"integrity": "sha256-ANb/uYAu2rHRBVof/DnnhouSmPIJH/4wQkv5a1En45U=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libmnl-1.0.5-7.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libmnl-0__1.0.5-7.el10.s390x",
 			"integrity": "sha256-u2Ip9cYuaYKPlM0W8AhhFeF+qcmrgxrRR4H5uYB809g=",
 			"urls": [
@@ -5760,6 +6537,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libmount-2.37.4-27.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/c9a9db91ef7911a1a88b2716cbde213c2a627f0d8ac5444438b03808afbabfdf"
+			]
+		},
+		{
+			"name": "libmount-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-yEyjEcxvJEp1rWajALh7CFijHF/2OpF97qswwWPp1w4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libmount-2.40.2-20.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5819,6 +6603,13 @@
 			]
 		},
 		{
+			"name": "libmpc-0__1.3.1-7.el10.ppc64le",
+			"integrity": "sha256-mOrcSrlzjujO+pLRKb2L78gM0liRRIACHa8DSnCcob0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libmpc-1.3.1-7.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libmpc-0__1.3.1-7.el10.s390x",
 			"integrity": "sha256-rZVuPCF7pQAQGstCGfTgc5DKWsihT5nKnMqFIgtSXaE=",
 			"urls": [
@@ -5864,6 +6655,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libnbd-1.20.3-4.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/d74d51b389dcf44bd2e10e76085dc41db925debee2ce33b721c554a9dd1f40af"
+			]
+		},
+		{
+			"name": "libnbd-0__1.25.6-1.el10.ppc64le",
+			"integrity": "sha256-doQUOz3Uf/gJnPufxJ7vbRXJYYIiURI6kqAMmzESWXs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libnbd-1.25.6-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -5939,6 +6737,13 @@
 			]
 		},
 		{
+			"name": "libnbd-devel-0__1.25.6-1.el10.ppc64le",
+			"integrity": "sha256-qsOR4lQ8PRymgo5TpbqDLE+rpfW7lTZnb0Zn7NyxbPk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/CRB/ppc64le/os/Packages/libnbd-devel-1.25.6-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libnbd-devel-0__1.25.7-1.el10.aarch64",
 			"integrity": "sha256-6NNE72mf+yi+WucSLbYUN7XCkKHrVbud1ErG4PxxnOI=",
 			"urls": [
@@ -5995,6 +6800,13 @@
 			]
 		},
 		{
+			"name": "libnetfilter_conntrack-0__1.0.9-12.el10.ppc64le",
+			"integrity": "sha256-44rEOOTiYLq/AKbpGlwMezYIxQabcGf8BzfRZpAsX1w=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libnetfilter_conntrack-1.0.9-12.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libnetfilter_conntrack-0__1.0.9-12.el10.s390x",
 			"integrity": "sha256-9/FdyIw4DbnL9uYsGgS4coZ9f1pPLMCy+ZiNuWPYQB0=",
 			"urls": [
@@ -6043,6 +6855,13 @@
 			]
 		},
 		{
+			"name": "libnfnetlink-0__1.0.2-3.el10.ppc64le",
+			"integrity": "sha256-6sbjfyewOFhZxzE0FevcU9kPIhWPLduGiRJp4n5QvAg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libnfnetlink-1.0.2-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libnfnetlink-0__1.0.2-3.el10.s390x",
 			"integrity": "sha256-QzkVq1Ul2vQErjfUfx9zXSV6M/+KJWV0HjRJ1bObDKs=",
 			"urls": [
@@ -6080,6 +6899,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libnftnl-1.2.6-4.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/45d7325859bdfbddd9f24235695fc55138549fdccbe509484e9f905c5f1b466b"
+			]
+		},
+		{
+			"name": "libnftnl-0__1.3.0-3.el10.ppc64le",
+			"integrity": "sha256-0VZFHr93rW8PJ9CluPbIXkRU/4eZok/T0yKDP4L1r/o=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libnftnl-1.3.0-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6139,6 +6965,13 @@
 			]
 		},
 		{
+			"name": "libnghttp2-0__1.68.0-4.el10.ppc64le",
+			"integrity": "sha256-TxeL7sg/VH8LzKoNpHC1P5i9Ug6obc+vBuIWVT1zUyE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libnghttp2-1.68.0-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libnghttp2-0__1.68.0-6.el10.aarch64",
 			"integrity": "sha256-54VBufNWLb7VK+2KBZZPc4kjgEQVMDmvhOn+xUD6M3A=",
 			"urls": [
@@ -6168,6 +7001,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libnl3-3.11.0-1.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/b27497d441cd6ae6fbf6a077913eff334c64ace7b6030d6c11a221316a8c8d92"
+			]
+		},
+		{
+			"name": "libnl3-0__3.11.0-1.el10.ppc64le",
+			"integrity": "sha256-R1H06p2gzJjfyHg5zXhTwEtR118XynBQUVKucQTDy6c=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libnl3-3.11.0-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6267,6 +7107,13 @@
 			]
 		},
 		{
+			"name": "libpcap-14__1.10.4-7.el10.ppc64le",
+			"integrity": "sha256-zO3TPgsMIxDIjbGJkJHf/YS0S3UCTmyCYkeNjzLRP4g=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libpcap-1.10.4-7.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libpcap-14__1.10.4-9.el10.aarch64",
 			"integrity": "sha256-ZWbHu2upwDE4lf//46sp1hRuMOFfDIP2k5ko8JBvkDU=",
 			"urls": [
@@ -6320,6 +7167,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libpkgconf-2.1.0-3.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/fc2db71a801f4cd03425463d0aea745da36837f25d8cc2042eb747c8a336f989"
+			]
+		},
+		{
+			"name": "libpkgconf-0__2.1.0-3.el10.ppc64le",
+			"integrity": "sha256-UbvoKf8yNtKMJNAH4bL9KbVNIMO1VUqCNxKvZNy80pk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libpkgconf-2.1.0-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6386,6 +7240,13 @@
 			]
 		},
 		{
+			"name": "libpng-2__1.6.40-13.el10.ppc64le",
+			"integrity": "sha256-y8oZQWOJZalFEfql81l5dMSrxnOgeU5nKglI5gu0ZPA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libpng-1.6.40-13.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libpng-2__1.6.40-13.el10.s390x",
 			"integrity": "sha256-z2Qi/rb3nkduGYnh3nA8bGVD6prvt2d2fqLmAu60Ao8=",
 			"urls": [
@@ -6431,6 +7292,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libpsl-0.21.1-5.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/42bd5fb4b34c993c103ea2d47fc69a0fcc231fcfb88646ed55403519868caa94"
+			]
+		},
+		{
+			"name": "libpsl-0__0.21.5-6.el10.ppc64le",
+			"integrity": "sha256-HoqHuLxcZL5WWcE3UsIQwEry3ZhjFFd+PPeVY1fMNJw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libpsl-0.21.5-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6482,6 +7350,13 @@
 			]
 		},
 		{
+			"name": "libpwquality-0__1.4.5-13.el10.ppc64le",
+			"integrity": "sha256-n1DEIjabtNj47Donso/DeYOZ9+xdlFH7WhWHSknVqzc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libpwquality-1.4.5-13.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libpwquality-0__1.4.5-13.el10.s390x",
 			"integrity": "sha256-e8hSK/pmfM8scdNQRqzl7FiyrdaFyMTSIJF25sQkCZ0=",
 			"urls": [
@@ -6521,6 +7396,13 @@
 			]
 		},
 		{
+			"name": "librtas-0__2.0.6-4.el10.ppc64le",
+			"integrity": "sha256-/5Q+wDWcBBFrlC3elna9FcKwTzczAF0foN34Yox5pK8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/librtas-2.0.6-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libseccomp-0__2.5.2-2.el9.x86_64",
 			"integrity": "sha256-1cHERz6/X9nGBeuGYRjXQozeybGI2xjkVUWAHMKmicM=",
 			"urls": [
@@ -6534,6 +7416,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libseccomp-2.5.6-1.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/322aa4ea140a63645c7f086b58a08346617eea2efee8044287b76373d633b65f"
+			]
+		},
+		{
+			"name": "libseccomp-0__2.5.6-1.el10.ppc64le",
+			"integrity": "sha256-NJwtITqCAW0ypYrPQl9/quyKQkiPF/CZAtVxGR0+wDI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libseccomp-2.5.6-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6574,6 +7463,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libseccomp-2.5.6-1.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/73779d9eb83b4334fb312a7a6bcf7764780777f168724d7e57f6477fd912ac0a"
+			]
+		},
+		{
+			"name": "libselinux-0__3.11-1.el10.ppc64le",
+			"integrity": "sha256-IudLThvm5zsfr93T/0H5uDALg6frSirH4gpo4RoUhjQ=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libselinux-3.11-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6633,6 +7529,13 @@
 			]
 		},
 		{
+			"name": "libselinux-utils-0__3.11-1.el10.ppc64le",
+			"integrity": "sha256-kRKvSXXC94hunLqVE//3A0Ub3RpL65qPvU+Va4spUxE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libselinux-utils-3.11-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libselinux-utils-0__3.11-3.el10.aarch64",
 			"integrity": "sha256-o+tdwIWBS2rlyo2hubcCF6Mhs2QVQZyMthuTiKyCgJo=",
 			"urls": [
@@ -6689,6 +7592,13 @@
 			]
 		},
 		{
+			"name": "libsemanage-0__3.11-1.el10.ppc64le",
+			"integrity": "sha256-GkHFSUl0knyXLQ8djo7ueCv5bPpYKnIVwVJdRjiGC60=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libsemanage-3.11-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libsemanage-0__3.11-3.el10.aarch64",
 			"integrity": "sha256-UsEfXZ4Beoa9Etmqial1o4sHo/+hQDUs/4KZzU4AL5g=",
 			"urls": [
@@ -6734,6 +7644,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libsemanage-3.6-5.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/3dcf6e7f2779434d9dc7aef0065c3a2977792170264a60d4324f6625bb9cd69a"
+			]
+		},
+		{
+			"name": "libsepol-0__3.11-1.el10.ppc64le",
+			"integrity": "sha256-lkwsLbZaKIXqi1i1zBy8MTQcVlvZRow2YOiW2N3RcZc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libsepol-3.11-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -6841,6 +7758,13 @@
 			]
 		},
 		{
+			"name": "libslirp-0__4.7.0-10.el10.ppc64le",
+			"integrity": "sha256-25dls8c3/NA0BcQTBQNCadklNBvHRynL8EKpTuZHCUI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libslirp-4.7.0-10.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libslirp-0__4.7.0-11.el10.aarch64",
 			"integrity": "sha256-85WhI5WNNEpUkMc/MCafJD0iL4fwdgKqg45zKVqOml4=",
 			"urls": [
@@ -6894,6 +7818,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libsmartcols-2.37.4-27.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/207adc3397575338e49eb87bc94e9bf67a5600ec1318ee3f9da134cacba74ba7"
+			]
+		},
+		{
+			"name": "libsmartcols-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-+kUnMJNyOkf9RlZ6at31p/9UNjux2MMoURAjSC2MRF0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libsmartcols-2.40.2-20.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -7041,6 +7972,13 @@
 			]
 		},
 		{
+			"name": "libssh-0__0.12.0-2.el10.ppc64le",
+			"integrity": "sha256-YymE0a9d3tkS1K+/tT2YgjfMYFYZZkCAzovnAaipBXg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libssh-0.12.0-2.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libssh-0__0.12.2-2.el10.aarch64",
 			"integrity": "sha256-KeCRJTwDa2g6iehI6EuiTKvnk12JtbkAqTcsQv7ZLrU=",
 			"urls": [
@@ -7078,6 +8016,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libssh-config-0.10.4-19.el9.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca"
+			]
+		},
+		{
+			"name": "libssh-config-0__0.12.0-2.el10.ppc64le",
+			"integrity": "sha256-DwJuGPNtV7tVVnNokgQgoo9fc4RhL6A0jRVCQfQXG0I=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libssh-config-0.12.0-2.el10.noarch.rpm"
 			]
 		},
 		{
@@ -7216,6 +8161,13 @@
 			]
 		},
 		{
+			"name": "libstdc__plus____plus__-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-/s3KVAeLtM7sgsg0s1eplo8f9JQqQ3gvv/mAAY1kZDY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libstdc++-14.4.1-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libstdc__plus____plus__-0__14.4.1-5.el10.aarch64",
 			"integrity": "sha256-3WvfSlhYYppPe4MlSfCN6GSwLktVqU2a+i++QBwDJqE=",
 			"urls": [
@@ -7280,6 +8232,13 @@
 			]
 		},
 		{
+			"name": "libtasn1-0__4.20.0-5.el10.ppc64le",
+			"integrity": "sha256-NXc76Um90swf94HP0OWci/kK5DPQGddHhHfJm1SiV0o=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libtasn1-4.20.0-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libtasn1-0__4.20.0-5.el10.s390x",
 			"integrity": "sha256-BLrBkC0Onb7F5nY3sJUv+PJ0uG4NIm+uCTUWdccFi28=",
 			"urls": [
@@ -7328,6 +8287,13 @@
 			]
 		},
 		{
+			"name": "libtirpc-0__1.3.5-1.el10.ppc64le",
+			"integrity": "sha256-WNbzgwW5PoGMvw6ehG4mPAYWWu/VslOGvOZutC00zII=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libtirpc-1.3.5-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libtirpc-0__1.3.5-2.el10.aarch64",
 			"integrity": "sha256-HjHGMTqwx+9qmsSoKfKiLoZdjKdIKnQnG0FOY6wCxt4=",
 			"urls": [
@@ -7365,6 +8331,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libtool-ltdl-2.4.6-46.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/a04d5a4ccd83b8903e2d7fe76208f57636a6ed07f20e0d350a2b1075c15a2147"
+			]
+		},
+		{
+			"name": "libtpms-0__0.9.6-10.el10.ppc64le",
+			"integrity": "sha256-gzzV/vn7cK91zn/eIKmFp/+eSkE+E8AG1IbPEF6U0wA=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/l/libtpms-0.9.6-10.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -7432,6 +8405,13 @@
 			]
 		},
 		{
+			"name": "libubsan-0__14.4.1-1.el10.ppc64le",
+			"integrity": "sha256-f8XMa3Eo/EUKWJkCMw2kx1OISZz3E30h53fHjq+ZEfk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libubsan-14.4.1-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libubsan-0__14.4.1-5.el10.aarch64",
 			"integrity": "sha256-nXcMJabc48mIidoY3aSnq+N3vAuD02sacMkDFhDioo0=",
 			"urls": [
@@ -7480,6 +8460,13 @@
 			]
 		},
 		{
+			"name": "libunistring-0__1.1-10.el10.ppc64le",
+			"integrity": "sha256-GJK3YHHiOLY0JzlfYSU+NJqU7uhK2qpLb4mv7Dp4K54=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libunistring-1.1-10.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libunistring-0__1.1-10.el10.s390x",
 			"integrity": "sha256-nEXd7G/6USAaVwuYgekne48iyOtA7mK0XTwrhr3I7qw=",
 			"urls": [
@@ -7501,6 +8488,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/liburing-2.12-1.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/29f16a2950ef7ddaae31d7806d98961bf1f7d1772623782ae45cc687a3980c62"
+			]
+		},
+		{
+			"name": "liburing-0__2.12-1.el10.ppc64le",
+			"integrity": "sha256-nL1LbwZXbVoxW3tnxJqp7LqG2rHVtn2ZX10kfo+HNio=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/liburing-2.12-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -7560,6 +8554,13 @@
 			]
 		},
 		{
+			"name": "libusb1-0__1.0.30-1.el10.ppc64le",
+			"integrity": "sha256-ig4lIWlp4J9l54DTk23D6NYCPPmAPx0HRKIM+JWe1D4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libusb1-1.0.30-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libusb1-0__1.0.30-1.el10.s390x",
 			"integrity": "sha256-/AoHMkxUZeMdHPnziaz39pAozO3DlGZH+iTfJLvnBGA=",
 			"urls": [
@@ -7613,6 +8614,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libutempter-1.2.1-15.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/6444bf715fdd137bd1bd096d9903e29516c609d41113139756df2e9316825d6a"
+			]
+		},
+		{
+			"name": "libutempter-0__1.2.1-15.el10.ppc64le",
+			"integrity": "sha256-tmBCTH+1YMWNTTgfhKFhEUt0hXpEA++dgriyzPP/GRM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libutempter-1.2.1-15.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -7688,6 +8696,13 @@
 			]
 		},
 		{
+			"name": "libuuid-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-r3b/eQKiFeZTIERhL2J47vuVswNY0zyXzJEsh2VnvgI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libuuid-2.40.2-20.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libuuid-0__2.40.2-23.el10.aarch64",
 			"integrity": "sha256-hXQewbQJiGJFCyzQ3s2fF8OS3aSpNFVRb6ArKrwybTg=",
 			"urls": [
@@ -7717,6 +8732,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libverto-0.3.2-10.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/0583db7823a8f33a1e09db1e4aa389c10bc98b58de3bd985b6f67be5351d814a"
+			]
+		},
+		{
+			"name": "libverto-0__0.3.2-10.el10.ppc64le",
+			"integrity": "sha256-vRFvJtGiWQItGHC0wqDss2jSjFlcvNP6hmaRJV5S2/k=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libverto-0.3.2-10.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -7784,6 +8806,13 @@
 			]
 		},
 		{
+			"name": "libvirt-client-0__12.5.0-3.el10.ppc64le",
+			"integrity": "sha256-zjdwr7epLR0iseZw/iz7WbG96zuShTj/ysJsDIlQ7Yw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libvirt-client-12.5.0-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libvirt-client-0__12.5.0-4.el10.aarch64",
 			"integrity": "sha256-NGiO3BkekyL4V7BloL41g1++IIeg/YSksiVZ9/rhpRQ=",
 			"urls": [
@@ -7839,6 +8868,13 @@
 			]
 		},
 		{
+			"name": "libvirt-daemon-common-0__12.4.0-1.virt.el10.ppc64le",
+			"integrity": "sha256-QM/ARGs8ei+dUWJf7LCM62Yzdv2rNw0NipJ7UwpncVA=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/l/libvirt-daemon-common-12.4.0-1.virt.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libvirt-daemon-common-0__12.5.0-4.el10.aarch64",
 			"integrity": "sha256-s5nk2KS0YTZS7Vm6xDLDN3xJhizrEfrIzEfl6FQwGnA=",
 			"urls": [
@@ -7891,6 +8927,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-qemu-11.10.0-19.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/0ffeea50f7d3c9c8009bf14cac3b69c7d6295722ce4be0f03eb8a42a5f0b2c45"
+			]
+		},
+		{
+			"name": "libvirt-daemon-driver-qemu-0__12.4.0-1.virt.el10.ppc64le",
+			"integrity": "sha256-Ht0YrCT2maq29a0stiR+J8/C+Kl0Vd+TXEnTAV0JMkM=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/l/libvirt-daemon-driver-qemu-12.4.0-1.virt.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8027,6 +9070,13 @@
 			]
 		},
 		{
+			"name": "libvirt-daemon-log-0__12.4.0-1.virt.el10.ppc64le",
+			"integrity": "sha256-m22I6H0R/NIK9GMu8jBHIBEMHnFgoq8PR3iUVE1Ng6w=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/l/libvirt-daemon-log-12.4.0-1.virt.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libvirt-daemon-log-0__12.5.0-4.el10.aarch64",
 			"integrity": "sha256-LdBy/0wmZDF8NCbDNYjMPMgmsSDpJJHbvCWQ6C8dBVo=",
 			"urls": [
@@ -8072,6 +9122,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/CRB/x86_64/os/Packages/libvirt-devel-11.10.0-19.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/efbb32dca5b7d9d8e8aa8793dba35aa84ccdaa9018834dd8ce6d2a77d1584a45"
+			]
+		},
+		{
+			"name": "libvirt-devel-0__12.5.0-3.el10.ppc64le",
+			"integrity": "sha256-NcNrjn+uX7q6qfWziHSaqxYROuFitaunQzg183RL3W0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/CRB/ppc64le/os/Packages/libvirt-devel-12.5.0-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8130,6 +9187,20 @@
 			]
 		},
 		{
+			"name": "libvirt-libs-0__12.4.0-1.virt.el10.ppc64le",
+			"integrity": "sha256-sbR13LQvHOymUTT3q5o/I0i6iZj9YIY2t9vAtJcFBl4=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/l/libvirt-libs-12.4.0-1.virt.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "libvirt-libs-0__12.5.0-3.el10.ppc64le",
+			"integrity": "sha256-vfq8vL71F/l6HhrWBtRfo+fFU2r9xP1R2MFuOR/4Luk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libvirt-libs-12.5.0-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libvirt-libs-0__12.5.0-4.el10.aarch64",
 			"integrity": "sha256-MA3Zey3jmzQ+yhL5lCPfvMhA2T1QcB0hEKrQ7NrVA04=",
 			"urls": [
@@ -8159,6 +9230,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libwsman1-2.8.1-3.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/be19f26c5caf0c90cbd564d1c159ca16bda32e5cb605c76e285ee8baeaa07592"
+			]
+		},
+		{
+			"name": "libwsman1-0__2.8.1-3.el10.ppc64le",
+			"integrity": "sha256-aV1nNl909F4HI0Hki4wR1PVSsWoB5zD920eeEjisVbU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libwsman1-2.8.1-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8210,6 +9288,13 @@
 			]
 		},
 		{
+			"name": "libxcrypt-0__4.4.36-10.el10.ppc64le",
+			"integrity": "sha256-oLhmvuEL+OSUQ9yxY+H2gyT768Bfe3/G+dP65Qcuy9M=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libxcrypt-4.4.36-10.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libxcrypt-0__4.4.36-10.el10.s390x",
 			"integrity": "sha256-0UxVI91sfyMyd6y7sR+yZE8m6R2hjmGErmrUReODWjY=",
 			"urls": [
@@ -8255,6 +9340,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libxcrypt-devel-4.4.36-10.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/2f86c95726f3c3efdcb2d97f5d0020e86d254defebb084df7c13a5fa51442b5a"
+			]
+		},
+		{
+			"name": "libxcrypt-devel-0__4.4.36-10.el10.ppc64le",
+			"integrity": "sha256-5VarysfgtzLk3MaRrSk1DgkcK2LhBl7CYQJIB1QNrMs=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/libxcrypt-devel-4.4.36-10.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8306,6 +9398,13 @@
 			]
 		},
 		{
+			"name": "libxcrypt-static-0__4.4.36-10.el10.ppc64le",
+			"integrity": "sha256-oS4WrXVWvdofTGVtJypSfltmxrM4oF9OeghPQuOscpw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/CRB/ppc64le/os/Packages/libxcrypt-static-4.4.36-10.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libxcrypt-static-0__4.4.36-10.el10.s390x",
 			"integrity": "sha256-QtZJRyStnrlpSawGMrlli0iMXbhNeqL52z0gGYop+f4=",
 			"urls": [
@@ -8319,6 +9418,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/CRB/x86_64/os/Packages/libxcrypt-static-4.4.36-10.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/a4b6f28908fa252bac1c366f91bb37117c0b56ebce1743933dcf2029f10f86c0"
+			]
+		},
+		{
+			"name": "libxml2-0__2.12.5-14.el10.ppc64le",
+			"integrity": "sha256-YzizNtZnpqI5GwoZckTUb8Lp7aSpQrQUC0rfA2Cj7YI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libxml2-2.12.5-14.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8449,6 +9555,13 @@
 			]
 		},
 		{
+			"name": "libzstd-0__1.5.5-9.el10.ppc64le",
+			"integrity": "sha256-5SmljWQhd9FIB8njgdxrungQ7S2+QiEBsbKiLveRg+w=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/libzstd-1.5.5-9.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "libzstd-0__1.5.5-9.el10.s390x",
 			"integrity": "sha256-WdKad6V5K7xM5Cs6xwCh33dqzgWOBA85E3TwEdOfDu8=",
 			"urls": [
@@ -8537,6 +9650,13 @@
 			]
 		},
 		{
+			"name": "lz4-libs-0__1.9.4-8.el10.ppc64le",
+			"integrity": "sha256-GN2nkM51vaUe/Sep3mBKypJjAF5kvrInWA511zfrQFU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/lz4-libs-1.9.4-8.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "lz4-libs-0__1.9.4-8.el10.s390x",
 			"integrity": "sha256-vQukhRQcqpMckwVAoVClWomrPfxrukSKpZLluVUd7i4=",
 			"urls": [
@@ -8558,6 +9678,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/lzo-2.10-14.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/677b7730dfa8e554a8ddd22940c5c6288b0d51cb09e9547c150905e856fb0575"
+			]
+		},
+		{
+			"name": "lzo-0__2.10-14.el10.ppc64le",
+			"integrity": "sha256-1YJeTJ3NPKRjCy3+lZJlMFftlat1yUcVM/+n2RauAfM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/lzo-2.10-14.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8606,6 +9733,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/lzop-1.04-16.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/e463088918132202d22ada263686b6b723af02b6a49066fd6f9d48cf191cb25e"
+			]
+		},
+		{
+			"name": "lzop-0__1.04-16.el10.ppc64le",
+			"integrity": "sha256-4Z+tr6+3fMjpC8jw+B2Z3VJ7It3zabB4A8QyQ2gWF7M=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/lzop-1.04-16.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8681,6 +9815,13 @@
 			]
 		},
 		{
+			"name": "make-1__4.4.1-9.el10.ppc64le",
+			"integrity": "sha256-qg1izS7GmxPVuWOF+0atwJT0yS9GICYN6ReezdyyYrE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/make-4.4.1-9.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "make-1__4.4.1-9.el10.s390x",
 			"integrity": "sha256-qhOM16QfiwVNvs10Ri55a0fVjNkFiti1ZzTAzyQtzYA=",
 			"urls": [
@@ -8702,6 +9843,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/mpdecimal-2.5.1-12.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/f7755f98208b3f400c950ba46acf568f113029893fede5770d19eedadfa0b3ea"
+			]
+		},
+		{
+			"name": "mpdecimal-0__2.5.1-12.el10.ppc64le",
+			"integrity": "sha256-Jn6FNHInpmZvJU1uSutM3vwLOxbkIIf8sYz+nPcpTls=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/mpdecimal-2.5.1-12.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8761,6 +9909,13 @@
 			]
 		},
 		{
+			"name": "mpfr-0__4.2.1-8.el10.ppc64le",
+			"integrity": "sha256-swmf5cLTZzKtrfxwro6P6GTbzv58htgpqwEYVWW1jRE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/mpfr-4.2.1-8.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "mpfr-0__4.2.1-8.el10.s390x",
 			"integrity": "sha256-O0hYwmZHi1FzuQxlDJ0LvnqfhMMb3h+4WscJBRUx+Y8=",
 			"urls": [
@@ -8774,6 +9929,41 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/mpfr-4.2.1-8.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/351ac05205dd7c29daecbeeb7e53bab4a130060d1d1d1f610097d8b5fc30289f"
+			]
+		},
+		{
+			"name": "nbdkit-0__1.46.2-1.el10.ppc64le",
+			"integrity": "sha256-5vleeOOV3h1l+CShGkTPPyRxTBuuoxcoacKKdZEFHXA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/nbdkit-1.46.2-1.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "nbdkit-basic-filters-0__1.46.2-1.el10.ppc64le",
+			"integrity": "sha256-Nsurid1Z3naaEy1u8GpaSRVu0DXYgBKfnYq/85ZdE1o=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/nbdkit-basic-filters-1.46.2-1.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "nbdkit-basic-plugins-0__1.46.2-1.el10.ppc64le",
+			"integrity": "sha256-lip5Bc1XnAVRGb8jNQkkbaD9LGgouF/iVbGyTFSm/mA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/nbdkit-basic-plugins-1.46.2-1.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "nbdkit-curl-plugin-0__1.46.2-1.el10.ppc64le",
+			"integrity": "sha256-DoZA1OBhnfan1lnM+gF3pDaTHKapN7PlfqAUZLWtTmc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/nbdkit-curl-plugin-1.46.2-1.el10.ppc64le.rpm"
+			]
+		},
+		{
+			"name": "nbdkit-server-0__1.46.2-1.el10.ppc64le",
+			"integrity": "sha256-rKnb2I6P5jmQbcaM9/GR/peUdP40fyNuNX63W0tG5Ug=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/nbdkit-server-1.46.2-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8798,6 +9988,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/ncurses-base-6.4-15.20240127.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/9feb09b8a1f86ca76ed7dd6f66476b05fde5084757501cf24be4b8e836a99693"
+			]
+		},
+		{
+			"name": "ncurses-base-0__6.4-15.20240127.el10.ppc64le",
+			"integrity": "sha256-n+sJuKH4bKdu191vZkdrBf3lCEdXUBzyS+S46DaplpM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/ncurses-base-6.4-15.20240127.el10.noarch.rpm"
 			]
 		},
 		{
@@ -8838,6 +10035,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/ncurses-libs-6.4-15.20240127.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/3436974a653ed58ff9bb3fe4cab25f3b2b81e672b5e034cc8c951ccd947f3257"
+			]
+		},
+		{
+			"name": "ncurses-libs-0__6.4-15.20240127.el10.ppc64le",
+			"integrity": "sha256-IDdyD9zGi1gGy/TQEMnDiCp0sSzwWU2cyfsrIzhbEpY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/ncurses-libs-6.4-15.20240127.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -8921,6 +10125,13 @@
 			]
 		},
 		{
+			"name": "nftables-1__1.1.5-5.el10.ppc64le",
+			"integrity": "sha256-ikwpHDWZ8J5YL1PYs1pzPz6tlauR1B06/HGzW0Z6qks=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/nftables-1.1.5-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "nftables-1__1.1.7-2.el10.aarch64",
 			"integrity": "sha256-RH9Ou89iWWDcfBaPLDcfu0XN37YxdCohW8dNr9DMxQo=",
 			"urls": [
@@ -8974,6 +10185,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/nmap-ncat-7.92-5.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/7975edb3d4e9c583a41707bdd6f4d21dee67e571f7b7338352d75cf09130612e"
+			]
+		},
+		{
+			"name": "nmap-ncat-4__7.92-5.el10.ppc64le",
+			"integrity": "sha256-aMSo5uGskjz5tr1bGWe63OUumYOyRTEYmRf27yisJoU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/nmap-ncat-7.92-5.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9041,6 +10259,13 @@
 			]
 		},
 		{
+			"name": "numactl-libs-0__2.0.19-3.el10.ppc64le",
+			"integrity": "sha256-zrOB7Ae8RH92GUIxFlmeUhATJb8fzcfZwgDhMxE+1ik=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/numactl-libs-2.0.19-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "numactl-libs-0__2.0.19-3.el10.s390x",
 			"integrity": "sha256-GEvQCFzAPXTjF6Kq1HL6djj//DXk4aMUcA4xsAOYpsw=",
 			"urls": [
@@ -9097,6 +10322,13 @@
 			]
 		},
 		{
+			"name": "numad-0__0.5-50.20251104git.el10.ppc64le",
+			"integrity": "sha256-1Z64d6ehVV+oOpD3mHVlTDzXcC2OMhQR7Uwos1MpHTI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/numad-0.5-50.20251104git.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "numad-0__0.5-50.20251104git.el10.x86_64",
 			"integrity": "sha256-kd75pG7ntu41oRJ2mHx+rOWxjpfW2Wf+CROeCgHLBzE=",
 			"urls": [
@@ -9118,6 +10350,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/numad-0.5-50.20251104git.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/e35e13a43887728741cb976b02ab2a99455964f374c44a23421a7970c814f19e"
+			]
+		},
+		{
+			"name": "openldap-0__2.6.13-1.el10.ppc64le",
+			"integrity": "sha256-ZGy/9zmIp3j6c3Kwj5cl1rIbZxfhvqlRQTnOLfOo0Uc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/openldap-2.6.13-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9192,6 +10431,13 @@
 			]
 		},
 		{
+			"name": "openssl-fips-provider-1__3.5.7-3.el10.ppc64le",
+			"integrity": "sha256-6GlvcTdWuCcGFwg9ciwy0Vlck1h9tKYC39TmLO4GRlw=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/openssl-fips-provider-3.5.7-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "openssl-libs-1__3.2.2-6.el9.x86_64",
 			"integrity": "sha256-Sgopown3K6ZaLQstS1FjclNSD2oKG9RkDwoJ99dVVzg=",
 			"urls": [
@@ -9244,6 +10490,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/openssl-libs-3.5.10-1.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/ec421953455775373296c030340784c2c8d1dfb03d1ad682b130b377bc7833d8"
+			]
+		},
+		{
+			"name": "openssl-libs-1__3.5.7-3.el10.ppc64le",
+			"integrity": "sha256-vh1dMMSWRJj0khSUR+Gxzr4VMsPtdxxi4LUgFqcrTLM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/openssl-libs-3.5.7-3.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9311,6 +10564,13 @@
 			]
 		},
 		{
+			"name": "p11-kit-0__0.26.4-1.el10.ppc64le",
+			"integrity": "sha256-Rxmm08rzJGaYSWN/7EL8zDUU1i7zdK2lgVpgCFagUdQ=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/p11-kit-0.26.4-1.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "p11-kit-0__0.26.4-1.el9.aarch64",
 			"integrity": "sha256-l2nS0r+n20kyGL26FAdd8kKFQ4F+ElxF+HdUgiNs4qo=",
 			"urls": [
@@ -9364,6 +10624,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/p11-kit-trust-0.25.3-3.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/f3b18cc69d79899e17d7c7514a4e350bdd6166a37e979fee5dcfbdc7921a02fa"
+			]
+		},
+		{
+			"name": "p11-kit-trust-0__0.26.4-1.el10.ppc64le",
+			"integrity": "sha256-F0WWvVHoZYxbxPHhB24qgyc5bjLLJHbFXs+DvDdzhFE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/p11-kit-trust-0.26.4-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9446,6 +10713,13 @@
 			]
 		},
 		{
+			"name": "pam-0__1.6.1-10.el10.ppc64le",
+			"integrity": "sha256-QZKPjx2ptqb+eAb+K1hn/7AGSIzI98KEeFcr44J7Fg0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pam-1.6.1-10.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "pam-0__1.6.1-11.el10.aarch64",
 			"integrity": "sha256-/Xk9GoQ7lk9LNAGvmXQIQ0rJ1DehRjjgbGy0b8x9cp4=",
 			"urls": [
@@ -9467,6 +10741,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/pam-1.6.1-11.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/efe85d43b11c5f60c2d18422740c8d8cc92dff79a5a5d79dbf424019f613d8f0"
+			]
+		},
+		{
+			"name": "pam-libs-0__1.6.1-10.el10.ppc64le",
+			"integrity": "sha256-CoCNl7ZiUQmck2a5aOOOYe5zf1Rj19S5fGUFkid+uKk=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pam-libs-1.6.1-10.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9531,6 +10812,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/parted-3.6-8.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/008547b98beed1003097ed9b6fcdcc5c1545b28c32195e8e867b8b871a049e42"
+			]
+		},
+		{
+			"name": "passt-0__0__caret__20260611.ga9c61ff-1.el10.ppc64le",
+			"integrity": "sha256-oEIrazJIdCeNKSk5Hvhjock/I9a3fLeEkWfIkfC/GWA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/passt-0%5E20260611.ga9c61ff-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9662,6 +10950,13 @@
 			]
 		},
 		{
+			"name": "pcre2-0__10.44-1.el10.3.ppc64le",
+			"integrity": "sha256-4qtEM32bxZwBDKiPKpYPj3YXW9ZbUHP1+22yK2mQ0nE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pcre2-10.44-1.el10.3.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "pcre2-syntax-0__10.40-6.el9.x86_64",
 			"integrity": "sha256-vjaoT24xGlkZBmTWGkZkcTkasB+3e9HSNI6adkFK3tQ=",
 			"urls": [
@@ -9683,6 +10978,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/pcre2-syntax-10.44-1.4.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/ea0b3e9690d614d677a310647126277c0aa190bae8af1e0058ca6086f49e60c0"
+			]
+		},
+		{
+			"name": "pcre2-syntax-0__10.44-1.el10.3.ppc64le",
+			"integrity": "sha256-cd6HESqEbfQ5sLM4GzX7uoxuchCcakeVwd6W5Iu8XUA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pcre2-syntax-10.44-1.el10.3.noarch.rpm"
 			]
 		},
 		{
@@ -9715,6 +11017,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/pixman-0.43.4-2.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/dc2c0f98c210e8209690b1d2a4fffa348b6ad22062461f4b3ebc7d7f6dd0246e"
+			]
+		},
+		{
+			"name": "pixman-0__0.43.4-2.el10.ppc64le",
+			"integrity": "sha256-6/zEs3CSOZayzEDuXGWKJ3B5n37HSD3Njm7BKumrdaU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/pixman-0.43.4-2.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9766,6 +11075,13 @@
 			]
 		},
 		{
+			"name": "pkgconf-0__2.1.0-3.el10.ppc64le",
+			"integrity": "sha256-7DRJSuP/dJFwzrtqaSdMNNaz0gw9CXOGo6QuVq1OYfo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pkgconf-2.1.0-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "pkgconf-0__2.1.0-3.el10.s390x",
 			"integrity": "sha256-AQlzvdVR6EieuXRGcB/fMQC43Qsep+/WUEEtiGnYGBo=",
 			"urls": [
@@ -9795,6 +11111,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/pkgconf-m4-2.1.0-3.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/4de2147846658c2849aa28f756e5e906a3012be53e656b4a39ae77076286e828"
+			]
+		},
+		{
+			"name": "pkgconf-m4-0__2.1.0-3.el10.ppc64le",
+			"integrity": "sha256-TeIUeEZljChJqij3VuXpBqMBK+U+ZWtKOa53B2KG6Cg=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pkgconf-m4-2.1.0-3.el10.noarch.rpm"
 			]
 		},
 		{
@@ -9830,6 +11153,13 @@
 			]
 		},
 		{
+			"name": "pkgconf-pkg-config-0__2.1.0-3.el10.ppc64le",
+			"integrity": "sha256-8gbgQ7D4ACc0EsBSBEkdFxXvU1SrNrXXi9WqVDGdvU0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/pkgconf-pkg-config-2.1.0-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "pkgconf-pkg-config-0__2.1.0-3.el10.s390x",
 			"integrity": "sha256-+JXyLvuqWk+XhgCz30gOq6t7su6n8PjpCJerTXauIQI=",
 			"urls": [
@@ -9851,6 +11181,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/policycoreutils-3.11-1.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/fcba2137d59dc834ee206d0589097f9403695bd9326180986c248e4d76fbf2ca"
+			]
+		},
+		{
+			"name": "policycoreutils-0__3.11-1.el10.ppc64le",
+			"integrity": "sha256-b2gnQUfxr70iyAB9in29SGWwvFGgx8BgN6LKFaNjUW0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/policycoreutils-3.11-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -9933,6 +11270,13 @@
 			]
 		},
 		{
+			"name": "polkit-0__125-6.el10.ppc64le",
+			"integrity": "sha256-nx8L3dUCeNeaBGvSjLshguCc69xPgsCf7do4/2W6TsE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/polkit-125-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "polkit-0__125-7.el10.aarch64",
 			"integrity": "sha256-d/ECIEINPxrU/Y8K/7O5lGSh++TxvZUNL7jLOCdvmdQ=",
 			"urls": [
@@ -9986,6 +11330,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/polkit-libs-0.117-16.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/4b8616d20a53c5e7d48ee04020359e6090e32064387c441dde3fe8b486aeee09"
+			]
+		},
+		{
+			"name": "polkit-libs-0__125-6.el10.ppc64le",
+			"integrity": "sha256-UzGpn/FYMy+ukthPw5VMV97wDydMuwRhrtcZdU6a52g=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/polkit-libs-125-6.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -10069,6 +11420,13 @@
 			]
 		},
 		{
+			"name": "popt-0__1.19-8.el10.ppc64le",
+			"integrity": "sha256-Dn+MxIMj+C2Dc5dE7672F+oWKVwhhAge0AkNuxkblq8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/popt-1.19-8.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "procps-ng-0__3.3.17-15.el9.aarch64",
 			"integrity": "sha256-92EnPLITwcVkQpjbsMAKboWztHsKA9BzV9/IjX5UBPw=",
 			"urls": [
@@ -10098,6 +11456,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/procps-ng-4.0.4-13.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/b74d17d9a9714bd136fac18fe7d29f5edd8cf53d357cec63959384d9f35692be"
+			]
+		},
+		{
+			"name": "procps-ng-0__4.0.4-13.el10.ppc64le",
+			"integrity": "sha256-/CXcteb95gyhGsDWPDyVp6jxuvz7BO7zfpmIobcG8/k=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/procps-ng-4.0.4-13.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -10149,6 +11514,13 @@
 			]
 		},
 		{
+			"name": "protobuf-c-0__1.5.0-6.el10.ppc64le",
+			"integrity": "sha256-ZPS3LktLwB4EXCjpbUBrkWP0cxOulfpP4dGZ/CF5V9I=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/protobuf-c-1.5.0-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "protobuf-c-0__1.5.0-6.el10.s390x",
 			"integrity": "sha256-cMF/OAXp7Lbq7wwTroO4iUBcIr3wnq/HTT8Lom4IgsA=",
 			"urls": [
@@ -10197,6 +11569,13 @@
 			]
 		},
 		{
+			"name": "psmisc-0__23.6-8.el10.ppc64le",
+			"integrity": "sha256-w37Om+AW9JhGsKxde1UlvwSfPGLcbn1UEw7HHz7Scy0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/psmisc-23.6-8.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "psmisc-0__23.6-8.el10.s390x",
 			"integrity": "sha256-PA83JLQEDHpsB/VAWFDtFy+QbaqaeQTNeMjlLGgNRhE=",
 			"urls": [
@@ -10234,6 +11613,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/publicsuffix-list-dafsa-20240107-5.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/440cb6e03187dfd68f62abf1dd751ace84ec8e2179d7de45dde348cf2e7dba11"
+			]
+		},
+		{
+			"name": "publicsuffix-list-dafsa-0__20240107-5.el10.ppc64le",
+			"integrity": "sha256-RAy24DGH39aPYqvx3XUazoTsjiF5195F3eNIzy59uhE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/publicsuffix-list-dafsa-20240107-5.el10.noarch.rpm"
 			]
 		},
 		{
@@ -10461,6 +11847,13 @@
 			]
 		},
 		{
+			"name": "python3-libs-0__3.12.13-3.el10.ppc64le",
+			"integrity": "sha256-d+LYqesq6DlIKPcTdoe96xuZpJiFK5AJHcnWrXrLda8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/python3-libs-3.12.13-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "python3-libs-0__3.12.16-3.el10.aarch64",
 			"integrity": "sha256-/O8B1lG5yFLD1OFf2+y0m45zmbOW2qfTSqlB9yAExgU=",
 			"urls": [
@@ -10522,6 +11915,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/python3-pip-wheel-23.3.2-11.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/6bcd3976b56848076c8be3cacd495d39049ebeacc3dfd8dc70975df2f21d078a"
+			]
+		},
+		{
+			"name": "python3-pip-wheel-0__23.3.2-11.el10.ppc64le",
+			"integrity": "sha256-a805drVoSAdsi+PKzUldOQSevqzD39jccJdd8vIdB4o=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/python3-pip-wheel-23.3.2-11.el10.noarch.rpm"
 			]
 		},
 		{
@@ -10692,11 +12092,25 @@
 			]
 		},
 		{
+			"name": "qemu-img-18__10.1.0-19.virt.el10.ppc64le",
+			"integrity": "sha256-SNjpNibRiXp3gfRHwjX/3h73eWmGVdqZfKpCvdDFKtg=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/q/qemu-img-10.1.0-19.virt.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "qemu-img-18__10.1.0-28.el10.aarch64",
 			"integrity": "sha256-cgGf3oj7zv6J/EYFUEU+IHrtBQVSuRCYKaJM1N23QgU=",
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-img-10.1.0-28.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/72019fde88fbcefe89fc460550453e207aed050552b9109829a24cd4ddb74205"
+			]
+		},
+		{
+			"name": "qemu-img-18__10.1.0-28.el10.ppc64le",
+			"integrity": "sha256-x5qtxnCV0V0H9biVjhKVO4pJFfcXWxl+z4ace9eaww0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/qemu-img-10.1.0-28.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -10744,6 +12158,13 @@
 			"integrity": "sha256-NFs9rmJqdW8WAyHgJXdNPT4ZOnZziOaf/IMup1mIsWY=",
 			"urls": [
 				"https://storage.googleapis.com/builddeps/345b3dae626a756f160321e025774d3d3e193a767388e69ffc832ea75988b166"
+			]
+		},
+		{
+			"name": "qemu-kvm-common-18__10.1.0-19.virt.el10.ppc64le",
+			"integrity": "sha256-U7r2s3DDsepnuXgTNPBh7WchnT8bNe+fAH6uQPWk/ec=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/q/qemu-kvm-common-10.1.0-19.virt.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -10799,6 +12220,13 @@
 			"integrity": "sha256-qjZSG5R6eNLQbZDhqPXXS6tf+7ttjKjZOUl0d8SHhWU=",
 			"urls": [
 				"https://storage.googleapis.com/builddeps/aa36521b947a78d2d06d90e1a8f5d74bab5ffbbb6d8ca8d939497477c4878565"
+			]
+		},
+		{
+			"name": "qemu-kvm-core-18__10.1.0-19.virt.el10.ppc64le",
+			"integrity": "sha256-0VP5zzMEDc0+gwM32dzAQXPGLMPrH1WcxEC8NzPbOrc=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/q/qemu-kvm-core-10.1.0-19.virt.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11034,6 +12462,13 @@
 			]
 		},
 		{
+			"name": "qemu-pr-helper-18__10.1.0-19.virt.el10.ppc64le",
+			"integrity": "sha256-oQzkxXxKzQztpfLKpVy4ZMR9xrmkfOLjLdJqeq7t8Hg=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/q/qemu-pr-helper-10.1.0-19.virt.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "qemu-pr-helper-18__11.1.0-4.el10.aarch64",
 			"integrity": "sha256-CWnNsdZari6kSISkIuOUloqj50qTmBSvnVkc2dtZD5I=",
 			"urls": [
@@ -11079,6 +12514,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/readline-8.2-11.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/a1f1fe411d40cb802c7a3e3b105faffe05c2376563bec2d59c71ed28778684cd"
+			]
+		},
+		{
+			"name": "readline-0__8.2-11.el10.ppc64le",
+			"integrity": "sha256-SFV3WgjtdVd9JSwDAEK6+04liiCBQjEM5ALLCdjhpms=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/readline-8.2-11.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11335,6 +12777,13 @@
 			]
 		},
 		{
+			"name": "seavgabios-bin-0__1.16.3-7.el10.ppc64le",
+			"integrity": "sha256-EHe9Hm84pQZoe1xJWEvzIElIM/ufm3NhfIGcIdy3rLg=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/s/seavgabios-bin-1.16.3-7.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "seavgabios-bin-0__1.17.0-1.el10.noarch",
 			"integrity": "sha256-XtZWPj0TGJqij+htD++FQNYVOapE3S1VWMoGjnnfTqI=",
 			"urls": [
@@ -11383,6 +12832,13 @@
 			]
 		},
 		{
+			"name": "sed-0__4.9-5.el10.ppc64le",
+			"integrity": "sha256-R9a/ggTJ/e2JsdHFbNQptxK/kSZxCtOcD20U3rnFZRA=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/sed-4.9-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "sed-0__4.9-5.el10.s390x",
 			"integrity": "sha256-QoQD4ORdR1EP/Hvrvken6YG75TR0MvSwVeI8GZSCy9M=",
 			"urls": [
@@ -11414,6 +12870,13 @@
 			]
 		},
 		{
+			"name": "selinux-policy-0__42.1.26-1.el10.ppc64le",
+			"integrity": "sha256-YlU6YUw9hbqLN8+A4fev1SNXTrgsZcIyR5inFFUG+Zo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/selinux-policy-42.1.26-1.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "selinux-policy-0__42.1.30-1.el10.noarch",
 			"integrity": "sha256-8G22ecemmwRM004jUaNu1Cf2A3TfJspZ2/lCXX8QIsw=",
 			"urls": [
@@ -11434,6 +12897,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/selinux-policy-targeted-38.1.89-1.el9.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f"
+			]
+		},
+		{
+			"name": "selinux-policy-targeted-0__42.1.26-1.el10.ppc64le",
+			"integrity": "sha256-Vs3nkxcq9eA6tZEl464mkdEuU2+1iCYKrjHQ9d80B9s=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/selinux-policy-targeted-42.1.26-1.el10.noarch.rpm"
 			]
 		},
 		{
@@ -11469,6 +12939,13 @@
 			]
 		},
 		{
+			"name": "setup-0__2.14.5-7.el10.ppc64le",
+			"integrity": "sha256-vX+2BOY17I5Jq8MwyxXp8w3MHG8khJUwis2D5BiWsp4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/setup-2.14.5-7.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "sevctl-0__0.1.0-4.el9.aarch64",
 			"integrity": "sha256-EKms4lWluEwuibQTwI4kiURwv+xvbHkOoHO2+j337no=",
 			"urls": [
@@ -11498,6 +12975,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/sevctl-0.4.3-3.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/790b23bb704c9c42b9478b859f909186751771d9c8e864b5b1eb7a0158e690ca"
+			]
+		},
+		{
+			"name": "shadow-utils-2__4.15.0-13.el10.ppc64le",
+			"integrity": "sha256-nBTPCceQI4wgojqNXbfXn55z6/E8lMIH3QXEGCVxEYc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/shadow-utils-4.15.0-13.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11562,6 +13046,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/snappy-1.1.10-7.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/cc7bc94dc673d8d6d5b4559036648410e790e2c59e2254bc6acd1578fb5e6781"
+			]
+		},
+		{
+			"name": "snappy-0__1.1.10-7.el10.ppc64le",
+			"integrity": "sha256-H4mJZUgpU1APYtvFQcTnj8c8utcKv9F8F56KKJ8E2FI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/snappy-1.1.10-7.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11633,6 +13124,13 @@
 			"integrity": "sha256-7dyVcP88L2cgNIiKV+rDceFmZx/ugwDDxJdjJNUCoA8=",
 			"urls": [
 				"https://storage.googleapis.com/builddeps/eddc9570ff3c2f672034888a57eac371e166671fee8300c3c4976324d502a00f"
+			]
+		},
+		{
+			"name": "sqlite-libs-0__3.46.1-5.el10.ppc64le",
+			"integrity": "sha256-UBapFZx0uBoHucstqQ0BBYkrvzIA3Q49pVfgY/svvq8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/sqlite-libs-3.46.1-5.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11732,6 +13230,13 @@
 			]
 		},
 		{
+			"name": "swtpm-0__0.9.0-5.el10.ppc64le",
+			"integrity": "sha256-XMSJiFPgbWxhgbCCRNkXec+stPKaDIKAPj6rRMI8slk=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/s/swtpm-0.9.0-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "swtpm-0__0.9.0-6.el10.aarch64",
 			"integrity": "sha256-PKfO629zKBm6gE8WUtQXvXYMg3KGrbdDdPPgpUK276g=",
 			"urls": [
@@ -11780,6 +13285,13 @@
 			]
 		},
 		{
+			"name": "swtpm-libs-0__0.9.0-5.el10.ppc64le",
+			"integrity": "sha256-hAYR2HaGihHrV1MewpoxhBjWdVMQ+rEzfeJZ38Bidsk=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/s/swtpm-libs-0.9.0-5.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "swtpm-libs-0__0.9.0-6.el10.aarch64",
 			"integrity": "sha256-ei4uK8kekkbRkK15Iybqs0fifdGU886ZSWT+gJrhWII=",
 			"urls": [
@@ -11825,6 +13337,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/swtpm-tools-0.8.0-2.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/8bb8baa44595a786df5d7309f03c309c4dd9ae288f0d444f371eaca42560ab97"
+			]
+		},
+		{
+			"name": "swtpm-tools-0__0.9.0-5.el10.ppc64le",
+			"integrity": "sha256-l7T1ev2Mi7pybuC4vzBMYOMfLirRTxE12scpumfU9/M=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/s/swtpm-tools-0.9.0-5.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11883,6 +13402,13 @@
 			]
 		},
 		{
+			"name": "systemd-0__257-33.el10.ppc64le",
+			"integrity": "sha256-V10Sxy7GxuorKSVB4Qf+vSpc6laIeHrGzxjp1Axm6kc=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/systemd-257-33.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "systemd-0__257-41.el10.aarch64",
 			"integrity": "sha256-mZObymExW5GIzLrDIBYhjpTHNkBRZFxT60UgWJD98z8=",
 			"urls": [
@@ -11935,6 +13461,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-container-252-78.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/ac5d97e82586c1baf8dec2f67b923125d55cfbd088d6e36b46afb0f0aeb2d78a"
+			]
+		},
+		{
+			"name": "systemd-container-0__257-33.el10.ppc64le",
+			"integrity": "sha256-W212RxFVwmeTmYiU+p1l4igObn/LC3cZSHqF5Pn4uZY=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/systemd-container-257-33.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -11993,6 +13526,13 @@
 			]
 		},
 		{
+			"name": "systemd-libs-0__257-33.el10.ppc64le",
+			"integrity": "sha256-4peImM48waDVsYBGXlXW0NkcK/DgjPvmmmoDPA0ZlWo=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/systemd-libs-257-33.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "systemd-libs-0__257-41.el10.aarch64",
 			"integrity": "sha256-ot6B0k0FhxpiiaGrdWX9U8/7mxOuujQkiBM4wrUL+J0=",
 			"urls": [
@@ -12045,6 +13585,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-pam-252-78.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/a1fce5fb7bf0c6ac86e738dbb21c5e02361015f1858d22b0c368de76e8a152c7"
+			]
+		},
+		{
+			"name": "systemd-pam-0__257-33.el10.ppc64le",
+			"integrity": "sha256-4DVTZFP/IOCctBT74uu6yfoFo8u+NXkvrZdXbTQ8YII=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/systemd-pam-257-33.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -12119,6 +13666,13 @@
 			]
 		},
 		{
+			"name": "tar-2__1.35-11.el10.ppc64le",
+			"integrity": "sha256-frkQDkdtRcBgMThbS7+zrnDhjDcW38509cp5ZZUmcUU=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/tar-1.35-11.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "tar-2__1.35-13.el10.aarch64",
 			"integrity": "sha256-s7GZDNiV3zjuMCZZw3fX72rynIY7oQs5ny8lQEdVaq8=",
 			"urls": [
@@ -12183,6 +13737,13 @@
 			]
 		},
 		{
+			"name": "tpm2-tss-0__4.1.3-6.el10.ppc64le",
+			"integrity": "sha256-UudS/47mfkSp5GFzs3jmP45hlL8g0xFw+VgIU6JFp4Q=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/tpm2-tss-4.1.3-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "tpm2-tss-0__4.1.3-6.el10.s390x",
 			"integrity": "sha256-bFcrECn5MqJum05vFfKrNVTBPA7AQbqf/UtSVRTd7n0=",
 			"urls": [
@@ -12206,6 +13767,13 @@
 			]
 		},
 		{
+			"name": "tzdata-0__2026b-1.el10.ppc64le",
+			"integrity": "sha256-PERAbM1hkHdgsSJK+LgHoD3bRhPUT/lQTibQt5frkaE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/tzdata-2026b-1.el10.noarch.rpm"
+			]
+		},
+		{
 			"name": "tzdata-0__2026f-1.el10.noarch",
 			"integrity": "sha256-OvwwucWOuKiJlWCVh6Zz0Uqa2P5Xw4MIl+jl64KgjAg=",
 			"urls": [
@@ -12219,6 +13787,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/tzdata-2026f-1.el9.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc"
+			]
+		},
+		{
+			"name": "unbound-libs-0__1.25.1-1.el10.ppc64le",
+			"integrity": "sha256-1VUfGibqeet5NYyFZn2Yyq1jugR3LDrDM1oHPfslni4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/unbound-libs-1.25.1-1.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -12326,6 +13901,13 @@
 			]
 		},
 		{
+			"name": "userspace-rcu-0__0.14.0-7.el10.ppc64le",
+			"integrity": "sha256-8TqaxdHjxtoJrUHEtlcma9/0ecWBjRYp0a1qcRj1EqM=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/userspace-rcu-0.14.0-7.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "userspace-rcu-0__0.14.0-7.el10.x86_64",
 			"integrity": "sha256-L/kUS0Rul5tNAU+siRLn6p+dvC676RPHFWKb+CqjQII=",
 			"urls": [
@@ -12363,6 +13945,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/util-linux-2.37.4-27.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/3cfa4add546aa6f87319c685980c1e451e9772d12fcd95cea6237288cc299eb7"
+			]
+		},
+		{
+			"name": "util-linux-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-sqkhNEUwz5/KYYgo/3T9XHWmB5o7mru3ASwRKLUWcIE=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/util-linux-2.40.2-20.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -12422,6 +14011,13 @@
 			]
 		},
 		{
+			"name": "util-linux-core-0__2.40.2-20.el10.ppc64le",
+			"integrity": "sha256-MbqobOAqd7IEtpjcydtNDM5o+3fjIB0vR/kVH88WOUQ=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/util-linux-core-2.40.2-20.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "util-linux-core-0__2.40.2-23.el10.aarch64",
 			"integrity": "sha256-RuZwdd6Xtt2TvJmvwxjNrIXP7TLVO7tA0Iwpav9Vs4M=",
 			"urls": [
@@ -12443,6 +14039,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/util-linux-core-2.40.2-23.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/0991fe80a7ec5ade43533b765b8293c7f9b4edb9d581b5a4789f0639154a5200"
+			]
+		},
+		{
+			"name": "vim-data-2__9.1.083-22.el10.ppc64le",
+			"integrity": "sha256-x5ZpTOSZldqZA3ZCNhXwv3BhBXlrq42491A/gmc16X0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/vim-data-9.1.083-22.el10.noarch.rpm"
 			]
 		},
 		{
@@ -12482,6 +14085,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/vim-minimal-8.2.2637-44.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/ae48fe2567b60f846182d6dd90833b285fc4c372efea2bd3a7a9854445244f07"
+			]
+		},
+		{
+			"name": "vim-minimal-2__9.1.083-22.el10.ppc64le",
+			"integrity": "sha256-YQc0zl5G7ciqT+XwH9rMzvPB6sY1VJ5vYJxFi2HMp/Q=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/vim-minimal-9.1.083-22.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -12530,6 +14140,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/virtiofsd-1.13.0-1.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/531c66110a700566b703da037abda2b32a1860a7fa615c54ef645dcfffeaf9bd"
+			]
+		},
+		{
+			"name": "virtiofsd-0__1.13.0-1.virt.el10.ppc64le",
+			"integrity": "sha256-kbxh/kiWZxe52tS9azXUbvtSnYy1wqlk1X/RZzANC2I=",
+			"urls": [
+				"https://mirror.stream.centos.org/SIGs/10-stream/virt/ppc64le/kvm-power/Packages/v/virtiofsd-1.13.0-1.virt.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -12645,6 +14262,13 @@
 			]
 		},
 		{
+			"name": "xorriso-0__1.5.6-6.el10.ppc64le",
+			"integrity": "sha256-25v6vGPbipdZUebTdA+OvRbU1hT+V9TVdvBvkDjy1V0=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/AppStream/ppc64le/os/Packages/xorriso-1.5.6-6.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "xorriso-0__1.5.6-6.el10.s390x",
 			"integrity": "sha256-q309Q9IuikkgRTxz3g5g28PfaasoBCytJx34pRz6C0s=",
 			"urls": [
@@ -12690,6 +14314,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/xz-5.2.5-8.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/159f0d11b5a78efa493b478b0c2df7ef42a54a9710b32dba9f94dd73eb333481"
+			]
+		},
+		{
+			"name": "xz-1__5.6.2-4.el10.ppc64le",
+			"integrity": "sha256-U1frRjZHZHTU28/e0aWxajH24cbbPK6vbarIQZtQ0I4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/xz-5.6.2-4.el10.ppc64le.rpm"
 			]
 		},
 		{
@@ -12749,6 +14380,13 @@
 			]
 		},
 		{
+			"name": "xz-libs-1__5.6.2-4.el10.ppc64le",
+			"integrity": "sha256-xXCF+Sb12Ajv4vzxMd3C0WMPKmXe0SrNzrxs4bLD3qI=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/xz-libs-5.6.2-4.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "xz-libs-1__5.6.2-5.el10.aarch64",
 			"integrity": "sha256-E+yOAz3mk1W/yHnpyfNv3ooyVvS8n2w9wvtXdCpm3BU=",
 			"urls": [
@@ -12805,6 +14443,13 @@
 			]
 		},
 		{
+			"name": "zlib-ng-compat-0__2.2.3-3.el10.ppc64le",
+			"integrity": "sha256-QHC17TtbFJ/S9BTTy1vy8qiqspwHy9TU0jVR/EOM5I8=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/zlib-ng-compat-2.2.3-3.el10.ppc64le.rpm"
+			]
+		},
+		{
 			"name": "zlib-ng-compat-0__2.2.3-3.el10.s390x",
 			"integrity": "sha256-icjey5/r1HS6Lz+7OMN1d91wmLNJqedmJncj+5TyWWI=",
 			"urls": [
@@ -12850,6 +14495,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/zstd-1.5.5-9.el10.aarch64.rpm",
 				"https://storage.googleapis.com/builddeps/b45bf236f2a5a034295eb933b3c056b302785fa122ecba44b98fec6d2d8b39a2"
+			]
+		},
+		{
+			"name": "zstd-0__1.5.5-9.el10.ppc64le",
+			"integrity": "sha256-K/e2OnB+Qk0LQsg1zrDtJ2aFLZSs+vuVoAZw6Xs7MP4=",
+			"urls": [
+				"https://mirror.stream.centos.org/10-stream/BaseOS/ppc64le/os/Packages/zstd-1.5.5-9.el10.ppc64le.rpm"
 			]
 		},
 		{

@@ -78,7 +78,9 @@ register_toolchains(
     "//bazel/toolchain/x86_64-none-linux-gnu:x86_64_linux_toolchain_cs10",
     "//bazel/toolchain/aarch64-none-linux-gnu:aarch64_linux_toolchain_cs10",
     "//bazel/toolchain/s390x-none-linux-gnu:s390x_linux_toolchain_cs10",
+    "//bazel/toolchain/ppc64le-none-linux-gnu:ppc64le_linux_toolchain_cs10",
     "//bazel/toolchain/s390x-none-linux-gnu:s390x_linux_toolchain",
+    "//bazel/toolchain/ppc64le-none-linux-gnu:ppc64le_linux_toolchain",
     "//bazel/toolchain/aarch64-none-linux-gnu:aarch64_linux_toolchain",
     "//bazel/toolchain/x86_64-none-linux-gnu:x86_64_linux_toolchain",
 )
@@ -116,6 +118,14 @@ _http_file(
     urls = [
         "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/s390x/alpine-standard-3.18.8-s390x.iso",
         "https://storage.googleapis.com/builddeps/4ca1462252246d53e4949523b87fcea088e8b4992dbd6df792818c5875069b16",
+    ],
+)
+
+_http_file(
+    name = "alpine_image_ppc64le",
+    sha256 = "f0ee46531aa7b897afa804b8fcc4a94e73143b4ce1a614e5c6a25b27a538d920",
+    urls = [
+        "https://dl-cdn.alpinelinux.org/alpine/v3.18/releases/ppc64le/alpine-standard-3.18.8-ppc64le.iso",
     ],
 )
 
@@ -185,6 +195,13 @@ pull(
 )
 
 pull(
+    name = "go_image_base_ppc64le",
+    digest = "sha256:0e72bb83ef5a42644da031c5b11b97e1c9d74ed4322a5314a88db97fbacbc9d3",
+    registry = "gcr.io",
+    repository = "distroless/base-debian12",
+)
+
+pull(
     name = "fedora_with_test_tooling",
     digest = "sha256:a53fd982787799c2d8cfaa37a2b6fbac4f416437768a25d2eb246dff46bb9d79",
     registry = "quay.io",
@@ -249,9 +266,9 @@ pull(
 
 pull(
     name = "busybox",
-    digest = "sha256:545e6a6310a27636260920bc07b994a299b6708a1b26910cfefd335fdfb60d2b",
-    registry = "registry.k8s.io",
-    repository = "busybox",
+    digest = "sha256:dc2d74b28e4cf8984fa52af1f39bc7c3d9c73760b41a74d629f5d11b1ab28616",
+    registry = "index.docker.io",
+    repository = "library/busybox",
 )
 
 virt_template = use_extension("//images/virt-template:deps.bzl", "virt_template_ext")
@@ -259,9 +276,11 @@ use_repo(
     virt_template,
     "virt_template_apiserver",
     "virt_template_apiserver_aarch64",
+    "virt_template_apiserver_ppc64le",
     "virt_template_apiserver_s390x",
     "virt_template_controller",
     "virt_template_controller_aarch64",
+    "virt_template_controller_ppc64le",
     "virt_template_controller_s390x",
 )
 
