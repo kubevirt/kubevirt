@@ -49,15 +49,12 @@ type LauncherClientsManager interface {
 	GetVerifiedLauncherClient(vmi *v1.VirtualMachineInstance) (client cmdclient.LauncherClient, err error)
 	GetLauncherClient(vmi *v1.VirtualMachineInstance) (cmdclient.LauncherClient, error)
 	GetLauncherClientInfo(vmi *v1.VirtualMachineInstance) *virtcache.LauncherClientInfo
-	CloseLauncherClient(vmi *v1.VirtualMachineInstance)
+	CloseLauncherClient(vmi *v1.VirtualMachineInstance) error
 	IsLauncherClientUnresponsive(vmi *v1.VirtualMachineInstance) (unresponsive bool, initialized bool, err error)
 	LastKnownUID(namespace, name string) types.UID
 	// LookupGhostRecord returns the UID and launcher socket recorded for the
 	// VMI name, which may belong to an older incarnation of the VMI.
 	LookupGhostRecord(namespace, name string) (uid types.UID, socketFile string, exists bool)
-	// DeleteGhostRecordIfUID removes the ghost record of the VMI name only if
-	// it still belongs to the given UID.
-	DeleteGhostRecordIfUID(namespace, name string, uid types.UID) error
 }
 
 type notifyManager interface {
@@ -197,19 +194,30 @@ func (l *launcherClientsManager) GetLauncherClientInfo(vmi *v1.VirtualMachineIns
 	return launcherInfo
 }
 
-func (l *launcherClientsManager) CloseLauncherClient(vmi *v1.VirtualMachineInstance) {
+// CloseLauncherClient closes the launcher client of one VMI incarnation and
+// removes its ghost record. Everything is keyed by UID, so closing an older
+// incarnation never removes the ghost record of a newer one with the same
+// namespace/name.
+func (l *launcherClientsManager) CloseLauncherClient(vmi *v1.VirtualMachineInstance) error {
 	// UID is required in order to close socket
 	if string(vmi.GetUID()) == "" {
-		return
+		return nil
 	}
 
 	clientInfo, exists := l.launcherClients.Load(vmi.UID)
 	if exists {
 		clientInfo.Close()
 	}
-
-	l.ghostRecordStore.Delete(vmi.Namespace, vmi.Name)
 	l.launcherClients.Delete(vmi.UID)
+
+	// The ghost record is removed last. A record that belongs to a different
+	// incarnation is left alone: this incarnation's cleanup is complete.
+	err := l.ghostRecordStore.DeleteIfUID(vmi.Namespace, vmi.Name, vmi.UID)
+	if errors.Is(err, virtcache.ErrGhostRecordUIDMismatch) {
+		log.Log.Object(vmi).V(3).Infof("keeping the ghost record of a newer incarnation while closing the launcher client for uid %s", vmi.UID)
+		return nil
+	}
+	return err
 }
 
 func (l *launcherClientsManager) IsLauncherClientUnresponsive(vmi *v1.VirtualMachineInstance) (unresponsive bool, initialized bool, err error) {
@@ -270,12 +278,4 @@ func (l *launcherClientsManager) LookupGhostRecord(namespace, name string) (type
 		return "", "", false
 	}
 	return record.UID, record.SocketFile, true
-}
-
-// ErrGhostRecordUIDMismatch is returned by DeleteGhostRecordIfUID when the
-// record belongs to a different UID.
-var ErrGhostRecordUIDMismatch = virtcache.ErrGhostRecordUIDMismatch
-
-func (l *launcherClientsManager) DeleteGhostRecordIfUID(namespace, name string, uid types.UID) error {
-	return l.ghostRecordStore.DeleteIfUID(namespace, name, uid)
 }
