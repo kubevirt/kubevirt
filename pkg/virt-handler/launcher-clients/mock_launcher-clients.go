@@ -45,6 +45,26 @@ func (m *MockLauncherClientManager) LastKnownUID(namespace string, name string) 
 	return m.GhostRecordStore.LastKnownUID(controller.NamespacedKey(namespace, name))
 }
 
+// LookupGhostRecord implements [LauncherClientsManager].
+func (m *MockLauncherClientManager) LookupGhostRecord(namespace, name string) (types.UID, string, bool) {
+	if m.GhostRecordStore == nil {
+		return "", "", false
+	}
+	record, exists := m.GhostRecordStore.Get(namespace, name)
+	if !exists {
+		return "", "", false
+	}
+	return record.UID, record.SocketFile, true
+}
+
+// DeleteGhostRecordIfUID implements [LauncherClientsManager].
+func (m *MockLauncherClientManager) DeleteGhostRecordIfUID(namespace, name string, uid types.UID) error {
+	if m.GhostRecordStore == nil {
+		return nil
+	}
+	return m.GhostRecordStore.DeleteIfUID(namespace, name, uid)
+}
+
 func (m *MockLauncherClientManager) GetVerifiedLauncherClient(vmi *v1.VirtualMachineInstance) (client cmdclient.LauncherClient, err error) {
 	if m.Client != nil {
 		return m.Client, nil

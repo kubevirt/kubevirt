@@ -52,6 +52,12 @@ type LauncherClientsManager interface {
 	CloseLauncherClient(vmi *v1.VirtualMachineInstance)
 	IsLauncherClientUnresponsive(vmi *v1.VirtualMachineInstance) (unresponsive bool, initialized bool, err error)
 	LastKnownUID(namespace, name string) types.UID
+	// LookupGhostRecord returns the UID and launcher socket recorded for the
+	// VMI name, which may belong to an older incarnation of the VMI.
+	LookupGhostRecord(namespace, name string) (uid types.UID, socketFile string, exists bool)
+	// DeleteGhostRecordIfUID removes the ghost record of the VMI name only if
+	// it still belongs to the given UID.
+	DeleteGhostRecordIfUID(namespace, name string, uid types.UID) error
 }
 
 type notifyManager interface {
@@ -256,4 +262,20 @@ func (l *launcherClientsManager) IsLauncherClientUnresponsive(vmi *v1.VirtualMac
 
 func (l *launcherClientsManager) LastKnownUID(namespace, name string) types.UID {
 	return l.ghostRecordStore.LastKnownUID(controller.NamespacedKey(namespace, name))
+}
+
+func (l *launcherClientsManager) LookupGhostRecord(namespace, name string) (types.UID, string, bool) {
+	record, exists := l.ghostRecordStore.Get(namespace, name)
+	if !exists {
+		return "", "", false
+	}
+	return record.UID, record.SocketFile, true
+}
+
+// ErrGhostRecordUIDMismatch is returned by DeleteGhostRecordIfUID when the
+// record belongs to a different UID.
+var ErrGhostRecordUIDMismatch = virtcache.ErrGhostRecordUIDMismatch
+
+func (l *launcherClientsManager) DeleteGhostRecordIfUID(namespace, name string, uid types.UID) error {
+	return l.ghostRecordStore.DeleteIfUID(namespace, name, uid)
 }
