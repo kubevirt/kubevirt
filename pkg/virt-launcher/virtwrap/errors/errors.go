@@ -47,6 +47,11 @@ func IsInvalidOperation(err error) bool {
 	return checkError(err, libvirt.ERR_OPERATION_INVALID)
 }
 
+// IsAgentCommandFailed detects libvirt's VIR_ERR_AGENT_COMMAND_FAILED, reported when the guest agent answered a command with an error.
+func IsAgentCommandFailed(err error) bool {
+	return checkError(err, libvirt.ERR_AGENT_COMMAND_FAILED)
+}
+
 // IsOk detects libvirt's ERR_OK. It accepts both error and libvirt.Error (as returned by GetLastError function).
 func IsOk(err error) bool {
 	return checkError(err, libvirt.ERR_OK)

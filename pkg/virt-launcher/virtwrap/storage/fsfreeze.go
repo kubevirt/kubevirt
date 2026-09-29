@@ -30,6 +30,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/util"
 	api "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	domainerrors "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/errors"
 )
 
 func (m *StorageManager) FreezeVMI(vmi *v1.VirtualMachineInstance, unfreezeTimeoutSeconds int32) error {
@@ -41,12 +42,10 @@ func (m *StorageManager) FreezeVMI(vmi *v1.VirtualMachineInstance, unfreezeTimeo
 	if fsFreeze.Status == api.FSFrozen {
 		return nil
 	}
-	if m.IsFreezing() {
+	if !m.beginFreezing() {
 		return fmt.Errorf("freezing is already in progress for VMI %s", vmi.Name)
 	}
-
-	m.SetFreezing(true)
-	defer m.SetFreezing(false)
+	defer m.endFreezing()
 
 	domainName := api.VMINamespaceKeyFunc(vmi)
 	safetyUnfreezeTimeout := time.Duration(unfreezeTimeoutSeconds) * time.Second
@@ -73,6 +72,8 @@ func (m *StorageManager) FreezeVMI(vmi *v1.VirtualMachineInstance, unfreezeTimeo
 	log.Log.V(3).Infof("Freezing VMI %s", vmi.Name)
 	if err := domain.FSFreeze(nil, 0); err != nil {
 		log.Log.Errorf("Failed to freeze vmi, %s", err.Error())
+		// The guest may be frozen despite the error, don't skip the next unfreeze.
+		m.metadataCache.FSFreezeStatus.Set(api.FSFreeze{})
 		return err
 	}
 
@@ -105,12 +106,20 @@ func (m *StorageManager) UnfreezeVMI(vmi *v1.VirtualMachineInstance) error {
 	}
 	defer domain.Free()
 
-	if err := domain.FSThaw(nil, 0); err != nil {
-		log.Log.Errorf("Failed to unfreeze vmi, %s", err.Error())
-		return err
+	thawErr := domain.FSThaw(nil, 0)
+
+	// The guest agent thaws the guest before it answers, also when it answers with an error.
+	// Any other failure leaves the guest in an unknown state, don't skip the next freeze or unfreeze.
+	if thawErr == nil || domainerrors.IsAgentCommandFailed(thawErr) {
+		m.metadataCache.FSFreezeStatus.Store(api.FSFreeze{Status: api.FSThawed})
+	} else {
+		m.metadataCache.FSFreezeStatus.Set(api.FSFreeze{})
 	}
 
-	m.metadataCache.FSFreezeStatus.Store(api.FSFreeze{Status: api.FSThawed})
+	if thawErr != nil {
+		log.Log.Errorf("Failed to unfreeze vmi, %s", thawErr.Error())
+		return thawErr
+	}
 
 	return nil
 }

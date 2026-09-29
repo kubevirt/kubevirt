@@ -26,6 +26,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
+	"libvirt.org/go/libvirt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -111,6 +112,30 @@ var _ = Describe("FSFreeze", func() {
 		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSFrozen))
 	})
 
+	It("should thaw again when FSFreeze fails after a thaw", func() {
+		vmi := newVMI(testNamespace, testVmName)
+
+		mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil).Times(4)
+		mockDomain.EXPECT().Free().Times(4)
+		gomock.InOrder(
+			mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
+			mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(nil),
+			mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(fmt.Errorf("guest agent disappeared while executing command")),
+			mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(nil),
+		)
+
+		Expect(manager.FreezeVMI(vmi, 0)).To(Succeed())
+		Expect(manager.UnfreezeVMI(vmi)).To(Succeed())
+		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSThawed))
+
+		// The guest agent went away mid freeze, so the guest may be left frozen
+		Expect(manager.FreezeVMI(vmi, 0)).To(MatchError(ContainSubstring("guest agent disappeared")))
+		Expect(loadFSFreezeStatus().Status).To(BeEmpty())
+
+		Expect(manager.UnfreezeVMI(vmi)).To(Succeed())
+		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSThawed))
+	})
+
 	It("should not set frozen when domain lookup fails during freeze", func() {
 		vmi := newVMI(testNamespace, testVmName)
 
@@ -140,12 +165,14 @@ var _ = Describe("FSFreeze", func() {
 			done <- manager.FreezeVMI(vmi, 0)
 		}()
 
-		<-freezeStarted
+		Eventually(freezeStarted).Should(BeClosed())
 
 		Expect(manager.FreezeVMI(vmi, 0)).To(MatchError(ContainSubstring("freezing is already in progress")))
 
 		close(freezeBlocked)
-		Expect(<-done).To(Succeed())
+		var freezeErr error
+		Eventually(done).Should(Receive(&freezeErr))
+		Expect(freezeErr).To(Succeed())
 		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSFrozen))
 	})
 
@@ -184,25 +211,70 @@ var _ = Describe("FSFreeze", func() {
 		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSThawed))
 	})
 
-	It("should keep frozen when FSThaw fails", func() {
+	DescribeTable("should reset the state when FSThaw fails without an answer from the guest agent", func(thawErr error) {
 		vmi := newVMI(testNamespace, testVmName)
 
 		mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil).Times(3)
 		mockDomain.EXPECT().Free().Times(3)
 		mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil)
-		mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(fmt.Errorf("thaw error"))
+		mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(thawErr)
 
 		Expect(manager.FreezeVMI(vmi, 0)).To(Succeed())
 		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSFrozen))
 
-		Expect(manager.UnfreezeVMI(vmi)).To(MatchError(ContainSubstring("thaw error")))
-		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSFrozen))
+		Expect(manager.UnfreezeVMI(vmi)).To(MatchError(thawErr))
+		Expect(loadFSFreezeStatus().Status).To(BeEmpty())
 
 		// A failed thaw must not block a retry
 		mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(nil)
 
 		Expect(manager.UnfreezeVMI(vmi)).To(Succeed())
 		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSThawed))
+	},
+		Entry("the guest agent is not connected", libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE, Message: "QEMU guest agent is not connected"}),
+		Entry("the guest agent disappeared while executing the command", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_TIMEOUT, Message: "Guest agent disappeared while executing command"}),
+		Entry("the error is not a libvirt error", fmt.Errorf("thaw error")),
+	)
+
+	It("should freeze again after FSThaw failed without an answer from the guest agent", func() {
+		vmi := newVMI(testNamespace, testVmName)
+
+		mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil).Times(3)
+		mockDomain.EXPECT().Free().Times(3)
+		gomock.InOrder(
+			mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
+			mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE, Message: "QEMU guest agent is not connected"}),
+			mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
+		)
+
+		Expect(manager.FreezeVMI(vmi, 0)).To(Succeed())
+		Expect(manager.UnfreezeVMI(vmi)).ToNot(Succeed())
+
+		// The guest may have thawed on its own, so the freeze has to reach it
+		Expect(manager.FreezeVMI(vmi, 0)).To(Succeed())
+		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSFrozen))
+	})
+
+	It("should set thawed when the guest agent answers FSThaw with an error", func() {
+		vmi := newVMI(testNamespace, testVmName)
+
+		mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil).Times(2)
+		mockDomain.EXPECT().Free().Times(2)
+		mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil)
+		mockDomain.EXPECT().FSThaw(nil, uint32(0)).Return(libvirt.Error{
+			Code:    libvirt.ERR_AGENT_COMMAND_FAILED,
+			Message: "unable to execute QEMU agent command 'guest-fsfreeze-thaw': couldn't hold writes: fsfreeze is limited up to 10 seconds",
+		})
+
+		Expect(manager.FreezeVMI(vmi, 0)).To(Succeed())
+		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSFrozen))
+
+		// The guest agent thawed the guest before answering, so the error is surfaced but the state is thawed
+		Expect(manager.UnfreezeVMI(vmi)).To(MatchError(ContainSubstring(api.VSSFreezeLimitReached)))
+		Expect(loadFSFreezeStatus().Status).To(Equal(api.FSThawed))
+
+		// A retry does not reach the guest again
+		Expect(manager.UnfreezeVMI(vmi)).To(Succeed())
 	})
 
 	It("should keep frozen when domain lookup fails during unfreeze", func() {
