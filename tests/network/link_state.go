@@ -236,7 +236,8 @@ func patchToggleVMInterfacesStates(vm *v1.VirtualMachine) error {
 	for i, iface := range vmIfaces {
 		patchOptions[i] = patch.WithReplace(
 			fmt.Sprintf("/spec/template/spec/domain/devices/interfaces/%d/state", i),
-			flipState(iface.State))
+			flipState(iface.State),
+		)
 	}
 	patchData, err := patch.New(patchOptions...).GeneratePayload()
 	if err != nil {

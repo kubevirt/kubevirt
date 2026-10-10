@@ -99,7 +99,8 @@ var _ = Describe(SIG("Infosource", func() {
 				)),
 				libvmi.WithNetwork(secondaryNetwork1),
 				libvmi.WithNetwork(secondaryNetwork2),
-				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudUserData(manipulateGuestLinksScript(primaryInterfaceNewMac, dummyInterfaceMac))))
+				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudUserData(manipulateGuestLinksScript(primaryInterfaceNewMac, dummyInterfaceMac))),
+			)
 
 			vmi, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).
 				Create(context.Background(), vmiSpec, metav1.CreateOptions{})
@@ -111,9 +112,11 @@ var _ = Describe(SIG("Infosource", func() {
 
 		It("should have the expected entries in vmi status", func() {
 			infoSourceDomainAndMultusAndPodStatus := netvmispec.NewInfoSource(
-				netvmispec.InfoSourceDomain, netvmispec.InfoSourceMultusStatus, netvmispec.InfoSourcePodStatus)
+				netvmispec.InfoSourceDomain, netvmispec.InfoSourceMultusStatus, netvmispec.InfoSourcePodStatus,
+			)
 			infoSourceAllSources := netvmispec.NewInfoSource(
-				netvmispec.InfoSourceDomain, netvmispec.InfoSourceGuestAgent, netvmispec.InfoSourceMultusStatus, netvmispec.InfoSourcePodStatus)
+				netvmispec.InfoSourceDomain, netvmispec.InfoSourceGuestAgent, netvmispec.InfoSourceMultusStatus, netvmispec.InfoSourcePodStatus,
+			)
 
 			const linkStateUp = "up"
 

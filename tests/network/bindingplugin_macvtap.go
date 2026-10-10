@@ -157,7 +157,8 @@ var _ = Describe(SIG("VirtualMachineInstance with macvtap network binding plugin
 				BeforeEach(func() {
 					serverVMI = libvmifact.NewFedora(
 						libvmi.WithInterface(libvmi.NewInterface(
-							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
 						libvmi.WithInterface(libvmi.NewInterface(
 							macvtapNetworkName,
 							libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}),

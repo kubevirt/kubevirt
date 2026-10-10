@@ -142,11 +142,13 @@ func installHostDeviceAdmission(ctx context.Context, f *framework.Framework, kv 
 
 	policy := hostDevicePolicy(strategy)
 	_, err = f.VirtClient().AdmissionregistrationV1().ValidatingAdmissionPolicies().Create(
-		ctx, policy.DeepCopy(), metav1.CreateOptions{})
+		ctx, policy.DeepCopy(), metav1.CreateOptions{},
+	)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(func(ctx SpecContext) {
 		deleteErr := f.VirtClient().AdmissionregistrationV1().ValidatingAdmissionPolicies().Delete(
-			ctx, vap.HostDevicesRestrictionPolicyName, metav1.DeleteOptions{})
+			ctx, vap.HostDevicesRestrictionPolicyName, metav1.DeleteOptions{},
+		)
 		if deleteErr != nil && !errors.IsNotFound(deleteErr) {
 			Expect(deleteErr).NotTo(HaveOccurred())
 		}
@@ -154,11 +156,13 @@ func installHostDeviceAdmission(ctx context.Context, f *framework.Framework, kv 
 
 	binding := hostDeviceBinding(strategy)
 	_, err = f.VirtClient().AdmissionregistrationV1().ValidatingAdmissionPolicyBindings().Create(
-		ctx, binding.DeepCopy(), metav1.CreateOptions{})
+		ctx, binding.DeepCopy(), metav1.CreateOptions{},
+	)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(func(ctx SpecContext) {
 		deleteErr := f.VirtClient().AdmissionregistrationV1().ValidatingAdmissionPolicyBindings().Delete(
-			ctx, vap.HostDevicesRestrictionBindingName, metav1.DeleteOptions{})
+			ctx, vap.HostDevicesRestrictionBindingName, metav1.DeleteOptions{},
+		)
 		if deleteErr != nil && !errors.IsNotFound(deleteErr) {
 			Expect(deleteErr).NotTo(HaveOccurred())
 		}
