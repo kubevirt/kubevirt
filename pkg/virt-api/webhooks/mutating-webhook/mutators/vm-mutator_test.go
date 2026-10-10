@@ -140,9 +140,7 @@ var _ = Describe("VirtualMachine Mutator", func() {
 
 	BeforeEach(func() {
 		vm = &v1.VirtualMachine{
-			ObjectMeta: k8smetav1.ObjectMeta{
-				Labels: map[string]string{"test": "test"},
-			},
+			Labels: map[string]string{"test": "test"},
 		}
 		vm.Namespace = k8sv1.NamespaceDefault
 		vm.Spec.Template = &v1.VirtualMachineInstanceTemplateSpec{}
@@ -275,13 +273,9 @@ var _ = Describe("VirtualMachine Mutator", func() {
 	DescribeTable("should not override user specified MachineType with PreferredMachineType or cluster config on VM create", func(arch string) {
 		vm.Spec.Template.Spec.Domain.Machine = &v1.Machine{Type: "pc-q35-2.0"}
 		preference := &instancetypev1beta1.VirtualMachinePreference{
-			ObjectMeta: k8smetav1.ObjectMeta{
-				Name: "machineTypePreference",
-			},
-			TypeMeta: k8smetav1.TypeMeta{
-				Kind:       apiinstancetype.SingularPreferenceResourceName,
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-			},
+			Name:       "machineTypePreference",
+			Kind:       apiinstancetype.SingularPreferenceResourceName,
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
 			Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 				Machine: &instancetypev1beta1.MachinePreferences{
 					PreferredMachineType: "pc-q35-4.0",
@@ -314,13 +308,9 @@ var _ = Describe("VirtualMachine Mutator", func() {
 
 	DescribeTable("should use PreferredMachineType over cluster config on VM create", func(arch string) {
 		preference := &instancetypev1beta1.VirtualMachinePreference{
-			ObjectMeta: k8smetav1.ObjectMeta{
-				Name: "machineTypePreference",
-			},
-			TypeMeta: k8smetav1.TypeMeta{
-				Kind:       apiinstancetype.SingularPreferenceResourceName,
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-			},
+			Name:       "machineTypePreference",
+			Kind:       apiinstancetype.SingularPreferenceResourceName,
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
 			Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 				Machine: &instancetypev1beta1.MachinePreferences{
 					PreferredMachineType: "pc-q35-4.0",
@@ -379,13 +369,9 @@ var _ = Describe("VirtualMachine Mutator", func() {
 
 	DescribeTable("should use PreferredMachineType from ClusterSingularPreferenceResourceName when no preference kind is provided", func(arch string) {
 		preference := &instancetypev1beta1.VirtualMachineClusterPreference{
-			ObjectMeta: k8smetav1.ObjectMeta{
-				Name: "machineTypeClusterPreference",
-			},
-			TypeMeta: k8smetav1.TypeMeta{
-				Kind:       apiinstancetype.ClusterSingularPreferenceResourceName,
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-			},
+			Name:       "machineTypeClusterPreference",
+			Kind:       apiinstancetype.ClusterSingularPreferenceResourceName,
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
 			Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 				Machine: &instancetypev1beta1.MachinePreferences{
 					PreferredMachineType: "pc-q35-5.0",
@@ -425,13 +411,9 @@ var _ = Describe("VirtualMachine Mutator", func() {
 
 		BeforeEach(func() {
 			preference = &instancetypev1beta1.VirtualMachineClusterPreference{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name: "machineTypeClusterPreference",
-				},
-				TypeMeta: k8smetav1.TypeMeta{
-					Kind:       apiinstancetype.ClusterSingularPreferenceResourceName,
-					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				},
+				Name:       "machineTypeClusterPreference",
+				Kind:       apiinstancetype.ClusterSingularPreferenceResourceName,
+				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
 				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 					Volumes: &instancetypev1beta1.VolumePreferences{
 						PreferredStorageClassName: "ceph",

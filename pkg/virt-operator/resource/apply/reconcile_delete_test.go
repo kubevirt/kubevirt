@@ -107,7 +107,7 @@ var _ = Describe("deleteObjectsNotInInstallStrategy", func() {
 			return controller.NewUIDTrackingControllerExpectations(controller.NewControllerExpectationsWithName(name))
 		}
 		reconciler = &Reconciler{
-			kv:               &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: Namespace}},
+			kv:               &v1.KubeVirt{Name: "kubevirt", Namespace: Namespace},
 			kvKey:            Namespace + "/kubevirt",
 			virtClient:       virtClient,
 			k8sClient:        k8sClient,
@@ -609,10 +609,10 @@ var _ = Describe("deleteObjectsNotInInstallStrategy", func() {
 		})
 	},
 		Entry("instancetypes", "virtualmachineclusterinstancetypes", &instancetypev1beta1.VirtualMachineClusterInstancetype{
-			TypeMeta: metav1.TypeMeta{Kind: "VirtualMachineClusterInstancetype", APIVersion: instancetypev1beta1.SchemeGroupVersion.String()},
+			Kind: "VirtualMachineClusterInstancetype", APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
 		}),
 		Entry("preferences", "virtualmachineclusterpreferences", &instancetypev1beta1.VirtualMachineClusterPreference{
-			TypeMeta: metav1.TypeMeta{Kind: "VirtualMachineClusterPreference", APIVersion: instancetypev1beta1.SchemeGroupVersion.String()},
+			Kind: "VirtualMachineClusterPreference", APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
 		}),
 	)
 })

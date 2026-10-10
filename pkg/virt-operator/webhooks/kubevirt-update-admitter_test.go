@@ -678,9 +678,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 
 		DescribeTable("usage of mediatedDevicesTypes", func(shouldWarn bool, conf *v1.MediatedDevicesConfiguration) {
 			kvObject := v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test",
-				},
+				Name: "test",
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						MediatedDevicesConfiguration: conf,
@@ -712,9 +710,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 
 		DescribeTable("usage of nodeMediatedDeviceTypes.mediatedDevicesTypes", func(shouldWarn bool, conf *v1.MediatedDevicesConfiguration) {
 			kvObject := v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test",
-				},
+				Name: "test",
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						MediatedDevicesConfiguration: conf,
@@ -831,7 +827,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 		})
 
 		admitUpdate := func(devConfig *v1.DeveloperConfiguration) *admissionv1.AdmissionResponse {
-			oldKV := &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Name: "test"}}
+			oldKV := &v1.KubeVirt{Name: "test"}
 			newKV := oldKV.DeepCopy()
 			newKV.Spec.Configuration.DeveloperConfiguration = devConfig
 			return admitKVUpdate(admitter, oldKV, newKV)

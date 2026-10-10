@@ -48,10 +48,8 @@ var _ = Describe("Validating Preference Admitter", func() {
 		admitter = &webhooks.PreferenceAdmitter{}
 
 		preferenceObj = &instancetypev1beta1.VirtualMachinePreference{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-name",
-				Namespace: "test-namespace",
-			},
+			Name:      "test-name",
+			Namespace: "test-namespace",
 		}
 	})
 
@@ -225,10 +223,8 @@ var _ = Describe("Validating ClusterPreference Admitter", func() {
 		admitter = &webhooks.ClusterPreferenceAdmitter{}
 
 		clusterPreferenceObj = &instancetypev1beta1.VirtualMachineClusterPreference{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-name",
-				Namespace: "test-namespace",
-			},
+			Name:      "test-name",
+			Namespace: "test-namespace",
 		}
 	})
 

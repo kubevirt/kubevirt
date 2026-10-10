@@ -242,17 +242,15 @@ func (a *addSSHKeyFlags) shouldCreateNewSecret(vm *v1.VirtualMachine) bool {
 
 func newSecretWithKey(vm *v1.VirtualMachine, sshKey string) *core.Secret {
 	return &core.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: vm.Name + "-ssh-key-",
-			Namespace:    vm.Namespace,
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-				Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-				Name:       vm.Name,
-				UID:        vm.UID,
-				Controller: new(true),
-			}},
-		},
+		GenerateName: vm.Name + "-ssh-key-",
+		Namespace:    vm.Namespace,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+			Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+			Name:       vm.Name,
+			UID:        vm.UID,
+			Controller: new(true),
+		}},
 		Data: map[string][]byte{
 			common.RandomWithPrefix("ssh-key-"): []byte(sshKey),
 		},

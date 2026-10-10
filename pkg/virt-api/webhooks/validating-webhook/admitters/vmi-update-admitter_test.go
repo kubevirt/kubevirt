@@ -50,10 +50,8 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 	const kubeVirtNamespace = "kubevirt"
 
 	kv := &v1.KubeVirt{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
-		},
+		Name:      "kubevirt",
+		Namespace: "kubevirt",
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -84,9 +82,8 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 		kvConfig.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates = []string{featuregate.ContainerPathVolumesGate}
 		testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvConfig)
 		oldVMI := newBaseVmi()
-		volume := v1.Volume{Name: "containerpath", VolumeSource: v1.VolumeSource{
-			ContainerPath: &v1.ContainerPathVolumeSource{Path: "/run/secrets/test"},
-		}}
+		volume := v1.Volume{Name: "containerpath",
+			ContainerPath: &v1.ContainerPathVolumeSource{Path: "/run/secrets/test"}}
 		if previouslyUsed {
 			oldVMI.Spec.Volumes = append(oldVMI.Spec.Volumes, volume)
 		}
@@ -127,7 +124,7 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 			vmi.Spec.Volumes[0].PersistentVolumeClaim.Hotpluggable = true
 			vmi.Status.VolumeStatus = []v1.VolumeStatus{{Name: "data", HotplugVolume: &v1.HotplugVolumeStatus{}}}
 			overlayType := v1.SnapshotOverlay
-			scratch := []v1.UtilityVolume{{Name: "scratch", Type: &overlayType, PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "scratch"}}}
+			scratch := []v1.UtilityVolume{{Name: "scratch", Type: &overlayType, ClaimName: "scratch"}}
 			switch state {
 			case "prepared":
 				vmi.Spec.UtilityVolumes = scratch
@@ -359,10 +356,8 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 			Name: "testdisk",
 		})
 		updateVmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-			Name: "testdisk",
-			VolumeSource: v1.VolumeSource{
-				ContainerDisk: testutils.NewFakeContainerDiskSource(),
-			},
+			Name:          "testdisk",
+			ContainerDisk: testutils.NewFakeContainerDiskSource(),
 		})
 		newVMIBytes, _ := json.Marshal(&updateVmi)
 		oldVMIBytes, _ := json.Marshal(&vmi)

@@ -60,10 +60,8 @@ var _ = Describe("SEV Subresources", func() {
 		app        *SubresourceAPIApp
 
 		kv = &v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "kubevirt",
-				Namespace: "kubevirt",
-			},
+			Name:      "kubevirt",
+			Namespace: "kubevirt",
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -93,11 +91,9 @@ var _ = Describe("SEV Subresources", func() {
 		backendIP := backendAddr[0]
 
 		pod := &k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "madeup-name",
-				Namespace: "kubevirt",
-				Labels:    map[string]string{v1.AppLabel: "virt-handler"},
-			},
+			Name:      "madeup-name",
+			Namespace: "kubevirt",
+			Labels:    map[string]string{v1.AppLabel: "virt-handler"},
 			Spec: k8sv1.PodSpec{
 				NodeName: nodeName,
 			},

@@ -330,19 +330,17 @@ func NewInstallStrategyConfigMap(config *operatorutil.KubeVirtDeploymentConfig, 
 	}
 
 	configMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: "kubevirt-install-strategy-",
-			Namespace:    config.GetNamespace(),
-			Labels: map[string]string{
-				v1.ManagedByLabel:       v1.ManagedByLabelOperatorValue,
-				v1.InstallStrategyLabel: "",
-			},
-			Annotations: map[string]string{
-				v1.InstallStrategyVersionAnnotation:    config.GetKubeVirtVersion(),
-				v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
-				v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
-				v1.InstallStrategyConfigMapEncoding:    ManifestsEncodingGzipBase64,
-			},
+		GenerateName: "kubevirt-install-strategy-",
+		Namespace:    config.GetNamespace(),
+		Labels: map[string]string{
+			v1.ManagedByLabel:       v1.ManagedByLabelOperatorValue,
+			v1.InstallStrategyLabel: "",
+		},
+		Annotations: map[string]string{
+			v1.InstallStrategyVersionAnnotation:    config.GetKubeVirtVersion(),
+			v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
+			v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
+			v1.InstallStrategyConfigMapEncoding:    ManifestsEncodingGzipBase64,
 		},
 		Data: map[string]string{
 			"manifests": manifests,

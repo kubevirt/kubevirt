@@ -74,15 +74,11 @@ func NewKubeVirtNetworkPolicies(namespace string) []*networkv1.NetworkPolicy {
 
 func newNetworkPolicy(namespace, name string, spec *networkv1.NetworkPolicySpec) *networkv1.NetworkPolicy {
 	return &networkv1.NetworkPolicy{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "networking.k8s.io/v1",
-			Kind:       "NetworkPolicy",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
-		Spec: *spec,
+		APIVersion: "networking.k8s.io/v1",
+		Kind:       "NetworkPolicy",
+		Name:       name,
+		Namespace:  namespace,
+		Spec:       *spec,
 	}
 }
 

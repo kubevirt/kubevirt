@@ -106,13 +106,9 @@ const podRequestsManagedHostDeviceExpr = `
 // system:serviceaccount:kubevirt:kubevirt-controller.
 func NewHostDevicesValidatingAdmissionPolicy(virtControllerServiceAccount string) *admissionregistrationv1.ValidatingAdmissionPolicy {
 	return &admissionregistrationv1.ValidatingAdmissionPolicy{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: admissionregistrationv1.SchemeGroupVersion.String(),
-			Kind:       "ValidatingAdmissionPolicy",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: HostDevicesRestrictionPolicyName,
-		},
+		APIVersion: admissionregistrationv1.SchemeGroupVersion.String(),
+		Kind:       "ValidatingAdmissionPolicy",
+		Name:       HostDevicesRestrictionPolicyName,
 		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
 			FailurePolicy: pointer.P(admissionregistrationv1.Fail),
 			ParamKind: &admissionregistrationv1.ParamKind{
@@ -156,16 +152,12 @@ func NewHostDevicesValidatingAdmissionPolicy(virtControllerServiceAccount string
 // missing CR does not fail every pod admission in the cluster.
 func NewHostDevicesValidatingAdmissionPolicyBinding(namespace string) *admissionregistrationv1.ValidatingAdmissionPolicyBinding {
 	return &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: admissionregistrationv1.SchemeGroupVersion.String(),
-			Kind:       "ValidatingAdmissionPolicyBinding",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: HostDevicesRestrictionBindingName,
-			Labels: map[string]string{
-				v1.AppLabel:       hostDevicesRestrictionAppLabel,
-				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-			},
+		APIVersion: admissionregistrationv1.SchemeGroupVersion.String(),
+		Kind:       "ValidatingAdmissionPolicyBinding",
+		Name:       HostDevicesRestrictionBindingName,
+		Labels: map[string]string{
+			v1.AppLabel:       hostDevicesRestrictionAppLabel,
+			v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 		},
 		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
 			PolicyName: HostDevicesRestrictionPolicyName,
@@ -189,16 +181,12 @@ func NewHostDevicesValidatingAdmissionPolicyBinding(namespace string) *admission
 func hostDevicePodRules() []admissionregistrationv1.NamedRuleWithOperations {
 	return []admissionregistrationv1.NamedRuleWithOperations{
 		{
-			RuleWithOperations: admissionregistrationv1.RuleWithOperations{
-				Operations: []admissionregistrationv1.OperationType{
-					admissionregistrationv1.Create,
-				},
-				Rule: admissionregistrationv1.Rule{
-					APIGroups:   []string{""},
-					APIVersions: []string{"v1"},
-					Resources:   []string{"pods"},
-				},
+			Operations: []admissionregistrationv1.OperationType{
+				admissionregistrationv1.Create,
 			},
+			APIGroups:   []string{""},
+			APIVersions: []string{"v1"},
+			Resources:   []string{"pods"},
 		},
 	}
 }

@@ -75,10 +75,8 @@ var _ = Describe(SIG("Eviction", func() {
 				}
 
 				err := virtClient.CoreV1().Pods(pod.Namespace).EvictV1(ctx, &policy.Eviction{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      pod.Name,
-						Namespace: pod.Namespace,
-					},
+					Name:      pod.Name,
+					Namespace: pod.Namespace,
 					DeleteOptions: &metav1.DeleteOptions{
 						Preconditions: &metav1.Preconditions{
 							UID: &pod.UID,

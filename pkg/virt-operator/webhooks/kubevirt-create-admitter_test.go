@@ -8,7 +8,6 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
 	admissionv1 "k8s.io/api/admission/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
@@ -29,18 +28,14 @@ var _ = Describe("Validating KubeVirtCreate Admitter", func() {
 
 	It("should prevent creating another Kubevirt resource", func() {
 		alreadyExistingKv := v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "Different",
-				Name:      "Existing",
-			},
+			Namespace: "Different",
+			Name:      "Existing",
 		}
 		kvInterface.EXPECT().List(gomock.Any(), gomock.Any()).
 			Return(&v1.KubeVirtList{Items: []v1.KubeVirt{alreadyExistingKv}}, nil).AnyTimes()
 
 		newKv := v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "New",
-			},
+			Name: "New",
 		}
 
 		b, err := json.Marshal(newKv)
@@ -64,9 +59,7 @@ var _ = Describe("Validating KubeVirtCreate Admitter", func() {
 			Return(&v1.KubeVirtList{Items: []v1.KubeVirt{}}, nil).AnyTimes()
 
 		newKv := v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "New",
-			},
+			Name: "New",
 		}
 
 		b, err := json.Marshal(newKv)

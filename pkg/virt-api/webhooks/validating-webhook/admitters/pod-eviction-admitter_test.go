@@ -529,10 +529,8 @@ func newClusterConfig(clusterWideEvictionStrategy *virtv1.EvictionStrategy) *vir
 
 func newPod(namespace, name, nodeName string) *k8sv1.Pod {
 	return &k8sv1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      name,
-		},
+		Namespace: namespace,
+		Name:      name,
 		Spec: k8sv1.PodSpec{
 			NodeName: nodeName,
 		},
@@ -587,15 +585,11 @@ type requestOptions struct {
 
 func newAdmissionReview(evictedPodNamespace, evictedPodName string, requestOpts *requestOptions) *admissionv1.AdmissionReview {
 	obj := &policyv1.Eviction{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "policy/v1",
-			Kind:       "Eviction",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace:   evictedPodNamespace,
-			Name:        evictedPodName,
-			Annotations: requestOpts.annotations,
-		},
+		APIVersion:  "policy/v1",
+		Kind:        "Eviction",
+		Namespace:   evictedPodNamespace,
+		Name:        evictedPodName,
+		Annotations: requestOpts.annotations,
 		DeleteOptions: &metav1.DeleteOptions{
 			DryRun: requestOpts.dryRunInObject,
 		},
@@ -656,16 +650,14 @@ func newDeniedAdmissionResponse(message string) *admissionv1.AdmissionResponse {
 
 func newExpectedJSONPatchToVMI(vmi *virtv1.VirtualMachineInstance, expectedJSONPatchData []byte, patchOpts metav1.PatchOptions) testing.PatchActionImpl {
 	return testing.PatchActionImpl{
-		ActionImpl: testing.ActionImpl{
-			Namespace: vmi.Namespace,
-			Verb:      "patch",
-			Resource: schema.GroupVersionResource{
-				Group:    "kubevirt.io",
-				Version:  "v1",
-				Resource: "virtualmachineinstances",
-			},
-			Subresource: "",
+		Namespace: vmi.Namespace,
+		Verb:      "patch",
+		Resource: schema.GroupVersionResource{
+			Group:    "kubevirt.io",
+			Version:  "v1",
+			Resource: "virtualmachineinstances",
 		},
+		Subresource:  "",
 		Name:         vmi.Name,
 		PatchType:    types.JSONPatchType,
 		Patch:        expectedJSONPatchData,

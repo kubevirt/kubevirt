@@ -6,7 +6,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 
 	virtv1 "kubevirt.io/api/core/v1"
@@ -160,11 +159,9 @@ var _ = Describe("Filter", func() {
 
 func node(name string, schedulable bool) *v1.Node {
 	return &v1.Node{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: name,
-			Labels: map[string]string{
-				virtv1.NodeSchedulable: fmt.Sprintf("%v", schedulable),
-			},
+		Name: name,
+		Labels: map[string]string{
+			virtv1.NodeSchedulable: fmt.Sprintf("%v", schedulable),
 		},
 	}
 }
@@ -181,9 +178,7 @@ func nameIsSet(node *v1.Node) bool {
 
 func vmiOnNode(vmiName, nodename string) *virtv1.VirtualMachineInstance {
 	return &virtv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: vmiName,
-		},
+		Name: vmiName,
 		Status: virtv1.VirtualMachineInstanceStatus{
 			NodeName: nodename,
 		},

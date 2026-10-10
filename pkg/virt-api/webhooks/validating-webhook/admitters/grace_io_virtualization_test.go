@@ -38,10 +38,8 @@ var _ = Describe("GraceIOVirtualization admission", func() {
 
 	newGraceConfig := func(pciVendorSelector string, featureGates ...string) *virtconfig.ClusterConfig {
 		kv := &v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "kubevirt",
-				Namespace: "kubevirt",
-			},
+			Name:      "kubevirt",
+			Namespace: "kubevirt",
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{FeatureGates: featureGates},

@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 
@@ -124,9 +123,7 @@ func getVolumeSourceFromVolume(volumeName, namespace string, virtClient kubecli.
 	if err == nil {
 		return &v1.HotplugVolumeSource{
 			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: volumeName,
-				},
+				ClaimName:    volumeName,
 				Hotpluggable: true,
 			},
 		}, nil

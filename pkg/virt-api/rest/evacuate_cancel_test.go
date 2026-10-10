@@ -64,10 +64,8 @@ var _ = Describe("EvacuateCancel Subresource API", func() {
 		app        *SubresourceAPIApp
 
 		kv = &v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "kubevirt",
-				Namespace: "kubevirt",
-			},
+			Name:      "kubevirt",
+			Namespace: "kubevirt",
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -100,22 +98,14 @@ var _ = Describe("EvacuateCancel Subresource API", func() {
 		virtClient = kubecli.NewMockKubevirtClient(ctrl)
 		kubeClient = k8sfake.NewClientset(
 			&k8scorev1.Node{
-				TypeMeta: metav1.TypeMeta{
-					Kind:       "Node",
-					APIVersion: "v1",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: workerNode,
-				},
+				Kind:       "Node",
+				APIVersion: "v1",
+				Name:       workerNode,
 			},
 			&k8scorev1.Node{
-				TypeMeta: metav1.TypeMeta{
-					Kind:       "Node",
-					APIVersion: "v1",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: workerNodeWithTaint,
-				},
+				Kind:       "Node",
+				APIVersion: "v1",
+				Name:       workerNodeWithTaint,
 				Spec: k8scorev1.NodeSpec{
 					Taints: []k8scorev1.Taint{
 						{

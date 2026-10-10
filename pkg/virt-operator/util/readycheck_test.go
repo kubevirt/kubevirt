@@ -25,7 +25,6 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -52,14 +51,12 @@ var _ = Describe("DaemonsetIsReady", func() {
 			},
 		}
 		daemonset = &appsv1.DaemonSet{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "virt-handler",
-				Namespace: "kubevirt",
-				Annotations: map[string]string{
-					v1.InstallStrategyVersionAnnotation:    targetVersion,
-					v1.InstallStrategyRegistryAnnotation:   targetRegistry,
-					v1.InstallStrategyIdentifierAnnotation: targetID,
-				},
+			Name:      "virt-handler",
+			Namespace: "kubevirt",
+			Annotations: map[string]string{
+				v1.InstallStrategyVersionAnnotation:    targetVersion,
+				v1.InstallStrategyRegistryAnnotation:   targetRegistry,
+				v1.InstallStrategyIdentifierAnnotation: targetID,
 			},
 			Status: appsv1.DaemonSetStatus{
 				DesiredNumberScheduled: 3,
@@ -152,14 +149,12 @@ var _ = Describe("DeploymentIsReady", func() {
 			},
 		}
 		deployment = &appsv1.Deployment{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "virt-api",
-				Namespace: "kubevirt",
-				Annotations: map[string]string{
-					v1.InstallStrategyVersionAnnotation:    targetVersion,
-					v1.InstallStrategyRegistryAnnotation:   targetRegistry,
-					v1.InstallStrategyIdentifierAnnotation: targetID,
-				},
+			Name:      "virt-api",
+			Namespace: "kubevirt",
+			Annotations: map[string]string{
+				v1.InstallStrategyVersionAnnotation:    targetVersion,
+				v1.InstallStrategyRegistryAnnotation:   targetRegistry,
+				v1.InstallStrategyIdentifierAnnotation: targetID,
 			},
 			Status: appsv1.DeploymentStatus{
 				AvailableReplicas: 1,

@@ -9,7 +9,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	resourcev1 "k8s.io/api/resource/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -45,8 +44,8 @@ var _ = Describe("CreateDRAHostDevices", func() {
 	Context("when the VMI has no host devices with DRA", func() {
 		It("should return an empty slice without error", func() {
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
-				Spec:       v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{}},
+				Namespace: "default", Name: "vmi",
+				Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{}},
 			}
 
 			hostDevs, err := CreateDRAHostDevices(vmi, tempDir)
@@ -60,13 +59,9 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			pci := "0000:03:00.1"
 
 			createMetadataFile("claim1", "req1", "device.example.com", &metadata.DeviceMetadata{
-				TypeMeta: metav1.TypeMeta{
-					Kind:       "DeviceMetadata",
-					APIVersion: metadata.APIVersionV1Alpha1,
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "claim1",
-				},
+				Kind:       "DeviceMetadata",
+				APIVersion: metadata.APIVersionV1Alpha1,
+				Name:       "claim1",
 				Requests: []metadata.DeviceMetadataRequest{{
 					Name: "req1",
 					Devices: []metadata.Device{{
@@ -81,7 +76,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			})
 
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
+				Namespace: "default", Name: "vmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -116,13 +111,9 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			uuid := "abcd1234-1111-2222-3333-444455556666"
 
 			createMetadataFile("claim1", "req1", "mdev.example.com", &metadata.DeviceMetadata{
-				TypeMeta: metav1.TypeMeta{
-					Kind:       "DeviceMetadata",
-					APIVersion: metadata.APIVersionV1Alpha1,
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "claim1",
-				},
+				Kind:       "DeviceMetadata",
+				APIVersion: metadata.APIVersionV1Alpha1,
+				Name:       "claim1",
 				Requests: []metadata.DeviceMetadataRequest{{
 					Name: "req1",
 					Devices: []metadata.Device{{
@@ -137,7 +128,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			})
 
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
+				Namespace: "default", Name: "vmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -173,13 +164,9 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			uuid := "abcd1234-1111-2222-3333-444455556666"
 
 			createMetadataFile("claim1", "req1", "mdev.example.com", &metadata.DeviceMetadata{
-				TypeMeta: metav1.TypeMeta{
-					Kind:       "DeviceMetadata",
-					APIVersion: metadata.APIVersionV1Alpha1,
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "claim1",
-				},
+				Kind:       "DeviceMetadata",
+				APIVersion: metadata.APIVersionV1Alpha1,
+				Name:       "claim1",
 				Requests: []metadata.DeviceMetadataRequest{{
 					Name: "req1",
 					Devices: []metadata.Device{{
@@ -194,7 +181,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			})
 
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
+				Namespace: "default", Name: "vmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -231,13 +218,9 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			pci := "0000:03:00.1"
 
 			createMetadataFile("claim1", "req1", "device.example.com", &metadata.DeviceMetadata{
-				TypeMeta: metav1.TypeMeta{
-					Kind:       "DeviceMetadata",
-					APIVersion: metadata.APIVersionV1Alpha1,
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "claim1",
-				},
+				Kind:       "DeviceMetadata",
+				APIVersion: metadata.APIVersionV1Alpha1,
+				Name:       "claim1",
 				Requests: []metadata.DeviceMetadataRequest{{
 					Name: "req1",
 					Devices: []metadata.Device{{
@@ -252,7 +235,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			})
 
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
+				Namespace: "default", Name: "vmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 						{Name: "claim1", ResourceClaimName: new("claim1")},

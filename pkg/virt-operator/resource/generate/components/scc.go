@@ -23,7 +23,6 @@ import (
 
 	secv1 "github.com/openshift/api/security/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func GetAllSCC(namespace string) []*secv1.SecurityContextConstraints {
@@ -35,10 +34,8 @@ func GetAllSCC(namespace string) []*secv1.SecurityContextConstraints {
 
 func newBlankSCC() *secv1.SecurityContextConstraints {
 	return &secv1.SecurityContextConstraints{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "security.openshift.io/v1",
-			Kind:       "SecurityContextConstraints",
-		},
+		APIVersion: "security.openshift.io/v1",
+		Kind:       "SecurityContextConstraints",
 	}
 }
 

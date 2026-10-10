@@ -396,10 +396,8 @@ chpasswd: { expire: False }`
 			}
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: volName,
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: cdSource,
-					},
+				ContainerDisk: &v1.ContainerDiskSource{
+					Image: cdSource,
 				},
 			}))
 
@@ -450,10 +448,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 
@@ -523,10 +519,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 
@@ -642,10 +636,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 
@@ -689,12 +681,8 @@ chpasswd: { expire: False }`
 			}
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: volName,
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: pvcName,
-						},
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName: pvcName,
 				},
 			}))
 
@@ -741,10 +729,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 

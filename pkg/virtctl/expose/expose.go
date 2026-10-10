@@ -232,11 +232,9 @@ func (c *command) createService(resInfo *resourceInfo) error {
 	ownerRef.BlockOwnerDeletion = new(false)
 
 	service := &k8sv1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            c.serviceName,
-			Namespace:       c.namespace,
-			OwnerReferences: []metav1.OwnerReference{*ownerRef},
-		},
+		Name:            c.serviceName,
+		Namespace:       c.namespace,
+		OwnerReferences: []metav1.OwnerReference{*ownerRef},
 		Spec: k8sv1.ServiceSpec{
 			Ports:      resInfo.ports,
 			Selector:   resInfo.selector,

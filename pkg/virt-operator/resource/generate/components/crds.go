@@ -36,7 +36,6 @@ import (
 
 	schedulingv1 "k8s.io/api/scheduling/v1"
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
 	backupv1alpha1 "kubevirt.io/api/backup/v1alpha1"
 	backupv1beta1 "kubevirt.io/api/backup/v1beta1"
@@ -152,14 +151,10 @@ func patchValidationForAllVersions(crd *extv1.CustomResourceDefinition) error {
 
 func newBlankCrd() *extv1.CustomResourceDefinition {
 	return &extv1.CustomResourceDefinition{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "apiextensions.k8s.io/v1",
-			Kind:       "CustomResourceDefinition",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Labels: map[string]string{
-				virtv1.AppLabel: "",
-			},
+		APIVersion: "apiextensions.k8s.io/v1",
+		Kind:       "CustomResourceDefinition",
+		Labels: map[string]string{
+			virtv1.AppLabel: "",
 		},
 	}
 }
@@ -376,14 +371,10 @@ func NewKubeVirtCrd() (*extv1.CustomResourceDefinition, error) {
 
 	// we use a different label here, so no newBlankCrd()
 	crd := &extv1.CustomResourceDefinition{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "apiextensions.k8s.io/v1",
-			Kind:       "CustomResourceDefinition",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Labels: map[string]string{
-				"operator.kubevirt.io": "",
-			},
+		APIVersion: "apiextensions.k8s.io/v1",
+		Kind:       "CustomResourceDefinition",
+		Labels: map[string]string{
+			"operator.kubevirt.io": "",
 		},
 	}
 
@@ -1008,13 +999,9 @@ func NewVirtualMachineCloneCrd() (*extv1.CustomResourceDefinition, error) {
 // NewKubeVirtPriorityClassCR is used for manifest generation
 func NewKubeVirtPriorityClassCR() *schedulingv1.PriorityClass {
 	return &schedulingv1.PriorityClass{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "scheduling.k8s.io/v1",
-			Kind:       "PriorityClass",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "kubevirt-cluster-critical",
-		},
+		APIVersion: "scheduling.k8s.io/v1",
+		Kind:       "PriorityClass",
+		Name:       "kubevirt-cluster-critical",
 		// 1 billion is the highest value we can set
 		// https://kubernetes.io/docs/concepts/configuration/pod-priority-preemption/#priorityclass
 		Value:         1000000000,

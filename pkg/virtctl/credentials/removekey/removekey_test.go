@@ -85,17 +85,15 @@ var _ = Describe("Credentials remove-ssh-key", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		secret = &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      secretName,
-				Namespace: metav1.NamespaceDefault,
-				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-					Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-					Name:       vm.Name,
-					UID:        vm.UID,
-					Controller: new(true),
-				}},
-			},
+			Name:      secretName,
+			Namespace: metav1.NamespaceDefault,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+				Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+				Name:       vm.Name,
+				UID:        vm.UID,
+				Controller: new(true),
+			}},
 			Data: map[string][]byte{
 				"some-name": []byte(testKey),
 			},
@@ -228,16 +226,14 @@ var _ = Describe("Credentials remove-ssh-key", func() {
 	It("should patch the secret specified by parameter", func() {
 		const secondSecretName = "second-secret"
 		secondSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: secondSecretName,
-				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-					Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-					Name:       vm.Name,
-					UID:        vm.UID,
-					Controller: new(true),
-				}},
-			},
+			Name: secondSecretName,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+				Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+				Name:       vm.Name,
+				UID:        vm.UID,
+				Controller: new(true),
+			}},
 			Data: map[string][]byte{
 				"test-file": []byte(testKey),
 			},

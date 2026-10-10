@@ -577,13 +577,11 @@ func (c *WorkloadUpdateController) sync(kv *virtv1.KubeVirt) error {
 			}
 			defer wg.Done()
 			wuMigration := &virtv1.VirtualMachineInstanceMigration{
-				ObjectMeta: metav1.ObjectMeta{
-					Annotations: map[string]string{
-						virtv1.WorkloadUpdateMigrationAnnotation: "",
-					},
-					Labels:       labels,
-					GenerateName: "kubevirt-workload-update-",
+				Annotations: map[string]string{
+					virtv1.WorkloadUpdateMigrationAnnotation: "",
 				},
+				Labels:       labels,
+				GenerateName: "kubevirt-workload-update-",
 				Spec: virtv1.VirtualMachineInstanceMigrationSpec{
 					VMIName: vmi.Name,
 				},
@@ -622,10 +620,8 @@ func (c *WorkloadUpdateController) sync(kv *virtv1.KubeVirt) error {
 
 			err = c.clientset.CoreV1().Pods(vmi.Namespace).EvictV1(context.Background(),
 				&policy.Eviction{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      pod.Name,
-						Namespace: pod.Namespace,
-					},
+					Name:          pod.Name,
+					Namespace:     pod.Namespace,
 					DeleteOptions: &metav1.DeleteOptions{},
 				})
 

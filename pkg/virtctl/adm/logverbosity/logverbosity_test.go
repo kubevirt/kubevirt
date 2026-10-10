@@ -379,14 +379,10 @@ func createOutputMessage(output []uint) *string {
 
 func NewKubeVirtWithoutDeveloperConfiguration(namespace, name string) *v1.KubeVirt {
 	return &v1.KubeVirt{
-		TypeMeta: k8smetav1.TypeMeta{
-			Kind:       "KubeVirt",
-			APIVersion: v1.GroupVersion.String(),
-		},
-		ObjectMeta: k8smetav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      name,
-		},
+		Kind:       "KubeVirt",
+		APIVersion: v1.GroupVersion.String(),
+		Namespace:  namespace,
+		Name:       name,
 		Spec: v1.KubeVirtSpec{
 			ImageTag:      "devel",
 			Configuration: v1.KubeVirtConfiguration{},

@@ -28,7 +28,6 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -72,9 +71,7 @@ const (
 
 func getConfig(registry, version string) *util.KubeVirtDeploymentConfig {
 	return util.GetTargetConfigFromKV(&v1.KubeVirt{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: Namespace,
-		},
+		Namespace: Namespace,
 		Spec: v1.KubeVirtSpec{
 			ImageRegistry: registry,
 			ImageTag:      version,
@@ -90,18 +87,16 @@ func loadTargetStrategy(resource any, config *util.KubeVirtDeploymentConfig, sto
 	writer.Flush()
 
 	configMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: "kubevirt-install-strategy-",
-			Namespace:    config.GetNamespace(),
-			Labels: map[string]string{
-				v1.ManagedByLabel:       v1.ManagedByLabelOperatorValue,
-				v1.InstallStrategyLabel: "",
-			},
-			Annotations: map[string]string{
-				v1.InstallStrategyVersionAnnotation:    config.GetKubeVirtVersion(),
-				v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
-				v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
-			},
+		GenerateName: "kubevirt-install-strategy-",
+		Namespace:    config.GetNamespace(),
+		Labels: map[string]string{
+			v1.ManagedByLabel:       v1.ManagedByLabelOperatorValue,
+			v1.InstallStrategyLabel: "",
+		},
+		Annotations: map[string]string{
+			v1.InstallStrategyVersionAnnotation:    config.GetKubeVirtVersion(),
+			v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
+			v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
 		},
 		Data: map[string]string{
 			"manifests": string(b.Bytes()),

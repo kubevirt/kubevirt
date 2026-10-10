@@ -20,7 +20,6 @@ package components
 
 import (
 	routev1 "github.com/openshift/api/route/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func GetAllRoutes(namespace string) []*routev1.Route {
@@ -31,10 +30,8 @@ func GetAllRoutes(namespace string) []*routev1.Route {
 
 func newBlankRoute() *routev1.Route {
 	return &routev1.Route{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "route.openshift.io/v1",
-			Kind:       "Route",
-		},
+		APIVersion: "route.openshift.io/v1",
+		Kind:       "Route",
 	}
 }
 

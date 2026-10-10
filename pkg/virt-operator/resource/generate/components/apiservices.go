@@ -1,7 +1,6 @@
 package components
 
 import (
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	apiregv1 "k8s.io/kube-aggregator/pkg/apis/apiregistration/v1"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -14,19 +13,15 @@ func NewVirtAPIAPIServices(installNamespace string) []*apiregv1.APIService {
 		subresourceAggregatedApiName := version.Version + "." + version.Group
 
 		apiservices = append(apiservices, &apiregv1.APIService{
-			TypeMeta: metav1.TypeMeta{
-				APIVersion: "apiregistration.k8s.io/v1",
-				Kind:       "APIService",
+			APIVersion: "apiregistration.k8s.io/v1",
+			Kind:       "APIService",
+			Name:       subresourceAggregatedApiName,
+			Labels: map[string]string{
+				v1.AppLabel:       "virt-api-aggregator",
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name: subresourceAggregatedApiName,
-				Labels: map[string]string{
-					v1.AppLabel:       "virt-api-aggregator",
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
-				Annotations: map[string]string{
-					certificatesSecretAnnotationKey: VirtApiCertSecretName,
-				},
+			Annotations: map[string]string{
+				certificatesSecretAnnotationKey: VirtApiCertSecretName,
 			},
 			Spec: apiregv1.APIServiceSpec{
 				Service: &apiregv1.ServiceReference{

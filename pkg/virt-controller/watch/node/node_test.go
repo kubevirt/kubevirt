@@ -407,14 +407,12 @@ var _ = Describe("Node controller with", func() {
 
 func NewHealthyNode(nodeName string) *k8sv1.Node {
 	return &k8sv1.Node{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: nodeName,
-			Annotations: map[string]string{
-				v1.VirtHandlerHeartbeat: nowAsJSONWithOffset(0),
-			},
-			Labels: map[string]string{
-				v1.NodeSchedulable: "true",
-			},
+		Name: nodeName,
+		Annotations: map[string]string{
+			v1.VirtHandlerHeartbeat: nowAsJSONWithOffset(0),
+		},
+		Labels: map[string]string{
+			v1.NodeSchedulable: "true",
 		},
 	}
 }
@@ -443,11 +441,9 @@ func UnHealthVirtHandlerDS() *appv1.DaemonSet {
 
 func newVirtHanderDS() *appv1.DaemonSet {
 	return &appv1.DaemonSet{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "virt-handler",
-			Labels: map[string]string{
-				"kubevirt.io": "virt-handler",
-			},
+		Name: "virt-handler",
+		Labels: map[string]string{
+			"kubevirt.io": "virt-handler",
 		},
 	}
 }
@@ -470,11 +466,9 @@ func nowAsJSONWithOffset(offset time.Duration) string {
 
 func NewVirtHandlerPod(nodeName string) *k8sv1.Pod {
 	return &k8sv1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "virt-handler",
-			Labels: map[string]string{
-				"kubevirt.io": "virt-handler",
-			},
+		Name: "virt-handler",
+		Labels: map[string]string{
+			"kubevirt.io": "virt-handler",
 		},
 		Spec: k8sv1.PodSpec{
 			NodeName: nodeName,
@@ -503,16 +497,14 @@ func NewUnhealthyPodForVirtualMachine(podName string, vmi *v1.VirtualMachineInst
 
 func NewHealthyPodForVirtualMachine(podName string, vmi *v1.VirtualMachineInstance) *k8sv1.Pod {
 	return &k8sv1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: k8sv1.NamespaceDefault,
-			Labels: map[string]string{
-				v1.CreatedByLabel: string(vmi.UID),
-				v1.AppLabel:       "virt-launcher",
-			},
-			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
+		Name:      podName,
+		Namespace: k8sv1.NamespaceDefault,
+		Labels: map[string]string{
+			v1.CreatedByLabel: string(vmi.UID),
+			v1.AppLabel:       "virt-launcher",
 		},
-		Spec: k8sv1.PodSpec{NodeName: vmi.Status.NodeName},
+		OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
+		Spec:            k8sv1.PodSpec{NodeName: vmi.Status.NodeName},
 		Status: k8sv1.PodStatus{
 			Phase: k8sv1.PodRunning,
 		},

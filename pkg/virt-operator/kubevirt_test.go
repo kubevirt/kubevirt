@@ -374,19 +374,15 @@ func (k *KubeVirtTestData) BeforeTest() {
 func defaultSchedulableTestNodes() []k8sv1.Node {
 	return []k8sv1.Node{
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "test-node-0",
-				Labels: map[string]string{
-					v1.NodeSchedulable: "true",
-				},
+			Name: "test-node-0",
+			Labels: map[string]string{
+				v1.NodeSchedulable: "true",
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "test-node-1",
-				Labels: map[string]string{
-					v1.NodeSchedulable: "true",
-				},
+			Name: "test-node-1",
+			Labels: map[string]string{
+				v1.NodeSchedulable: "true",
 			},
 		},
 	}
@@ -498,7 +494,7 @@ func (k *KubeVirtTestData) shouldExpectDeletions() {
 	k.promClient.Fake.PrependReactor("delete", "servicemonitors", genericDeleteFunc)
 	k.promClient.Fake.PrependReactor("delete", "prometheusrules", genericDeleteFunc)
 	k.apiServiceClient.EXPECT().Delete(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(ctx context.Context, name string, options any) {
-		genericDeleteFunc(&testing.DeleteActionImpl{ActionImpl: testing.ActionImpl{Resource: schema.GroupVersionResource{Resource: "apiservices"}}, Name: name})
+		genericDeleteFunc(&testing.DeleteActionImpl{Resource: schema.GroupVersionResource{Resource: "apiservices"}, Name: name})
 	})
 	k.routeClient.Fake.PrependReactor("delete", "routes", genericDeleteFunc)
 	k.kubeClient.Fake.PrependReactor("delete", "validatingadmissionpolicybindings", genericDeleteFunc)
@@ -773,7 +769,7 @@ func (k *KubeVirtTestData) shouldExpectPatchesAndUpdates(kv *v1.KubeVirt) {
 	k.promClient.Fake.PrependReactor("patch", "servicemonitors", genericPatchFunc)
 	k.promClient.Fake.PrependReactor("patch", "prometheusrules", genericPatchFunc)
 	k.apiServiceClient.EXPECT().Patch(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(ctx context.Context, name string, pt types.PatchType, data []byte, opts metav1.PatchOptions, _ ...string) {
-		genericPatchFunc(&testing.PatchActionImpl{ActionImpl: testing.ActionImpl{Resource: schema.GroupVersionResource{Resource: "apiservices"}}})
+		genericPatchFunc(&testing.PatchActionImpl{Resource: schema.GroupVersionResource{Resource: "apiservices"}})
 	})
 	k.routeClient.Fake.PrependReactor("patch", "routes", genericPatchFunc)
 
@@ -847,10 +843,8 @@ func (k *KubeVirtTestData) deploymentPatchFunc() func(action testing.Action) (ha
 		}
 
 		return true, &appsv1.Deployment{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      patchAction.GetName(),
-				Namespace: patchAction.GetNamespace(),
-			},
+			Name:      patchAction.GetName(),
+			Namespace: patchAction.GetNamespace(),
 			Spec: appsv1.DeploymentSpec{
 				Replicas: &replicas,
 			},
@@ -1214,95 +1208,55 @@ func (k *KubeVirtTestData) generateRandomResources() int {
 
 	all := make([]runtime.Object, 0)
 	all = append(all, &k8sv1.ServiceAccount{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "v1",
-			Kind:       "ServiceAccount",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "v1",
+		Kind:       "ServiceAccount",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &rbacv1.ClusterRole{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "rbac.authorization.k8s.io/v1",
-			Kind:       "ClusterRole",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "rbac.authorization.k8s.io/v1",
+		Kind:       "ClusterRole",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &rbacv1.ClusterRoleBinding{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "rbac.authorization.k8s.io/v1",
-			Kind:       "ClusterRoleBinding",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "rbac.authorization.k8s.io/v1",
+		Kind:       "ClusterRoleBinding",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &rbacv1.Role{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "rbac.authorization.k8s.io/v1",
-			Kind:       "Role",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "rbac.authorization.k8s.io/v1",
+		Kind:       "Role",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &rbacv1.RoleBinding{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "rbac.authorization.k8s.io/v1",
-			Kind:       "RoleBinding",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "rbac.authorization.k8s.io/v1",
+		Kind:       "RoleBinding",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &extv1.CustomResourceDefinition{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "apiextensions.k8s.io/v1",
-			Kind:       "CustomResourceDefinition",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "apiextensions.k8s.io/v1",
+		Kind:       "CustomResourceDefinition",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 
 	all = append(all, &k8sv1.Service{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "v1",
-			Kind:       "Service",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "v1",
+		Kind:       "Service",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &appsv1.DaemonSet{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "apps/v1",
-			Kind:       "DaemonSet",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "apps/v1",
+		Kind:       "DaemonSet",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &appsv1.Deployment{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "apps/v1",
-			Kind:       "Deployment",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "apps/v1",
+		Kind:       "Deployment",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	all = append(all, &secv1.SecurityContextConstraints{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "security.openshift.io/v1",
-			Kind:       "SecurityContextConstraints",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("rand-%s", rand.String(10)),
-		},
+		APIVersion: "security.openshift.io/v1",
+		Kind:       "SecurityContextConstraints",
+		Name:       fmt.Sprintf("rand-%s", rand.String(10)),
 	})
 	for _, obj := range all {
 		k.addResource(obj, config, nil)
@@ -1746,9 +1700,7 @@ func (k *KubeVirtTestData) addDummyValidationWebhook() {
 	config := k.getConfig(registry, version)
 
 	validationWebhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "virt-operator-tmp-webhook",
-		},
+		Name: "virt-operator-tmp-webhook",
 	}
 
 	injectMetadata(&validationWebhook.ObjectMeta, config)
@@ -1792,11 +1744,9 @@ func (k *KubeVirtTestData) addPodDisruptionBudgets(config *util.KubeVirtDeployme
 			continue
 		}
 		pdr := &policyv1.PodDisruptionBudget{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: deployment.Namespace,
-				Name:      deployment.Name + "-pdb",
-				Labels:    deployment.Labels,
-			},
+			Namespace: deployment.Namespace,
+			Name:      deployment.Name + "-pdb",
+			Labels:    deployment.Labels,
 			Spec: policyv1.PodDisruptionBudgetSpec{
 				MinAvailable: &minAvailable,
 				Selector:     deployment.Spec.Selector,
@@ -1810,12 +1760,8 @@ func (k *KubeVirtTestData) addPodDisruptionBudgets(config *util.KubeVirtDeployme
 func (k *KubeVirtTestData) fakeNamespaceModificationEvent() {
 	// Add modification event for namespace w/o the labels we need
 	k.controller.stores.NamespaceCache.Update(&k8sv1.Namespace{
-		TypeMeta: metav1.TypeMeta{
-			Kind: "Namespace",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: NAMESPACE,
-		},
+		Kind: "Namespace",
+		Name: NAMESPACE,
 	})
 	key, _ := kubecontroller.KeyFunc(NAMESPACE)
 	k.mockQueue.Add(key)
@@ -1951,9 +1897,7 @@ func (k *KubeVirtTestData) addPodsAndPodDisruptionBudgets(config *util.KubeVirtD
 
 func (k *KubeVirtTestData) getConfig(registry, version string) *util.KubeVirtDeploymentConfig {
 	kv := &v1.KubeVirt{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: NAMESPACE,
-		},
+		Namespace: NAMESPACE,
 		Spec: v1.KubeVirtSpec{
 			ImageRegistry: registry,
 			ImageTag:      version,
@@ -1976,12 +1920,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			DeferCleanup(kvTestData.controller.queue.ShutDown)
 			DeferCleanup(kvTestData.AfterTest)
 			Expect(kvTestData.controller.stores.KubeVirtCache.Add(&v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-install", Namespace: NAMESPACE},
+				Name: "test-install", Namespace: NAMESPACE,
 			})).To(Succeed())
 			lease = &coordinationv1.Lease{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: components.VirtSynchronizationControllerName, Namespace: NAMESPACE, ResourceVersion: "1",
-				},
+				Name: components.VirtSynchronizationControllerName, Namespace: NAMESPACE, ResourceVersion: "1",
 				Spec: coordinationv1.LeaseSpec{HolderIdentity: new("leader")},
 			}
 			expecter := kvTestData.controller.kubeVirtExpectations.ServiceAccount
@@ -2075,24 +2017,18 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			// Add fake namespace with labels predefined
 			err := kvTestData.controller.stores.NamespaceCache.Add(&k8sv1.Namespace{
-				TypeMeta: metav1.TypeMeta{
-					Kind: "Namespace",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: NAMESPACE,
-					Labels: map[string]string{
-						"openshift.io/cluster-monitoring": "true",
-					},
+				Kind: "Namespace",
+				Name: NAMESPACE,
+				Labels: map[string]string{
+					"openshift.io/cluster-monitoring": "true",
 				},
 			})
 			Expect(err).To(Not(HaveOccurred()), "could not add fake namespace to the store")
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Generation: int64(1),
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Generation: int64(1),
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeleted,
 					ObservedGeneration: new(int64(1)),
@@ -2122,11 +2058,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Status: v1.KubeVirtStatus{
 					Phase: v1.KubeVirtPhaseDeleted,
 				},
@@ -2154,12 +2088,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Spec: v1.KubeVirtSpec{
 					ImageTag: "custom.tag",
 				},
@@ -2200,12 +2132,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
@@ -2246,12 +2176,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Status: v1.KubeVirtStatus{
 					Phase:           v1.KubeVirtPhaseDeployed,
 					OperatorVersion: version.Get().String(),
@@ -2267,26 +2195,18 @@ var _ = Describe("KubeVirt Operator", func() {
 			// create old servicemonitor (should be deleted)
 
 			err := kvTestData.controller.stores.NamespaceCache.Add(&k8sv1.Namespace{
-				TypeMeta: metav1.TypeMeta{
-					Kind: "Namespace",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "openshift-monitoring",
-					Labels: map[string]string{
-						"openshift.io/cluster-monitoring": "true",
-					},
+				Kind: "Namespace",
+				Name: "openshift-monitoring",
+				Labels: map[string]string{
+					"openshift.io/cluster-monitoring": "true",
 				},
 			})
 			Expect(err).NotTo(HaveOccurred())
 			err = kvTestData.controller.stores.ServiceMonitorCache.Add(&promv1.ServiceMonitor{
-				TypeMeta: metav1.TypeMeta{
-					Kind: "ServiceMonitor",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "openshift-monitoring",
-					Labels: map[string]string{
-						v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-					},
+				Kind: "ServiceMonitor",
+				Name: "openshift-monitoring",
+				Labels: map[string]string{
+					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 				},
 			})
 
@@ -2317,12 +2237,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Status: v1.KubeVirtStatus{
 					Phase:           v1.KubeVirtPhaseDeployed,
 					OperatorVersion: version.Get().String(),
@@ -2358,12 +2276,10 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			// Start with KubeVirt deployed with virt-template disabled.
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						// Disable to avoid instancetype create/update noise across both Execute cycles.
@@ -2447,12 +2363,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
@@ -2510,12 +2424,10 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			defer GinkgoRecover()
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-					Generation: int64(1),
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Generation: int64(1),
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
@@ -2558,12 +2470,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv1 := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install-1",
-					Namespace:  NAMESPACE,
-					UID:        "11111111111",
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install-1",
+				Namespace:  NAMESPACE,
+				UID:        "11111111111",
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Status: v1.KubeVirtStatus{
 					Phase:           v1.KubeVirtPhaseDeployed,
 					OperatorVersion: "v0.0.0-master+$Format:%h$",
@@ -2571,12 +2481,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			}
 
 			kv2 := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install-2",
-					Namespace: NAMESPACE,
-					UID:       "123123123",
-				},
-				Status: v1.KubeVirtStatus{},
+				Name:      "test-install-2",
+				Namespace: NAMESPACE,
+				UID:       "123123123",
+				Status:    v1.KubeVirtStatus{},
 			}
 
 			kubecontroller.SetLatestApiVersionAnnotation(kv1)
@@ -2601,11 +2509,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			updatedRegistry := "otherregistry"
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					ImageTag:      updatedVersion,
 					ImageRegistry: updatedRegistry,
@@ -2790,12 +2696,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
-				Status: v1.KubeVirtStatus{},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Status:     v1.KubeVirtStatus{},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 
@@ -2814,12 +2718,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
-				Status: v1.KubeVirtStatus{},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Status:     v1.KubeVirtStatus{},
 			}
 
 			affinity := &k8sv1.Affinity{
@@ -2851,11 +2753,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					CustomizeComponents: v1.CustomizeComponents{
 						Patches: []v1.CustomizeComponentsPatch{
@@ -2899,12 +2799,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
-				Status: v1.KubeVirtStatus{},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Status:     v1.KubeVirtStatus{},
 			}
 
 			job, err := kvTestData.controller.generateInstallStrategyJob(nil, util.GetTargetConfigFromKV(kv))
@@ -2919,12 +2817,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
-				Status: v1.KubeVirtStatus{},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Status:     v1.KubeVirtStatus{},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 
@@ -2957,12 +2853,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
-				Status: v1.KubeVirtStatus{},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Status:     v1.KubeVirtStatus{},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 
@@ -2989,10 +2883,8 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install",
-					Namespace: NAMESPACE,
-				},
+				Name:      "test-install",
+				Namespace: NAMESPACE,
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 			kubecontroller.SetLatestApiVersionAnnotation(kv)
@@ -3057,11 +2949,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{"foregroundDeleteKubeVirt"},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{"foregroundDeleteKubeVirt"},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 			kubecontroller.SetLatestApiVersionAnnotation(kv)
@@ -3096,11 +2986,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			rollbackConfig := kvTestData.getConfig("otherregistry", "9.9.7")
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					ImageTag:      rollbackConfig.GetKubeVirtVersion(),
 					ImageRegistry: rollbackConfig.GetImageRegistry(),
@@ -3167,11 +3055,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			updatedConfig := kvTestData.getConfig("otherregistry", "9.9.10")
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					ImageTag:      updatedConfig.GetKubeVirtVersion(),
 					ImageRegistry: updatedConfig.GetImageRegistry(),
@@ -3237,11 +3123,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			updatedConfig := kvTestData.getConfig("otherregistry", "9.9.10")
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					ImageTag:      updatedConfig.GetKubeVirtVersion(),
 					ImageRegistry: updatedConfig.GetImageRegistry(),
@@ -3323,9 +3207,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				totalNodes := numOfSchedulableNodes + numOfUnschedulableNodes
 				for i := range totalNodes {
 					node := k8sv1.Node{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: fmt.Sprintf("testnode-%d", i),
-						},
+						Name: fmt.Sprintf("testnode-%d", i),
 					}
 					if i < numOfSchedulableNodes {
 						node.Labels = map[string]string{
@@ -3345,10 +3227,8 @@ var _ = Describe("KubeVirt Operator", func() {
 				Expect(err).ToNot(HaveOccurred())
 
 				kv := &v1.KubeVirt{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-install",
-						Namespace: NAMESPACE,
-					},
+					Name:      "test-install",
+					Namespace: NAMESPACE,
 					Spec: v1.KubeVirtSpec{
 						CustomizeComponents: v1.CustomizeComponents{
 							Patches: []v1.CustomizeComponentsPatch{
@@ -3423,10 +3303,8 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			It("should determine replicas based on the number of nodes when CustomizeComponents is not used", func() {
 				kv := &v1.KubeVirt{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-install",
-						Namespace: NAMESPACE,
-					},
+					Name:      "test-install",
+					Namespace: NAMESPACE,
 				}
 				enableContainerPathVolumesFeatureGate(kv)
 
@@ -3501,11 +3379,9 @@ var _ = Describe("KubeVirt Operator", func() {
 				)
 
 				kv := &v1.KubeVirt{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "test-install",
-						Namespace:  NAMESPACE,
-						Finalizers: []string{util.KubeVirtFinalizer},
-					},
+					Name:       "test-install",
+					Namespace:  NAMESPACE,
+					Finalizers: []string{util.KubeVirtFinalizer},
 					Spec: v1.KubeVirtSpec{
 						ImageRegistry:    kvTestData.defaultConfig.GetImageRegistry(),
 						ProductName:      productName,
@@ -3648,11 +3524,9 @@ var _ = Describe("KubeVirt Operator", func() {
 				)
 
 				kv := &v1.KubeVirt{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "test-install",
-						Namespace:  NAMESPACE,
-						Finalizers: []string{util.KubeVirtFinalizer},
-					},
+					Name:       "test-install",
+					Namespace:  NAMESPACE,
+					Finalizers: []string{util.KubeVirtFinalizer},
 					Spec: v1.KubeVirtSpec{
 						ProductName:      productName,
 						ProductVersion:   productVersion,
@@ -3669,9 +3543,7 @@ var _ = Describe("KubeVirt Operator", func() {
 					},
 				}
 				customConfig := util.GetTargetConfigFromKVWithEnvVarManager(&v1.KubeVirt{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: NAMESPACE,
-					},
+					Namespace: NAMESPACE,
 					Spec: v1.KubeVirtSpec{
 						ImageRegistry:    kvTestData.defaultConfig.GetImageRegistry(),
 						ImageTag:         "",
@@ -3759,12 +3631,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			updatedConfig := kvTestData.getConfig("", "")
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
-				Spec: v1.KubeVirtSpec{},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
+				Spec:       v1.KubeVirtSpec{},
 				Status: v1.KubeVirtStatus{
 					Phase:           v1.KubeVirtPhaseDeployed,
 					OperatorVersion: version.Get().String(),
@@ -3829,11 +3699,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			updatedConfig := kvTestData.getConfig("otherregistry", "1.1.1")
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					ImageTag:      updatedConfig.GetKubeVirtVersion(),
 					ImageRegistry: updatedConfig.GetImageRegistry(),
@@ -3903,11 +3771,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			updatedConfig := kvTestData.getConfig("otherregistry", "1.1.1")
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					ImageTag:      updatedConfig.GetKubeVirtVersion(),
 					ImageRegistry: updatedConfig.GetImageRegistry(),
@@ -3969,10 +3835,8 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install",
-					Namespace: NAMESPACE,
-				},
+				Name:      "test-install",
+				Namespace: NAMESPACE,
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 			kv.DeletionTimestamp = now()
@@ -4011,10 +3875,8 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install",
-					Namespace: NAMESPACE,
-				},
+				Name:      "test-install",
+				Namespace: NAMESPACE,
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 
@@ -4066,14 +3928,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.BeforeTest()
 			DeferCleanup(kvTestData.AfterTest)
 			err := kvTestData.controller.stores.NamespaceCache.Add(&k8sv1.Namespace{
-				TypeMeta: metav1.TypeMeta{
-					Kind: "Namespace",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name: NAMESPACE,
-					Labels: map[string]string{
-						"openshift.io/cluster-monitoring": "true",
-					},
+				Kind: "Namespace",
+				Name: NAMESPACE,
+				Labels: map[string]string{
+					"openshift.io/cluster-monitoring": "true",
 				},
 			})
 			Expect(err).ToNot(HaveOccurred())
@@ -4111,10 +3969,8 @@ var _ = Describe("KubeVirt Operator", func() {
 			Expect(virtTemplateResourcesFound()).To(BeFalse())
 		},
 			Entry("when Template feature gate is not enabled", &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install",
-					Namespace: NAMESPACE,
-				},
+				Name:      "test-install",
+				Namespace: NAMESPACE,
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -4128,10 +3984,8 @@ var _ = Describe("KubeVirt Operator", func() {
 				},
 			}),
 			Entry("when VirtTemplateDeployment.Enabled is false", &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install",
-					Namespace: NAMESPACE,
-				},
+				Name:      "test-install",
+				Namespace: NAMESPACE,
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -4148,11 +4002,9 @@ var _ = Describe("KubeVirt Operator", func() {
 		It("should delete virt-template resources when VirtTemplateDeployment is disabled after being enabled", func() {
 			// Create existing KV with virt-template enabled
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
@@ -4204,11 +4056,9 @@ var _ = Describe("KubeVirt Operator", func() {
 		It("should create virt-template resources when VirtTemplateDeployment is enabled after being disabled", func() {
 			// Create existing KV with virt-template disabled
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
@@ -4273,10 +4123,8 @@ var _ = Describe("KubeVirt Operator", func() {
 
 		DescribeTable("should reconcile virt-launcher-pod-mutator webhook on installation", func(disabled bool) {
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-install",
-					Namespace: NAMESPACE,
-				},
+				Name:      "test-install",
+				Namespace: NAMESPACE,
 			}
 			disableTemplateFeatureGate(kv)
 			if disabled {
@@ -4323,11 +4171,9 @@ var _ = Describe("KubeVirt Operator", func() {
 		It("should delete virt-launcher-pod-mutator webhook when ContainerPathVolumes is disabled after being enabled", func() {
 			// Create existing KV with ContainerPathVolumes enabled
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 			config := util.GetTargetConfigFromKVWithEnvVarManager(kv, kvTestData.mockEnvVarManager)
@@ -4371,11 +4217,9 @@ var _ = Describe("KubeVirt Operator", func() {
 		It("should create virt-launcher-pod-mutator webhook when ContainerPathVolumes is enabled after being disabled", func() {
 			// Create existing KV with ContainerPathVolumes disabled
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 			}
 			disableTemplateFeatureGate(kv)
 			disableFeatureGate(kv, featuregate.ContainerPathVolumesGate)
@@ -4423,11 +4267,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			defer kvTestData.AfterTest()
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-install",
-					Namespace:  NAMESPACE,
-					Finalizers: []string{util.KubeVirtFinalizer},
-				},
+				Name:       "test-install",
+				Namespace:  NAMESPACE,
+				Finalizers: []string{util.KubeVirtFinalizer},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
 			kubecontroller.SetLatestApiVersionAnnotation(kv)
@@ -4515,9 +4357,7 @@ func now() *metav1.Time {
 
 func getSCC() secv1.SecurityContextConstraints {
 	return secv1.SecurityContextConstraints{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "privileged",
-		},
+		Name: "privileged",
 		Users: []string{
 			"someUser",
 		},

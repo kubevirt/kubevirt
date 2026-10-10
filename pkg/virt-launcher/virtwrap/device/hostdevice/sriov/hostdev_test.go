@@ -53,8 +53,8 @@ var _ = Describe("SRIOV HostDevice", func() {
 		})
 
 		It("creates no device given no SRIOV interfaces", func() {
-			iface := v1.Interface{}
-			iface.Masquerade = &v1.InterfaceMasquerade{}
+			iface := v1.Interface{
+				Masquerade: &v1.InterfaceMasquerade{}}
 			vmi := &v1.VirtualMachineInstance{}
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{iface}
 

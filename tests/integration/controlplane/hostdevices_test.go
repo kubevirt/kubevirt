@@ -70,7 +70,7 @@ var _ = Describe("permitted host device admission", Ordered, func() {
 		controllerUser := components.ServiceAccountUsername(ns, components.ControllerServiceAccountName)
 
 		kv := &v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: ns},
+			Name: "kubevirt", Namespace: ns,
 			Spec: v1.KubeVirtSpec{
 				ImageRegistry: "fake-registry",
 				ImageTag:      "v9.9.9",
@@ -87,7 +87,7 @@ var _ = Describe("permitted host device admission", Ordered, func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		_, err = f.K8sClient().RbacV1().Roles(ns).Create(ctx, &rbacv1.Role{
-			ObjectMeta: metav1.ObjectMeta{Name: "host-device-pod-creator"},
+			Name: "host-device-pod-creator",
 			Rules: []rbacv1.PolicyRule{{
 				APIGroups: []string{""},
 				Resources: []string{"pods"},
@@ -96,7 +96,7 @@ var _ = Describe("permitted host device admission", Ordered, func() {
 		}, metav1.CreateOptions{})
 		Expect(err).NotTo(HaveOccurred())
 		_, err = f.K8sClient().RbacV1().RoleBindings(ns).Create(ctx, &rbacv1.RoleBinding{
-			ObjectMeta: metav1.ObjectMeta{Name: "virt-controller-pods"},
+			Name: "virt-controller-pods",
 			Subjects: []rbacv1.Subject{{
 				Kind:     rbacv1.UserKind,
 				Name:     controllerUser,
@@ -216,7 +216,7 @@ func createPodWithDevice(ctx context.Context, client kubernetes.Interface, ns, g
 
 func newPod(generateName string) *corev1.Pod {
 	return &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: generateName},
+		GenerateName: generateName,
 		Spec: corev1.PodSpec{
 			RestartPolicy: corev1.RestartPolicyNever,
 			Containers: []corev1.Container{{

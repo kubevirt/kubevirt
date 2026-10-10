@@ -144,15 +144,11 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 
 			BeforeEach(func() {
 				clusterInstancetype = &instancetypev1beta1.VirtualMachineClusterInstancetype{
-					TypeMeta: metav1.TypeMeta{
-						Kind:       apiinstancetype.ClusterSingularResourceName,
-						APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-					},
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "test-cluster-instancetype",
-						UID:        resourceUID,
-						Generation: resourceGeneration,
-					},
+					Kind:       apiinstancetype.ClusterSingularResourceName,
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+					Name:       "test-cluster-instancetype",
+					UID:        resourceUID,
+					Generation: resourceGeneration,
 					Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 						CPU: instancetypev1beta1.CPUInstancetype{
 							Guest: uint32(2),
@@ -329,16 +325,12 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 
 			BeforeEach(func() {
 				fakeInstancetype = &instancetypev1beta1.VirtualMachineInstancetype{
-					TypeMeta: metav1.TypeMeta{
-						Kind:       "VirtualMachineInstancetype",
-						APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-					},
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "test-instancetype",
-						Namespace:  vm.Namespace,
-						UID:        resourceUID,
-						Generation: resourceGeneration,
-					},
+					Kind:       "VirtualMachineInstancetype",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+					Name:       "test-instancetype",
+					Namespace:  vm.Namespace,
+					UID:        resourceUID,
+					Generation: resourceGeneration,
 					Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 						CPU: instancetypev1beta1.CPUInstancetype{
 							Guest: uint32(2),
@@ -460,15 +452,11 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 			BeforeEach(func() {
 				preferredCPUTopology := instancetypev1beta1.Cores
 				clusterPreference = &instancetypev1beta1.VirtualMachineClusterPreference{
-					TypeMeta: metav1.TypeMeta{
-						Kind:       apiinstancetype.ClusterSingularPreferenceResourceName,
-						APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-					},
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "test-cluster-preference",
-						UID:        resourceUID,
-						Generation: resourceGeneration,
-					},
+					Kind:       apiinstancetype.ClusterSingularPreferenceResourceName,
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+					Name:       "test-cluster-preference",
+					UID:        resourceUID,
+					Generation: resourceGeneration,
 					Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 						CPU: &instancetypev1beta1.CPUPreferences{
 							PreferredCPUTopology: &preferredCPUTopology,
@@ -603,16 +591,12 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 			BeforeEach(func() {
 				preferredCPUTopology := instancetypev1beta1.Cores
 				preference = &instancetypev1beta1.VirtualMachinePreference{
-					TypeMeta: metav1.TypeMeta{
-						Kind:       "VirtualMachinePreference",
-						APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-					},
-					ObjectMeta: metav1.ObjectMeta{
-						Name:       "test-preference",
-						Namespace:  vm.Namespace,
-						UID:        resourceUID,
-						Generation: resourceGeneration,
-					},
+					Kind:       "VirtualMachinePreference",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+					Name:       "test-preference",
+					Namespace:  vm.Namespace,
+					UID:        resourceUID,
+					Generation: resourceGeneration,
 					Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 						CPU: &instancetypev1beta1.CPUPreferences{
 							PreferredCPUTopology: &preferredCPUTopology,
@@ -707,13 +691,11 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 
 		It("CreateControllerRevision propagates common-instancetypes-version label from object", func() {
 			instancetypeWithLabel := &instancetypev1beta1.VirtualMachineClusterInstancetype{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-cluster-instancetype",
-					UID:        resourceUID,
-					Generation: resourceGeneration,
-					Labels: map[string]string{
-						apiinstancetype.ControllerRevisionObjectCommonInstancetypesVersionLabel: commonVersion,
-					},
+				Name:       "test-cluster-instancetype",
+				UID:        resourceUID,
+				Generation: resourceGeneration,
+				Labels: map[string]string{
+					apiinstancetype.ControllerRevisionObjectCommonInstancetypesVersionLabel: commonVersion,
 				},
 			}
 
@@ -724,11 +706,9 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 
 		It("CreateControllerRevision does not add common-instancetypes-version label when absent", func() {
 			instancetypeWithoutLabel := &instancetypev1beta1.VirtualMachineClusterInstancetype{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-cluster-instancetype",
-					UID:        resourceUID,
-					Generation: resourceGeneration,
-				},
+				Name:       "test-cluster-instancetype",
+				UID:        resourceUID,
+				Generation: resourceGeneration,
 			}
 
 			cr, err := revision.CreateControllerRevision(vm, instancetypeWithoutLabel)
@@ -738,14 +718,12 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 
 		It("store propagates common-instancetypes-version label from VirtualMachinePreference to created ControllerRevision", func() {
 			preferenceWithLabel := &instancetypev1beta1.VirtualMachinePreference{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "test-preference",
-					Namespace:  vm.Namespace,
-					UID:        resourceUID,
-					Generation: resourceGeneration,
-					Labels: map[string]string{
-						apiinstancetype.ControllerRevisionObjectCommonInstancetypesVersionLabel: commonVersion,
-					},
+				Name:       "test-preference",
+				Namespace:  vm.Namespace,
+				UID:        resourceUID,
+				Generation: resourceGeneration,
+				Labels: map[string]string{
+					apiinstancetype.ControllerRevisionObjectCommonInstancetypesVersionLabel: commonVersion,
 				},
 			}
 

@@ -59,10 +59,8 @@ var _ = Describe("PortForward Subresource api", func() {
 		app            *SubresourceAPIApp
 
 		kv = &v1.KubeVirt{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "kubevirt",
-				Namespace: "kubevirt",
-			},
+			Name:      "kubevirt",
+			Namespace: "kubevirt",
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -155,8 +153,8 @@ var _ = Describe("PortForward Subresource api", func() {
 
 		// Nothing listens on the interface IP; the listener is only reachable via the pod IP.
 		vmi := &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Name: testVMIName, Namespace: metav1.NamespaceDefault, UID: "1234"},
-			Spec:       v1.VirtualMachineInstanceSpec{Networks: []v1.Network{*v1.DefaultPodNetwork()}},
+			Name: testVMIName, Namespace: metav1.NamespaceDefault, UID: "1234",
+			Spec: v1.VirtualMachineInstanceSpec{Networks: []v1.Network{*v1.DefaultPodNetwork()}},
 			Status: v1.VirtualMachineInstanceStatus{
 				Phase:      v1.Running,
 				NodeName:   "node1",
@@ -167,13 +165,11 @@ var _ = Describe("PortForward Subresource api", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		pod := &k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:            "virt-launcher-" + testVMIName,
-				Namespace:       metav1.NamespaceDefault,
-				OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
-			},
-			Spec:   k8sv1.PodSpec{NodeName: "node1"},
-			Status: k8sv1.PodStatus{PodIP: tcpAddr.IP.String()},
+			Name:            "virt-launcher-" + testVMIName,
+			Namespace:       metav1.NamespaceDefault,
+			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
+			Spec:            k8sv1.PodSpec{NodeName: "node1"},
+			Status:          k8sv1.PodStatus{PodIP: tcpAddr.IP.String()},
 		}
 		indexer := cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc})
 		Expect(indexer.Add(pod)).To(Succeed())

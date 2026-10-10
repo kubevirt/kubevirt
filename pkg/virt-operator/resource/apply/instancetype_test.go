@@ -5,7 +5,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	"go.uber.org/mock/gomock"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/testing"
@@ -58,9 +57,7 @@ var _ = Describe("Apply Instancetypes", func() {
 			virtClient.EXPECT().VirtualMachineClusterInstancetype().Return(clusterInstancetypeClient).AnyTimes()
 
 			instancetype = &instancetypev1beta1.VirtualMachineClusterInstancetype{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "clusterinstancetype",
-				},
+				Name: "clusterinstancetype",
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{
 						Guest: 1,
@@ -127,9 +124,7 @@ var _ = Describe("Apply Instancetypes", func() {
 
 			preferredTopology := instancetypev1beta1.Cores
 			preference = &instancetypev1beta1.VirtualMachineClusterPreference{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "clusterpreference",
-				},
+				Name: "clusterpreference",
 				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 					CPU: &instancetypev1beta1.CPUPreferences{
 						PreferredCPUTopology: &preferredTopology,

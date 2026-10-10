@@ -86,9 +86,7 @@ var _ = Describe("Add volume command", func() {
 		kubecli.MockKubevirtClientInstance.EXPECT().CoreV1().Return(coreClient.CoreV1())
 
 		_, err := coreClient.CoreV1().PersistentVolumeClaims(metav1.NamespaceDefault).Create(context.Background(), &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: volumeName,
-			},
+			Name: volumeName,
 		}, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -155,9 +153,7 @@ var _ = Describe("Add volume command", func() {
 				_, err := cdiClient.CdiV1beta1().DataVolumes(metav1.NamespaceDefault).Create(
 					context.Background(),
 					&v1beta1.DataVolume{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: volumeName,
-						},
+						Name: volumeName,
 					},
 					metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -221,9 +217,7 @@ var _ = Describe("Add volume command", func() {
 				_, err := cdiClient.CdiV1beta1().DataVolumes(metav1.NamespaceDefault).Create(
 					context.Background(),
 					&v1beta1.DataVolume{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: longVolName,
-						},
+						Name: longVolName,
 					},
 					metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -258,9 +252,7 @@ var _ = Describe("Add volume command", func() {
 				_, err := coreClient.CoreV1().PersistentVolumeClaims(metav1.NamespaceDefault).Create(
 					context.Background(),
 					&k8sv1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: volumeName,
-						},
+						Name: volumeName,
 					},
 					metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
