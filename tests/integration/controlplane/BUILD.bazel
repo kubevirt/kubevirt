@@ -5,6 +5,7 @@ go_test(
     srcs = [
         "control_plane_suite_test.go",
         "hostdevices_test.go",
+        "node_restrictions_test.go",
         "operator_reconcile_test.go",
     ],
     deps = [
