@@ -4858,12 +4858,11 @@ var _ = Describe("VirtualMachine", func() {
 				addVirtualMachine(vm)
 				sanityExecute(vm)
 
-				//FIXME(lyarwood): status.{InstancetypeRef,PreferenceRef} should also be removed
-				// vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
-				// Expect(err).ToNot(HaveOccurred())
-				//
-				// Expect(revision.HasControllerRevisionRef(vm.Status.InstancetypeRef)).To(BeFalse())
-				// Expect(revision.HasControllerRevisionRef(vm.Status.PreferenceRef)).To(BeFalse())
+				vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+
+				Expect(revision.HasControllerRevisionRef(vm.Status.InstancetypeRef)).To(BeFalse())
+				Expect(revision.HasControllerRevisionRef(vm.Status.PreferenceRef)).To(BeFalse())
 
 				vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -5265,6 +5264,10 @@ var _ = Describe("VirtualMachine", func() {
 			Entry("a changed inference failure policy", func(vm *v1.VirtualMachine) {
 				vm.Status.InstancetypeRef.InferFromVolumeFailurePolicy = new(v1.IgnoreInferFromVolumeFailure)
 			}, true),
+			Entry("a removed matcher with a cleared status reference", func(vm *v1.VirtualMachine) {
+				vm.Spec.Instancetype = nil
+				vm.Status.InstancetypeRef = nil
+			}, false),
 		)
 
 		DescribeTable("should persist synchronizer spec metadata and status changes and converge without writes",
