@@ -2,6 +2,7 @@ package framework
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -13,7 +14,7 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/api/errors"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -110,10 +111,14 @@ func New(opts ...Option) *Framework {
 			CRDs:               crds,
 			UseExistingCluster: new(bool),
 		},
-		kvConfig: &v1.KubeVirtConfiguration{},
+		kvConfig:        &v1.KubeVirtConfiguration{},
+		webhooksEnabled: true,
 	}
 	for _, opt := range opts {
 		opt(f)
+	}
+	if f.webhooksEnabled {
+		f.configureWebhooks()
 	}
 	return f
 }
@@ -150,6 +155,7 @@ func (f *Framework) Start(ctx context.Context) {
 
 	if f.webhooksEnabled {
 		f.startWebhookServer(clusterConfig, factory)
+		f.waitForWebhookAdmission()
 	}
 
 	f.wg.Go(func() { f.vmiController.Run(controllerWorkers, f.ctx.Done()) })
@@ -166,13 +172,14 @@ func (f *Framework) Stop() {
 		f.podSimulator.Stop()
 	}
 	f.wg.Wait()
+	var webhookErr, envErr error
 	if f.webhookServer != nil {
-		Expect(f.webhookServer.Close()).To(Succeed())
-		<-f.webhookDone
+		webhookErr = f.stopWebhookServer()
 	}
 	if f.env != nil {
-		Expect(f.env.Stop()).To(Succeed())
+		envErr = f.env.Stop()
 	}
+	Expect(errors.Join(webhookErr, envErr)).NotTo(HaveOccurred(), "failed to stop integration framework")
 }
 
 func (f *Framework) VirtClient() kubecli.KubevirtClient {
@@ -193,7 +200,7 @@ func (f *Framework) CreateNamespace(ctx context.Context) string {
 	DeferCleanup(func(ctx SpecContext) {
 		Expect(f.cleanupNamespace(ns)).To(Succeed())
 		_, err := f.virtClient.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{})
-		Expect(err).To(MatchError(errors.IsNotFound, "IsNotFound"))
+		Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
 		vms, err := f.virtClient.VirtualMachine(ns).List(ctx, metav1.ListOptions{})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(vms.Items).To(BeEmpty())
@@ -212,7 +219,7 @@ func (f *Framework) CreateNamespace(ctx context.Context) string {
 func (f *Framework) cleanupNamespace(ns string) error {
 	ctx, cancel := context.WithTimeout(f.ctx, namespaceCleanupTimeout)
 	defer cancel()
-	if err := f.virtClient.CoreV1().Namespaces().Delete(ctx, ns, metav1.DeleteOptions{}); err != nil && !errors.IsNotFound(err) {
+	if err := f.virtClient.CoreV1().Namespaces().Delete(ctx, ns, metav1.DeleteOptions{}); err != nil && !k8serrors.IsNotFound(err) {
 		return fmt.Errorf("deleting namespace %s: %w", ns, err)
 	}
 	resources, err := f.k8sClient.Discovery().ServerPreferredNamespacedResources()
@@ -226,14 +233,14 @@ func (f *Framework) cleanupNamespace(ns string) error {
 		return fmt.Errorf("cleaning resources in namespace %s: %w", ns, err)
 	}
 	nsObj, err := f.virtClient.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{})
-	if errors.IsNotFound(err) {
+	if k8serrors.IsNotFound(err) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("getting namespace %s after deletion: %w", ns, err)
 	}
 	nsObj.Spec.Finalizers = nil
-	if _, err = f.virtClient.CoreV1().Namespaces().Finalize(ctx, nsObj, metav1.UpdateOptions{}); err != nil && !errors.IsNotFound(err) {
+	if _, err = f.virtClient.CoreV1().Namespaces().Finalize(ctx, nsObj, metav1.UpdateOptions{}); err != nil && !k8serrors.IsNotFound(err) {
 		return fmt.Errorf("finalizing namespace %s: %w", ns, err)
 	}
 	return nil
@@ -267,7 +274,7 @@ func cleanupResource(ctx context.Context, api dynamic.ResourceInterface) (bool, 
 	}
 	for _, object := range objects.Items {
 		err = api.Delete(ctx, object.GetName(), metav1.DeleteOptions{GracePeriodSeconds: new(int64)})
-		if err != nil && !errors.IsNotFound(err) {
+		if err != nil && !k8serrors.IsNotFound(err) {
 			return false, err
 		}
 		if len(object.GetFinalizers()) > 0 {
@@ -276,7 +283,7 @@ func cleanupResource(ctx context.Context, api dynamic.ResourceInterface) (bool, 
 				return false, err
 			}
 			_, err = api.Patch(ctx, object.GetName(), types.JSONPatchType, payload, metav1.PatchOptions{})
-			if err != nil && !errors.IsNotFound(err) {
+			if err != nil && !k8serrors.IsNotFound(err) {
 				return false, err
 			}
 		}
@@ -413,7 +420,7 @@ func (f *Framework) createSeedData() {
 		_, err := f.virtClient.CoreV1().Namespaces().Create(f.ctx, &k8sv1.Namespace{
 			ObjectMeta: metav1.ObjectMeta{Name: ns},
 		}, metav1.CreateOptions{})
-		if err != nil && !errors.IsAlreadyExists(err) {
+		if err != nil && !k8serrors.IsAlreadyExists(err) {
 			Expect(err).NotTo(HaveOccurred(), fmt.Sprintf("failed to create namespace %s", ns))
 		}
 	}

@@ -20,6 +20,7 @@ package compute_test
 
 import (
 	"context"
+	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -36,7 +37,7 @@ var _ = Describe("VM Admission", Ordered, ContinueOnFailure, func() {
 	var f *framework.Framework
 
 	BeforeAll(func() {
-		f = framework.New(framework.WithWebhooks())
+		f = framework.New()
 		f.Start(context.Background())
 	})
 
@@ -47,15 +48,19 @@ var _ = Describe("VM Admission", Ordered, ContinueOnFailure, func() {
 		)
 		Expect(vm.Spec.Template.Spec.Domain.Firmware).To(BeNil(),
 			"firmware should not be set before admission")
+		Expect(vm.Spec.Template.Spec.Architecture).To(BeEmpty(),
+			"architecture should not be set before admission")
 
 		var err error
 		vm, err = f.VirtClient().VirtualMachine(ns).Create(ctx, vm, metav1.CreateOptions{})
 		Expect(err).NotTo(HaveOccurred())
 
-		By("verifying the mutating webhook set firmware defaults")
+		By("verifying the mutating webhook set firmware and architecture defaults")
 		Expect(vm.Spec.Template.Spec.Domain.Firmware).NotTo(BeNil())
 		Expect(vm.Spec.Template.Spec.Domain.Firmware.UUID).NotTo(BeEmpty(),
 			"firmware UUID should be defaulted by the mutating webhook")
+		Expect(vm.Spec.Template.Spec.Architecture).To(Equal(runtime.GOARCH),
+			"architecture should default to the cluster default")
 	})
 
 	It("should reject a VM with an invalid disk", func(ctx SpecContext) {
@@ -74,6 +79,7 @@ var _ = Describe("VM Admission", Ordered, ContinueOnFailure, func() {
 
 		_, err := f.VirtClient().VirtualMachine(ns).Create(ctx, vm, metav1.CreateOptions{})
 		Expect(err).To(MatchError(errors.IsInvalid, "IsInvalid"))
+		Expect(err).To(MatchError(ContainSubstring("virtualmachine-validator.kubevirt.io")))
 		Expect(err).To(MatchError(ContainSubstring("missing-volume")))
 		_, err = f.VirtClient().VirtualMachine(ns).Get(ctx, vm.Name, metav1.GetOptions{})
 		Expect(err).To(MatchError(errors.IsNotFound, "IsNotFound"))
