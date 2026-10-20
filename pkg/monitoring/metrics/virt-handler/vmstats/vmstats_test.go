@@ -17,7 +17,7 @@
  *
  */
 
-package rest
+package vmstats_test
 
 import (
 	"fmt"
@@ -38,6 +38,7 @@ import (
 
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/collector"
+	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/vmstats"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
@@ -48,7 +49,7 @@ var _ = Describe("VMStats handler", func() {
 	var (
 		vmiStore cache.Store
 		kvStore  cache.Store
-		handler  *VMStatsHandler
+		handler  *vmstats.VMStatsHandler
 	)
 
 	makeRequest := func(body string) *httptest.ResponseRecorder {
@@ -104,7 +105,7 @@ var _ = Describe("VMStats handler", func() {
 		clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKV(kv)
 		kvStore = store
 
-		handler = NewVMStatsHandler(vmiStore, clusterConfig, collector.NewConcurrentCollector(1))
+		handler = vmstats.NewVMStatsHandler(vmiStore, clusterConfig, collector.NewConcurrentCollector(1))
 	})
 
 	It("should return 403 when feature gate is disabled", func() {
@@ -136,61 +137,54 @@ var _ = Describe("VMStats handler", func() {
 		recorder := makeRequest(`{"vmis":{"default/missing-vm":{"domainStats":{}}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
 		Expect(recorder.Body.String()).To(MatchJSON(
-			`{"default/missing-vm":{"error":"VMI not found on node"}}`))
+			`{"default/missing-vm":{"error":"VMI not found on node"}}`,
+		))
 	})
 
 	It("should report stats not available for an on-node VMI with no socket", func() {
 		enableFeatureGate()
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "test-vm"},
-		})).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("default", "test-vm"))).To(Succeed())
 
 		recorder := makeRequest(`{"vmis":{"default/test-vm":{"domainStats":{}}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
 		Expect(recorder.Body.String()).To(MatchJSON(
-			`{"default/test-vm":{"error":"stats not available: VMI socket not found or busy"}}`))
+			`{"default/test-vm":{"error":"stats not available: VMI socket not found or busy"}}`,
+		))
 	})
 
 	It("should only report the VMI named in vmis when others are in the store", func() {
 		enableFeatureGate()
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vm1"},
-		})).To(Succeed())
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vm2"},
-		})).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("default", "vm1"))).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("default", "vm2"))).To(Succeed())
 
 		recorder := makeRequest(`{"vmis":{"default/vm1":{"domainStats":{}}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
 		Expect(recorder.Body.String()).To(MatchJSON(
-			`{"default/vm1":{"error":"stats not available: VMI socket not found or busy"}}`))
+			`{"default/vm1":{"error":"stats not available: VMI socket not found or busy"}}`,
+		))
 	})
 
 	It("should report per-VMI results when one requested VMI is on-node and another is not", func() {
 		enableFeatureGate()
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "on-node-vm"},
-		})).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("default", "on-node-vm"))).To(Succeed())
 
 		recorder := makeRequest(`{"vmis":{"default/on-node-vm":{"domainStats":{}},"default/missing-vm":{"domainStats":{}}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
-		Expect(recorder.Body.String()).To(MatchJSON(
-			`{"default/on-node-vm":{"error":"stats not available: VMI socket not found or busy"},"default/missing-vm":{"error":"VMI not found on node"}}`))
+		Expect(recorder.Body.String()).To(MatchJSON(`{"default/on-node-vm":{` +
+			`"error":"stats not available: VMI socket not found or busy"},` +
+			`"default/missing-vm":{"error":"VMI not found on node"}}`))
 	})
 
 	It("should report a result for every VMI in the store when allVMIs is set", func() {
 		enableFeatureGate()
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vm1"},
-		})).To(Succeed())
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "tenant-a", Name: "vm2"},
-		})).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("default", "vm1"))).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("tenant-a", "vm2"))).To(Succeed())
 
 		recorder := makeRequest(`{"allVMIs":{"domainStats":{}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
-		Expect(recorder.Body.String()).To(MatchJSON(
-			`{"default/vm1":{"error":"stats not available: VMI socket not found or busy"},"tenant-a/vm2":{"error":"stats not available: VMI socket not found or busy"}}`))
+		Expect(recorder.Body.String()).To(MatchJSON(`{"default/vm1":{` +
+			`"error":"stats not available: VMI socket not found or busy"},"tenant-a/vm2":{` +
+			`"error":"stats not available: VMI socket not found or busy"}}`))
 	})
 
 	It("should report an empty result set when allVMIs is set and the store is empty", func() {
@@ -202,22 +196,178 @@ var _ = Describe("VMStats handler", func() {
 
 	It("should report both the allVMIs selection and a vmis key that is not on node", func() {
 		enableFeatureGate()
-		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "on-node-vm"},
-		})).To(Succeed())
+		Expect(vmiStore.Add(runningVMI("default", "on-node-vm"))).To(Succeed())
 
 		recorder := makeRequest(`{"allVMIs":{"domainStats":{}},"vmis":{"default/missing-vm":{"dirtyRate":{}}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(`{"default/on-node-vm":{` +
+			`"error":"stats not available: VMI socket not found or busy"},` +
+			`"default/missing-vm":{"error":"VMI not found on node"}}`))
+	})
+
+	It("should refuse stats collection for a VMI that is not running", func() {
+		enableFeatureGate()
+		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "scheduled-vm"},
+			Status:     v1.VirtualMachineInstanceStatus{Phase: v1.Scheduled},
+		})).To(Succeed())
+
+		recorder := makeRequest(`{"vmis":{"default/scheduled-vm":{"dirtyRate":{}}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
 		Expect(recorder.Body.String()).To(MatchJSON(
-			`{"default/on-node-vm":{"error":"stats not available: VMI socket not found or busy"},"default/missing-vm":{"error":"VMI not found on node"}}`))
+			`{"default/scheduled-vm":{"error":"VMI is not running"}}`,
+		))
+	})
+
+	It("should refuse dirty rate collection for a VMI with an active migration", func() {
+		enableFeatureGate()
+		Expect(vmiStore.Add(migratingVMI("default", "migrating-vm"))).To(Succeed())
+
+		recorder := makeRequest(`{"vmis":{"default/migrating-vm":{"dirtyRate":{}}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(
+			`{"default/migrating-vm":{"error":"dirty rate calculation conflicts with an active migration"}}`,
+		))
+	})
+
+	It("should still collect other commands for a VMI with an active migration", func() {
+		enableFeatureGate()
+		Expect(vmiStore.Add(migratingVMI("default", "migrating-vm"))).To(Succeed())
+
+		recorder := makeRequest(`{"vmis":{"default/migrating-vm":{"domainStats":{},"guestGetLoad":{}}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(
+			`{"default/migrating-vm":{"error":"stats not available: VMI socket not found or busy"}}`,
+		))
+	})
+
+	It("should skip VMIs that are not running and still collect other commands from a migrating VMI", func() {
+		enableFeatureGate()
+		Expect(vmiStore.Add(runningVMI("default", "running-vm"))).To(Succeed())
+		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "scheduled-vm"},
+			Status:     v1.VirtualMachineInstanceStatus{Phase: v1.Scheduled},
+		})).To(Succeed())
+		Expect(vmiStore.Add(migratingVMI("default", "migrating-vm"))).To(Succeed())
+
+		recorder := makeRequest(`{"allVMIs":{"domainStats":{},"dirtyRate":{}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(`{"default/running-vm":{` +
+			`"error":"stats not available: VMI socket not found or busy"},"default/scheduled-vm":{` +
+			`"error":"VMI is not running"},"default/migrating-vm":{` +
+			`"error":"stats not available: VMI socket not found or busy"}}`))
+	})
+
+	It("should collect from a VMI whose migration already finished", func() {
+		enableFeatureGate()
+		now := metav1.Now()
+		Expect(vmiStore.Add(&v1.VirtualMachineInstance{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "migrated-vm"},
+			Status: v1.VirtualMachineInstanceStatus{
+				Phase: v1.Running,
+				MigrationState: &v1.VirtualMachineInstanceMigrationState{
+					StartTimestamp: &now,
+					Completed:      true,
+				},
+			},
+		})).To(Succeed())
+
+		recorder := makeRequest(`{"vmis":{"default/migrated-vm":{"domainStats":{}}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(
+			`{"default/migrated-vm":{"error":"stats not available: VMI socket not found or busy"}}`,
+		))
 	})
 })
 
-var _ = Describe("parseVMStatsRequestBody", func() {
-	parse := func(body string) (*vmStatsRequestBody, error) {
+var _ = Describe("PrepareVMStatsCollection", func() {
+	migratingVMI := func() *v1.VirtualMachineInstance {
+		now := metav1.Now()
+		return &v1.VirtualMachineInstance{
+			Status: v1.VirtualMachineInstanceStatus{
+				Phase: v1.Running,
+				MigrationState: &v1.VirtualMachineInstanceMigrationState{
+					StartTimestamp: &now,
+				},
+			},
+		}
+	}
+
+	It("drops only dirty rate during an active migration and keeps the other commands", func() {
+		req := &cmdv1.VMStatsRequest{
+			DomainStats:  &cmdv1.DomainStatsRequest{},
+			DirtyRate:    &cmdv1.DirtyRateRequest{},
+			GuestGetLoad: &cmdv1.AgentLoadRequest{},
+		}
+
+		collect, skipped, vmiErr := vmstats.PrepareVMStatsCollection(migratingVMI(), req)
+
+		Expect(vmiErr).To(BeEmpty())
+		Expect(skipped).To(Equal(map[string]string{
+			stats.DirtyRateKey: "dirty rate calculation conflicts with an active migration",
+		}))
+		Expect(collect.DirtyRate).To(BeNil())
+		Expect(collect.DomainStats).ToNot(BeNil())
+		Expect(collect.GuestGetLoad).ToNot(BeNil())
+		Expect(req.DirtyRate).ToNot(BeNil())
+	})
+
+	It("reports a VMI error when dirty rate is the only requested command during migration", func() {
+		req := &cmdv1.VMStatsRequest{DirtyRate: &cmdv1.DirtyRateRequest{}}
+
+		collect, skipped, vmiErr := vmstats.PrepareVMStatsCollection(migratingVMI(), req)
+
+		Expect(collect).To(BeNil())
+		Expect(skipped).To(BeEmpty())
+		Expect(vmiErr).To(Equal("dirty rate calculation conflicts with an active migration"))
+	})
+
+	It("records the skipped dirty rate command on the collected stats", func() {
+		results := map[string]*vmstats.VMStatsResult{
+			"default/migrating-vm": {
+				Stats: &stats.VMStats{
+					DomainStats: stats.DomainStats{Name: "default_migrating-vm"},
+					Errors:      map[string]string{"guest-get-load": "agent not responding"},
+				},
+			},
+		}
+		vmstats.ApplySkippedCommands(results, map[string]map[string]string{
+			"default/migrating-vm": {stats.DirtyRateKey: "dirty rate calculation conflicts with an active migration"},
+		})
+
+		Expect(results["default/migrating-vm"].Stats.DomainStats.Name).To(Equal("default_migrating-vm"))
+		Expect(results["default/migrating-vm"].Stats.Errors).To(Equal(map[string]string{
+			"guest-get-load":   "agent not responding",
+			stats.DirtyRateKey: "dirty rate calculation conflicts with an active migration",
+		}))
+	})
+})
+
+func runningVMI(namespace, name string) *v1.VirtualMachineInstance {
+	return &v1.VirtualMachineInstance{
+		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
+		Status:     v1.VirtualMachineInstanceStatus{Phase: v1.Running},
+	}
+}
+
+func migratingVMI(namespace, name string) *v1.VirtualMachineInstance {
+	now := metav1.Now()
+	return &v1.VirtualMachineInstance{
+		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
+		Status: v1.VirtualMachineInstanceStatus{
+			Phase: v1.Running,
+			MigrationState: &v1.VirtualMachineInstanceMigrationState{
+				StartTimestamp: &now,
+			},
+		},
+	}
+}
+
+var _ = Describe("ParseVMStatsRequestBody", func() {
+	parse := func(body string) (*vmstats.VMStatsRequestBody, error) {
 		httpReq, _ := http.NewRequest("POST", "/v1/vmstats", strings.NewReader(body))
 		httpReq.Header.Set("Content-Type", "application/json")
-		return parseVMStatsRequestBody(restful.NewRequest(httpReq))
+		return vmstats.ParseVMStatsRequestBody(restful.NewRequest(httpReq))
 	}
 
 	It("should decode a per-VMI request map", func() {
@@ -245,44 +395,44 @@ var _ = Describe("parseVMStatsRequestBody", func() {
 	})
 })
 
-var _ = Describe("vmStatsRequestBody validation", func() {
+var _ = Describe("VMStatsRequestBody validation", func() {
 	It("should reject a body that selects neither allVMIs nor vmis", func() {
-		Expect((&vmStatsRequestBody{}).validate()).ToNot(Succeed())
+		Expect((&vmstats.VMStatsRequestBody{}).Validate()).ToNot(Succeed())
 	})
 
 	It("should reject an empty allVMIs request", func() {
-		body := &vmStatsRequestBody{AllVMIs: &cmdv1.VMStatsRequest{}}
-		Expect(body.validate()).ToNot(Succeed())
+		body := &vmstats.VMStatsRequestBody{AllVMIs: &cmdv1.VMStatsRequest{}}
+		Expect(body.Validate()).ToNot(Succeed())
 	})
 
 	It("should reject an empty per-VMI request", func() {
-		body := &vmStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
+		body := &vmstats.VMStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
 			"default/vm1": {},
 		}}
-		Expect(body.validate()).ToNot(Succeed())
+		Expect(body.Validate()).ToNot(Succeed())
 	})
 
 	It("should reject a nil per-VMI request", func() {
-		body := &vmStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
+		body := &vmstats.VMStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
 			"default/vm1": nil,
 		}}
-		Expect(body.validate()).ToNot(Succeed())
+		Expect(body.Validate()).ToNot(Succeed())
 	})
 
 	It("should accept allVMIs on its own", func() {
-		body := &vmStatsRequestBody{AllVMIs: &cmdv1.VMStatsRequest{DomainStats: &cmdv1.DomainStatsRequest{}}}
-		Expect(body.validate()).To(Succeed())
+		body := &vmstats.VMStatsRequestBody{AllVMIs: &cmdv1.VMStatsRequest{DomainStats: &cmdv1.DomainStatsRequest{}}}
+		Expect(body.Validate()).To(Succeed())
 	})
 
 	It("should accept vmis on its own", func() {
-		body := &vmStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
+		body := &vmstats.VMStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
 			"default/vm1": {DomainStats: &cmdv1.DomainStatsRequest{}},
 		}}
-		Expect(body.validate()).To(Succeed())
+		Expect(body.Validate()).To(Succeed())
 	})
 })
 
-var _ = Describe("vmStatsRequestBody resolution", func() {
+var _ = Describe("VMStatsRequestBody resolution", func() {
 	onNode := map[string]*v1.VirtualMachineInstance{
 		"default/vm1":  {ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vm1"}},
 		"tenant-a/vm2": {ObjectMeta: metav1.ObjectMeta{Namespace: "tenant-a", Name: "vm2"}},
@@ -290,7 +440,7 @@ var _ = Describe("vmStatsRequestBody resolution", func() {
 
 	It("should request allVMIs stats for every VMI in the snapshot", func() {
 		allVMIs := &cmdv1.VMStatsRequest{DomainStats: &cmdv1.DomainStatsRequest{}}
-		requests := (&vmStatsRequestBody{AllVMIs: allVMIs}).resolve(onNode)
+		requests := (&vmstats.VMStatsRequestBody{AllVMIs: allVMIs}).Resolve(onNode)
 
 		Expect(requests).To(HaveLen(2))
 		Expect(requests["default/vm1"]).To(Equal(allVMIs))
@@ -299,10 +449,10 @@ var _ = Describe("vmStatsRequestBody resolution", func() {
 
 	It("should let an explicit vmis entry override the allVMIs request", func() {
 		override := &cmdv1.VMStatsRequest{DirtyRate: &cmdv1.DirtyRateRequest{}}
-		requests := (&vmStatsRequestBody{
+		requests := (&vmstats.VMStatsRequestBody{
 			AllVMIs: &cmdv1.VMStatsRequest{DomainStats: &cmdv1.DomainStatsRequest{}},
 			VMIs:    map[string]*cmdv1.VMStatsRequest{"default/vm1": override},
-		}).resolve(onNode)
+		}).Resolve(onNode)
 
 		Expect(requests).To(HaveLen(2))
 		Expect(requests["default/vm1"]).To(Equal(override))
@@ -310,18 +460,18 @@ var _ = Describe("vmStatsRequestBody resolution", func() {
 	})
 
 	It("should keep a vmis key that is absent from the snapshot", func() {
-		requests := (&vmStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
+		requests := (&vmstats.VMStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
 			"default/missing-vm": {DomainStats: &cmdv1.DomainStatsRequest{}},
-		}}).resolve(onNode)
+		}}).Resolve(onNode)
 
 		Expect(requests).To(HaveLen(1))
 		Expect(requests).To(HaveKey("default/missing-vm"))
 	})
 
 	It("should only resolve the VMIs named in vmis when allVMIs is unset", func() {
-		requests := (&vmStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
+		requests := (&vmstats.VMStatsRequestBody{VMIs: map[string]*cmdv1.VMStatsRequest{
 			"default/vm1": {DomainStats: &cmdv1.DomainStatsRequest{}},
-		}}).resolve(onNode)
+		}}).Resolve(onNode)
 
 		Expect(requests).To(HaveLen(1))
 		Expect(requests).To(HaveKey("default/vm1"))
@@ -374,7 +524,7 @@ var _ = Describe("VMStatsScraper", func() {
 		requests := map[string]*cmdv1.VMStatsRequest{
 			"default/test-vm": {DomainStats: &cmdv1.DomainStatsRequest{}},
 		}
-		scraper := NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
+		scraper := vmstats.NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
 			return mockClient, nil
 		}, requests)
 
@@ -414,7 +564,7 @@ var _ = Describe("VMStatsScraper", func() {
 			"default/vm2": {DirtyRate: &cmdv1.DirtyRateRequest{}},
 		}
 		callCount := 0
-		scraper := NewVMStatsScraper(2, func(socketFile string) (cmdclient.LauncherClient, error) {
+		scraper := vmstats.NewVMStatsScraper(2, func(socketFile string) (cmdclient.LauncherClient, error) {
 			callCount++
 			if socketFile == "/socket/1" {
 				return mockClient, nil
@@ -435,7 +585,7 @@ var _ = Describe("VMStatsScraper", func() {
 	})
 
 	It("should report an error when no request is configured for the VMI", func() {
-		scraper := NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
+		scraper := vmstats.NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
 			Fail("newClient should not be called when no request is configured")
 			return nil, nil
 		}, map[string]*cmdv1.VMStatsRequest{})
@@ -462,7 +612,7 @@ var _ = Describe("VMStatsScraper", func() {
 		requests := map[string]*cmdv1.VMStatsRequest{
 			"default/test-vm": {DomainStats: &cmdv1.DomainStatsRequest{}},
 		}
-		scraper := NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
+		scraper := vmstats.NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
 			return mockClient, nil
 		}, requests)
 
@@ -483,7 +633,7 @@ var _ = Describe("VMStatsScraper", func() {
 		requests := map[string]*cmdv1.VMStatsRequest{
 			"default/test-vm": {DomainStats: &cmdv1.DomainStatsRequest{}},
 		}
-		scraper := NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
+		scraper := vmstats.NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
 			return mockClient, nil
 		}, requests)
 
@@ -500,7 +650,7 @@ var _ = Describe("VMStatsScraper", func() {
 		requests := map[string]*cmdv1.VMStatsRequest{
 			"default/test-vm": {DomainStats: &cmdv1.DomainStatsRequest{}},
 		}
-		scraper := NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
+		scraper := vmstats.NewVMStatsScraper(1, func(socketFile string) (cmdclient.LauncherClient, error) {
 			return nil, fmt.Errorf("socket not found")
 		}, requests)
 

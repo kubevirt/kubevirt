@@ -72,6 +72,7 @@ import (
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/collector"
 	metricshandler "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/handler"
+	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/vmstats"
 	"kubevirt.io/kubevirt/pkg/monitoring/profiler"
 	"kubevirt.io/kubevirt/pkg/network/passt"
 	netsetup "kubevirt.io/kubevirt/pkg/network/setup"
@@ -543,7 +544,7 @@ func (app *virtHandlerApp) Run() {
 	promErrCh := make(chan error)
 	go app.runPrometheusServer(promErrCh)
 
-	vmStatsHandler := rest.NewVMStatsHandler(
+	vmStatsHandler := vmstats.NewVMStatsHandler(
 		vmiSourceInformer.GetStore(),
 		app.clusterConfig,
 		collector.NewConcurrentCollector(app.MaxRequestsInFlight),
@@ -701,7 +702,7 @@ func (app *virtHandlerApp) runPrometheusServer(errCh chan error) {
 	errCh <- server.ListenAndServeTLS("", "")
 }
 
-func (app *virtHandlerApp) runVMStatsServer(vmStatsHandler *rest.VMStatsHandler) {
+func (app *virtHandlerApp) runVMStatsServer(vmStatsHandler *vmstats.VMStatsHandler) {
 	mux := restful.NewContainer()
 	webService := new(restful.WebService)
 	webService.Path("/").Consumes(restful.MIME_JSON).Produces(restful.MIME_JSON)
@@ -709,7 +710,7 @@ func (app *virtHandlerApp) runVMStatsServer(vmStatsHandler *rest.VMStatsHandler)
 		To(vmStatsHandler.GetVMStats).
 		Produces(restful.MIME_JSON).
 		Consumes(restful.MIME_JSON).
-		Returns(http.StatusOK, "OK", map[string]*rest.VMStatsResult{}))
+		Returns(http.StatusOK, "OK", map[string]*vmstats.VMStatsResult{}))
 	mux.Add(webService)
 	server := http.Server{
 		Addr:      fmt.Sprintf("%s:%d", app.ServiceListen.BindAddress, app.vmStatsServerPort),
