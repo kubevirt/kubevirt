@@ -1934,6 +1934,26 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			}))
 		})
 
+		DescribeTable("should accept NUMA passthrough with transparent hugepages", func(pageSize string) {
+			enableFeatureGates(featuregate.THPMemoryBacking)
+			vmi.Spec.Domain.Memory = &v1.Memory{
+				Hugepages: &v1.Hugepages{
+					PageSize: pageSize,
+					Mode:     new(v1.HugepagesModeTransparent),
+				},
+			}
+			vmi.Spec.Domain.CPU.Cores = 4
+			vmi.Spec.Domain.CPU.NUMA = &v1.NUMA{GuestMappingPassthrough: &v1.NUMAGuestMappingPassthrough{}}
+			vmi.Spec.Domain.Resources.Limits = k8sv1.ResourceList{
+				k8sv1.ResourceCPU: resource.MustParse("4"),
+			}
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(BeEmpty())
+		},
+			Entry("with pageSize", "2Mi"),
+			Entry("without pageSize", ""),
+		)
+
 		It("should reject vmi with threads > 1 for arm64 arch", func() {
 			vmi.Spec.Domain.CPU.Threads = 2
 			vmi.Spec.Architecture = "arm64"
@@ -4198,6 +4218,62 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			Expect(causes[0].Type).To(Equal(metav1.CauseTypeFieldValueInvalid))
 			Expect(causes[0].Message).To(Equal(fmt.Sprintf("RebootPolicy is specified but the %s feature gate is not enabled", featuregate.RebootPolicy)))
 			Expect(causes[0].Field).To(Equal("fake.domain.rebootPolicy"))
+		})
+	})
+
+	Context("with hugepages mode and policy", func() {
+		newHugepageVMI := func(opts ...libvmi.Option) *v1.VirtualMachineInstance {
+			base := []libvmi.Option{
+				libvmi.WithArchitecture(runtime.GOARCH),
+				libvmi.WithMemoryRequest("64Mi"),
+				libvmi.WithHugepages("2Mi"),
+			}
+			return libvmi.New(append(base, opts...)...)
+		}
+
+		It("should accept omitted mode without feature gate", func() {
+			vmi := newHugepageVMI()
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(BeEmpty())
+		})
+
+		It("should accept mode static without feature gate", func() {
+			vmi := newHugepageVMI(libvmi.WithHugepagesMode(v1.HugepagesModeStatic))
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(BeEmpty())
+		})
+
+		It("should reject mode transparent when feature gate is disabled", func() {
+			vmi := newHugepageVMI(libvmi.WithHugepagesMode(v1.HugepagesModeTransparent))
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("fake.domain.memory.hugepages.mode"))
+			Expect(causes[0].Message).To(Equal(fmt.Sprintf("%s feature gate is not enabled", featuregate.THPMemoryBacking)))
+		})
+
+		It("should accept mode transparent when feature gate is enabled", func() {
+			enableFeatureGates(featuregate.THPMemoryBacking)
+			vmi := newHugepageVMI(libvmi.WithHugepagesMode(v1.HugepagesModeTransparent))
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(BeEmpty())
+		})
+
+		It("should accept transparent mode without pageSize", func() {
+			enableFeatureGates(featuregate.THPMemoryBacking)
+			vmi := newHugepageVMI(libvmi.WithHugepagesMode(v1.HugepagesModeTransparent))
+			vmi.Spec.Domain.Memory.Hugepages.PageSize = ""
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(BeEmpty())
+		})
+
+		It("should reject unknown mode", func() {
+			enableFeatureGates(featuregate.THPMemoryBacking)
+			vmi := newHugepageVMI()
+			vmi.Spec.Domain.Memory.Hugepages.Mode = new(v1.HugepagesMode("bogus"))
+			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("fake.domain.memory.hugepages.mode"))
+			Expect(causes[0].Message).To(ContainSubstring("not a valid hugepages mode"))
 		})
 	})
 
