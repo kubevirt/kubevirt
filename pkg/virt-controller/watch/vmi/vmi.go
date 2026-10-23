@@ -167,7 +167,7 @@ type annotationsGenerator interface {
 	GenerateFromActivePod(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) map[string]string
 }
 
-type statusUpdater interface {
+type netStatusUpdater interface {
 	Update(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) error
 }
 
@@ -217,7 +217,7 @@ type Controller struct {
 	hasSynced                         func() bool
 	netAnnotationsGenerator           annotationsGenerator
 	storageAnnotationsGenerator       storageAnnotationsGenerator
-	netStatusUpdater                  statusUpdater
+	netStatusUpdater                  netStatusUpdater
 	validateNetworkSpec               specValidator
 	netMigrationEvaluator             migrationEvaluator
 	additionalLauncherAnnotationsSync []string

@@ -104,7 +104,7 @@ func (i Informers) syncFunc() (cache.InformerSynced, error) {
 // NetworkDependencies supplies the network collaborators used by a VMI controller.
 type NetworkDependencies struct {
 	AnnotationsGenerator annotationsGenerator
-	StatusUpdater        statusUpdater
+	StatusUpdater        netStatusUpdater
 	SpecValidator        specValidator
 	MigrationEvaluator   migrationEvaluator
 }
