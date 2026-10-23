@@ -150,10 +150,6 @@ func (config *ClusterConfig) ObjectGraphEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.ObjectGraph)
 }
 
-func (config *ClusterConfig) DeclarativeHotplugVolumesEnabled() bool {
-	return config.IsFeatureGateEnabled(featuregate.DeclarativeHotplugVolumesGate)
-}
-
 func (config *ClusterConfig) DecentralizedLiveMigrationEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.DecentralizedLiveMigration)
 }
