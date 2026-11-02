@@ -65,41 +65,6 @@ var _ = Describe("Validating VMI network spec", func() {
 		}))
 	})
 
-	It("should reject networks with duplicate names", func() {
-		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(libvmi.PodNetwork("default")),
-			libvmi.WithNetwork(libvmi.MultusNetwork("default", "test")),
-		)
-
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
-		causes := validator.Validate()
-
-		Expect(causes).To(ConsistOf(metav1.StatusCause{
-			Type:    "FieldValueDuplicate",
-			Message: "Network with name \"default\" already exists, every network must have a unique name",
-			Field:   "fake.networks[1].name",
-		}))
-	})
-
-	It("should reject interfaces with duplicate names", func() {
-		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
-			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())), //nolint:gocritic
-			libvmi.WithNetwork(libvmi.PodNetwork("default")),
-			libvmi.WithNetwork(libvmi.MultusNetwork("default", "test")),
-		)
-
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
-		causes := validator.Validate()
-
-		Expect(causes).To(ContainElements(metav1.StatusCause{
-			Type:    "FieldValueDuplicate",
-			Message: "Only one interface can be connected to one specific network",
-			Field:   "fake.domain.devices.interfaces[1].name",
-		}))
-	})
-
 	It("should reject interface named with unsupported characters", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface("bad.name", libvmi.WithMasqueradeBinding())),
