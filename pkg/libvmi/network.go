@@ -115,6 +115,13 @@ func WithPortRanges(portRanges ...kvirtv1.PortRange) InterfaceOption {
 	}
 }
 
+// WithDHCPOptions sets the DHCP options.
+func WithDHCPOptions(opts kvirtv1.DHCPOptions) InterfaceOption {
+	return func(iface *kvirtv1.Interface) {
+		iface.DHCPOptions = &opts
+	}
+}
+
 // WithACPIIndex sets the ACPI index.
 func WithACPIIndex(acpiIdx int) InterfaceOption {
 	return func(iface *kvirtv1.Interface) {
