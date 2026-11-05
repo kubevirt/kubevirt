@@ -33,6 +33,15 @@ var _ = Describe("virtctl", func() {
 		Entry("returns oc", "oc-virt", "oc virt"),
 	)
 
+	It("should register every command once", func() {
+		names := map[string]int{}
+		for _, command := range virtctl.NewVirtctlCommandFn().Commands() {
+			names[command.Name()]++
+		}
+		Expect(names).To(HaveKey("hibernate"))
+		Expect(names).To(HaveEach(1))
+	})
+
 	DescribeTable("the log verbosity flag should be supported", func(arg string) {
 		Expect(testing.NewRepeatableVirtctlCommand(arg)()).To(Succeed())
 	},

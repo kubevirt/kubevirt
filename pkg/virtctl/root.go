@@ -111,6 +111,8 @@ func NewVirtctlCommandFn() *cobra.Command {
 		portforward.NewCommand(),
 		vm.NewStartCommand(),
 		vm.NewStopCommand(),
+		vm.NewHibernateCommand(),
+		vm.NewDiscardSavedStateCommand(),
 		vm.NewRestartCommand(),
 		vm.NewMigrateCommand(),
 		vm.NewMigrateCancelCommand(),
