@@ -16,6 +16,9 @@ go_library(
     deps = [
         "//pkg/apimachinery/patch:go_default_library",
         "//pkg/controller:go_default_library",
+        "//pkg/instancetype/expand:go_default_library",
+        "//pkg/instancetype/find:go_default_library",
+        "//pkg/instancetype/preference/find:go_default_library",
         "//pkg/instancetype/revision:go_default_library",
         "//pkg/monitoring/metrics/virt-controller:go_default_library",
         "//pkg/pointer:go_default_library",

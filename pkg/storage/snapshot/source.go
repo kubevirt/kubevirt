@@ -43,6 +43,8 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/instancetype/revision"
+	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
 	"kubevirt.io/kubevirt/pkg/util/gvk"
@@ -423,6 +425,8 @@ func (s *vmSnapshotSource) Spec() (snapshotv1.SourceSpec, error) {
 		vmCpy.ObjectMeta = metaObj
 		vmCpy.Spec = *s.vm.Spec.DeepCopy()
 		vmCpy.Status = kubevirtv1.VirtualMachineStatus{}
+		// Pin the status revision refs so they're captured below, as patchVMRevision does when online.
+		pinInstancetypeRevisions(vmCpy, &s.vm.Status)
 	}
 
 	if err := s.captureInstancetypeControllerRevisions(vmCpy); err != nil {
@@ -432,6 +436,27 @@ func (s *vmSnapshotSource) Spec() (snapshotv1.SourceSpec, error) {
 	return snapshotv1.SourceSpec{
 		VirtualMachine: vmCpy,
 	}, nil
+}
+
+func pinInstancetypeRevisions(vm *snapshotv1.VirtualMachine, status *kubevirtv1.VirtualMachineStatus) {
+	if vm.Spec.Instancetype != nil && vm.Spec.Instancetype.RevisionName == "" {
+		vm.Spec.Instancetype.RevisionName = pinnedRevisionName(vm.Spec.Instancetype, status.InstancetypeRef)
+	}
+	if vm.Spec.Preference != nil && vm.Spec.Preference.RevisionName == "" {
+		vm.Spec.Preference.RevisionName = pinnedRevisionName(vm.Spec.Preference, status.PreferenceRef)
+	}
+}
+
+// pinnedRevisionName returns the status revision only if it still belongs to the matcher, using the
+// same staleness checks revision.syncStatusWithMatcher uses to clear ControllerRevisionRef.
+func pinnedRevisionName(matcher kubevirtv1.Matcher, ref *kubevirtv1.InstancetypeStatusRef) string {
+	if !revision.HasControllerRevisionRef(ref) ||
+		(matcher.GetName() != "" && matcher.GetName() != ref.Name) ||
+		(matcher.GetKind() != "" && matcher.GetKind() != ref.Kind) ||
+		(matcher.GetInferFromVolume() != "" && matcher.GetInferFromVolume() != ref.InferFromVolume) {
+		return ""
+	}
+	return ref.ControllerRevisionRef.Name
 }
 
 func (s *vmSnapshotSource) Online() bool {
@@ -503,9 +528,20 @@ func (s *vmSnapshotSource) Unfreeze() error {
 }
 
 func (s *vmSnapshotSource) PersistentVolumeClaims() (map[string]string, error) {
-	volumes, err := storageutils.GetVolumes(s.vm, s.controller.Client, storageutils.WithAllVolumes)
+	// Expand the VM spec locally to resolve instancetype/preference references.
+	// This ensures that preference-applied fields like persistent TPM/EFI
+	// are visible when checking for backend storage requirements.
+	vmToCheck, err := s.controller.expandHandler.Expand(s.vm)
 	if err != nil {
-		return map[string]string{}, err
+		return map[string]string{}, fmt.Errorf("failed to expand VM %s/%s: %w", s.vm.Namespace, s.vm.Name, err)
+	}
+
+	volumes, err := storageutils.GetVolumes(vmToCheck, s.controller.Client, storageutils.WithAllVolumes)
+	if err != nil {
+		// An offline VM without its implicit backend PVC has never booted, so there's no state to capture.
+		if !storageutils.IsErrNoBackendPVC(err) || s.Online() || !backendstorage.HasLegacyBackendStorage(vmToCheck) {
+			return map[string]string{}, err
+		}
 	}
 	return storagetypes.GetPVCsFromVolumes(volumes), nil
 }
