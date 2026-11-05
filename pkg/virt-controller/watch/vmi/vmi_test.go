@@ -59,6 +59,7 @@ import (
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/storage/velero"
 
+	"kubevirt.io/kubevirt/pkg/hibernation"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
@@ -84,6 +85,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 	var controller *Controller
 	var recorder *record.FakeRecorder
 	var mockQueue *testutils.MockWorkQueue[string]
+	var virtClient *kubecli.MockKubevirtClient
 	var virtClientset *kubevirtfake.Clientset
 	var kubeClient *fake.Clientset
 	// We pass the store to backend storage and we don't have direct access
@@ -196,7 +198,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 	sanityExecute := func() {}
 
 	BeforeEach(func() {
-		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+		virtClient = kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
 		virtClientset = kubevirtfake.NewSimpleClientset()
 
 		vmiInformer, _ := testutils.NewFakeInformerWithIndexersFor(&virtv1.VirtualMachineInstance{}, kvcontroller.GetVMIInformerIndexers())
@@ -3494,6 +3496,77 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				addDataVolumePVC(pvc)
 			}
 		}
+
+		Context("with the volume a VMI resumes from", func() {
+			const diskClaim = "disk"
+
+			newClaim := func(name string, uid types.UID) *k8sv1.PersistentVolumeClaim {
+				claim := newHotplugPVC(name, k8sv1.NamespaceDefault, k8sv1.ClaimBound)
+				claim.UID = uid
+				claim.OwnerReferences = nil
+				return claim
+			}
+
+			recorded := func(*virtv1.VirtualMachineSavedState) {}
+
+			DescribeTable("should only attach it to a running launcher of the VMI the VM resumes, with the disks of the saved state", func(diskUID types.UID, podPhase k8sv1.PodPhase, change func(*virtv1.VirtualMachineSavedState), resumes, attached bool) {
+				vmi := newPendingVirtualMachine("testvmi")
+				vm := &virtv1.VirtualMachine{
+					ObjectMeta: metav1.ObjectMeta{Name: "testvmi", Namespace: k8sv1.NamespaceDefault, UID: "vm-uid"},
+					Status: virtv1.VirtualMachineStatus{SavedState: &virtv1.VirtualMachineSavedState{
+						Phase: virtv1.HibernationRestoring, RestoreUID: vmi.UID, ClaimName: "state",
+						VolumeClaimUIDs: map[string]types.UID{diskClaim: "disk-uid"},
+					}},
+				}
+				change(vm.Status.SavedState)
+				virtClient.EXPECT().VirtualMachine(k8sv1.NamespaceDefault).Return(virtClientset.KubevirtV1().VirtualMachines(k8sv1.NamespaceDefault)).AnyTimes()
+				_, err := virtClientset.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				_, err = kubeClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Create(context.Background(), newClaim(diskClaim, diskUID), metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				// The cache does not show yet that the disk was replaced.
+				Expect(controller.pvcIndexer.Add(newClaim(diskClaim, "disk-uid"))).To(Succeed())
+				Expect(controller.pvcIndexer.Add(newClaim("state", "state-uid"))).To(Succeed())
+
+				vmi.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(vm, virtv1.VirtualMachineGroupVersionKind)}
+				vmi.Status.SelinuxContext = "none"
+				if resumes {
+					vmi.Spec.SavedStateSource = &virtv1.SavedStateSource{ClaimName: "state"}
+				}
+				vmi.Spec.UtilityVolumes = []virtv1.UtilityVolume{hibernation.SourceVolume("state")}
+				virtlauncherPod := newPodForVirtualMachine(vmi, podPhase)
+				addVirtualMachine(vmi)
+				addPod(virtlauncherPod)
+				before := mockQueue.GetAddAfterEnqueueCount()
+
+				Expect(controller.handleHotplugVolumes(storagetypes.GetHotplugVolumes(vmi, virtlauncherPod), nil, vmi, virtlauncherPod, nil)).To(Succeed())
+
+				// The launcher pod wakes up the controller itself.
+				lookedAtAgain := !attached && podPhase == k8sv1.PodRunning
+				Expect(mockQueue.GetAddAfterEnqueueCount() > before).To(Equal(lookedAtAgain))
+
+				pods, err := kubeClient.CoreV1().Pods(vmi.Namespace).List(context.Background(), metav1.ListOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				attachmentPod := ContainElement(HaveField("GenerateName", "hp-volume-"))
+				if !attached {
+					Expect(pods.Items).ToNot(attachmentPod)
+					return
+				}
+				Expect(pods.Items).To(attachmentPod)
+				testutils.ExpectEvent(recorder, kvcontroller.SuccessfulCreatePodReason)
+			},
+				Entry("the same disk", types.UID("disk-uid"), k8sv1.PodRunning, recorded, true, true),
+				Entry("not when the disk was replaced", types.UID("other-uid"), k8sv1.PodRunning, recorded, true, false),
+				Entry("not while the disk can still be replaced", types.UID("disk-uid"), k8sv1.PodPending, recorded, true, false),
+				Entry("not before the VM recorded the VMI", types.UID("disk-uid"), k8sv1.PodRunning, func(state *virtv1.VirtualMachineSavedState) {
+					state.Phase, state.RestoreUID = virtv1.HibernationSaved, ""
+				}, true, false),
+				Entry("not when another VMI used the state", types.UID("disk-uid"), k8sv1.PodRunning, func(state *virtv1.VirtualMachineSavedState) {
+					state.Phase, state.RestoreUID = virtv1.HibernationRestored, "first-uid"
+				}, true, false),
+				Entry("a volume of that name of a VMI that boots", types.UID("other-uid"), k8sv1.PodRunning, recorded, false, true),
+			)
+		})
 
 		DescribeTable("handleHotplugVolumes should properly react to input", func(hotplugVolumes []*virtv1.Volume, hotplugAttachmentPods []*k8sv1.Pod, createPodReaction func(*k8sv1.Pod, ...int), pvcFunc func(...int), pvcIndexes []int, orgStatus []virtv1.VolumeStatus, expectedEvent string, expectedErr common.SyncError) {
 			vmi := newPendingVirtualMachine("testvmi")

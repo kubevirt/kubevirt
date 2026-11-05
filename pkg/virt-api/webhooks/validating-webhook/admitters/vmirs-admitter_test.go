@@ -28,13 +28,16 @@ import (
 	admissionv1 "k8s.io/api/admission/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
 
 	"kubevirt.io/client-go/api"
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/hibernation"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 var _ = Describe("Validating VMIRS Admitter", func() {
@@ -107,6 +110,20 @@ var _ = Describe("Validating VMIRS Admitter", func() {
 			"spec.selector",
 		}),
 	)
+	It("should reject a saved state source in the template", func() {
+		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+			DeveloperConfiguration: &v1.DeveloperConfiguration{FeatureGates: []string{featuregate.VMHibernation, featuregate.UtilityVolumesGate}},
+		})
+		template := newVirtualMachineBuilder().WithLabel("match", "me").BuildTemplate()
+		template.Spec.SavedStateSource = &v1.SavedStateSource{ClaimName: "state", FileName: "domain-0123456789ab.save"}
+		template.Spec.UtilityVolumes = []v1.UtilityVolume{hibernation.SourceVolume("state")}
+		causes := ValidateVMIRSSpec(k8sfield.NewPath("spec"), &v1.VirtualMachineInstanceReplicaSetSpec{
+			Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"match": "me"}},
+			Template: template,
+		}, config)
+		Expect(causes).To(HaveLen(1))
+		Expect(causes[0].Field).To(Equal("spec.template.spec.savedStateSource"))
+	})
 	It("should accept valid vmi spec", func() {
 		vmirs := &v1.VirtualMachineInstanceReplicaSet{
 			Spec: v1.VirtualMachineInstanceReplicaSetSpec{

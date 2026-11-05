@@ -34,6 +34,7 @@ import (
 	k8sv1 "k8s.io/api/core/v1"
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/hibernation"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
@@ -881,5 +882,22 @@ var _ = Describe("Utility Volumes Admitter", func() {
 			Expect(causes[0].Message).To(ContainSubstring("cannot create VMI with utility volumes in spec"))
 			Expect(causes[0].Field).To(Equal("spec.utilityVolumes"))
 		})
+
+		DescribeTable("should only accept the volume of the saved state a VMI resumes from", func(source *v1.SavedStateSource, accepted bool, volumes ...v1.UtilityVolume) {
+			spec := &v1.VirtualMachineInstanceSpec{SavedStateSource: source, UtilityVolumes: volumes}
+			causes := ValidateUtilityVolumesNotPresentOnCreation(field.NewPath("spec"), spec)
+			if accepted {
+				Expect(causes).To(BeEmpty())
+				return
+			}
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("spec.utilityVolumes"))
+		},
+			Entry("the volume", &v1.SavedStateSource{ClaimName: "state"}, true, hibernation.SourceVolume("state")),
+			Entry("the volume without a source", nil, false, hibernation.SourceVolume("state")),
+			Entry("the volume of another claim", &v1.SavedStateSource{ClaimName: "state"}, false, hibernation.SourceVolume("other")),
+			Entry("another volume next to it", &v1.SavedStateSource{ClaimName: "state"}, false, hibernation.SourceVolume("state"), v1.UtilityVolume{Name: "other"}),
+			Entry("the volume twice", &v1.SavedStateSource{ClaimName: "state"}, false, hibernation.SourceVolume("state"), hibernation.SourceVolume("state")),
+		)
 	})
 })

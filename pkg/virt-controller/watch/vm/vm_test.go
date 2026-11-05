@@ -5,9 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/emicklei/go-restful/v3"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -44,6 +48,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/hibernation"
 	instancetypecontroller "kubevirt.io/kubevirt/pkg/instancetype/controller/vm"
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/libdv"
@@ -51,6 +56,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/snapshotoverlay"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
+	"kubevirt.io/kubevirt/pkg/virt-api/rest"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
@@ -1432,6 +1438,15 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(vm.Status.StartFailure.RetryAfterTimestamp).ToNot(BeNil())
 				Expect(vm.Status.StartFailure.LastFailedVMIUID).To(Equal(vmi.UID))
 				Expect(vm.Status.StartFailure.ConsecutiveFailCount).To(Equal(1))
+			})
+
+			It("should not count a failed resume from a saved state as a start failure", func() {
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vmi.Status.Phase = v1.Failed
+				vmi.Spec.SavedStateSource = &v1.SavedStateSource{ClaimName: "state", FileName: "domain-0123456789ab.save"}
+				vmi.Status.SavedState = &v1.VirtualMachineInstanceSavedStateStatus{Phase: v1.SavedStateRestoreFailed}
+				syncStartFailureStatus(vm, vmi)
+				Expect(vm.Status.StartFailure).To(BeNil(), "a discard must boot the VM without a crash loop backoff")
 			})
 
 			It("should track a new start failures when a new VMI fails without hitting running state", func() {
@@ -3367,6 +3382,894 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
 				testutils.ExpectEvent(recorder, startHeldReason)
 			})
+		})
+
+		Context("Hibernation", func() {
+			enableHibernation := func() {
+				testutils.UpdateFakeKubeVirtClusterConfig(kvStore, &v1.KubeVirt{
+					Spec: v1.KubeVirtSpec{Configuration: v1.KubeVirtConfiguration{
+						DeveloperConfiguration: &v1.DeveloperConfiguration{
+							FeatureGates: []string{featuregate.VMHibernation, featuregate.UtilityVolumesGate},
+						},
+					}},
+				})
+			}
+
+			restoreFailedVM := func() *v1.VirtualMachine {
+				vm, _ := watchtesting.DefaultVirtualMachine(true)
+				vm.Status.SavedState = &v1.VirtualMachineSavedState{
+					Phase: v1.HibernationRestoreFailed, ClaimName: "state", Message: "Resuming from the saved state failed",
+				}
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				addVirtualMachine(vm)
+				return vm
+			}
+
+			It("should not boot a VM whose resume failed until its saved state is discarded or retried", func() {
+				enableHibernation()
+				vm := restoreFailedVM()
+
+				sanityExecute(vm)
+
+				_, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				testutils.ExpectEvent(recorder, hibernation.ResumeFailedReason)
+				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(vm.Status.PrintableStatus).To(Equal(v1.VirtualMachineStatusResumeFailed))
+			})
+
+			It("should boot a VM whose resume failed when the feature gate is off", func() {
+				vm := restoreFailedVM()
+
+				sanityExecute(vm)
+
+				_, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			failedRestore := func(runStrategy v1.VirtualMachineRunStrategy, change func(*v1.VirtualMachineSavedState, types.UID)) (*v1.VirtualMachine, *v1.VirtualMachineInstance) {
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.RunStrategy = new(runStrategy)
+				vm.Spec.Running = nil
+				vmi.UID = "restore-vmi-uid"
+				vmi.Status.Phase = v1.Failed
+				vmi.Spec.SavedStateSource = &v1.SavedStateSource{ClaimName: "state", FileName: "domain-0123456789ab.save"}
+				vmi.Status.SavedState = &v1.VirtualMachineInstanceSavedStateStatus{Phase: v1.SavedStateRestoreFailed, Message: "corrupt"}
+				vm.Status.SavedState = &v1.VirtualMachineSavedState{
+					Phase: v1.HibernationRestoreFailed, ClaimName: "state", FileName: "domain-0123456789ab.save", RestoreUID: vmi.UID, Message: "corrupt",
+				}
+				change(vm.Status.SavedState, vmi.UID)
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				addVirtualMachine(vm)
+				_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.TODO(), vmi, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				controller.vmiIndexer.Add(vmi)
+				return vm, vmi
+			}
+			retried := func(state *v1.VirtualMachineSavedState, uid types.UID) {
+				state.Phase = v1.HibernationSaved
+				state.RestoreUID = ""
+				state.SupersededUID = uid
+			}
+			waiting := func(*v1.VirtualMachineSavedState, types.UID) {}
+			// The update recording the creation of the restore VMI was lost.
+			savedAfterLostUpdate := func(state *v1.VirtualMachineSavedState, _ types.UID) {
+				state.Phase = v1.HibernationSaved
+				state.RestoreUID = ""
+				state.Message = ""
+			}
+			restoringWithoutUID := func(state *v1.VirtualMachineSavedState, _ types.UID) {
+				state.Phase = v1.HibernationRestoring
+				state.RestoreUID = ""
+				state.Message = ""
+			}
+
+			DescribeTable("should replace the VMI that failed to resume only once a start retried the resume, whatever the run strategy",
+				func(runStrategy v1.VirtualMachineRunStrategy, change func(*v1.VirtualMachineSavedState, types.UID), replaced bool) {
+					enableHibernation()
+					vm, vmi := failedRestore(runStrategy, change)
+
+					sanityExecute(vm)
+
+					current, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+					if replaced {
+						Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"), "the run strategy starts the restore again once it is gone")
+						return
+					}
+					Expect(err).ToNot(HaveOccurred(), "kept until a retry or a discard")
+					Expect(current.UID).To(Equal(vmi.UID))
+					vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					Expect(vm.Status.SavedState.Phase).To(Equal(v1.HibernationRestoreFailed), "the failure is recorded")
+					Expect(vm.Status.SavedState.RestoreUID).To(Equal(vmi.UID))
+				},
+				Entry("Once, retried", v1.RunStrategyOnce, retried, true),
+				Entry("Manual, retried", v1.RunStrategyManual, retried, true),
+				Entry("Always, retried", v1.RunStrategyAlways, retried, true),
+				Entry("Once, waiting for a retry or a discard", v1.RunStrategyOnce, waiting, false),
+				Entry("Manual, waiting for a retry or a discard", v1.RunStrategyManual, waiting, false),
+				Entry("Once, Saved after a lost update", v1.RunStrategyOnce, savedAfterLostUpdate, false),
+				Entry("Always, Saved after a lost update", v1.RunStrategyAlways, savedAfterLostUpdate, false),
+				Entry("RerunOnFailure, Saved after a lost update", v1.RunStrategyRerunOnFailure, savedAfterLostUpdate, false),
+				Entry("Manual, Saved after a lost update", v1.RunStrategyManual, savedAfterLostUpdate, false),
+				Entry("Once, Restoring without the VMI UID", v1.RunStrategyOnce, restoringWithoutUID, false),
+				Entry("Always, Restoring without the VMI UID", v1.RunStrategyAlways, restoringWithoutUID, false),
+			)
+
+			DescribeTable("should never retry the resume on its own while the update recording the restore VMI fails",
+				func(runStrategy v1.VirtualMachineRunStrategy) {
+					enableHibernation()
+					stale, vmi := failedRestore(runStrategy, savedAfterLostUpdate)
+
+					for range 3 {
+						// Every update of the VM status is lost: the cache keeps the VM Saved.
+						addVirtualMachine(stale.DeepCopy())
+						sanityExecute(stale)
+
+						vmis, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(stale.Namespace).List(context.TODO(), metav1.ListOptions{})
+						Expect(err).ToNot(HaveOccurred())
+						Expect(vmis.Items).To(HaveLen(1), "neither deleted nor recreated")
+						Expect(vmis.Items[0].UID).To(Equal(vmi.UID))
+					}
+				},
+				Entry("Once", v1.RunStrategyOnce),
+				Entry("Always", v1.RunStrategyAlways),
+				Entry("RerunOnFailure", v1.RunStrategyRerunOnFailure),
+			)
+
+			It("should start the restore of a VM that runs once after its failed VMI is replaced", func() {
+				enableHibernation()
+				vm, _ := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.RunStrategy = new(v1.RunStrategyOnce)
+				vm.Spec.Running = nil
+				vm.Status.SavedState = &v1.VirtualMachineSavedState{Phase: v1.HibernationSaved, ClaimName: "state", FileName: "domain-0123456789ab.save"}
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				addVirtualMachine(vm)
+
+				sanityExecute(vm)
+
+				_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred(), "Once starts a VMI when there is none")
+			})
+
+			It("should stop the VMI of a VM deleted while its hibernation is pending", func() {
+				enableHibernation()
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
+				vm.Spec.Running = nil
+				vm.DeletionTimestamp = new(metav1.Now())
+				watchtesting.MarkAsReady(vmi)
+				vmi.Status.Phase = v1.Running
+				vm.Status.SavedState = &v1.VirtualMachineSavedState{
+					Phase: v1.HibernationPending, ClaimName: "state", SourceUID: vmi.UID, RunStrategy: new(v1.RunStrategyAlways),
+				}
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				addVirtualMachine(vm)
+				_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.TODO(), vmi, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				controller.vmiIndexer.Add(vmi)
+
+				sanityExecute(vm)
+
+				_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).To(MatchError(ContainSubstring("not found")), "a deletion never waits for the hibernation")
+			})
+
+			DescribeTable("should record why a VM that reruns on failure stopped, against an API server that checks resource versions",
+				func(phase v1.VirtualMachineSavedStatePhase, vmiPhase v1.VirtualMachineInstanceSavedStatePhase, expected v1.VirtualMachineSavedStatePhase) {
+					enableHibernation()
+					const claimName = "testvm-saved-state"
+					vm, vmi := failedRestore(v1.RunStrategyRerunOnFailure, func(state *v1.VirtualMachineSavedState, uid types.UID) {
+						state.Phase = phase
+						if phase == v1.HibernationSaving {
+							state.SourceUID, state.RestoreUID, state.ClaimName = uid, "", claimName
+						}
+					})
+					vmi.Status.SavedState.Phase = vmiPhase
+					vmi.Status.SavedState.FileName = hibernation.FileNameFor(claimName)
+
+					version := 1
+					virtFakeClient.PrependReactor("patch", "virtualmachines", func(testing.Action) (bool, runtime.Object, error) {
+						version++
+						return false, nil, nil
+					})
+					virtFakeClient.PrependReactor("update", "virtualmachines", func(action testing.Action) (bool, runtime.Object, error) {
+						if sent := action.(testing.UpdateAction).GetObject().(*v1.VirtualMachine).ResourceVersion; sent != strconv.Itoa(version) {
+							return true, nil, k8serrors.NewConflict(v1.Resource("virtualmachines"), vm.Name, fmt.Errorf("sent %s, current %d", sent, version))
+						}
+						version++
+						return false, nil, nil
+					})
+
+					stored := func() *v1.VirtualMachine {
+						current, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+						Expect(err).ToNot(HaveOccurred())
+						return current
+					}
+					// The first pass may only add what every VM gets, e.g. a finalizer.
+					for pass := 0; pass < 3 && stored().Status.SavedState.Phase != expected; pass++ {
+						cached := stored()
+						cached.ResourceVersion = strconv.Itoa(version)
+						addVirtualMachine(cached)
+						sanityExecute(cached)
+						Expect(stored().Status.StateChangeRequests).To(BeEmpty(), "a VMI that is held is not started again")
+					}
+					Expect(stored().Status.SavedState.Phase).To(Equal(expected))
+				},
+				Entry("when its resume failed", v1.HibernationRestoring, v1.SavedStateRestoreFailed, v1.HibernationRestoreFailed),
+				Entry("when it failed while its state was saved", v1.HibernationSaving, v1.SavedStateSaving, v1.HibernationFailed),
+			)
+
+			DescribeTable("should keep the scheduling constraints of a VMI resuming from a saved state until its launcher pod exists",
+				func(phase v1.VirtualMachineInstancePhase, resuming, kept bool) {
+					vm, vmi := watchtesting.DefaultVirtualMachine(true)
+					vmi.Status.Phase = phase
+					vmi.Spec.NodeSelector = map[string]string{v1.SupportedHostModelMigrationCPU + "Icelake-Server": "true"}
+					vmi.Spec.Affinity = &k8sv1.Affinity{NodeAffinity: &k8sv1.NodeAffinity{}}
+					if resuming {
+						vmi.Spec.SavedStateSource = &v1.SavedStateSource{ClaimName: "state", FileName: "domain-0123456789ab.save"}
+					}
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.TODO(), vmi, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+
+					Expect(controller.handleAffinityChangeRequest(vm, vmi)).To(Succeed())
+
+					current, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					if kept {
+						Expect(current.Spec.NodeSelector).To(Equal(vmi.Spec.NodeSelector))
+						Expect(current.Spec.Affinity).To(Equal(vmi.Spec.Affinity))
+						return
+					}
+					Expect(current.Spec.NodeSelector).To(BeEmpty())
+					Expect(current.Spec.Affinity).To(BeNil())
+				},
+				Entry("just created", v1.VmPhaseUnset, true, true),
+				Entry("Pending", v1.Pending, true, true),
+				Entry("not once it is Scheduling", v1.Scheduling, true, false),
+				Entry("not a VMI that boots", v1.Pending, false, false),
+			)
+
+			DescribeTable("should tell what hardware was hotplugged since the VMI started", func(change func(*v1.VirtualMachineInstanceSpec), expected string) {
+				vm, _ := watchtesting.DefaultVirtualMachine(true)
+				vm.Generation = 1
+				spec := &vm.Spec.Template.Spec
+				spec.Domain.CPU = &v1.CPU{Sockets: 1}
+				spec.Domain.Memory = &v1.Memory{Guest: new(resource.MustParse("1Gi"))}
+				spec.Domain.Devices.Interfaces = []v1.Interface{{Name: "default"}, {Name: "second"}, {Name: "gone", State: v1.InterfaceStateAbsent}}
+				Expect(controller.crIndexer.Add(createVMRevision(vm))).To(Succeed())
+
+				change(spec)
+				Expect(controller.hotpluggedHardware(vm)).To(Equal(expected))
+			},
+				Entry("nothing", func(*v1.VirtualMachineInstanceSpec) {}, ""),
+				Entry("CPU", func(spec *v1.VirtualMachineInstanceSpec) { spec.Domain.CPU.Sockets = 2 }, "CPU"),
+				Entry("memory", func(spec *v1.VirtualMachineInstanceSpec) { spec.Domain.Memory.Guest = new(resource.MustParse("2Gi")) }, "memory"),
+				Entry("an interface", func(spec *v1.VirtualMachineInstanceSpec) {
+					spec.Domain.Devices.Interfaces = append(spec.Domain.Devices.Interfaces, v1.Interface{Name: "third"})
+				}, "network interfaces"),
+				Entry("an unplugged interface", func(spec *v1.VirtualMachineInstanceSpec) {
+					spec.Domain.Devices.Interfaces[1].State = v1.InterfaceStateAbsent
+				}, "network interfaces"),
+				Entry("nothing when only the link state or the placement changed", func(spec *v1.VirtualMachineInstanceSpec) {
+					spec.Domain.Devices.Interfaces[1].State = v1.InterfaceStateLinkDown
+					spec.NodeSelector = map[string]string{"disk": "ssd"}
+					spec.Affinity = &k8sv1.Affinity{}
+					spec.Tolerations = []k8sv1.Toleration{{Key: "dedicated"}}
+				}, ""),
+			)
+
+			It("should fail the hibernation of a VM with hotplugged hardware", func() {
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vm.Generation = 1
+				vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1}
+				Expect(controller.crIndexer.Add(createVMRevision(vm))).To(Succeed())
+				vm.Spec.Template.Spec.Domain.CPU.Sockets = 2
+				vm.Spec.Running = nil
+				vm.Spec.RunStrategy = new(v1.RunStrategyManual)
+				watchtesting.MarkAsReady(vmi)
+				vmi.Status.Phase = v1.Running
+				vm.Status.SavedState = hibernation.NewSavedState(vm, vmi, nil)
+
+				controller.hibernation.UpdateStatus(vm, vmi)
+
+				Expect(vm.Status.SavedState.Phase).To(Equal(v1.HibernationFailed))
+				Expect(vm.Status.SavedState.Message).To(ContainSubstring("hotplugged CPU"))
+			})
+
+			It("should fail the hibernation of a VM whose start revision is missing", func() {
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.Running = nil
+				vm.Spec.RunStrategy = new(v1.RunStrategyManual)
+				vmi.Status.Phase = v1.Running
+				vm.Status.SavedState = hibernation.NewSavedState(vm, vmi, nil)
+
+				controller.hibernation.UpdateStatus(vm, vmi)
+
+				Expect(vm.Status.SavedState.Phase).To(Equal(v1.HibernationFailed))
+				Expect(vm.Status.SavedState.Message).To(ContainSubstring("the revision VirtualMachine testvmi was started with is missing"))
+			})
+
+			It("should start a VM that reruns on failure again when its failed restore is discarded before it was replaced", func() {
+				enableHibernation()
+				vm, vmi := failedRestore(v1.RunStrategyRerunOnFailure, func(state *v1.VirtualMachineSavedState, _ types.UID) { state.Discard = true })
+
+				vm, syncErr := controller.syncRunStrategy(vm, vmi, v1.RunStrategyRerunOnFailure)
+				Expect(syncErr).ToNot(HaveOccurred())
+
+				Expect(vm.Status.StateChangeRequests).To(Equal([]v1.VirtualMachineStateChangeRequest{{Action: v1.StartRequest}}))
+				_, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+			})
+
+			It("should let a stop of the user win against the start that follows a discard", func() {
+				enableHibernation()
+				vm, vmi := failedRestore(v1.RunStrategyRerunOnFailure, func(state *v1.VirtualMachineSavedState, _ types.UID) { state.Discard = true })
+				// The stop is not in the cache yet.
+				stop := []v1.VirtualMachineStateChangeRequest{{Action: v1.StopRequest, UID: new(vmi.UID)}}
+				stored := vm.DeepCopy()
+				stored.Status.StateChangeRequests = stop
+				_, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).UpdateStatus(context.TODO(), stored, metav1.UpdateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+
+				_, syncErr := controller.syncRunStrategy(vm, vmi, v1.RunStrategyRerunOnFailure)
+				Expect(syncErr).To(HaveOccurred())
+
+				current, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(current.Status.StateChangeRequests).To(Equal(stop))
+				_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred(), "deleted with the next try, which sees the stop")
+			})
+
+			It("should tell the hibernation about the VMI the same reconcile armed", func() {
+				enableHibernation()
+				vm, vmi := failedRestore(v1.RunStrategyManual, func(state *v1.VirtualMachineSavedState, uid types.UID) {
+					*state = v1.VirtualMachineSavedState{
+						Phase: v1.HibernationPending, ClaimName: "state", SourceUID: uid, SpecHash: "recorded", RunStrategy: new(v1.RunStrategyManual),
+						RequestTimestamp: new(metav1.Now()),
+					}
+				})
+				vmi.Spec.SavedStateSource, vmi.Status.SavedState = nil, nil
+				vmi.Status.Phase = v1.Running
+				vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Update(context.TODO(), vmi, metav1.UpdateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(controller.vmiIndexer.Update(vmi)).To(Succeed())
+				Expect(controller.pvcStore.Add(&k8sv1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+					Name: "state", Namespace: vm.Namespace, OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)},
+				}})).To(Succeed())
+
+				_, synced, syncErr, err := controller.sync(vm.DeepCopy(), vmi, virtcontroller.VirtualMachineKey(vm))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(syncErr).ToNot(HaveOccurred())
+				Expect(synced.Spec.UtilityVolumes).To(ContainElement(HaveField("Name", hibernation.VolumeName)))
+			})
+
+			Context("a resume that ends without running the guest", func() {
+				type ending func(*v1.VirtualMachineInstance)
+				type expectation struct {
+					phase v1.VirtualMachineSavedStatePhase
+					// starts tells whether the VM starts by itself, startsDiscarded
+					// whether it does when the state is discarded once the resume ended.
+					starts, startsDiscarded bool
+				}
+
+				vmiResource := v1.SchemeGroupVersion.WithResource("virtualmachineinstances")
+
+				var (
+					vm   *v1.VirtualMachine
+					app  *rest.SubresourceAPIApp
+					key  string
+					vmis int
+				)
+
+				getVM := func() *v1.VirtualMachine {
+					current, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					return current
+				}
+				getVMI := func() *v1.VirtualMachineInstance {
+					current, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+					if k8serrors.IsNotFound(err) {
+						return nil
+					}
+					Expect(err).ToNot(HaveOccurred())
+					return current
+				}
+				updateVMI := func(change func(*v1.VirtualMachineInstance)) {
+					vmi := getVMI().DeepCopy()
+					change(vmi)
+					_, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Update(context.TODO(), vmi, metav1.UpdateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+				}
+				claimExists := func() bool {
+					_, err := k8sClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Get(context.TODO(), "state", metav1.GetOptions{})
+					return err == nil
+				}
+
+				// reconcile runs the controller once, with caches that are up to date.
+				reconcile := func() {
+					controller.expectations.DeleteExpectations(key)
+					if vmi := getVMI(); vmi != nil {
+						Expect(controller.vmiIndexer.Add(vmi)).To(Succeed())
+					} else if cached, exists, _ := controller.vmiIndexer.GetByKey(key); exists {
+						Expect(controller.vmiIndexer.Delete(cached)).To(Succeed())
+					}
+					if cached, exists, _ := controller.pvcStore.GetByKey(vm.Namespace + "/state"); exists && !claimExists() {
+						Expect(controller.pvcStore.Delete(cached)).To(Succeed())
+					}
+					current := getVM().DeepCopy()
+					revisions, err := k8sClient.AppsV1().ControllerRevisions(vm.Namespace).List(context.TODO(), metav1.ListOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					for i := range revisions.Items {
+						Expect(controller.crIndexer.Add(&revisions.Items[i])).To(Succeed())
+					}
+					// Time passes, a start is only delayed by the backoff.
+					current.Status.StartFailure = nil
+					addVirtualMachine(current)
+					sanityExecute(current)
+
+					// The API server does not store empty lists.
+					data, err := json.Marshal(getVM())
+					Expect(err).ToNot(HaveOccurred())
+					stored := &v1.VirtualMachine{}
+					Expect(json.Unmarshal(data, stored)).To(Succeed())
+					Expect(virtFakeClient.Tracker().Update(v1.SchemeGroupVersion.WithResource("virtualmachines"), stored, vm.Namespace)).To(Succeed())
+				}
+
+				// settle runs the controller until nothing changes anymore or another
+				// VMI than first exists, and returns that one. A deleted VMI fails, as
+				// its launcher is gone, and disappears once the controller saw that.
+				settle := func(first types.UID) *v1.VirtualMachineInstance {
+					for range 12 {
+						seen := getVMI()
+						if seen != nil && seen.UID != first {
+							reconcile()
+							return getVMI()
+						}
+						reconcile()
+						if vmi := getVMI(); vmi != nil && vmi.DeletionTimestamp != nil {
+							if !vmi.IsFinal() {
+								updateVMI(func(vmi *v1.VirtualMachineInstance) { vmi.Status.Phase = v1.Failed })
+							} else if seen.DeletionTimestamp != nil && seen.IsFinal() {
+								Expect(virtFakeClient.Tracker().Delete(vmiResource, vm.Namespace, vm.Name)).To(Succeed())
+							}
+						}
+					}
+					return nil
+				}
+
+				expectAccepted := func(handler func(*restful.Request, *restful.Response)) {
+					request := restful.NewRequest(&http.Request{})
+					request.PathParameters()["name"] = vm.Name
+					request.PathParameters()["namespace"] = vm.Namespace
+					response := httptest.NewRecorder()
+					handler(request, restful.NewResponse(response))
+					ExpectWithOffset(1, response.Code).To(Equal(http.StatusAccepted), response.Body.String())
+				}
+
+				BeforeEach(func() {
+					enableHibernation()
+					vmis = 0
+					virtFakeClient.PrependReactor("create", "virtualmachineinstances", func(action testing.Action) (bool, runtime.Object, error) {
+						vmis++
+						vmi := action.(testing.CreateAction).GetObject().(*v1.VirtualMachineInstance)
+						vmi.UID = types.UID(fmt.Sprintf("vmi-uid-%d", vmis))
+						vmi.CreationTimestamp = metav1.Now()
+						return false, nil, nil
+					})
+					virtFakeClient.PrependReactor("delete", "virtualmachineinstances", func(testing.Action) (bool, runtime.Object, error) {
+						// A finalizer holds the VMI. The client is locked while it reacts.
+						obj, err := virtFakeClient.Tracker().Get(vmiResource, vm.Namespace, vm.Name)
+						if err != nil {
+							return true, nil, err
+						}
+						vmi := obj.(*v1.VirtualMachineInstance).DeepCopy()
+						if vmi.DeletionTimestamp == nil {
+							vmi.DeletionTimestamp = new(metav1.Now())
+						}
+						return true, nil, virtFakeClient.Tracker().Update(vmiResource, vmi, vm.Namespace)
+					})
+					app = rest.NewSubresourceAPIApp(virtClient, nil, nil, 0, nil, config)
+				})
+
+				// resuming creates a hibernated VM and starts it.
+				resuming := func(runStrategy v1.VirtualMachineRunStrategy) types.UID {
+					vm, _ = watchtesting.DefaultVirtualMachine(true)
+					key = virtcontroller.VirtualMachineKey(vm)
+					vm.Spec.Running = nil
+					vm.Spec.RunStrategy = new(runStrategy)
+					vm.Status.RunStrategy = runStrategy
+					vm.Status.StateChangeRequests = []v1.VirtualMachineStateChangeRequest{{Action: v1.StartRequest}}
+					hash, err := hibernation.SpecHash(vm)
+					Expect(err).ToNot(HaveOccurred())
+					vm.Status.SavedState = &v1.VirtualMachineSavedState{
+						Phase: v1.HibernationSaved, ClaimName: "state", FileName: hibernation.FileNameFor("state"), SpecHash: hash, SourceUID: "source-uid",
+					}
+					_, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					claim := &k8sv1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+						Name: "state", Namespace: vm.Namespace, Labels: map[string]string{v1.AppLabel: "hibernation", v1.VirtualMachineLabel: vm.Name},
+						OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)},
+					}}
+					_, err = k8sClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Create(context.TODO(), claim, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					Expect(controller.pvcStore.Add(claim)).To(Succeed())
+
+					first := settle("")
+					Expect(first).ToNot(BeNil())
+					Expect(first.Spec.SavedStateSource).ToNot(BeNil())
+					updateVMI(func(vmi *v1.VirtualMachineInstance) { vmi.Status.Phase = v1.Scheduling })
+					reconcile()
+					Expect(getVM().Status.SavedState.Phase).To(Equal(v1.HibernationRestoring))
+					Expect(getVM().Status.StateChangeRequests).To(BeEmpty(), "the start request is used up")
+					return first.UID
+				}
+
+				restoreFailed := func(vmi *v1.VirtualMachineInstance) {
+					vmi.Status.Phase = v1.Failed
+					vmi.Status.SavedState = &v1.VirtualMachineInstanceSavedStateStatus{Phase: v1.SavedStateRestoreFailed, Message: "corrupt"}
+				}
+				timedOut := func(vmi *v1.VirtualMachineInstance) {
+					vmi.CreationTimestamp = metav1.NewTime(time.Now().Add(-hibernation.RestoreStartTimeout - time.Minute))
+				}
+				launcherLost := func(vmi *v1.VirtualMachineInstance) { vmi.Status.Phase = v1.Failed }
+				deleted := func(vmi *v1.VirtualMachineInstance) { vmi.DeletionTimestamp = new(metav1.Now()) }
+
+				expectStartAccepted := func(resumes bool) {
+					expectAccepted(app.StartVMRequestHandler)
+					var current types.UID
+					if vmi := getVMI(); vmi != nil {
+						current = vmi.UID
+					}
+					next := settle(current)
+					Expect(next).ToNot(BeNil(), "an accepted start starts the VM")
+					Expect(next.Spec.SavedStateSource != nil).To(Equal(resumes))
+				}
+
+				expectBooted := func(vmi *v1.VirtualMachineInstance) {
+					Expect(vmi).ToNot(BeNil(), "the VM starts by itself")
+					Expect(vmi.Spec.SavedStateSource).To(BeNil())
+				}
+
+				// createFromOutdated lets the controller, whose cache shows outdated and no
+				// VMI, create another VMI, and returns it. The API server refuses the
+				// status update made from the outdated VM.
+				createFromOutdated := func(outdated *v1.VirtualMachine) *v1.VirtualMachineInstance {
+					refuse := true
+					virtFakeClient.PrependReactor("update", "virtualmachines", func(action testing.Action) (bool, runtime.Object, error) {
+						if !refuse || action.GetSubresource() != "status" {
+							return false, nil, nil
+						}
+						return true, nil, k8serrors.NewConflict(v1.Resource("virtualmachines"), vm.Name, fmt.Errorf("the VM changed"))
+					})
+					Expect(virtFakeClient.Tracker().Delete(vmiResource, vm.Namespace, vm.Name)).To(Succeed())
+					controller.expectations.DeleteExpectations(key)
+					if cached, exists, _ := controller.vmiIndexer.GetByKey(key); exists {
+						Expect(controller.vmiIndexer.Delete(cached)).To(Succeed())
+					}
+					addVirtualMachine(outdated)
+					sanityExecute(outdated)
+					refuse = false
+					vmi := getVMI()
+					Expect(vmi).ToNot(BeNil())
+					Expect(vmi.Spec.SavedStateSource).ToNot(BeNil())
+					return vmi
+				}
+				outdatedVM := func() *v1.VirtualMachine {
+					outdated := getVM().DeepCopy()
+					Expect(outdated.Status.SavedState.RestoreStartTimestamp).To(BeNil())
+					outdated.Status.StateChangeRequests = []v1.VirtualMachineStateChangeRequest{{Action: v1.StartRequest}}
+					return outdated
+				}
+				mayResume := func(vmi *v1.VirtualMachineInstance) bool {
+					allowed, err := hibernation.MayResume(virtClient, vmi)
+					Expect(err).ToNot(HaveOccurred())
+					return allowed
+				}
+
+				DescribeTable("should never resume a state again that a VMI used, when the VM in the cache is outdated", func(runStrategy v1.VirtualMachineRunStrategy) {
+					first := resuming(runStrategy)
+					Expect(mayResume(getVMI())).To(BeTrue())
+					outdated := outdatedVM()
+					updateVMI(func(vmi *v1.VirtualMachineInstance) {
+						vmi.Status.Phase = v1.Succeeded
+						vmi.Status.SavedState = &v1.VirtualMachineInstanceSavedStateStatus{Phase: v1.SavedStateRestored, StartTimestamp: new(metav1.Now())}
+						vmi.DeletionTimestamp = new(metav1.Now())
+					})
+					reconcile()
+					Expect(getVM().Status.SavedState.Phase).To(Equal(v1.HibernationRestored))
+
+					second := createFromOutdated(outdated)
+					Expect(second.UID).ToNot(Equal(first))
+					Expect(mayResume(second)).To(BeFalse(), "its volume is not attached")
+					expectBooted(settle(second.UID))
+				},
+					Entry("Always", v1.RunStrategyAlways),
+					Entry("RerunOnFailure", v1.RunStrategyRerunOnFailure),
+					Entry("Manual", v1.RunStrategyManual),
+					Entry("Once", v1.RunStrategyOnce),
+				)
+
+				type outcome int
+				const (
+					boots outcome = iota
+					resumesAgain
+					staysStopped
+					isAdopted
+				)
+				recorded := func(phase v1.VirtualMachineSavedStatePhase) func(*v1.VirtualMachine) {
+					return func(vm *v1.VirtualMachine) { vm.Status.SavedState.Phase = phase }
+				}
+				forgotten := func(vm *v1.VirtualMachine) { vm.Status.SavedState = nil }
+				retried := func(vm *v1.VirtualMachine) {
+					state := vm.Status.SavedState
+					state.Phase, state.SupersededUID, state.RestoreUID = v1.HibernationSaved, state.RestoreUID, ""
+				}
+				discarded := func(vm *v1.VirtualMachine) {
+					state := vm.Status.SavedState
+					state.Phase, state.Discard, state.RestoreUID = v1.HibernationSaved, true, ""
+				}
+				unnamed := func(vm *v1.VirtualMachine) { vm.Status.SavedState.RestoreUID = "" }
+				stopped := func(vm *v1.VirtualMachine) {
+					vm.Status.StateChangeRequests = []v1.VirtualMachineStateChangeRequest{{
+						Action: v1.StopRequest, UID: new(vm.Status.SavedState.RestoreUID),
+					}}
+					vm.Status.SavedState.Phase = v1.HibernationRestored
+				}
+
+				DescribeTable("should replace a VMI created from an outdated VM, unless the VM adopts it",
+					func(runStrategy v1.VirtualMachineRunStrategy, change func(*v1.VirtualMachine), final bool, expected outcome) {
+						resuming(runStrategy)
+						outdated := outdatedVM()
+						current := getVM().DeepCopy()
+						change(current)
+						Expect(virtFakeClient.Tracker().Update(v1.SchemeGroupVersion.WithResource("virtualmachines"), current, vm.Namespace)).To(Succeed())
+
+						second := createFromOutdated(outdated)
+						Expect(mayResume(second)).To(BeFalse(), "the VM does not record it")
+						if final {
+							updateVMI(launcherLost)
+						}
+						next := settle(second.UID)
+						switch expected {
+						case boots:
+							expectBooted(next)
+						case resumesAgain:
+							Expect(next).ToNot(BeNil())
+							Expect(next.Spec.SavedStateSource).ToNot(BeNil())
+							Expect(mayResume(next)).To(BeTrue())
+						case staysStopped:
+							Expect(next).To(BeNil())
+							Expect(getVMI()).To(BeNil())
+							expectStartAccepted(getVM().Status.SavedState.Phase == v1.HibernationRestoreFailed)
+						case isAdopted:
+							Expect(next).To(BeNil())
+							Expect(getVMI().UID).To(Equal(second.UID))
+							Expect(getVMI().DeletionTimestamp).To(BeNil())
+							Expect(mayResume(getVMI())).To(BeTrue())
+						}
+					},
+					Entry("Always, the state is forgotten", v1.RunStrategyAlways, forgotten, false, boots),
+					Entry("RerunOnFailure, the state is forgotten", v1.RunStrategyRerunOnFailure, forgotten, false, boots),
+					Entry("Manual, the state is forgotten", v1.RunStrategyManual, forgotten, false, boots),
+					Entry("Once, the state is forgotten, a final VMI", v1.RunStrategyOnce, forgotten, true, boots),
+					Entry("Always, discarded", v1.RunStrategyAlways, recorded(v1.HibernationFailed), false, boots),
+					Entry("RerunOnFailure, discarded", v1.RunStrategyRerunOnFailure, recorded(v1.HibernationFailed), false, boots),
+					Entry("Manual, discarded", v1.RunStrategyManual, recorded(v1.HibernationFailed), false, boots),
+					Entry("Manual, discarded, a final VMI", v1.RunStrategyManual, recorded(v1.HibernationFailed), true, boots),
+					Entry("Manual, used, a final VMI", v1.RunStrategyManual, recorded(v1.HibernationRestored), true, boots),
+					Entry("Once, used, a final VMI", v1.RunStrategyOnce, recorded(v1.HibernationRestored), true, boots),
+					Entry("Manual, used, and stopped by the user", v1.RunStrategyManual, stopped, false, staysStopped),
+					Entry("RerunOnFailure, used, and stopped by the user", v1.RunStrategyRerunOnFailure, stopped, false, staysStopped),
+					Entry("RerunOnFailure, used, and stopped by the user, a final VMI", v1.RunStrategyRerunOnFailure, stopped, true, staysStopped),
+					Entry("Always, the resume failed", v1.RunStrategyAlways, recorded(v1.HibernationRestoreFailed), false, staysStopped),
+					Entry("Manual, the resume failed", v1.RunStrategyManual, recorded(v1.HibernationRestoreFailed), false, staysStopped),
+					Entry("Always, another VMI resumes", v1.RunStrategyAlways, recorded(v1.HibernationRestoring), false, resumesAgain),
+					Entry("Manual, another VMI resumes", v1.RunStrategyManual, recorded(v1.HibernationRestoring), false, resumesAgain),
+					Entry("Always, retried", v1.RunStrategyAlways, retried, false, isAdopted),
+					Entry("Manual, retried", v1.RunStrategyManual, retried, false, isAdopted),
+					Entry("Manual, Restoring without a VMI", v1.RunStrategyManual, unnamed, false, isAdopted),
+					Entry("Always, Saved and discarded", v1.RunStrategyAlways, discarded, false, boots),
+					Entry("Manual, Saved and discarded", v1.RunStrategyManual, discarded, false, boots),
+				)
+
+				It("should never delete a VMI that the VM records, although the cache does not show it yet", func() {
+					first := resuming(v1.RunStrategyAlways)
+					outdated := getVM().DeepCopy()
+					outdated.Status.SavedState.RestoreUID = "previous-uid"
+					controller.expectations.DeleteExpectations(key)
+					addVirtualMachine(outdated)
+					sanityExecute(outdated)
+					Expect(getVMI().UID).To(Equal(first))
+					Expect(getVMI().DeletionTimestamp).To(BeNil())
+				})
+
+				DescribeTable("should let an accepted stop win when the resume then fails and the state is discarded", func(end ending) {
+					first := resuming(v1.RunStrategyRerunOnFailure)
+					expectAccepted(app.StopVMRequestHandler)
+					updateVMI(end)
+					Expect(settle(first)).To(BeNil())
+					Expect(getVM().Status.StateChangeRequests).To(BeEmpty())
+
+					expectAccepted(app.DiscardSavedStateVMRequestHandler)
+					Expect(settle(first)).To(BeNil(), "the VM was stopped")
+					expectStartAccepted(false)
+				},
+					Entry("the restore failed", restoreFailed),
+					Entry("the launcher was lost", launcherLost),
+				)
+
+				It("should let a stop win that arrives while the failed resume is cleaned up", func() {
+					first := resuming(v1.RunStrategyRerunOnFailure)
+					updateVMI(restoreFailed)
+					reconcile()
+					Expect(getVM().Status.SavedState.Phase).To(Equal(v1.HibernationRestoreFailed))
+					stop := []v1.VirtualMachineStateChangeRequest{{Action: v1.StopRequest, UID: new(first)}}
+					cached := getVM().DeepCopy()
+					stored := cached.DeepCopy()
+					stored.Status.StateChangeRequests = stop
+					Expect(virtFakeClient.Tracker().Update(v1.SchemeGroupVersion.WithResource("virtualmachines"), stored, vm.Namespace)).To(Succeed())
+
+					// The stop is not in the cache yet.
+					_, syncErr := controller.syncRunStrategy(cached, getVMI(), v1.RunStrategyRerunOnFailure)
+					Expect(syncErr).To(HaveOccurred())
+					Expect(getVM().Status.StateChangeRequests).To(Equal(stop))
+					Expect(settle(first)).To(BeNil())
+				})
+
+				DescribeTable("should boot after an old virt-handler ran the VMI and removed the source from its spec", func(phase v1.VirtualMachineInstancePhase) {
+					first := resuming(v1.RunStrategyAlways)
+					updateVMI(func(vmi *v1.VirtualMachineInstance) {
+						vmi.Spec.SavedStateSource = nil
+						vmi.Status.Phase = phase
+					})
+					reconcile()
+					Expect(getVM().Status.SavedState.Phase).To(Equal(v1.HibernationFailed))
+					updateVMI(func(vmi *v1.VirtualMachineInstance) {
+						vmi.Status.Phase = v1.Succeeded
+						vmi.DeletionTimestamp = new(metav1.Now())
+					})
+					expectBooted(settle(first))
+				},
+					Entry("still running", v1.Running),
+					Entry("shut down", v1.Succeeded),
+				)
+
+				for _, discard := range []string{"never", "during the resume", "once the resume ended"} {
+					DescribeTable("should never leave the VM stuck, with the state discarded "+discard, func(runStrategy v1.VirtualMachineRunStrategy, end ending, expected expectation) {
+						first := resuming(runStrategy)
+						if discard == "during the resume" {
+							expectAccepted(app.DiscardSavedStateVMRequestHandler)
+							updateVMI(end)
+							expectBooted(settle(first))
+							settle(getVMI().UID)
+							Expect(getVM().Status.SavedState).To(BeNil())
+							Expect(claimExists()).To(BeFalse())
+							return
+						}
+
+						updateVMI(end)
+						next := settle(first)
+						Expect(getVM().Status.SavedState.Phase).To(Equal(expected.phase))
+						Expect(claimExists()).To(BeTrue(), "the state is kept")
+						Expect(next != nil).To(Equal(expected.starts))
+						if discard == "never" {
+							if !expected.starts {
+								expectStartAccepted(true)
+							} else {
+								Expect(next.Spec.SavedStateSource).ToNot(BeNil())
+							}
+							return
+						}
+
+						expectAccepted(app.DiscardSavedStateVMRequestHandler)
+						current := first
+						if next != nil {
+							current = next.UID
+						}
+						next = settle(current)
+						if expected.startsDiscarded {
+							expectBooted(next)
+							settle(next.UID)
+						} else {
+							Expect(next).To(BeNil())
+							expectStartAccepted(false)
+						}
+						Expect(getVM().Status.SavedState).To(BeNil())
+						Expect(claimExists()).To(BeFalse())
+					},
+						Entry("Always, the restore failed", v1.RunStrategyAlways, restoreFailed, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("Always, timed out", v1.RunStrategyAlways, timedOut, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("Always, the launcher was lost", v1.RunStrategyAlways, launcherLost, expectation{v1.HibernationRestoring, true, true}),
+						Entry("Always, the VMI was deleted", v1.RunStrategyAlways, deleted, expectation{v1.HibernationRestoring, true, true}),
+						Entry("RerunOnFailure, the restore failed", v1.RunStrategyRerunOnFailure, restoreFailed, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("RerunOnFailure, timed out", v1.RunStrategyRerunOnFailure, timedOut, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("RerunOnFailure, the launcher was lost", v1.RunStrategyRerunOnFailure, launcherLost, expectation{v1.HibernationRestoring, true, true}),
+						Entry("RerunOnFailure, the VMI was deleted", v1.RunStrategyRerunOnFailure, deleted, expectation{v1.HibernationSaved, false, false}),
+						Entry("Manual, the restore failed", v1.RunStrategyManual, restoreFailed, expectation{v1.HibernationRestoreFailed, false, false}),
+						Entry("Manual, timed out", v1.RunStrategyManual, timedOut, expectation{v1.HibernationRestoreFailed, false, false}),
+						Entry("Manual, the launcher was lost", v1.RunStrategyManual, launcherLost, expectation{v1.HibernationSaved, false, false}),
+						Entry("Manual, the VMI was deleted", v1.RunStrategyManual, deleted, expectation{v1.HibernationSaved, false, false}),
+						Entry("Once, the restore failed", v1.RunStrategyOnce, restoreFailed, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("Once, timed out", v1.RunStrategyOnce, timedOut, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("Once, the launcher was lost", v1.RunStrategyOnce, launcherLost, expectation{v1.HibernationRestoreFailed, false, true}),
+						Entry("Once, the VMI was deleted", v1.RunStrategyOnce, deleted, expectation{v1.HibernationRestoring, true, true}),
+					)
+				}
+			})
+
+			It("should look at the VM again when a timeout of its hibernation expires", func() {
+				enableHibernation()
+				vm, vmi := failedRestore(v1.RunStrategyAlways, func(state *v1.VirtualMachineSavedState, _ types.UID) {
+					state.Phase = v1.HibernationRestoring
+				})
+				vmi.Status.Phase = v1.Scheduling
+				vmi.Status.SavedState = nil
+				vmi.CreationTimestamp = metav1.Now()
+				vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Update(context.TODO(), vmi, metav1.UpdateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(controller.vmiIndexer.Update(vmi)).To(Succeed())
+				before := mockQueue.GetAddAfterEnqueueCount()
+
+				sanityExecute(vm)
+
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(before + 1))
+			})
+
+			DescribeTable("should look at the VM again when its PVC is gone", func(deleted func(*k8sv1.PersistentVolumeClaim) any, owned bool) {
+				vm, _ := watchtesting.DefaultVirtualMachine(true)
+				Expect(controller.vmIndexer.Add(vm)).To(Succeed())
+				pvc := &k8sv1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: "state", Namespace: vm.Namespace}}
+				if owned {
+					pvc.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)}
+				}
+
+				controller.deletePVC(deleted(pvc))
+
+				if owned {
+					Expect(controller.Queue.Len()).To(Equal(1))
+				} else {
+					Expect(controller.Queue.Len()).To(BeZero())
+				}
+			},
+				Entry("deleted", func(pvc *k8sv1.PersistentVolumeClaim) any { return pvc }, true),
+				Entry("deleted unnoticed", func(pvc *k8sv1.PersistentVolumeClaim) any {
+					return cache.DeletedFinalStateUnknown{Key: "default/state", Obj: pvc}
+				}, true),
+				Entry("deleted unnoticed, with an unknown state", func(*k8sv1.PersistentVolumeClaim) any {
+					return cache.DeletedFinalStateUnknown{Key: "default/state"}
+				}, false),
+				Entry("not the PVC of someone else", func(pvc *k8sv1.PersistentVolumeClaim) any { return pvc }, false),
+			)
+
+			DescribeTable("should start a halted VM paused with the run strategy it was hibernated with", func(state *v1.VirtualMachineSavedState, expected v1.VirtualMachineRunStrategy) {
+				vm, _ := watchtesting.DefaultVirtualMachine(false)
+				vm.Spec.Running = nil
+				vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
+				vm.Status.SavedState = state
+				vm.Status.StateChangeRequests = []v1.VirtualMachineStateChangeRequest{{
+					Action: v1.StartRequest, Data: map[string]string{v1.StartRequestDataPausedKey: v1.StartRequestDataPausedTrue},
+				}}
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+
+				_, _ = controller.syncRunStrategy(vm, nil, v1.RunStrategyHalted)
+
+				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(vm.Spec.RunStrategy).To(HaveValue(Equal(expected)))
+			},
+				Entry("Once", &v1.VirtualMachineSavedState{Phase: v1.HibernationSaved, RunStrategy: new(v1.RunStrategyOnce)}, v1.RunStrategyOnce),
+				Entry("Always, once the state is discarded", &v1.VirtualMachineSavedState{Phase: v1.HibernationSaved, RunStrategy: new(v1.RunStrategyOnce), Discard: true}, v1.RunStrategyAlways),
+				Entry("Always", &v1.VirtualMachineSavedState{Phase: v1.HibernationSaved, RunStrategy: new(v1.RunStrategyAlways)}, v1.RunStrategyAlways),
+				Entry("Always without a saved state", nil, v1.RunStrategyAlways),
+			)
 		})
 
 		Context("Changed Block Tracking", func() {
