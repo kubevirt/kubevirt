@@ -301,6 +301,58 @@ var _ = Describe("Volume Migration", func() {
 		)
 	})
 
+	Context("HasVolumeMigrationCompleted", func() {
+		const volName = "disk0"
+
+		migratedVols := []v1.StorageMigratedVolumeInfo{{
+			VolumeName: volName,
+			SourcePVCInfo: &v1.PersistentVolumeClaimInfo{
+				ClaimName: "src",
+			},
+			DestinationPVCInfo: &v1.PersistentVolumeClaimInfo{
+				ClaimName: "dst",
+			},
+		}}
+
+		DescribeTable("should detect volume migration completion", func(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance, migratedVols []v1.StorageMigratedVolumeInfo, expectRes bool) {
+			vm.Status.VolumeUpdateState = &v1.VolumeUpdateState{
+				VolumeMigrationState: &v1.VolumeMigrationState{
+					MigratedVolumes: migratedVols,
+				},
+			}
+
+			Expect(volumemigration.HasVolumeMigrationCompleted(vm, vmi)).To(Equal(expectRes))
+		},
+			Entry("with nil VMI",
+				libvmi.NewVirtualMachine(libvmi.New(), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				nil, nil, false),
+			Entry("without updateVolumesStrategy",
+				libvmi.NewVirtualMachine(libvmi.New()),
+				libvmi.New(), nil, false),
+			Entry("with Migration strategy and empty volumeMigrationState",
+				libvmi.NewVirtualMachine(libvmi.New(), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				libvmi.New(), nil, false),
+			Entry("while volume migration is in progress",
+				libvmi.NewVirtualMachine(libvmi.New(), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				libvmi.New(libvmistatus.WithStatus(libvmistatus.New(
+					libvmistatus.WithPhase(v1.Running),
+					libvmistatus.WithMigratedVolume(migratedVols[0]),
+				))), migratedVols, false),
+			Entry("after volume migration completed but destination claim is different in VM",
+				libvmi.NewVirtualMachine(libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst2")), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst")), migratedVols, false),
+			Entry("while migration has been initiated but VMI has no migrated volumes status and still sees the source claim",
+				libvmi.NewVirtualMachine(libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst")), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "src")), migratedVols, false),
+			Entry("after volume migration completed and destination claims match in VM and VMI",
+				libvmi.NewVirtualMachine(libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst")), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst")), migratedVols, true),
+			Entry("after volume migration completed but a different volume is set to be migrated",
+				libvmi.NewVirtualMachine(libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst"), libvmi.WithPersistentVolumeClaim("disk1", "dst1")), libvmi.WithUpdateVolumeStrategy(v1.UpdateVolumesStrategyMigration)),
+				libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst"), libvmi.WithPersistentVolumeClaim("disk1", "src")), migratedVols, false),
+		)
+	})
+
 	Context("PatchVMIStatusWithMigratedVolumes", func() {
 		var (
 			ctrl          *gomock.Controller
