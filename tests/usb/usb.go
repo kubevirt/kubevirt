@@ -17,7 +17,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/tests/console"
 	"kubevirt.io/kubevirt/tests/decorators"
-	"kubevirt.io/kubevirt/tests/framework/checks"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/libkubevirt"
 	kvconfig "kubevirt.io/kubevirt/tests/libkubevirt/config"
@@ -27,28 +26,23 @@ import (
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
-const (
-	failedDeleteVMI = "Failed to delete VMI"
-	cmdNumberUSBs   = "dmesg | grep -c idVendor=46f4"
-)
+const cmdNumberUSBs = "dmesg | grep -c idVendor=46f4"
 
-var _ = Describe("[sig-compute][USB] [QUARANTINE] host USB Passthrough", Serial,
-	decorators.Quarantine, decorators.SigCompute, decorators.USB, func() {
+var _ = Describe("[sig-compute][USB] host USB Passthrough", Serial,
+	decorators.SigCompute, decorators.USB, func() {
 		var virtClient kubecli.KubevirtClient
 		var config v1.KubeVirtConfiguration
-		var vmi *v1.VirtualMachineInstance
-		var fgWasOff bool
+		var createdVMI *v1.VirtualMachineInstance
 
 		BeforeEach(func() {
+			createdVMI = nil
 			virtClient = kubevirt.Client()
-
-			fgWasOff = !checks.HasFeature(featuregate.HostDevicesGate)
-			if fgWasOff {
-				kvconfig.EnableFeatureGate(featuregate.HostDevicesGate)
-			}
-
-			kv := libkubevirt.GetCurrentKv(virtClient)
-			config = kv.Spec.Configuration
+			originalConfig := libkubevirt.GetCurrentKv(virtClient).Spec.Configuration.DeepCopy()
+			// Restore the original settings even if setup or VMI teardown fails.
+			DeferCleanup(func() {
+				kvconfig.UpdateKubeVirtConfigValueAndWait(*originalConfig)
+			})
+			config = kvconfig.EnableFeatureGate(featuregate.HostDevicesGate).Spec.Configuration
 
 			nodeName := libnode.GetNodeNameWithHandler()
 			Expect(nodeName).ToNot(BeEmpty())
@@ -58,27 +52,16 @@ var _ = Describe("[sig-compute][USB] [QUARANTINE] host USB Passthrough", Serial,
 			if strings.Count(stdout, "idVendor=46f4") == 0 {
 				Fail("No emulated USB devices present for functional test.")
 			}
-
-			vmi = libvmifact.NewAlpine()
 		})
 
 		AfterEach(func() {
-			// Make sure to delete the VMI before ending the test otherwise a device could still be taken
-			const deleteTimeout = 180
-			err := virtClient.VirtualMachineInstance(
-				testsuite.NamespaceTestDefault,
-			).Delete(context.Background(), vmi.ObjectMeta.Name, metav1.DeleteOptions{})
-			Expect(err).ToNot(HaveOccurred(), failedDeleteVMI)
-
-			Expect(libwait.WaitForVirtualMachineToDisappearWithTimeout(vmi, deleteTimeout*time.Second)).To(Succeed())
-
-			if fgWasOff {
-				kvconfig.DisableFeatureGate(featuregate.HostDevicesGate)
+			// No VMI is owned by this entry until the create succeeds.
+			if createdVMI == nil {
+				return
 			}
-			kv := libkubevirt.GetCurrentKv(virtClient)
-			config = kv.Spec.Configuration
-			config.PermittedHostDevices = &v1.PermittedHostDevices{}
-			kvconfig.UpdateKubeVirtConfigValueAndWait(config)
+			err := virtClient.VirtualMachineInstance(createdVMI.Namespace).Delete(context.Background(), createdVMI.Name, metav1.DeleteOptions{})
+			Expect(err).ToNot(HaveOccurred(), "deleting USB fixture VMI %s", createdVMI.Name)
+			Expect(libwait.WaitForVirtualMachineToDisappearWithTimeout(createdVMI, 180*time.Second)).To(Succeed())
 		})
 
 		Context("with usb storage", func() {
@@ -101,7 +84,7 @@ var _ = Describe("[sig-compute][USB] [QUARANTINE] host USB Passthrough", Serial,
 				}
 				kvconfig.UpdateKubeVirtConfigValueAndWait(config)
 
-				By("Creating a Fedora VMI with the usb host device")
+				By("Creating an Alpine VMI with the usb host device")
 				hostDevs := []v1.HostDevice{}
 				for i, name := range deviceNames {
 					hostDevs = append(hostDevs, v1.HostDevice{
@@ -110,15 +93,16 @@ var _ = Describe("[sig-compute][USB] [QUARANTINE] host USB Passthrough", Serial,
 					})
 				}
 
-				var err error
+				vmi := libvmifact.NewAlpine()
 				vmi.Spec.Domain.Devices.HostDevices = hostDevs
-				vmi, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), vmi, metav1.CreateOptions{})
+				admittedVMI, err := virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), vmi, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
+				createdVMI = admittedVMI
+				readyVMI := libwait.WaitUntilVMIReady(admittedVMI, console.LoginToAlpine)
 
 				By("Making sure the usb is present inside the VMI")
 				const expectTimeout = 15
-				Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
+				Expect(console.SafeExpectBatch(readyVMI, []expect.Batcher{
 					&expect.BSnd{S: fmt.Sprintf("%s\n", cmdNumberUSBs)},
 					&expect.BExp{R: console.RetValue(fmt.Sprintf("%d", len(deviceNames)))},
 				}, expectTimeout)).To(Succeed(), "Device not found")
@@ -126,7 +110,7 @@ var _ = Describe("[sig-compute][USB] [QUARANTINE] host USB Passthrough", Serial,
 				By("Trying to read and write to each USB device inside the guest")
 
 				testScript := `for bus in /dev/bus/usb/*; do for dev in "$bus"/*; do echo -n X > "$dev"; cat "$dev"; done; done; echo USB_TEST_DONE`
-				Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
+				Expect(console.SafeExpectBatch(readyVMI, []expect.Batcher{
 					&expect.BSnd{S: testScript + "\n"},
 					&expect.BExp{R: "USB_TEST_DONE"},
 				}, expectTimeout)).To(Succeed(), "Could not access USB devices from inside the guest")
