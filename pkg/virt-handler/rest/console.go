@@ -37,13 +37,20 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 	virtvsock "kubevirt.io/kubevirt/pkg/virt-handler/vsock"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
+// PodIsolation is the subset of isolation details needed by this package.
+type PodIsolation interface {
+	MountRoot() (*safepath.Path, error)
+}
+
+// PodIsolationDetector detects pod isolation for a VMI.
+type PodIsolationDetector func(vmi *v1.VirtualMachineInstance) (PodIsolation, error)
+
 type ConsoleHandler struct {
-	podIsolationDetector isolation.PodIsolationDetector
+	podIsolationDetector PodIsolationDetector
 	serialStopChans      map[types.UID]chan struct{}
 	vncStopChans         map[types.UID]chan struct{}
 	serialLock           *sync.Mutex
@@ -58,9 +65,9 @@ type UsbredirHandlerVMI struct {
 	stopChans map[int]chan struct{}
 }
 
-func NewConsoleHandler(podIsolationDetector isolation.PodIsolationDetector, vmiStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
+func NewConsoleHandler(podIsoDetector PodIsolationDetector, vmiStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
 	return &ConsoleHandler{
-		podIsolationDetector: podIsolationDetector,
+		podIsolationDetector: podIsoDetector,
 		serialStopChans:      make(map[types.UID]chan struct{}),
 		vncStopChans:         make(map[types.UID]chan struct{}),
 		serialLock:           &sync.Mutex{},
@@ -258,7 +265,7 @@ func deleteStopChan(uid types.UID, stopChn chan struct{}, lock *sync.Mutex, stop
 }
 
 func (t *ConsoleHandler) getUnixSocketPath(vmi *v1.VirtualMachineInstance, socketName string) (*safepath.Path, error) {
-	result, err := t.podIsolationDetector.Detect(vmi)
+	result, err := t.podIsolationDetector(vmi)
 	if err != nil {
 		return nil, err
 	}

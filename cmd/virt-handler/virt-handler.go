@@ -598,7 +598,9 @@ func (app *virtHandlerApp) Run() {
 	defer close(doneCh)
 
 	consoleHandler := rest.NewConsoleHandler(
-		podIsolationDetector,
+		func(vmi *v1.VirtualMachineInstance) (rest.PodIsolation, error) {
+			return podIsolationDetector.Detect(vmi)
+		},
 		vmiSourceInformer.GetStore(),
 		vsock.NewDefaultDialer(podIsolationDetector, app.vsockClientCertManager, app.caManager),
 	)
