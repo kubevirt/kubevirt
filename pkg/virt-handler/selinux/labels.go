@@ -144,8 +144,7 @@ func RelabelFilesUnprivileged(continueOnError bool, files ...*safepath.Path) err
 	return nil
 }
 
-func GetVirtLauncherContext(vmi *v1.VirtualMachineInstance) (string, error) {
-	detector := isolation.NewSocketBasedIsolationDetector()
+func GetVirtLauncherContext(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) (string, error) {
 	isolationRes, err := detector.Detect(vmi)
 	if err != nil {
 		return "", err

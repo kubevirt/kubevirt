@@ -24,10 +24,12 @@ package isolation
 import (
 	"fmt"
 	"net"
+	"sync"
 	"syscall"
 	"time"
 
 	ps "github.com/mitchellh/go-ps"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -47,8 +49,7 @@ type PodIsolationDetector interface {
 
 const isolationDialTimeout = 5
 
-type socketBasedIsolationDetector struct {
-}
+type socketBasedIsolationDetector struct{}
 
 // NewSocketBasedIsolationDetector takes socketDir and creates a socket based IsolationDetector
 // It returns a PodIsolationDetector which detects pid, cgroups and namespaces of the socket owner.
@@ -57,6 +58,10 @@ func NewSocketBasedIsolationDetector() PodIsolationDetector {
 }
 
 func (s *socketBasedIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (IsolationResult, error) {
+	if vm == nil {
+		return nil, fmt.Errorf("cannot detect isolation for nil VMI")
+	}
+
 	// Look up the socket of the virt-launcher Pod which was created for that VM, and extract the PID from it
 	socket, err := cmdclient.FindSocket(vm)
 	if err != nil {
@@ -64,6 +69,57 @@ func (s *socketBasedIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (Is
 	}
 
 	return s.DetectForSocket(socket)
+}
+
+type cachedPodIsolationDetector struct {
+	detector PodIsolationDetector
+	mu       sync.Mutex
+	vmi      *v1.VirtualMachineInstance
+	uid      types.UID
+	result   IsolationResult
+}
+
+// NewCachedPodIsolationDetector returns a PodIsolationDetector that caches a
+// single successful Detect result without maintaining a map of VMIs.
+// It is intended to be scoped to a single reconciliation loop so isolation is
+// detected at most once per sync without retaining VMI state across loops.
+func NewCachedPodIsolationDetector(detector PodIsolationDetector) PodIsolationDetector {
+	return &cachedPodIsolationDetector{
+		detector: detector,
+	}
+}
+
+func (c *cachedPodIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (IsolationResult, error) {
+	if vm == nil {
+		return nil, fmt.Errorf("cannot detect isolation for nil VMI")
+	}
+	if c.detector == nil {
+		return nil, fmt.Errorf("pod isolation detector is nil")
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.result != nil && c.uid == vm.UID && (vm.UID != "" || vm == c.vmi) {
+		return c.result, nil
+	}
+
+	res, err := c.detector.Detect(vm)
+	if err != nil {
+		return nil, err
+	}
+
+	c.vmi = vm
+	c.uid = vm.UID
+	c.result = res
+	return res, nil
+}
+
+func (c *cachedPodIsolationDetector) DetectForSocket(socket string) (IsolationResult, error) {
+	if c.detector == nil {
+		return nil, fmt.Errorf("pod isolation detector is nil")
+	}
+	return c.detector.DetectForSocket(socket)
 }
 
 func (s *socketBasedIsolationDetector) DetectForSocket(socket string) (IsolationResult, error) {

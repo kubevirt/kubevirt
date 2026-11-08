@@ -24,6 +24,8 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -114,5 +116,149 @@ var _ = Describe("Isolation Detector", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(unsafepath.UnsafeAbsolute(root.Raw())).To(Equal(fmt.Sprintf("/proc/%d/root", os.Getpid())))
 		})
+
+		It("Should return an error when Detecting a nil VMI", func() {
+			result, err := NewSocketBasedIsolationDetector().Detect(nil)
+			Expect(err).To(HaveOccurred())
+			Expect(result).To(BeNil())
+		})
+
+		It("Should invoke the underlying detector only once for repeated Detect calls for the same VMI", func() {
+			delegate := &countingDetector{delegate: NewSocketBasedIsolationDetector()}
+			detector := NewCachedPodIsolationDetector(delegate)
+
+			result1, err := detector.Detect(vm)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(delegate.calls.Load()).To(Equal(int32(1)))
+
+			// Close the socket to verify subsequent Detect calls use the cached result rather than dialing
+			socket.Close()
+			<-finished
+			finished = nil
+
+			result2, err := detector.Detect(vm)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(result2).To(Equal(result1))
+			Expect(delegate.calls.Load()).To(Equal(int32(1)))
+		})
+
+		It("Should reuse the cached result for a DeepCopy of the same VMI", func() {
+			delegate := &countingDetector{delegate: NewSocketBasedIsolationDetector()}
+			detector := NewCachedPodIsolationDetector(delegate)
+
+			result1, err := detector.Detect(vm)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(delegate.calls.Load()).To(Equal(int32(1)))
+
+			socket.Close()
+			<-finished
+			finished = nil
+
+			result2, err := detector.Detect(vm.DeepCopy())
+			Expect(err).ToNot(HaveOccurred())
+			Expect(result2).To(Equal(result1))
+			Expect(delegate.calls.Load()).To(Equal(int32(1)))
+		})
+
+		It("Should invoke the underlying detector again for a different VMI", func() {
+			delegate := &countingDetector{delegate: NewSocketBasedIsolationDetector()}
+			detector := NewCachedPodIsolationDetector(delegate)
+
+			_, err := detector.Detect(vm)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(delegate.calls.Load()).To(Equal(int32(1)))
+
+			otherVM := vm.DeepCopy()
+			otherVM.UID = "different-uid"
+			_, err = detector.Detect(otherVM)
+			Expect(err).To(HaveOccurred())
+			Expect(delegate.calls.Load()).To(Equal(int32(2)))
+		})
+
+		It("Should not cache detection errors", func() {
+			// Close socket so initial detect fails
+			socket.Close()
+			<-finished
+			finished = nil
+
+			delegate := &countingDetector{delegate: NewSocketBasedIsolationDetector()}
+			detector := NewCachedPodIsolationDetector(delegate)
+			_, err := detector.Detect(vm)
+			Expect(err).To(HaveOccurred())
+			Expect(delegate.calls.Load()).To(Equal(int32(1)))
+
+			// Recreate the socket
+			socketFile := cmdclient.SocketFilePathOnHost(podUID)
+			socket, err = net.Listen("unix", socketFile)
+			Expect(err).ToNot(HaveOccurred())
+			finished = make(chan struct{})
+			go func() {
+				for {
+					conn, acceptErr := socket.Accept()
+					if acceptErr != nil {
+						close(finished)
+						return
+					}
+					conn.Close()
+				}
+			}()
+
+			result, err := detector.Detect(vm)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(result.Pid()).To(Equal(os.Getpid()))
+			Expect(delegate.calls.Load()).To(Equal(int32(2)))
+		})
+
+		It("Should handle nil VMI safely in cached detector", func() {
+			detector := NewCachedPodIsolationDetector(NewSocketBasedIsolationDetector())
+			result, err := detector.Detect(nil)
+			Expect(err).To(HaveOccurred())
+			Expect(result).To(BeNil())
+		})
+
+		It("Should handle concurrent Detect calls safely", func() {
+			delegate := &countingDetector{delegate: NewSocketBasedIsolationDetector()}
+			detector := NewCachedPodIsolationDetector(delegate)
+			var wg sync.WaitGroup
+			const numGoroutines = 20
+
+			for range numGoroutines {
+				wg.Add(1)
+				go func() {
+					defer GinkgoRecover()
+					defer wg.Done()
+					res, err := detector.Detect(vm)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(res.Pid()).To(Equal(os.Getpid()))
+				}()
+			}
+			wg.Wait()
+
+			callsAfterConcurrent := delegate.calls.Load()
+			Expect(callsAfterConcurrent).To(BeNumerically(">=", 1))
+
+			socket.Close()
+			<-finished
+			finished = nil
+
+			res, err := detector.Detect(vm)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Pid()).To(Equal(os.Getpid()))
+			Expect(delegate.calls.Load()).To(Equal(callsAfterConcurrent))
+		})
 	})
 })
+
+type countingDetector struct {
+	delegate PodIsolationDetector
+	calls    atomic.Int32
+}
+
+func (c *countingDetector) Detect(vm *v1.VirtualMachineInstance) (IsolationResult, error) {
+	c.calls.Add(1)
+	return c.delegate.Detect(vm)
+}
+
+func (c *countingDetector) DetectForSocket(socket string) (IsolationResult, error) {
+	return c.delegate.DetectForSocket(socket)
+}

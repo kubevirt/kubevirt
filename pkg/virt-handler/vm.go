@@ -131,10 +131,10 @@ type VirtualMachineController struct {
 	getCgroupManager         cgroupManagerGetter
 }
 
-type cgroupManagerGetter func(vmi *v1.VirtualMachineInstance, host string, hypervisorNodeInfo hypervisor.HypervisorNodeInformation, allowEmulation bool) (cgroup.Manager, error)
+type cgroupManagerGetter func(vmi *v1.VirtualMachineInstance, host string, hypervisorNodeInfo hypervisor.HypervisorNodeInformation, allowEmulation bool, detector isolation.PodIsolationDetector) (cgroup.Manager, error)
 
-func newCgroupManager(vmi *v1.VirtualMachineInstance, host string, hypervisorNodeInfo hypervisor.HypervisorNodeInformation, allowEmulation bool) (cgroup.Manager, error) {
-	return cgroup.NewManagerFromVM(vmi, host, hypervisorNodeInfo.GetHypervisorDevice(), allowEmulation)
+func newCgroupManager(vmi *v1.VirtualMachineInstance, host string, hypervisorNodeInfo hypervisor.HypervisorNodeInformation, allowEmulation bool, detector isolation.PodIsolationDetector) (cgroup.Manager, error) {
+	return cgroup.NewManagerFromVM(vmi, host, hypervisorNodeInfo.GetHypervisorDevice(), allowEmulation, detector)
 }
 
 func NewVirtualMachineController(
@@ -185,7 +185,7 @@ func NewVirtualMachineController(
 		"/proc/%d/root/var/run",
 		netStat,
 		hypervisor.NewHypervisorNodeInformation(hypervisorName),
-		hypervisor.GetVirtRuntime(podIsolationDetector, hypervisorName),
+		hypervisor.GetVirtRuntime(hypervisorName),
 		pluginStore,
 	)
 	if err != nil {
@@ -799,7 +799,7 @@ func IsoGuestVolumePath(namespace, name string, volume *v1.Volume) string {
 	}
 }
 
-func (c *VirtualMachineController) updateIsoSizeStatus(vmi *v1.VirtualMachineInstance) {
+func (c *VirtualMachineController) updateIsoSizeStatus(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) {
 	var podUID string
 	if vmi.Status.Phase != v1.Running {
 		return
@@ -833,7 +833,7 @@ func (c *VirtualMachineController) updateIsoSizeStatus(vmi *v1.VirtualMachineIns
 			continue
 		}
 
-		res, err := c.podIsolationDetector.Detect(vmi)
+		res, err := detector.Detect(vmi)
 		if err != nil {
 			log.DefaultLogger().Reason(err).Warningf("failed to detect VMI %s", vmi.Name)
 			continue
@@ -865,13 +865,13 @@ func (c *VirtualMachineController) updateIsoSizeStatus(vmi *v1.VirtualMachineIns
 	}
 }
 
-func (c *VirtualMachineController) updateSELinuxContext(vmi *v1.VirtualMachineInstance) error {
+func (c *VirtualMachineController) updateSELinuxContext(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
 	_, present, err := selinux.NewSELinux()
 	if err != nil {
 		return err
 	}
 	if present {
-		context, err := selinux.GetVirtLauncherContext(vmi)
+		context, err := selinux.GetVirtLauncherContext(vmi, detector)
 		if err != nil {
 			return err
 		}
@@ -895,9 +895,9 @@ func (c *VirtualMachineController) updateMemoryInfo(vmi *v1.VirtualMachineInstan
 	return nil
 }
 
-func (c *VirtualMachineController) updateVMIStatusFromDomain(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
-	c.updateIsoSizeStatus(vmi)
-	err := c.updateSELinuxContext(vmi)
+func (c *VirtualMachineController) updateVMIStatusFromDomain(vmi *v1.VirtualMachineInstance, domain *api.Domain, detector isolation.PodIsolationDetector) error {
+	c.updateIsoSizeStatus(vmi, detector)
+	err := c.updateSELinuxContext(vmi, detector)
 	if err != nil {
 		c.logger.Reason(err).Errorf("couldn't find the SELinux context for %s", vmi.Name)
 	}
@@ -930,7 +930,7 @@ func (c *VirtualMachineController) updateVMIConditions(vmi *v1.VirtualMachineIns
 	return nil
 }
 
-func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineInstanceStatus, vmi *v1.VirtualMachineInstance, domain *api.Domain, syncError error) (err error) {
+func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineInstanceStatus, vmi *v1.VirtualMachineInstance, domain *api.Domain, syncError error, detector isolation.PodIsolationDetector) (err error) {
 	condManager := controller.NewVirtualMachineInstanceConditionManager()
 
 	// Don't update the VirtualMachineInstance if it is already in a final state
@@ -939,7 +939,7 @@ func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineI
 	}
 
 	// Update VMI status fields based on what is reported on the domain
-	err = c.updateVMIStatusFromDomain(vmi, domain)
+	err = c.updateVMIStatusFromDomain(vmi, domain, detector)
 	if err != nil {
 		return err
 	}
@@ -1435,6 +1435,7 @@ func (c *VirtualMachineController) sync(key string,
 	}
 
 	var syncErr error
+	syncDetector := isolation.NewCachedPodIsolationDetector(c.podIsolationDetector)
 
 	// Process the VirtualMachineInstance update in this order.
 	// * Shutdown and Deletion due to VirtualMachineInstance deletion, process stopping, graceful shutdown trigger, etc...
@@ -1456,7 +1457,7 @@ func (c *VirtualMachineController) sync(key string,
 		syncErr = c.deleteVM(vmi)
 	case shouldUpdate:
 		c.logger.Object(vmi).V(3).Info("Processing vmi update")
-		syncErr = c.processVmUpdate(vmi, domain)
+		syncErr = c.processVmUpdate(vmi, domain, syncDetector)
 	default:
 		c.logger.Object(vmi).V(3).Info("No update processing required")
 	}
@@ -1471,7 +1472,7 @@ func (c *VirtualMachineController) sync(key string,
 	// Update the VirtualMachineInstance status, if the VirtualMachineInstance exists
 	if vmiExists {
 		vmi.Spec = *oldSpec
-		if err := c.updateVMIStatus(oldStatus, vmi, domain, syncErr); err != nil {
+		if err := c.updateVMIStatus(oldStatus, vmi, domain, syncErr, syncDetector); err != nil {
 			c.logger.Object(vmi).Reason(err).Error("Updating the VirtualMachineInstance status failed.")
 			return err
 		}
@@ -1504,7 +1505,7 @@ func (c *VirtualMachineController) processVmCleanup(vmi *v1.VirtualMachineInstan
 
 	// UnmountAll does the cleanup on the "best effort" basis: it is
 	// safe to pass a nil cgroupManager.
-	cgroupManager, _ := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation())
+	cgroupManager, _ := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation(), c.podIsolationDetector)
 	if err := c.hotplugVolumeMounter.UnmountAll(vmi, cgroupManager); err != nil {
 		return err
 	}
@@ -1798,7 +1799,7 @@ func isVMIPausedDuringMigration(vmi *v1.VirtualMachineInstance) bool {
 		!vmi.Status.MigrationState.Completed
 }
 
-func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
+func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineInstance, domain *api.Domain, detector isolation.PodIsolationDetector) error {
 	client, err := c.launcherClients.GetLauncherClient(vmi)
 	if err != nil {
 		return fmt.Errorf(unableCreateVirtLauncherConnectionFmt, err)
@@ -1806,13 +1807,13 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 
 	preallocatedVolumes := c.getPreallocatedVolumes(vmi)
 
-	cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation())
+	cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation(), detector)
 	if err != nil {
 		return err
 	}
 
 	var errorTolerantFeaturesError []error
-	readyToProceed, err := c.handleVMIState(vmi, cgroupManager, &errorTolerantFeaturesError)
+	readyToProceed, err := c.handleVMIState(vmi, cgroupManager, &errorTolerantFeaturesError, detector)
 	if err != nil {
 		return err
 	}
@@ -1838,7 +1839,7 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 	}
 
 	// Post-sync housekeeping
-	err = c.hypervisorRuntime.HandleHousekeeping(vmi, cgroupManager, domain)
+	err = c.hypervisorRuntime.HandleHousekeeping(vmi, cgroupManager, domain, detector)
 	if err != nil {
 		return err
 	}
@@ -1854,18 +1855,18 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 }
 
 // handleVMIState: Decides whether to call handleRunningVMI or handleStartingVMI based on the VMI's state.
-func (c *VirtualMachineController) handleVMIState(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error) (bool, error) {
+func (c *VirtualMachineController) handleVMIState(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error, detector isolation.PodIsolationDetector) (bool, error) {
 	if vmi.IsRunning() {
-		return true, c.handleRunningVMI(vmi, cgroupManager, errorTolerantFeaturesError)
+		return true, c.handleRunningVMI(vmi, cgroupManager, errorTolerantFeaturesError, detector)
 	} else if !vmi.IsFinal() {
-		return c.handleStartingVMI(vmi, cgroupManager)
+		return c.handleStartingVMI(vmi, cgroupManager, detector)
 	}
 	return true, nil
 }
 
 // handleRunningVMI contains the logic specifically for running VMs (hotplugging in running state, metrics, network updates)
-func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error) error {
-	if err := c.hotplugSriovInterfaces(vmi); err != nil {
+func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error, detector isolation.PodIsolationDetector) error {
+	if err := c.hotplugSriovInterfaces(vmi, detector); err != nil {
 		c.logger.Object(vmi).Error(err.Error())
 	}
 
@@ -1885,7 +1886,7 @@ func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstan
 		return err
 	}
 
-	isolationRes, err := c.podIsolationDetector.Detect(vmi)
+	isolationRes, err := detector.Detect(vmi)
 	if err != nil {
 		return fmt.Errorf(failedDetectIsolationFmt, err)
 	}
@@ -1894,7 +1895,7 @@ func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstan
 		return err
 	}
 
-	if err := c.setupNetwork(vmi, netsetup.FilterNetsForLiveUpdate(vmi), c.netConf); err != nil {
+	if err := c.setupNetwork(vmi, netsetup.FilterNetsForLiveUpdate(vmi), c.netConf, detector); err != nil {
 		c.recorder.Event(vmi, k8sv1.EventTypeWarning, "NicHotplug", err.Error())
 		*errorTolerantFeaturesError = append(*errorTolerantFeaturesError, err)
 	}
@@ -1906,6 +1907,7 @@ func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstan
 func (c *VirtualMachineController) handleStartingVMI(
 	vmi *v1.VirtualMachineInstance,
 	cgroupManager cgroup.Manager,
+	detector isolation.PodIsolationDetector,
 ) (bool, error) {
 	// give containerDisks some time to become ready before throwing errors on retries
 	info := c.launcherClients.GetLauncherClientInfo(vmi)
@@ -1948,11 +1950,11 @@ func (c *VirtualMachineController) handleStartingVMI(
 		return false, nil
 	}
 
-	if err := c.setupNetwork(vmi, netsetup.FilterNetsForVMStartup(vmi), c.netConf); err != nil {
+	if err := c.setupNetwork(vmi, netsetup.FilterNetsForVMStartup(vmi), c.netConf, detector); err != nil {
 		return false, fmt.Errorf("failed to configure vmi network: %w", err)
 	}
 
-	if err := c.setupDevicesOwnerships(vmi, c.recorder); err != nil {
+	if err := c.setupDevicesOwnerships(vmi, c.recorder, detector); err != nil {
 		if goerror.Is(err, ErrWaitingForVirtioFSSocket) {
 			c.logger.Object(vmi).V(4).Infof("waiting for virtiofs socket to be created")
 			c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
@@ -1961,7 +1963,7 @@ func (c *VirtualMachineController) handleStartingVMI(
 		return false, err
 	}
 
-	if err := c.adjustResources(vmi); err != nil {
+	if err := c.adjustResources(vmi, detector); err != nil {
 		return false, err
 	}
 
@@ -1972,8 +1974,8 @@ func (c *VirtualMachineController) handleStartingVMI(
 	return true, nil
 }
 
-func (c *VirtualMachineController) adjustResources(vmi *v1.VirtualMachineInstance) error {
-	err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig())
+func (c *VirtualMachineController) adjustResources(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
+	err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig(), detector)
 
 	if err != nil {
 		return fmt.Errorf("failed to adjust resources: %v", err)
@@ -2039,7 +2041,7 @@ func (c *VirtualMachineController) getPreallocatedVolumes(vmi *v1.VirtualMachine
 	return preallocatedVolumes
 }
 
-func (c *VirtualMachineController) hotplugSriovInterfaces(vmi *v1.VirtualMachineInstance) error {
+func (c *VirtualMachineController) hotplugSriovInterfaces(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
 	sriovSpecInterfaces := netvmispec.FilterSRIOVInterfaces(vmi.Spec.Domain.Devices.Interfaces)
 
 	sriovSpecIfacesNames := netvmispec.IndexInterfaceSpecByName(sriovSpecInterfaces)
@@ -2061,11 +2063,11 @@ func (c *VirtualMachineController) hotplugSriovInterfaces(vmi *v1.VirtualMachine
 
 	rateLimitedExecutor := c.sriovHotplugExecutorPool.LoadOrStore(vmi.UID)
 	return rateLimitedExecutor.Exec(func() error {
-		return c.hotplugSriovInterfacesCommand(vmi)
+		return c.hotplugSriovInterfacesCommand(vmi, detector)
 	})
 }
 
-func (c *VirtualMachineController) hotplugSriovInterfacesCommand(vmi *v1.VirtualMachineInstance) error {
+func (c *VirtualMachineController) hotplugSriovInterfacesCommand(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
 	const errMsgPrefix = "failed to hot-plug SR-IOV interfaces"
 
 	client, err := c.launcherClients.GetVerifiedLauncherClient(vmi)
@@ -2073,7 +2075,7 @@ func (c *VirtualMachineController) hotplugSriovInterfacesCommand(vmi *v1.Virtual
 		return fmt.Errorf("%s: %v", errMsgPrefix, err)
 	}
 
-	if err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig()); err != nil {
+	if err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig(), detector); err != nil {
 		c.recorder.Event(vmi, k8sv1.EventTypeWarning, err.Error(), err.Error())
 		return fmt.Errorf("%s: %v", errMsgPrefix, err)
 	}
@@ -2140,13 +2142,13 @@ func (c *VirtualMachineController) hotplugVolumesReady(vmi *v1.VirtualMachineIns
 	return true
 }
 
-func (c *VirtualMachineController) processVmUpdate(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
+func (c *VirtualMachineController) processVmUpdate(vmi *v1.VirtualMachineInstance, domain *api.Domain, detector isolation.PodIsolationDetector) error {
 	shouldReturn, err := c.checkLauncherClient(vmi)
 	if shouldReturn {
 		return err
 	}
 
-	return c.vmUpdateHelperDefault(vmi, domain)
+	return c.vmUpdateHelperDefault(vmi, domain, detector)
 }
 
 func (c *VirtualMachineController) setVmPhaseForStatusReason(domain *api.Domain, vmi *v1.VirtualMachineInstance) error {

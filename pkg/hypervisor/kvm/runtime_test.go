@@ -59,7 +59,7 @@ var _ = Describe("KVM AdjustResources", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockIsolationDetector = isolation.NewMockPodIsolationDetector(ctrl)
 		mockIsolationResult = isolation.NewMockIsolationResult(ctrl)
-		runtime = kvm.NewKvmVirtRuntime(mockIsolationDetector, nil)
+		runtime = kvm.NewKvmVirtRuntime(nil)
 		config = &v1.KubeVirtConfiguration{}
 	})
 
@@ -70,7 +70,7 @@ var _ = Describe("KVM AdjustResources", func() {
 	Context("guard conditions", func() {
 		It("should return nil without calling Detect when no features require memlock", func() {
 			vmi := libvmi.New(libvmi.WithMemoryRequest("1Gi"))
-			Expect(runtime.AdjustResources(vmi, config)).To(Succeed())
+			Expect(runtime.AdjustResources(vmi, config, mockIsolationDetector)).To(Succeed())
 		})
 
 		DescribeTable("should call Detect when memlock is required",
@@ -84,7 +84,7 @@ var _ = Describe("KVM AdjustResources", func() {
 				}
 				DeferCleanup(func() { kvm.ListProcesses = origListProcesses })
 
-				Expect(runtime.AdjustResources(vmi, config)).To(Succeed())
+				Expect(runtime.AdjustResources(vmi, config, mockIsolationDetector)).To(Succeed())
 			},
 			Entry("with VFIO GPU",
 				libvmi.New(
@@ -148,7 +148,7 @@ var _ = Describe("KVM AdjustResources", func() {
 			}
 			DeferCleanup(func() { common.SetMemlockRLimitFunc = origMemlock })
 
-			Expect(runtime.AdjustResources(vmi, config)).To(Succeed())
+			Expect(runtime.AdjustResources(vmi, config, mockIsolationDetector)).To(Succeed())
 			Expect(capturedPid).To(Equal(virtqemudPid))
 			Expect(capturedSize).To(Equal(uint64(unix.RLIM_INFINITY)))
 		})
