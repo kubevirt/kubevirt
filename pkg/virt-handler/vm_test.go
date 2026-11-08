@@ -164,14 +164,11 @@ var _ = Describe("VirtualMachineInstance", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(f.Close()).To(Succeed())
 
-		mockIsolationResult := isolation.NewMockIsolationResult(ctrl)
-		mockIsolationResult.EXPECT().Pid().Return(1).AnyTimes()
 		rootDir, err := safepath.JoinAndResolveWithRelativeRoot(vmiShareDir)
 		Expect(err).ToNot(HaveOccurred())
-		mockIsolationResult.EXPECT().MountRoot().Return(rootDir, nil).AnyTimes()
 
 		mockIsolationDetector := isolation.NewMockPodIsolationDetector(ctrl)
-		mockIsolationDetector.EXPECT().Detect(gomock.Any()).Return(mockIsolationResult, nil).AnyTimes()
+		mockIsolationDetector.EXPECT().Detect(gomock.Any()).Return(isolation.NewIsolationResult(1, 0).(*isolation.RealIsolationResult), nil).AnyTimes()
 
 		mockContainerDiskMounter = containerdisk.NewMockMounter(ctrl)
 		mockHotplugVolumeMounter = hotplugvolume.NewMockVolumeMounter(ctrl)
@@ -218,6 +215,9 @@ var _ = Describe("VirtualMachineInstance", func() {
 		)
 		controller.getCgroupManager = func(_ *v1.VirtualMachineInstance, _ string, _ hypervisor.HypervisorNodeInformation, _ bool) (cgroup.Manager, error) {
 			return mockCgroupManager, nil
+		}
+		controller.mountRoot = func(_ *isolation.RealIsolationResult) (*safepath.Path, error) {
+			return rootDir, nil
 		}
 		arbiter = newTestArbiter(controller.BaseController, map[role]vmiController{roleVM: controller})
 
