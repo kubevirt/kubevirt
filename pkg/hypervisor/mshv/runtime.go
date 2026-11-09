@@ -31,20 +31,28 @@ import (
 	"kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/util/hardware"
 	"kubevirt.io/kubevirt/pkg/virt-handler/cgroup"
-	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
 var ListProcesses = ps.Processes
 
+// PodIsolation is the subset of isolation details needed by this package.
+type PodIsolation interface {
+	Pid() int
+	PPid() int
+}
+
+// PodIsolationDetector detects pod isolation for a VMI.
+type PodIsolationDetector func(vmi *v1.VirtualMachineInstance) (PodIsolation, error)
+
 type MshvVirtRuntime struct {
-	podIsolationDetector isolation.PodIsolationDetector
+	podIsolationDetector PodIsolationDetector
 	logger               *log.FilteredLogger
 	MshvHypervisorBackend
 }
 
-func NewMshvVirtRuntime(podIsoDetector isolation.PodIsolationDetector, logger *log.FilteredLogger) *MshvVirtRuntime {
+func NewMshvVirtRuntime(podIsoDetector PodIsolationDetector, logger *log.FilteredLogger) *MshvVirtRuntime {
 	return &MshvVirtRuntime{
 		podIsolationDetector: podIsoDetector,
 		logger:               logger,
@@ -56,7 +64,7 @@ func (m *MshvVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config
 		return nil
 	}
 
-	isolationResult, err := m.podIsolationDetector.Detect(vmi)
+	isolationResult, err := m.podIsolationDetector(vmi)
 	if err != nil {
 		return err
 	}
@@ -181,7 +189,7 @@ func (m *MshvVirtRuntime) configureHousekeepingCgroup(vmi *v1.VirtualMachineInst
 var qemuProcessExecutablePrefixes = []string{"qemu-system"}
 
 // getQEMUProcess encapsulates and exposes the logic to retrieve the QEMU process ID
-func getQEMUProcess(r isolation.IsolationResult) (ps.Process, error) {
+func getQEMUProcess(r PodIsolation) (ps.Process, error) {
 	processes, err := ps.Processes()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all processes: %v", err)
