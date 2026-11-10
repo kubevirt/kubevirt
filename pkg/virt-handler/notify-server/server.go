@@ -39,6 +39,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/filewatcher"
 	notifyv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/notify/v1"
 	grpcutil "kubevirt.io/kubevirt/pkg/util/net/grpc"
@@ -54,35 +55,34 @@ type Notify struct {
 	vmiStore  cache.Store
 }
 
+// NewNotify creates a notification server with the provided dependencies.
+func NewNotify(eventChan chan watch.Event, recorder record.EventRecorder, vmiStore cache.Store) *Notify {
+	return &Notify{
+		eventChan: eventChan,
+		recorder:  recorder,
+		vmiStore:  vmiStore,
+	}
+}
+
 func (n *Notify) HandleDomainEvent(ctx context.Context, request *notifyv1.DomainEventRequest) (*notifyv1.Response, error) {
 	identity, err := auth.IdentityFromContext(ctx)
 	if err != nil {
 		return nil, grpcstatus.Error(codes.Unauthenticated, err.Error())
 	}
 
-	response := &notifyv1.Response{
-		Success: true,
-	}
-
 	domain := &api.Domain{}
 	status := &metav1.Status{}
 
 	if len(request.DomainJSON) > 0 {
-		err := json.Unmarshal(request.DomainJSON, domain)
-		if err != nil {
+		if err := json.Unmarshal(request.DomainJSON, domain); err != nil {
 			log.Log.Errorf("Failed to unmarshal domain json object")
-			response.Success = false
-			response.Message = err.Error()
-			return response, nil
+			return nil, grpcstatus.Errorf(codes.InvalidArgument, "failed to unmarshal domain json: %v", err)
 		}
 	}
 	if len(request.StatusJSON) > 0 {
-		err := json.Unmarshal(request.StatusJSON, status)
-		if err != nil {
+		if err := json.Unmarshal(request.StatusJSON, status); err != nil {
 			log.Log.Errorf("Failed to unmarshal status json object")
-			response.Success = false
-			response.Message = err.Error()
-			return response, nil
+			return nil, grpcstatus.Errorf(codes.InvalidArgument, "failed to unmarshal status json: %v", err)
 		}
 	}
 
@@ -97,7 +97,7 @@ func (n *Notify) HandleDomainEvent(ctx context.Context, request *notifyv1.Domain
 	case string(watch.Error):
 		log.Log.Object(domain).Errorf("Domain error event with message: %s", status.Message)
 	}
-	return response, nil
+	return &notifyv1.Response{Success: true}, nil
 }
 
 // verifyDomainIdentity ensures the client reports only its own domain. Besides namespace/name,
@@ -115,37 +115,31 @@ func (n *Notify) HandleK8SEvent(ctx context.Context, request *notifyv1.K8SEventR
 		return nil, grpcstatus.Error(codes.Unauthenticated, err.Error())
 	}
 
-	response := &notifyv1.Response{
-		Success: true,
-	}
-
-	// unmarshal k8s event
 	var event k8sv1.Event
-	err = json.Unmarshal(request.EventJSON, &event)
-	if err != nil {
-		response.Success = false
-		response.Message = fmt.Sprintf("Error unmarshalling k8s event: %v", err)
-		return response, nil
+	if err := json.Unmarshal(request.EventJSON, &event); err != nil {
+		return nil, grpcstatus.Errorf(codes.InvalidArgument, "failed to unmarshal k8s event: %v", err)
 	}
 
 	involvedObj := event.InvolvedObject
-	if err = identity.Verify(involvedObj.Namespace, involvedObj.Name, involvedObj.UID); err != nil {
+	if err := identity.Verify(involvedObj.Namespace, involvedObj.Name, involvedObj.UID); err != nil {
 		log.Log.Reason(err).Warningf("Rejected k8s event with reason %s", event.Reason)
 		return nil, grpcstatus.Error(codes.PermissionDenied, err.Error())
 	}
 
-	// get vmi and record event
-	if obj, exists, err := n.vmiStore.GetByKey(involvedObj.Namespace + "/" + involvedObj.Name); err != nil {
-		response.Success = false
-		response.Message = fmt.Sprintf("Error getting VMI: %v", err)
-	} else if !exists || obj.(*v1.VirtualMachineInstance).UID != involvedObj.UID {
-		response.Success = false
-		response.Message = "VMI not found"
-	} else {
-		vmi := obj.(*v1.VirtualMachineInstance)
-		n.recorder.Event(vmi, event.Type, event.Reason, event.Message)
+	key := controller.NamespacedKey(involvedObj.Namespace, involvedObj.Name)
+
+	obj, exists, err := n.vmiStore.GetByKey(key)
+	if err != nil {
+		log.Log.Errorf("Failed to get VMI from store for key %q: %v", key, err)
+		return nil, grpcstatus.Errorf(codes.Internal, "failed to get VMI: %v", err)
 	}
-	return response, nil
+	if !exists || obj.(*v1.VirtualMachineInstance).UID != involvedObj.UID {
+		log.Log.Warningf("VMI not found or UID mismatch for key %q (expected UID=%s)", key, involvedObj.UID)
+		return nil, grpcstatus.Errorf(codes.NotFound, "VMI not found")
+	}
+	vmi := obj.(*v1.VirtualMachineInstance)
+	n.recorder.Event(vmi, event.Type, event.Reason, event.Message)
+	return &notifyv1.Response{Success: true}, nil
 }
 
 func RunServer(virtShareDir string, stopChan <-chan struct{}, c chan watch.Event, recorder record.EventRecorder, vmiStore cache.Store, watchInterval ...time.Duration) error {
@@ -156,11 +150,7 @@ func RunServer(virtShareDir string, stopChan <-chan struct{}, c chan watch.Event
 
 	// Clients are virt-handler pipes, the credentials expose the identity of the VMI each pipe serves
 	grpcServer := grpc.NewServer(grpc.Creds(auth.NewServerCredentials()))
-	notifyServer := &Notify{
-		eventChan: c,
-		recorder:  recorder,
-		vmiStore:  vmiStore,
-	}
+	notifyServer := NewNotify(c, recorder, vmiStore)
 	registerInfoServer(grpcServer)
 
 	// register more versions as soon as needed
