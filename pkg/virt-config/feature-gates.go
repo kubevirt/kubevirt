@@ -188,6 +188,10 @@ func (config *ClusterConfig) AnyDeviceDRAGateEnabled() bool {
 		config.NetworkDevicesWithDRAGateEnabled()
 }
 
+func (config *ClusterConfig) IstioMasqueradeUDPForwardingEnabled() bool {
+	return config.IsFeatureGateEnabled(featuregate.IstioMasqueradeUDPForwarding)
+}
+
 func (config *ClusterConfig) PortRangesSpecGateEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.PortRangesSpec)
 }

@@ -314,6 +314,11 @@ const (
 	// allowing compact specification of contiguous port intervals to forward to the VM guest.
 	PortRangesSpec = "PortRangesSpec"
 
+	// Owner: sig-network
+	// IstioMasqueradeUDPForwarding enables inbound forwarding of declared UDP ports
+	// on masquerade interfaces with an injected Istio sidecar. See VEP #576.
+	IstioMasqueradeUDPForwarding = "IstioMasqueradeUDPForwarding"
+
 	// Owner: sig-compute / @bmordeha
 	// Alpha: v1.10.0
 	//
@@ -400,6 +405,7 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: MigrationDowntimeTuning, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: CrossArchitectureVirtualization, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: PortRangesSpec, State: Alpha})
+	RegisterFeatureGate(FeatureGate{Name: IstioMasqueradeUDPForwarding, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: TLSGroupPreferences, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: SCSIMultiIOThread, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
