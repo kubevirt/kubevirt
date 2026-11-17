@@ -93,6 +93,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-handler/plugins"
 	"kubevirt.io/kubevirt/pkg/virt-handler/selinux"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
 )
 
 type netstat interface {
@@ -550,6 +551,19 @@ func (c *VirtualMachineController) updateHotplugVolumeStatus(vmi *v1.VirtualMach
 	return volumeStatus, needsRefresh
 }
 
+func domainDiskTargets(domain *api.Domain) map[string]string {
+	volumes := map[string]string{}
+	if domain == nil {
+		return volumes
+	}
+	for _, disk := range domain.Spec.Devices.Disks {
+		if disk.Alias != nil && disksource.Resolve(disk).BackendPath() != "" {
+			volumes[disk.Alias.GetName()] = disk.Target.Device
+		}
+	}
+	return volumes
+}
+
 func (c *VirtualMachineController) updateVolumeStatusesFromDomain(vmi *v1.VirtualMachineInstance, domain *api.Domain) bool {
 	// The return value is only used by unit tests
 	hasHotplug := false
@@ -558,15 +572,7 @@ func (c *VirtualMachineController) updateVolumeStatusesFromDomain(vmi *v1.Virtua
 		return false
 	}
 
-	diskDeviceMap := make(map[string]string)
-	if domain != nil {
-		for _, disk := range domain.Spec.Devices.Disks {
-			// don't care about empty cdroms
-			if disk.Source.File != "" || disk.Source.Dev != "" {
-				diskDeviceMap[disk.Alias.GetName()] = disk.Target.Device
-			}
-		}
-	}
+	diskDeviceMap := domainDiskTargets(domain)
 	specVolumes := sets.New[string]()
 	for _, volume := range vmi.Spec.Volumes {
 		specVolumes.Insert(volume.Name)
@@ -1958,7 +1964,7 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 
 	if vmi.IsRunning() {
 		// Umount any disks no longer mounted
-		if err := c.hotplugVolumeMounter.Unmount(vmi, cgroupManager); err != nil {
+		if err := c.hotplugVolumeMounter.Unmount(vmi, cgroupManager, sets.KeySet(domainDiskTargets(domain))); err != nil {
 			return err
 		}
 	}
