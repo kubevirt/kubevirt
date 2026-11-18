@@ -53,7 +53,9 @@ const (
 // (will also fail for `maxRequestsBurst` > 256)
 const _ = uint8(maxRequestsBurst - 1)
 
-func RunDownwardMetricsVirtioServer(ctx context.Context, nodeName, channelSocketPath, launcherSocketPath string, onExit func()) {
+// RunDownwardMetricsVirtioServer starts the server in its own goroutine. When the server
+// exits, that goroutine calls onExit once with how long it served (0 if it never connected).
+func RunDownwardMetricsVirtioServer(ctx context.Context, nodeName, channelSocketPath, launcherSocketPath string, onExit func(servedFor time.Duration)) {
 	report := newMetricsReporter(nodeName, launcherSocketPath)
 
 	server := downwardMetricsServer{
@@ -63,8 +65,9 @@ func RunDownwardMetricsVirtioServer(ctx context.Context, nodeName, channelSocket
 		reportFn:           report,
 	}
 	go func() {
-		defer onExit()
-		server.start(ctx)
+		var servedFor time.Duration
+		defer func() { onExit(servedFor) }()
+		servedFor = server.start(ctx)
 	}()
 }
 
@@ -91,19 +94,22 @@ type downwardMetricsServer struct {
 	reportFn           metricsReporter
 }
 
-func (s *downwardMetricsServer) start(ctx context.Context) {
+// start connects and serves, returning how long it served (0 if it never connected).
+func (s *downwardMetricsServer) start(ctx context.Context) time.Duration {
 	conn, err := connect(ctx, s.virtioSerialSocket, s.maxConnectAttempts)
 	if err != nil {
 		log.Log.Reason(err).Error("failed to connect to virtio-serial socket")
-		return
+		return 0
 	}
 
+	connectedAt := time.Now()
 	s.serve(ctx, conn)
 	if ctx.Err() != nil {
 		log.Log.Infof("DownwardMetrics virtio-serial server stopped: %v", ctx.Err())
 	} else {
 		log.Log.Info("DownwardMetrics virtio-serial server exited: connection closed by the peer")
 	}
+	return time.Since(connectedAt)
 }
 
 func (s *downwardMetricsServer) serve(ctx context.Context, conn net.Conn) {
