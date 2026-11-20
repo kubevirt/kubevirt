@@ -1,6 +1,7 @@
 package tls_test
 
 import (
+	"crypto"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -100,6 +101,23 @@ var _ = Describe("TLS", func() {
 		}
 		caBundle := cert.EncodeCertPEM(caCert.Leaf)
 		caManager = &mockCAManager{caBundle: caBundle}
+
+		newUnrelatedCertManager := func(usage x509.ExtKeyUsage) certificate.Manager {
+			key, err := cert.NewECDSAPrivateKey()
+			Expect(err).ToNot(HaveOccurred())
+			leaf, err := cert.NewSignedCert(cert.Config{
+				CommonName: "unrelated.example.com",
+				Usages:     []x509.ExtKeyUsage{usage},
+			}, key, caCert.Leaf, caCert.PrivateKey.(crypto.Signer), 1*time.Hour)
+			Expect(err).ToNot(HaveOccurred())
+			return &mockCertManager{crt: &tls.Certificate{
+				Certificate: [][]byte{leaf.Raw},
+				PrivateKey:  key,
+				Leaf:        leaf,
+			}}
+		}
+		certmanagers["unrelated-client-cn"] = newUnrelatedCertManager(x509.ExtKeyUsageClientAuth)
+		certmanagers["unrelated-server-cn"] = newUnrelatedCertManager(x509.ExtKeyUsageServerAuth)
 
 		kv := &v1.KubeVirt{
 			ObjectMeta: metav1.ObjectMeta{
@@ -204,6 +222,18 @@ var _ = Describe("TLS", func() {
 			components.VirtHandlerCertSecretName,
 			components.VirtHandlerCertSecretName,
 			"x509: certificate specifies an incompatible key usage",
+		),
+		Entry(
+			"fail if client uses an unrelated common name",
+			components.VirtHandlerServerCertSecretName,
+			"unrelated-client-cn",
+			"remote error: tls: bad certificate",
+		),
+		Entry(
+			"fail if server uses an unrelated common name",
+			"unrelated-server-cn",
+			components.VirtHandlerCertSecretName,
+			"common name is invalid, got unrelated.example.com",
 		),
 	)
 
@@ -331,6 +361,12 @@ var _ = Describe("TLS", func() {
 			components.VirtHandlerCertSecretName,
 			components.VirtHandlerCertSecretName,
 			"x509: certificate specifies an incompatible key usage",
+		),
+		Entry(
+			"fail if server uses an unrelated common name",
+			"unrelated-server-cn",
+			components.VirtHandlerCertSecretName,
+			"common name is invalid, got unrelated.example.com",
 		),
 	)
 
