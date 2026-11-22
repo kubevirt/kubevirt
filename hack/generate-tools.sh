@@ -3,7 +3,7 @@
 # Builds the generator tools and regenerates the files they produce:
 # the OpenAPI spec, the metrics docs, manifests/generated/* and examples/*.
 #
-# Called by hack/generate.sh (full run) and hack/generate-partial.sh
+# Called by hack/generate.sh (full run) and hack/generate-partial.py
 # (incremental run). These outputs depend on code under pkg/, so they are
 # regenerated on every run that is not skipped entirely.
 
