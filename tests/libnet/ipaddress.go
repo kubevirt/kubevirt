@@ -8,6 +8,8 @@ import (
 	netutils "k8s.io/utils/net"
 
 	v1 "kubevirt.io/api/core/v1"
+
+	"kubevirt.io/kubevirt/pkg/network/vmispec"
 )
 
 func GetPodIPByFamily(pod *k8sv1.Pod, family k8sv1.IPFamily) string {
@@ -18,8 +20,22 @@ func GetPodIPByFamily(pod *k8sv1.Pod, family k8sv1.IPFamily) string {
 	return GetIP(ips, family)
 }
 
+func lookupDefaultInterfaceStatus(vmi *v1.VirtualMachineInstance) *v1.VirtualMachineInstanceNetworkInterface {
+	if vmi == nil {
+		return nil
+	}
+	if primaryNet := vmispec.LookUpDefaultNetwork(vmi.Spec.Networks); primaryNet != nil {
+		return vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, primaryNet.Name)
+	}
+	return vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, v1.DefaultPodNetwork().Name)
+}
+
 func GetVmiPrimaryIPByFamily(vmi *v1.VirtualMachineInstance, family k8sv1.IPFamily) string {
-	return GetIP(vmi.Status.Interfaces[0].IPs, family)
+	iface := lookupDefaultInterfaceStatus(vmi)
+	if iface == nil {
+		return ""
+	}
+	return GetIP(iface.IPs, family)
 }
 
 func GetIP(ips []string, family k8sv1.IPFamily) string {
