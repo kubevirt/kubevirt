@@ -25,6 +25,8 @@ import (
 	"errors"
 	goflag "flag"
 	"fmt"
+	stdlog "log"
+	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -32,26 +34,14 @@ import (
 	"testing"
 	"time"
 
-	kitlog "github.com/go-kit/log"
-
+	"github.com/go-logr/logr"
 	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 )
 
-var logCalled bool = false
-var logParams []interface{} = make([]interface{}, 0)
-
-type MockLogger struct {
-}
-
-func (l MockLogger) Log(params ...interface{}) error {
-	logCalled = true
-	logParams = append(logParams, params)
-	return nil
-}
-
 func assert(t *testing.T, condition bool, failMessage string) {
+	t.Helper()
 	if !condition {
 		_, filePath, lineNumber, _ := runtime.Caller(1)
 		fileName := filepath.Base(filePath)
@@ -59,106 +49,132 @@ func assert(t *testing.T, condition bool, failMessage string) {
 	}
 }
 
-func setUp() {
+func newTestLogger() (*FilteredLogger, *bytes.Buffer) {
 	defaultComponent = "test"
-	logCalled = false
-	logParams = make([]interface{}, 0)
+	var buf bytes.Buffer
+	l := MakeLogger(NewJSONLogger(&buf))
+	return l, &buf
 }
 
-func tearDown() {
-
+func parseLogEntries(t *testing.T, buf *bytes.Buffer) []map[string]interface{} {
+	t.Helper()
+	raw := strings.TrimSpace(buf.String())
+	if raw == "" {
+		return nil
+	}
+	lines := strings.Split(raw, "\n")
+	entries := make([]map[string]interface{}, 0, len(lines))
+	for _, line := range lines {
+		var entry map[string]interface{}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("failed to unmarshal log line %q: %v", line, err)
+		}
+		entries = append(entries, entry)
+	}
+	return entries
 }
 
 func TestDefaultLogLevels(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, buf := newTestLogger()
 	log.Log("default level message")
-	assert(t, logCalled, "default loglevel should have been info")
-	tearDown()
-}
-
-// Simply a self-check test as most tests will depend on this behavior working
-// Enforces that unit tests are run in isolated contexts
-func TestMockLogger(t *testing.T) {
-	setUp()
-	l := MockLogger{}
-	assert(t, !logCalled, "Test Case was not correctly initialized")
-	assert(t, len(logParams) == 0, "logParams was not reset")
-	l.Log("test", "message")
-	assert(t, logCalled, "MockLogger was not called")
-	tearDown()
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "default loglevel should have been info")
+	assert(t, entries[0]["level"] == LogLevelNames[INFO], "default loglevel should have been info")
 }
 
 func TestBadLevel(t *testing.T) {
-	setUp()
+	defaultComponent = "test"
 	l := Logger("test")
-	error := l.SetLogLevel(10)
-	assert(t, error != nil, "Allowed to set illegal log level")
+	err := l.SetLogLevel(10)
+	assert(t, err != nil, "Allowed to set illegal log level")
 	assert(t, l.filterLevel != 10, "Allowed to set illegal log level")
-	tearDown()
 }
 
 func TestGoodLevel(t *testing.T) {
-	setUp()
+	defaultComponent = "test"
 	l := Logger("test")
-	error := l.SetLogLevel(INFO)
-	assert(t, error == nil, "Unable to set log level")
-	tearDown()
+	err := l.SetLogLevel(INFO)
+	assert(t, err == nil, "Unable to set log level")
 }
 
 func TestComponent(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, buf := newTestLogger()
 	log.Log("foo", "bar")
 
-	assert(t, len(logParams) == 1, "Expected 1 log line")
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "Expected 1 log line")
 
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-	assert(t, logEntry[7].(string) == "test", "Component was not logged")
-	tearDown()
+	entry := entries[0]
+	assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+	assert(t, entry["component"] == "test", "Component was not logged")
+	assert(t, entry["foo"] == "bar", "Logged field was not preserved")
+	_, hasMsg := entry["msg"]
+	assert(t, !hasMsg, "Log(key, val) without msg must not emit an empty msg field")
 }
 
 func TestWith(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, buf := newTestLogger()
 
 	log.With("arg1", "val1").Log("foo1", "bar1")
 	log.With("arg2", "val2").Log("foo2", "bar2")
 
-	assert(t, len(logParams) == 2, "Expected 2 log lines")
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 2, "Expected 2 log lines")
 
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[8].(string) == "arg1", "Custom With() field was not logged")
-	assert(t, logEntry[9].(string) == "val1", "Custom With() field was not logged")
+	assert(t, entries[0]["arg1"] == "val1", "Custom With() field was not logged")
+	assert(t, entries[0]["foo1"] == "bar1", "First Log() field was not logged")
+	_, leaked := entries[0]["arg2"]
+	assert(t, !leaked, "Second With() leaked into first logger")
 
-	logEntry = logParams[1].([]interface{})
-	assert(t, logEntry[8].(string) == "arg2", "Custom With() was not logged")
-	assert(t, logEntry[9].(string) == "val2", "Custom With() was not logged")
+	assert(t, entries[1]["arg2"] == "val2", "Custom With() was not logged")
+	assert(t, entries[1]["foo2"] == "bar2", "Second Log() field was not logged")
+	_, leaked = entries[1]["arg1"]
+	assert(t, !leaked, "First With() leaked into second logger")
+}
 
-	tearDown()
+func TestWithOddArguments(t *testing.T) {
+	log, buf := newTestLogger()
+
+	log.With("oddKey").Log("msg", "hello")
+
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "Expected 1 log line")
+
+	entry := entries[0]
+	assert(t, entry["oddKey"] == "(MISSING)", "Odd With() key should get placeholder value")
+	assert(t, entry["msg"] == "hello", "Message value must not be shifted")
+}
+
+func TestWithNonStringSlice(t *testing.T) {
+	log, buf := newTestLogger()
+
+	params := []string{"name", "node-1"}
+	log.With(params).Error("node check failed")
+
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "Expected 1 log line")
+	assert(t, entries[0]["msg"] == "node check failed", "Message must still be logged")
+	assert(t, entries[0][fmt.Sprint(params)] == "(MISSING)", "Non-string slice key should be stringified without panic")
 }
 
 func TestInfoCutoff(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(WARNING)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(WARNING); err != nil {
+		t.Fatal(err)
+	}
 	assert(t, log.filterLevel == WARNING, "Unable to set log level")
 
 	log = log.Level(INFO)
 	log.Log("This is an info message")
-	assert(t, !logCalled, "Info log entry should not have been recorded")
+	assert(t, buf.Len() == 0, "Info log entry should not have been recorded")
 
 	log = log.Level(WARNING)
 	log.Log("This is a warning message")
-	assert(t, logCalled, "Warning log entry should have been recorded")
-	tearDown()
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Warning log entry should have been recorded")
 }
 
 func TestVerbosity(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, buf := newTestLogger()
 
 	assert(t, log.verbosityLevel == 2, "Default verbosity should be 2")
 
@@ -166,181 +182,201 @@ func TestVerbosity(t *testing.T) {
 		t.Fatal("Unexpected error setting verbosity")
 	}
 	log.Log("this is a verbosity level 2 message")
-	assert(t, logCalled, "Log entry (V=2) should have been recorded")
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Log entry (V=2) should have been recorded")
 
-	logCalled = false
+	buf.Reset()
 	vLog := log.V(4)
 	vLog.Log("This is a verbosity level 4 message")
-	assert(t, !logCalled, "Log entry (V=4) should not have been recorded")
+	assert(t, buf.Len() == 0, "Log entry (V=4) should not have been recorded")
 
 	// this call should be ignored. repeat last test to prove it
-	logCalled = false
+	buf.Reset()
 	vLog = vLog.V(-1)
 	vLog.Log("This is a verbosity level 4 message")
-	assert(t, !logCalled, "Log entry (V=4) should not have been recorded")
+	assert(t, buf.Len() == 0, "Log entry (V=4) should not have been recorded")
 
-	logCalled = false
+	buf.Reset()
 	vLog.V(3).Log("This is a verbosity level 3 message")
-	assert(t, logCalled, "Log entry (V=3) should have been recorded")
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Log entry (V=3) should have been recorded")
 
 	// once again, this call should do nothing.
-	logCalled = false
+	buf.Reset()
 	vLog = vLog.V(-1)
 	vLog.Log("This is a verbosity level 4 message")
-	assert(t, !logCalled, "Log entry (V=4) should not have been recorded")
-	tearDown()
+	assert(t, buf.Len() == 0, "Log entry (V=4) should not have been recorded")
 }
 
 func TestNegativeVerbosity(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, _ := newTestLogger()
 	err := log.SetVerbosityLevel(-1)
 	assert(t, err != nil, "Requesting a negative verbosity should not have been allowed")
-	tearDown()
 }
 
 func TestCachedLoggers(t *testing.T) {
-	setUp()
-	logger := MockLogger{}
+	defaultComponent = "test"
+	var buf bytes.Buffer
 	log := Logger("test")
-	log.SetLogger(logger)
+	log.SetLogger(NewJSONLogger(&buf))
 
 	// set a value on this log class
-	log.SetLogLevel(ERROR)
+	if err := log.SetLogLevel(ERROR); err != nil {
+		t.Fatal(err)
+	}
 	// obtain a new filtered logger and prove it reflects that same log level
-
 	log2 := Logger("test")
 
 	assert(t, log.filterLevel == ERROR, "Log object was not correctly filtered")
 	assert(t, log2.filterLevel == ERROR, "Log object was not cached")
-	tearDown()
+
+	log2.Warning("suppressed")
+	assert(t, buf.Len() == 0, "Cached logger must enforce ERROR filterLevel")
+	log2.Error("allowed")
+	assert(t, len(parseLogEntries(t, &buf)) == 1, "Cached logger must allow ERROR level")
+
+	// Restore cached logger state for subsequent tests.
+	_ = log.SetLogLevel(INFO)
+	log.SetIOWriter(os.Stderr)
 }
 
 func TestWarningCutoff(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, buf := newTestLogger()
 
 	log.Level(WARNING).Log("message", "test warning message")
-	assert(t, logCalled, "Warning level message should have been recorded")
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Warning level message should have been recorded")
 
+	buf.Reset()
 	log.Level(ERROR).Log("error", "test error message")
-	assert(t, logCalled, "Error level message should have been recorded")
-	tearDown()
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Error level message should have been recorded")
 }
 
 func TestLogConcurrency(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, _ := newTestLogger()
 	// create a new log object from the previous one.
 	log2 := log.Level(WARNING)
 	assert(t, log.currentLogLevel != log2.currentLogLevel, "log and log2 should not have the same log level")
-	assert(t, log.currentLogLevel == INFO, "Calling Warning() did not create a new log object")
-	tearDown()
+	assert(t, log.currentLogLevel == INFO, "Calling Level(WARNING) did not create a new log object")
 }
 
 func TestInfoMessage(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(INFO)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(INFO); err != nil {
+		t.Fatal(err)
+	}
 	log.Level(INFO).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-	assert(t, logEntry[1].(string) == LogLevelNames[INFO], "Logged line was not infoLevel level")
-	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-	assert(t, logEntry[7].(string) == "test", "Component was not logged")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	assert(t, entry["level"] == LogLevelNames[INFO], "Logged line was not info level")
+	assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+	assert(t, entry["component"] == "test", "Component was not logged")
+	assert(t, entry["test"] == "message", "Payload was not logged")
 }
 
 func TestWarningMessage(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(WARNING)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(WARNING); err != nil {
+		t.Fatal(err)
+	}
 	log.Level(WARNING).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-	assert(t, logEntry[1].(string) == LogLevelNames[WARNING], "Logged line was not warningLevel level")
-	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-	assert(t, logEntry[7].(string) == "test", "Component was not logged")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	assert(t, entry["level"] == LogLevelNames[WARNING], "Logged line was not warning level")
+	assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+	assert(t, entry["component"] == "test", "Component was not logged")
 }
 
 func TestErrorMessage(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(ERROR)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(ERROR); err != nil {
+		t.Fatal(err)
+	}
 	log.Level(ERROR).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-	assert(t, logEntry[1].(string) == LogLevelNames[ERROR], "Logged line was not errorLevel level")
-	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-	assert(t, logEntry[7].(string) == "test", "Component was not logged")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	assert(t, entry["level"] == LogLevelNames[ERROR], "Logged line was not error level")
+	assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+	assert(t, entry["component"] == "test", "Component was not logged")
 }
 
 func TestCriticalMessage(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(FATAL)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(FATAL); err != nil {
+		t.Fatal(err)
+	}
 	log.Level(FATAL).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-	assert(t, logEntry[1].(string) == LogLevelNames[FATAL], "Logged line was not fatalLevel level")
-	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-	assert(t, logEntry[7].(string) == "test", "Component was not logged")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	assert(t, entry["level"] == LogLevelNames[FATAL], "Logged line was not fatal level")
+	assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+	assert(t, entry["component"] == "test", "Component was not logged")
+}
+
+func TestCriticalAndCriticalf(t *testing.T) {
+	log, buf := newTestLogger()
+
+	log.Criticalf("fatal %s", "non-exiting")
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "Criticalf should log without exiting")
+	assert(t, entries[0]["level"] == LogLevelNames[FATAL], "Criticalf should log fatal level")
+	assert(t, entries[0]["msg"] == "fatal non-exiting", "Criticalf message mismatch")
+
+	buf.Reset()
+	var panicked interface{}
+	func() {
+		defer func() { panicked = recover() }()
+		log.Critical("fatal panic")
+	}()
+	assert(t, panicked == "fatal panic", "Critical must panic with message")
+	entries = parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "Critical should log before panicking")
+	assert(t, entries[0]["level"] == LogLevelNames[FATAL], "Critical should log fatal level")
+	assert(t, entries[0]["msg"] == "fatal panic", "Critical message mismatch")
 }
 
 func TestError(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(INFO)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(INFO); err != nil {
+		t.Fatal(err)
+	}
 	err := errors.New("Test error")
 	log.Level(ERROR).Log(err)
-	assert(t, logCalled, "Error was not logged via .Log()")
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Error was not logged via .Log()")
 
-	logCalled = false
+	buf.Reset()
 	log.msg(err)
-	assert(t, logCalled, "Error was not logged via .msg()")
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "Error was not logged via .msg()")
+	assert(t, entries[0]["msg"] == "Test error", "Error message mismatch via .msg()")
 
-	logCalled = false
+	buf.Reset()
 	// using more than one parameter in format string
 	log.msgf("[%d] %s", 1, err)
-	assert(t, logCalled, "Error was not logged via .msgf()")
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Error was not logged via .msgf()")
 
-	logCalled = false
+	buf.Reset()
 	log.msgf("%s", err)
-	assert(t, logCalled, "Error was not logged via .msgf()")
-	tearDown()
+	assert(t, len(parseLogEntries(t, buf)) == 1, "Error was not logged via .msgf()")
 }
 
 func TestMultipleLevels(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(INFO)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(INFO); err != nil {
+		t.Fatal(err)
+	}
 	// change levels more than once
 	log.Level(WARNING).Level(INFO).Level(WARNING).msg("test")
 
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-	assert(t, logEntry[1].(string) == LogLevelNames[WARNING], "Logged line was not of level warningLevel")
-	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-	assert(t, logEntry[4].(string) == "pos", "Logged line was not pos")
-	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-	assert(t, logEntry[7].(string) == "test", "Component was not logged")
-	assert(t, logEntry[8].(string) == "msg", "Logged line did not contain message header")
-	assert(t, logEntry[9].(string) == "test", "Logged line did not contain message")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	assert(t, entry["level"] == LogLevelNames[WARNING], "Logged line was not of level warning")
+	assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+	assert(t, entry["pos"] != "", "Logged line was not pos")
+	assert(t, entry["component"] == "test", "Component was not logged")
+	assert(t, entry["msg"] == "test", "Logged line did not contain message")
 }
 
 func TestLogVerbosity(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(INFO)
-	log.SetVerbosityLevel(2)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(INFO); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.SetVerbosityLevel(2); err != nil {
+		t.Fatal(err)
+	}
 
 	// Filtered Logger
 	assert(t, log.Verbosity(2), "Verbosity should match")
@@ -352,24 +388,37 @@ func TestLogVerbosity(t *testing.T) {
 	assert(t, log.V(2).Verbosity(1), "Actual verbosity is higher")
 	assert(t, !log.V(2).Verbosity(3), "Verbosity is lower")
 
+	_, _, expectedLine, _ := runtime.Caller(0)
 	log.V(2).Log("msg", "test")
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[4].(string) == "pos", "Logged line did not contain pos")
-	assert(t, strings.HasPrefix(logEntry[5].(string), "log_test.go"), "Logged line referenced wrong module")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	wantPos := fmt.Sprintf("log_test.go:%d", expectedLine+1)
+	assert(t, entry["pos"] == wantPos, fmt.Sprintf("Expected caller pos %s, got %v", wantPos, entry["pos"]))
+}
+
+func TestCallerPosAccuracy(t *testing.T) {
+	log, buf := newTestLogger()
+
+	_, _, line1, _ := runtime.Caller(0)
+	log.Info("via info")
+	_, _, line2, _ := runtime.Caller(0)
+	log.V(2).Info("via V.Info")
+	_, _, line3, _ := runtime.Caller(0)
+	log.Logr().Info("via Logr")
+
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 3, "Expected 3 log lines")
+	assert(t, entries[0]["pos"] == fmt.Sprintf("log_test.go:%d", line1+1), fmt.Sprintf("Info pos mismatch: %v", entries[0]["pos"]))
+	assert(t, entries[1]["pos"] == fmt.Sprintf("log_test.go:%d", line2+1), fmt.Sprintf("V.Info pos mismatch: %v", entries[1]["pos"]))
+	assert(t, entries[2]["pos"] == fmt.Sprintf("log_test.go:%d", line3+1), fmt.Sprintf("Logr pos mismatch: %v", entries[2]["pos"]))
 }
 
 func TestErrWithMsgf(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
+	log, buf := newTestLogger()
 	log.Reason(fmt.Errorf("testerror")).msgf("%s", "test")
 
-	logEntry := logParams[0].([]interface{})
-	assert(t, logEntry[8].(string) == "reason", "Logged line did not contain message header")
-	assert(t, logEntry[9].(error).Error() == "testerror", "Logged line did not contain message header")
-	assert(t, logEntry[10].(string) == "msg", "Logged line did not contain message header")
-	assert(t, logEntry[11].(string) == "test", "Logged line did not contain message")
-	tearDown()
+	entry := parseLogEntries(t, buf)[0]
+	assert(t, entry["reason"] == "testerror", "Logged line did not contain reason")
+	assert(t, entry["msg"] == "test", "Logged line did not contain message")
 }
 
 func TestObjectLogging(t *testing.T) {
@@ -397,36 +446,35 @@ func TestObjectLogging(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			setUp()
-			log := MakeLogger(MockLogger{})
-			log.SetLogLevel(INFO)
+			log, buf := newTestLogger()
+			if err := log.SetLogLevel(INFO); err != nil {
+				t.Fatal(err)
+			}
 			if tc.configure != nil {
 				tc.configure(log)
 			}
 
-			vm := v1.VirtualMachineInstance{ObjectMeta: v12.ObjectMeta{Namespace: "test"}}
+			vm := v1.VirtualMachineInstance{ObjectMeta: v12.ObjectMeta{Namespace: "test", Name: "vm1", UID: "uid-1"}}
 			tc.logFunc(log, &vm)
 
-			logEntry := logParams[0].([]interface{})
-			assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-			assert(t, logEntry[1].(string) == LogLevelNames[INFO], "Logged line was not of level infoLevel")
-			assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
-			assert(t, logEntry[4].(string) == "pos", "Logged line was not pos")
-			assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
-			assert(t, logEntry[7].(string) == "test", "Component was not logged")
-			assert(t, logEntry[8].(string) == "namespace", "Logged line did not contain object namespace")
-			assert(t, logEntry[10].(string) == "name", "Logged line did not contain object name")
-			assert(t, logEntry[12].(string) == "kind", "Logged line did not contain object kind")
-			assert(t, logEntry[14].(string) == "uid", "Logged line did not contain UUID")
-			tearDown()
+			entry := parseLogEntries(t, buf)[0]
+			assert(t, entry["level"] == LogLevelNames[INFO], "Logged line was not of level info")
+			assert(t, entry["timestamp"] != "", "Logged line is not expected format")
+			assert(t, entry["pos"] != "", "Logged line was not pos")
+			assert(t, entry["component"] == "test", "Component was not logged")
+			assert(t, entry["namespace"] == "test", "Logged line did not contain object namespace")
+			assert(t, entry["name"] == "vm1", "Logged line did not contain object name")
+			assert(t, entry["kind"] == "", "Logged line did not contain object kind")
+			assert(t, entry["uid"] == "uid-1", "Logged line did not contain UUID")
 		})
 	}
 }
 
 func TestObjectContextLeakage(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(INFO)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(INFO); err != nil {
+		t.Fatal(err)
+	}
 	if err := log.SetVerbosityLevel(0); err != nil {
 		t.Fatal(err)
 	}
@@ -441,22 +489,94 @@ func TestObjectContextLeakage(t *testing.T) {
 		log.Object(&vm).V(3).Info("noop")
 	}
 
-	// Ensure the mock is empty before the check.
-	assert(t, !logCalled, "Expected no log output during loop")
-	assert(t, len(logParams) == 0, fmt.Sprintf("Expected no log params during loop, got %d entries", len(logParams)))
+	// Ensure the output is empty before the check.
+	assert(t, buf.Len() == 0, fmt.Sprintf("Expected no log output during loop, got %q", buf.String()))
 
 	// Ensure object context did not leak into the base logger.
 	log.Error("post-check")
-	assert(t, logCalled, "Expected post-check log to reach logger")
-	assert(t, len(logParams) == 1, fmt.Sprintf("Expected 1 log entry, got %d", len(logParams)))
-	logEntry := logParams[0].([]interface{})
-	for _, item := range logEntry {
-		if s, ok := item.(string); ok {
-			assert(t, s != "leak-test", fmt.Sprintf("Unexpected object context on base logger: %v", logEntry))
-		}
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, fmt.Sprintf("Expected 1 log entry, got %d", len(entries)))
+	assert(t, !strings.Contains(buf.String(), "leak-test"), fmt.Sprintf("Unexpected object context on base logger: %s", buf.String()))
+}
+
+func TestLogrExposure(t *testing.T) {
+	log, buf := newTestLogger()
+	if err := log.SetVerbosityLevel(2); err != nil {
+		t.Fatal(err)
 	}
 
-	tearDown()
+	l := log.Logr()
+	var _ logr.Logger = l
+	l.Info("base info", "k", "v")
+	l.V(2).Info("v2 info")
+	l.V(3).Info("v3 suppressed")
+
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 2, fmt.Sprintf("Expected 2 log lines, got %d", len(entries)))
+	assert(t, entries[0]["component"] == "test", "Logr() must carry component")
+	assert(t, entries[0]["level"] == "info", "Logr() Info must emit info level")
+	assert(t, entries[0]["msg"] == "base info", "Logr() message mismatch")
+	assert(t, entries[1]["level"] == "info", "Logr().V(2) must emit info level")
+	assert(t, entries[1]["msg"] == "v2 info", "Logr().V(2) message mismatch")
+
+	buf.Reset()
+	if err := log.SetVerbosityLevel(3); err != nil {
+		t.Fatal(err)
+	}
+	l.V(3).Info("v3 enabled")
+	assert(t, len(parseLogEntries(t, buf)) == 1, "AtomicLevel update must apply to existing Logr() instance")
+
+	buf.Reset()
+	if err := log.SetLogLevel(WARNING); err != nil {
+		t.Fatal(err)
+	}
+	l.Info("info suppressed at warning filter")
+	assert(t, buf.Len() == 0, "SetLogLevel(WARNING) must suppress Logr().Info")
+	l.Error(errors.New("boom"), "err msg")
+	entries = parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "SetLogLevel(WARNING) must allow Logr().Error")
+	assert(t, entries[0]["level"] == "error", "Logr().Error must emit error level")
+}
+
+func TestSortedJSONKeys(t *testing.T) {
+	log, buf := newTestLogger()
+	log.Error("Error updating cache: empty DomainStats")
+
+	line := strings.TrimSpace(buf.String())
+	// tests/vmlogchecker hardcodes alphabetical JSON key order ("level","msg","pos").
+	levelIdx := strings.Index(line, `"level":"error"`)
+	msgIdx := strings.Index(line, `"msg":"Error updating cache: empty DomainStats"`)
+	posIdx := strings.Index(line, `"pos":"log_test.go:`)
+	compIdx := strings.Index(line, `"component":"test"`)
+	tsIdx := strings.Index(line, `"timestamp":"`)
+
+	assert(t, compIdx >= 0 && levelIdx > compIdx && msgIdx > levelIdx && posIdx > msgIdx && tsIdx > posIdx,
+		fmt.Sprintf("JSON keys not in alphabetical order: %s", line))
+}
+
+func TestInitializeLoggingStdlibRedirect(t *testing.T) {
+	origLog := Log
+	origComponent := defaultComponent
+	defer func() {
+		Log = origLog
+		defaultComponent = origComponent
+		stdlog.SetOutput(os.Stderr)
+		stdlog.SetFlags(stdlog.LstdFlags)
+	}()
+
+	InitializeLogging("stdlib-test")
+	var buf bytes.Buffer
+	Log.SetIOWriter(&buf)
+
+	_, _, expectedLine, _ := runtime.Caller(0)
+	stdlog.Printf("hello from stdlib %d", 42)
+
+	entries := parseLogEntries(t, &buf)
+	assert(t, len(entries) == 1, fmt.Sprintf("Expected 1 redirected stdlib log line, got %d", len(entries)))
+	assert(t, entries[0]["component"] == "stdlib-test", "Redirected stdlib log missing component")
+	assert(t, entries[0]["level"] == "info", "Redirected stdlib log should be info level")
+	assert(t, entries[0]["msg"] == "hello from stdlib 42", fmt.Sprintf("Unexpected stdlib msg: %v", entries[0]["msg"]))
+	assert(t, entries[0]["pos"] == fmt.Sprintf("log_test.go:%d", expectedLine+1), fmt.Sprintf("Unexpected stdlib pos: %v", entries[0]["pos"]))
 }
 
 func TestVerbosityFlagDoesNotRegisterOnCommandLine(t *testing.T) {
@@ -478,7 +598,6 @@ func TestVerbosityFlagReturnsNonNil(t *testing.T) {
 }
 
 func TestVerbosityFlagSharesDefaultVerbosity(t *testing.T) {
-	setUp()
 	original := defaultVerbosity
 	defer func() { defaultVerbosity = original }()
 
@@ -488,36 +607,31 @@ func TestVerbosityFlagSharesDefaultVerbosity(t *testing.T) {
 	}
 	assert(t, defaultVerbosity == 5, "VerbosityFlag value must be shared with defaultVerbosity")
 
-	log := MakeLogger(MockLogger{})
+	log, _ := newTestLogger()
 	assert(t, log.verbosityLevel == 5, "MakeLogger must pick up updated defaultVerbosity")
-	tearDown()
 }
 
 func TestInfofVerbosity(t *testing.T) {
-	setUp()
-	log := MakeLogger(MockLogger{})
-	log.SetLogLevel(INFO)
-	log.SetVerbosityLevel(2)
+	log, buf := newTestLogger()
+	if err := log.SetLogLevel(INFO); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.SetVerbosityLevel(2); err != nil {
+		t.Fatal(err)
+	}
 
-	logCalled = false
 	log.V(3).Infof("This should not be logged: verbosity %d", 3)
-	assert(t, !logCalled, "V(3).Infof() should not log when verbosity level is 2")
+	assert(t, buf.Len() == 0, "V(3).Infof() should not log when verbosity level is 2")
 
-	logCalled = false
 	log.V(2).Infof("This should be logged: verbosity %d", 2)
-	assert(t, logCalled, "V(2).Infof() should log when verbosity level is 2")
-
-	logEntry := logParams[len(logParams)-1].([]interface{})
-	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
-	assert(t, logEntry[1].(string) == LogLevelNames[INFO], "Logged line was not INFO level")
+	entries := parseLogEntries(t, buf)
+	assert(t, len(entries) == 1, "V(2).Infof() should log when verbosity level is 2")
+	assert(t, entries[0]["level"] == LogLevelNames[INFO], "Logged line was not INFO level")
 
 	warningLog := log.Level(WARNING)
-	logCalled = false
-	logParams = make([]interface{}, 0)
+	buf.Reset()
 	warningLog.V(3).Infof("This should not be logged: verbosity %d", 3)
-	assert(t, !logCalled, "V(3).Infof() should not log when verbosity level is 2, even after Level(WARNING)")
-
-	tearDown()
+	assert(t, buf.Len() == 0, "V(3).Infof() should not log when verbosity level is 2, even after Level(WARNING)")
 }
 
 func TestLogLibvirtLogLine(t *testing.T) {
@@ -624,7 +738,7 @@ func TestLogLibvirtLogLine(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var output bytes.Buffer
-			logger := MakeLogger(kitlog.NewJSONLogger(&output))
+			logger := MakeLogger(NewJSONLogger(&output))
 			logger.component = "test"
 
 			LogLibvirtLogLine(logger, tt.line)
