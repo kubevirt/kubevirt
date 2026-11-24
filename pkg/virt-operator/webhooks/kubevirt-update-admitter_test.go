@@ -897,6 +897,70 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 				"Gate1", "Gate2", "Gate3"),
 		)
 	})
+
+	Context("Configuration Validation", func() {
+		var admitter *KubeVirtUpdateAdmitter
+
+		BeforeEach(func() {
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+			admitter = NewKubeVirtUpdateAdmitter(nil, clusterConfig)
+		})
+
+		DescribeTable("should validate defaultNetworkInterface", func(networkInterface string, expectAllowed bool) {
+			oldKV := &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Name: "test"}}
+			newKV := oldKV.DeepCopy()
+			newKV.Spec.Configuration.NetworkConfiguration = &v1.NetworkConfiguration{
+				NetworkInterface: networkInterface,
+			}
+			response := admitKVUpdate(admitter, oldKV, newKV)
+			Expect(response.Allowed).To(Equal(expectAllowed))
+			if !expectAllowed {
+				Expect(response.Result.Details.Causes).To(ContainElement(HaveField("Field", "spec.configuration.network.defaultNetworkInterface")))
+			}
+		},
+			Entry("when unset", "", true),
+			Entry("when bridge", string(v1.BridgeInterface), true),
+			Entry("when masquerade", string(v1.MasqueradeInterface), true),
+			Entry("when slirp", string(v1.DeprecatedSlirpInterface), true),
+			Entry("when unsupported passtBinding", "passtBinding", false),
+		)
+
+		It("should reject update with invalid developer configuration values", func() {
+			oldKV := &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Name: "test"}}
+			newKV := oldKV.DeepCopy()
+			newKV.Spec.Configuration.DeveloperConfiguration = &v1.DeveloperConfiguration{
+				MemoryOvercommit:       -1,
+				CPUAllocationRatio:     -1,
+				LessPVCSpaceToleration: 150,
+			}
+			response := admitKVUpdate(admitter, oldKV, newKV)
+			Expect(response.Allowed).To(BeFalse())
+			Expect(response.Result.Details.Causes).To(ConsistOf(
+				HaveField("Field", "spec.configuration.developerConfiguration.memoryOvercommit"),
+				HaveField("Field", "spec.configuration.developerConfiguration.cpuAllocationRatio"),
+				HaveField("Field", "spec.configuration.developerConfiguration.pvcTolerateLessSpaceUpToPercent"),
+			))
+		})
+
+		DescribeTable("should validate developer configuration boundaries", func(devConfig *v1.DeveloperConfiguration, expectAllowed bool) {
+			oldKV := &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Name: "test"}}
+			newKV := oldKV.DeepCopy()
+			newKV.Spec.Configuration.DeveloperConfiguration = devConfig
+			response := admitKVUpdate(admitter, oldKV, newKV)
+			Expect(response.Allowed).To(Equal(expectAllowed))
+		},
+			Entry("when omitted/zero overcommit and ratio with 0% toleration",
+				&v1.DeveloperConfiguration{LessPVCSpaceToleration: 0}, true),
+			Entry("when positive overcommit and ratio with 100% toleration",
+				&v1.DeveloperConfiguration{
+					MemoryOvercommit:       100,
+					CPUAllocationRatio:     10,
+					LessPVCSpaceToleration: 100,
+				}, true),
+			Entry("when negative pvcTolerateLessSpaceUpToPercent",
+				&v1.DeveloperConfiguration{LessPVCSpaceToleration: -1}, false),
+		)
+	})
 })
 
 func admitKVUpdate(admitter *KubeVirtUpdateAdmitter, oldKV, newKV *v1.KubeVirt) *admissionv1.AdmissionResponse {
