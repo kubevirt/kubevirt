@@ -19,8 +19,9 @@
 package cpuhook
 
 import (
-	"encoding/xml"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"libvirt.org/go/libvirtxml"
 
@@ -33,7 +34,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/iothreads"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/vcpu"
-	convxml "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/libvirtxml"
 )
 
 // CPUDedicatedHook handles CPU pinning adjustments for dedicated CPU migrations.
@@ -55,8 +55,12 @@ func CPUDedicatedHook(c *convertertypes.ConverterContext, vmi *v1.VirtualMachine
 	domain.CPUTune = cpuTune
 
 	if isNUMAPassthrough(vmi) {
-		if err := setNUMATune(vmi, domain, c.Topology, c.CPUSet); err != nil {
-			return err
+		numaTune, err := numaTuneForTarget(vmi, domain, c.Topology, cpuTune.VCPUPin)
+		if err != nil {
+			return fmt.Errorf("failed to calculate passed through NUMA topology: %w", err)
+		}
+		if numaTune != nil {
+			domain.NUMATune = numaTune
 		}
 	}
 
@@ -183,40 +187,60 @@ func isNUMAPassthrough(vmi *v1.VirtualMachineInstance) bool {
 	return vmi.Spec.Domain.CPU.NUMA != nil && vmi.Spec.Domain.CPU.NUMA.GuestMappingPassthrough != nil
 }
 
-// setNUMATune pins the memory of the guest NUMA cells to the host NUMA cells
-// of their vCPUs, for NUMA passthrough.
-func setNUMATune(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain, topology *cmdv1.Topology, cpuSet []int) error {
-	xmlstr, err := domain.Marshal()
-	if err != nil {
-		return fmt.Errorf("failed to marshal domain to XML: %w", err)
-	}
-
-	var apiDomainSpec api.DomainSpec
-	err = xml.Unmarshal([]byte(xmlstr), &apiDomainSpec)
-	if err != nil {
-		return fmt.Errorf("failed to unmarshal XML to api.DomainSpec: %w", err)
-	}
-
-	processedDomain, err := generateDomainForTargetCPU(vmi, &apiDomainSpec, topology, cpuSet)
-	if err != nil {
-		return fmt.Errorf("failed to generate domain for target CPU set and topology: %w", err)
-	}
-
-	domain.NUMATune = convxml.ConvertKubeVirtNUMATuneToDomainNUMATune(processedDomain.Spec.NUMATune)
-	return nil
-}
-
-func generateDomainForTargetCPU(
+// numaTuneForTarget pins the memory of each guest NUMA cell to the host NUMA
+// cell its vCPUs are pinned to, the same way the converter does for NUMA
+// passthrough. It returns nil when the target reports no NUMA topology.
+func numaTuneForTarget(
 	vmi *v1.VirtualMachineInstance,
-	domSpec *api.DomainSpec,
+	domain *libvirtxml.Domain,
 	topology *cmdv1.Topology,
-	cpuSet []int,
-) (*api.Domain, error) {
-	domain := api.NewMinimalDomain(vmi.Name)
-	domain.Spec = *domSpec
-	if err := vcpu.AdjustDomainForTopologyAndCPUSet(domain, vmi, topology, cpuSet); err != nil {
-		return nil, err
+	vcpuPins []libvirtxml.DomainCPUTuneVCPUPin,
+) (*libvirtxml.DomainNUMATune, error) {
+	if topology == nil || len(topology.NumaCells) == 0 {
+		return nil, nil
+	}
+	if domain.MemoryBacking == nil || domain.MemoryBacking.MemoryHugePages == nil ||
+		vmi.Spec.Domain.Memory == nil || vmi.Spec.Domain.Memory.Hugepages == nil {
+		return nil, fmt.Errorf("passing through a numa topology is restricted to VMIs with hugepages enabled")
 	}
 
-	return domain, nil
+	hostCellOfCPU := map[uint32]uint32{}
+	for _, cell := range topology.NumaCells {
+		for _, cpu := range cell.Cpus {
+			hostCellOfCPU[cpu.Id] = cell.Id
+		}
+	}
+	usedHostCells := map[uint32]bool{}
+	for _, pin := range vcpuPins {
+		hostCPU, err := strconv.ParseUint(pin.CPUSet, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("expected only full cpu to be mapped, but got %v: %w", pin.CPUSet, err)
+		}
+		hostCell, exists := hostCellOfCPU[uint32(hostCPU)]
+		if !exists {
+			return nil, fmt.Errorf("vcpu %v is mapped to a not existing host cpu set %v", pin.VCPU, pin.CPUSet)
+		}
+		usedHostCells[hostCell] = true
+	}
+
+	// Guest NUMA cells are numbered in the order of the host NUMA cells they map to
+	numaTune := &libvirtxml.DomainNUMATune{}
+	var hostCellIDs []string
+	for _, cell := range topology.NumaCells {
+		if !usedHostCells[cell.Id] {
+			continue
+		}
+		hostCellID := strconv.Itoa(int(cell.Id))
+		numaTune.MemNodes = append(numaTune.MemNodes, libvirtxml.DomainNUMATuneMemNode{
+			CellID:  uint(len(hostCellIDs)),
+			Mode:    "strict",
+			Nodeset: hostCellID,
+		})
+		hostCellIDs = append(hostCellIDs, hostCellID)
+	}
+	numaTune.Memory = &libvirtxml.DomainNUMATuneMemory{
+		Mode:    "strict",
+		Nodeset: strings.Join(hostCellIDs, ","),
+	}
+	return numaTune, nil
 }

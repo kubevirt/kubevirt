@@ -231,6 +231,68 @@ var _ = Describe("Premigration Hook Server", func() {
 			),
 		)
 
+		Context("with NUMA passthrough", func() {
+			const hugepagesDomainXML = `<domain>
+  <memoryBacking>
+    <hugepages/>
+  </memoryBacking>
+  <numatune>
+    <memory mode="strict" nodeset="5,6"/>
+    <memnode cellid="0" mode="strict" nodeset="5"/>
+    <memnode cellid="1" mode="strict" nodeset="6"/>
+  </numatune>
+</domain>`
+
+			newNUMAPassthroughVMI := func() *v1.VirtualMachineInstance {
+				return newDedicatedVMI(4,
+					libvmi.WithNUMAGuestMappingPassthrough(),
+					libvmi.WithHugepages("2Mi"),
+					libvmi.WithGuestMemory("128Mi"),
+				)
+			}
+
+			DescribeTable("should pin the guest NUMA cells' memory to the host NUMA cells of their vCPUs",
+				func(topology *cmdv1.Topology, cpuSet []int, expectedNUMATune string) {
+					domain := runCPUDedicatedHook(newNUMAPassthroughVMI(), topology, cpuSet, hugepagesDomainXML)
+					Expect(canonicalXML(domain.NUMATune)).To(Equal(canonicalXML(parseXML[libvirtxml.DomainNUMATune](expectedNUMATune))))
+				},
+				Entry("on two host NUMA cells",
+					&cmdv1.Topology{NumaCells: []*cmdv1.Cell{
+						{Id: 0, Cpus: cpus(2, 3)},
+						{Id: 1, Cpus: cpus(4, 5)},
+					}},
+					[]int{2, 3, 4, 5},
+					`<numatune>
+  <memory mode="strict" nodeset="0,1"/>
+  <memnode cellid="0" mode="strict" nodeset="0"/>
+  <memnode cellid="1" mode="strict" nodeset="1"/>
+</numatune>`,
+				),
+				Entry("on the last two of four host NUMA cells",
+					&cmdv1.Topology{NumaCells: []*cmdv1.Cell{
+						{Id: 0, Cpus: cpus(0, 1)},
+						{Id: 1, Cpus: cpus(2, 3)},
+						{Id: 2, Cpus: cpus(4, 5)},
+						{Id: 3, Cpus: cpus(6, 7)},
+					}},
+					[]int{4, 5, 6, 7},
+					`<numatune>
+  <memory mode="strict" nodeset="2,3"/>
+  <memnode cellid="0" mode="strict" nodeset="2"/>
+  <memnode cellid="1" mode="strict" nodeset="3"/>
+</numatune>`,
+				),
+			)
+
+			It("should fail without hugepages", func() {
+				vmi := newDedicatedVMI(2, libvmi.WithNUMAGuestMappingPassthrough())
+				c := &convertertypes.ConverterContext{CPUSet: []int{2, 3}, Topology: singleCellTopology(2, 3)}
+
+				Expect(cpuhook.CPUDedicatedHook(c, vmi, &libvirtxml.Domain{})).To(
+					MatchError(ContainSubstring("passing through a numa topology is restricted to VMIs with hugepages enabled")))
+			})
+		})
+
 		It("should keep the source numatune without NUMA passthrough", func() {
 			const domXML = `<domain>
   <numatune>
