@@ -6041,6 +6041,189 @@ var _ = Describe("VirtualMachine", func() {
 					return &v1.VolumeUpdateState{VolumeMigrationState: migState(src, dst)}
 				}
 
+				Context("cancelling a chained volume migration", func() {
+					const (
+						startupClaim      = "pvc-a"
+						secondSourceClaim = "pvc-b"
+						secondTargetClaim = "pvc-c"
+						unrelatedClaim    = "pvc-d"
+					)
+
+					setRolloutStrategy := func(strategy v1.VMRolloutStrategy) {
+						testutils.UpdateFakeKubeVirtClusterConfig(kvStore, &v1.KubeVirt{
+							Spec: v1.KubeVirtSpec{
+								Configuration: v1.KubeVirtConfiguration{
+									VMRolloutStrategy: &strategy,
+								},
+							},
+						})
+					}
+
+					// newChainedMigrationFixture creates a self-contained VM/VMI pair that
+					// started on startupClaim, previously migrated to secondSourceClaim,
+					// and is now cancelling a second migration to secondTargetClaim.
+					newChainedMigrationFixture := func() (*v1.VirtualMachineSpec, *v1.VirtualMachine, *v1.VirtualMachineInstance) {
+						startupVMI := libvmi.New(libvmi.WithNamespace(ns), libvmi.WithPersistentVolumeClaim(diskName, startupClaim))
+						vm := libvmi.NewVirtualMachine(startupVMI.DeepCopy())
+						startupRevision := vm.Spec.DeepCopy()
+
+						vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondSourceClaim
+
+						runningVMI := startupVMI.DeepCopy()
+						runningVMI.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondTargetClaim
+						runningVMI.Status.MigratedVolumes = migVols(secondSourceClaim, secondTargetClaim)
+						runningVMI.Status.Conditions = []v1.VirtualMachineInstanceCondition{{
+							Type:   v1.VirtualMachineInstanceVolumesChange,
+							Status: k8sv1.ConditionTrue,
+						}}
+
+						return startupRevision, vm, runningVMI
+					}
+
+					It("should allow reverting to the second migration's source and keep it after cancellation", func() {
+						setRolloutStrategy(liveUpdate)
+						startupRevision, vm, vmi := newChainedMigrationFixture()
+						client := virtFakeClient.KubevirtV1().VirtualMachineInstances(ns)
+						vmi, err := client.Create(context.Background(), vmi, metav1.CreateOptions{})
+						Expect(err).NotTo(HaveOccurred())
+
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeFalse())
+						Expect(controller.handleVolumeUpdateRequest(vm, vmi)).To(Succeed())
+
+						vmi, err = client.Get(context.Background(), vmi.Name, metav1.GetOptions{})
+						Expect(err).NotTo(HaveOccurred())
+						Expect(vmi.Spec.Volumes[0].PersistentVolumeClaim.ClaimName).To(Equal(secondSourceClaim))
+						Expect(vmi.Status.MigratedVolumes).To(BeEmpty())
+						Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+							v1.VirtualMachineInstanceVolumesChange, k8sv1.ConditionFalse, v1.VirtualMachineInstanceReasonVolumesChangeCancellation)).To(BeTrue())
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeFalse())
+						Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+					})
+
+					It("should allow initiating and cancelling a second migration from an already-migrated state", func() {
+						setRolloutStrategy(liveUpdate)
+						startupVMI := libvmi.New(libvmi.WithNamespace(ns), libvmi.WithPersistentVolumeClaim(diskName, startupClaim))
+						vm := libvmi.NewVirtualMachine(startupVMI.DeepCopy())
+						startupRevision := vm.Spec.DeepCopy()
+
+						// Start from a steady state after a completed first migration (pvc-a -> pvc-b).
+						vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondSourceClaim
+						vmi := startupVMI.DeepCopy()
+						vmi.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondSourceClaim
+
+						for _, claimName := range []string{secondSourceClaim, secondTargetClaim} {
+							Expect(controller.pvcStore.Add(&k8sv1.PersistentVolumeClaim{
+								Name:      claimName,
+								Namespace: ns,
+							})).To(Succeed())
+						}
+
+						client := virtFakeClient.KubevirtV1().VirtualMachineInstances(ns)
+						vmi, err := client.Create(context.Background(), vmi, metav1.CreateOptions{})
+						Expect(err).NotTo(HaveOccurred())
+
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeFalse())
+						Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+
+						// Initiate a second migration (pvc-b -> pvc-c).
+						vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondTargetClaim
+						vm.Spec.UpdateVolumesStrategy = new(v1.UpdateVolumesStrategyMigration)
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeFalse())
+						Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+						// First reconciliation patches vmi.Status.MigratedVolumes; second reconciliation patches vmi.Spec.Volumes.
+						Expect(controller.handleVolumeUpdateRequest(vm, vmi)).To(Succeed())
+
+						vmi, err = client.Get(context.Background(), vmi.Name, metav1.GetOptions{})
+						Expect(err).NotTo(HaveOccurred())
+						Expect(vmi.Status.MigratedVolumes).To(HaveLen(1))
+						Expect(vmi.Status.MigratedVolumes[0].VolumeName).To(Equal(diskName))
+						Expect(vmi.Status.MigratedVolumes[0].SourcePVCInfo.ClaimName).To(Equal(secondSourceClaim))
+						Expect(vmi.Status.MigratedVolumes[0].DestinationPVCInfo.ClaimName).To(Equal(secondTargetClaim))
+						Expect(vm.Status.VolumeUpdateState).ToNot(BeNil())
+						Expect(vm.Status.VolumeUpdateState.VolumeMigrationState).ToNot(BeNil())
+						Expect(vm.Status.VolumeUpdateState.VolumeMigrationState.MigratedVolumes).To(Equal(vmi.Status.MigratedVolumes))
+
+						Expect(controller.handleVolumeUpdateRequest(vm, vmi)).To(Succeed())
+						vmi, err = client.Get(context.Background(), vmi.Name, metav1.GetOptions{})
+						Expect(err).NotTo(HaveOccurred())
+						Expect(vmi.Spec.Volumes[0].PersistentVolumeClaim.ClaimName).To(Equal(secondTargetClaim))
+
+						// Simulate the migration in progress on the VMI, then cancel it back to pvc-b.
+						vmi.Status.Conditions = append(vmi.Status.Conditions, v1.VirtualMachineInstanceCondition{
+							Type:   v1.VirtualMachineInstanceVolumesChange,
+							Status: k8sv1.ConditionTrue,
+						})
+						vmi, err = client.Update(context.Background(), vmi, metav1.UpdateOptions{})
+						Expect(err).NotTo(HaveOccurred())
+
+						vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondSourceClaim
+						vm.Spec.UpdateVolumesStrategy = nil
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeFalse())
+						Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+						Expect(controller.handleVolumeUpdateRequest(vm, vmi)).To(Succeed())
+
+						vmi, err = client.Get(context.Background(), vmi.Name, metav1.GetOptions{})
+						Expect(err).NotTo(HaveOccurred())
+						Expect(vmi.Spec.Volumes[0].PersistentVolumeClaim.ClaimName).To(Equal(secondSourceClaim))
+						Expect(vmi.Status.MigratedVolumes).To(BeEmpty())
+						Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+							v1.VirtualMachineInstanceVolumesChange, k8sv1.ConditionFalse, v1.VirtualMachineInstanceReasonVolumesChangeCancellation)).To(BeTrue())
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeFalse())
+						Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+					})
+
+					It("should require a restart when replacing a migrated claim back to the startup claim", func() {
+						setRolloutStrategy(liveUpdate)
+						startupVMI := libvmi.New(libvmi.WithNamespace(ns), libvmi.WithPersistentVolumeClaim(diskName, startupClaim))
+						vm := libvmi.NewVirtualMachine(startupVMI.DeepCopy())
+						startupRevision := vm.Spec.DeepCopy()
+
+						runningVMI := startupVMI.DeepCopy()
+						runningVMI.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = secondSourceClaim
+
+						Expect(controller.syncRestartRequired(startupRevision, vm, runningVMI)).To(BeTrue())
+					})
+
+					It("should require a restart when cancelling under Stage rollout strategy", func() {
+						setRolloutStrategy(stage)
+						startupRevision, vm, vmi := newChainedMigrationFixture()
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeTrue())
+					})
+
+					DescribeTable("should still require a restart", func(mutate func(*v1.VirtualMachineSpec, *v1.VirtualMachine, *v1.VirtualMachineInstance)) {
+						setRolloutStrategy(liveUpdate)
+						startupRevision, vm, vmi := newChainedMigrationFixture()
+						mutate(startupRevision, vm, vmi)
+						Expect(controller.syncRestartRequired(startupRevision, vm, vmi)).To(BeTrue())
+					},
+						Entry("when replacement is explicitly requested", func(_ *v1.VirtualMachineSpec, vm *v1.VirtualMachine, _ *v1.VirtualMachineInstance) {
+							vm.Spec.UpdateVolumesStrategy = new(v1.UpdateVolumesStrategyReplacement)
+						}),
+						Entry("when changing to an unrelated claim", func(_ *v1.VirtualMachineSpec, vm *v1.VirtualMachine, _ *v1.VirtualMachineInstance) {
+							vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = unrelatedClaim
+						}),
+						Entry("when changing back to the startup claim during cancellation", func(_ *v1.VirtualMachineSpec, vm *v1.VirtualMachine, _ *v1.VirtualMachineInstance) {
+							vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = startupClaim
+						}),
+						Entry("when only one of two migrating volumes is reverted", func(startupRevision *v1.VirtualMachineSpec, vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) {
+							secondVolume := libvmi.New(libvmi.WithPersistentVolumeClaim("disk1", "target")).Spec.Volumes[0]
+							vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, secondVolume)
+							vmi.Spec.Volumes = append(vmi.Spec.Volumes, secondVolume)
+							startupRevision.Template.Spec.Volumes = append(startupRevision.Template.Spec.Volumes, secondVolume)
+
+							secondMigration := migVols("source", "target")[0]
+							secondMigration.VolumeName = secondVolume.Name
+							vmi.Status.MigratedVolumes = append(vmi.Status.MigratedVolumes, secondMigration)
+						}),
+						Entry("when changing the disk bus", func(_ *v1.VirtualMachineSpec, vm *v1.VirtualMachine, _ *v1.VirtualMachineInstance) {
+							vm.Spec.Template.Spec.Domain.Devices.Disks[0].Disk.Bus = v1.DiskBusSATA
+						}),
+						Entry("when changing the volume's read-only flag", func(_ *v1.VirtualMachineSpec, vm *v1.VirtualMachine, _ *v1.VirtualMachineInstance) {
+							vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ReadOnly = true
+						}),
+					)
+				})
+
 				DescribeTable("should handle migratedVolumes propagation from VMI to VM", func(
 					volClaim string,
 					vmiMigratedVols []v1.StorageMigratedVolumeInfo,
@@ -7597,7 +7780,7 @@ var _ = Describe("VirtualMachine", func() {
 			oldVm.Spec.Template.Spec.Volumes = oldVols
 			newVm.Spec.Template.Spec.Volumes = newVols
 
-			Expect(validLiveUpdateVolumes(&oldVm.Spec, newVm)).To(Equal(expectValid))
+			Expect(validLiveUpdateVolumes(&oldVm.Spec, newVm, nil, false)).To(Equal(expectValid))
 		},
 			Entry("without changes", []v1.Volume{createPVCVol("vol1", "test1", false)}, []v1.Volume{createPVCVol("vol1", "test1", false)}, true),
 			Entry("for container disks", []v1.Volume{{Name: "vol1", ContainerDisk: &v1.ContainerDiskSource{Image: "test1"}}},
