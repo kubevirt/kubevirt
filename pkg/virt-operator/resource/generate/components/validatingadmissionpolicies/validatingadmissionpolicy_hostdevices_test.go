@@ -38,12 +38,19 @@ import (
 )
 
 const (
-	controllerUser = "system:serviceaccount:kubevirt:kubevirt-controller"
-	otherUser      = "system:serviceaccount:tenant:default"
-	usbResource    = "devices.kubevirt.io/usb"
-	gpuResource    = "nvidia.com/TU104GL_Tesla_T4"
-	mdevResource   = "nvidia.com/GRID_T4-1Q"
-	kvmResource    = "devices.kubevirt.io/kvm"
+	controllerUser     = "system:serviceaccount:kubevirt:kubevirt-controller"
+	otherUser          = "system:serviceaccount:tenant:default"
+	usbResource        = "devices.kubevirt.io/usb"
+	gpuResource        = "nvidia.com/TU104GL_Tesla_T4"
+	mdevResource       = "nvidia.com/GRID_T4-1Q"
+	kvmResource        = "devices.kubevirt.io/kvm"
+	tunResource        = "devices.kubevirt.io/tun"
+	vhostNetResource   = "devices.kubevirt.io/vhost-net"
+	sevResource        = "devices.kubevirt.io/sev"
+	vhostVsockResource = "devices.kubevirt.io/vhost-vsock"
+	tdxResource        = "devices.kubevirt.io/tdx"
+	iommufdResource    = "devices.kubevirt.io/iommufd"
+	prHelperResource   = "devices.kubevirt.io/pr-helper"
 )
 
 func kubeVirtParams(cfg v1.KubeVirtConfiguration) map[string]interface{} {
@@ -248,5 +255,35 @@ var _ = Describe("Host device ValidatingAdmissionPolicy", func() {
 		}
 		Expect(admitHostDevice(podWithResources(nil, resourceList(usbResource, "1")), cfg, otherUser)).To(Succeed())
 		Expect(admitHostDevice(podWithResources(nil, resourceList("intel.com/qat", "1")), cfg, otherUser)).NotTo(Succeed())
+	})
+
+	DescribeTable("should restrict virt-handler's feature-gated plugins regardless of enablement",
+		func(resourceName, username string, admit bool) {
+			err := admitHostDevice(podWithResources(nil, resourceList(resourceName, "1")), v1.KubeVirtConfiguration{}, username)
+			if admit {
+				Expect(err).NotTo(HaveOccurred())
+				return
+			}
+			Expect(err).To(MatchError(ContainSubstring(vap.HostDevicesRestrictionErr)))
+		},
+		Entry("sev", sevResource, otherUser, false),
+		Entry("vhost-vsock", vhostVsockResource, otherUser, false),
+		Entry("tdx", tdxResource, otherUser, false),
+		Entry("iommufd", iommufdResource, otherUser, false),
+		Entry("pr-helper", prHelperResource, otherUser, false),
+		Entry("kvm stays allocatable", kvmResource, otherUser, true),
+		Entry("tun stays allocatable", tunResource, otherUser, true),
+		Entry("vhost-net stays allocatable", vhostNetResource, otherUser, true),
+		Entry("virt-controller may request sev", sevResource, controllerUser, true),
+	)
+
+	It("should deny a feature-gated device requested from an init container", func() {
+		pod := podWithResources(nil, nil)
+		pod.Spec.InitContainers = []corev1.Container{{
+			Name:      "init",
+			Image:     "registry.k8s.io/pause:3.10",
+			Resources: corev1.ResourceRequirements{Limits: resourceList(vhostVsockResource, "1")},
+		}}
+		Expect(admitHostDevice(pod, v1.KubeVirtConfiguration{}, otherUser)).To(MatchError(ContainSubstring(vap.HostDevicesRestrictionErr)))
 	})
 })
