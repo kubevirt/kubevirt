@@ -41,31 +41,37 @@ const (
 
 	// HostDevicesRestrictionErr is returned when a pod requests a KubeVirt-managed
 	// host device and the caller is not virt-controller.
-	HostDevicesRestrictionErr = "only the virt-controller service account may request host devices declared in permittedHostDevices"
+	HostDevicesRestrictionErr = "only the virt-controller service account may request host devices registered by virt-handler"
 
 	managedHostDeviceResourcesVar = "managedHostDeviceResources"
 )
 
 // managedHostDeviceNamesExpr lists the device-plugin resources virt-handler
-// registers from KubeVirt.spec.configuration.permittedHostDevices.
+// registers from KubeVirt.spec.configuration.permittedHostDevices, plus the
+// feature-gated plugins it registers beside that list.
 //
-// Keep this in sync with every JSON field of v1.PermittedHostDevices. A new
-// device category that is missing here is still registered by virt-handler and
-// becomes allocatable by any pod. The element types differ, so each field is
-// mapped on its own before the lists are concatenated. The unit test walks the
-// struct and fails when a JSON name is absent from this expression.
+// Keep the permittedHostDevices half in sync with every JSON field of
+// v1.PermittedHostDevices. A new device category that is missing here is still
+// registered by virt-handler and becomes allocatable by any pod. The element
+// types differ, so each field is mapped on its own before the lists are
+// concatenated. The unit test walks the struct and fails when a JSON name is
+// absent from this expression. externalResourceProvider devices are excluded:
+// another plugin owns them.
 //
-// externalResourceProvider devices are excluded: another plugin owns them.
-// Feature-gated plugins that virt-handler registers outside permittedHostDevices
-// (sev, vhost-vsock, the TDX-QGS socket, iommufd, and the persistent-reservation
-// helper) are not listed here.
+// SEV, vhost-vsock, TDX, iommufd, and pr-helper are listed unconditionally.
+// When virt-handler has not registered the plugin, nothing of ours is
+// allocatable, so denying the name costs nothing and cannot drift when a gate
+// graduates. The names match pkg/virt-controller/services. kvm, tun, and
+// vhost-net stay out of this list.
 const managedHostDeviceNamesExpr = `
 	params.spec.?configuration.?permittedHostDevices.?pciHostDevices.orValue([]).filter(d,
 		d.resourceName != "" && !d.?externalResourceProvider.orValue(false)).map(d, d.resourceName)
 	+ params.spec.?configuration.?permittedHostDevices.?mediatedDevices.orValue([]).filter(d,
 		d.resourceName != "" && !d.?externalResourceProvider.orValue(false)).map(d, d.resourceName)
 	+ params.spec.?configuration.?permittedHostDevices.?usb.orValue([]).filter(d,
-		d.resourceName != "" && !d.?externalResourceProvider.orValue(false)).map(d, d.resourceName)`
+		d.resourceName != "" && !d.?externalResourceProvider.orValue(false)).map(d, d.resourceName)
+	+ ["devices.kubevirt.io/sev", "devices.kubevirt.io/vhost-vsock", "devices.kubevirt.io/tdx",
+		"devices.kubevirt.io/iommufd", "devices.kubevirt.io/pr-helper"]`
 
 // podRequestsExtendedResourceExpr matches a pod whose container or init-container
 // limits name an extended resource. Pod.spec is required, so it is not guarded
@@ -92,15 +98,15 @@ const podRequestsManagedHostDeviceExpr = `
 // NewHostDevicesValidatingAdmissionPolicy denies pods that request a host device
 // virt-handler itself exposes, unless virt-controller is creating the pod.
 //
-// Device plugins have no authorization scope, so a resource name listed in
-// spec.configuration.permittedHostDevices can otherwise be allocated to any pod
-// in the cluster. Extended-resource requests cannot be added after the pod is
-// created, so the check runs on CREATE only and does not interfere with later
-// annotation or label updates. Devices with externalResourceProvider are left
-// alone: KubeVirt does not own that device plugin, and other workloads may
-// legitimately request it. Container and init-container limits are checked.
-// Requests are already defaulted from those limits, and ephemeral containers
-// cannot be set on create or carry resources.
+// Device plugins have no authorization scope, so a resource name virt-handler
+// registers can otherwise be allocated to any pod in the cluster.
+// Extended-resource requests cannot be added after the pod is created, so the
+// check runs on CREATE only and does not interfere with later annotation or
+// label updates. Devices with externalResourceProvider are left alone: KubeVirt
+// does not own that device plugin, and other workloads may legitimately request
+// it. Container and init-container limits are checked. Requests are already
+// defaulted from those limits, and ephemeral containers cannot be set on create
+// or carry resources.
 //
 // virtControllerServiceAccount is the full username, for example
 // system:serviceaccount:kubevirt:kubevirt-controller.
