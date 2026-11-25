@@ -28,7 +28,9 @@ import (
 	"kubevirt.io/client-go/log"
 
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
+	"kubevirt.io/kubevirt/pkg/util/hardware"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/iothreads"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/vcpu"
 	convxml "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/libvirtxml"
@@ -46,23 +48,17 @@ func CPUDedicatedHook(c *convertertypes.ConverterContext, vmi *v1.VirtualMachine
 	// assigned in the source node with the new CPUs assigned in the target node
 	setCPUTopology(vmi, domain)
 
-	xmlstr, err := domain.Marshal()
+	cpuTune, err := cpuTuneForTarget(vmi, domain, c.Topology, c.CPUSet)
 	if err != nil {
-		return fmt.Errorf("failed to marshal domain to XML: %w", err)
+		return fmt.Errorf("failed to pin the domain to the target CPUs: %w", err)
 	}
+	domain.CPUTune = cpuTune
 
-	var apiDomainSpec api.DomainSpec
-	err = xml.Unmarshal([]byte(xmlstr), &apiDomainSpec)
-	if err != nil {
-		return fmt.Errorf("failed to unmarshal XML to api.DomainSpec: %w", err)
+	if isNUMAPassthrough(vmi) {
+		if err := setNUMATune(vmi, domain, c.Topology, c.CPUSet); err != nil {
+			return err
+		}
 	}
-
-	processedDomain, err := generateDomainForTargetCPU(vmi, &apiDomainSpec, c.Topology, c.CPUSet)
-	if err != nil {
-		return fmt.Errorf("failed to generate domain for target CPU set and topology: %w", err)
-	}
-
-	convertCPUDedicatedFields(processedDomain, domain)
 
 	log.Log.Object(vmi).Info("cpuDedicatedHook: CPU dedicated processing completed")
 	return nil
@@ -91,6 +87,125 @@ func setCPUTopology(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain) {
 	}
 }
 
+// cpuTuneForTarget pins the vCPUs, the emulator thread and the IOThreads to
+// the target CPUs, the same way vcpu.AdjustDomainForTopologyAndCPUSet does.
+func cpuTuneForTarget(
+	vmi *v1.VirtualMachineInstance,
+	domain *libvirtxml.Domain,
+	topology *cmdv1.Topology,
+	cpuSet []int,
+) (*libvirtxml.DomainCPUTune, error) {
+	if iothreads.HasIOThreads(vmi) && domain.IOThreads == 0 {
+		return nil, fmt.Errorf("domain is missing IOThreads")
+	}
+
+	cpuPool := newCPUPool(vmi, domain, topology, cpuSet)
+	vcpuPins, err := cpuPool.FitCores()
+	if err != nil {
+		return nil, fmt.Errorf("failed to pin vCPUs: %w", err)
+	}
+	cpuTune := &libvirtxml.DomainCPUTune{}
+	for _, pin := range vcpuPins.VCPUPin {
+		cpuTune.VCPUPin = append(cpuTune.VCPUPin, libvirtxml.DomainCPUTuneVCPUPin{
+			VCPU:   uint(pin.VCPU),
+			CPUSet: pin.CPUSet,
+		})
+	}
+
+	// Supplemental pool IOThreads are pinned before the emulator thread
+	// because they increase the pinned CPU count, which affects emulator parity
+	supplementalThreads := iothreads.SupplementalPoolThreadCount(vmi)
+	if supplementalThreads > 0 {
+		cpuSets, err := vcpu.SupplementalIOThreadCPUSets(cpuPool, vmi)
+		if err != nil {
+			return nil, fmt.Errorf("failed to pin supplemental pool IOThreads: %w", err)
+		}
+		appendIOThreadPins(cpuTune, cpuSets)
+	}
+
+	var emulatorCPUSet string
+	if vmi.Spec.Domain.CPU.IsolateEmulatorThread {
+		pinnedCPUs := hardware.GetNumberOfVCPUs(vmi.Spec.Domain.CPU) + int64(supplementalThreads)
+		emulatorCPUSet, err = vcpu.FormatEmulatorThreadPin(cpuPool, vmi.Annotations, pinnedCPUs)
+		if err != nil {
+			return nil, fmt.Errorf("failed to pin the emulator thread: %w", err)
+		}
+		cpuTune.EmulatorPin = &libvirtxml.DomainCPUTuneEmulatorPin{CPUSet: emulatorCPUSet}
+	}
+
+	// Auto and shared IOThreads may share the emulator thread's CPU, so they
+	// are pinned after it
+	if iothreads.HasIOThreads(vmi) && supplementalThreads == 0 {
+		cpuSets, err := vcpu.IOThreadCPUSets(vmi, int(domain.IOThreads), emulatorCPUSet, cpuSet)
+		if err != nil {
+			return nil, fmt.Errorf("failed to pin IOThreads: %w", err)
+		}
+		appendIOThreadPins(cpuTune, cpuSets)
+	}
+
+	return cpuTune, nil
+}
+
+// newCPUPool returns the pool the target CPUs are taken from. With
+// hotpluggable sockets, only the enabled sockets need CPUs.
+func newCPUPool(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain, topology *cmdv1.Topology, cpuSet []int) vcpu.VCPUPool {
+	requestedTopology := &api.CPUTopology{
+		Sockets: uint32(domain.CPU.Topology.Sockets),
+		Cores:   uint32(domain.CPU.Topology.Cores),
+		Threads: uint32(domain.CPU.Topology.Threads),
+	}
+	if vmi.Spec.Domain.CPU.MaxSockets != 0 && domain.VCPUs != nil {
+		disabledVCPUs := 0
+		for _, domainVCPU := range domain.VCPUs.VCPU {
+			if domainVCPU.Enabled != "yes" {
+				disabledVCPUs++
+			}
+		}
+		requestedTopology.Sockets -= uint32(disabledVCPUs) / (requestedTopology.Cores * requestedTopology.Threads)
+	}
+
+	if isNUMAPassthrough(vmi) {
+		return vcpu.NewStrictCPUPool(requestedTopology, topology, cpuSet)
+	}
+	return vcpu.NewRelaxedCPUPool(requestedTopology, topology, cpuSet)
+}
+
+func appendIOThreadPins(cpuTune *libvirtxml.DomainCPUTune, cpuSets []string) {
+	for i, cpuSet := range cpuSets {
+		cpuTune.IOThreadPin = append(cpuTune.IOThreadPin, libvirtxml.DomainCPUTuneIOThreadPin{
+			IOThread: uint(i + 1),
+			CPUSet:   cpuSet,
+		})
+	}
+}
+
+func isNUMAPassthrough(vmi *v1.VirtualMachineInstance) bool {
+	return vmi.Spec.Domain.CPU.NUMA != nil && vmi.Spec.Domain.CPU.NUMA.GuestMappingPassthrough != nil
+}
+
+// setNUMATune pins the memory of the guest NUMA cells to the host NUMA cells
+// of their vCPUs, for NUMA passthrough.
+func setNUMATune(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain, topology *cmdv1.Topology, cpuSet []int) error {
+	xmlstr, err := domain.Marshal()
+	if err != nil {
+		return fmt.Errorf("failed to marshal domain to XML: %w", err)
+	}
+
+	var apiDomainSpec api.DomainSpec
+	err = xml.Unmarshal([]byte(xmlstr), &apiDomainSpec)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal XML to api.DomainSpec: %w", err)
+	}
+
+	processedDomain, err := generateDomainForTargetCPU(vmi, &apiDomainSpec, topology, cpuSet)
+	if err != nil {
+		return fmt.Errorf("failed to generate domain for target CPU set and topology: %w", err)
+	}
+
+	domain.NUMATune = convxml.ConvertKubeVirtNUMATuneToDomainNUMATune(processedDomain.Spec.NUMATune)
+	return nil
+}
+
 func generateDomainForTargetCPU(
 	vmi *v1.VirtualMachineInstance,
 	domSpec *api.DomainSpec,
@@ -104,9 +219,4 @@ func generateDomainForTargetCPU(
 	}
 
 	return domain, nil
-}
-
-func convertCPUDedicatedFields(domain *api.Domain, domcfg *libvirtxml.Domain) {
-	domcfg.CPUTune = convxml.ConvertKubeVirtCPUTuneToDomainCPUTune(domain.Spec.CPUTune)
-	domcfg.NUMATune = convxml.ConvertKubeVirtNUMATuneToDomainNUMATune(domain.Spec.NUMATune)
 }
