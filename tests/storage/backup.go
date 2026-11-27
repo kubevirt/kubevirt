@@ -1645,6 +1645,12 @@ func waitBackupSucceeded(virtClient kubecli.KubevirtClient, namespace string, ba
 		vmbackup, err = virtClient.VirtualMachineBackup(namespace).Get(context.Background(), backupName, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
+		if vmbackup.Status != nil {
+			failed := meta.FindStatusCondition(vmbackup.Status.Conditions, string(backupv1.ConditionFailed))
+			if failed != nil && failed.Status == metav1.ConditionTrue {
+				StopTrying(fmt.Sprintf("VirtualMachineBackup %s/%s failed: %s", namespace, backupName, failed.Message)).Now()
+			}
+		}
 		return vmbackup.Status
 	}, 180*time.Second, 2*time.Second).Should(And(
 		Not(BeNil()),
