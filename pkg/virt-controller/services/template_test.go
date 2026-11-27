@@ -2673,7 +2673,7 @@ var _ = Describe("Template", func() {
 				setTransparentHugePagesWithGuest := func(vmi *v1.VirtualMachineInstance) {
 					By("Setting transparent hugepages with guest memory")
 					vmi.Spec.Domain.Memory = &v1.Memory{
-						Guest: pointer.P(resource.MustParse("1Gi")),
+						Guest: new(resource.MustParse("1Gi")),
 						Hugepages: &v1.Hugepages{
 							PageSize: "2Mi",
 							Mode:     pointer.P(v1.HugepagesModeTransparent),
