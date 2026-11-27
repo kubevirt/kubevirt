@@ -23,6 +23,9 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 )
 
+// TransparentNUMAAlignment is the unit in bytes used to split guest RAM across NUMA cells.
+const TransparentNUMAAlignment = 1024 * 1024
+
 // EffectiveMode returns the hugepages mode for the VMI.
 // When unset, the mode is static (default k8s behavior).
 func EffectiveMode(hugepages *v1.Hugepages) v1.HugepagesMode {
