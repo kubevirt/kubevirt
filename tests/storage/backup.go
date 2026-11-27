@@ -91,7 +91,7 @@ var _ = Describe(SIG("Backup", func() {
 		virtClient = kubevirt.Client()
 	})
 
-	DescribeTable("Full Backup with source VirtualMachine", func(pvcSize string, expectedBackupCount int) {
+	DescribeTable("Full Backup with source VirtualMachine", func(expectedBackupCount int) {
 		dv := libdv.NewDataVolume(
 			libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
 			libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
@@ -110,7 +110,9 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), pvcSize, libstorage.WithStorageProfile())
+		backupSize := resource.MustParse(getBackupTargetPVCSize(virtClient, vm))
+		targetPVCSize := resource.NewQuantity(int64(expectedBackupCount)*backupSize.Value(), backupSize.Format)
+		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), targetPVCSize.String(), libstorage.WithStorageProfile())
 
 		By("Creating the backup")
 		backupName := backupName(vm.Name)
@@ -125,8 +127,8 @@ var _ = Describe(SIG("Backup", func() {
 		expectedDiskSizes := []int64{expectedDiskSize.Value()}
 		verifyBackupTargetPVCOutput(virtClient, targetPVC, vm.Name, expectedBackupCount, expectedDiskSizes)
 	},
-		Entry("should succeed", getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), 1),
-		Entry("2 backups to the same PVC should succeed", getDoubleTargetPVCSize(cd.AlpineVolumeSize), 2),
+		Entry("should succeed", 1),
+		Entry("2 backups to the same PVC should succeed", 2),
 	)
 
 	It("Should expose FS Freeze status early in backup", func() {
@@ -148,7 +150,7 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -228,8 +230,8 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		expectedDiskSize := resource.MustParse(cd.AlpineVolumeSize)
 
@@ -320,11 +322,7 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		// Calculate PVC sizes for full and incremental backups
-		totalSize := resource.MustParse(cd.AlpineVolumeSize)
-		blankSize := resource.MustParse(blankDiskSize)
-		totalSize.Add(blankSize)
-		fullBackupPVCSize := getTargetPVCSizeWithOverhead(totalSize.String())
+		fullBackupPVCSize := getBackupTargetPVCSize(virtClient, vm)
 
 		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), fullBackupPVCSize, libstorage.WithStorageProfile())
 		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), fullBackupPVCSize, libstorage.WithStorageProfile())
@@ -410,8 +408,8 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		expectedDiskSize := resource.MustParse(cd.AlpineVolumeSize)
 
@@ -520,10 +518,8 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		totalSize := resource.MustParse(cd.AlpineVolumeSize)
-		totalSize.Add(resource.MustParse(blankDiskSize))
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(totalSize.String()), libstorage.WithStorageProfile())
-		secondBackupPVC := libstorage.CreateFSPVC("second-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(totalSize.String()), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+		secondBackupPVC := libstorage.CreateFSPVC("second-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -592,8 +588,8 @@ var _ = Describe(SIG("Backup", func() {
 		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		secondBackupPVC := libstorage.CreateFSPVC("second-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+		secondBackupPVC := libstorage.CreateFSPVC("second-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		expectedDiskSize := resource.MustParse(cd.AlpineVolumeSize)
 
@@ -696,10 +692,7 @@ var _ = Describe(SIG("Backup", func() {
 		vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
-		totalSize := resource.MustParse(cd.AlpineVolumeSize)
-		hotplugSize := resource.MustParse(hotplugDiskSize)
-		totalSize.Add(hotplugSize)
-		fullBackupPVCSize := getTargetPVCSizeWithOverhead(totalSize.String())
+		fullBackupPVCSize := getBackupTargetPVCSize(virtClient, vm)
 
 		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), fullBackupPVCSize, libstorage.WithStorageProfile())
 
@@ -747,7 +740,7 @@ var _ = Describe(SIG("Backup", func() {
 			"Checkpoint name should be the same after restart")
 
 		By("Creating incremental backup after VM restart")
-		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 		incrementalBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, incrementalBackupPVC.Name, tracker.Name, waitBackupSucceeded)
 		Expect(incrementalBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)),
 			"Backup after VM restart should be Incremental (checkpoint was redefined with remaining disk)")
@@ -817,10 +810,7 @@ var _ = Describe(SIG("Backup", func() {
 		_, err = virtClient.CoreV1().Secrets(vm.Namespace).Create(context.Background(), tokenSecret, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
-		totalSize := resource.MustParse(cd.AlpineVolumeSize)
-		hotplugSize := resource.MustParse(hotplugDiskSize)
-		totalSize.Add(hotplugSize)
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(totalSize.String()), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating Full Pull Mode Backup covering both disks")
 		fullBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
@@ -1048,7 +1038,7 @@ var _ = Describe(SIG("Backup", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Creating scratch PVC for the Full Pull Mode Backup")
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating Full Pull Mode Backup")
 		fullBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
@@ -1156,10 +1146,7 @@ var _ = Describe(SIG("Backup", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Calculating combined disk size for Scratch PVC")
-		totalSize := resource.MustParse(cd.AlpineVolumeSize)
-		blankSize := resource.MustParse(secondaryDiskSize)
-		totalSize.Add(blankSize)
-		scratchPVCSize := getTargetPVCSizeWithOverhead(totalSize.String())
+		scratchPVCSize := getBackupTargetPVCSize(virtClient, vm)
 
 		By("Creating a Full Pull Mode Backup")
 		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), scratchPVCSize, libstorage.WithStorageProfile())
@@ -1240,7 +1227,7 @@ var _ = Describe(SIG("Backup", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Creating scratch PVC for the Pull Mode Backup")
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating Pull Mode Backup with a short TTL")
 		backup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
@@ -1299,7 +1286,7 @@ var _ = Describe(SIG("Backup", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Creating scratch PVC for the Pull Mode Backup")
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating Pull Mode Backup")
 		backup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
@@ -1398,7 +1385,7 @@ var _ = Describe(SIG("Backup", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			By("Creating scratch PVC for the Pull Mode Backup")
-			scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+			scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 			By("Creating Pull Mode Backup")
 			pullBackup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
@@ -1497,8 +1484,8 @@ var _ = Describe("Backup with migration", func() {
 			By("Verifying CBT is enabled")
 			libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-			fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.FedoraVolumeSize), libstorage.WithStorageProfile())
-			incrementalBackupPVC := libstorage.CreateFSPVC("incr-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.FedoraVolumeSize), libstorage.WithStorageProfile())
+			fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+			incrementalBackupPVC := libstorage.CreateFSPVC("incr-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 			By("Creating BackupTracker")
 			tracker := createBackupTracker(virtClient, vm)
@@ -1736,18 +1723,27 @@ func waitBackupExportReady(virtClient kubecli.KubevirtClient, namespace string, 
 	return vmbackup
 }
 
-func getTargetPVCSizeWithOverhead(originalSize string) string {
-	originalQuantity := resource.MustParse(originalSize)
-	smallerQuantity := originalQuantity.DeepCopy()
-	smallerQuantity.Set(int64(float64(originalQuantity.Value()) * 1.2))
-	return smallerQuantity.String()
-}
+func getBackupTargetPVCSize(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachine) string {
+	vm, err := virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+	ExpectWithOffset(1, err).ToNot(HaveOccurred())
 
-func getDoubleTargetPVCSize(originalSize string) string {
-	originalQuantity := resource.MustParse(originalSize)
-	smallerQuantity := originalQuantity.DeepCopy()
-	smallerQuantity.Set(int64(float64(originalQuantity.Value()) * 2.2))
-	return smallerQuantity.String()
+	var disksSize int64
+	for i := range vm.Spec.Template.Spec.Volumes {
+		volume := &vm.Spec.Template.Spec.Volumes[i]
+		if volume.DataVolume == nil && volume.PersistentVolumeClaim == nil {
+			continue
+		}
+		pvcName := storagetypes.PVCNameFromVirtVolume(volume)
+		pvc, err := virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Get(context.Background(), pvcName, metav1.GetOptions{})
+		ExpectWithOffset(1, err).ToNot(HaveOccurred())
+		size := libstorage.AllottedDiskSize(pvc)
+		ExpectWithOffset(1, size.IsZero()).To(BeFalse(), "PVC %s/%s of volume %s should be bound", pvc.Namespace, pvc.Name, volume.Name)
+		disksSize += size.Value()
+	}
+	ExpectWithOffset(1, disksSize).To(BeNumerically(">", 0), "VM %s/%s should have PVC-backed disks", vm.Namespace, vm.Name)
+
+	// Leave 20% for the filesystem and the backup file's metadata
+	return resource.NewQuantity(int64(float64(disksSize)*1.2), resource.BinarySI).String()
 }
 
 func createExecutorPod(targetPVC *corev1.PersistentVolumeClaim) *corev1.Pod {
@@ -2187,7 +2183,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
-		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Stopping the VM")
 		vm = libvmops.StopVirtualMachine(vm)
@@ -2216,8 +2212,8 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -2273,7 +2269,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -2304,7 +2300,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 		Expect(console.RunCommand(vmi, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", testDataSizeMB), 2*time.Minute)).ToNot(HaveOccurred())
 
 		By("Creating an online incremental backup against the redefined checkpoint")
-		incrementalPVC := libstorage.CreateFSPVC("online-incremental-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		incrementalPVC := libstorage.CreateFSPVC("online-incremental-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 		incrementalBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, incrementalPVC.Name, tracker.Name, waitBackupSucceeded)
 		Expect(incrementalBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)),
 			"a correctly redefined checkpoint should let this backup be incremental rather than falling back to Full")
@@ -2316,8 +2312,8 @@ var _ = Describe(SIG("Offline Backup", func() {
 	It("Offline push mode succeeds a second incremental with no changes since the base checkpoint", func() {
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		emptyBackupPVC := libstorage.CreateFSPVC("empty-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
+		emptyBackupPVC := libstorage.CreateFSPVC("empty-backup-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -2352,7 +2348,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
 		_, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -2400,7 +2396,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 		tokenValue, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
 
 		By("Creating scratch PVC for the offline pull backup")
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Stopping the VM so the backup runs offline")
 		vm = libvmops.StopVirtualMachine(vm)
@@ -2437,7 +2433,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 		tokenValue, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
 
 		By("Creating scratch PVC for the offline pull backup")
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getBackupTargetPVCSize(virtClient, vm), libstorage.WithStorageProfile())
 
 		By("Stopping the VM so the backup runs offline")
 		vm = libvmops.StopVirtualMachine(vm)
