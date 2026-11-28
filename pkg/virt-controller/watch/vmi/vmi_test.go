@@ -375,6 +375,25 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		})
 	})
 
+	DescribeTable("should reconcile VMIs when cluster launcher exemption permission changes", func(oldValue, newValue string, expected int) {
+		vmi := newPendingVirtualMachine("testvmi")
+		Expect(controller.vmiIndexer.Add(vmi)).To(Succeed())
+		oldKV := &virtv1.KubeVirt{ObjectMeta: metav1.ObjectMeta{
+			Labels: map[string]string{virtv1.AllowLauncherVersionCheckOptOutLabel: oldValue},
+		}}
+		updated := oldKV.DeepCopy()
+		updated.Labels[virtv1.AllowLauncherVersionCheckOptOutLabel] = newValue
+		controller.updateKubeVirt(oldKV, updated)
+		Expect(mockQueue.Len()).To(Equal(expected))
+	},
+		Entry("permission granted", "", "true", 1),
+		Entry("permission revoked", "true", "", 1),
+		Entry("permission disabled", "true", "false", 1),
+		Entry("permission invalid", "true", "invalid", 1),
+		Entry("equivalent permission", "true", "1", 0),
+		Entry("unrelated update", "", "false", 0),
+	)
+
 	Context("CPU DRA", func() {
 		dvVolumeSource := virtv1.VolumeSource{
 			DataVolume: &virtv1.DataVolumeSource{
@@ -2081,6 +2100,72 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			Expect(updatedPod.Labels).To(HaveKeyWithValue("kubevirt.io/created-by", "1234"))
 			Expect(updatedPod.Labels).To(HaveKeyWithValue(virtv1.OutdatedLauncherImageLabel, ""))
 		})
+		DescribeTable("should honor the VMI image-check exemption", func(value, clusterValue string, exempt bool) {
+			kv := testutils.GetFakeKubeVirtClusterConfig(kvStore).DeepCopy()
+			kv.Labels = map[string]string{virtv1.AllowLauncherVersionCheckOptOutLabel: clusterValue}
+			if clusterValue == "" {
+				delete(kv.Labels, virtv1.AllowLauncherVersionCheckOptOutLabel)
+			}
+			testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kv)
+			vmi := newPendingVirtualMachine("testvmi")
+			setReadyCondition(vmi, k8sv1.ConditionTrue, "")
+			vmi.Status.Phase = virtv1.Running
+			vmi.Labels = map[string]string{virtv1.OutdatedLauncherImageLabel: ""}
+			vmi.Labels[virtv1.SkipLauncherVersionCheckLabel] = value
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+			if pod.Labels == nil {
+				pod.Labels = make(map[string]string)
+			}
+			pod.Labels[virtv1.SkipLauncherVersionCheckLabel] = "true"
+			if exempt {
+				pod.Labels[virtv1.SkipLauncherVersionCheckLabel] = "false"
+			}
+			pod.Status.Conditions = append(pod.Status.Conditions, k8sv1.PodCondition{Type: k8sv1.PodReady, Status: k8sv1.ConditionTrue})
+			pod.Spec.Containers = append(pod.Spec.Containers, k8sv1.Container{Name: "compute", Image: "alternative"})
+			addVirtualMachine(vmi)
+			addActivePods(vmi, pod.UID, "")
+			addPod(pod)
+
+			sanityExecute()
+
+			updatedVMI, err := virtClientset.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(updatedVMI.Status.LauncherContainerImageVersion).To(Equal("alternative"))
+			if exempt {
+				Expect(updatedVMI.Labels).NotTo(HaveKey(virtv1.OutdatedLauncherImageLabel))
+			} else {
+				Expect(updatedVMI.Labels).To(HaveKey(virtv1.OutdatedLauncherImageLabel))
+			}
+			updatedPod, err := kubeClient.CoreV1().Pods(pod.Namespace).Get(context.Background(), pod.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(updatedVMI.Labels).To(HaveKeyWithValue(virtv1.SkipLauncherVersionCheckLabel, value))
+			if exempt {
+				Expect(updatedPod.Labels).NotTo(HaveKey(virtv1.OutdatedLauncherImageLabel))
+			} else {
+				Expect(updatedPod.Labels).To(HaveKey(virtv1.OutdatedLauncherImageLabel))
+			}
+		},
+			Entry("when explicitly enabled", "true", "true", true),
+			Entry("when value is 1", "1", "true", true),
+			Entry("when value is t", "t", "true", true),
+			Entry("when value is T", "T", "true", true),
+			Entry("when value is TRUE", "TRUE", "true", true),
+			Entry("when value is True", "True", "true", true),
+			Entry("when value is 0", "0", "true", false),
+			Entry("when value is f", "f", "true", false),
+			Entry("when value is F", "F", "true", false),
+			Entry("when value is FALSE", "FALSE", "true", false),
+			Entry("when value is False", "False", "true", false),
+			Entry("when value is invalid", "invalid", "true", false),
+			Entry("when disabled", "false", "true", false),
+			Entry("when empty", "", "true", false),
+			Entry("when cluster permission is missing", "true", "", false),
+			Entry("when cluster permission is false", "true", "false", false),
+			Entry("when cluster permission is invalid", "true", "invalid", false),
+			Entry("when cluster permission is truthy", "true", "1", true),
+			Entry("when neither opts in", "false", "false", false),
+		)
+
 		It("should remove outdated label if pod's image up-to-date and VMI is in running state", func() {
 			vmi := newPendingVirtualMachine("testvmi")
 			setReadyCondition(vmi, k8sv1.ConditionTrue, "")

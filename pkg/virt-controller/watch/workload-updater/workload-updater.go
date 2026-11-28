@@ -218,8 +218,14 @@ func (c *WorkloadUpdateController) updateVmi(oldObj, obj interface{}) {
 		return
 	}
 
-	// A volume cancellation needs reconciliation even while the migration is running.
+	// Exemption label changes must wake the updater even after periodic polling stops.
 	oldVMI, _ := oldObj.(*virtv1.VirtualMachineInstance)
+	if oldVMI != nil && oldVMI.Labels[virtv1.SkipLauncherVersionCheckLabel] != vmi.Labels[virtv1.SkipLauncherVersionCheckLabel] {
+		c.queue.AddAfter(key, defaultThrottleInterval)
+		return
+	}
+
+	// A volume cancellation needs reconciliation even while the migration is running.
 	if isVolumesUpdateCancelled(vmi) && !isVolumesUpdateCancelled(oldVMI) {
 		c.queue.AddAfter(key, defaultThrottleInterval)
 		return
@@ -305,7 +311,11 @@ func (c *WorkloadUpdateController) Execute() bool {
 	return true
 }
 
-func (c *WorkloadUpdateController) isOutdated(vmi *virtv1.VirtualMachineInstance) bool {
+func (c *WorkloadUpdateController) isOutdated(vmi *virtv1.VirtualMachineInstance, kv *virtv1.KubeVirt) bool {
+	return !vmi.ShouldSkipLauncherVersionCheck(kv) && c.hasOutdatedLauncherImage(vmi)
+}
+
+func (c *WorkloadUpdateController) hasOutdatedLauncherImage(vmi *virtv1.VirtualMachineInstance) bool {
 	if vmi.IsFinal() {
 		return false
 	}
@@ -317,11 +327,9 @@ func (c *WorkloadUpdateController) isOutdated(vmi *virtv1.VirtualMachineInstance
 	// either the VMI is either running or done migrating.
 	if vmi.Status.LauncherContainerImageVersion == "" {
 		return false
-	} else if vmi.Status.LauncherContainerImageVersion != c.launcherImage {
-		return true
 	}
 
-	return false
+	return vmi.Status.LauncherContainerImageVersion != c.launcherImage
 }
 
 func isHotplugInProgress(vmi *virtv1.VirtualMachineInstance) bool {
@@ -407,10 +415,12 @@ func (c *WorkloadUpdateController) getUpdateData(kv *virtv1.KubeVirt) *updateDat
 		case !vmi.IsRunning() || vmi.IsFinal() || vmi.DeletionTimestamp != nil:
 			// only consider running VMIs that aren't being shutdown
 			continue
-		case c.shouldAbortMigration(vmi) && !c.isOutdated(vmi):
+		// The exemption affects future image updates, not an image-update migration
+		// already in progress. Keep the underlying image check for cancellation.
+		case c.shouldAbortMigration(vmi) && !c.hasOutdatedLauncherImage(vmi):
 			data.abortChangeVMIs = append(data.abortChangeVMIs, vmi)
 			continue
-		case !c.isOutdated(vmi) && !c.doesRequireMigration(vmi):
+		case !c.isOutdated(vmi, kv) && !c.doesRequireMigration(vmi):
 			continue
 		}
 

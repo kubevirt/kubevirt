@@ -98,7 +98,8 @@ var _ = Describe("Workload Updater", func() {
 
 		kubeVirtInformer, _ := testutils.NewFakeInformerFor(&v1.KubeVirt{})
 
-		controller, _ = NewWorkloadUpdateController(expectedImage, vmiInformer, podInformer, migrationInformer, kubeVirtInformer, recorder, virtClient, config)
+		controller, err = NewWorkloadUpdateController(expectedImage, vmiInformer, podInformer, migrationInformer, kubeVirtInformer, recorder, virtClient, config)
+		Expect(err).NotTo(HaveOccurred())
 
 		// Set up mock client
 		virtClient.EXPECT().VirtualMachineInstanceMigration(k8sv1.NamespaceDefault).Return(fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(k8sv1.NamespaceDefault)).AnyTimes()
@@ -497,6 +498,158 @@ var _ = Describe("Workload Updater", func() {
 
 	})
 
+	DescribeTable("should exempt only explicitly labeled VMIs from image updates", func(value, clusterValue string, exempt bool) {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		pod := newLauncherPodForVMI(vmi)
+		vmi.Labels = map[string]string{v1.SkipLauncherVersionCheckLabel: value}
+		Expect(controller.podIndexer.Add(pod)).To(Succeed())
+		Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+		kv := newKubeVirt(0)
+		kv.Labels = map[string]string{v1.AllowLauncherVersionCheckOptOutLabel: clusterValue}
+		if clusterValue == "" {
+			delete(kv.Labels, v1.AllowLauncherVersionCheckOptOutLabel)
+		}
+		kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
+		Expect(controller.isOutdated(vmi, kv)).To(Equal(!exempt))
+		data := controller.getUpdateData(kv)
+		if exempt {
+			Expect(data.allOutdatedVMIs).To(BeEmpty())
+			Expect(data.migratableOutdatedVMIs).To(BeEmpty())
+		} else {
+			Expect(data.allOutdatedVMIs).To(ConsistOf(vmi))
+			Expect(data.migratableOutdatedVMIs).To(ConsistOf(vmi))
+		}
+
+		// An exemption must not prevent migrations for requested live updates.
+		vmi.Status.Conditions = append(vmi.Status.Conditions, v1.VirtualMachineInstanceCondition{
+			Type: v1.VirtualMachineInstanceMemoryChange, Status: k8sv1.ConditionTrue,
+		})
+		Expect(controller.getUpdateData(kv).migratableOutdatedVMIs).To(ConsistOf(vmi))
+
+		// Non-migratable exempt workloads must not fall back to eviction either.
+		vmi.Status.Conditions = nil
+		if exempt {
+			Expect(controller.getUpdateData(kv).evictOutdatedVMIs).To(BeEmpty())
+		} else {
+			Expect(controller.getUpdateData(kv).evictOutdatedVMIs).To(ConsistOf(vmi))
+		}
+
+		// Removing the label restores image-based detection.
+		updatedVMI := vmi.DeepCopy()
+		delete(updatedVMI.Labels, v1.SkipLauncherVersionCheckLabel)
+		Expect(controller.vmiStore.Update(updatedVMI)).To(Succeed())
+		vmi = updatedVMI
+		Expect(controller.isOutdated(vmi, kv)).To(BeTrue())
+	},
+		Entry("when explicitly enabled", "true", "true", true),
+		Entry("when value is 1", "1", "true", true),
+		Entry("when value is t", "t", "true", true),
+		Entry("when value is T", "T", "true", true),
+		Entry("when value is TRUE", "TRUE", "true", true),
+		Entry("when value is True", "True", "true", true),
+		Entry("when value is 0", "0", "true", false),
+		Entry("when value is f", "f", "true", false),
+		Entry("when value is F", "F", "true", false),
+		Entry("when value is FALSE", "FALSE", "true", false),
+		Entry("when value is False", "False", "true", false),
+		Entry("when value is invalid", "invalid", "true", false),
+		Entry("when disabled", "false", "true", false),
+		Entry("when empty", "", "true", false),
+		Entry("when cluster permission is missing", "true", "", false),
+		Entry("when cluster permission is false", "true", "false", false),
+		Entry("when cluster permission is invalid", "true", "invalid", false),
+		Entry("when cluster permission is truthy", "true", "1", true),
+		Entry("when neither opts in", "false", "false", false),
+	)
+
+	It("should ignore annotations and pod labels when the VMI has no opt-out label", func() {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		pod := newLauncherPodForVMI(vmi)
+		pod.Labels[v1.SkipLauncherVersionCheckLabel] = "true"
+		vmi.Annotations = map[string]string{v1.SkipLauncherVersionCheckLabel: "true"}
+		Expect(controller.podIndexer.Add(pod)).To(Succeed())
+		kv := newKubeVirt(0)
+		kv.Labels = map[string]string{v1.AllowLauncherVersionCheckOptOutLabel: "true"}
+		Expect(controller.isOutdated(vmi, kv)).To(BeTrue())
+	})
+
+	It("should honor the VMI exemption without a launcher pod", func() {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		vmi.Labels = map[string]string{v1.SkipLauncherVersionCheckLabel: "true"}
+		kv := newKubeVirt(0)
+		kv.Labels = map[string]string{v1.AllowLauncherVersionCheckOptOutLabel: "true"}
+		Expect(controller.isOutdated(vmi, kv)).To(BeFalse())
+		Expect(controller.isOutdated(vmi, nil)).To(BeTrue())
+	})
+
+	DescribeTable("should enqueue changes to a VMI's exemption label", func(oldValue, newValue string, expected int) {
+		Expect(controller.kubeVirtStore.Add(newKubeVirt(0))).To(Succeed())
+		queue := testutils.NewMockWorkQueue(controller.queue)
+		controller.queue = queue
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		vmi.Labels = map[string]string{v1.SkipLauncherVersionCheckLabel: oldValue}
+		updated := vmi.DeepCopy()
+		updated.Labels[v1.SkipLauncherVersionCheckLabel] = newValue
+		controller.updateVmi(vmi, updated)
+		Expect(queue.GetAddAfterEnqueueCount()).To(Equal(expected))
+	},
+		Entry("removal", "true", "", 1),
+		Entry("disabled", "true", "false", 1),
+		Entry("enabled", "", "true", 1),
+		Entry("unchanged exemption", "true", "true", 0),
+		Entry("changed request with default behavior", "", "false", 1),
+		Entry("equivalent truthy values", "true", "1", 1),
+		Entry("enabled with ParseBool", "false", "True", 1),
+		Entry("disabled with ParseBool", "1", "F", 1),
+		Entry("invalid value disables exemption", "true", "invalid", 1),
+	)
+
+	DescribeTable("should resume automatic migrations after revoking an exemption", func(revokeClusterPermission bool, value string) {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		pod := newLauncherPodForVMI(vmi)
+		vmi.Labels = map[string]string{v1.SkipLauncherVersionCheckLabel: "true"}
+		kv := newKubeVirt(0)
+		kv.Labels = map[string]string{v1.AllowLauncherVersionCheckOptOutLabel: "true"}
+		kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}
+		_, err := fakeVirtClient.KubevirtV1().KubeVirts(kv.Namespace).Create(context.Background(), kv, metav1.CreateOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+		Expect(controller.podIndexer.Add(pod)).To(Succeed())
+		addKubeVirt(kv)
+		sanityExecute()
+		Expect(recorder.Events).To(BeEmpty())
+
+		queue := testutils.NewMockWorkQueue(controller.queue)
+		controller.queue = queue
+		if revokeClusterPermission {
+			updatedKV := kv.DeepCopy()
+			if value == "" {
+				delete(updatedKV.Labels, v1.AllowLauncherVersionCheckOptOutLabel)
+			} else {
+				updatedKV.Labels[v1.AllowLauncherVersionCheckOptOutLabel] = value
+			}
+			Expect(controller.kubeVirtStore.Update(updatedKV)).To(Succeed())
+			controller.updateKubeVirt(kv, updatedKV)
+		} else {
+			updated := vmi.DeepCopy()
+			delete(updated.Labels, v1.SkipLauncherVersionCheckLabel)
+			Expect(controller.vmiStore.Update(updated)).To(Succeed())
+			controller.updateVmi(vmi, updated)
+		}
+		Expect(queue.GetAddAfterEnqueueCount()).To(Equal(1))
+		sanityExecute()
+		testutils.ExpectEvent(recorder, SuccessfulCreateVirtualMachineInstanceMigrationReason)
+		migrations, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(vmi.Namespace).List(context.Background(), metav1.ListOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(migrations.Items).To(HaveLen(1))
+		Expect(migrations.Items[0].Spec.VMIName).To(Equal(vmi.Name))
+	},
+		Entry("VMI label removed", false, ""),
+		Entry("cluster label removed", true, ""),
+		Entry("cluster label disabled", true, "false"),
+		Entry("cluster label invalid", true, "invalid"),
+	)
+
 	Context("LiveUpdate features", func() {
 		It("VMI needs to be migrated when memory hotplug is requested", func() {
 			condition := v1.VirtualMachineInstanceCondition{
@@ -567,6 +720,30 @@ var _ = Describe("Workload Updater", func() {
 			addKubeVirt(kv)
 			_, err := fakeVirtClient.KubevirtV1().KubeVirts(k8sv1.NamespaceDefault).Create(context.Background(), kv, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
+		})
+
+		It("should not cancel an image-update migration when the VMI opts out", func() {
+			for _, obj := range controller.kubeVirtStore.List() {
+				kv := obj.(*v1.KubeVirt).DeepCopy()
+				kv.Labels = map[string]string{v1.AllowLauncherVersionCheckOptOutLabel: "true"}
+				Expect(controller.kubeVirtStore.Update(kv)).To(Succeed())
+			}
+			vmi := createVM(withoutAnnotation, withoutMemoryChangeCondition).DeepCopy()
+			vmi.Status.LauncherContainerImageVersion = "alternative-image"
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{StartTimestamp: pointer.P(metav1.Now())}
+			Expect(controller.vmiStore.Update(vmi)).To(Succeed())
+			mig := createMig(vmi.Name, v1.MigrationRunning)
+			updated := vmi.DeepCopy()
+			updated.Labels = map[string]string{v1.SkipLauncherVersionCheckLabel: "true"}
+			Expect(controller.vmiStore.Update(updated)).To(Succeed())
+			controller.updateVmi(vmi, updated)
+
+			sanityExecute()
+			Expect(recorder.Events).To(BeEmpty())
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(testing.FilterActions(&fakeVirtClient.Fake, "delete", "virtualmachineinstancemigrations")).To(BeEmpty())
+			Expect(testing.FilterActions(&fakeVirtClient.Fake, "create", "virtualmachineinstancemigrations")).To(HaveLen(1))
 		})
 
 		DescribeTable("should delete the migration", func(phase v1.VirtualMachineInstanceMigrationPhase) {

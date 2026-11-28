@@ -26,6 +26,7 @@ package v1
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -656,6 +657,26 @@ func (v *VirtualMachineInstance) WantsToHaveQOSGuaranteed() bool {
 // ShouldStartPaused returns true if VMI should be started in paused state
 func (v *VirtualMachineInstance) ShouldStartPaused() bool {
 	return v.Spec.StartStrategy != nil && *v.Spec.StartStrategy == StartStrategyPaused
+}
+
+// AllowsLauncherVersionCheckOptOut reports whether the cluster administrator allows
+// VMIs to opt out of launcher image comparison. Missing or invalid labels deny it.
+func (kv *KubeVirt) AllowsLauncherVersionCheckOptOut() bool {
+	if kv == nil {
+		return false
+	}
+	allow, _ := strconv.ParseBool(kv.Labels[AllowLauncherVersionCheckOptOutLabel])
+	return allow
+}
+
+// ShouldSkipLauncherVersionCheck requires both cluster permission and a VMI
+// opt-out label. Missing or invalid labels leave launcher image checks enabled.
+func (v *VirtualMachineInstance) ShouldSkipLauncherVersionCheck(kv *KubeVirt) bool {
+	if !kv.AllowsLauncherVersionCheckOptOut() {
+		return false
+	}
+	skip, _ := strconv.ParseBool(v.Labels[SkipLauncherVersionCheckLabel])
+	return skip
 }
 
 func (v *VirtualMachineInstance) IsRealtimeEnabled() bool {
@@ -1592,6 +1613,17 @@ const (
 	// QGSSocketPathAnnotation specifies the path to the TDX Quote Generation Service socket.
 	// This annotation is set by virt-handler based on the cluster configuration.
 	QGSSocketPathAnnotation = "kubevirt.io/qgs-socket-path"
+
+	// AllowLauncherVersionCheckOptOutLabel permits VMI-level launcher version
+	// check exemptions when set to a truthy value (strconv.ParseBool) on the
+	// installation's KubeVirt CR. Missing or invalid values deny exemptions.
+	AllowLauncherVersionCheckOptOutLabel = "kubevirt.io/allow-launcher-version-check-opt-out"
+
+	// SkipLauncherVersionCheckLabel requests exemption from launcher image
+	// comparison for outdated detection and image-driven updates. It requires
+	// AllowLauncherVersionCheckOptOutLabel on the KubeVirt CR as well. Both labels
+	// use strconv.ParseBool. The alternative launcher provider owns image updates.
+	SkipLauncherVersionCheckLabel = "kubevirt.io/skip-launcher-version-check"
 
 	// PauseGuestAgentProbesAnnotation, when set to a truthy value (strconv.ParseBool)
 	// on a VMI, causes virt-launcher to short-circuit GuestAgentPing probes and
