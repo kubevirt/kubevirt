@@ -98,7 +98,8 @@ var _ = Describe("Workload Updater", func() {
 
 		kubeVirtInformer, _ := testutils.NewFakeInformerFor(&v1.KubeVirt{})
 
-		controller, _ = NewWorkloadUpdateController(expectedImage, vmiInformer, podInformer, migrationInformer, kubeVirtInformer, recorder, virtClient, config)
+		controller, err = NewWorkloadUpdateController(expectedImage, vmiInformer, podInformer, migrationInformer, kubeVirtInformer, recorder, virtClient, config)
+		Expect(err).NotTo(HaveOccurred())
 
 		// Set up mock client
 		virtClient.EXPECT().VirtualMachineInstanceMigration(k8sv1.NamespaceDefault).Return(fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(k8sv1.NamespaceDefault)).AnyTimes()
@@ -497,6 +498,126 @@ var _ = Describe("Workload Updater", func() {
 
 	})
 
+	DescribeTable("should exempt only explicitly annotated VMIs from image updates", func(value string, exempt bool) {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		pod := newLauncherPodForVMI(vmi)
+		vmi.Annotations = map[string]string{v1.SkipLauncherVersionCheckAnnotation: value}
+		Expect(controller.podIndexer.Add(pod)).To(Succeed())
+		Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+		kv := newKubeVirt(0)
+		kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
+		Expect(controller.isOutdated(vmi)).To(Equal(!exempt))
+		data := controller.getUpdateData(kv)
+		if exempt {
+			Expect(data.allOutdatedVMIs).To(BeEmpty())
+			Expect(data.migratableOutdatedVMIs).To(BeEmpty())
+		} else {
+			Expect(data.allOutdatedVMIs).To(ConsistOf(vmi))
+			Expect(data.migratableOutdatedVMIs).To(ConsistOf(vmi))
+		}
+
+		// An exemption must not prevent migrations for requested live updates.
+		vmi.Status.Conditions = append(vmi.Status.Conditions, v1.VirtualMachineInstanceCondition{
+			Type: v1.VirtualMachineInstanceMemoryChange, Status: k8sv1.ConditionTrue,
+		})
+		Expect(controller.getUpdateData(kv).migratableOutdatedVMIs).To(ConsistOf(vmi))
+
+		// Non-migratable exempt workloads must not fall back to eviction either.
+		vmi.Status.Conditions = nil
+		if exempt {
+			Expect(controller.getUpdateData(kv).evictOutdatedVMIs).To(BeEmpty())
+		} else {
+			Expect(controller.getUpdateData(kv).evictOutdatedVMIs).To(ConsistOf(vmi))
+		}
+
+		// Removing the annotation restores image-based detection.
+		updatedVMI := vmi.DeepCopy()
+		delete(updatedVMI.Annotations, v1.SkipLauncherVersionCheckAnnotation)
+		Expect(controller.vmiStore.Update(updatedVMI)).To(Succeed())
+		vmi = updatedVMI
+		Expect(controller.isOutdated(vmi)).To(BeTrue())
+	},
+		Entry("when explicitly enabled", "true", true),
+		Entry("when value is 1", "1", true),
+		Entry("when value is t", "t", true),
+		Entry("when value is T", "T", true),
+		Entry("when value is TRUE", "TRUE", true),
+		Entry("when value is True", "True", true),
+		Entry("when value is 0", "0", false),
+		Entry("when value is f", "f", false),
+		Entry("when value is F", "F", false),
+		Entry("when value is FALSE", "FALSE", false),
+		Entry("when value is False", "False", false),
+		Entry("when value is invalid", "invalid", false),
+		Entry("when disabled", "false", false),
+		Entry("when empty", "", false),
+	)
+
+	It("should ignore pod exemptions when the VMI has not opted out", func() {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		pod := newLauncherPodForVMI(vmi)
+		pod.Annotations[v1.SkipLauncherVersionCheckAnnotation] = "true"
+		Expect(controller.podIndexer.Add(pod)).To(Succeed())
+		Expect(controller.isOutdated(vmi)).To(BeTrue())
+	})
+
+	It("should honor the VMI exemption without a launcher pod", func() {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		vmi.Annotations = map[string]string{v1.SkipLauncherVersionCheckAnnotation: "true"}
+		Expect(controller.isOutdated(vmi)).To(BeFalse())
+	})
+
+	DescribeTable("should enqueue changes to a VMI's effective image exemption", func(oldValue, newValue string, expected int) {
+		Expect(controller.kubeVirtStore.Add(newKubeVirt(0))).To(Succeed())
+		queue := testutils.NewMockWorkQueue(controller.queue)
+		controller.queue = queue
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		vmi.Annotations = map[string]string{v1.SkipLauncherVersionCheckAnnotation: oldValue}
+		updated := vmi.DeepCopy()
+		updated.Annotations[v1.SkipLauncherVersionCheckAnnotation] = newValue
+		controller.updateVmi(vmi, updated)
+		Expect(queue.GetAddAfterEnqueueCount()).To(Equal(expected))
+	},
+		Entry("removal", "true", "", 1),
+		Entry("disabled", "true", "false", 1),
+		Entry("enabled", "", "true", 1),
+		Entry("unchanged exemption", "true", "true", 0),
+		Entry("unchanged default behavior", "", "false", 0),
+		Entry("equivalent truthy values", "true", "1", 0),
+		Entry("enabled with ParseBool", "false", "True", 1),
+		Entry("disabled with ParseBool", "1", "F", 1),
+		Entry("invalid value disables exemption", "true", "invalid", 1),
+	)
+
+	It("should resume automatic migrations after removing the last VMI exemption", func() {
+		vmi := newVirtualMachineInstance("alternative", true, "alternative-image")
+		pod := newLauncherPodForVMI(vmi)
+		vmi.Annotations = map[string]string{v1.SkipLauncherVersionCheckAnnotation: "true"}
+		kv := newKubeVirt(0)
+		kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}
+		_, err := fakeVirtClient.KubevirtV1().KubeVirts(kv.Namespace).Create(context.Background(), kv, metav1.CreateOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+		Expect(controller.podIndexer.Add(pod)).To(Succeed())
+		addKubeVirt(kv)
+		sanityExecute()
+		Expect(recorder.Events).To(BeEmpty())
+
+		queue := testutils.NewMockWorkQueue(controller.queue)
+		controller.queue = queue
+		updated := vmi.DeepCopy()
+		delete(updated.Annotations, v1.SkipLauncherVersionCheckAnnotation)
+		Expect(controller.vmiStore.Update(updated)).To(Succeed())
+		controller.updateVmi(vmi, updated)
+		Expect(queue.GetAddAfterEnqueueCount()).To(Equal(1))
+		sanityExecute()
+		testutils.ExpectEvent(recorder, SuccessfulCreateVirtualMachineInstanceMigrationReason)
+		migrations, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(vmi.Namespace).List(context.Background(), metav1.ListOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(migrations.Items).To(HaveLen(1))
+		Expect(migrations.Items[0].Spec.VMIName).To(Equal(vmi.Name))
+	})
+
 	Context("LiveUpdate features", func() {
 		It("VMI needs to be migrated when memory hotplug is requested", func() {
 			condition := v1.VirtualMachineInstanceCondition{
@@ -567,6 +688,25 @@ var _ = Describe("Workload Updater", func() {
 			addKubeVirt(kv)
 			_, err := fakeVirtClient.KubevirtV1().KubeVirts(k8sv1.NamespaceDefault).Create(context.Background(), kv, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
+		})
+
+		It("should not cancel an image-update migration when the VMI opts out", func() {
+			vmi := createVM(withoutAnnotation, withoutMemoryChangeCondition).DeepCopy()
+			vmi.Status.LauncherContainerImageVersion = "alternative-image"
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{StartTimestamp: pointer.P(metav1.Now())}
+			Expect(controller.vmiStore.Update(vmi)).To(Succeed())
+			mig := createMig(vmi.Name, v1.MigrationRunning)
+			updated := vmi.DeepCopy()
+			updated.Annotations = map[string]string{v1.SkipLauncherVersionCheckAnnotation: "true"}
+			Expect(controller.vmiStore.Update(updated)).To(Succeed())
+			controller.updateVmi(vmi, updated)
+
+			sanityExecute()
+			Expect(recorder.Events).To(BeEmpty())
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(testing.FilterActions(&fakeVirtClient.Fake, "delete", "virtualmachineinstancemigrations")).To(BeEmpty())
+			Expect(testing.FilterActions(&fakeVirtClient.Fake, "create", "virtualmachineinstancemigrations")).To(HaveLen(1))
 		})
 
 		DescribeTable("should delete the migration", func(phase v1.VirtualMachineInstanceMigrationPhase) {
