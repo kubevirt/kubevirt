@@ -371,6 +371,19 @@ var _ = Describe("Heartbeat", func() {
 			node, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(node.Labels).To(HaveKeyWithValue(virtv1.NodeSchedulable, "false"))
+			Expect(node.Annotations[virtv1.VirtHandlerHeartbeat]).To(BeEmpty())
+		})
+
+		It("should refresh the annotation on stop while the gate is off", func() {
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(), "mynode", "/var/lib/kubelet")
+			heartbeat.labelNodeUnschedulable()
+
+			node, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(node.Labels).To(HaveKeyWithValue(virtv1.NodeSchedulable, "false"))
+			Expect(node.Annotations[virtv1.VirtHandlerHeartbeat]).NotTo(BeEmpty())
+			_, err = getLease()
+			Expect(err).To(HaveOccurred())
 		})
 	})
 

@@ -147,29 +147,15 @@ func (h *HeartBeat) heartBeat(heartBeatInterval time.Duration, stopCh chan struc
 	wait.JitterUntil(h.do, heartBeatInterval, 1.2, true, stopCh)
 }
 
+// labelNodeUnschedulable runs when the heartbeat loop is asked to stop.
+// It sets schedulable=false and leaves the Lease in place. A missing Lease
+// is healthy, so deleting it would hide a handler that does not come back.
+// With the gate on, it also leaves the heartbeat annotation alone. A fresh
+// timestamp would keep the node healthy after renewal has stopped.
 func (h *HeartBeat) labelNodeUnschedulable() {
+	includeAnnotation := !h.clusterConfig.HeartbeatLeaseEnabled()
 	err := retry.OnError(retry.DefaultBackoff, func(err error) bool { return err != nil }, func() error {
-		now, err := json.Marshal(metav1.Now())
-		if err != nil {
-			log.DefaultLogger().Reason(err).Errorf("Can't determine date")
-			return err
-		}
-
-		labelsJSON, err := json.Marshal(h.nodeLabels("false", h.cpuManagerEnabled()))
-		if err != nil {
-			log.DefaultLogger().Reason(err).Errorf("Can't marshal node labels")
-			return err
-		}
-		data := fmt.Appendf(nil, `{"metadata": { "labels": %s, "annotations": {"%s": %s}}}`,
-			labelsJSON,
-			v1.VirtHandlerHeartbeat, string(now),
-		)
-		_, err = h.clientset.Nodes().Patch(context.Background(), h.host, types.StrategicMergePatchType, data, metav1.PatchOptions{})
-		if err != nil {
-			log.DefaultLogger().Reason(err).Errorf("Can't patch node %s", h.host)
-			return err
-		}
-		return nil
+		return h.patchNode("false", h.cpuManagerEnabled(), includeAnnotation)
 	})
 
 	if err != nil {

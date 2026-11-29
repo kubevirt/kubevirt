@@ -200,6 +200,11 @@ func (app *virtHandlerApp) prepareCertManager() (err error) {
 	return
 }
 
+// markNodeAsUnschedulable is the SIGTERM path. The process exits immediately
+// afterwards, which stops Lease renewal. The patch only sets schedulable=false.
+// It does not refresh kubevirt.io/heartbeat, and it does not delete the
+// heartbeat Lease. A missing Lease is healthy, so deleting it would hide a
+// handler that never comes back.
 func (app *virtHandlerApp) markNodeAsUnschedulable(logger *log.FilteredLogger) {
 	data := fmt.Appendf(nil, `{"metadata": { "labels": {"%s": "false"}}}`, v1.NodeSchedulable)
 	_, err := app.k8sClient.CoreV1().Nodes().Patch(context.Background(), app.HostOverride, types.StrategicMergePatchType, data, metav1.PatchOptions{})
