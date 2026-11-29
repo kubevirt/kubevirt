@@ -306,32 +306,32 @@ func (s *vmSnapshotSource) verifyVolumes(pvcNames []string) error {
 }
 
 func (s *vmSnapshotSource) getVMRevision() (*snapshotv1.VirtualMachine, error) {
-	vmi, exists, err := s.controller.getVMI(s.vm)
+	vmi, err := s.controller.Client.VirtualMachineInstance(s.vm.Namespace).Get(context.Background(), s.vm.Name, metav1.GetOptions{})
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
-		return nil, fmt.Errorf("can't get vm revision, vmi doesn't exist")
+	if !metav1.IsControlledBy(vmi, s.vm) {
+		return nil, fmt.Errorf("VMI %s/%s is not owned by the snapshot source", vmi.Namespace, vmi.Name)
 	}
-
-	crName := vmi.Status.VirtualMachineRevisionName
-	storeObj, exists, err := s.controller.CRInformer.GetStore().GetByKey(cacheKeyFunc(vmi.Namespace, crName))
+	cr, err := s.getControllerRevision(vmi.Namespace, vmi.Status.VirtualMachineRevisionName)
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
-		return nil, fmt.Errorf("vm revision %s doesn't exist", crName)
-	}
-
-	cr, ok := storeObj.(*appsv1.ControllerRevision)
-	if !ok {
-		return nil, fmt.Errorf("unexpected resource %+v", storeObj)
-	}
-
 	vmRevision := &snapshotv1.VirtualMachine{}
 	err = json.Unmarshal(cr.Data.Raw, vmRevision)
 	if err != nil {
 		return nil, err
+	}
+	if vmRevision.Spec.Template == nil {
+		return nil, fmt.Errorf("boot revision %s/%s has no VM template", cr.Namespace, cr.Name)
+	}
+	if vmi.IsRunning() {
+		if err := s.captureLiveConfiguration(&vmRevision.Spec, vmi); err != nil {
+			if errors.Is(err, errLiveConfigurationPending) {
+				s.state.lockMsg = err.Error()
+			}
+			return nil, err
+		}
 	}
 	return vmRevision, nil
 }

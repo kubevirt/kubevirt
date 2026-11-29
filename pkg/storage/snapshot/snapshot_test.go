@@ -145,8 +145,9 @@ var _ = Describe("Snapshot controlleer", func() {
 	createVMI := func(vm *v1.VirtualMachine) *v1.VirtualMachineInstance {
 		return &v1.VirtualMachineInstance{
 			ObjectMeta: metav1.ObjectMeta{
-				Namespace: vm.Namespace,
-				Name:      vm.Name,
+				Namespace:       vm.Namespace,
+				Name:            vm.Name,
+				OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)},
 			},
 			Spec: vm.Spec.Template.Spec,
 		}
@@ -368,7 +369,7 @@ var _ = Describe("Snapshot controlleer", func() {
 			crInformer, crSource = testutils.NewFakeInformerWithIndexersFor(&appsv1.ControllerRevision{}, virtcontroller.GetControllerRevisionInformerIndexers())
 			vmInformer, vmSource = testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachine{}, virtcontroller.GetVirtualMachineInformerIndexers())
 			vmiInformer, vmiSource = testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachineInstance{}, virtcontroller.GetVMIInformerIndexers())
-			podInformer, podSource = testutils.NewFakeInformerFor(&corev1.Pod{})
+			podInformer, podSource = testutils.NewFakeInformerWithIndexersFor(&corev1.Pod{}, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc})
 			volumeSnapshotInformer, volumeSnapshotSource = testutils.NewFakeInformerFor(&vsv1.VolumeSnapshot{})
 			volumeSnapshotClassInformer, volumeSnapshotClassSource = testutils.NewFakeInformerFor(&vsv1.VolumeSnapshotClass{})
 			storageClassInformer, storageClassSource = testutils.NewFakeInformerFor(&storagev1.StorageClass{})
@@ -1333,6 +1334,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				crSource.Add(vmRevision)
 				vmi := createVMI(vm)
 				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
 				vmiSource.Add(vmi)
 
 				vm.ObjectMeta.Annotations = map[string]string{}
@@ -1393,6 +1395,48 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(*createCalls).To(Equal(1))
 			})
 
+			It("captures hotplugged compute and a secondary NIC without capturing restart-required edits", func() {
+				vm := createLockedVM()
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = nil
+				vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, Cores: 1, Threads: 1, Model: "host-model"}
+				vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: new(resource.MustParse("2Gi"))}
+				Expect(controller.CRInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+				vmi := createVMI(vm)
+				vmi.UID = "source-vmi"
+				vmi.Status.Phase = v1.Running
+				vmi.Status.NodeName = "node1"
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
+				vmi.Spec = *vm.Spec.Template.Spec.DeepCopy()
+				vmi.Spec.Domain.CPU.Sockets = 2
+				vmi.Spec.Domain.Memory.Guest = new(resource.MustParse("4Gi"))
+				vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 2, Cores: 1, Threads: 1}
+				vmi.Status.Memory = &v1.MemoryStatus{GuestAtBoot: vm.Spec.Template.Spec.Domain.Memory.Guest, GuestCurrent: vmi.Spec.Domain.Memory.Guest}
+				vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork(), {Name: "extra", NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{NetworkName: "blue"}}}}
+				vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultMasqueradeNetworkInterface(), {Name: "extra", InterfaceBindingMethod: v1.InterfaceBindingMethod{Bridge: &v1.InterfaceBridge{}}}}
+				vmi.Status.Interfaces = []v1.VirtualMachineInstanceNetworkInterface{{Name: "extra", InfoSource: "domain", PodInterfaceName: "net1"}}
+				pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "launcher", Namespace: vm.Namespace,
+					OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
+					Annotations:     map[string]string{"k8s.v1.cni.cncf.io/network-status": fmt.Sprintf(`[{"name":"%s/blue","interface":"net1"}]`, vm.Namespace)}},
+					Spec: corev1.PodSpec{NodeName: vmi.Status.NodeName}}
+				Expect(controller.PodInformer.GetStore().Add(pod)).To(Succeed())
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				vm.Spec.Template.Spec.Domain.CPU.Model = "pending-model"
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).NotTo(HaveOccurred())
+				captured, err := source.Spec()
+				Expect(err).NotTo(HaveOccurred())
+				spec := captured.VirtualMachine.Spec.Template.Spec
+				Expect(spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+				Expect(spec.Domain.Memory.Guest.String()).To(Equal("4Gi"))
+				Expect(spec.Networks).To(Equal(vmi.Spec.Networks))
+				Expect(spec.Domain.Devices.Interfaces).To(Equal(vmi.Spec.Domain.Devices.Interfaces))
+				Expect(spec.Domain.CPU.Model).To(Equal("host-model"))
+				config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+				expectAdmissible(&captured.VirtualMachine.Spec, config)
+			})
+
 			It("should create VirtualMachineSnapshotContent with memory dump", func() {
 				storageClass := createStorageClass()
 				volumeSnapshotClass := createVolumeSnapshotClasses()[0]
@@ -1445,6 +1489,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				vmi := createVMI(vm)
 				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
 				vmiSource.Add(vmi)
 
 				vm.ObjectMeta.Generation = 2
@@ -2105,6 +2150,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmiSource.Add(vmi)
 
 				// Snapshot already has QuiesceTimeout from a previous VSS timeout error
+				vmSnapshotContentSource.Add(createVMSnapshotContent())
 				vmSnapshot := createVMSnapshotInProgress()
 				vmSnapshot.Status.Conditions = []snapshotv1.Condition{
 					newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),

@@ -7,9 +7,12 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/types"
 
+	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/network/vmispec"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 
@@ -41,6 +44,9 @@ import (
 	cd "kubevirt.io/kubevirt/tests/containerdisk"
 	. "kubevirt.io/kubevirt/tests/framework/matcher"
 	"kubevirt.io/kubevirt/tests/libinstancetype"
+	"kubevirt.io/kubevirt/tests/libkubevirt"
+	"kubevirt.io/kubevirt/tests/libkubevirt/config"
+	"kubevirt.io/kubevirt/tests/libnet"
 	"kubevirt.io/kubevirt/tests/libstorage"
 	"kubevirt.io/kubevirt/tests/libvmifact"
 )
@@ -220,6 +226,86 @@ var _ = Describe("VirtualMachineClone Tests", func() {
 					_, err := virtClient.VirtualMachineClone(vmClone.Namespace).Get(context.Background(), vmClone.Name, v1.GetOptions{})
 					return err
 				}, 120*time.Second, 1*time.Second).Should(MatchError(errors.IsNotFound, "k8serrors.IsNotFound"), "VM clone should be successfully deleted")
+			})
+
+			It("boots a clone with the CPU, memory, and secondary interface applied to the running source", Serial, decorators.SigComputeMigrations, decorators.RequiresAMD64, decorators.RequiresTwoSchedulableNodes, decorators.VMLiveUpdateRolloutStrategy, decorators.MigrationBasedHotplugNICs, func() {
+				ctx := context.Background()
+				Expect(config.RegisterKubevirtConfigChange(
+					config.WithWorkloadUpdateStrategy(&virtv1.KubeVirtWorkloadUpdateStrategy{
+						WorkloadUpdateMethods: []virtv1.WorkloadUpdateMethod{virtv1.WorkloadUpdateMethodLiveMigrate},
+					}),
+					config.WithVMRolloutStrategy(new(virtv1.VMRolloutStrategyLiveUpdate)),
+				)).To(Succeed())
+				config.WaitForConfigToBePropagatedToComponent("kubevirt.io=virt-controller",
+					libkubevirt.GetCurrentKv(virtClient).ResourceVersion, config.ExpectResourceVersionToBeLessEqualThanConfigVersion, time.Minute)
+
+				const (
+					bootMemory   = "1Gi"
+					targetMemory = "1152Mi"
+					ifaceName    = "secondary"
+					nadName      = "clone-hotplug"
+				)
+				sourceVM, err = createSourceVM(
+					libnet.WithMasqueradeNetworking(),
+					libvmi.WithMemoryRequest(bootMemory),
+					libvmi.WithGuestMemory(bootMemory),
+					libvmi.WithCPUCount(1, 1, 1),
+					func(vmi *virtv1.VirtualMachineInstance) {
+						vmi.Spec.Domain.CPU.MaxSockets = 2
+						vmi.Spec.Domain.Memory.MaxGuest = new(resource.MustParse(targetMemory))
+					},
+				)
+				Expect(err).NotTo(HaveOccurred())
+				vms := virtClient.VirtualMachine(sourceVM.Namespace)
+				Expect(vms.Start(ctx, sourceVM.Name, &virtv1.StartOptions{})).To(Succeed())
+				Eventually(ThisVM(sourceVM), 6*time.Minute, time.Second).Should(BeReady())
+
+				data, err := patch.New(
+					patch.WithReplace("/spec/template/spec/domain/cpu/sockets", 2),
+					patch.WithReplace("/spec/template/spec/domain/memory/guest", targetMemory),
+				).GeneratePayload()
+				Expect(err).NotTo(HaveOccurred())
+				sourceVM, err = vms.Patch(ctx, sourceVM.Name, types.JSONPatchType, data, v1.PatchOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				vmis := virtClient.VirtualMachineInstance(sourceVM.Namespace)
+				guestMemory := resource.MustParse(targetMemory)
+				expectCompute := func(g Gomega, vmi *virtv1.VirtualMachineInstance) {
+					g.Expect(vmi.Status.CurrentCPUTopology).NotTo(BeNil())
+					g.Expect(vmi.Status.CurrentCPUTopology.Sockets).To(Equal(uint32(2)))
+					g.Expect(vmi.Status.Memory).NotTo(BeNil())
+					g.Expect(vmi.Status.Memory.GuestCurrent).NotTo(BeNil())
+					g.Expect(vmi.Status.Memory.GuestCurrent.Cmp(guestMemory)).To(BeZero())
+				}
+				Eventually(func(g Gomega) {
+					vmi, err := vmis.Get(ctx, sourceVM.Name, v1.GetOptions{})
+					g.Expect(err).NotTo(HaveOccurred())
+					expectCompute(g, vmi)
+				}, 6*time.Minute, time.Second).Should(Succeed())
+
+				_, err = libnet.CreateNetAttachDef(ctx, sourceVM.Namespace, libnet.NewBridgeNetAttachDef(nadName, "supadupabr"))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(libnet.PatchVMWithNewInterface(sourceVM, *libvmi.MultusNetwork(ifaceName, nadName),
+					libvmi.NewInterface(ifaceName, libvmi.WithBridgeBinding()))).To(Succeed())
+				expectInterface := func(g Gomega, vmi *virtv1.VirtualMachineInstance) {
+					iface := vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, ifaceName)
+					g.Expect(iface).NotTo(BeNil())
+					g.Expect(vmispec.ContainsInfoSource(iface.InfoSource, vmispec.InfoSourceDomain)).To(BeTrue())
+				}
+				Eventually(func(g Gomega) {
+					vmi, err := vmis.Get(ctx, sourceVM.Name, v1.GetOptions{})
+					g.Expect(err).NotTo(HaveOccurred())
+					expectInterface(g, vmi)
+				}, 6*time.Minute, time.Second).Should(Succeed())
+
+				createCloneAndWaitForCompletion(generateCloneFromVM())
+				Expect(vms.Start(ctx, targetVMName, &virtv1.StartOptions{})).To(Succeed())
+				Eventually(ThisVMWith(sourceVM.Namespace, targetVMName), 6*time.Minute, time.Second).Should(BeReady())
+				Eventually(func(g Gomega) {
+					vmi, err := vmis.Get(ctx, targetVMName, v1.GetOptions{})
+					g.Expect(err).NotTo(HaveOccurred())
+					expectCompute(g, vmi)
+					expectInterface(g, vmi)
+				}, time.Minute, time.Second).Should(Succeed())
 			})
 
 			It("simple clone with snapshot source, create clone before snapshot", decorators.WgS390x, func() {
