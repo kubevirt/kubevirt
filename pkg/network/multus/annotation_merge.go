@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"strings"
 
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -168,7 +169,9 @@ func (e networkSelectionElement) key(podNamespace string) networkSelectionElemen
 
 // MergeNetworkSelectionAnnotations merges the desired k8s.v1.cni.cncf.io/networks
 // annotation into the current one, preserving external fields and removing absent
-// elements. If the current annotation cannot be parsed, it returns desired as-is.
+// elements. Existing MACs are preserved unless desired specifies a MAC. It accepts
+// JSON arrays and Multus shorthand. If the current annotation cannot be parsed,
+// it returns desired as-is.
 func MergeNetworkSelectionAnnotations(podNamespace, current, desired string, absentAnnotations ...string) (string, error) {
 	desiredElements, err := parseNetworkSelectionAnnotation(desired)
 	if err != nil {
@@ -326,11 +329,18 @@ func parseNetworkSelectionAnnotation(annotation string) ([]networkSelectionEleme
 	}
 
 	var elements []networkSelectionElement
-	if err := json.Unmarshal([]byte(annotation), &elements); err != nil {
-		return nil, err
-	}
-	if elements == nil {
-		elements = []networkSelectionElement{}
+	if strings.ContainsAny(annotation, `[{"`) {
+		if err := json.Unmarshal([]byte(annotation), &elements); err != nil {
+			return nil, err
+		}
+	} else {
+		for selection := range strings.SplitSeq(annotation, ",") {
+			element, err := parseShorthandNetworkSelection(strings.TrimSpace(selection))
+			if err != nil {
+				return nil, err
+			}
+			elements = append(elements, element)
+		}
 	}
 	for _, element := range elements {
 		if element.Name == "" {
@@ -339,6 +349,34 @@ func parseNetworkSelectionAnnotation(annotation string) ([]networkSelectionEleme
 	}
 
 	return elements, nil
+}
+
+var shorthandNetworkNamePattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+
+func parseShorthandNetworkSelection(selection string) (networkSelectionElement, error) {
+	network, iface, _ := strings.Cut(selection, "@")
+	namespace, name, qualified := strings.Cut(network, "/")
+	if !qualified {
+		name, namespace = namespace, ""
+	}
+	name = strings.TrimSpace(name)
+	namespace = strings.TrimSpace(namespace)
+	iface = strings.TrimSpace(iface)
+
+	if !shorthandNetworkNamePattern.MatchString(name) ||
+		(namespace != "" && !shorthandNetworkNamePattern.MatchString(namespace)) {
+		return networkSelectionElement{}, fmt.Errorf("invalid shorthand network selection %q: invalid network name or namespace", selection)
+	}
+	const maxInterfaceNameLength = 15
+	if len(iface) > maxInterfaceNameLength || strings.ContainsAny(iface, " \t\n\v\f\r/@") {
+		return networkSelectionElement{}, fmt.Errorf("invalid shorthand network selection %q: invalid interface name", selection)
+	}
+
+	return networkSelectionElement{
+		Namespace:        namespace,
+		Name:             name,
+		InterfaceRequest: iface,
+	}, nil
 }
 
 func parseNetworkSelectionAnnotations(annotations []string) ([]networkSelectionElement, error) {
