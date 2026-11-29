@@ -224,6 +224,20 @@ func newHandlerRole(namespace string) *rbacv1.Role {
 					"get", "list", "watch",
 				},
 			},
+			{
+				// resourceNames cannot pin one Lease at generate time. The
+				// heartbeat ValidatingAdmissionPolicy limits these verbs to
+				// kubevirt-heartbeat-* objects.
+				APIGroups: []string{
+					"coordination.k8s.io",
+				},
+				Resources: []string{
+					"leases",
+				},
+				Verbs: []string{
+					"get", "create", "patch",
+				},
+			},
 		},
 	}
 }
