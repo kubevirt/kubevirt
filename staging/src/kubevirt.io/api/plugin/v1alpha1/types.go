@@ -226,6 +226,9 @@ type NodeHook struct {
 // +kubebuilder:validation:XValidation:rule="self in ['PreVMStart','PostVMStart','OnVMStop','PostVMStop','PreMigrationSource','PreMigrationTarget','PostMigrationTarget']",message="hook point must be one of: PreVMStart, PostVMStart, OnVMStop, PostVMStop, PreMigrationSource, PreMigrationTarget, PostMigrationTarget"
 type NodeHookPoint string
 
+// PostVMStop is called when the VMI reaches a final phase and its domain is no longer running.
+// virt-handler attempts it at least once but can call it again, e.g. after a restart, so hooks
+// should be idempotent.
 const (
 	NodeHookPreVMStart          NodeHookPoint = "PreVMStart"
 	NodeHookPostVMStart         NodeHookPoint = "PostVMStart"

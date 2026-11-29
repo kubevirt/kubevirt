@@ -91,6 +91,17 @@ func (n *noopNodeHookExecutor) CallNodeHooks(_ pluginv1alpha1.NodeHookPoint, _ *
 
 var _ plugins.NodeHookExecutor = &noopNodeHookExecutor{}
 
+type recordingNodeHookExecutor struct {
+	calls []pluginv1alpha1.NodeHookPoint
+}
+
+func (r *recordingNodeHookExecutor) CallNodeHooks(hookPoint pluginv1alpha1.NodeHookPoint, _ *v1.VirtualMachineInstance, _ string) error {
+	r.calls = append(r.calls, hookPoint)
+	return nil
+}
+
+var _ plugins.NodeHookExecutor = &recordingNodeHookExecutor{}
+
 var _ = Describe("VirtualMachineInstance", func() {
 	var client *cmdclient.MockLauncherClient
 	var virtClient *kubecli.MockKubevirtClient
@@ -707,6 +718,69 @@ var _ = Describe("VirtualMachineInstance", func() {
 			testutils.ExpectEvent(recorder, VMISignalDeletion)
 			Expect(mockQueue.Len()).To(Equal(0))
 			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(0))
+		})
+
+		Context("PostVMStop node hooks", func() {
+			var hookExecutor *recordingNodeHookExecutor
+
+			BeforeEach(func() {
+				hookExecutor = &recordingNodeHookExecutor{}
+				controller.pluginExecutor = hookExecutor
+			})
+
+			It("should be called on the transition to a final phase and not again", func() {
+				vmi := clientgoapi.NewMinimalVMI("testvmi")
+				vmi.UID = vmiTestUUID
+				vmi.Status.Phase = v1.Running
+
+				domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+				domain.Status.Status = api.Shutoff
+				domain.Status.Reason = api.ReasonShutdown
+
+				mockHotplugVolumeMounter.EXPECT().UnmountAll(gomock.Any(), mockCgroupManager).Return(nil).Times(2)
+				client.EXPECT().DeleteDomain(gomock.Any()).Times(2)
+				addVMI(vmi, domain)
+
+				sanityExecuteNoDomain()
+				testutils.ExpectEvent(recorder, VMISignalDeletion)
+				testutils.ExpectEvent(recorder, VMIShutdown)
+
+				updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(updatedVMI.Status.Phase).To(Equal(v1.Succeeded))
+				Expect(hookExecutor.calls).To(Equal([]pluginv1alpha1.NodeHookPoint{pluginv1alpha1.NodeHookPostVMStop}))
+
+				// A later reconcile of the final VMI must not call the hooks again.
+				Expect(controller.vmiStore.Update(updatedVMI)).To(Succeed())
+				key, err := virtcontroller.KeyFunc(updatedVMI)
+				Expect(err).ToNot(HaveOccurred())
+				// The VMI informer would observe the status update and satisfy the expectation.
+				controller.vmiExpectations.SetExpectations(key, 0, 0)
+				controller.queue.Add(key)
+				sanityExecuteNoDomain()
+				testutils.ExpectEvent(recorder, VMISignalDeletion)
+				Expect(hookExecutor.calls).To(HaveLen(1))
+			})
+
+			It("should be called once for a VMI that virt-controller marked final", func() {
+				vmi := clientgoapi.NewMinimalVMI("testvmi")
+				vmi.UID = vmiTestUUID
+				vmi.Status.Phase = v1.Failed
+
+				createVMI(vmi)
+				client.EXPECT().DeleteDomain(gomock.Any()).Times(2)
+				mockHotplugVolumeMounter.EXPECT().UnmountAll(gomock.Any(), mockCgroupManager).Return(nil).Times(2)
+				sanityExecute()
+				testutils.ExpectEvent(recorder, VMISignalDeletion)
+				Expect(hookExecutor.calls).To(Equal([]pluginv1alpha1.NodeHookPoint{pluginv1alpha1.NodeHookPostVMStop}))
+
+				key, err := virtcontroller.KeyFunc(vmi)
+				Expect(err).ToNot(HaveOccurred())
+				controller.queue.Add(key)
+				sanityExecute()
+				testutils.ExpectEvent(recorder, VMISignalDeletion)
+				Expect(hookExecutor.calls).To(HaveLen(1))
+			})
 		})
 
 		It("should do final cleanup if vmi is being deleted and not finalized", func() {
