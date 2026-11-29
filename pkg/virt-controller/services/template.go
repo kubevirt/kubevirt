@@ -780,7 +780,7 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 			RestartPolicy:                 k8sv1.RestartPolicyNever,
 			Containers:                    containers,
 			InitContainers:                initContainers,
-			NodeSelector:                  t.newNodeSelectorRenderer(vmi, cpusFromDRA).Render(),
+			NodeSelector:                  RenderLauncherNodeSelectors(vmi, t.clusterConfig, cpusFromDRA),
 			Volumes:                       volumeRenderer.Volumes(),
 			ImagePullSecrets:              imagePullSecrets,
 			DNSConfig:                     vmi.Spec.DNSConfig,
@@ -815,14 +815,8 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 		return nil, err
 	}
 
-	if t.allowCrossArchEmulation(vmi) {
+	if allowCrossArchEmulation(vmi, t.clusterConfig) {
 		setPreferredArchitectureAffinity(vmi.Spec.Architecture, &pod)
-		if vmi.Spec.Architecture != "" {
-			if pod.Spec.NodeSelector == nil {
-				pod.Spec.NodeSelector = map[string]string{}
-			}
-			pod.Spec.NodeSelector[v1.VMArchLabel+vmi.Spec.Architecture] = "true"
-		}
 	}
 
 	serviceAccountVolumeName := storageutils.ServiceAccountNameFromVolumes(vmi.Spec.Volumes)
@@ -845,12 +839,12 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 	return &pod, nil
 }
 
-func (t *TemplateService) newNodeSelectorRenderer(vmi *v1.VirtualMachineInstance, cpusFromDRA bool) *NodeSelectorRenderer {
+func RenderLauncherNodeSelectors(vmi *v1.VirtualMachineInstance, clusterConfig clusterConfigProvider, cpusFromDRA bool) map[string]string {
 	var opts []NodeSelectorRendererOption
 	if vmi.IsCPUDedicated() && !cpusFromDRA {
 		opts = append(opts, WithDedicatedCPU())
 	}
-	if t.clusterConfig.IsFeatureGateEnabled(featuregate.HypervStrictCheckGate) {
+	if clusterConfig.IsFeatureGateEnabled(featuregate.HypervStrictCheckGate) {
 		opts = append(opts, WithHyperv(vmi.Spec.Domain.Features))
 	}
 
@@ -904,16 +898,21 @@ func (t *TemplateService) newNodeSelectorRenderer(vmi *v1.VirtualMachineInstance
 		opts = append(opts, WithTDXSelector())
 	}
 
-	if t.allowCrossArchEmulation(vmi) && vmi.Spec.Architecture != "" {
+	crossArch := allowCrossArchEmulation(vmi, clusterConfig) && vmi.Spec.Architecture != ""
+	if crossArch {
 		opts = append(opts, WithoutNativeArchSelector())
 	}
 
-	return NewNodeSelectorRenderer(
+	selectors := NewNodeSelectorRenderer(
 		vmi.Spec.NodeSelector,
-		t.clusterConfig.GetNodeSelectors(),
+		clusterConfig.GetNodeSelectors(),
 		vmi.Spec.Architecture,
 		opts...,
-	)
+	).Render()
+	if crossArch {
+		selectors[v1.VMArchLabel+vmi.Spec.Architecture] = "true"
+	}
+	return selectors
 }
 
 func initContainerVolumeMount() k8sv1.VolumeMount {
@@ -1843,8 +1842,8 @@ func emptyMemoryRequest(vmi *v1.VirtualMachineInstance) bool {
 	return resources.Requests.Memory().IsZero()
 }
 
-func (t *TemplateService) allowCrossArchEmulation(vmi *v1.VirtualMachineInstance) bool {
-	return t.clusterConfig.IsFeatureGateEnabled(featuregate.CrossArchitectureVirtualization) && t.clusterConfig.GetEmulationPolicy(vmi) != v1.EmulationPolicyNone
+func allowCrossArchEmulation(vmi *v1.VirtualMachineInstance, clusterConfig clusterConfigProvider) bool {
+	return clusterConfig.IsFeatureGateEnabled(featuregate.CrossArchitectureVirtualization) && clusterConfig.GetEmulationPolicy(vmi) != v1.EmulationPolicyNone
 }
 
 func (t *TemplateService) useSoftwareEmulation(vmi *v1.VirtualMachineInstance) bool {
