@@ -524,6 +524,7 @@ func (app *virtHandlerApp) Run() {
 		cdMounter,
 		hvMounter,
 		ghostRecordStore,
+		app.namespace,
 	)
 	if err != nil {
 		panic(err)

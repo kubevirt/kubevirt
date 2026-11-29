@@ -168,6 +168,7 @@ func NewVirtualMachineController(
 	cdMounter containerdisk.Mounter,
 	hvMounter hotplugvolume.VolumeMounter,
 	ghostRecordStore *virtcache.GhostRecordStore,
+	namespace string,
 ) (*VirtualMachineController, error) {
 
 	logger := log.Log.With("controller", "vm")
@@ -253,7 +254,7 @@ func NewVirtualMachineController(
 		deviceManager.PermanentHostDevicePlugins(c.hypervisorNodeInfo.GetHypervisorDevice(), maxDevices, permissions),
 		clusterConfig,
 		nodeStore)
-	c.heartBeat = heartbeat.NewHeartBeat(k8sClient.CoreV1(), c.deviceManagerController, clusterConfig, host, kubeletRoot)
+	c.heartBeat = heartbeat.NewHeartBeat(k8sClient.CoreV1(), c.deviceManagerController, clusterConfig, host, kubeletRoot, k8sClient.CoordinationV1().Leases(namespace), namespace)
 
 	return c, nil
 }

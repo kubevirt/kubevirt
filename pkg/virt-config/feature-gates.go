@@ -38,6 +38,10 @@ func (config *ClusterConfig) CPUManagerEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.CPUManager)
 }
 
+func (config *ClusterConfig) HeartbeatLeaseEnabled() bool {
+	return config.IsFeatureGateEnabled(featuregate.HeartbeatLease)
+}
+
 func (config *ClusterConfig) NUMAEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.NUMAFeatureGate)
 }
