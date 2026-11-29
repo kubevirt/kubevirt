@@ -20,6 +20,8 @@
 package multus_test
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -29,6 +31,20 @@ import (
 var _ = Describe("Network selection annotation merge", func() {
 	const podNamespace = "default"
 
+	DescribeTable("should preserve long external shorthand network names when adding a network",
+		func(nameLength int) {
+			current := strings.Repeat("a", nameLength)
+			desired := `[{"name":"extra-net","interface":"pod2"}]`
+
+			merged, err := multus.MergeNetworkSelectionAnnotations(podNamespace, current, desired)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(merged).To(MatchJSON(`[{"name":"` + current + `"},{"name":"extra-net","interface":"pod2"}]`))
+		},
+		Entry("one character beyond the DNS label limit", 64),
+		Entry("the maximum Kubernetes NAD name length", 253),
+	)
+
 	DescribeTable("should merge network selection annotations",
 		func(current, desired string, absent []string, expected string) {
 			merged, err := multus.MergeNetworkSelectionAnnotations(podNamespace, current, desired, absent...)
@@ -36,6 +52,38 @@ var _ = Describe("Network selection annotation merge", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(merged).To(MatchJSON(expected))
 		},
+		Entry("should preserve an external shorthand selection when adding a network",
+			"sriov-net, monitoring-net",
+			`[{"name":"sriov-net"},{"name":"extra-net","interface":"pod2"}]`,
+			[]string{},
+			`[{"name":"sriov-net"},{"name":"monitoring-net"},{"name":"extra-net","interface":"pod2"}]`,
+		),
+		Entry("should merge namespace-qualified shorthand selections with requested interfaces",
+			" default/sriov-net@pod1 , other/monitoring-net@net2 ",
+			`[{"name":"sriov-net","namespace":"default","interface":"pod1","mac":"02:00:00:00:00:02"}]`,
+			[]string{},
+			`[`+
+				`{"name":"sriov-net","namespace":"default","interface":"pod1","mac":"02:00:00:00:00:02"},`+
+				`{"name":"monitoring-net","namespace":"other","interface":"net2"}]`,
+		),
+		Entry("should remove a shorthand selection using a JSON absent annotation",
+			"sriov-net@pod1,monitoring-net",
+			`[{"name":"extra-net","interface":"pod2"}]`,
+			[]string{`[{"name":"sriov-net","namespace":"default","interface":"pod1"}]`},
+			`[{"name":"monitoring-net"},{"name":"extra-net","interface":"pod2"}]`,
+		),
+		Entry("should remove a JSON selection using a shorthand absent annotation",
+			`[{"name":"sriov-net","namespace":"default","interface":"pod1"},{"name":"monitoring-net"}]`,
+			"extra-net@pod2",
+			[]string{"sriov-net@pod1"},
+			`[{"name":"monitoring-net"},{"name":"extra-net","interface":"pod2"}]`,
+		),
+		Entry("should preserve external JSON fields when the desired annotation uses shorthand",
+			`[{"name":"sriov-net","interface":"pod1","mac":"02:00:00:00:00:02","bandwidth":{"ingressRate":100}}]`,
+			"sriov-net@pod1",
+			[]string{},
+			`[{"name":"sriov-net","interface":"pod1","bandwidth":{"ingressRate":100}}]`,
+		),
 		Entry("should preserve fields not owned by KubeVirt",
 			`[{"name":"some-net","namespace":"default","interface":"pod1","mac":"00:00:00:00:00:00","foo":"bar","ips":["192.0.2.1"]}]`,
 			`[{"name":"some-net","namespace":"default","interface":"pod1","mac":"02:00:00:00:00:02"}]`,
@@ -189,24 +237,33 @@ var _ = Describe("Network selection annotation merge", func() {
 		),
 	)
 
-	It("should preserve the current annotation when the desired annotation is a semantic no-op", func() {
-		current := `[{"foo":"bar","interface":"pod1","name":"some-net","namespace":"default"}]`
-		desired := `[{"name":"some-net","namespace":"default","interface":"pod1"}]`
+	DescribeTable("should preserve the current annotation when the desired annotation is a semantic no-op",
+		func(current, desired string) {
+			merged, err := multus.MergeNetworkSelectionAnnotations(podNamespace, current, desired)
 
-		merged, err := multus.MergeNetworkSelectionAnnotations(podNamespace, current, desired)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(merged).To(Equal(current))
+		},
+		Entry("JSON",
+			`[{"foo":"bar","interface":"pod1","name":"some-net","namespace":"default"}]`,
+			`[{"name":"some-net","namespace":"default","interface":"pod1"}]`,
+		),
+		Entry("shorthand", " some-net@pod1 ", "some-net@pod1"),
+		Entry("shorthand matched by JSON", "some-net@pod1", `[{"name":"some-net","interface":"pod1"}]`),
+	)
 
-		Expect(err).NotTo(HaveOccurred())
-		Expect(merged).To(Equal(current))
-	})
+	DescribeTable("should fall back to the desired annotation when the current annotation is invalid",
+		func(current string) {
+			desired := `[{"name":"some-net","namespace":"default","interface":"pod1"}]`
 
-	It("should fall back to the desired annotation when the current annotation is not valid JSON", func() {
-		desired := `[{"name":"some-net","namespace":"default","interface":"pod1"}]`
+			merged, err := multus.MergeNetworkSelectionAnnotations(podNamespace, current, desired)
 
-		merged, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "not-json", desired)
-
-		Expect(err).NotTo(HaveOccurred())
-		Expect(merged).To(Equal(desired))
-	})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(merged).To(Equal(desired))
+		},
+		Entry("malformed JSON", "{not-json"),
+		Entry("malformed shorthand", "namespace/name/extra"),
+	)
 
 	It("should fall back to the desired annotation when the current annotation has an invalid element", func() {
 		desired := `[{"name":"some-net","namespace":"default","interface":"pod1"}]`
@@ -218,16 +275,37 @@ var _ = Describe("Network selection annotation merge", func() {
 	})
 
 	It("should fail when the desired annotation is not valid JSON", func() {
-		_, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "", "not-json")
+		_, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "", "{not-json")
 
 		Expect(err).To(HaveOccurred())
 	})
 
 	It("should fail when an absent annotation is not valid JSON", func() {
-		_, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "", "", "not-json")
+		_, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "", "", "{not-json")
 
 		Expect(err).To(HaveOccurred())
 	})
+
+	DescribeTable("should reject invalid shorthand in desired and absent annotations",
+		func(annotation string) {
+			_, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "", annotation)
+			Expect(err).To(HaveOccurred())
+
+			_, err = multus.MergeNetworkSelectionAnnotations(podNamespace, "", "", annotation)
+			Expect(err).To(HaveOccurred())
+		},
+		Entry("missing name", "namespace/@pod1"),
+		Entry("extra namespace separator", "namespace/name/extra"),
+		Entry("extra interface separator", "some-net@pod1@pod2"),
+		Entry("invalid network name", "some_net"),
+		Entry("network name containing a dot", "some.net"),
+		Entry("network name starting with a hyphen", "-some-net"),
+		Entry("network name ending with a hyphen", "some-net-"),
+		Entry("invalid namespace", "some_namespace/some-net"),
+		Entry("empty selection", "some-net,"),
+		Entry("interface with whitespace", "some-net@pod 1"),
+		Entry("interface too long", "some-net@abcdefghijklmnop"),
+	)
 
 	It("should fail when a desired element has a non-object cni-args field", func() {
 		_, err := multus.MergeNetworkSelectionAnnotations(podNamespace, "", `[{"name":"some-net","cni-args":"not-an-object"}]`)
