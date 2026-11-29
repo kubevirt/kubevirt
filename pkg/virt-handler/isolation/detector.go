@@ -66,8 +66,8 @@ func (s *SocketBasedIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (*R
 	return s.DetectForSocket(socket)
 }
 
-func (s *SocketBasedIsolationDetector) DetectForSocket(socket string) (*RealIsolationResult, error) {
-	pid, err := s.getPid(socket)
+func (*SocketBasedIsolationDetector) DetectForSocket(socket string) (*RealIsolationResult, error) {
+	pid, err := getPid(socket)
 	if err != nil {
 		return nil, fmt.Errorf("Could not get owner Pid of socket %s: %w", socket, err)
 	}
@@ -80,7 +80,7 @@ func (s *SocketBasedIsolationDetector) DetectForSocket(socket string) (*RealIsol
 	return NewIsolationResult(pid, ppid).(*RealIsolationResult), nil
 }
 
-func (s *SocketBasedIsolationDetector) getPid(socket string) (int, error) {
+func getPid(socket string) (int, error) {
 	safeSocket, err := safepath.NewFileNoFollow(socket)
 	if err != nil {
 		return -1, err
@@ -121,4 +121,23 @@ func getPPid(pid int) (int, error) {
 		return -1, fmt.Errorf("failed to find process with pid: %d", pid)
 	}
 	return process.PPid(), nil
+}
+
+func Detect(vm *v1.VirtualMachineInstance) (*RealIsolationResult, error) {
+	socket, err := cmdclient.FindSocket(vm)
+	if err != nil {
+		return nil, err
+	}
+
+	pid, err := getPid(socket)
+	if err != nil {
+		return nil, fmt.Errorf("Could not get owner Pid of socket %s: %w", socket, err)
+	}
+
+	ppid, err := getPPid(pid)
+	if err != nil {
+		return nil, fmt.Errorf("Could not get owner PPid of socket %s: %w", socket, err)
+	}
+
+	return &RealIsolationResult{pid: pid, ppid: ppid}, nil
 }
