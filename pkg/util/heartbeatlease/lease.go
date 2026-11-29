@@ -41,6 +41,11 @@ const (
 	// than 63 characters.
 	NodeAnnotation = "kubevirt.io/node"
 
+	// SuppressUntilAnnotation is the RFC3339 time until which the node
+	// controller must not treat a stale heartbeat as unresponsive. It is set
+	// on SuppressionLeaseName when HeartbeatLease turns off.
+	SuppressUntilAnnotation = "kubevirt.io/suppress-unresponsive-until"
+
 	// DurationSeconds matches the node controller's five minute timeout.
 	// The controller uses its own constant. A writer cannot extend liveness
 	// by changing this field.
