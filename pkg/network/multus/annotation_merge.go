@@ -47,9 +47,22 @@ type cniArgs struct {
 }
 
 var (
-	elementOwnedJSONFields = []string{"namespace", "name", "interface", "mac", "cni-args"}
-	cniArgsOwnedJSONFields = []string{"logicNetworkName"}
+	elementOwnedJSONFields = jsonTagNames(reflect.TypeFor[networkSelectionElement]())
+	cniArgsOwnedJSONFields = jsonTagNames(reflect.TypeFor[cniArgs]())
 )
+
+func jsonTagNames(structType reflect.Type) []string {
+	names := make([]string, 0, structType.NumField())
+	for field := range structType.Fields() {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		if name == "" || name == "-" {
+			continue
+		}
+		names = append(names, name)
+	}
+
+	return names
+}
 
 func (e *networkSelectionElement) UnmarshalJSON(data []byte) error {
 	// Use a type without methods to avoid calling UnmarshalJSON recursively.
