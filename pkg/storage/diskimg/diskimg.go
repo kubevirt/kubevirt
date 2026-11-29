@@ -41,16 +41,22 @@ import (
 const (
 	EventReasonToleratedSmallPV = "ToleratedSmallPV"
 	EventTypeToleratedSmallPV   = k8sv1.EventTypeNormal
+
+	EventReasonPreallocationFailed = "PreallocationFailed"
+	EventTypePreallocationFailed   = k8sv1.EventTypeWarning
 )
 
 type Image struct {
 	Dir  string
 	Name string
 	Size int64
+	// Preallocate allocates the whole image when it is created, instead of leaving it sparse.
+	Preallocate bool
 }
 
 type Creator struct {
 	dirBytesAvailableFunc  func(dir *safepath.Path, reserve uint64) (uint64, error)
+	fallocateFunc          func(fd int, size int64) error
 	recorder               record.EventRecorder
 	lessPVCSpaceToleration int
 	minimumPVCReserveBytes uint64
@@ -60,6 +66,7 @@ type Creator struct {
 func NewCreator(recorder record.EventRecorder, lessPVCSpaceToleration int, minimumPVCReserveBytes uint64, mountRoot *safepath.Path) Creator {
 	return Creator{
 		dirBytesAvailableFunc:  dirBytesAvailable,
+		fallocateFunc:          fallocate,
 		recorder:               recorder,
 		lessPVCSpaceToleration: lessPVCSpaceToleration,
 		minimumPVCReserveBytes: minimumPVCReserveBytes,
@@ -94,7 +101,7 @@ func (c *Creator) createIfMissing(vmi *v1.VirtualMachineInstance, img Image) err
 	if err != nil {
 		return err
 	}
-	diskPath, err := createSparseRaw(diskDir, img.Name, size)
+	diskPath, err := c.createRaw(vmi, diskDir, img, size)
 	if err != nil {
 		return fmt.Errorf("failed to create disk image %s in %s: %w", img.Name, diskDir, err)
 	}
@@ -147,11 +154,14 @@ func dirBytesAvailable(dir *safepath.Path, reserve uint64) (uint64, error) {
 	return free - reserve, nil
 }
 
-func createSparseRaw(diskDir *safepath.Path, diskName string, size int64) (*safepath.Path, error) {
-	if err := safepath.TouchAtNoFollow(diskDir, diskName, 0666); err != nil {
+// createRaw creates a raw image of the given size. If the image asks for preallocation, the
+// whole image is allocated up front. If that fails, for example because the filesystem does not
+// support fallocate, the image is created sparse, as it would be without preallocation.
+func (c *Creator) createRaw(vmi *v1.VirtualMachineInstance, diskDir *safepath.Path, img Image, size int64) (*safepath.Path, error) {
+	if err := safepath.TouchAtNoFollow(diskDir, img.Name, 0666); err != nil {
 		return nil, err
 	}
-	diskPath, err := safepath.JoinNoFollow(diskDir, diskName)
+	diskPath, err := safepath.JoinNoFollow(diskDir, img.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +171,15 @@ func createSparseRaw(diskDir *safepath.Path, diskName string, size int64) (*safe
 			return err
 		}
 		defer util.CloseIOAndCheckErr(f, &err)
+		if img.Preallocate {
+			allocErr := c.fallocateFunc(int(f.Fd()), size)
+			if allocErr == nil {
+				return nil
+			}
+			msg := fmt.Sprintf("Failed to preallocate disk image %s, creating it sparse instead: %v", filepath.Join(img.Dir, img.Name), allocErr)
+			log.Log.Warning(msg)
+			c.recorder.Event(vmi, EventTypePreallocationFailed, EventReasonPreallocationFailed, msg)
+		}
 		_, err = f.WriteAt([]byte{0}, size-1)
 		return err
 	})
@@ -168,4 +187,8 @@ func createSparseRaw(diskDir *safepath.Path, diskName string, size int64) (*safe
 		return nil, err
 	}
 	return diskPath, nil
+}
+
+func fallocate(fd int, size int64) error {
+	return unix.Fallocate(fd, 0, 0, size)
 }
