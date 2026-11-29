@@ -61,6 +61,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
+	instancetypeadmission "kubevirt.io/kubevirt/pkg/instancetype/webhooks/vm"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
@@ -1435,6 +1436,221 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(spec.Domain.CPU.Model).To(Equal("host-model"))
 				config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
 				expectAdmissible(&captured.VirtualMachine.Spec, config)
+			})
+
+			Context("during an instance type transition", func() {
+				var vm *v1.VirtualMachine
+				var vmi *v1.VirtualMachineInstance
+				var snapshot *snapshotv1.VirtualMachineSnapshot
+				var selected, preference *appsv1.ControllerRevision
+				var pod *corev1.Pod
+
+				BeforeEach(func() {
+					controller.ClusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+						DeveloperConfiguration: &v1.DeveloperConfiguration{NodeSelectors: map[string]string{"pool": "shared"}},
+					})
+					vm = createLockedVM()
+					vm.Spec.Template = &v1.VirtualMachineInstanceTemplateSpec{}
+					vm.Spec.DataVolumeTemplates = nil
+					pin := func(obj runtime.Object) *appsv1.ControllerRevision {
+						cr, err := revision.CreateControllerRevision(vm, obj)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(crInformer.GetStore().Add(cr)).To(Succeed())
+						return cr
+					}
+					small := createInstancetype()
+					small.Spec.CPU.Guest = 1
+					small.Spec.Memory.Guest = resource.MustParse("2Gi")
+					small.Spec.Memory.OvercommitPercent = 25
+					small.Spec.NodeSelector = map[string]string{
+						"size": "small", "pool": "dedicated", "placement": "old", v1.NodeSchedulable: "true", corev1.LabelArchStable: "amd64",
+					}
+					original := pin(small)
+					pref := createPreference()
+					pref.Spec.CPU.PreferredCPUTopology = new(instancetypev1beta1.Sockets)
+					preference = pin(pref)
+					vm.Spec.Instancetype = &v1.InstancetypeMatcher{Name: small.Name, Kind: instancetypeapi.SingularResourceName, RevisionName: original.Name}
+					vm.Spec.Preference = &v1.PreferenceMatcher{Name: pref.Name, Kind: instancetypeapi.SingularPreferenceResourceName, RevisionName: preference.Name}
+					Expect(crInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+
+					large := small.DeepCopy()
+					large.Name = "large"
+					large.Spec.CPU.Guest = 2
+					large.Spec.Memory.Guest = resource.MustParse("4Gi")
+					large.Spec.NodeSelector = map[string]string{"size": "large"}
+					var err error
+					selected, err = revision.CreateControllerRevision(vm, large)
+					Expect(err).NotTo(HaveOccurred())
+					selected.Name = "chosen-large-revision"
+					Expect(crInformer.GetStore().Add(selected)).To(Succeed())
+					Expect(k8sClient.Tracker().Add(selected)).To(Succeed())
+					vm.Spec.Instancetype.Name = large.Name
+					vm.Spec.Instancetype.RevisionName = ""
+					vm.Status.InstancetypeRef = &v1.InstancetypeStatusRef{Name: large.Name, Kind: vm.Spec.Instancetype.Kind, ControllerRevisionRef: &v1.ControllerRevisionRef{Name: selected.Name}}
+					Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+					vmi = createVMI(vm)
+					vmi.UID = "vmi"
+					vmi.Status.Phase = v1.Running
+					vmi.Status.NodeName = "source-node"
+					vmi.Status.VirtualMachineRevisionName = vmRevisionName
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1, Cores: 1, Threads: 1}
+					vmi.Status.Memory = &v1.MemoryStatus{GuestCurrent: new(resource.MustParse("2Gi"))}
+					vmi.Spec.NodeSelector = large.Spec.NodeSelector
+					vmi.Spec.Architecture = "amd64"
+					Expect(vmiInformer.GetStore().Add(vmi.DeepCopy())).To(Succeed())
+					vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).DoAndReturn(func(context.Context, string, metav1.GetOptions) (*v1.VirtualMachineInstance, error) {
+						return vmi.DeepCopy(), nil
+					}).AnyTimes()
+					pod = &corev1.Pod{
+						ObjectMeta: metav1.ObjectMeta{Name: "launcher", Namespace: vm.Namespace, OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)}},
+						Spec:       corev1.PodSpec{NodeName: vmi.Status.NodeName, NodeSelector: small.Spec.NodeSelector},
+					}
+					Expect(podInformer.GetStore().Add(pod.DeepCopy())).To(Succeed())
+					snapshot = createVMSnapshotInProgress()
+					snapshot.CreationTimestamp = metav1.Now()
+					vmSnapshotClient.PrependReactor("update", "virtualmachinesnapshots", func(action testing.Action) (bool, runtime.Object, error) {
+						snapshot = action.(testing.UpdateAction).GetObject().(*snapshotv1.VirtualMachineSnapshot)
+						return true, snapshot, nil
+					})
+				})
+
+				expectWaiting := func() {
+					GinkgoHelper()
+					delay, err := controller.updateVMSnapshot(snapshot)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(delay).To(Equal(snapshotRetryInterval))
+					Expect(snapshot.Status.Phase).To(Equal(snapshotv1.InProgress))
+					Expect(snapshot.Status.Conditions).To(ContainElement(HaveField("Reason", ContainSubstring(errLiveConfigurationPending.Error()))))
+					// The strict clients reject any attempt to copy a pin or create content here.
+				}
+
+				It("waits for the selected pin and restores both matchers after the guest and launcher converge", func() {
+					expectWaiting() // Even though the boot pin still matches.
+					vmi.Status.CurrentCPUTopology.Sockets = 2
+					expectWaiting() // The guest has only applied the CPU change.
+					vmi.Status.Memory.GuestCurrent = new(resource.MustParse("4Gi"))
+					expectWaiting() // The selector is still pending on the launcher.
+					pod.Spec.NodeSelector = map[string]string{
+						"size": "large", "pool": "dedicated", "placement": "old", v1.NodeSchedulable: "true", corev1.LabelArchStable: "amd64",
+					}
+					Expect(podInformer.GetStore().Update(pod.DeepCopy())).To(Succeed())
+					expectWaiting() // The launcher still has the boot pin's override.
+					pod.Spec.NodeSelector["pool"] = "shared"
+					Expect(podInformer.GetStore().Update(pod.DeepCopy())).To(Succeed())
+					expectWaiting()                            // The launcher still has the old placement selector.
+					pod.Spec.NodeSelector["placement"] = "new" // A one-off migration selector.
+					Expect(podInformer.GetStore().Update(pod)).To(Succeed())
+
+					k8sClient.PrependReactor("create", "controllerrevisions", testing.ObjectReaction(k8sClient.Tracker()))
+					k8sClient.PrependReactor("get", "controllerrevisions", testing.ObjectReaction(k8sClient.Tracker()))
+					var captured *snapshotv1.VirtualMachine
+					vmSnapshotClient.PrependReactor("create", "virtualmachinesnapshotcontents", func(action testing.Action) (bool, runtime.Object, error) {
+						content := action.(testing.CreateAction).GetObject().(*snapshotv1.VirtualMachineSnapshotContent)
+						captured = content.Spec.Source.VirtualMachine
+						return true, content, nil
+					})
+					_, err := controller.updateVMSnapshot(snapshot)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(captured).NotTo(BeNil())
+					Expect(captured.Spec.Instancetype.Name).To(Equal(vm.Spec.Instancetype.Name))
+					Expect(captured.Spec.Preference.Name).To(Equal(vm.Spec.Preference.Name))
+					Expect(captured.Spec.Template.Spec.Domain.CPU).To(BeNil())
+					Expect(captured.Spec.Template.Spec.Domain.Memory).To(BeNil())
+
+					// Reconcile again before the content create is observed by the informer.
+					_, err = controller.updateVMSnapshot(snapshot)
+					Expect(err).NotTo(HaveOccurred())
+					for name, expected := range map[string]*appsv1.ControllerRevision{captured.Spec.Instancetype.RevisionName: selected, captured.Spec.Preference.RevisionName: preference} {
+						cr, err := k8sClient.AppsV1().ControllerRevisions(vm.Namespace).Get(context.Background(), name, metav1.GetOptions{})
+						Expect(err).NotTo(HaveOccurred())
+						Expect(metav1.IsControlledBy(cr, snapshot)).To(BeTrue())
+						Expect(revision.Compare(cr, expected)).To(BeTrue())
+						Expect(crInformer.GetStore().Add(cr)).To(Succeed())
+					}
+					clone := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: "clone", Namespace: vm.Namespace}, Spec: *captured.Spec.DeepCopy()}
+					restore := &vmRestoreTarget{
+						controller: &VMRestoreController{Client: virtClient, CRInformer: crInformer},
+						vmRestore:  &snapshotv1.VirtualMachineRestore{Spec: snapshotv1.VirtualMachineRestoreSpec{VirtualMachineSnapshotName: snapshot.Name}},
+					}
+					// An existing target may never have used the newly selected revision.
+					restore.vm = clone.DeepCopy()
+					restore.vm.UID = "clone-uid"
+					clone.UID = restore.vm.UID
+					Expect(restore.restoreInstancetypeControllerRevisions(clone)).To(Succeed())
+					admission := instancetypeadmission.NewAdmitter(virtClient)
+					instanceType, pref, causes := admission.ApplyToVM(clone)
+					Expect(causes).To(BeEmpty())
+					Expect(clone.Spec.Template.Spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+					Expect(clone.Spec.Template.Spec.Domain.Memory.Guest.Equal(resource.MustParse("4Gi"))).To(BeTrue())
+					Expect(clone.Spec.Template.Spec.NodeSelector).To(Equal(vmi.Spec.NodeSelector))
+					Expect(clone.Spec.Template.Spec.Domain.Resources.Requests.Memory().Equal(resource.MustParse("3Gi"))).To(BeTrue())
+					_, err = admission.Check(instanceType, pref, &clone.Spec.Template.Spec)
+					Expect(err).NotTo(HaveOccurred())
+					config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+					expectAdmissible(&clone.Spec, config)
+				})
+
+				It("waits for the VM status pin to catch up to a matcher edit", func() {
+					updated := vm.DeepCopy()
+					updated.Status.InstancetypeRef.Name = "previous-type"
+					Expect(vmInformer.GetStore().Update(updated)).To(Succeed())
+					expectWaiting()
+					Expect(snapshot.Status.Conditions).To(ContainElement(HaveField("Reason", ContainSubstring("no current pin"))))
+				})
+
+				DescribeTable("waits when a selected matcher revision is missing from the cache", func(missingPreference bool) {
+					missing := selected
+					if missingPreference {
+						missing = preference
+					}
+					Expect(crInformer.GetStore().Delete(missing)).To(Succeed())
+					expectWaiting()
+					Expect(snapshot.Status.Conditions).To(ContainElement(HaveField("Reason", ContainSubstring(missing.Name))))
+				},
+					Entry("instance type", false),
+					Entry("preference", true),
+				)
+
+				It("waits when the running VM's matchers are removed", func() {
+					updated := vm.DeepCopy()
+					updated.Spec.Instancetype = nil
+					updated.Spec.Preference = nil
+					Expect(vmInformer.GetStore().Update(updated)).To(Succeed())
+					expectWaiting()
+					Expect(snapshot.Status.Conditions).To(ContainElement(HaveField("Reason", ContainSubstring("matcher removal"))))
+				})
+
+				It("waits when the selected pin also changes a restart-required setting", func() {
+					cr := selected.DeepCopy()
+					cr.Data.Object.(*instancetypev1beta1.VirtualMachineInstancetype).Spec.CPU.Model = new("pending-model")
+					Expect(crInformer.GetStore().Update(cr)).To(Succeed())
+					vmi.Status.CurrentCPUTopology.Sockets = 2
+					vmi.Status.Memory.GuestCurrent = new(resource.MustParse("4Gi"))
+					pod.Spec.NodeSelector = map[string]string{
+						"size": "large", "pool": "shared", v1.NodeSchedulable: "true", corev1.LabelArchStable: "amd64",
+					}
+					Expect(podInformer.GetStore().Update(pod)).To(Succeed())
+					expectWaiting()
+				})
+
+				It("expires and releases the snapshot lock when the guest stays between pins", func() {
+					vmi.Status.CurrentCPUTopology.Sockets = 2
+					snapshot.Spec.FailureDeadline = &metav1.Duration{Duration: time.Minute}
+					expectWaiting()
+					snapshot.CreationTimestamp = metav1.NewTime(time.Now().Add(-2 * time.Minute))
+					unlocked := vm.DeepCopy()
+					unlocked.Finalizers = nil
+					vmInterface.EXPECT().Patch(gomock.Any(), vm.Name, gomock.Any(), gomock.Any(), gomock.Any()).Return(unlocked, nil)
+					vmInterface.EXPECT().UpdateStatus(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, updated *v1.VirtualMachine, _ metav1.UpdateOptions) (*v1.VirtualMachine, error) {
+						Expect(updated.Status.SnapshotInProgress).To(BeNil())
+						return updated, nil
+					})
+					_, err := controller.updateVMSnapshot(snapshot)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(snapshot.Status.Phase).To(Equal(snapshotv1.Failed))
+					Expect(snapshot.Status.Conditions).To(ContainElement(HaveField("Reason", vmSnapshotDeadlineExceededError)))
+				})
 			})
 
 			It("should create VirtualMachineSnapshotContent with memory dump", func() {
@@ -3985,6 +4201,12 @@ func expectControllerRevisionCreate(client *k8sfake.Clientset, expectedCR *appsv
 }
 
 func expectCreateControllerRevisionAlreadyExists(client *k8sfake.Clientset, expectedCR *appsv1.ControllerRevision) *int {
+	client.PrependReactor("get", "controllerrevisions", func(action testing.Action) (bool, runtime.Object, error) {
+		if action.(testing.GetAction).GetName() == expectedCR.Name {
+			return true, expectedCR.DeepCopy(), nil
+		}
+		return false, nil, nil
+	})
 	calls := 0
 	client.Fake.PrependReactor("create", "controllerrevisions", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 		create, ok := action.(testing.CreateAction)
@@ -3999,7 +4221,7 @@ func expectCreateControllerRevisionAlreadyExists(client *k8sfake.Clientset, expe
 
 		calls++
 
-		return true, create.GetObject(), errors.NewAlreadyExists(schema.GroupResource{}, expectedCR.Name)
+		return true, nil, errors.NewAlreadyExists(schema.GroupResource{}, expectedCR.Name)
 	})
 	return &calls
 }

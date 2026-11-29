@@ -22,26 +22,40 @@ package snapshot
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	networkv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	v1 "kubevirt.io/api/core/v1"
+	instancetypev1 "kubevirt.io/api/instancetype/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/defaults"
+	drautil "kubevirt.io/kubevirt/pkg/dra"
+	"kubevirt.io/kubevirt/pkg/instancetype/apply"
+	"kubevirt.io/kubevirt/pkg/instancetype/compatibility"
+	"kubevirt.io/kubevirt/pkg/instancetype/preference/requirements"
+	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/network/multus"
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 	"kubevirt.io/kubevirt/pkg/util/migrations"
+	"kubevirt.io/kubevirt/pkg/virt-controller/services"
 )
 
 var errLiveConfigurationPending = errors.New("waiting for the running VM configuration")
 
 func (s *vmSnapshotSource) captureLiveConfiguration(boot *v1.VirtualMachineSpec, vmi *v1.VirtualMachineInstance) error {
+	hasDesiredInstancetype := s.vm.Spec.Instancetype != nil
 	var pod *corev1.Pod
-	if slices.ContainsFunc(vmi.Spec.Networks, vmispec.IsSecondaryMultusNetwork) {
+	if hasDesiredInstancetype || slices.ContainsFunc(vmi.Spec.Networks, vmispec.IsSecondaryMultusNetwork) {
 		var err error
 		pod, err = controller.CurrentVMIPod(vmi, s.controller.PodInformer.GetIndexer())
 		if err != nil {
@@ -49,11 +63,14 @@ func (s *vmSnapshotSource) captureLiveConfiguration(boot *v1.VirtualMachineSpec,
 		}
 	}
 	spec := &boot.Template.Spec
-	if s.vm.Spec.Instancetype == nil && boot.Instancetype == nil {
+	if !hasDesiredInstancetype && boot.Instancetype == nil {
 		s.captureCPUSockets(spec, vmi)
 		captureGuestMemory(spec, vmi)
 	}
-	return captureSecondaryInterfaces(spec, vmi, pod)
+	if err := captureSecondaryInterfaces(spec, vmi, pod); err != nil {
+		return err
+	}
+	return s.selectLiveMatchers(boot, vmi, pod)
 }
 
 func (s *vmSnapshotSource) captureCPUSockets(spec *v1.VirtualMachineInstanceSpec, vmi *v1.VirtualMachineInstance) {
@@ -210,4 +227,157 @@ func captureSecondaryInterfaces(spec *v1.VirtualMachineInstanceSpec, vmi *v1.Vir
 
 func attachedToDomain(status *v1.VirtualMachineInstanceNetworkInterface) bool {
 	return status != nil && vmispec.ContainsInfoSource(status.InfoSource, vmispec.InfoSourceDomain)
+}
+
+// Always resolve the VM's selected pins first. A previous revision can still
+// match the guest while a resize is pending, but would restore the wrong matcher.
+func (s *vmSnapshotSource) selectLiveMatchers(boot *v1.VirtualMachineSpec, vmi *v1.VirtualMachineInstance, pod *corev1.Pod) error {
+	desired := &s.vm.Spec
+	if (boot.Instancetype != nil && desired.Instancetype == nil) || (boot.Preference != nil && desired.Preference == nil) {
+		return fmt.Errorf("%w: matcher removal requires a new boot configuration", errLiveConfigurationPending)
+	}
+	if desired.Instancetype == nil && desired.Preference == nil {
+		return nil
+	}
+
+	selected := *boot
+	selected.Instancetype = desired.Instancetype.DeepCopy()
+	selected.Preference = desired.Preference.DeepCopy()
+	var err error
+	if matcher := selected.Instancetype; matcher != nil {
+		if matcher.RevisionName, err = pinnedRevisionName(matcher, s.vm.Status.InstancetypeRef); err != nil {
+			return err
+		}
+	}
+	if matcher := selected.Preference; matcher != nil {
+		if matcher.RevisionName, err = pinnedRevisionName(matcher, s.vm.Status.PreferenceRef); err != nil {
+			return err
+		}
+	}
+	target, err := s.renderPinnedTemplate(&selected, nil)
+	if err != nil {
+		return err
+	}
+	changed := !equality.Semantic.DeepEqual(boot.Instancetype, selected.Instancetype) || !equality.Semantic.DeepEqual(boot.Preference, selected.Preference)
+	var targetGuest *resource.Quantity
+	if selected.Instancetype != nil {
+		targetGuest = target.Spec.Domain.Memory.Guest
+		cpu, current := target.Spec.Domain.CPU, vmi.Status.CurrentCPUTopology
+		memory := vmi.Status.Memory
+		if changed && (current == nil || memory == nil || memory.GuestCurrent == nil) {
+			return fmt.Errorf("%w: missing CPU or memory observation for instance type %q", errLiveConfigurationPending, selected.Instancetype.RevisionName)
+		}
+		if current != nil && (current.Sockets != cpu.Sockets || current.Cores != cpu.Cores || current.Threads != cpu.Threads) ||
+			memory != nil && memory.GuestCurrent != nil && !targetGuest.Equal(*memory.GuestCurrent) {
+			return fmt.Errorf("%w: CPU or memory differs from selected instance type %q", errLiveConfigurationPending, selected.Instancetype.RevisionName)
+		}
+	}
+
+	if changed {
+		// Applying the boot pin at the confirmed guest size also recalculates its
+		// memory request when the instance type specifies an overcommit percentage.
+		original, err := s.renderPinnedTemplate(boot, targetGuest)
+		if err != nil {
+			return err
+		}
+		// Compare the effects of the two pins on the same boot template. Only
+		// promote a changed matcher when its live-updatable differences have
+		// taken effect and it introduces no other restart-required settings.
+		if original.Spec.Domain.CPU != nil && selected.Instancetype != nil {
+			original.Spec.Domain.CPU.Sockets = target.Spec.Domain.CPU.Sockets
+		}
+		if pod != nil && !maps.Equal(original.Spec.NodeSelector, target.Spec.NodeSelector) &&
+			maps.Equal(vmi.Spec.NodeSelector, target.Spec.NodeSelector) {
+			expected := services.RenderLauncherNodeSelectors(vmi, s.controller.ClusterConfig, drautil.PodCPUsFromDRA(pod))
+			if selectorApplied(pod.Spec.NodeSelector, original.Spec.NodeSelector, target.Spec.NodeSelector, expected) {
+				original.Spec.NodeSelector = target.Spec.NodeSelector
+			}
+		}
+		if !equality.Semantic.DeepEqual(original, target) {
+			return fmt.Errorf("%w: selected matcher settings have not been applied", errLiveConfigurationPending)
+		}
+	}
+	boot.Instancetype, boot.Preference = selected.Instancetype, selected.Preference
+	return nil
+}
+
+func selectorApplied(pod, previous, desired, expected map[string]string) bool {
+	for key := range desired {
+		value, present := expected[key]
+		if actual, exists := pod[key]; exists != present || actual != value {
+			return false
+		}
+	}
+	for key, previousValue := range previous {
+		if _, retained := desired[key]; retained {
+			continue
+		}
+		actual, exists := pod[key]
+		if value, present := expected[key]; present {
+			if !exists || actual != value {
+				return false
+			}
+		} else if exists && actual == previousValue {
+			// A different value can come from a one-off migration selector.
+			return false
+		}
+	}
+	return true
+}
+
+func pinnedRevisionName(matcher v1.Matcher, ref *v1.InstancetypeStatusRef) (string, error) {
+	if name := matcher.GetRevisionName(); name != "" {
+		return name, nil
+	}
+	if revision.HasControllerRevisionRef(ref) &&
+		ref.Name == matcher.GetName() && ref.InferFromVolume == matcher.GetInferFromVolume() &&
+		strings.EqualFold(ref.Kind, matcher.GetKind()) {
+		return ref.ControllerRevisionRef.Name, nil
+	}
+	return "", fmt.Errorf("%w: no current pin for matcher %q", errLiveConfigurationPending, matcher.GetName())
+}
+
+func (s *vmSnapshotSource) renderPinnedTemplate(spec *v1.VirtualMachineSpec, guest *resource.Quantity) (*v1.VirtualMachineInstanceTemplateSpec, error) {
+	var instanceType *instancetypev1.VirtualMachineInstancetypeSpec
+	var preference *instancetypev1.VirtualMachinePreferenceSpec
+	var err error
+	if matcher := spec.Instancetype; matcher != nil {
+		if instanceType, err = readPinnedSpec(s, matcher.RevisionName, compatibility.GetInstancetypeSpec); err != nil {
+			return nil, err
+		}
+		if guest != nil {
+			instanceType.Memory.Guest = guest.DeepCopy()
+		}
+	}
+	if matcher := spec.Preference; matcher != nil {
+		if preference, err = readPinnedSpec(s, matcher.RevisionName, compatibility.GetPreferenceSpec); err != nil {
+			return nil, err
+		}
+	}
+	template := spec.Template.DeepCopy()
+	if conflicts := apply.NewVMIApplier().ApplyToVMI(field.NewPath("spec", "template", "spec"), instanceType, preference, &template.Spec, &template.ObjectMeta); len(conflicts) > 0 {
+		return nil, fmt.Errorf("%w: %s", errLiveConfigurationPending, conflicts.String())
+	}
+	if guest == nil && preference != nil && preference.Requirements != nil {
+		// Admission checks preference requirements after defaulting the template.
+		defaulted := template.Spec.DeepCopy()
+		if err := defaults.SetDefaultVirtualMachineInstanceSpec(s.controller.ClusterConfig, defaulted); err != nil {
+			return nil, err
+		}
+		if _, err := requirements.New().Check(instanceType, preference, defaulted); err != nil {
+			return nil, fmt.Errorf("%w: %s", errLiveConfigurationPending, err)
+		}
+	}
+	return template, nil
+}
+
+func readPinnedSpec[T any](s *vmSnapshotSource, name string, decode func(*appsv1.ControllerRevision) (*T, error)) (*T, error) {
+	cr, err := s.getControllerRevision(s.vm.Namespace, name)
+	if apierrors.IsNotFound(err) {
+		return nil, fmt.Errorf("%w: %s", errLiveConfigurationPending, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decode(cr.DeepCopy())
 }
