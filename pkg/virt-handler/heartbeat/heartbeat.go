@@ -30,12 +30,14 @@ import (
 	"time"
 
 	coordinationv1 "k8s.io/api/coordination/v1"
+	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
 	coordcli "k8s.io/client-go/kubernetes/typed/coordination/v1"
 	k8scli "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/util/retry"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -55,6 +57,7 @@ type HeartBeat struct {
 	clientset                 k8scli.CoreV1Interface
 	leases                    coordcli.LeaseInterface
 	namespace                 string
+	nodeStore                 cache.Store
 	deviceManagerController   device_manager.DeviceControllerInterface
 	clusterConfig             *virtconfig.ClusterConfig
 	host                      string
@@ -71,7 +74,7 @@ type HeartBeat struct {
 	leaseGate bool
 }
 
-func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager.DeviceControllerInterface, clusterConfig *virtconfig.ClusterConfig, host string, kubeletRoot string, leases coordcli.LeaseInterface, namespace string) *HeartBeat {
+func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager.DeviceControllerInterface, clusterConfig *virtconfig.ClusterConfig, host string, kubeletRoot string, leases coordcli.LeaseInterface, namespace string, nodeStore cache.Store) *HeartBeat {
 	const cpuManagerOS3Path = virtutil.HostRootMount + "var/lib/origin/openshift.local.volumes/cpu_manager_state"
 	// #nosec G304 cpuManagerPath is resolved at construction time from the --kubelet-root flag
 	cpuManagerPath := filepath.Join(kubeletRoot, "cpu_manager_state")
@@ -79,6 +82,7 @@ func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager
 		clientset:               clientset,
 		leases:                  leases,
 		namespace:               namespace,
+		nodeStore:               nodeStore,
 		deviceManagerController: deviceManager,
 		clusterConfig:           clusterConfig,
 		host:                    host,
@@ -111,7 +115,7 @@ func (h *HeartBeat) onConfigChange() {
 	// next tick would leave the node with a stale annotation and no reader
 	// of the Lease. The Lease itself stays.
 	if wasEnabled && !enabled {
-		_ = h.patchNode(h.schedulableLabel(), true)
+		_ = h.patchNode(h.schedulableLabel(), h.cpuManagerEnabled(), true)
 	}
 }
 
@@ -151,8 +155,7 @@ func (h *HeartBeat) labelNodeUnschedulable() {
 			return err
 		}
 
-		cpuManagerEnabled := h.clusterConfig.CPUManagerEnabled() && h.isCPUManagerEnabled(h.cpuManagerPaths)
-		labelsJSON, err := json.Marshal(h.nodeLabels("false", cpuManagerEnabled))
+		labelsJSON, err := json.Marshal(h.nodeLabels("false", h.cpuManagerEnabled()))
 		if err != nil {
 			log.DefaultLogger().Reason(err).Errorf("Can't marshal node labels")
 			return err
@@ -189,8 +192,16 @@ func (h *HeartBeat) waitForDevicePlugins(stopCh chan struct{}) {
 
 func (h *HeartBeat) do() {
 	h.renewLease()
-	if err := h.patchNode(h.schedulableLabel(), h.includeHeartbeatAnnotation()); err != nil {
-		return
+	schedulable := h.schedulableLabel()
+	cpuManagerEnabled := h.cpuManagerEnabled()
+	includeAnnotation := h.includeHeartbeatAnnotation()
+	// The annotation is a new timestamp on every write, so it cannot be
+	// compared away. Once it is no longer required, skip the Node API call
+	// unless a label this handler owns has changed.
+	if includeAnnotation || h.labelsDiffer(schedulable, cpuManagerEnabled) {
+		if err := h.patchNode(schedulable, cpuManagerEnabled, includeAnnotation); err != nil {
+			return
+		}
 	}
 
 	// A configuration of mediated devices types on this node depends on the existing node labels
@@ -224,11 +235,43 @@ func (h *HeartBeat) includeHeartbeatAnnotation() bool {
 	return !h.leaseRenewed
 }
 
-func (h *HeartBeat) patchNode(schedulable string, includeAnnotation bool) error {
-	cpuManagerEnabled := false
-	if h.clusterConfig.CPUManagerEnabled() {
-		cpuManagerEnabled = h.isCPUManagerEnabled(h.cpuManagerPaths)
+func (h *HeartBeat) cpuManagerEnabled() bool {
+	if !h.clusterConfig.CPUManagerEnabled() {
+		return false
 	}
+	return h.isCPUManagerEnabled(h.cpuManagerPaths)
+}
+
+// labelsDiffer reports whether the Node cache is missing a label virt-handler
+// writes. The compared keys are schedulable, cpumanager, and the image hash
+// when one is set. A full label map would never match. A missing cache entry
+// is a difference, so the patch still goes out.
+func (h *HeartBeat) labelsDiffer(schedulable string, cpuManagerEnabled bool) bool {
+	node, ok := h.cachedNode()
+	if !ok {
+		return true
+	}
+	for key, value := range h.nodeLabels(schedulable, cpuManagerEnabled) {
+		if node.Labels[key] != value {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *HeartBeat) cachedNode() (*k8sv1.Node, bool) {
+	if h.nodeStore == nil {
+		return nil, false
+	}
+	obj, exists, err := h.nodeStore.GetByKey(h.host)
+	if err != nil || !exists {
+		return nil, false
+	}
+	node, ok := obj.(*k8sv1.Node)
+	return node, ok
+}
+
+func (h *HeartBeat) patchNode(schedulable string, cpuManagerEnabled bool, includeAnnotation bool) error {
 	labelsJSON, err := json.Marshal(h.nodeLabels(schedulable, cpuManagerEnabled))
 	if err != nil {
 		log.DefaultLogger().Reason(err).Errorf("Can't marshal node labels")

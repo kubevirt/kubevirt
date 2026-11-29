@@ -33,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
+	"k8s.io/client-go/tools/cache"
 
 	virtv1 "kubevirt.io/api/core/v1"
 
@@ -51,7 +52,7 @@ const (
 )
 
 func newHeartBeat(client *fake.Clientset, devices device_manager.DeviceControllerInterface, cfg *virtconfig.ClusterConfig, host, kubeletRoot string) *HeartBeat {
-	return NewHeartBeat(client.CoreV1(), devices, cfg, host, kubeletRoot, client.CoordinationV1().Leases(heartbeatNamespace), heartbeatNamespace)
+	return NewHeartBeat(client.CoreV1(), devices, cfg, host, kubeletRoot, client.CoordinationV1().Leases(heartbeatNamespace), heartbeatNamespace, nil)
 }
 
 var _ = Describe("Heartbeat", func() {
@@ -372,7 +373,167 @@ var _ = Describe("Heartbeat", func() {
 			Expect(node.Labels).To(HaveKeyWithValue(virtv1.NodeSchedulable, "false"))
 		})
 	})
+
+	Context("when the owned node labels already match", func() {
+		matchingLabels := map[string]string{
+			virtv1.NodeSchedulable: "true",
+			virtv1.CPUManager:      "false",
+		}
+
+		It("should skip the Node patch once the lease is renewed", func() {
+			node := setNodeLabels(fakeClient, matchingLabels)
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = storeWithNode(node)
+
+			heartbeat.do()
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(0))
+			_, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).Get(context.Background(), heartbeatlease.Name("mynode"), metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			current, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(current.Annotations[virtv1.VirtHandlerHeartbeat]).To(BeEmpty())
+		})
+
+		It("should patch when device plugins stop being initialized", func() {
+			node := setNodeLabels(fakeClient, matchingLabels)
+			devices := &fakeDeviceController{initialized: true}
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, devices, config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = storeWithNode(node)
+			heartbeat.do()
+			Expect(patches()).To(Equal(0))
+
+			devices.initialized = false
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(1))
+			current, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(current.Labels).To(HaveKeyWithValue(virtv1.NodeSchedulable, "false"))
+		})
+
+		It("should patch when the cpumanager label changes", func() {
+			node := setNodeLabels(fakeClient, matchingLabels)
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease, featuregate.CPUManager), "mynode", "/var/lib/kubelet")
+			heartbeat.cpuManagerPaths = []string{cpu_manager_static_path}
+			heartbeat.nodeStore = storeWithNode(node)
+
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(1))
+			current, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(current.Labels).To(HaveKeyWithValue(virtv1.CPUManager, "true"))
+		})
+
+		It("should still patch while the annotation has to be written", func() {
+			node := setNodeLabels(fakeClient, matchingLabels)
+			fakeClient.PrependReactor("patch", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, fmt.Errorf("lease patch failed")
+			})
+			fakeClient.PrependReactor("create", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, fmt.Errorf("lease create failed")
+			})
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = storeWithNode(node)
+
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(1))
+			current, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(current.Annotations[virtv1.VirtHandlerHeartbeat]).NotTo(BeEmpty())
+		})
+
+		It("should patch while the gate is off", func() {
+			node := setNodeLabels(fakeClient, matchingLabels)
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = storeWithNode(node)
+
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(1))
+			current, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(current.Annotations[virtv1.VirtHandlerHeartbeat]).NotTo(BeEmpty())
+		})
+
+		It("should patch when the image hash label is missing", func() {
+			const image = "registry.example.com/kubevirt/virt-handler@sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+			GinkgoT().Setenv(virtutil.VirtHandlerImageEnvName, image)
+			node := setNodeLabels(fakeClient, matchingLabels)
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = storeWithNode(node)
+
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(1))
+			current, err := fakeClient.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(current.Labels).To(HaveKeyWithValue(virtv1.VirtHandlerImageHashLabel, virtutil.ImageHashLabelValue(image)))
+		})
+
+		It("should skip when the image hash label already matches", func() {
+			const image = "registry.example.com/kubevirt/virt-handler@sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+			GinkgoT().Setenv(virtutil.VirtHandlerImageEnvName, image)
+			labels := map[string]string{
+				virtv1.NodeSchedulable:           "true",
+				virtv1.CPUManager:                "false",
+				virtv1.VirtHandlerImageHashLabel: virtutil.ImageHashLabelValue(image),
+			}
+			node := setNodeLabels(fakeClient, labels)
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = storeWithNode(node)
+
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(0))
+		})
+
+		It("should patch when the node is missing from the cache", func() {
+			setNodeLabels(fakeClient, matchingLabels)
+			patches := countNodePatches(fakeClient)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = cache.NewStore(cache.MetaNamespaceKeyFunc)
+
+			heartbeat.do()
+
+			Expect(patches()).To(Equal(1))
+		})
+	})
 })
+
+func setNodeLabels(client *fake.Clientset, labels map[string]string) *v1.Node {
+	node, err := client.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+	Expect(err).ToNot(HaveOccurred())
+	node.Labels = labels
+	updated, err := client.CoreV1().Nodes().Update(context.Background(), node, metav1.UpdateOptions{})
+	Expect(err).ToNot(HaveOccurred())
+	return updated
+}
+
+func storeWithNode(node *v1.Node) cache.Store {
+	store := cache.NewStore(cache.MetaNamespaceKeyFunc)
+	Expect(store.Add(node)).To(Succeed())
+	return store
+}
+
+func countNodePatches(client *fake.Clientset) func() int {
+	patches := 0
+	client.PrependReactor("patch", "nodes", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		patches++
+		return false, nil, nil
+	})
+	return func() int { return patches }
+}
 
 func pointerString(v string) *string {
 	return &v
