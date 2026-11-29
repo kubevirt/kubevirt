@@ -77,6 +77,13 @@ var _ = Describe("Heartbeat", func() {
 		})
 	})
 
+	It("should not refresh mediated devices on the heartbeat tick", func() {
+		devices := &fakeDeviceController{initialized: true}
+		heartbeat := NewHeartBeat(fakeClient.CoreV1(), devices, config(), "mynode", "/var/lib/kubelet")
+		heartbeat.do()
+		Expect(devices.refreshes).To(Equal(0))
+	})
+
 	It("should build the cpu manager state path from the configured kubelet root", func() {
 		heartbeat := NewHeartBeat(fakeClient.CoreV1(), deviceController(true), config(), "mynode", "/var/lib/k0s/kubelet")
 		Expect(heartbeat.cpuManagerPaths[0]).To(Equal("/var/lib/k0s/kubelet/cpu_manager_state"))
@@ -224,6 +231,7 @@ var _ = Describe("Heartbeat", func() {
 
 type fakeDeviceController struct {
 	initialized bool
+	refreshes   int
 }
 
 func (f *fakeDeviceController) Initialized() bool {
@@ -231,7 +239,7 @@ func (f *fakeDeviceController) Initialized() bool {
 }
 
 func (f *fakeDeviceController) RefreshMediatedDeviceTypes() {
-	return
+	f.refreshes++
 }
 
 func config(featuregates ...string) *virtconfig.ClusterConfig {

@@ -33,6 +33,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -91,6 +92,7 @@ var _ = Describe("Device Controller", func() {
 	var fakeConfigMap *virtconfig.ClusterConfig
 	var mockPCI *MockDeviceHandler
 	var ctrl *gomock.Controller
+	var fakeNodeInformer cache.SharedIndexInformer
 	var fakeNodeStore cache.Store
 	var wg *sync.WaitGroup
 
@@ -102,7 +104,7 @@ var _ = Describe("Device Controller", func() {
 	}
 
 	BeforeEach(func() {
-		fakeNodeInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Node{})
+		fakeNodeInformer, _ = testutils.NewFakeInformerFor(&k8sv1.Node{})
 		fakeNodeStore = fakeNodeInformer.GetStore()
 		ctrl = gomock.NewController(GinkgoT())
 		mockPCI = NewMockDeviceHandler(ctrl)
@@ -153,7 +155,7 @@ var _ = Describe("Device Controller", func() {
 	Context("Basic Tests", func() {
 		It("Should indicate if node has device", func() {
 			var noDevices []Device
-			deviceController := NewDeviceController(host, maxDevices, permissions, noDevices, fakeConfigMap, fakeNodeStore)
+			deviceController := NewDeviceController(host, maxDevices, permissions, noDevices, fakeConfigMap, fakeNodeInformer)
 			devicePath := path.Join(workDir, "fake-device")
 			res := deviceController.NodeHasDevice(devicePath)
 			Expect(res).To(BeFalse())
@@ -192,7 +194,7 @@ var _ = Describe("Device Controller", func() {
 
 		It("should start the device plugin immediately without delays", func() {
 			initialDevices := []Device{plugin2}
-			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeStore)
+			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeInformer)
 			deviceController.backoff = []time.Duration{10 * time.Millisecond, 10 * time.Second}
 
 			runDeviceController(deviceController)
@@ -216,7 +218,7 @@ var _ = Describe("Device Controller", func() {
 			plugin2.Error = fmt.Errorf("failing")
 			initialDevices := []Device{plugin2}
 
-			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeStore)
+			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeInformer)
 			deviceController.backoff = []time.Duration{10 * time.Millisecond, 300 * time.Millisecond}
 
 			runDeviceController(deviceController)
@@ -229,7 +231,7 @@ var _ = Describe("Device Controller", func() {
 
 		It("Should not block on other plugins", func() {
 			initialDevices := []Device{plugin1, plugin2}
-			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeStore)
+			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeInformer)
 
 			runDeviceController(deviceController)
 
@@ -249,7 +251,7 @@ var _ = Describe("Device Controller", func() {
 			emptyConfigMap, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
 			Expect(emptyConfigMap.GetPermittedHostDevices()).To(BeNil())
 
-			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, emptyConfigMap, fakeNodeStore)
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, emptyConfigMap, fakeNodeInformer)
 
 			deviceController.startDevice(deviceName1, plugin1)
 			deviceController.startDevice(deviceName2, plugin2)
@@ -270,7 +272,7 @@ var _ = Describe("Device Controller", func() {
 			Expect(emptyConfigMap.GetPermittedHostDevices()).To(BeNil())
 
 			permanentPlugins := []Device{plugin1, plugin2}
-			deviceController := NewDeviceController(host, maxDevices, permissions, permanentPlugins, emptyConfigMap, fakeNodeStore)
+			deviceController := NewDeviceController(host, maxDevices, permissions, permanentPlugins, emptyConfigMap, fakeNodeInformer)
 
 			runDeviceController(deviceController)
 
@@ -281,6 +283,83 @@ var _ = Describe("Device Controller", func() {
 				_, exists2 := deviceController.startedPlugins[deviceName2]
 				return exists1 && exists2
 			}, 5*time.Second).Should(BeTrue())
+		})
+	})
+
+	Context("mediated device refresh", func() {
+		It("scans from the registration callback and from the startup refresh", func() {
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, fakeConfigMap, fakeNodeInformer)
+			runDeviceController(deviceController)
+
+			Eventually(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, 2*time.Second, 10*time.Millisecond).Should(Equal(int64(2)))
+			Consistently(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, 200*time.Millisecond, 20*time.Millisecond).Should(Equal(int64(2)))
+		})
+
+		It("refreshes when node labels change and ignores annotation-only updates", func() {
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, fakeConfigMap, fakeNodeInformer)
+			node := &k8sv1.Node{ObjectMeta: metav1.ObjectMeta{
+				Name:        host,
+				Labels:      map[string]string{"example.com/gpu": "true"},
+				Annotations: map[string]string{"kubevirt.io/heartbeat": "1"},
+			}}
+
+			annotated := node.DeepCopy()
+			annotated.Annotations["kubevirt.io/heartbeat"] = "2"
+			deviceController.onNodeUpdate(node, annotated)
+			Consistently(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, 150*time.Millisecond, 10*time.Millisecond).Should(Equal(int64(0)))
+
+			relabeled := node.DeepCopy()
+			relabeled.Labels["example.com/gpu"] = "false"
+			deviceController.onNodeUpdate(node, relabeled)
+			Eventually(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, 2*time.Second, 10*time.Millisecond).Should(Equal(int64(1)))
+		})
+
+		It("does not scan while no mediated device types are desired", func() {
+			Expect(fakeNodeStore.Add(&k8sv1.Node{ObjectMeta: metav1.ObjectMeta{Name: host}})).To(Succeed())
+			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+				MediatedDevicesConfiguration: &v1.MediatedDevicesConfiguration{},
+			})
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, config, fakeNodeInformer)
+			deviceController.mdevBurstInterval = 5 * time.Millisecond
+			deviceController.mdevBurstDuration = 40 * time.Millisecond
+			deviceController.mdevSlowInterval = time.Hour
+
+			stopCh := make(chan struct{})
+			defer close(stopCh)
+			go deviceController.runMediatedDeviceRefreshLoop(stopCh)
+
+			Consistently(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, 80*time.Millisecond, 5*time.Millisecond).Should(Equal(int64(0)))
+		})
+
+		It("scans on the short burst when mediated device types are desired", func() {
+			Expect(fakeNodeStore.Add(&k8sv1.Node{ObjectMeta: metav1.ObjectMeta{Name: host}})).To(Succeed())
+			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+				MediatedDevicesConfiguration: &v1.MediatedDevicesConfiguration{
+					MediatedDeviceTypes: []string{"nvidia-223"},
+				},
+			})
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, config, fakeNodeInformer)
+			deviceController.mdevBurstInterval = 5 * time.Millisecond
+			deviceController.mdevBurstDuration = time.Second
+			deviceController.mdevSlowInterval = time.Hour
+
+			stopCh := make(chan struct{})
+			defer close(stopCh)
+			go deviceController.runMediatedDeviceRefreshLoop(stopCh)
+
+			Eventually(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, time.Second, 5*time.Millisecond).Should(BeNumerically(">", int64(0)))
 		})
 	})
 })

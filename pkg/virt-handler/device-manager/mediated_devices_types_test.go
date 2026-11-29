@@ -55,6 +55,7 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 	var fakeMdevBasePath string
 	var fakeMdevDevicesPath string
 	var configuredMdevTypesOnCards map[string]map[string]struct{}
+	var fakeNodeInformer cache.SharedIndexInformer
 	var fakeNodeStore cache.Store
 	var mdevTypesDetailsMap = map[string]mdevTypesDetails{
 		"nvidia-222": {
@@ -136,17 +137,31 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 		}
 	}
 
+	// linkConfiguredMdev mirrors /sys/bus/mdev/devices/<uuid>, which is a symlink
+	// to <parentID>/<uuid>. getAlreadyConfiguredMdevParents reads that parent.
+	linkConfiguredMdev := func(mdevType, parentID string) {
+		mdevUUID := string(uuid.NewUUID())
+		targetDir := filepath.Join(fakeMdevBasePath, ".devices", parentID, mdevUUID)
+		Expect(os.MkdirAll(targetDir, 0700)).To(Succeed())
+		mdevTypeDirPath := filepath.Join(fakeMdevBasePath, parentID, "mdev_supported_types", mdevType)
+		Expect(os.Symlink(mdevTypeDirPath, filepath.Join(targetDir, "mdev_type"))).To(Succeed())
+		Expect(os.Symlink(targetDir, filepath.Join(fakeMdevDevicesPath, mdevUUID))).To(Succeed())
+	}
+
 	countCreatedMdevs := func(mdevType string) int {
 		i := 0
 		files, err := os.ReadDir(fakeMdevDevicesPath)
 		Expect(err).ToNot(HaveOccurred())
 		for _, file := range files {
-			if file.IsDir() {
-				linkTypePath, err := os.Readlink(filepath.Join(fakeMdevDevicesPath, file.Name(), "mdev_type"))
-				Expect(err).ToNot(HaveOccurred())
-				if filepath.Base(linkTypePath) == mdevType {
-					i++
-				}
+			devicePath := filepath.Join(fakeMdevDevicesPath, file.Name())
+			info, err := os.Stat(devicePath)
+			if err != nil || !info.IsDir() {
+				continue
+			}
+			linkTypePath, err := os.Readlink(filepath.Join(devicePath, "mdev_type"))
+			Expect(err).ToNot(HaveOccurred())
+			if filepath.Base(linkTypePath) == mdevType {
+				i++
 			}
 		}
 		return i
@@ -154,28 +169,26 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 
 	BeforeEach(func() {
 		By("mocking MDEV functions to simulate an mdev creation and removal")
-		fakeNodeInformer, _ := testutils.NewFakeInformerFor(&kubev1.Node{})
+		fakeNodeInformer, _ = testutils.NewFakeInformerFor(&kubev1.Node{})
 		fakeNodeStore = fakeNodeInformer.GetStore()
 		mockMDEV := NewMockDeviceHandler(gomock.NewController(GinkgoT()))
 
 		oldHandler := handler
 		handler = mockMDEV
 		origStateFile := managedMdevTypesStateFile
+		origMdevBasePath := mdevBasePath
+		origMdevClassBusPath := mdevClassBusPath
 		managedMdevTypesStateFile = filepath.Join(GinkgoT().TempDir(), "managed-mdev-types")
 		DeferCleanup(func() {
 			handler = oldHandler
 			managedMdevTypesStateFile = origStateFile
+			mdevBasePath = origMdevBasePath
+			mdevClassBusPath = origMdevClassBusPath
 		})
 		configuredMdevTypesOnCards = make(map[string]map[string]struct{})
 
 		mockMDEV.EXPECT().CreateMDEVType(gomock.Any(), gomock.Any()).DoAndReturn(func(mdevType string, parentID string) error {
-			mdevUUID := string(uuid.NewUUID())
-			mdevUUIDDirPath := filepath.Join(fakeMdevDevicesPath, mdevUUID)
-			err := os.MkdirAll(mdevUUIDDirPath, 0700)
-			Expect(err).ToNot(HaveOccurred())
-			mdevTypeDirPath := filepath.Join(fakeMdevBasePath, parentID, "mdev_supported_types", mdevType)
-			err = os.Symlink(mdevTypeDirPath, filepath.Join(mdevUUIDDirPath, "mdev_type"))
-			Expect(err).ToNot(HaveOccurred())
+			linkConfiguredMdev(mdevType, parentID)
 			parentsMap := configuredMdevTypesOnCards[mdevType]
 			if parentsMap == nil {
 				parentsMap = make(map[string]struct{})
@@ -190,8 +203,8 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 		}).AnyTimes()
 
 		mockMDEV.EXPECT().RemoveMDEVType(gomock.Any()).DoAndReturn(func(mdevUUID string) error {
-			mdevUUIDDirPath := filepath.Join(fakeMdevDevicesPath, mdevUUID)
-			err := os.RemoveAll(mdevUUIDDirPath)
+			// The entry is a symlink. Remove it without following into the target.
+			err := os.Remove(filepath.Join(fakeMdevDevicesPath, mdevUUID))
 			Expect(err).ToNot(HaveOccurred())
 			return nil
 		}).AnyTimes()
@@ -435,7 +448,7 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 
 			By("creating an empty device controller")
 			var noDevices []Device
-			deviceController := NewDeviceController("master", 100, "rw", noDevices, fakeClusterConfig, fakeNodeStore)
+			deviceController := NewDeviceController("master", 100, "rw", noDevices, fakeClusterConfig, fakeNodeInformer)
 
 			if late {
 				By("refreshing the mediated devices types with no sysfs structure")
@@ -496,10 +509,7 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 			if typeName != "" {
 				Expect(os.WriteFile(filepath.Join(typeDir, "name"), []byte(typeName+"\n"), 0600)).To(Succeed())
 			}
-			mdevUUID := string(uuid.NewUUID())
-			mdevUUIDDirPath := filepath.Join(fakeMdevDevicesPath, mdevUUID)
-			Expect(os.MkdirAll(mdevUUIDDirPath, 0700)).To(Succeed())
-			Expect(os.Symlink(typeDir, filepath.Join(mdevUUIDDirPath, "mdev_type"))).To(Succeed())
+			linkConfiguredMdev(mdevType, parentID)
 		}
 
 		It("should not remove mdevs created by an external provider", Label(mdevOwnershipLabel), func() {
@@ -576,6 +586,26 @@ var _ = Describe("Mediated Devices Types configuration", func() {
 			_, err = mdevManager.updateMDEVTypesConfiguration([]string{}, externallyProvided)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(countCreatedMdevs("nvidia-223")).To(BeNumerically(">", 0))
+		})
+
+		It("returns false when a scan creates or removes nothing", func() {
+			noExternal := map[string]struct{}{}
+			createTempMDEVSysfsStructure(map[string][]string{
+				"0000:65:00.0": {"nvidia-223"},
+			})
+			mdevManager := NewMDEVTypesManager()
+
+			changed, err := mdevManager.updateMDEVTypesConfiguration(nil, noExternal)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(changed).To(BeFalse())
+
+			changed, err = mdevManager.updateMDEVTypesConfiguration([]string{"nvidia-223"}, noExternal)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(changed).To(BeTrue())
+
+			changed, err = mdevManager.updateMDEVTypesConfiguration([]string{"nvidia-223"}, noExternal)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(changed).To(BeFalse())
 		})
 	})
 })

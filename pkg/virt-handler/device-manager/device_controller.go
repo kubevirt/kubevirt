@@ -26,9 +26,12 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	k8sv1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/tools/cache"
 
 	"kubevirt.io/kubevirt/pkg/virt-controller/services"
@@ -137,8 +140,13 @@ type DeviceController struct {
 	backoff                  []time.Duration
 	virtConfig               *virtconfig.ClusterConfig
 	mdevTypesManager         *MDEVTypesManager
+	nodeInformer             cache.SharedInformer
 	nodeStore                cache.Store
 	mdevRefreshWG            *sync.WaitGroup
+	mdevRefreshCalls         atomic.Int64
+	mdevBurstInterval        time.Duration
+	mdevBurstDuration        time.Duration
+	mdevSlowInterval         time.Duration
 	lastTDXAttestationConfig *tdxConfigState
 }
 
@@ -153,7 +161,7 @@ func NewDeviceController(
 	permissions string,
 	permanentPlugins []Device,
 	clusterConfig *virtconfig.ClusterConfig,
-	nodeStore cache.Store,
+	nodeInformer cache.SharedInformer,
 ) *DeviceController {
 	permanentPluginsMap := make(map[string]Device, len(permanentPlugins))
 	for i := range permanentPlugins {
@@ -161,19 +169,46 @@ func NewDeviceController(
 	}
 
 	controller := &DeviceController{
-		permanentPlugins: permanentPluginsMap,
-		startedPlugins:   map[string]controlledDevice{},
-		host:             host,
-		maxDevices:       maxDevices,
-		permissions:      permissions,
-		backoff:          defaultBackoffTime,
-		virtConfig:       clusterConfig,
-		mdevTypesManager: NewMDEVTypesManager(),
-		nodeStore:        nodeStore,
-		mdevRefreshWG:    &sync.WaitGroup{},
+		permanentPlugins:  permanentPluginsMap,
+		startedPlugins:    map[string]controlledDevice{},
+		host:              host,
+		maxDevices:        maxDevices,
+		permissions:       permissions,
+		backoff:           defaultBackoffTime,
+		virtConfig:        clusterConfig,
+		mdevTypesManager:  NewMDEVTypesManager(),
+		nodeInformer:      nodeInformer,
+		nodeStore:         nodeInformer.GetStore(),
+		mdevRefreshWG:     &sync.WaitGroup{},
+		mdevBurstInterval: 15 * time.Second,
+		mdevBurstDuration: 2 * time.Minute,
+		mdevSlowInterval:  10 * time.Minute,
+	}
+
+	if _, err := nodeInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
+		UpdateFunc: controller.onNodeUpdate,
+	}); err != nil {
+		log.Log.Reason(err).Error("failed to register mediated device node handler")
 	}
 
 	return controller
+}
+
+func (c *DeviceController) onNodeUpdate(oldObj, newObj interface{}) {
+	oldNode, ok := oldObj.(*k8sv1.Node)
+	if !ok {
+		return
+	}
+	newNode, ok := newObj.(*k8sv1.Node)
+	if !ok {
+		return
+	}
+	// Any label may select a mediated-device config. Annotation-only updates,
+	// including the heartbeat timestamp, must not scan.
+	if equality.Semantic.DeepEqual(oldNode.Labels, newNode.Labels) {
+		return
+	}
+	c.RefreshMediatedDeviceTypes()
 }
 
 func (c *DeviceController) NodeHasDevice(devicePath string) bool {
@@ -351,6 +386,7 @@ func (c *DeviceController) getExternallyProvidedMdevs() map[string]struct{} {
 }
 
 func (c *DeviceController) refreshMediatedDeviceTypes() bool {
+	c.mdevRefreshCalls.Add(1)
 	// the handling of mediated device is disabled
 	if c.virtConfig.MediatedDevicesHandlingDisabled() {
 		return false
@@ -481,6 +517,14 @@ func (c *DeviceController) stopDevice(resourceName string) {
 func (c *DeviceController) Run(stop chan struct{}) {
 	logger := log.DefaultLogger()
 
+	loopStop := make(chan struct{})
+	var loopDone sync.WaitGroup
+	loopDone.Add(1)
+	go func() {
+		defer loopDone.Done()
+		c.runMediatedDeviceRefreshLoop(loopStop)
+	}()
+
 	// start the permanent DevicePlugins
 	func() {
 		c.startedPluginsMutex.Lock()
@@ -490,15 +534,20 @@ func (c *DeviceController) Run(stop chan struct{}) {
 		}
 	}()
 
+	// Registration invokes this callback immediately. That scan does not refresh
+	// device plugins. The exported call below is the one startup refresh that does.
 	refreshMediatedDeviceTypesFn := func() {
 		c.refreshMediatedDeviceTypes()
 	}
 	c.virtConfig.SetConfigModifiedCallback(refreshMediatedDeviceTypesFn)
 	c.virtConfig.SetConfigModifiedCallback(c.refreshPermittedDevices)
+	c.RefreshMediatedDeviceTypes()
 	c.refreshPermittedDevices()
 
 	// keep running until stop
 	<-stop
+	close(loopStop)
+	loopDone.Wait()
 
 	// stop all device plugins
 	func() {
@@ -513,6 +562,45 @@ func (c *DeviceController) Run(stop chan struct{}) {
 	c.mdevRefreshWG.Wait()
 
 	logger.Info("Shutting down device plugin controller")
+}
+
+// refreshConfiguredMediatedDevices scans only while this node has desired
+// mediated device types. An empty list or disabled handling does not touch sysfs.
+func (c *DeviceController) refreshConfiguredMediatedDevices() {
+	if c.virtConfig.MediatedDevicesHandlingDisabled() {
+		return
+	}
+	node, err := c.getNode()
+	if err != nil {
+		return
+	}
+	if len(c.virtConfig.GetDesiredMDEVTypes(node)) == 0 {
+		return
+	}
+	if c.refreshMediatedDeviceTypes() {
+		c.refreshPermittedDevices()
+	}
+}
+
+func (c *DeviceController) runMediatedDeviceRefreshLoop(stop <-chan struct{}) {
+	deadline := time.Now().Add(c.mdevBurstDuration)
+	timer := time.NewTimer(c.mdevBurstInterval)
+	defer timer.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-timer.C:
+		}
+		c.refreshConfiguredMediatedDevices()
+		if !time.Now().Before(deadline) {
+			break
+		}
+		timer.Reset(c.mdevBurstInterval)
+	}
+	// Each wait is 10 to 22 minutes. sliding is false so a slow scan does not
+	// stretch the period. JitterUntil also runs once as it starts.
+	wait.JitterUntil(c.refreshConfiguredMediatedDevices, c.mdevSlowInterval, 1.2, false, stop)
 }
 
 func (c *DeviceController) Initialized() bool {
