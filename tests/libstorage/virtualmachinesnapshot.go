@@ -35,14 +35,38 @@ import (
 
 var groupName = "kubevirt.io"
 
-func WaitSnapshotReady(virtClient kubecli.KubevirtClient, namespace string, snapshotName string) *snapshotv1.VirtualMachineSnapshot {
+const (
+	// SnapshotCreatedTimeout is the time to wait for a snapshot to get its creationTime (point in time)
+	SnapshotCreatedTimeout = 2 * time.Minute
+	// SnapshotReadyTimeout is the time to wait for a snapshot to get readyToUse, which is needed for a VirtualMachineRestore
+	SnapshotReadyTimeout = 10 * time.Minute
+)
+
+func WaitSnapshotCreated(virtClient kubecli.KubevirtClient, namespace string, snapshotName string) *snapshotv1.VirtualMachineSnapshot {
 	var snapshot *snapshotv1.VirtualMachineSnapshot
 	Eventually(func() *snapshotv1.VirtualMachineSnapshotStatus {
 		var err error
 		snapshot, err = virtClient.VirtualMachineSnapshot(namespace).Get(context.Background(), snapshotName, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		return snapshot.Status
-	}, 180*time.Second, 2*time.Second).Should(gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
+	}, SnapshotCreatedTimeout, time.Second).Should(gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
+		"Phase":        Equal(snapshotv1.Succeeded),
+		"CreationTime": Not(BeNil()),
+	})), "VirtualMachineSnapshot %s/%s should be created", namespace, snapshotName)
+
+	return snapshot
+}
+
+func WaitSnapshotReady(virtClient kubecli.KubevirtClient, namespace string, snapshotName string) *snapshotv1.VirtualMachineSnapshot {
+	WaitSnapshotCreated(virtClient, namespace, snapshotName)
+
+	var snapshot *snapshotv1.VirtualMachineSnapshot
+	Eventually(func() *snapshotv1.VirtualMachineSnapshotStatus {
+		var err error
+		snapshot, err = virtClient.VirtualMachineSnapshot(namespace).Get(context.Background(), snapshotName, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		return snapshot.Status
+	}, SnapshotReadyTimeout, 2*time.Second).Should(gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 		"ReadyToUse": gstruct.PointTo(BeTrue()),
 		"Conditions": ContainElements(
 			gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
@@ -54,7 +78,7 @@ func WaitSnapshotReady(virtClient kubecli.KubevirtClient, namespace string, snap
 				"Status": Equal(corev1.ConditionFalse),
 				"Reason": Equal("Operation complete")}),
 		),
-	})))
+	})), "VirtualMachineSnapshot %s/%s should become ready to use", namespace, snapshotName)
 
 	return snapshot
 }
