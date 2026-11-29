@@ -33,6 +33,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"k8s.io/apimachinery/pkg/api/equality"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
@@ -41,6 +42,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/tests/flags"
 	"kubevirt.io/kubevirt/tests/framework/checks"
@@ -184,13 +186,23 @@ func workerNodes(virtClient kubecli.KubevirtClient) []string {
 func WaitForWorkerNodesSchedulable() {
 	virtClient := kubevirt.Client()
 	workerNames := workerNodes(virtClient)
+	// The default lane stays on the annotation. With HeartbeatLease, virt-handler
+	// stops moving kubevirt.io/heartbeat after the first renew in the process,
+	// and the Lease renewTime is the heartbeat.
+	leaseHeartbeat := checks.HasFeature(featuregate.HeartbeatLease)
 
 	// Baseline at wait start (after EnsureKubevirtReady). A later heartbeat means
-	// schedulable + cpumanager were rewritten under suite config (same patch).
+	// virt-handler is running under the suite config.
 	var heartbeatTimestamps map[string]string
 	if appliedE2EConfig {
 		heartbeatTimestamps = make(map[string]string, len(workerNames))
 		for _, name := range workerNames {
+			if leaseHeartbeat {
+				renewTime, err := heartbeatLeaseRenewTime(virtClient, name)
+				Expect(err).ToNot(HaveOccurred())
+				heartbeatTimestamps[name] = renewTime
+				continue
+			}
 			node, err := virtClient.CoreV1().Nodes().Get(context.Background(), name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			heartbeatTimestamps[name] = node.Annotations[v1.VirtHandlerHeartbeat]
@@ -206,6 +218,15 @@ func WaitForWorkerNodesSchedulable() {
 			if !appliedE2EConfig {
 				continue
 			}
+			if leaseHeartbeat {
+				renewTime, err := heartbeatLeaseRenewTime(virtClient, name)
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(renewTime).ToNot(BeEmpty(),
+					"node %s is missing a heartbeat lease renewTime", name)
+				g.Expect(renewTime).ToNot(Equal(heartbeatTimestamps[name]),
+					"node %s lease renewTime has not moved since suite config was applied", name)
+				continue
+			}
 			heartbeat := node.Annotations[v1.VirtHandlerHeartbeat]
 			g.Expect(heartbeat).ToNot(BeEmpty(),
 				"node %s is missing kubevirt.io/heartbeat", name)
@@ -214,6 +235,23 @@ func WaitForWorkerNodesSchedulable() {
 		}
 	}, 360*time.Second, time.Second).Should(Succeed(),
 		"timed out waiting for worker nodes to become schedulable")
+}
+
+// heartbeatLeaseRenewTime is the Lease renewTime for nodeName, or empty when
+// the object or the field is absent. The node controller treats that as no signal.
+func heartbeatLeaseRenewTime(virtClient kubecli.KubevirtClient, nodeName string) (string, error) {
+	lease, err := virtClient.CoordinationV1().Leases(flags.KubeVirtInstallNamespace).Get(
+		context.Background(), heartbeatlease.Name(nodeName), metav1.GetOptions{})
+	if k8serrors.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if lease.Spec.RenewTime == nil {
+		return "", nil
+	}
+	return lease.Spec.RenewTime.UTC().Format(time.RFC3339Nano), nil
 }
 
 func RestoreKubeVirtResource() {
