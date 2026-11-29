@@ -35,7 +35,7 @@ import (
 
 var groupName = "kubevirt.io"
 
-func WaitSnapshotSucceeded(virtClient kubecli.KubevirtClient, namespace string, snapshotName string) *snapshotv1.VirtualMachineSnapshot {
+func WaitSnapshotReady(virtClient kubecli.KubevirtClient, namespace string, snapshotName string) *snapshotv1.VirtualMachineSnapshot {
 	var snapshot *snapshotv1.VirtualMachineSnapshot
 	Eventually(func() *snapshotv1.VirtualMachineSnapshotStatus {
 		var err error
