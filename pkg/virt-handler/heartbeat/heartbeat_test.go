@@ -32,6 +32,7 @@ import (
 
 	virtv1 "kubevirt.io/api/core/v1"
 
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	virtutil "kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -188,6 +189,36 @@ var _ = Describe("Heartbeat", func() {
 		),
 	)
 
+	Context("node patch counter", func() {
+		It("should increment once after a successful heartbeat patch", func() {
+			before := heartbeatNodePatchCount()
+			heartbeat := NewHeartBeat(fakeClient.CoreV1(), deviceController(true), config(), "mynode", "/var/lib/kubelet")
+			heartbeat.do()
+			Expect(heartbeatNodePatchCount()).To(Equal(before + 1))
+		})
+
+		It("should not increment when the heartbeat patch fails", func() {
+			before := heartbeatNodePatchCount()
+			heartbeat := NewHeartBeat(fakeClient.CoreV1(), deviceController(true), config(), "missing-node", "/var/lib/kubelet")
+			heartbeat.do()
+			Expect(heartbeatNodePatchCount()).To(Equal(before))
+		})
+
+		It("should increment once after a successful unschedulable patch", func() {
+			before := heartbeatNodePatchCount()
+			heartbeat := NewHeartBeat(fakeClient.CoreV1(), deviceController(true), config(), "mynode", "/var/lib/kubelet")
+			heartbeat.labelNodeUnschedulable()
+			Expect(heartbeatNodePatchCount()).To(Equal(before + 1))
+		})
+
+		It("should not increment when the unschedulable patch fails", func() {
+			before := heartbeatNodePatchCount()
+			heartbeat := NewHeartBeat(fakeClient.CoreV1(), deviceController(true), config(), "missing-node", "/var/lib/kubelet")
+			heartbeat.labelNodeUnschedulable()
+			Expect(heartbeatNodePatchCount()).To(Equal(before))
+		})
+	})
+
 	Context("virt-handler image fingerprint label", func() {
 		const image = "registry.example.com/kubevirt/virt-handler@sha256:abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd"
 
@@ -242,6 +273,12 @@ func config(featuregates ...string) *virtconfig.ClusterConfig {
 	}
 	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
 	return clusterConfig
+}
+
+func heartbeatNodePatchCount() float64 {
+	count, err := metrics.GetHeartbeatNodePatchCount()
+	Expect(err).NotTo(HaveOccurred())
+	return count
 }
 
 func deviceController(initialized bool) device_manager.DeviceControllerInterface {

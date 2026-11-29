@@ -28,6 +28,7 @@ import (
 	"kubevirt.io/client-go/testing"
 
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-controller"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	watchtesting "kubevirt.io/kubevirt/pkg/virt-controller/watch/testing"
 )
@@ -156,7 +157,9 @@ var _ = Describe("Node controller with", func() {
 
 			addNode(node)
 
+			before := nodeUnresponsiveCount()
 			sanityExecute()
+			Expect(nodeUnresponsiveCount()).To(Equal(before))
 		})
 	})
 
@@ -166,6 +169,9 @@ var _ = Describe("Node controller with", func() {
 			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
 
 			addNode(node)
+			// The requeue is immediate so a second reconcile still sees the stale node.
+			// The patch reactor does not update the store, so schedulable stays true.
+			controller.recheckInterval = 0
 
 			kubeClient.Fake.PrependReactor("patch", "nodes", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
 				patch, ok := action.(k8stesting.PatchAction)
@@ -174,8 +180,56 @@ var _ = Describe("Node controller with", func() {
 				return true, nil, nil
 			})
 
+			before := nodeUnresponsiveCount()
 			sanityExecute()
 			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+			Expect(nodeUnresponsiveCount()).To(Equal(before + 1))
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+			Expect(nodeUnresponsiveCount()).To(Equal(before + 1))
+		})
+		It("should not count a failed unschedulable patch", func() {
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
+			addNode(node)
+
+			kubeClient.Fake.PrependReactor("patch", "nodes", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
+				return true, nil, fmt.Errorf("patch failed")
+			})
+
+			before := nodeUnresponsiveCount()
+			sanityExecute()
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+			Expect(nodeUnresponsiveCount()).To(Equal(before))
+			Expect(controller.unresponsiveNodes).NotTo(HaveKey(node.Name))
+		})
+		It("should count again after the node recovers", func() {
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
+			addNode(node)
+			controller.recheckInterval = 0
+
+			kubeClient.Fake.PrependReactor("patch", "nodes", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
+				return true, nil, nil
+			})
+
+			before := nodeUnresponsiveCount()
+			sanityExecute()
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+			Expect(nodeUnresponsiveCount()).To(Equal(before + 1))
+
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(0)
+			Expect(nodeInformer.GetStore().Update(node)).To(Succeed())
+			Expect(controller.execute(node.Name)).To(Succeed())
+			Expect(nodeUnresponsiveCount()).To(Equal(before + 1))
+			Expect(controller.unresponsiveNodes).NotTo(HaveKey(node.Name))
+
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
+			Expect(nodeInformer.GetStore().Update(node)).To(Succeed())
+			Expect(controller.execute(node.Name)).To(Succeed())
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+			Expect(nodeUnresponsiveCount()).To(Equal(before + 2))
 		})
 		DescribeTable("should set a vmi without a pod to failed state if the vmi is in ", func(phase v1.VirtualMachineInstancePhase) {
 			node := NewUnhealthyNode("testnode")
@@ -284,9 +338,12 @@ var _ = Describe("Node controller with", func() {
 				return true, &k8sv1.PodList{}, nil
 			})
 
+			before := nodeUnresponsiveCount()
 			sanityExecute()
 			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
 			expectVMIToFailedStatus(vmi.Name)
+			Expect(nodeUnresponsiveCount()).To(Equal(before))
+			Expect(controller.unresponsiveNodes).NotTo(HaveKey(node.Name))
 		})
 		It("should set a vmi without a pod to failed state, triggered by vmi modify event", func() {
 			node := NewUnhealthyNode("testnode")
@@ -404,6 +461,12 @@ var _ = Describe("Node controller with", func() {
 	})
 
 })
+
+func nodeUnresponsiveCount() float64 {
+	count, err := metrics.GetNodeUnresponsiveCount()
+	Expect(err).NotTo(HaveOccurred())
+	return count
+}
 
 func NewHealthyNode(nodeName string) *k8sv1.Node {
 	return &k8sv1.Node{
