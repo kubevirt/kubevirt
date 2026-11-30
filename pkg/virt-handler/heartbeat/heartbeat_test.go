@@ -259,8 +259,8 @@ var _ = Describe("Heartbeat", func() {
 
 			lease, err := getLease()
 			Expect(err).ToNot(HaveOccurred())
-			Expect(lease.Spec.HolderIdentity).To(Equal(pointerString("mynode")))
-			Expect(lease.Spec.LeaseDurationSeconds).To(Equal(pointerInt32(heartbeatlease.DurationSeconds)))
+			Expect(lease.Spec.HolderIdentity).To(Equal(new("mynode")))
+			Expect(lease.Spec.LeaseDurationSeconds).To(Equal(new(heartbeatlease.DurationSeconds)))
 			Expect(lease.Spec.RenewTime).NotTo(BeNil())
 			Expect(lease.Labels).To(HaveKeyWithValue(heartbeatlease.ComponentLabel, heartbeatlease.ComponentValue))
 			Expect(lease.Annotations).To(HaveKeyWithValue(heartbeatlease.NodeAnnotation, "mynode"))
@@ -546,14 +546,6 @@ func countNodePatches(client *fake.Clientset) func() int {
 		return false, nil, nil
 	})
 	return func() int { return patches }
-}
-
-func pointerString(v string) *string {
-	return &v
-}
-
-func pointerInt32(v int32) *int32 {
-	return &v
 }
 
 type fakeDeviceController struct {

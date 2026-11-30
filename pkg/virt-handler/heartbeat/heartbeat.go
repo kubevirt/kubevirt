@@ -301,7 +301,7 @@ func (h *HeartBeat) renewLease() {
 	now := metav1.NewMicroTime(time.Now())
 	name := heartbeatlease.Name(h.host)
 	spec := coordinationv1.LeaseSpec{
-		HolderIdentity:       pointer.P(h.host),
+		HolderIdentity:       new(h.host),
 		LeaseDurationSeconds: pointer.P(heartbeatlease.DurationSeconds),
 		RenewTime:            &now,
 	}
