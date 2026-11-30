@@ -637,7 +637,10 @@ var _ = Describe("Node controller with", func() {
 			clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
 			controller.clusterConfig = clusterConfig
 			controller.leaseGate = true
-			clusterConfig.SetConfigModifiedCallback(controller.onConfigChange)
+			// Call this directly. SetConfigModifiedCallback runs it on another
+			// goroutine, and that goroutine marshals the same KubeVirt object
+			// this spec writes below.
+			controller.onConfigChange()
 			Consistently(func() error {
 				_, err := kubeClient.CoordinationV1().Leases("kubevirt").Get(context.Background(), heartbeatlease.SuppressionLeaseName, metav1.GetOptions{})
 				return err
