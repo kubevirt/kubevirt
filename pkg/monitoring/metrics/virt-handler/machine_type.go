@@ -20,13 +20,19 @@
 package virthandler
 
 import (
+	"regexp"
+	"strconv"
+	"strings"
+
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+	"k8s.io/apimachinery/pkg/util/version"
 	"libvirt.org/go/libvirtxml"
 )
 
 var (
 	machineTypeMetrics = []operatormetrics.Metric{
 		deprecatedMachineTypeMetric,
+		machineTypeInfoMetric,
 	}
 
 	deprecatedMachineTypeMetric = operatormetrics.NewGaugeVec(
@@ -36,6 +42,17 @@ var (
 		},
 		[]string{"machine_type", "node"},
 	)
+	machineTypeInfoMetric = operatormetrics.NewGaugeVec(
+		operatormetrics.MetricOpts{
+			Name: "kubevirt_node_machine_type_info",
+			Help: "Machine types reported by virt-handler for each node, with deprecation status " +
+				"and the latest non-deprecated canonical version per machine family.",
+		},
+		[]string{"machine_type", "node", "machine_family", "deprecated", "latest"},
+	)
+
+	// Keep a qualifier such as "rhel" in the family so each version series is compared separately.
+	versionedMachineType = regexp.MustCompile(`^(.+-[[:alpha:]]*)(\d+\.\d+(?:\.\d+)?)$`)
 )
 
 func ReportDeprecatedMachineTypes(machines []libvirtxml.CapsGuestMachine, nodeName string) {
@@ -44,4 +61,47 @@ func ReportDeprecatedMachineTypes(machines []libvirtxml.CapsGuestMachine, nodeNa
 			deprecatedMachineTypeMetric.WithLabelValues(machine.Name, nodeName).Set(1)
 		}
 	}
+}
+
+func reportMachineTypeInfo(machines []libvirtxml.CapsGuestMachine, nodeName string) {
+	type machineTypeInfo struct {
+		family     string
+		deprecated bool
+		version    *version.Version
+	}
+
+	inventory := make([]machineTypeInfo, len(machines))
+	latestVersions := make(map[string]*version.Version)
+	for i, machine := range machines {
+		family, machineVersion := machineTypeFamilyAndVersion(machine.Name)
+		info := machineTypeInfo{family: family, deprecated: machine.Deprecated == "yes"}
+		if !info.deprecated && machine.Canonical == "" && machineVersion != nil {
+			info.version = machineVersion
+			if latestVersion := latestVersions[family]; latestVersion == nil || machineVersion.GreaterThan(latestVersion) {
+				latestVersions[family] = machineVersion
+			}
+		}
+		inventory[i] = info
+	}
+
+	for i, machine := range machines {
+		info := inventory[i]
+		latest := info.version != nil && info.version.EqualTo(latestVersions[info.family])
+		machineTypeInfoMetric.WithLabelValues(
+			machine.Name, nodeName, info.family, strconv.FormatBool(info.deprecated), strconv.FormatBool(latest),
+		).Set(1)
+	}
+}
+
+func machineTypeFamilyAndVersion(name string) (string, *version.Version) {
+	matches := versionedMachineType.FindStringSubmatch(name)
+	if matches == nil {
+		return "", nil
+	}
+
+	machineVersion, err := version.ParseGeneric(matches[2])
+	if err != nil {
+		return "", nil
+	}
+	return strings.TrimSuffix(matches[1], "-"), machineVersion
 }
