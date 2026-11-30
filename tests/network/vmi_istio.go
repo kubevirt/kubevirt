@@ -21,6 +21,7 @@ package network
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -97,53 +98,6 @@ var istioTests = func(vmType VmType) {
 		{Port: sshPort},
 	}
 
-	prepareIstioNetwork := func(virtClient kubecli.KubevirtClient, namespace string) {
-		By("Creating the Istio NetworkAttachmentDefinition")
-		nad := libnet.NewNetAttachDef("istio-cni", "")
-		_, err := libnet.CreateNetAttachDef(context.Background(), namespace, nad)
-		Expect(err).ToNot(HaveOccurred())
-
-		By("Creating the Kubernetes Service for the VMI")
-		serviceName := fmt.Sprintf("%s-service", vmiAppSelectorValue)
-		service := netservice.BuildSpec(serviceName, svcDeclaredTestPort, svcDeclaredTestPort, vmiAppSelectorKey, vmiAppSelectorValue)
-		_, err = virtClient.CoreV1().Services(namespace).Create(context.Background(), service, metav1.CreateOptions{})
-		Expect(err).ToNot(HaveOccurred())
-	}
-
-	startIstioVMI := func(virtClient kubecli.KubevirtClient, namespace string, ports []v1.Port) *v1.VirtualMachineInstance {
-		// Enable sidecar injection only while creating the VMI and its launcher.
-		Expect(libnamespace.AddLabelToNamespace(virtClient, namespace, istioInjectNamespaceLabel, "enabled")).To(Succeed())
-		defer func() {
-			Expect(libnamespace.RemoveLabelFromNamespace(virtClient, namespace, istioInjectNamespaceLabel)).To(Succeed())
-		}()
-
-		By("Creating VMI")
-		vmi, err := newVMIWithIstioSidecar(ports, vmType)
-		Expect(err).ToNot(HaveOccurred())
-		vmi, err = virtClient.VirtualMachineInstance(namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
-		Expect(err).ToNot(HaveOccurred())
-
-		By("Waiting for VMI to be ready")
-		libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
-		return vmi
-	}
-
-	createIstioReachabilityJob := func(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineInstance, targetPort int) *batchv1.Job {
-		By("Getting the VMI IP")
-		vmi, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		vmiIP := libnet.GetVmiPrimaryIPByFamily(vmi, k8sv1.IPv4Protocol)
-
-		By("Creating an HTTP request Job")
-		httpJob, err := virtClient.BatchV1().Jobs(vmi.Namespace).Create(
-			context.Background(),
-			job.NewHelloWorldJobHTTP(vmiIP, fmt.Sprintf("%d", targetPort)),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-		return httpJob
-	}
-
 	Context("Virtual Machine with istio supported interface", func() {
 		Describe("Inbound traffic", func() {
 			Context("With VMI having explicit ports specified", Ordered, ContinueOnFailure, decorators.OncePerOrderedCleanup, func() {
@@ -155,15 +109,18 @@ var istioTests = func(vmType VmType) {
 					libnet.SkipWhenClusterNotSupportIpv4()
 					virtClient = kubevirt.Client()
 					namespace := testsuite.GetTestNamespace(nil)
-					prepareIstioNetwork(virtClient, namespace)
-					vmi = startIstioVMI(virtClient, namespace, explicitPorts)
+					Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
+					var err error
+					vmi, err = startIstioVMI(virtClient, namespace, vmType, explicitPorts)
+					Expect(err).ToNot(HaveOccurred())
 
 					By("Starting the guest HTTP servers")
 					vmnetserver.StartPythonHTTPServer(vmi, svcDeclaredTestPort)
 					vmnetserver.StartPythonHTTPServer(vmi, svcUndeclaredTestPort)
 				})
 				DescribeTable("request to VMI should reach HTTP server", func(targetPort int) {
-					httpJob := createIstioReachabilityJob(virtClient, vmi, targetPort)
+					httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
+					Expect(err).ToNot(HaveOccurred())
 					Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).To(Succeed())
 				},
 					Entry("on service declared port on VMI with explicit ports", svcDeclaredTestPort),
@@ -179,8 +136,10 @@ var istioTests = func(vmType VmType) {
 					libnet.SkipWhenClusterNotSupportIpv4()
 					virtClient = kubevirt.Client()
 					namespace := testsuite.GetTestNamespace(nil)
-					prepareIstioNetwork(virtClient, namespace)
-					vmi = startIstioVMI(virtClient, namespace, nil)
+					Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
+					var err error
+					vmi, err = startIstioVMI(virtClient, namespace, vmType, nil)
+					Expect(err).ToNot(HaveOccurred())
 
 					By("Starting the guest HTTP servers")
 					vmnetserver.StartPythonHTTPServer(vmi, svcDeclaredTestPort)
@@ -188,7 +147,8 @@ var istioTests = func(vmType VmType) {
 					vmnetserver.StartPythonHTTPServer(vmi, istioRestrictedPort)
 				})
 				DescribeTable("request to VMI should reach HTTP server", func(targetPort int) {
-					httpJob := createIstioReachabilityJob(virtClient, vmi, targetPort)
+					httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
+					Expect(err).ToNot(HaveOccurred())
 					Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).To(Succeed())
 				},
 					Entry("on service declared port on VMI with no explicit ports", svcDeclaredTestPort),
@@ -201,7 +161,8 @@ var istioTests = func(vmType VmType) {
 						WithArguments(vmi, probe, 5*time.Second).
 						WithTimeout(15 * time.Second).
 						Should(Succeed())
-					httpJob := createIstioReachabilityJob(virtClient, vmi, istioRestrictedPort)
+					httpJob, err := createIstioReachabilityJob(virtClient, vmi, istioRestrictedPort)
+					Expect(err).ToNot(HaveOccurred())
 					Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).NotTo(Succeed())
 				})
 			})
@@ -222,10 +183,11 @@ var istioTests = func(vmType VmType) {
 			virtClient = kubevirt.Client()
 			namespace = testsuite.GetTestNamespace(nil)
 			vmiPorts = nil
-			prepareIstioNetwork(virtClient, namespace)
+			Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
 		})
 		JustBeforeEach(func() {
-			vmi = startIstioVMI(virtClient, namespace, vmiPorts)
+			vmi, err = startIstioVMI(virtClient, namespace, vmType, vmiPorts)
+			Expect(err).ToNot(HaveOccurred())
 		})
 
 		Describe("Live Migration", decorators.RequiresTwoSchedulableNodes, func() {
@@ -330,7 +292,8 @@ var istioTests = func(vmType VmType) {
 					DescribeTable("client outside mesh should NOT reach VMI HTTP server", func(targetPort int) {
 						By("Starting HTTP Server")
 						vmnetserver.StartPythonHTTPServer(vmi, targetPort)
-						httpJob := createIstioReachabilityJob(virtClient, vmi, targetPort)
+						httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
+						Expect(err).ToNot(HaveOccurred())
 						Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).NotTo(Succeed())
 					},
 						Entry("on service declared port on VMI with explicit ports", svcDeclaredTestPort),
@@ -344,7 +307,8 @@ var istioTests = func(vmType VmType) {
 					DescribeTable("client outside mesh should NOT reach VMI HTTP server", func(targetPort int) {
 						By("Starting HTTP Server")
 						vmnetserver.StartPythonHTTPServer(vmi, targetPort)
-						httpJob := createIstioReachabilityJob(virtClient, vmi, targetPort)
+						httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
+						Expect(err).ToNot(HaveOccurred())
 						Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).NotTo(Succeed())
 					},
 						Entry("on service declared port on VMI with no explicit ports", svcDeclaredTestPort),
@@ -500,6 +464,66 @@ var istioTestsWithPasstBinding = func() {
 var _ = Describe(SIG(" Istio with masquerade binding", decorators.Istio, Serial, istioTestsWithMasqueradeBinding))
 
 var _ = Describe(SIG(" Istio with passt binding", decorators.Istio, Serial, istioTestsWithPasstBinding))
+
+func prepareIstioNetwork(virtClient kubecli.KubevirtClient, namespace string) error {
+	GinkgoHelper()
+
+	By("Creating the Istio NetworkAttachmentDefinition")
+	nad := libnet.NewNetAttachDef("istio-cni", "")
+	if _, err := libnet.CreateNetAttachDef(context.Background(), namespace, nad); err != nil {
+		return err
+	}
+
+	By("Creating the Kubernetes Service for the VMI")
+	serviceName := fmt.Sprintf("%s-service", vmiAppSelectorValue)
+	service := netservice.BuildSpec(serviceName, svcDeclaredTestPort, svcDeclaredTestPort, vmiAppSelectorKey, vmiAppSelectorValue)
+	_, err := virtClient.CoreV1().Services(namespace).Create(context.Background(), service, metav1.CreateOptions{})
+	return err
+}
+
+func startIstioVMI(virtClient kubecli.KubevirtClient, namespace string, vmType VmType, ports []v1.Port) (vmi *v1.VirtualMachineInstance, err error) {
+	GinkgoHelper()
+
+	// Enable sidecar injection only while creating the VMI and its launcher.
+	if err := libnamespace.AddLabelToNamespace(virtClient, namespace, istioInjectNamespaceLabel, "enabled"); err != nil {
+		return nil, err
+	}
+	defer func() {
+		err = errors.Join(err, libnamespace.RemoveLabelFromNamespace(virtClient, namespace, istioInjectNamespaceLabel))
+	}()
+
+	By("Creating VMI")
+	vmi, err = newVMIWithIstioSidecar(ports, vmType)
+	if err != nil {
+		return nil, err
+	}
+	vmi, err = virtClient.VirtualMachineInstance(namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+	if err != nil {
+		return nil, err
+	}
+
+	By("Waiting for VMI to be ready")
+	libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
+	return vmi, nil
+}
+
+func createIstioReachabilityJob(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineInstance, targetPort int) (*batchv1.Job, error) {
+	GinkgoHelper()
+
+	By("Getting the VMI IP")
+	vmi, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	vmiIP := libnet.GetVmiPrimaryIPByFamily(vmi, k8sv1.IPv4Protocol)
+
+	By("Creating an HTTP request Job")
+	return virtClient.BatchV1().Jobs(vmi.Namespace).Create(
+		context.Background(),
+		job.NewHelloWorldJobHTTP(vmiIP, fmt.Sprintf("%d", targetPort)),
+		metav1.CreateOptions{},
+	)
+}
 
 func newVMIWithIstioSidecar(ports []v1.Port, vmType VmType) (*v1.VirtualMachineInstance, error) {
 	if vmType == Masquerade {
