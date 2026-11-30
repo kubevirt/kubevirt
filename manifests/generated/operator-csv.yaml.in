@@ -1031,6 +1031,7 @@ spec:
           - virtualmachineinstances/vnc
           - virtualmachineinstances/vnc/screenshot
           - virtualmachineinstances/portforward
+          - virtualmachineinstances/vsock
           - virtualmachineinstances/guestosinfo
           - virtualmachineinstances/filesystemlist
           - virtualmachineinstances/userlist
@@ -1218,6 +1219,7 @@ spec:
           - virtualmachineinstances/console
           - virtualmachineinstances/vnc
           - virtualmachineinstances/portforward
+          - virtualmachineinstances/vsock
           - virtualmachineinstances/guestosinfo
           - virtualmachineinstances/filesystemlist
           - virtualmachineinstances/userlist
