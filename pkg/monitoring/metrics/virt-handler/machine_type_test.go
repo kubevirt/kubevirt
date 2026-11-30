@@ -47,6 +47,53 @@ var _ = Describe("Machine type metrics", func() {
 			`kubevirt_node_deprecated_machine_types{machine_type="pc-q35-8.2",node="test-node"} 1`,
 		))
 	})
+
+	Context("supported machine type inventory", func() {
+		BeforeEach(func() {
+			machineTypeInfoMetric.Reset()
+		})
+
+		It("reports both deprecated and non-deprecated types, including aliases", func() {
+			machines := []libvirtxml.CapsGuestMachine{
+				{Name: "pc-q35-rhel10.6.0", Deprecated: "yes"},
+				{Name: "q35", Canonical: "pc-q35-rhel10.5.0"},
+				{Name: "pc-q35-rhel9.6.0", Deprecated: "yes"},
+				{Name: "pc-q35-rhel10.5.0", Deprecated: "no"},
+				{Name: "isapc"},
+			}
+
+			reportMachineTypeInfo(machines, "test-node")
+
+			Expect(scrapeMachineTypeSamples(machineTypeInfoMetric)).To(ConsistOf(
+				`kubevirt_node_machine_type_info{deprecated="true",latest="false",machine_family="pc-q35-rhel",machine_type="pc-q35-rhel10.6.0",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="false",machine_family="",machine_type="q35",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="true",latest="false",machine_family="pc-q35-rhel",machine_type="pc-q35-rhel9.6.0",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="true",machine_family="pc-q35-rhel",machine_type="pc-q35-rhel10.5.0",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="false",machine_family="",machine_type="isapc",node="test-node"} 1`,
+			))
+		})
+
+		It("compares version components numerically within each family", func() {
+			machines := []libvirtxml.CapsGuestMachine{
+				{Name: "pc-q35-rhel10.10.0"},
+				{Name: "pc-q35-rhel9.6.0"},
+				{Name: "pc-q35-rhel10.9.0"},
+				{Name: "pc-q35-10.6"},
+				{Name: "virt-9.1"},
+			}
+
+			reportMachineTypeInfo(machines, "test-node")
+
+			Expect(scrapeMachineTypeSamples(machineTypeInfoMetric)).To(ConsistOf(
+				`kubevirt_node_machine_type_info{deprecated="false",latest="true",machine_family="pc-q35-rhel",machine_type="pc-q35-rhel10.10.0",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="false",machine_family="pc-q35-rhel",machine_type="pc-q35-rhel9.6.0",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="false",machine_family="pc-q35-rhel",machine_type="pc-q35-rhel10.9.0",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="true",machine_family="pc-q35",machine_type="pc-q35-10.6",node="test-node"} 1`,
+				`kubevirt_node_machine_type_info{deprecated="false",latest="true",machine_family="virt",machine_type="virt-9.1",node="test-node"} 1`,
+			))
+		})
+	})
+
 })
 
 func scrapeMachineTypeSamples(collector prometheus.Collector) []string {
