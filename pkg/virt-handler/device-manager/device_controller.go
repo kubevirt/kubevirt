@@ -194,7 +194,7 @@ func NewDeviceController(
 	return controller
 }
 
-func (c *DeviceController) onNodeUpdate(oldObj, newObj interface{}) {
+func (c *DeviceController) onNodeUpdate(oldObj, newObj any) {
 	oldNode, ok := oldObj.(*k8sv1.Node)
 	if !ok {
 		return
@@ -519,11 +519,9 @@ func (c *DeviceController) Run(stop chan struct{}) {
 
 	loopStop := make(chan struct{})
 	var loopDone sync.WaitGroup
-	loopDone.Add(1)
-	go func() {
-		defer loopDone.Done()
+	loopDone.Go(func() {
 		c.runMediatedDeviceRefreshLoop(loopStop)
-	}()
+	})
 
 	// start the permanent DevicePlugins
 	func() {
