@@ -27,6 +27,41 @@ import (
 const timestamp = "2025-01-01T12:34:56Z"
 
 var _ = Describe("CRDs", func() {
+	DescribeTable("core CRDs retain alpha storage compatibility without serving alpha", func(crdFunc func() (*extv1.CustomResourceDefinition, error)) {
+		crd, err := crdFunc()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(crd.Spec.Versions).To(HaveLen(2))
+		for _, version := range crd.Spec.Versions {
+			switch version.Name {
+			case "v1":
+				Expect(version.Served).To(BeTrue())
+				Expect(version.Storage).To(BeTrue())
+			case "v1alpha3":
+				Expect(version.Served).To(BeFalse())
+				Expect(version.Storage).To(BeFalse())
+				Expect(version.Schema).NotTo(BeNil())
+			default:
+				Fail("unexpected core API version: " + version.Name)
+			}
+		}
+	},
+		Entry("VirtualMachineInstance", NewVirtualMachineInstanceCrd),
+		Entry("VirtualMachine", NewVirtualMachineCrd),
+		Entry("VirtualMachineInstanceReplicaSet", NewReplicaSetCrd),
+		Entry("VirtualMachineInstanceMigration", NewVirtualMachineInstanceMigrationCrd),
+		Entry("KubeVirt", NewKubeVirtCrd),
+	)
+
+	It("continues serving the preset alpha storage version", func() {
+		crd, err := NewPresetCrd()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(crd.Spec.Versions).To(ContainElement(SatisfyAll(
+			HaveField("Name", "v1alpha3"),
+			HaveField("Served", BeTrue()),
+			HaveField("Storage", BeTrue()),
+		)))
+	})
+
 	DescribeTable("Schema should be present on CRD", func(crdFunc func() (*extv1.CustomResourceDefinition, error)) {
 		crd, err := crdFunc()
 		Expect(err).ToNot(HaveOccurred())
