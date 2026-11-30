@@ -20,39 +20,52 @@
 package virthandler
 
 import (
+	"strings"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/common/expfmt"
 	"libvirt.org/go/libvirtxml"
 )
 
-var _ = Describe("deprecated machine types metric", func() {
-	Context("ReportDeprecatedMachineTypes", func() {
-		BeforeEach(func() {
-			Expect(operatormetrics.UnregisterMetrics(machineTypeMetrics)).To(Succeed())
-			Expect(operatormetrics.RegisterMetrics(machineTypeMetrics)).To(Succeed())
-		})
+var _ = Describe("Machine type metrics", func() {
+	BeforeEach(func() {
+		deprecatedMachineTypeMetric.Reset()
+	})
 
-		It("should initialize the metric correctly", func() {
-			machineTypes := []libvirtxml.CapsGuestMachine{
-				{Name: "machine1", Deprecated: "false"},
-				{Name: "machine2", Deprecated: "true"},
-			}
+	It("publishes the legacy metric only for explicitly deprecated machine types", func() {
+		machines := []libvirtxml.CapsGuestMachine{
+			{Name: "pc-q35-8.2", Deprecated: "yes"},
+			{Name: "pc-q35-9.0", Deprecated: "no"},
+			{Name: "pc-q35-9.1"},
+		}
 
-			ReportDeprecatedMachineTypes(machineTypes, "test-node")
+		ReportDeprecatedMachineTypes(machines, "test-node")
 
-			Expect(machineTypeMetrics).ToNot(BeEmpty())
-			Expect(deprecatedMachineTypeMetric).ToNot(BeNil(), "deprecatedMachineTypeMetric should be initialized")
-
-			for _, machine := range machineTypes {
-				labels := map[string]string{
-					"machine_type": machine.Name,
-					"node":         "test-node",
-				}
-				_, err := deprecatedMachineTypeMetric.GetMetricWith(labels)
-				Expect(err).ToNot(HaveOccurred(), "should initialize metric with labels %v", labels)
-			}
-		})
+		Expect(scrapeMachineTypeSamples(deprecatedMachineTypeMetric)).To(ConsistOf(
+			`kubevirt_node_deprecated_machine_types{machine_type="pc-q35-8.2",node="test-node"} 1`,
+		))
 	})
 })
+
+func scrapeMachineTypeSamples(collector prometheus.Collector) []string {
+	registry := prometheus.NewPedanticRegistry()
+	Expect(registry.Register(collector)).To(Succeed())
+	families, err := registry.Gather()
+	Expect(err).ToNot(HaveOccurred())
+
+	var exposition strings.Builder
+	for _, family := range families {
+		_, err := expfmt.MetricFamilyToText(&exposition, family)
+		Expect(err).ToNot(HaveOccurred())
+	}
+
+	var samples []string
+	for line := range strings.SplitSeq(exposition.String(), "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") {
+			samples = append(samples, line)
+		}
+	}
+	return samples
+}
