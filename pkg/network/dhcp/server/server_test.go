@@ -21,6 +21,7 @@ package server
 
 import (
 	"net"
+	"strings"
 
 	"github.com/krolaw/dhcp4"
 	"github.com/vishvananda/netlink"
@@ -147,7 +148,7 @@ var _ = Describe("DHCP Server", func() {
 		},
 			Entry("that start with '-'", "-foo.com"),
 			Entry("that end with '-'", "foo.com-"),
-			Entry("with full length greater than 253 chars", string(append(createBytes(250), []byte(".com")...))),
+			Entry("with full length greater than 253 chars", createDomain(maxSearchDomainLen+1)),
 			Entry("that have labels longer than 63 chars", string(append(createBytes(64), []byte(".com")...))),
 			Entry("with invalid characters", "foo\n.com"),
 		)
@@ -159,12 +160,8 @@ var _ = Describe("DHCP Server", func() {
 			Entry("with a valid domain name", "example.default.svc.cluster.local"),
 			Entry("with a valid FQDN", "example.default.svc.cluster.local."),
 			Entry("with a partial search domain", "local"),
+			Entry("with full length of 253 chars", createDomain(maxSearchDomainLen)),
 		)
-
-		XIt("should accept domains with full length of 253 chars", func() {
-			b := append(createBytes(249), []byte(".com")...)
-			Expect(isValidSearchDomain(string(b))).To(BeTrue())
-		})
 	})
 
 	Context("Options returned by prepareDHCPOptions", func() {
@@ -250,3 +247,14 @@ var _ = Describe("DHCP Server", func() {
 		})
 	})
 })
+
+const maxSearchDomainLen = 253
+
+// createDomain returns a domain of the given total length, built from short
+// valid labels so that only the total length limit is exercised.
+func createDomain(length int) string {
+	const labelWithDot = "aa."
+	count := (length - 2) / len(labelWithDot)
+	rem := length - count*len(labelWithDot)
+	return strings.Repeat(labelWithDot, count) + strings.Repeat("a", rem)
+}
