@@ -28,7 +28,7 @@ func (p *portForwarder) startForwardingUDP(address *net.IPAddr, port forwardedPo
 			log.Log.Infof("opening new udp tunnel to %d", port.remote)
 			stream, err := p.resource.PortForward(p.name, port.remote, port.protocol)
 			if err != nil {
-				log.Log.Errorf("can't access %s/%s.%s: %v", p.kind, p.name, p.namespace, err)
+				log.Log.Errorf("can't access %s/%s/%s: %v", p.kind, p.name, p.namespace, err)
 				return nil, err
 			}
 			return stream.AsConn(), nil

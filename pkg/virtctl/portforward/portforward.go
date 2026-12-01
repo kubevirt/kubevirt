@@ -209,12 +209,8 @@ func setOutput(cmd *cobra.Command) {
 func usage() string {
 	return `Forward local ports to a virtualmachine or virtualmachineinstance.
 	
-The target argument supports the syntax target/name[/namespace] with /namespace as optional field.
+The target argument supports the syntax type/name[/namespace] with /namespace as optional field.
 Kind accepts any of vmi, vmis, vm, vms, virtualmachineinstance, virtualmachine, virtualmachineinstances, virtualmachines.
-
-A dot in target without specifying a namespace activates legacy parsing of name and namespace using
-the old type/name.namespace syntax. This is to avoid breaking existing scripts using the old syntax.
-A warning will be emitted instead. This behavior will be removed in the next release.
 
 The port argument supports the syntax protocol/localPort:targetPort with protocol/ and :targetPort as optional fields.
 Protocol supports TCP (default) and UDP.
