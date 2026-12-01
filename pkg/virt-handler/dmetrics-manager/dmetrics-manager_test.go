@@ -20,6 +20,7 @@
 package dmetrics_manager
 
 import (
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -41,6 +42,13 @@ var _ = Describe("DownwardMetrics Manager", func() {
 				Name:      "test-vmi",
 				Namespace: "default",
 				UID:       types.UID("test-uid"),
+			},
+			Spec: v1.VirtualMachineInstanceSpec{
+				Domain: v1.DomainSpec{
+					Devices: v1.Devices{
+						DownwardMetrics: &v1.DownwardMetrics{},
+					},
+				},
 			},
 		}
 	})
@@ -244,9 +252,18 @@ var _ = Describe("DownwardMetrics Manager", func() {
 				},
 			}
 
+			var cancelLock sync.Mutex
 			cancelCount := 0
-			cancelCtx1 := func() { cancelCount++ }
-			cancelCtx2 := func() { cancelCount++ }
+			cancelCtx1 := func() {
+				cancelLock.Lock()
+				defer cancelLock.Unlock()
+				cancelCount++
+			}
+			cancelCtx2 := func() {
+				cancelLock.Lock()
+				defer cancelLock.Unlock()
+				cancelCount++
+			}
 
 			manager.lock.Lock()
 			manager.stopServer[vmi.UID] = cancelCtx1
@@ -267,6 +284,8 @@ var _ = Describe("DownwardMetrics Manager", func() {
 			Eventually(runDone, time.Second).Should(BeClosed())
 
 			Eventually(func() int {
+				cancelLock.Lock()
+				defer cancelLock.Unlock()
 				return cancelCount
 			}, time.Second).Should(Equal(2))
 		})
