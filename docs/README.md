@@ -55,7 +55,7 @@ the VMI's pod and receives lifecycle commands from virt-handler.
 ### Makefile Commands
 
  * `make cluster-up`: This will deploy a fresh environment, the contents of
-   `KUBE_PROVIDER` will be used to determine which provider from the `cluster`
+   `KUBEVIRT_PROVIDER` will be used to determine which provider from the `kubevirtci/cluster-up/cluster`
    directory will be deployed.
  * `make cluster-sync`: After deploying a fresh environment, or after making
    changes to code in this tree, this command will sync the Pods and DaemonSets
