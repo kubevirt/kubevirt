@@ -21,11 +21,6 @@ Then build the manifests and images:
 make && make push && make manifests
 ```
 
-**Note:** If you see failures related to fetching some modules, try increasing bazel's timeout with:
- ```bash
- export PULLER_TIMEOUT=10000
- ```
-
 Finally, push the manifests to your cluster:
 
 ```bash
@@ -92,8 +87,8 @@ In addition it runs `dnsmasq` and Docker registry containers.
 
 ### Compatibility
 
-The minimum compatible Kubernetes version is 1.15.0. Important features required
-for scheduling and memory are missing or incompatible with previous versions.
+Each KubeVirt release is compatible with the latest three Kubernetes releases at the time it is made.
+See [kubernetes-compatibility.md](kubernetes-compatibility.md) for details.
 
 ### Compile and run it
 
@@ -102,7 +97,7 @@ dockerized environment, clone the KubeVirt repository, `cd` into it, and:
 
 ```bash
 # Build and deploy KubeVirt on Kubernetes in our vms inside containers
-# export KUBEVIRT_PROVIDER=k8s-1.20 #  uncomment to use a non-default KUBEVIRT_PROVIDER
+# export KUBEVIRT_PROVIDER=k8s-1.34 #  uncomment to use a non-default KUBEVIRT_PROVIDER, see `ls kubevirtci/cluster-up/cluster/`
 make cluster-up
 make cluster-sync
 ```
@@ -128,12 +123,12 @@ make cluster-up
 
 You can use the `FEATURE_GATES` environment variable to enable one or more feature gates provided by KubeVirt. The 
 list of feature gates (which evolve in time) can be checked directly from the 
-[source code](https://github.com/kubevirt/kubevirt/blob/main/pkg/virt-config/feature-gates.go).
+[source code](https://github.com/kubevirt/kubevirt/blob/main/pkg/virt-config/featuregate/active.go).
 
 ```bash
 # export FEATURE_GATES=<feature-gate-1>,<feature-gate-2>
-# e.g. to enable Sidecar and HotplugNICs feature gates run below
-$ export FEATURE_GATES=Sidecar,HotplugNICs
+# e.g. to enable Sidecar and HostDisk feature gates run below
+$ export FEATURE_GATES=Sidecar,HostDisk
 $ make cluster-sync
 ```
 
@@ -255,29 +250,29 @@ Finally start a VMI called `vmi-ephemeral`:
     ./kubevirtci/cluster-up/kubectl.sh delete -f examples/vmi-ephemeral.yaml
 
 
-    # You can actually use kubelet.sh to introspect the cluster in general
+    # You can actually use kubectl.sh to introspect the cluster in general
     ./kubevirtci/cluster-up/kubectl.sh get pods
 
     # To check the running kubevirt services you need to introspect the `kubevirt` namespace:
     ./kubevirtci/cluster-up/kubectl.sh -n kubevirt get pods
 ```
 
-This will start a VMI on control-plane or one of the running nodes with a macvtap and a
-tap networking device attached.
+This will start a VMI on control-plane or one of the running nodes with a default
+pod network interface attached.
 
 #### Example
 
 ```bash
 $ ./kubevirtci/cluster-up/kubectl.sh create -f examples/vmi-ephemeral.yaml
-vm "vmi-ephemeral" created
+virtualmachineinstance.kubevirt.io/vmi-ephemeral created
 
 $ ./kubevirtci/cluster-up/kubectl.sh get pods
 NAME                              READY     STATUS    RESTARTS   AGE
-virt-launcher-vmi-ephemeral9q7es  1/1       Running   0          10s
+virt-launcher-vmi-ephemeral-9q7es  1/1       Running   0          10s
 
 $ ./kubevirtci/cluster-up/kubectl.sh get vmis
-NAME            AGE   PHASE     IP              NODENAME
-vmi-ephemeral   11s   Running   10.244.140.77   node02
+NAME            AGE   PHASE     IP              NODENAME   READY
+vmi-ephemeral   11s   Running   10.244.140.77   node02     True
 
 $ ./kubevirtci/cluster-up/kubectl.sh get vmis -o json
 {
@@ -286,17 +281,16 @@ $ ./kubevirtci/cluster-up/kubectl.sh get vmis -o json
     "metadata": {},
     "items": [
         {
-            "apiVersion": "kubevirt.io/v1alpha2",
-            "kind": "VirtualMachine",
+            "apiVersion": "kubevirt.io/v1",
+            "kind": "VirtualMachineInstance",
             "metadata": {
                 "creationTimestamp": "2016-12-09T17:54:52Z",
                 "labels": {
-                    "kubevirt.io/nodeName": "master"
+                    "kubevirt.io/nodeName": "node02"
                 },
                 "name": "vmi-ephemeral",
                 "namespace": "default",
                 "resourceVersion": "102534",
-                "selfLink": "/apis/kubevirt.io/v1alpha2/namespaces/default/virtualmachineinstances/testvm",
                 "uid": "7e89280a-be62-11e6-a69f-525400efd09f"
             },
             "spec": {
