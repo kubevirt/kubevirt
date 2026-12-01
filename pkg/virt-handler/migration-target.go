@@ -966,10 +966,8 @@ func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (
 	}
 	options.PluginsJson = pluginsJSON
 
-	if c.clusterConfig.PasstBindingEnabled() {
-		if err = c.passtRepairHandler.HandleMigrationTarget(vmi, c.passtSocketDirOnHostForVMI); err != nil {
-			c.logger.Object(vmi).Warningf("failed to call passt-repair for migration target, %v", err)
-		}
+	if err = c.passtRepairHandler.HandleMigrationTarget(vmi, c.passtSocketDirOnHostForVMI); err != nil {
+		c.logger.Object(vmi).Warningf("failed to call passt-repair for migration target, %v", err)
 	}
 
 	if err := client.SyncMigrationTarget(vmi, options); err != nil {
