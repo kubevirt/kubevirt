@@ -552,7 +552,7 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 			})
 		})
 
-		Context("with port ranges", Serial, func() {
+		Context("with port ranges", decorators.PortRanges, Serial, func() {
 			BeforeEach(func() {
 				config.EnableFeatureGate(featuregate.PortRangesSpec)
 			})

@@ -68,6 +68,7 @@ var (
 	NetCustomBindingPlugins              = Label("netCustomBindingPlugins")
 	InterfacePorts                       = Label("interface-ports")
 	NetworkCIDR                          = Label("network-cidr")
+	PortRanges                           = Label("PortRanges")
 	IPv6                                 = Label("IPv6")
 	RequiresTwoSchedulableNodes          = Label("requires-two-schedulable-nodes")
 	RequiresThreeSchedulableNodes        = Label("requires-three-schedulable-nodes")
