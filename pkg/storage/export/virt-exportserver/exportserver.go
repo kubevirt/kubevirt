@@ -714,6 +714,12 @@ func gzipHandler(filePath string) http.Handler {
 			return
 		}
 		defer f.Close()
+		size, err := fileSize(f)
+		if err != nil {
+			log.Log.Reason(err).Warningf("unable to determine size of %s, skipping X-Decompressed-Content-Length header", filePath)
+		} else if size > 0 {
+			w.Header().Set("X-Decompressed-Content-Length", strconv.FormatInt(size, 10))
+		}
 		gzipReader := pipeToGzip(f)
 		defer gzipReader.Close()
 		n, err := io.Copy(w, gzipReader)
@@ -722,6 +728,15 @@ func gzipHandler(filePath string) http.Handler {
 		}
 		log.Log.Infof("Wrote %d bytes\n", n)
 	})
+}
+
+func fileSize(f *os.File) (int64, error) {
+	size, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return 0, err
+	}
+	_, err = f.Seek(0, io.SeekStart)
+	return size, err
 }
 
 // exportSourceURL builds an in-cluster HTTPS URL for a volume. path.Join is
