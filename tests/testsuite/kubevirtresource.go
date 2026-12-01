@@ -51,9 +51,10 @@ import (
 )
 
 var (
-	KubeVirtDefaultConfig v1.KubeVirtConfiguration
-	originalKV            *v1.KubeVirt
-	appliedE2EConfig      bool
+	KubeVirtDefaultConfig                 v1.KubeVirtConfiguration
+	KubeVirtDefaultWorkloadUpdateStrategy v1.KubeVirtWorkloadUpdateStrategy
+	originalKV                            *v1.KubeVirt
+	appliedE2EConfig                      bool
 )
 
 func AdjustKubeVirtResource() {
@@ -63,6 +64,7 @@ func AdjustKubeVirtResource() {
 	originalKV = kv.DeepCopy()
 
 	KubeVirtDefaultConfig = originalKV.Spec.Configuration
+	KubeVirtDefaultWorkloadUpdateStrategy = originalKV.Spec.WorkloadUpdateStrategy
 
 	if !flags.ApplyDefaulte2eConfiguration {
 		return

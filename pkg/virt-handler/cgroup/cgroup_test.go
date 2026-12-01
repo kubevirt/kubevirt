@@ -596,6 +596,53 @@ var _ = Describe("generateDeviceRulesForVMI", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(rules).To(BeEmpty())
 	})
+
+	Context("with a missing vhost-vsock device", func() {
+		vsockVMI := func(phase v1.VirtualMachineInstancePhase, cid *uint32) *v1.VirtualMachineInstance {
+			vmi := &v1.VirtualMachineInstance{}
+			vmi.Status.Phase = phase
+			vmi.Status.VSOCKCID = cid
+			vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
+			return vmi
+		}
+
+		It("should tolerate it while a live enablement is pending", func() {
+			statDevice = noDevices
+			readDeviceDir = noDirs
+
+			rules, err := generateDeviceRulesForVMI(vsockVMI(v1.Running, nil), nil, "", "kvm", true)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(rules).To(BeEmpty())
+		})
+
+		DescribeTable("should fail when no live enablement is pending",
+			func(vmi *v1.VirtualMachineInstance) {
+				// /dev/kvm is present; only /dev/vhost-vsock is missing.
+				statDevice = func(_ *safepath.Path, relPath string) (os.FileInfo, error) {
+					if relPath == "/dev/kvm" {
+						return charDeviceInfo(10, 232), nil
+					}
+					return nil, os.ErrNotExist
+				}
+				readDeviceDir = noDirs
+
+				_, err := generateDeviceRulesForVMI(vmi, nil, "", "kvm", false)
+				Expect(err).To(MatchError(os.ErrNotExist))
+			},
+			Entry("when the CID is already allocated", vsockVMI(v1.Running, new(uint32(42)))),
+			Entry("during cold boot", vsockVMI(v1.Scheduling, nil)),
+		)
+
+		It("should fail on other than not-exist errors while a live enablement is pending", func() {
+			statDevice = func(_ *safepath.Path, _ string) (os.FileInfo, error) {
+				return nil, os.ErrPermission
+			}
+			readDeviceDir = noDirs
+
+			_, err := generateDeviceRulesForVMI(vsockVMI(v1.Running, nil), nil, "", "kvm", false)
+			Expect(err).To(MatchError(os.ErrPermission))
+		})
+	})
 })
 
 func charDeviceInfo(major, minor uint32) os.FileInfo {

@@ -89,6 +89,7 @@ go_test(
         "subresource_test.go",
         "vnc_test.go",
         "volumes_test.go",
+        "vsock_test.go",
     ],
     embed = [":go_default_library"],
     race = "on",

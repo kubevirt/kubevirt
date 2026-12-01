@@ -35,6 +35,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 var _ = Describe("Workload Updater", func() {
@@ -498,6 +499,39 @@ var _ = Describe("Workload Updater", func() {
 	})
 
 	Context("LiveUpdate features", func() {
+		DescribeTable("should follow workload update methods for an accepted VSOCK request",
+			func(migratable bool, methods []v1.WorkloadUpdateMethod, expectedMigrations, expectedEvictions int) {
+				vmi := newVirtualMachineInstance("testvm", migratable, expectedImage)
+				vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
+				virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+					Type: v1.VirtualMachineInstanceMigrationRequired, Status: k8sv1.ConditionTrue,
+				})
+				Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+				kv := newKubeVirt(1)
+				kv.Spec.Configuration.VMRolloutStrategy = new(v1.VMRolloutStrategyStage)
+				kv.Spec.Configuration.DeveloperConfiguration = &v1.DeveloperConfiguration{
+					DisabledFeatureGates: []string{featuregate.VSOCKGate, featuregate.VSOCKHotplugGate},
+				}
+				kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = methods
+				controller.clusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&kv.Spec.Configuration)
+
+				data := controller.getUpdateData(kv)
+				Expect(data.allOutdatedVMIs).To(HaveLen(1))
+				Expect(data.migratableOutdatedVMIs).To(HaveLen(expectedMigrations))
+				Expect(data.evictOutdatedVMIs).To(HaveLen(expectedEvictions))
+				Expect(controller.shouldAbortMigration(vmi)).To(BeFalse())
+			},
+			Entry("continues with LiveMigrate after gate and rollout changes", true,
+				[]v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}, 1, 0),
+			Entry("remains pending without an update method", true, nil, 0, 0),
+			Entry("remains pending when no longer migratable and Evict is absent", false,
+				[]v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}, 0, 0),
+			Entry("evicts when only Evict remains", true,
+				[]v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodEvict}, 0, 1),
+			Entry("evicts a non-migratable VMI when Evict is configured", false,
+				[]v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}, 0, 1),
+		)
+
 		It("VMI needs to be migrated when memory hotplug is requested", func() {
 			condition := v1.VirtualMachineInstanceCondition{
 				Type:   v1.VirtualMachineInstanceMemoryChange,
@@ -513,6 +547,29 @@ var _ = Describe("Workload Updater", func() {
 			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &condition)
 
 			Expect(controller.doesRequireMigration(vmi)).To(BeTrue())
+		})
+
+		It("should retry a failed migration for an accepted VSOCK request", func() {
+			vmi := newVirtualMachineInstance("testvm", true, expectedImage)
+			vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
+			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+				Type: v1.VirtualMachineInstanceMigrationRequired, Status: k8sv1.ConditionTrue,
+			})
+			Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+			failed := newMigration("failed", vmi.Name, v1.MigrationFailed)
+			failed.Annotations = map[string]string{v1.WorkloadUpdateMigrationAnnotation: ""}
+			Expect(controller.migrationIndexer.Add(failed)).To(Succeed())
+			kv := newKubeVirt(1)
+			kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}
+			addKubeVirt(kv)
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, SuccessfulCreateVirtualMachineInstanceMigrationReason)
+			migrations, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(vmi.Namespace).List(context.Background(), metav1.ListOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(migrations.Items).To(HaveLen(1))
+			Expect(migrations.Items[0].Spec.VMIName).To(Equal(vmi.Name))
+			Expect(migrations.Items[0].Annotations).To(HaveKey(v1.WorkloadUpdateMigrationAnnotation))
 		})
 	})
 

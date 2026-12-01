@@ -378,6 +378,7 @@ func buildVMController(
 	ctrl, err := vm.NewController(
 		queue,
 		factory.VMI(),
+		factory.VirtualMachineInstanceMigration(),
 		factory.VirtualMachine(),
 		factory.DummyDataVolume(),
 		factory.DummyDataSource(),

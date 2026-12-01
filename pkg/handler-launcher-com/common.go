@@ -19,9 +19,14 @@
 package handler_launcher_com
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 )
+
+const VSOCKHotplugFailedReason = "VSOCKHotplugFailed"
+
+var ErrVSOCKHotplugFailed = errors.New("VSOCK live attachment failed")
 
 func GetHighestCompatibleVersion(serverVersions []uint32, clientVersions []uint32) (uint32, error) {
 	// sort serverversions descending

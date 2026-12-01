@@ -39,6 +39,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
@@ -167,6 +168,57 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 		Entry("detach and disk removal in one update", "prepared", true, true, false),
 		Entry("scratch attachment", "starting", false, false, true),
 		Entry("scratch detachment", "prepared", true, false, true),
+	)
+
+	DescribeTable("VSOCK hotplug on VMI update", func(vsockEnabled, hotplugEnabled, oldEnabled, newEnabled bool, oldCID, newCID *uint32, allowed bool) {
+		kvConfig := kv.DeepCopy()
+		if !vsockEnabled {
+			kvConfig.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates = []string{featuregate.VSOCKGate}
+		}
+		if hotplugEnabled {
+			kvConfig.Spec.Configuration.DeveloperConfiguration.FeatureGates = []string{featuregate.VSOCKHotplugGate}
+		}
+		testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvConfig)
+		oldVMI := newBaseVmi()
+		oldVMI.Spec.Domain.CPU = &v1.CPU{}
+		oldVMI.Spec.Domain.Devices.AutoattachVSOCK = new(oldEnabled)
+		oldVMI.Status.VSOCKCID = oldCID
+		newVMI := oldVMI.DeepCopy()
+		newVMI.Spec.Domain.Devices.AutoattachVSOCK = new(newEnabled)
+		newVMI.Status.VSOCKCID = newCID
+		if oldEnabled == newEnabled {
+			// A socket bump within the same MaxSockets is permitted and keeps
+			// the specs different, so Admit reaches the hotplug checks instead
+			// of skipping them for an unchanged spec.
+			newVMI.Spec.Domain.CPU.Sockets++
+		}
+
+		oldBytes, err := json.Marshal(oldVMI)
+		Expect(err).ToNot(HaveOccurred())
+		newBytes, err := json.Marshal(newVMI)
+		Expect(err).ToNot(HaveOccurred())
+
+		resp := vmiUpdateAdmitter.Admit(context.Background(), &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{
+			UserInfo:  authv1.UserInfo{Username: "system:serviceaccount:kubevirt:kubevirt-controller"},
+			Resource:  webhooks.VirtualMachineInstanceGroupVersionResource,
+			Operation: admissionv1.Update,
+			Object:    runtime.RawExtension{Raw: newBytes},
+			OldObject: runtime.RawExtension{Raw: oldBytes},
+		}})
+		Expect(resp.Allowed).To(Equal(allowed), "response: %+v", resp.Result)
+	},
+		Entry("enables VSOCK with both gates enabled", true, true, false, true, nil, nil, true),
+		Entry("rejects enabling VSOCK without VSOCK", false, true, false, true, nil, nil, false),
+		Entry("rejects enabling VSOCK without VSOCKHotplug", true, false, false, true, nil, nil, false),
+		Entry("rejects enabling VSOCK without either gate", false, false, false, true, nil, nil, false),
+		Entry("rejects withdrawing an applied request before CID assignment", true, true, true, false, nil, nil, false),
+		Entry("rejects withdrawing an applied request with both gates disabled", false, false, true, false, nil, nil, false),
+		Entry("rejects removal after the CID was allocated", true, true, true, false, pointer.P[uint32](42), pointer.P[uint32](42), false),
+		Entry("rejects disabling while clearing the CID", true, true, true, false, pointer.P[uint32](42), nil, false),
+		Entry("rejects disabling when only the new CID is set", true, true, true, false, nil, pointer.P[uint32](42), false),
+		Entry("allows an unchanged pending request without VSOCKHotplug", true, false, true, true, nil, nil, true),
+		Entry("allows an unchanged pending request without either gate", false, false, true, true, nil, nil, true),
+		Entry("allows an unchanged device without either gate", false, false, true, true, pointer.P[uint32](42), pointer.P[uint32](42), true),
 	)
 
 	Context("Node restriction", func() {

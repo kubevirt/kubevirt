@@ -848,6 +848,7 @@ func (vca *VirtControllerApp) initVirtualMachines() {
 			workqueue.TypedRateLimitingQueueConfig[string]{Name: "virt-controller-vm"},
 		),
 		vca.vmiInformer,
+		vca.migrationInformer,
 		vca.vmInformer,
 		vca.dataVolumeInformer,
 		vca.dataSourceInformer,

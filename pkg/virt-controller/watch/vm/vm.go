@@ -130,6 +130,7 @@ const (
 	volumesUpdateErrorReason           = "VolumesUpdateError"
 	tolerationsChangeErrorReason       = "TolerationsChangeError"
 	annotationsLabelsChangeErrorReason = "AnnotationsLabelsChangeError"
+	vsockChangeErrorReason             = "VSOCKChangeError"
 	startHeldReason                    = "StartHeld"
 )
 
@@ -137,6 +138,7 @@ const defaultMaxCrashLoopBackoffDelaySeconds = 300
 
 func NewController(queue workqueue.TypedRateLimitingInterface[string],
 	vmiInformer cache.SharedIndexInformer,
+	migrationInformer cache.SharedIndexInformer,
 	vmInformer cache.SharedIndexInformer,
 	dataVolumeInformer cache.SharedIndexInformer,
 	dataSourceInformer cache.SharedIndexInformer,
@@ -156,6 +158,7 @@ func NewController(queue workqueue.TypedRateLimitingInterface[string],
 	c := &Controller{
 		Queue:                  queue,
 		vmiIndexer:             vmiInformer.GetIndexer(),
+		migrationIndexer:       migrationInformer.GetIndexer(),
 		vmIndexer:              vmInformer.GetIndexer(),
 		dataVolumeStore:        dataVolumeInformer.GetStore(),
 		dataSourceStore:        dataSourceInformer.GetStore(),
@@ -196,6 +199,14 @@ func NewController(queue workqueue.TypedRateLimitingInterface[string],
 		AddFunc:    c.addVirtualMachineInstance,
 		DeleteFunc: c.deleteVirtualMachineInstance,
 		UpdateFunc: c.updateVirtualMachineInstance,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = migrationInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
+		UpdateFunc: c.handleMigrationUpdate,
+		DeleteFunc: c.handleMigrationDelete,
 	})
 	if err != nil {
 		return nil, err
@@ -284,6 +295,7 @@ type Controller struct {
 	clientset              kubecli.KubevirtClient
 	Queue                  workqueue.TypedRateLimitingInterface[string]
 	vmiIndexer             cache.Indexer
+	migrationIndexer       cache.Indexer
 	vmIndexer              cache.Indexer
 	dataVolumeStore        cache.Store
 	dataSourceStore        cache.Store
@@ -2058,6 +2070,45 @@ func (c *Controller) updateVirtualMachineInstance(old, cur any) {
 	}
 }
 
+func (c *Controller) handleMigrationUpdate(oldObj, newObj any) {
+	oldMigration, ok := oldObj.(*virtv1.VirtualMachineInstanceMigration)
+	if !ok {
+		return
+	}
+	newMigration, ok := newObj.(*virtv1.VirtualMachineInstanceMigration)
+	if !ok {
+		return
+	}
+	if newMigration.ResourceVersion == oldMigration.ResourceVersion || !newMigration.IsFinal() {
+		return
+	}
+	c.enqueueVmForVMI(newMigration)
+}
+
+func (c *Controller) handleMigrationDelete(obj any) {
+	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
+	if !ok {
+		return
+	}
+	c.enqueueVmForVMI(migration)
+}
+
+func (c *Controller) enqueueVmForVMI(migration *virtv1.VirtualMachineInstanceMigration) {
+	obj, exists, err := c.vmiIndexer.GetByKey(controller.NamespacedKey(migration.Namespace, migration.Spec.VMIName))
+	if err != nil || !exists {
+		return
+	}
+	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
+	if !ok {
+		return
+	}
+	if controllerRef := metav1.GetControllerOf(vmi); controllerRef != nil {
+		if vm := c.resolveControllerRef(vmi.Namespace, controllerRef); vm != nil {
+			c.enqueueVm(vm)
+		}
+	}
+}
+
 // When a vmi is deleted, enqueue the VirtualMachine that manages the vmi and update its expectations.
 // obj could be an *v1.VirtualMachineInstance, or a DeletionFinalStateUnknown marker item.
 func (c *Controller) deleteVirtualMachineInstance(obj any) {
@@ -2976,11 +3027,16 @@ func validLiveUpdateDisks(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.Virtu
 }
 
 func setRestartRequired(vm *virtv1.VirtualMachine, message string) {
+	setRestartRequiredWithReason(vm, "", message)
+}
+
+func setRestartRequiredWithReason(vm *virtv1.VirtualMachine, reason, message string) {
 	vmConditions := controller.NewVirtualMachineConditionManager()
 	vmConditions.UpdateCondition(vm, &virtv1.VirtualMachineCondition{
 		Type:               virtv1.VirtualMachineRestartRequired,
 		LastTransitionTime: metav1.Now(),
 		Status:             k8score.ConditionTrue,
+		Reason:             reason,
 		Message:            message,
 	})
 }
@@ -3032,6 +3088,12 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 		lastSeenVM.Spec.Template.Spec.Tolerations = currentVM.Spec.Template.Spec.Tolerations
 	}
 
+	var vsockReason, vsockMessage string
+	if vmi != nil {
+		vsockReason, vsockMessage = c.vsockRestartReason(currentVM, vmi)
+		lastSeenVM.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK = currentVM.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK
+	}
+
 	if !netvmliveupdate.IsRestartRequired(currentVM, vmi) {
 		lastSeenVM.Spec.Template.Spec.Domain.Devices.Interfaces = currentVM.Spec.Template.Spec.Domain.Devices.Interfaces
 		lastSeenVM.Spec.Template.Spec.Networks = currentVM.Spec.Template.Spec.Networks
@@ -3039,6 +3101,11 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 
 	if !equality.Semantic.DeepEqual(lastSeenVM.Spec.Template.Spec, currentVM.Spec.Template.Spec) {
 		setRestartRequired(vm, "a non-live-updatable field was changed in the template spec")
+		return true
+	}
+
+	if vsockReason != "" {
+		setRestartRequiredWithReason(vm, vsockReason, vsockMessage)
 		return true
 	}
 
@@ -3357,6 +3424,10 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 				return vm, vmi, common.NewSyncError(fmt.Errorf("error encountered while handling volumes update requests: %v", err), volumesUpdateErrorReason), nil
 			}
 		}
+
+		if err := c.handleVSOCKChangeRequest(vmCopy, vmi); err != nil {
+			return vm, vmi, common.NewSyncError(fmt.Errorf("error encountered while handling VSOCK change requests: %v", err), vsockChangeErrorReason), nil
+		}
 	}
 
 	if !equality.Semantic.DeepEqual(vm.Spec, vmCopy.Spec) || !equality.Semantic.DeepEqual(vm.ObjectMeta, vmCopy.ObjectMeta) {
@@ -3554,6 +3625,7 @@ func (c *Controller) handleKubeVirtUpdate(oldObj, newObj any) {
 	oldCBTSelectors := okv.Spec.Configuration.ChangedBlockTrackingLabelSelectors
 	newCBTSelectors := nkv.Spec.Configuration.ChangedBlockTrackingLabelSelectors
 	if equality.Semantic.DeepEqual(oldCBTSelectors, newCBTSelectors) {
+		c.requeueVSOCKRequests(okv, nkv)
 		return
 	}
 

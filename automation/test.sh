@@ -275,7 +275,7 @@ set_lane_push_targets() {
       export PUSH_TARGETS="${BASE_PUSH_TARGETS} alpine-container-disk-demo alpine-with-test-tooling-container-disk disks-images-provider example-disk-mutation-hook-sidecar fedora-with-test-tooling-container-disk libguestfs-tools pr-helper test-helpers virt-exportproxy virt-exportserver virtio-container-disk"
       ;;
     vsock-local)
-      export PUSH_TARGETS="${BASE_PUSH_TARGETS} disks-images-provider fedora-with-test-tooling-container-disk virt-exportproxy"
+      export PUSH_TARGETS="${BASE_PUSH_TARGETS} alpine-container-disk-demo disks-images-provider fedora-with-test-tooling-container-disk virt-exportproxy"
       ;;
     sig-compute-dra-cpu)
       export PUSH_TARGETS="${BASE_PUSH_TARGETS} alpine-container-disk-demo disks-images-provider virt-exportproxy"
