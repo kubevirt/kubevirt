@@ -1,8 +1,11 @@
+import http
 import os
 import re
 import sys
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 GITHUB_TOKEN = os.environ["GITHUB_TOKEN"]
 KUBEVIRT_REPO = os.environ.get("GITHUB_REPOSITORY", "kubevirt/kubevirt")
@@ -14,6 +17,43 @@ HEADERS = {
 }
 GRAPHQL_API_URL = "https://api.github.com/graphql"
 _TRACKED_STATUSES = ("Tracked", "At risk")
+_MAX_RETRIES = 3
+
+
+def _create_session():
+    """
+    Create a requests session that retries transient failures (connection
+    errors, HTTP 429 and HTTP 5xx) with backoff, using urllib3's retry logic.
+
+    Other 4xx responses are not retried because retrying them would not change
+    the outcome. POST is retried as well, since the label and GraphQL calls are
+    safe to repeat.
+    """
+    session = requests.Session()
+    session.mount(
+        "https://",
+        HTTPAdapter(
+            max_retries=Retry(
+                total=_MAX_RETRIES,
+                backoff_factor=1,
+                status_forcelist=(
+                    http.HTTPStatus.TOO_MANY_REQUESTS,
+                    http.HTTPStatus.INTERNAL_SERVER_ERROR,
+                    http.HTTPStatus.BAD_GATEWAY,
+                    http.HTTPStatus.SERVICE_UNAVAILABLE,
+                    http.HTTPStatus.GATEWAY_TIMEOUT,
+                ),
+                allowed_methods=frozenset({"GET", "POST", "DELETE"}),
+                raise_on_status=False,
+            )
+        ),
+    )
+    return session
+
+
+SESSION = _create_session()
+
+
 _TRACKED_ISSUES_QUERY = """
     query($orgName: String!, $projectNumber: Int!, $cursor: String) {
       organization(login: $orgName) {
@@ -60,7 +100,7 @@ _TRACKED_ISSUES_QUERY = """
 def get_pr_details():
     """Fetch the kubevirt/kubevirt PR body."""
     url = f"https://api.github.com/repos/{KUBEVIRT_REPO}/pulls/{PR_NUMBER}"
-    response = requests.get(url, headers=HEADERS)
+    response = SESSION.get(url, headers=HEADERS)
     response.raise_for_status()
     return response.json()["body"]
 
@@ -88,14 +128,17 @@ def add_label_to_pr():
         f"{PR_NUMBER}/labels"
     )
     payload = {"labels": ["approved-vep"]}
-    response = requests.post(url, headers=HEADERS, json=payload)
+    response = SESSION.post(url, headers=HEADERS, json=payload)
     response.raise_for_status()
 
 def remove_label_from_pr():
     """Remove the 'approved-vep' label from the kubevirt PR."""
     url = f"https://api.github.com/repos/{KUBEVIRT_REPO}/issues/{PR_NUMBER}/labels/approved-vep"
-    response = requests.delete(url, headers=HEADERS)
-    if response.status_code not in (204, 404):
+    response = SESSION.delete(url, headers=HEADERS)
+    if response.status_code not in (
+        http.HTTPStatus.NO_CONTENT,
+        http.HTTPStatus.NOT_FOUND,
+    ):
         response.raise_for_status()
 
 def parse_project_url(project_url):
@@ -118,7 +161,7 @@ def parse_project_url(project_url):
 def execute_graphql_query(query, variables):
     """Execute a GraphQL query."""
     try:
-        response = requests.post(
+        response = SESSION.post(
             GRAPHQL_API_URL,
             headers=HEADERS,
             json={"query": query, "variables": variables},
