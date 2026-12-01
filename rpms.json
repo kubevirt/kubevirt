@@ -11452,7 +11452,6 @@
 			"name": "rpm-0__4.19.1.1-25.el10.s390x",
 			"integrity": "sha256-i3sVSGlaLbaUScyxXKIrFS8Apm3us+nRcFU4qSt2Mh4=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/rpm-4.19.1.1-25.el10.s390x.rpm",
 				"https://storage.googleapis.com/builddeps/8b7b1548695a2db69449ccb15ca22b152f00a66deeb3e9d1705538a92b76321e"
 			]
 		},
@@ -11460,7 +11459,6 @@
 			"name": "rpm-0__4.19.1.1-25.el10.x86_64",
 			"integrity": "sha256-g1yazDuJ7R8KD5aDG2WAnzRnl7jMUe9i8ThAGU/ayTw=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/rpm-4.19.1.1-25.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/835c9acc3b89ed1f0a0f96831b65809f346797b8cc51ef62f13840194fdac93c"
 			]
 		},
@@ -11499,7 +11497,6 @@
 			"name": "rpm-libs-0__4.19.1.1-25.el10.s390x",
 			"integrity": "sha256-DM3po1T1qPiBvhB/hAB05Dfy2VpRBiWzkICHbcFYHUU=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/rpm-libs-4.19.1.1-25.el10.s390x.rpm",
 				"https://storage.googleapis.com/builddeps/0ccde9a354f5a8f881be107f840074e437f2d95a510625b39080876dc1581d45"
 			]
 		},
@@ -11507,7 +11504,6 @@
 			"name": "rpm-libs-0__4.19.1.1-25.el10.x86_64",
 			"integrity": "sha256-OSQ/Ei+gkqRuA9uyv0QhO8jWzBBi8pKo5AjYalPod/4=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/rpm-libs-4.19.1.1-25.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/39243f122fa092a46e03dbb2bf44213bc8d6cc1062f292a8e408d86a53e877fe"
 			]
 		},
