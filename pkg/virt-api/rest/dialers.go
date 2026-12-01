@@ -22,6 +22,7 @@ package rest
 import (
 	"fmt"
 	"net"
+	"net/http"
 
 	"github.com/gorilla/websocket"
 
@@ -49,6 +50,10 @@ type handlerDial struct {
 	app    *SubresourceAPIApp
 }
 
+type vsockHandlerDial struct {
+	handlerDial
+}
+
 func (h handlerDial) Dial(vmi *v1.VirtualMachineInstance) (*websocket.Conn, *k8serrors.StatusError) {
 	url, _, statusError := h.app.getVirtHandlerFor(vmi, h.getURL)
 	if statusError != nil {
@@ -63,6 +68,30 @@ func (h handlerDial) Dial(vmi *v1.VirtualMachineInstance) (*websocket.Conn, *k8s
 
 func (h handlerDial) DialUnderlying(vmi *v1.VirtualMachineInstance) (net.Conn, *k8serrors.StatusError) {
 	conn, err := h.Dial(vmi)
+	if err != nil {
+		return nil, err
+	}
+	return conn.UnderlyingConn(), nil
+}
+
+func (d vsockHandlerDial) Dial(vmi *v1.VirtualMachineInstance) (*websocket.Conn, *k8serrors.StatusError) {
+	url, _, statusError := d.app.getVirtHandlerFor(vmi, d.getURL)
+	if statusError != nil {
+		return nil, statusError
+	}
+	conn, resp, err := kvcorev1.Dial(url, d.app.handlerTLSConfiguration)
+	if err != nil {
+		if resp != nil && resp.StatusCode == http.StatusConflict {
+			return nil, k8serrors.NewConflict(v1.Resource("virtualmachineinstances"), vmi.Name,
+				fmt.Errorf("VSOCK device is not attached yet"))
+		}
+		return nil, k8serrors.NewInternalError(kvcorev1.EnrichError(err, resp))
+	}
+	return conn, nil
+}
+
+func (d vsockHandlerDial) DialUnderlying(vmi *v1.VirtualMachineInstance) (net.Conn, *k8serrors.StatusError) {
+	conn, err := d.Dial(vmi)
 	if err != nil {
 		return nil, err
 	}
@@ -113,6 +142,15 @@ func (app *SubresourceAPIApp) virtHandlerDialer(getURL URLResolver) dialer {
 	return handlerDial{
 		getURL: getURL,
 		app:    app,
+	}
+}
+
+func (app *SubresourceAPIApp) vsockHandlerDialer(getURL URLResolver) dialer {
+	return vsockHandlerDial{
+		handlerDial: handlerDial{
+			getURL: getURL,
+			app:    app,
+		},
 	}
 }
 

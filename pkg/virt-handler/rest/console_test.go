@@ -22,18 +22,27 @@ package rest
 import (
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 
+	"github.com/emicklei/go-restful/v3"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	gomock "go.uber.org/mock/gomock"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/cache"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/api"
 
+	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/unsafepath"
 	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
+	domainapi "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
 var _ = Describe("Console handler", func() {
@@ -48,7 +57,7 @@ var _ = Describe("Console handler", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockIsolationDetector = isolation.NewMockPodIsolationDetector(ctrl)
 		mockIsolationResult = isolation.NewMockIsolationResult(ctrl)
-		handler = NewConsoleHandler(mockIsolationDetector, nil, nil)
+		handler = NewConsoleHandler(mockIsolationDetector, nil, nil, nil)
 	})
 
 	Describe("getUnixSocketPath", func() {
@@ -170,6 +179,114 @@ var _ = Describe("Console handler", func() {
 			dial := unixSocketDialer(vmi, socketPath)
 			_, err = dial()
 			Expect(err).To(HaveOccurred())
+		})
+	})
+
+	Describe("VSOCKHandler", func() {
+		var (
+			vmiStore    cache.Store
+			domainStore cache.Store
+			vmi         *v1.VirtualMachineInstance
+		)
+
+		newDomain := func(uid types.UID, withVSOCK bool) *domainapi.Domain {
+			domain := &domainapi.Domain{
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace: metav1.NamespaceDefault,
+					Name:      "testvmi",
+				},
+				Spec: domainapi.DomainSpec{
+					Metadata: domainapi.Metadata{
+						KubeVirt: domainapi.KubeVirtMetadata{UID: uid},
+					},
+				},
+			}
+			if withVSOCK {
+				domain.Spec.Devices.VSOCK = &domainapi.VSOCK{
+					Model: "virtio-non-transitional",
+					CID:   domainapi.CID{Auto: "no", Address: 42},
+				}
+			}
+			return domain
+		}
+
+		requestResponse := func() (*restful.Request, *httptest.ResponseRecorder, *restful.Response) {
+			httpRequest, err := http.NewRequest(http.MethodGet, "/?port=1024&tls=false", nil)
+			Expect(err).ToNot(HaveOccurred())
+			request := restful.NewRequest(httpRequest)
+			request.PathParameters()["namespace"] = metav1.NamespaceDefault
+			request.PathParameters()["name"] = "testvmi"
+			recorder := httptest.NewRecorder()
+			return request, recorder, restful.NewResponse(recorder)
+		}
+
+		BeforeEach(func() {
+			vmiStore = cache.NewStore(cache.MetaNamespaceKeyFunc)
+			domainStore = cache.NewStore(cache.MetaNamespaceKeyFunc)
+			handler = NewConsoleHandler(mockIsolationDetector, vmiStore, domainStore, nil)
+
+			vmi = api.NewMinimalVMI("testvmi")
+			vmi.UID = "test-uid-1234"
+			vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
+			Expect(vmiStore.Add(vmi)).To(Succeed())
+		})
+
+		It("should reject a VMI without VSOCK enabled", func() {
+			vmi.Spec.Domain.Devices.AutoattachVSOCK = nil
+			Expect(vmiStore.Update(vmi)).To(Succeed())
+
+			request, recorder, response := requestResponse()
+			handler.VSOCKHandler(request, response)
+			Expect(recorder.Code).To(Equal(http.StatusBadRequest))
+		})
+
+		It("should report pending while no CID is allocated", func() {
+			request, recorder, response := requestResponse()
+			handler.VSOCKHandler(request, response)
+			Expect(recorder.Code).To(Equal(http.StatusConflict))
+			Expect(recorder.Body.String()).To(ContainSubstring("VSOCK device is not attached yet"))
+		})
+
+		It("should report pending while the domain carries no VSOCK device", func() {
+			vmi.Status.VSOCKCID = pointer.P[uint32](42)
+			Expect(vmiStore.Update(vmi)).To(Succeed())
+			Expect(domainStore.Add(newDomain(vmi.UID, false))).To(Succeed())
+
+			request, recorder, response := requestResponse()
+			handler.VSOCKHandler(request, response)
+			Expect(recorder.Code).To(Equal(http.StatusConflict))
+			Expect(recorder.Body.String()).To(ContainSubstring("VSOCK device is not attached yet"))
+		})
+
+		It("should report pending for a domain of another VMI", func() {
+			vmi.Status.VSOCKCID = pointer.P[uint32](42)
+			Expect(vmiStore.Update(vmi)).To(Succeed())
+			Expect(domainStore.Add(newDomain("another-uid", true))).To(Succeed())
+
+			request, recorder, response := requestResponse()
+			handler.VSOCKHandler(request, response)
+			Expect(recorder.Code).To(Equal(http.StatusConflict))
+			Expect(recorder.Body.String()).To(ContainSubstring("VSOCK device is not attached yet"))
+		})
+
+		It("should report pending when the domain is not observed yet", func() {
+			vmi.Status.VSOCKCID = pointer.P[uint32](42)
+			Expect(vmiStore.Update(vmi)).To(Succeed())
+
+			request, recorder, response := requestResponse()
+			handler.VSOCKHandler(request, response)
+			Expect(recorder.Code).To(Equal(http.StatusConflict))
+			Expect(recorder.Body.String()).To(ContainSubstring("VSOCK device is not attached yet"))
+		})
+
+		It("should observe the device of the matching domain regardless of its CID", func() {
+			Expect(domainStore.Add(newDomain(vmi.UID, true))).To(Succeed())
+			Expect(handler.domainHasObservedVSOCKDevice(vmi)).To(BeTrue())
+		})
+
+		It("should not observe the device of a mismatching domain", func() {
+			Expect(domainStore.Add(newDomain("another-uid", true))).To(Succeed())
+			Expect(handler.domainHasObservedVSOCKDevice(vmi)).To(BeFalse())
 		})
 	})
 })

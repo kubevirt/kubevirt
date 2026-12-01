@@ -514,6 +514,23 @@ var _ = Describe("Workload Updater", func() {
 
 			Expect(controller.doesRequireMigration(vmi)).To(BeTrue())
 		})
+
+		It("VMI needs to be migrated when a VSOCK live enablement is requested", func() {
+			condition := v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceMigrationRequired,
+				Status: k8sv1.ConditionTrue,
+			}
+			vmi := libvmi.New(
+				libvmi.WithName("testvm"),
+				libvmistatus.WithStatus(
+					libvmistatus.New(libvmistatus.WithCondition(condition)),
+				),
+			)
+
+			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &condition)
+
+			Expect(controller.doesRequireMigration(vmi)).To(BeTrue())
+		})
 	})
 
 	Context("Abort changes due to an automated live update", func() {

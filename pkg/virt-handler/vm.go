@@ -58,6 +58,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	drautil "kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/executor"
+	com "kubevirt.io/kubevirt/pkg/handler-launcher-com"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
 	vhmetrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
@@ -1098,7 +1099,11 @@ func (c *VirtualMachineController) handleSyncError(vmi *v1.VirtualMachineInstanc
 		c.logger.Errorf("virt-launcher reached an irrecoverable error. Updating VMI %s status to Failed", vmi.Name)
 		vmi.Status.Phase = v1.Failed
 	}
-	condManager.CheckFailure(vmi, syncError, "Synchronizing with the Domain failed.")
+	reason := "Synchronizing with the Domain failed."
+	if goerror.Is(syncError, com.ErrVSOCKHotplugFailed) {
+		reason = com.VSOCKHotplugFailedReason
+	}
+	condManager.CheckFailure(vmi, syncError, reason)
 }
 
 func (c *VirtualMachineController) recordPhaseChangeEvent(vmi *v1.VirtualMachineInstance) {
@@ -1943,7 +1948,12 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 	// Synchronize the VirtualMachineInstance state
 	err = c.syncVirtualMachine(client, vmi, preallocatedVolumes)
 	if err != nil {
-		return err
+		if goerror.Is(err, com.ErrVSOCKHotplugFailed) {
+			c.logger.Object(vmi).Reason(err).Error("VSOCK live attachment failed, retrying")
+			errorTolerantFeaturesError = append(errorTolerantFeaturesError, err)
+		} else {
+			return err
+		}
 	}
 
 	if domain == nil {

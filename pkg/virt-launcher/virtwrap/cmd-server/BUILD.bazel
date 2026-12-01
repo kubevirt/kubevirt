@@ -10,6 +10,7 @@ go_library(
     importpath = "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cmd-server",
     visibility = ["//visibility:public"],
     deps = [
+        "//pkg/handler-launcher-com:go_default_library",
         "//pkg/handler-launcher-com/cmd/info:go_default_library",
         "//pkg/handler-launcher-com/cmd/v1:go_default_library",
         "//pkg/virt-handler/cmd-client:go_default_library",
@@ -42,6 +43,7 @@ go_test(
     race = "on",
     deps = [
         "//pkg/grpcserver:go_default_library",
+        "//pkg/handler-launcher-com:go_default_library",
         "//pkg/handler-launcher-com/cmd/v1:go_default_library",
         "//pkg/libvmi:go_default_library",
         "//pkg/testutils:go_default_library",

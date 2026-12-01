@@ -70,6 +70,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/downwardmetrics"
 	ephemeraldisk "kubevirt.io/kubevirt/pkg/ephemeral-disk"
+	com "kubevirt.io/kubevirt/pkg/handler-launcher-com"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/hooks"
 	pluginsv1alpha1 "kubevirt.io/kubevirt/pkg/hooks/plugins/v1alpha1"
@@ -1923,6 +1924,11 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 	l.syncGracePeriod(vmi)
 	l.syncGuestAgentProbePaused(vmi)
 
+	if err := l.syncVSOCK(vmi, domain.Spec.Devices.VSOCK, dom, domState, oldSpec); err != nil {
+		logger.Reason(err).Error("failed to sync VSOCK device")
+		return nil, err
+	}
+
 	// TODO: check if VirtualMachineInstance Spec and Domain Spec are equal or if we have to sync
 	return oldSpec, nil
 }
@@ -2020,6 +2026,62 @@ func (l *LibvirtDomainManager) syncDisks(
 		l.expandDisksOnline(dom, domain, vmi)
 	}
 
+	return nil
+}
+
+func (l *LibvirtDomainManager) syncVSOCK(vmi *v1.VirtualMachineInstance, desired *api.VSOCK, dom cli.VirDomain, domState libvirt.DomainState, liveSpec *api.DomainSpec) error {
+	const errMsgPrefix = "failed to hotplug VSOCK device"
+
+	wrap := func(err error) error {
+		return fmt.Errorf("%w: %s: %v", com.ErrVSOCKHotplugFailed, errMsgPrefix, err)
+	}
+
+	// The CID is allocated only after the migration that provisions
+	// /dev/vhost-vsock in the target Pod completed.
+	if desired == nil {
+		return nil
+	}
+
+	if l.isLiveMigrationInProgress() {
+		return nil
+	}
+
+	// A domain that is not active is (re)created from the converted domain
+	// XML, which already contains the VSOCK device.
+	if cli.IsDown(domState) {
+		return nil
+	}
+
+	inactiveSpec, err := util.GetDomainSpecWithFlags(dom, libvirt.DOMAIN_XML_INACTIVE)
+	if err != nil {
+		return wrap(err)
+	}
+
+	liveHasVSOCK := liveSpec.Devices.VSOCK != nil
+	configHasVSOCK := inactiveSpec.Devices.VSOCK != nil
+	if liveHasVSOCK && configHasVSOCK {
+		// Never rewrite the CID of an attached device.
+		return nil
+	}
+
+	vsockBytes, err := xml.Marshal(desired)
+	if err != nil {
+		return wrap(err)
+	}
+
+	// Repair only the missing side of a partially completed attach.
+	flags := libvirt.DomainDeviceModifyFlags(0)
+	if !liveHasVSOCK {
+		flags |= libvirt.DOMAIN_DEVICE_MODIFY_LIVE
+	}
+	if !configHasVSOCK {
+		flags |= libvirt.DOMAIN_DEVICE_MODIFY_CONFIG
+	}
+
+	log.Log.Object(vmi).Info("attaching VSOCK device")
+	if err := dom.AttachDeviceFlags(strings.ToLower(string(vsockBytes)), flags); err != nil {
+		return wrap(err)
+	}
 	return nil
 }
 

@@ -130,6 +130,7 @@ const (
 	volumesUpdateErrorReason           = "VolumesUpdateError"
 	tolerationsChangeErrorReason       = "TolerationsChangeError"
 	annotationsLabelsChangeErrorReason = "AnnotationsLabelsChangeError"
+	vsockChangeErrorReason             = "VSOCKChangeError"
 	startHeldReason                    = "StartHeld"
 )
 
@@ -172,6 +173,7 @@ func NewController(queue workqueue.TypedRateLimitingInterface[string],
 			return response.Allowed, response.Reason, err
 		},
 		clusterConfig:                     clusterConfig,
+		kubeVirtStore:                     kubeVirtInformer.GetStore(),
 		netSynchronizer:                   netSynchronizer,
 		additionalLauncherAnnotationsSync: additionalLauncherAnnotationsSync,
 		additionalLauncherLabelsSync:      additionalLauncherLabelsSync,
@@ -296,6 +298,7 @@ type Controller struct {
 	dataVolumeExpectations *controller.UIDTrackingControllerExpectations
 	cloneAuthFunc          CloneAuthFunc
 	clusterConfig          *virtconfig.ClusterConfig
+	kubeVirtStore          cache.Store
 	hasSynced              func() bool
 
 	netSynchronizer synchronizer
@@ -2976,11 +2979,16 @@ func validLiveUpdateDisks(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.Virtu
 }
 
 func setRestartRequired(vm *virtv1.VirtualMachine, message string) {
+	setRestartRequiredWithReason(vm, "", message)
+}
+
+func setRestartRequiredWithReason(vm *virtv1.VirtualMachine, reason, message string) {
 	vmConditions := controller.NewVirtualMachineConditionManager()
 	vmConditions.UpdateCondition(vm, &virtv1.VirtualMachineCondition{
 		Type:               virtv1.VirtualMachineRestartRequired,
 		LastTransitionTime: metav1.Now(),
 		Status:             k8score.ConditionTrue,
+		Reason:             reason,
 		Message:            message,
 	})
 }
@@ -3032,13 +3040,34 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 		lastSeenVM.Spec.Template.Spec.Tolerations = currentVM.Spec.Template.Spec.Tolerations
 	}
 
+	if vsockEnablementAppliedToVMI(lastSeenVM, currentVM, vmi) ||
+		(c.clusterConfig.IsVMRolloutStrategyLiveUpdate() && c.isVSOCKLiveUpdateEligible(vmi) && vsockEnablementPending(lastSeenVM, currentVM, vmi)) {
+		lastSeenVM.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK = currentVM.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK
+	}
+
 	if !netvmliveupdate.IsRestartRequired(currentVM, vmi) {
 		lastSeenVM.Spec.Template.Spec.Domain.Devices.Interfaces = currentVM.Spec.Template.Spec.Domain.Devices.Interfaces
 		lastSeenVM.Spec.Template.Spec.Networks = currentVM.Spec.Template.Spec.Networks
 	}
 
+	vsockReason, vsockMessage := c.vsockRestartReason(lastSeenVM, currentVM, vmi)
+
 	if !equality.Semantic.DeepEqual(lastSeenVM.Spec.Template.Spec, currentVM.Spec.Template.Spec) {
-		setRestartRequired(vm, "a non-live-updatable field was changed in the template spec")
+		// Use the VSOCK-specific message only when the VSOCK request is the
+		// sole change that requires a restart.
+		lastSeenVM.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK = currentVM.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK
+		if vsockReason != "" && equality.Semantic.DeepEqual(lastSeenVM.Spec.Template.Spec, currentVM.Spec.Template.Spec) {
+			setRestartRequiredWithReason(vm, vsockReason, vsockMessage)
+		} else {
+			setRestartRequired(vm, "a non-live-updatable field was changed in the template spec")
+		}
+		return true
+	}
+
+	// VSOCK restart requirements that the template diff cannot see: a failed
+	// live attachment and the removal of a live-enabled device.
+	if vsockReason != "" {
+		setRestartRequiredWithReason(vm, vsockReason, vsockMessage)
 		return true
 	}
 
@@ -3295,6 +3324,13 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 		return vm, vmi, nil, nil
 	}
 
+	// Runs outside the live-update block: reverting a pending VSOCK request
+	// must also happen while another restart-requiring change exists or the
+	// rollout strategy is Stage.
+	if err := c.syncVSOCKLiveUpdate(startVMSpec, vm, vmi); err != nil {
+		return vm, vmi, common.NewSyncError(fmt.Errorf("Error encountered while handling VSOCK live update: %v", err), vsockChangeErrorReason), nil
+	}
+
 	if err := snapshotoverlay.HandlePendingRecovery(c.clientset, c.pvcStore, vm, vmi); err != nil {
 		return vm, vmi, common.NewSyncError(fmt.Errorf("Error recovering the snapshot overlays: %w", err), failedCreateReason), nil
 	}
@@ -3346,6 +3382,10 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 
 		if err := c.handleMemoryHotplugRequest(vmCopy, vmi); err != nil {
 			return vm, vmi, common.NewSyncError(fmt.Errorf("error encountered while handling memory hotplug requests: %v", err), hotplugMemoryErrorReason), nil
+		}
+
+		if err := c.handleVSOCKChangeRequest(vmCopy, vmi); err != nil {
+			return vm, vmi, common.NewSyncError(fmt.Errorf("error encountered while handling VSOCK change requests: %v", err), vsockChangeErrorReason), nil
 		}
 
 		if isWaitAsReceiverRunStrategy(vm) {
@@ -3553,7 +3593,23 @@ func (c *Controller) handleKubeVirtUpdate(oldObj, newObj any) {
 	}
 	oldCBTSelectors := okv.Spec.Configuration.ChangedBlockTrackingLabelSelectors
 	newCBTSelectors := nkv.Spec.Configuration.ChangedBlockTrackingLabelSelectors
-	if equality.Semantic.DeepEqual(oldCBTSelectors, newCBTSelectors) {
+
+	// Requeue for VSOCK live-update eligibility when relevant feature gates,
+	// the rollout strategy, the workload update methods or the infrastructure
+	// readiness change. Restrict status-triggered requeues to the fields the
+	// eligibility depends on.
+	oldFeatureGates := featureGatesOf(okv)
+	newFeatureGates := featureGatesOf(nkv)
+
+	requeue := !equality.Semantic.DeepEqual(oldCBTSelectors, newCBTSelectors) ||
+		!equality.Semantic.DeepEqual(oldFeatureGates, newFeatureGates) ||
+		!equality.Semantic.DeepEqual(disabledFeatureGatesOf(okv), disabledFeatureGatesOf(nkv)) ||
+		!equality.Semantic.DeepEqual(okv.Spec.Configuration.VMRolloutStrategy, nkv.Spec.Configuration.VMRolloutStrategy) ||
+		!equality.Semantic.DeepEqual(okv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods, nkv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods) ||
+		okv.Status.ObservedDeploymentID != nkv.Status.ObservedDeploymentID ||
+		okv.Status.TargetDeploymentID != nkv.Status.TargetDeploymentID ||
+		okv.Status.Phase != nkv.Status.Phase
+	if !requeue {
 		return
 	}
 
@@ -3563,6 +3619,20 @@ func (c *Controller) handleKubeVirtUpdate(oldObj, newObj any) {
 	for _, key := range keys {
 		c.Queue.Add(key)
 	}
+}
+
+func featureGatesOf(kv *virtv1.KubeVirt) []string {
+	if kv.Spec.Configuration.DeveloperConfiguration == nil {
+		return nil
+	}
+	return kv.Spec.Configuration.DeveloperConfiguration.FeatureGates
+}
+
+func disabledFeatureGatesOf(kv *virtv1.KubeVirt) []string {
+	if kv.Spec.Configuration.DeveloperConfiguration == nil {
+		return nil
+	}
+	return kv.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates
 }
 
 func (c *Controller) handleNamespaceUpdate(oldObj, newObj any) {

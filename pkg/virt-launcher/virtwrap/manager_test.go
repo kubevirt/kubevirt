@@ -37,6 +37,8 @@ import (
 	"go.uber.org/mock/gomock"
 	"libvirt.org/go/libvirt"
 
+	goerrors "errors"
+
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/network"
@@ -52,6 +54,7 @@ import (
 	cloudinit "kubevirt.io/kubevirt/pkg/cloud-init"
 	ephemeraldiskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	"kubevirt.io/kubevirt/pkg/ephemeral-disk/fake"
+	com "kubevirt.io/kubevirt/pkg/handler-launcher-com"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmistatus "kubevirt.io/kubevirt/pkg/libvmi/status"
@@ -1747,6 +1750,113 @@ var _ = Describe("Manager", func() {
 
 				err = manager.UpdateGuestMemory(vmi)
 				Expect(err).ToNot(HaveOccurred())
+			})
+		})
+
+		Context("VSOCK live attachment", func() {
+			var (
+				vmi     *v1.VirtualMachineInstance
+				manager *LibvirtDomainManager
+				desired *api.VSOCK
+			)
+
+			specXML := func(spec *api.DomainSpec) string {
+				xmlBytes, err := xml.Marshal(spec)
+				Expect(err).ToNot(HaveOccurred())
+				return string(xmlBytes)
+			}
+
+			liveSpec := func(hasVSOCK bool) *api.DomainSpec {
+				spec := &api.DomainSpec{}
+				if hasVSOCK {
+					spec.Devices.VSOCK = desired
+				}
+				return spec
+			}
+
+			expectInactiveSpec := func(hasVSOCK bool) {
+				configSpec := &api.DomainSpec{}
+				if hasVSOCK {
+					configSpec.Devices.VSOCK = desired
+				}
+				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).Return(specXML(configSpec), nil)
+			}
+
+			BeforeEach(func() {
+				vmi = newVMI(testNamespace, testVmName)
+				manager = &LibvirtDomainManager{
+					virConn:       mockLibvirt.VirtConnection,
+					virtShareDir:  testVirtShareDir,
+					metadataCache: metadataCache,
+					cpuSetGetter:  fakeCpuSetGetter,
+				}
+				desired = &api.VSOCK{
+					Model: "virtio-non-transitional",
+					CID:   api.CID{Auto: "no", Address: 42},
+				}
+			})
+
+			It("should do nothing while no CID is allocated", func() {
+				Expect(manager.syncVSOCK(vmi, nil, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(false))).To(Succeed())
+			})
+
+			It("should attach an absent device with live and config flags", func() {
+				expectInactiveSpec(false)
+
+				vsockXML, err := xml.Marshal(desired)
+				Expect(err).ToNot(HaveOccurred())
+				mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(vsockXML)), affectDeviceLiveAndConfigLibvirtFlags).Return(nil)
+
+				Expect(manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(false))).To(Succeed())
+			})
+
+			It("should repair only the missing live side of a partially attached device", func() {
+				expectInactiveSpec(true)
+
+				vsockXML, err := xml.Marshal(desired)
+				Expect(err).ToNot(HaveOccurred())
+				mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(vsockXML)), libvirt.DOMAIN_DEVICE_MODIFY_LIVE).Return(nil)
+
+				Expect(manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(false))).To(Succeed())
+			})
+
+			It("should repair only the missing config side of a partially attached device", func() {
+				expectInactiveSpec(false)
+
+				vsockXML, err := xml.Marshal(desired)
+				Expect(err).ToNot(HaveOccurred())
+				mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(vsockXML)), libvirt.DOMAIN_DEVICE_MODIFY_CONFIG).Return(nil)
+
+				Expect(manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(true))).To(Succeed())
+			})
+
+			It("should not attach a duplicate device", func() {
+				expectInactiveSpec(true)
+
+				Expect(manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(true))).To(Succeed())
+			})
+
+			It("should not attach while the domain is down", func() {
+				Expect(manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_SHUTDOWN, liveSpec(false))).To(Succeed())
+			})
+
+			It("should not attach while a migration is in progress", func() {
+				metadataCache.Migration.Store(api.MigrationMetadata{
+					StartTimestamp: &metav1.Time{Time: time.Now()},
+				})
+				Expect(manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(false))).To(Succeed())
+			})
+
+			It("should wrap attachment failures with the shared sentinel", func() {
+				expectInactiveSpec(false)
+
+				vsockXML, err := xml.Marshal(desired)
+				Expect(err).ToNot(HaveOccurred())
+				mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(vsockXML)), affectDeviceLiveAndConfigLibvirtFlags).Return(fmt.Errorf("no more PCI slots"))
+
+				err = manager.syncVSOCK(vmi, desired, mockLibvirt.VirtDomain, libvirt.DOMAIN_RUNNING, liveSpec(false))
+				Expect(err).To(MatchError(ContainSubstring("no more PCI slots")))
+				Expect(goerrors.Is(err, com.ErrVSOCKHotplugFailed)).To(BeTrue())
 			})
 		})
 

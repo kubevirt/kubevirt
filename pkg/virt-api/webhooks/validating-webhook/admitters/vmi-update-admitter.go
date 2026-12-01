@@ -21,6 +21,7 @@ package admitters
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	admissionv1 "k8s.io/api/admission/v1"
@@ -33,6 +34,7 @@ import (
 	storageadmitters "kubevirt.io/kubevirt/pkg/storage/admitters"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
@@ -180,6 +182,10 @@ func admitHotplug(
 		return response
 	}
 
+	if response := admitHotplugVSOCK(oldVMI, newVMI, clusterConfig); response != nil {
+		return response
+	}
+
 	if response := admitHotplugMemory(oldVMI.Spec.Domain.Memory, newVMI.Spec.Domain.Memory); response != nil {
 		return response
 	}
@@ -210,6 +216,40 @@ func admitHotplugCPU(oldCPUTopology, newCPUTopology *v1.CPU) *admissionv1.Admiss
 			{
 				Type:    metav1.CauseTypeFieldValueInvalid,
 				Message: "CPU topology maxSockets changed",
+			},
+		})
+	}
+
+	return nil
+}
+
+func admitHotplugVSOCK(oldVMI, newVMI *v1.VirtualMachineInstance, clusterConfig *virtconfig.ClusterConfig) *admissionv1.AdmissionResponse {
+	oldEnabled := oldVMI.Spec.Domain.Devices.AutoattachVSOCK != nil && *oldVMI.Spec.Domain.Devices.AutoattachVSOCK
+	newEnabled := newVMI.Spec.Domain.Devices.AutoattachVSOCK != nil && *newVMI.Spec.Domain.Devices.AutoattachVSOCK
+
+	if oldEnabled == newEnabled {
+		return nil
+	}
+
+	if !oldEnabled && newEnabled {
+		if !clusterConfig.VSOCKEnabled() {
+			return webhookutils.ToAdmissionResponse([]metav1.StatusCause{
+				{
+					Type:    metav1.CauseTypeFieldValueInvalid,
+					Message: fmt.Sprintf("%s feature gate is not enabled in kubevirt-config", featuregate.VSOCKGate),
+					Field:   k8sfield.NewPath("spec", "domain", "devices", "autoattachVSOCK").String(),
+				},
+			})
+		}
+		return nil
+	}
+
+	if oldVMI.Status.VSOCKCID != nil || newVMI.Status.VSOCKCID != nil {
+		return webhookutils.ToAdmissionResponse([]metav1.StatusCause{
+			{
+				Type:    metav1.CauseTypeFieldValueInvalid,
+				Message: "VSOCK cannot be disabled once a CID was allocated; restart the VMI to remove the device",
+				Field:   k8sfield.NewPath("spec", "domain", "devices", "autoattachVSOCK").String(),
 			},
 		})
 	}

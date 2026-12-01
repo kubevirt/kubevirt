@@ -30,6 +30,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	com "kubevirt.io/kubevirt/pkg/handler-launcher-com"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 )
 
@@ -56,8 +57,13 @@ func handleError(err error, cmdName string, response *cmdv1.Response) error {
 
 	// Fallback for old servers that embed errors in Response instead of using gRPC status codes
 	// This check can be removed once all servers are migrated
-	if response != nil && !response.Success && response.Message != "" {
-		return fmt.Errorf("server error. command %s failed: %q", cmdName, response.Message)
+	if response != nil && !response.Success {
+		if response.ErrorReason == com.VSOCKHotplugFailedReason {
+			return fmt.Errorf("%w: %s", com.ErrVSOCKHotplugFailed, response.Message)
+		}
+		if response.Message != "" {
+			return fmt.Errorf("server error. command %s failed: %q", cmdName, response.Message)
+		}
 	}
 	return nil
 }
