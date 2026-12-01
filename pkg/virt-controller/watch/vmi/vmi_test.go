@@ -2290,6 +2290,141 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			Entry("ErrImagePull --> ImagePullBackOff", kvcontroller.ErrImagePullReason, kvcontroller.ImagePullBackOffReason),
 			Entry("ImagePullBackOff --> ErrImagePull", kvcontroller.ImagePullBackOffReason, kvcontroller.ErrImagePullReason),
 		)
+
+		DescribeTable("should report a pod that is not ready to start containers on the Ready condition",
+			func(notReadySince time.Duration, readyToStartContainers *k8sv1.ConditionStatus, expectReported, expectReEnqueue bool) {
+				vmi := newPendingVirtualMachine("testvmi")
+				vmi.Status.Phase = virtv1.Scheduling
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+				pod.Status.Conditions = append(pod.Status.Conditions, k8sv1.PodCondition{
+					Type:   k8sv1.PodScheduled,
+					Status: k8sv1.ConditionTrue,
+				})
+				const podMessage = "no pod sandbox exists"
+				if readyToStartContainers != nil {
+					pod.Status.Conditions = append(pod.Status.Conditions, k8sv1.PodCondition{
+						Type:   k8sv1.PodReadyToStartContainers,
+						Status: *readyToStartContainers,
+						// A stable KubeVirt reason is reported regardless of the pod's own
+						// reason, so consumers watch one signal; only the message is forwarded.
+						Reason:             "PodSandboxNotReady",
+						Message:            podMessage,
+						LastTransitionTime: metav1.NewTime(time.Now().Add(-notReadySince)),
+					})
+				}
+
+				addVirtualMachine(vmi)
+				addPod(pod)
+
+				sanityExecute()
+
+				notReadyCondition := MatchFields(IgnoreExtras, Fields{
+					"Type":    Equal(virtv1.VirtualMachineInstanceReady),
+					"Status":  Equal(k8sv1.ConditionFalse),
+					"Reason":  Equal(kvcontroller.PodNotReadyToStartContainersReason),
+					"Message": Equal(podMessage),
+				})
+				if expectReported {
+					expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, ContainElement(notReadyCondition))
+				} else {
+					expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, Not(ContainElement(notReadyCondition)))
+				}
+
+				// Within the grace period the pod will not change again on its own, so the
+				// VMI must schedule a single re-check; otherwise it must not.
+				if expectReEnqueue {
+					Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+				} else {
+					Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+				}
+			},
+			Entry("reports once not ready past the grace period", time.Hour, new(k8sv1.ConditionFalse), true, false),
+			Entry("does not report but re-checks while within the grace period", time.Duration(0), new(k8sv1.ConditionFalse), false, true),
+			Entry("does not report when the kubelet omits the condition", time.Hour, nil, false, false),
+			Entry("does not report once the pod is ready to start containers", time.Hour, new(k8sv1.ConditionTrue), false, false),
+		)
+
+		It("should report a generic message when the pod condition carries none", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Scheduling
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+			pod.Status.Conditions = append(pod.Status.Conditions,
+				k8sv1.PodCondition{Type: k8sv1.PodScheduled, Status: k8sv1.ConditionTrue},
+				k8sv1.PodCondition{
+					Type:               k8sv1.PodReadyToStartContainers,
+					Status:             k8sv1.ConditionFalse,
+					LastTransitionTime: metav1.NewTime(time.Now().Add(-time.Hour)),
+					// No Message: exercise the fallback for kubelets that omit it.
+				},
+			)
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":    Equal(virtv1.VirtualMachineInstanceReady),
+				"Status":  Equal(k8sv1.ConditionFalse),
+				"Reason":  Equal(kvcontroller.PodNotReadyToStartContainersReason),
+				"Message": Equal("virt-launcher pod is not yet ready to start containers"),
+			})))
+		})
+
+		It("should revert the Ready condition reason once the pod is ready to start containers", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Scheduling
+			vmi.Status.Conditions = []virtv1.VirtualMachineInstanceCondition{{
+				Type:   virtv1.VirtualMachineInstanceReady,
+				Status: k8sv1.ConditionFalse,
+				Reason: kvcontroller.PodNotReadyToStartContainersReason,
+			}}
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+			pod.Status.Conditions = append(pod.Status.Conditions,
+				k8sv1.PodCondition{Type: k8sv1.PodScheduled, Status: k8sv1.ConditionTrue},
+				k8sv1.PodCondition{
+					Type:               k8sv1.PodReadyToStartContainers,
+					Status:             k8sv1.ConditionTrue,
+					LastTransitionTime: metav1.NewTime(time.Now().Add(-time.Hour)),
+				},
+			)
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":   Equal(virtv1.VirtualMachineInstanceReady),
+				"Status": Equal(k8sv1.ConditionFalse),
+				"Reason": Equal(virtv1.GuestNotRunningReason),
+			})))
+		})
+
+		It("should measure the grace period from the pod creation time when the condition has no transition time", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Scheduling
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+			pod.CreationTimestamp = metav1.NewTime(time.Now())
+			// False with no LastTransitionTime: grace falls back to the recent creation time
+			// rather than reporting immediately.
+			pod.Status.Conditions = append(pod.Status.Conditions,
+				k8sv1.PodCondition{Type: k8sv1.PodScheduled, Status: k8sv1.ConditionTrue},
+				k8sv1.PodCondition{Type: k8sv1.PodReadyToStartContainers, Status: k8sv1.ConditionFalse},
+			)
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, Not(ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":   Equal(virtv1.VirtualMachineInstanceReady),
+				"Reason": Equal(kvcontroller.PodNotReadyToStartContainersReason),
+			}))))
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+		})
+
 		It("should add MigrationTransport to VMI status", func() {
 			vmi := newPendingVirtualMachine("testvmi")
 			vmi.Status.Phase = virtv1.Scheduling
