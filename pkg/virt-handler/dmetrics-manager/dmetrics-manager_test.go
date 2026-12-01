@@ -42,6 +42,13 @@ var _ = Describe("DownwardMetrics Manager", func() {
 				Namespace: "default",
 				UID:       types.UID("test-uid"),
 			},
+			Spec: v1.VirtualMachineInstanceSpec{
+				Domain: v1.DomainSpec{
+					Devices: v1.Devices{
+						DownwardMetrics: &v1.DownwardMetrics{},
+					},
+				},
+			},
 		}
 	})
 
