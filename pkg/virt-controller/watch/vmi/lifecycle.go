@@ -63,6 +63,13 @@ import (
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
+const (
+	// notReadyToStartContainersGracePeriod is how long a scheduled pod may report
+	// PodReadyToStartContainers=False before the VMI reports it on the Ready condition,
+	// skipping the brief window every healthy pod spends setting up its sandbox.
+	notReadyToStartContainersGracePeriod = 30 * time.Second
+)
+
 func (c *Controller) sync(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, dataVolumes []*cdiv1.DataVolume) (common.SyncError, *k8sv1.Pod) {
 	key := controller.VirtualMachineInstanceKey(vmi)
 	defer virtControllerVMIWorkQueueTracer.StepTrace(key, "sync", trace.Field{Key: "VMI Name", Value: vmi.Name})
@@ -878,6 +885,9 @@ func (c *Controller) hasOwnerVM(vmi *virtv1.VirtualMachineInstance) bool {
 	return controllerRef.UID == ownerVM.UID
 }
 
+// syncReadyConditionFromPod sets the VMI Ready condition from the pod state. A pod scheduled
+// but not yet ready to start its containers is reported once past a grace period; while still
+// within it, the VMI is re-enqueued to re-check, since a stuck pod emits no further updates.
 func (c *Controller) syncReadyConditionFromPod(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) {
 	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
 	podConditions := controller.NewPodConditionManager()
@@ -901,11 +911,30 @@ func (c *Controller) syncReadyConditionFromPod(vmi *virtv1.VirtualMachineInstanc
 			LastTransitionTime: now,
 		})
 	} else if !vmi.IsRunning() {
+		reason := virtv1.GuestNotRunningReason
+		message := "Guest VM is not reported as running"
+		// Past the grace period, report a pod stuck not-ready-to-start-containers (e.g. a
+		// failed sandbox setup) with a stable, cause-agnostic reason so consumers have a
+		// single signal to watch. Forward the pod condition's message when present (e.g.
+		// "no pod sandbox exists") to spare users inspecting the pod, falling back to a
+		// generic one for kubelets that omit it; while still pending, re-enqueue to
+		// re-check when grace elapses.
+		if remaining, awaiting := notReadyToStartContainersGrace(pod); awaiting {
+			if remaining <= 0 {
+				reason = controller.PodNotReadyToStartContainersReason
+				message = "virt-launcher pod is not yet ready to start containers"
+				if cond := podConditions.GetCondition(pod, k8sv1.PodReadyToStartContainers); cond != nil && cond.Message != "" {
+					message = cond.Message
+				}
+			} else {
+				c.Queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), remaining)
+			}
+		}
 		vmiConditions.UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
 			Type:               virtv1.VirtualMachineInstanceReady,
 			Status:             k8sv1.ConditionFalse,
-			Reason:             virtv1.GuestNotRunningReason,
-			Message:            "Guest VM is not reported as running",
+			Reason:             reason,
+			Message:            message,
 			LastProbeTime:      now,
 			LastTransitionTime: now,
 		})
@@ -1004,6 +1033,36 @@ func checkForContainerImageError(pod *k8sv1.Pod) common.SyncError {
 		}
 	}
 	return nil
+}
+
+// isPodNotReadyToStartContainers reports whether a scheduled, non-terminating pod has
+// PodReadyToStartContainers=False. Only a present+False condition counts, so its absence
+// on clusters that do not emit it is never treated as a failure.
+func isPodNotReadyToStartContainers(pod *k8sv1.Pod) bool {
+	if pod.Status.Phase != k8sv1.PodPending || pod.DeletionTimestamp != nil {
+		return false
+	}
+	podConditions := controller.NewPodConditionManager()
+	if !podConditions.HasConditionWithStatus(pod, k8sv1.PodScheduled, k8sv1.ConditionTrue) {
+		return false
+	}
+	return podConditions.HasConditionWithStatus(pod, k8sv1.PodReadyToStartContainers, k8sv1.ConditionFalse)
+}
+
+// notReadyToStartContainersGrace reports whether the pod is awaiting its containers (see
+// isPodNotReadyToStartContainers) and, if so, the grace remaining before it is reported
+// (non-positive once elapsed). Measured from the PodReadyToStartContainers transition time,
+// falling back to pod creation time when that is missing so a just-created pod is not reported
+// early.
+func notReadyToStartContainersGrace(pod *k8sv1.Pod) (time.Duration, bool) {
+	if !isPodNotReadyToStartContainers(pod) {
+		return 0, false
+	}
+	since := pod.CreationTimestamp.Time
+	if cond := controller.NewPodConditionManager().GetCondition(pod, k8sv1.PodReadyToStartContainers); cond != nil && !cond.LastTransitionTime.IsZero() {
+		since = cond.LastTransitionTime.Time
+	}
+	return notReadyToStartContainersGracePeriod - time.Since(since), true
 }
 
 func (c *Controller) deleteAllMatchingPods(vmi *virtv1.VirtualMachineInstance) error {
