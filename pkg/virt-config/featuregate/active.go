@@ -277,6 +277,18 @@ const (
 	// kernel, libvirt, and QEMU support.
 	IOMMUFDGate = "IOMMUFD"
 
+	// Owner: sig-compute / @jean-edouard
+	// Alpha: v1.11.0
+	//
+	// VMIBasedLauncherDiscovery makes virt-handler also find virt-launcher
+	// command sockets through VMI.Status.ActivePods, on its existing VMI
+	// informer, rather than only through the on-disk ghost record cache.
+	// The cache knows about a launcher only once virt-handler has connected
+	// to it, so one started while virt-handler was down is invisible to the
+	// domain informer. It is still read, as the only source that knows
+	// about a launcher whose VMI has left the cluster.
+	VMIBasedLauncherDiscovery = "VMIBasedLauncherDiscovery"
+
 	// Owner: sig-compute / @lyarwood
 	// Alpha: v1.9.0
 	//
@@ -405,4 +417,5 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: DeclarativeVMState, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ExternalVMSnapshotGate, State: Alpha})
+	RegisterFeatureGate(FeatureGate{Name: VMIBasedLauncherDiscovery, State: Alpha})
 }
