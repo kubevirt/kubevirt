@@ -228,6 +228,13 @@ const (
 	// KubevirtSeccompProfile installs a custom seccomp profile on each node and
 	// allows virt-launcher pods to reference it, enabling post-copy migration under PSA.
 	KubevirtSeccompProfile = "KubevirtSeccompProfile"
+
+	// Owner: SIG network
+	// Beta: v1.8.0
+	// GA: v1.11.0
+	//
+	// PasstBinding enables the use of passt core network binding
+	PasstBinding = "PasstBinding"
 )
 
 func init() {
@@ -252,6 +259,7 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: VMPersistentState, State: GA})
 	RegisterFeatureGate(FeatureGate{Name: VMExportGate, State: GA})
 	RegisterFeatureGate(FeatureGate{Name: PersistentReservation, State: GA})
+	RegisterFeatureGate(FeatureGate{Name: PasstBinding, State: GA})
 
 	RegisterFeatureGate(FeatureGate{Name: DockerSELinuxMCSWorkaround, State: Deprecated, Message: fmt.Sprintf(
 		"DockerSELinuxMCSWorkaround has been deprecated since v1.4.")})
