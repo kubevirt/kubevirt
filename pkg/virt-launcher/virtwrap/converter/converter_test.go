@@ -3932,10 +3932,9 @@ var _ = Describe("Converter", func() {
 				},
 			}
 			c = &convertertypes.ConverterContext{
-				Architecture:         archconverter.NewConverter(amd64),
-				AllowEmulation:       true,
-				EFIConfiguration:     &convertertypes.EFIConfiguration{},
-				UseLaunchSecuritySEV: true,
+				Architecture:     archconverter.NewConverter(amd64),
+				AllowEmulation:   true,
+				EFIConfiguration: &convertertypes.EFIConfiguration{},
 				DomainAttachmentByInterfaceName: map[string]string{
 					"default": string(v1.Tap),
 					"red":     string(v1.Tap),
@@ -4054,11 +4053,11 @@ var _ = Describe("Converter", func() {
 			vmi.Spec.Networks = []v1.Network{
 				*v1.DefaultPodNetwork(), secondaryNetwork,
 			}
+			vmi.Spec.Architecture = s390x
 			vmi.Spec.Domain.LaunchSecurity = &v1.LaunchSecurity{}
 			c = &convertertypes.ConverterContext{
-				Architecture:        archconverter.NewConverter(s390x),
-				AllowEmulation:      true,
-				UseLaunchSecurityPV: true,
+				Architecture:   archconverter.NewConverter(s390x),
+				AllowEmulation: true,
 			}
 		})
 
@@ -4136,10 +4135,9 @@ var _ = Describe("Converter", func() {
 				},
 			}
 			c = &convertertypes.ConverterContext{
-				Architecture:         archconverter.NewConverter(amd64),
-				AllowEmulation:       true,
-				EFIConfiguration:     &convertertypes.EFIConfiguration{},
-				UseLaunchSecurityTDX: true,
+				Architecture:     archconverter.NewConverter(amd64),
+				AllowEmulation:   true,
+				EFIConfiguration: &convertertypes.EFIConfiguration{},
 			}
 		})
 

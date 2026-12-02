@@ -27,6 +27,7 @@ import (
 	"kubevirt.io/client-go/precond"
 
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
+	kutil "kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/compute"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/iothreads"
@@ -75,12 +76,16 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 	)
 	scsiControllerModel := c.Architecture.SCSIControllerModel(virtioModel)
 
+	useLaunchSecuritySEV := kutil.IsSEVVMI(vmi)            // For AMD SEV/ES/SNP
+	useLaunchSecurityTDX := kutil.IsTDXVMI(vmi)            // For Intel TDX
+	useLaunchSecurityPV := kutil.IsSecureExecutionVMI(vmi) // For IBM SE(s390-pv)
+
 	configurators := []convertertypes.Configurator{
 		metadata.DomainConfigurator{},
 		network.NewDomainConfigurator(
 			network.WithDomainAttachmentByInterfaceName(c.DomainAttachmentByInterfaceName),
-			network.WithUseLaunchSecuritySEV(c.UseLaunchSecuritySEV),
-			network.WithUseLaunchSecurityPV(c.UseLaunchSecurityPV),
+			network.WithUseLaunchSecuritySEV(useLaunchSecuritySEV),
+			network.WithUseLaunchSecurityPV(useLaunchSecurityPV),
 			network.WithROMTuningSupport(c.Architecture.IsROMTuningSupported()),
 			network.WithVirtioModel(virtioModel),
 		),
@@ -90,14 +95,14 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 		compute.ChannelsDomainConfigurator{},
 		compute.ClockDomainConfigurator{},
 		compute.NewRNGDomainConfigurator(
-			compute.RNGWithUseLaunchSecuritySEV(c.UseLaunchSecuritySEV),
-			compute.RNGWithUseLaunchSecurityPV(c.UseLaunchSecurityPV),
+			compute.RNGWithUseLaunchSecuritySEV(useLaunchSecuritySEV),
+			compute.RNGWithUseLaunchSecurityPV(useLaunchSecurityPV),
 			compute.RNGWithVirtioModel(virtioModel),
 		),
 		compute.NewInputDeviceDomainConfigurator(architecture),
 		compute.NewBalloonDomainConfigurator(
-			compute.BalloonWithUseLaunchSecuritySEV(c.UseLaunchSecuritySEV),
-			compute.BalloonWithUseLaunchSecurityPV(c.UseLaunchSecurityPV),
+			compute.BalloonWithUseLaunchSecuritySEV(useLaunchSecuritySEV),
+			compute.BalloonWithUseLaunchSecurityPV(useLaunchSecurityPV),
 			compute.BalloonWithFreePageReporting(c.FreePageReporting),
 			compute.BalloonWithMemBalloonStatsPeriod(c.MemBalloonStatsPeriod),
 			compute.BalloonWithVirtioModel(virtioModel),
@@ -112,15 +117,15 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 		compute.NewWatchdogDomainConfigurator(architecture),
 		compute.NewConsoleDomainConfigurator(c.SerialConsoleLog),
 		compute.PanicDevicesDomainConfigurator{},
-		compute.NewHypervisorFeaturesDomainConfigurator(c.Architecture.HasVMPort(), c.UseLaunchSecurityTDX),
+		compute.NewHypervisorFeaturesDomainConfigurator(c.Architecture.HasVMPort(), useLaunchSecurityTDX),
 		compute.NewSysInfoDomainConfigurator(convertCmdv1SMBIOSToComputeSMBIOS(c.SMBios)),
 		compute.NewOSDomainConfigurator(c.Architecture.IsSMBiosNeeded(), convertEFIConfiguration(c.EFIConfiguration)),
 		storage.NewVirtiofsConfigurator(),
 		storage.NewDiskConfigurator(
 			storage.DiskWithArchitecture(architecture),
 			storage.DiskWithVirtioModel(virtioModel),
-			storage.DiskWithUseLaunchSecuritySEV(c.UseLaunchSecuritySEV),
-			storage.DiskWithUseLaunchSecurityPV(c.UseLaunchSecurityPV),
+			storage.DiskWithUseLaunchSecuritySEV(useLaunchSecuritySEV),
+			storage.DiskWithUseLaunchSecurityPV(useLaunchSecurityPV),
 			storage.DiskWithVolumesDiscardIgnore(c.VolumesDiscardIgnore),
 			storage.DiskWithHotplugVolumes(c.HotplugVolumes),
 			storage.DiskWithPermanentVolumes(c.PermanentVolumes),
@@ -137,8 +142,8 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 			compute.ControllersWithUSBNeeded(c.Architecture.IsUSBNeeded(vmi)),
 			compute.ControllersWithSCSIModel(scsiControllerModel),
 			compute.ControllersWithSCSIIOThreads(uint(scsiControllerThreads)),
-			compute.ControllersWithUseLaunchSecuritySEV(c.UseLaunchSecuritySEV),
-			compute.ControllersWithUseLaunchSecurityPV(c.UseLaunchSecurityPV),
+			compute.ControllersWithUseLaunchSecuritySEV(useLaunchSecuritySEV),
+			compute.ControllersWithUseLaunchSecurityPV(useLaunchSecurityPV),
 			compute.ControllersWithSupportPCIHole64Disabling(c.Architecture.SupportPCIHole64Disabling()),
 			compute.ControllersWithVirtioSerialModel(virtioModel),
 			compute.ControllerWithSCSIMultiIOThreadEnabled(c.SCSIMultiIOThreadEnabled),
