@@ -31,6 +31,7 @@ import (
 type KubevirtV1Interface interface {
 	RESTClient() rest.Interface
 	KubeVirtsGetter
+	LaunchDatasGetter
 	VirtualMachinesGetter
 	VirtualMachineInstancesGetter
 	VirtualMachineInstanceMigrationsGetter
@@ -45,6 +46,10 @@ type KubevirtV1Client struct {
 
 func (c *KubevirtV1Client) KubeVirts(namespace string) KubeVirtInterface {
 	return newKubeVirts(c, namespace)
+}
+
+func (c *KubevirtV1Client) LaunchDatas(namespace string) LaunchDataInterface {
+	return newLaunchDatas(c, namespace)
 }
 
 func (c *KubevirtV1Client) VirtualMachines(namespace string) VirtualMachineInterface {

@@ -424,6 +424,7 @@ spec:
       supplementalPoolThreadCount: 4294967269
     ioThreadsPolicy: ioThreadsPolicyValue
     launchSecurity:
+      launchDataRef: launchDataRefValue
       sev:
         attestation: {}
         dhCert: dhCertValue

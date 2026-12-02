@@ -5223,6 +5223,67 @@ var CRDsValidation map[string]string = map[string]string{
   - spec
   type: object
 `,
+	"launchdata": `openAPIV3Schema:
+  description: |-
+    LaunchData carries launch-time attestation values for a confidential VMI.
+    The spec is immutable after creation (complete-on-create).
+
+    A LaunchData belongs to exactly one VirtualMachine, named by a controller
+    entry in metadata.ownerReferences that includes the VM's UID. virt-controller
+    only starts a VMI whose owning VirtualMachine has that UID, so the data is
+    reused across stop/start but not by a VM recreated with the same name, and
+    garbage collection deletes the LaunchData together with its VM.
+  properties:
+    apiVersion:
+      description: |-
+        APIVersion defines the versioned schema of this representation of an object.
+        Servers should convert recognized schemas to the latest internal value, and
+        may reject unrecognized values.
+        More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+      type: string
+    kind:
+      description: |-
+        Kind is a string value representing the REST resource this object represents.
+        Servers may infer this from the endpoint the client submits requests to.
+        Cannot be updated.
+        In CamelCase.
+        More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+      type: string
+    metadata:
+      type: object
+    spec:
+      description: LaunchDataSpec defines the launch-time values for a confidential
+        VMI.
+      properties:
+        initData:
+          description: |-
+            InitData carries the init-data fields.
+            Future revisions may add other launch-time fields (e.g. vcek, idBlock).
+          properties:
+            hostData:
+              description: Base64-encoded 32-byte SEV-SNP HOST_DATA digest. Mutually
+                exclusive with MRConfigId.
+              type: string
+            mrConfigId:
+              description: Base64-encoded 48-byte TDX MR_CONFIG_ID digest. Mutually
+                exclusive with HostData.
+              type: string
+            oemStrings:
+              description: Init-Data bytes delivered via SMBIOS Type 11.
+              items:
+                type: string
+              type: array
+              x-kubernetes-list-type: atomic
+          required:
+          - oemStrings
+          type: object
+      required:
+      - initData
+      type: object
+  required:
+  - spec
+  type: object
+`,
 	"migrationpolicy": `openAPIV3Schema:
   description: MigrationPolicy holds migration policy (i.e. configurations) to apply
     to a VM or group of VMs
@@ -8805,6 +8866,13 @@ var CRDsValidation map[string]string = map[string]string{
                     launchSecurity:
                       description: Launch Security setting of the vmi.
                       properties:
+                        launchDataRef:
+                          description: |-
+                            Name of the LaunchData CR that carries the launch-time values for this VMI.
+                            When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                            CR with this name exists in the VMI namespace. The field is set at creation
+                            time and cannot be mutated afterwards.
+                          type: string
                         sev:
                           description: AMD Secure Encrypted Virtualization (SEV).
                           properties:
@@ -11973,6 +12041,13 @@ var CRDsValidation map[string]string = map[string]string{
 
             Deprecated: Will be removed with v1beta2 or v1
           properties:
+            launchDataRef:
+              description: |-
+                Name of the LaunchData CR that carries the launch-time values for this VMI.
+                When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                CR with this name exists in the VMI namespace. The field is set at creation
+                time and cannot be mutated afterwards.
+              type: string
             sev:
               description: AMD Secure Encrypted Virtualization (SEV).
               properties:
@@ -12731,6 +12806,13 @@ var CRDsValidation map[string]string = map[string]string{
         preferredLaunchSecurity:
           description: Optionally defines the preferred LaunchSecurity
           properties:
+            launchDataRef:
+              description: |-
+                Name of the LaunchData CR that carries the launch-time values for this VMI.
+                When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                CR with this name exists in the VMI namespace. The field is set at creation
+                time and cannot be mutated afterwards.
+              type: string
             sev:
               description: AMD Secure Encrypted Virtualization (SEV).
               properties:
@@ -15466,6 +15548,13 @@ var CRDsValidation map[string]string = map[string]string{
             launchSecurity:
               description: Launch Security setting of the vmi.
               properties:
+                launchDataRef:
+                  description: |-
+                    Name of the LaunchData CR that carries the launch-time values for this VMI.
+                    When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                    CR with this name exists in the VMI namespace. The field is set at creation
+                    time and cannot be mutated afterwards.
+                  type: string
                 sev:
                   description: AMD Secure Encrypted Virtualization (SEV).
                   properties:
@@ -20084,6 +20173,13 @@ var CRDsValidation map[string]string = map[string]string{
             launchSecurity:
               description: Launch Security setting of the vmi.
               properties:
+                launchDataRef:
+                  description: |-
+                    Name of the LaunchData CR that carries the launch-time values for this VMI.
+                    When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                    CR with this name exists in the VMI namespace. The field is set at creation
+                    time and cannot be mutated afterwards.
+                  type: string
                 sev:
                   description: AMD Secure Encrypted Virtualization (SEV).
                   properties:
@@ -22696,6 +22792,13 @@ var CRDsValidation map[string]string = map[string]string{
                     launchSecurity:
                       description: Launch Security setting of the vmi.
                       properties:
+                        launchDataRef:
+                          description: |-
+                            Name of the LaunchData CR that carries the launch-time values for this VMI.
+                            When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                            CR with this name exists in the VMI namespace. The field is set at creation
+                            time and cannot be mutated afterwards.
+                          type: string
                         sev:
                           description: AMD Secure Encrypted Virtualization (SEV).
                           properties:
@@ -24550,6 +24653,13 @@ var CRDsValidation map[string]string = map[string]string{
 
             Deprecated: Will be removed with v1beta2 or v1
           properties:
+            launchDataRef:
+              description: |-
+                Name of the LaunchData CR that carries the launch-time values for this VMI.
+                When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                CR with this name exists in the VMI namespace. The field is set at creation
+                time and cannot be mutated afterwards.
+              type: string
             sev:
               description: AMD Secure Encrypted Virtualization (SEV).
               properties:
@@ -28155,6 +28265,13 @@ var CRDsValidation map[string]string = map[string]string{
                             launchSecurity:
                               description: Launch Security setting of the vmi.
                               properties:
+                                launchDataRef:
+                                  description: |-
+                                    Name of the LaunchData CR that carries the launch-time values for this VMI.
+                                    When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                                    CR with this name exists in the VMI namespace. The field is set at creation
+                                    time and cannot be mutated afterwards.
+                                  type: string
                                 sev:
                                   description: AMD Secure Encrypted Virtualization
                                     (SEV).
@@ -30496,6 +30613,13 @@ var CRDsValidation map[string]string = map[string]string{
         preferredLaunchSecurity:
           description: Optionally defines the preferred LaunchSecurity
           properties:
+            launchDataRef:
+              description: |-
+                Name of the LaunchData CR that carries the launch-time values for this VMI.
+                When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                CR with this name exists in the VMI namespace. The field is set at creation
+                time and cannot be mutated afterwards.
+              type: string
             sev:
               description: AMD Secure Encrypted Virtualization (SEV).
               properties:
@@ -34135,6 +34259,13 @@ var CRDsValidation map[string]string = map[string]string{
                                 launchSecurity:
                                   description: Launch Security setting of the vmi.
                                   properties:
+                                    launchDataRef:
+                                      description: |-
+                                        Name of the LaunchData CR that carries the launch-time values for this VMI.
+                                        When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+                                        CR with this name exists in the VMI namespace. The field is set at creation
+                                        time and cannot be mutated afterwards.
+                                      type: string
                                     sev:
                                       description: AMD Secure Encrypted Virtualization
                                         (SEV).

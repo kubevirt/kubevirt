@@ -802,6 +802,9 @@ const (
 	// Summarizes that all the DataVolumes attached to the VMI are Ready or not
 	VirtualMachineInstanceDataVolumesReady VirtualMachineInstanceConditionType = "DataVolumesReady"
 
+	// Indicates whether the LaunchData CR referenced by the VMI is available
+	VirtualMachineInstanceLaunchDataReady VirtualMachineInstanceConditionType = "LaunchDataReady"
+
 	// Indicates whether the VMI is live migratable
 	VirtualMachineInstanceIsStorageLiveMigratable VirtualMachineInstanceConditionType = "StorageLiveMigratable"
 
@@ -862,6 +865,19 @@ const (
 	VirtualMachineInstanceReasonNotAllDVsReady = "NotAllDVsReady"
 	// Reason means that all of the VMI's DVs are bound and ready
 	VirtualMachineInstanceReasonAllDVsReady = "AllDVsReady"
+	// Reason means that the LaunchData CR is resolved and usable at launch
+	VirtualMachineInstanceReasonLaunchDataReady = "LaunchDataReady"
+	// Reason means that the LaunchData CR referenced by the VMI was not found
+	VirtualMachineInstanceReasonLaunchDataNotFound = "LaunchDataNotFound"
+	// Reason means that the LaunchData CR exists but cannot be used to launch
+	// this VMI, e.g. it is not owned by the VMI's owning VirtualMachine, the
+	// digest required by the platform is not set, or the feature gate is off.
+	//
+	// VEP #340 names only LaunchDataReady and LaunchDataNotFound, but it also
+	// requires all three of those checks to pass before the condition may be
+	// True, which leaves the failing cases without a reason: the CR does exist,
+	// so reporting LaunchDataNotFound would be false. This reason covers them.
+	VirtualMachineInstanceReasonLaunchDataInvalid = "LaunchDataInvalid"
 	// Indicates a generic reason that the VMI isn't migratable and more details are specified in the condition message.
 	VirtualMachineInstanceReasonNotMigratable = "NotMigratable"
 	// Reason means that the volume update change was cancelled
@@ -1598,6 +1614,17 @@ const (
 	// return immediate success without contacting the QEMU guest agent.
 	// Remove the annotation (or set to a falsy value) to resume normal probe behavior.
 	PauseGuestAgentProbesAnnotation string = "kubevirt.io/pause-guest-agent-probes"
+	// LaunchDataMRConfigIdEnvVar is the env var carrying the base64-encoded TDX
+	// MR_CONFIG_ID digest read from the LaunchData CR by virt-controller.
+	LaunchDataMRConfigIdEnvVar = "LAUNCHDATA_MRCONFIGID"
+
+	// LaunchDataHostDataEnvVar is the env var carrying the base64-encoded
+	// SEV-SNP HOST_DATA digest read from the LaunchData CR by virt-controller.
+	LaunchDataHostDataEnvVar = "LAUNCHDATA_HOSTDATA"
+
+	// LaunchDataOEMStringsEnvVar is the env var carrying the JSON-encoded
+	// []string of OEM strings read from the LaunchData CR by virt-controller.
+	LaunchDataOEMStringsEnvVar = "LAUNCHDATA_OEMSTRINGS"
 
 	// AllowAccessClusterServicesNPLabel is a pod label to be set by virt-components to indicate that they require
 	// access to cluster services otherwise blocked by the strict network policy (NP).
@@ -2623,6 +2650,53 @@ type KubeVirtList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []KubeVirt `json:"items"`
+}
+
+// LaunchData carries launch-time attestation values for a confidential VMI.
+// The spec is immutable after creation (complete-on-create).
+//
+// A LaunchData belongs to exactly one VirtualMachine, named by a controller
+// entry in metadata.ownerReferences that includes the VM's UID. virt-controller
+// only starts a VMI whose owning VirtualMachine has that UID, so the data is
+// reused across stop/start but not by a VM recreated with the same name, and
+// garbage collection deletes the LaunchData together with its VM.
+//
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+// +genclient
+type LaunchData struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+	Spec              LaunchDataSpec `json:"spec"`
+}
+
+// LaunchDataSpec defines the launch-time values for a confidential VMI.
+type LaunchDataSpec struct {
+	// InitData carries the init-data fields.
+	// Future revisions may add other launch-time fields (e.g. vcek, idBlock).
+	InitData InitDataSpec `json:"initData"`
+}
+
+// InitDataSpec defines the init-data values injected into a confidential VMI
+// at launch time.
+type InitDataSpec struct {
+	// Base64-encoded 48-byte TDX MR_CONFIG_ID digest. Mutually exclusive with HostData.
+	// +optional
+	MRConfigId string `json:"mrConfigId,omitempty"`
+	// Base64-encoded 32-byte SEV-SNP HOST_DATA digest. Mutually exclusive with MRConfigId.
+	// +optional
+	HostData string `json:"hostData,omitempty"`
+	// Init-Data bytes delivered via SMBIOS Type 11.
+	// +listType=atomic
+	OEMStrings []string `json:"oemStrings"`
+}
+
+// LaunchDataList is a list of LaunchData resources.
+//
+// +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
+type LaunchDataList struct {
+	metav1.TypeMeta `json:",inline"`
+	metav1.ListMeta `json:"metadata,omitempty"`
+	Items           []LaunchData `json:"items"`
 }
 
 type KubeVirtSelfSignConfiguration struct {

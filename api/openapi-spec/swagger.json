@@ -16488,6 +16488,10 @@
    "v1.LaunchSecurity": {
     "type": "object",
     "properties": {
+     "launchDataRef": {
+      "description": "Name of the LaunchData CR that carries the launch-time values for this VMI. When set, virt-controller blocks virt-launcher pod creation until a LaunchData CR with this name exists in the VMI namespace. The field is set at creation time and cannot be mutated afterwards.",
+      "type": "string"
+     },
      "sev": {
       "description": "AMD Secure Encrypted Virtualization (SEV).",
       "$ref": "#/definitions/v1.SEV"

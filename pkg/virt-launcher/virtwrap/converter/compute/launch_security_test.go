@@ -136,8 +136,14 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 	It("should convert every launchSecurity type defined in the API", func() {
 		launchSecurityType := reflect.TypeFor[v1.LaunchSecurity]()
 
+		// Fields that configure launch security instead of selecting a type.
+		nonTypeFields := map[string]bool{"LaunchDataRef": true}
+
 		for i := range launchSecurityType.NumField() {
 			field := launchSecurityType.Field(i)
+			if nonTypeFields[field.Name] {
+				continue
+			}
 
 			Expect(field.Type.Kind()).To(Equal(reflect.Pointer),
 				"v1.LaunchSecurity.%s must be a pointer: amd64LaunchSecurity selects a "+

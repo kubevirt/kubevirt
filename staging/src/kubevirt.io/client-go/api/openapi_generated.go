@@ -480,6 +480,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		corev1.HypervTimer{}.OpenAPIModelName():                                                           schema_kubevirtio_api_core_v1_HypervTimer(ref),
 		corev1.HypervisorConfiguration{}.OpenAPIModelName():                                               schema_kubevirtio_api_core_v1_HypervisorConfiguration(ref),
 		corev1.I6300ESBWatchdog{}.OpenAPIModelName():                                                      schema_kubevirtio_api_core_v1_I6300ESBWatchdog(ref),
+		corev1.InitDataSpec{}.OpenAPIModelName():                                                          schema_kubevirtio_api_core_v1_InitDataSpec(ref),
 		corev1.InitrdInfo{}.OpenAPIModelName():                                                            schema_kubevirtio_api_core_v1_InitrdInfo(ref),
 		corev1.Input{}.OpenAPIModelName():                                                                 schema_kubevirtio_api_core_v1_Input(ref),
 		corev1.InstancetypeConfiguration{}.OpenAPIModelName():                                             schema_kubevirtio_api_core_v1_InstancetypeConfiguration(ref),
@@ -508,6 +509,9 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		corev1.KubeVirtSpec{}.OpenAPIModelName():                                                          schema_kubevirtio_api_core_v1_KubeVirtSpec(ref),
 		corev1.KubeVirtStatus{}.OpenAPIModelName():                                                        schema_kubevirtio_api_core_v1_KubeVirtStatus(ref),
 		corev1.KubeVirtWorkloadUpdateStrategy{}.OpenAPIModelName():                                        schema_kubevirtio_api_core_v1_KubeVirtWorkloadUpdateStrategy(ref),
+		corev1.LaunchData{}.OpenAPIModelName():                                                            schema_kubevirtio_api_core_v1_LaunchData(ref),
+		corev1.LaunchDataList{}.OpenAPIModelName():                                                        schema_kubevirtio_api_core_v1_LaunchDataList(ref),
+		corev1.LaunchDataSpec{}.OpenAPIModelName():                                                        schema_kubevirtio_api_core_v1_LaunchDataSpec(ref),
 		corev1.LaunchSecurity{}.OpenAPIModelName():                                                        schema_kubevirtio_api_core_v1_LaunchSecurity(ref),
 		corev1.LiveUpdateConfiguration{}.OpenAPIModelName():                                               schema_kubevirtio_api_core_v1_LiveUpdateConfiguration(ref),
 		corev1.LogVerbosity{}.OpenAPIModelName():                                                          schema_kubevirtio_api_core_v1_LogVerbosity(ref),
@@ -22942,6 +22946,54 @@ func schema_kubevirtio_api_core_v1_I6300ESBWatchdog(ref common.ReferenceCallback
 	}
 }
 
+func schema_kubevirtio_api_core_v1_InitDataSpec(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "InitDataSpec defines the init-data values injected into a confidential VMI at launch time.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"mrConfigId": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Base64-encoded 48-byte TDX MR_CONFIG_ID digest. Mutually exclusive with HostData.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"hostData": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Base64-encoded 32-byte SEV-SNP HOST_DATA digest. Mutually exclusive with MRConfigId.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"oemStrings": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "atomic",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "Init-Data bytes delivered via SMBIOS Type 11.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: "",
+										Type:    []string{"string"},
+										Format:  "",
+									},
+								},
+							},
+						},
+					},
+				},
+				Required: []string{"oemStrings"},
+			},
+		},
+	}
+}
+
 func schema_kubevirtio_api_core_v1_InitrdInfo(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
@@ -24499,12 +24551,133 @@ func schema_kubevirtio_api_core_v1_KubeVirtWorkloadUpdateStrategy(ref common.Ref
 	}
 }
 
+func schema_kubevirtio_api_core_v1_LaunchData(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "LaunchData carries launch-time attestation values for a confidential VMI. The spec is immutable after creation (complete-on-create).\n\nA LaunchData belongs to exactly one VirtualMachine, named by a controller entry in metadata.ownerReferences that includes the VM's UID. virt-controller only starts a VMI whose owning VirtualMachine has that UID, so the data is reused across stop/start but not by a VM recreated with the same name, and garbage collection deletes the LaunchData together with its VM.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"kind": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"apiVersion": {
+						SchemaProps: spec.SchemaProps{
+							Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"metadata": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(metav1.ObjectMeta{}.OpenAPIModelName()),
+						},
+					},
+					"spec": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(corev1.LaunchDataSpec{}.OpenAPIModelName()),
+						},
+					},
+				},
+				Required: []string{"spec"},
+			},
+		},
+		Dependencies: []string{
+			metav1.ObjectMeta{}.OpenAPIModelName(), corev1.LaunchDataSpec{}.OpenAPIModelName()},
+	}
+}
+
+func schema_kubevirtio_api_core_v1_LaunchDataList(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "LaunchDataList is a list of LaunchData resources.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"kind": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"apiVersion": {
+						SchemaProps: spec.SchemaProps{
+							Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"metadata": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(metav1.ListMeta{}.OpenAPIModelName()),
+						},
+					},
+					"items": {
+						SchemaProps: spec.SchemaProps{
+							Type: []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: map[string]interface{}{},
+										Ref:     ref(corev1.LaunchData{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
+				},
+				Required: []string{"items"},
+			},
+		},
+		Dependencies: []string{
+			metav1.ListMeta{}.OpenAPIModelName(), corev1.LaunchData{}.OpenAPIModelName()},
+	}
+}
+
+func schema_kubevirtio_api_core_v1_LaunchDataSpec(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "LaunchDataSpec defines the launch-time values for a confidential VMI.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"initData": {
+						SchemaProps: spec.SchemaProps{
+							Description: "InitData carries the init-data fields. Future revisions may add other launch-time fields (e.g. vcek, idBlock).",
+							Default:     map[string]interface{}{},
+							Ref:         ref(corev1.InitDataSpec{}.OpenAPIModelName()),
+						},
+					},
+				},
+				Required: []string{"initData"},
+			},
+		},
+		Dependencies: []string{
+			corev1.InitDataSpec{}.OpenAPIModelName()},
+	}
+}
+
 func schema_kubevirtio_api_core_v1_LaunchSecurity(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
 				Type: []string{"object"},
 				Properties: map[string]spec.Schema{
+					"launchDataRef": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Name of the LaunchData CR that carries the launch-time values for this VMI. When set, virt-controller blocks virt-launcher pod creation until a LaunchData CR with this name exists in the VMI namespace. The field is set at creation time and cannot be mutated afterwards.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
 					"sev": {
 						SchemaProps: spec.SchemaProps{
 							Description: "AMD Secure Encrypted Virtualization (SEV).",
