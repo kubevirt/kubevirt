@@ -49,8 +49,8 @@ var _ = Describe("Grace host device verification", func() {
 		})
 	})
 
-	It("verifies admitted Grace host devices by assigned PCI identity", func() {
-		writePCIIdentity(pciDevicesPath, "0000:81:00.0", "0x10de", "0x2342")
+	DescribeTable("verifies admitted Grace host devices by assigned PCI identity", func(deviceID, expectedID string) {
+		writePCIIdentity(pciDevicesPath, "0000:81:00.0", "0x10de", deviceID)
 		domainSpec := &api.DomainSpec{Devices: api.Devices{HostDevices: []api.HostDevice{
 			newGraceTestHostDevice("gpu-gpu0", api.HostDevicePCI, "0x0000", "0x81", "0x00", "0x0"),
 		}}}
@@ -62,9 +62,17 @@ var _ = Describe("Grace host device verification", func() {
 		Expect(verifiedDevices[0].Alias).To(Equal("gpu-gpu0"))
 		Expect(verifiedDevices[0].SourceAddress).To(Equal("0000:81:00.0"))
 		Expect(verifiedDevices[0].VendorID).To(Equal("10DE"))
-		Expect(verifiedDevices[0].DeviceID).To(Equal("2342"))
+		Expect(verifiedDevices[0].DeviceID).To(Equal(expectedID))
 		Expect(verifiedDevices[0].HostDevice).To(Equal(&domainSpec.Devices.HostDevices[0]))
-	})
+	},
+		Entry("existing Grace device", "0x2342", "2342"),
+		Entry("GB200", "0x2941", "2941"),
+		Entry("GB300 MaxQ", "0x31a1", "31A1"),
+		Entry("GB300-252", "0x31c3", "31C3"),
+		Entry("Vera Rubin", "0x3041", "3041"),
+		Entry("Vera Rubin alternate ID", "0x307f", "307F"),
+		Entry("GB300", "0x31c2", "31C2"),
+	)
 
 	It("fails when an admitted Grace alias is not assigned", func() {
 		domainSpec := &api.DomainSpec{}
@@ -171,6 +179,11 @@ var _ = Describe("Grace sysfs runtime info", func() {
 			Expect(gracePCIHole64SizeBytes(verifiedDevice, 16*1024*1024*1024)).To(Equal(gracePCIHole64FloorBytes))
 		},
 		Entry("GB200 selector", "10de", "2342"),
+		Entry("GB300 selector", "10de", "31c2"),
+		Entry("GB300 MaxQ selector", "10de", "31a1"),
+		Entry("GB300-252 selector", "10de", "31c3"),
+		Entry("Vera Rubin selector", "10de", "3041"),
+		Entry("Vera Rubin alternate selector", "10de", "307f"),
 		Entry("supported Grace selector", "10de", "2348"),
 		Entry("GH200 selector", "10de", "2941"),
 	)
