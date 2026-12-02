@@ -4487,6 +4487,63 @@ var _ = Describe("Template", func() {
 				}
 			})
 
+			const pinnedDisk = "registry:5000/kubevirt/fedora-with-test-tooling-container-disk@sha256:9904fe3f75e6345aee708860518c4f860ca8bb983f3c9494bca339843e0f5e01"
+			const pinnedKernel = "registry:5000/kubevirt/alpine-ext-kernel-boot-demo@sha256:d377460cad4b53708bf342bc6bdab9461dc98b86b0ce299b19486f08f0044f35"
+
+			DescribeTable("should not create noop init containers for images already pinned by digest", func(vmi *v1.VirtualMachineInstance, expectedInitContainerNames []string, binaryInitContainer bool) {
+				pod, err := svc.RenderLaunchManifest(vmi)
+				Expect(err).ToNot(HaveOccurred())
+
+				var digestInitContainers []string
+				for _, c := range pod.Spec.InitContainers {
+					if slices.Contains(c.Args, "--no-op") {
+						digestInitContainers = append(digestInitContainers, c.Name)
+					}
+				}
+				Expect(digestInitContainers).To(ConsistOf(expectedInitContainerNames))
+
+				// The binary the noop init containers run is copied in only when one of them is needed.
+				var initContainerNames []string
+				for _, c := range pod.Spec.InitContainers {
+					initContainerNames = append(initContainerNames, c.Name)
+				}
+				if binaryInitContainer {
+					Expect(initContainerNames).To(ContainElement("image-volume-binary"))
+				} else {
+					Expect(initContainerNames).ToNot(ContainElement("image-volume-binary"))
+				}
+			},
+				Entry("with a pinned container disk",
+					libvmi.New(libvmi.WithNamespace("default"), libvmi.WithContainerDisk("r0", pinnedDisk)),
+					[]string{}, false,
+				),
+				Entry("with a pinned kernel boot image",
+					libvmi.New(libvmi.WithNamespace("default"), libvmi.WithKernelBootContainer(pinnedKernel)),
+					[]string{}, false,
+				),
+				Entry("with both pinned",
+					libvmi.New(libvmi.WithNamespace("default"),
+						libvmi.WithContainerDisk("r0", pinnedDisk), libvmi.WithKernelBootContainer(pinnedKernel)),
+					[]string{}, false,
+				),
+				Entry("with a pinned container disk and a kernel boot image by tag",
+					libvmi.New(libvmi.WithNamespace("default"),
+						libvmi.WithContainerDisk("r0", pinnedDisk), libvmi.WithKernelBootContainer("kernelImage")),
+					[]string{"volumekernel-boot-volume"}, true,
+				),
+				Entry("with a container disk by tag and a pinned kernel boot image",
+					libvmi.New(libvmi.WithNamespace("default"),
+						libvmi.WithContainerDisk("r0", "someImage"), libvmi.WithKernelBootContainer(pinnedKernel)),
+					[]string{"volumer0"}, true,
+				),
+			)
+
+			It("should keep a pinned container disk's digest in its image volume", func() {
+				pod, err := svc.RenderLaunchManifest(libvmi.New(libvmi.WithNamespace("default"), libvmi.WithContainerDisk("r0", pinnedDisk)))
+				Expect(err).ToNot(HaveOccurred())
+				Expect(pod.Spec.Volumes).To(ContainElement(HaveField("VolumeSource.Image.Reference", pinnedDisk)))
+			})
+
 			DescribeTable("should use image digest extracted from source pod during migration and avoid adding init container for container disks ", func(vmi *v1.VirtualMachineInstance, sourcePod *k8sv1.Pod, expectedVolumes []k8sv1.Volume) {
 				// Create a mock migration object
 				migration := &v1.VirtualMachineInstanceMigration{

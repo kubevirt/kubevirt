@@ -436,6 +436,7 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 	precond.MustNotBeNil(vmi)
 	domain := precond.MustNotBeEmpty(vmi.GetObjectMeta().GetName())
 	namespace := precond.MustNotBeEmpty(vmi.GetObjectMeta().GetNamespace())
+	imageIDs = digestPinnedImageIDs(vmi, imageIDs)
 
 	// The pod that runs the VM and the WaitForFirstConsumer temporary pod both reference the VMI's
 	// CPU ResourceClaim.
@@ -843,6 +844,35 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 	pod.Spec.Volumes = append(pod.Spec.Volumes, sidecarVolumes...)
 
 	return &pod, nil
+}
+
+// digestPinnedImageIDs returns imageIDs plus each containerdisk and kernel boot image whose own reference is already
+// pinned by digest, for any volume imageIDs doesn't name yet.
+//
+// With ImageVolume, a containerdisk or kernel boot image whose digest is unknown gets a no-op init container, which
+// only exposes the digest the kubelet pulled, and the launcher binary volume that container runs from. An image pinned
+// by digest needs neither: the pod's image volume carries the digest, which is where ExtractImageIDsFromSourcePod
+// reads it for a migration target. The kubelet starts init containers one at a time, so each one skipped also
+// shortens the VMI's start.
+func digestPinnedImageIDs(vmi *v1.VirtualMachineInstance, imageIDs map[string]string) map[string]string {
+	ids := maps.Clone(imageIDs)
+	if ids == nil {
+		ids = map[string]string{}
+	}
+	pin := func(name, image string) {
+		if _, known := ids[name]; !known && strings.Contains(image, "@sha256:") {
+			ids[name] = image
+		}
+	}
+	for _, volume := range vmi.Spec.Volumes {
+		if volume.ContainerDisk != nil {
+			pin(volume.Name, volume.ContainerDisk.Image)
+		}
+	}
+	if vmitrait.HasKernelBootContainerImage(vmi) {
+		pin(containerdisk.KernelBootVolumeName, vmi.Spec.Domain.Firmware.KernelBoot.Container.Image)
+	}
+	return ids
 }
 
 func (t *TemplateService) newNodeSelectorRenderer(vmi *v1.VirtualMachineInstance, cpusFromDRA bool) *NodeSelectorRenderer {
