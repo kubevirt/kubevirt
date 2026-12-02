@@ -226,6 +226,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		kubeVirtInformer, _ := testutils.NewFakeInformerFor(&virtv1.KubeVirt{})
 		rqInformer, _ := testutils.NewFakeInformerFor(&k8sv1.ResourceQuota{})
 		nsInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Namespace{})
+		launchDataInformer, _ := testutils.NewFakeInformerFor(&virtv1.LaunchData{})
 		var qemuGid int64 = 107
 
 		mockQueue = testutils.NewMockWorkQueue(testutils.NewFrozenClockRateLimitingQueue("virt-controller-vmi"))
@@ -250,6 +251,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				CDI:            cdiInformer,
 				CDIConfig:      cdiConfigInformer,
 				KubeVirt:       kubeVirtInformer,
+				LaunchData:     launchDataInformer,
 			},
 			Network: NetworkDependencies{
 				AnnotationsGenerator: stubNetworkAnnotationsGenerator{},
@@ -6667,6 +6669,7 @@ var _ = Describe("VMI controller cache synchronization", func() {
 				VMI: shared, VM: shared, Pod: shared, PVC: shared,
 				Migration: migration, StorageClass: shared, DataVolume: shared,
 				StorageProfile: shared, CDI: shared, CDIConfig: shared, KubeVirt: shared,
+				LaunchData: shared,
 			},
 		})
 		Expect(err).NotTo(HaveOccurred())
