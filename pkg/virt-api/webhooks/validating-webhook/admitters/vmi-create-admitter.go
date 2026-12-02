@@ -46,6 +46,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/reservation"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 
+	"kubevirt.io/kubevirt/pkg/util"
 	hwutil "kubevirt.io/kubevirt/pkg/util/hardware"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
@@ -128,6 +129,8 @@ func (admitter *VMICreateAdmitter) Admit(_ context.Context, ar *admissionv1.Admi
 	causes = append(causes, validateGraceIOVirtualizationAnnotations(k8sfield.NewPath("metadata"), &vmi.Spec, vmi.Annotations, admitter.ClusterConfig)...)
 	causes = append(causes, webhooks.ValidateVirtualMachineInstanceHyperv(k8sfield.NewPath("spec").Child("domain").Child("features").Child("hyperv"), &vmi.Spec)...)
 	causes = append(causes, ValidateVirtualMachineInstancePerArch(k8sfield.NewPath("spec"), &vmi.Spec)...)
+	causes = append(causes, validateLaunchDataRefOwner(
+		k8sfield.NewPath("spec", "domain", "launchSecurity", "launchDataRef"), vmi)...)
 	if len(causes) > 0 {
 		return webhookutils.ToAdmissionResponse(causes)
 	}
@@ -139,6 +142,27 @@ func (admitter *VMICreateAdmitter) Admit(_ context.Context, ar *admissionv1.Admi
 		Allowed:  true,
 		Warnings: warnings,
 	}
+}
+
+// validateLaunchDataRefOwner rejects a standalone VMI that sets launchDataRef.
+// A LaunchData is bound to the VirtualMachine that owns the VMI, so a VMI with
+// no owning VirtualMachine could never satisfy that check and would stay
+// Pending indefinitely. It lives here rather than in the spec validation
+// because it needs the VMI metadata, and because that validation is shared
+// with VM templates, whose VMIs get their owner only when they are created.
+func validateLaunchDataRefOwner(field *k8sfield.Path, vmi *v1.VirtualMachineInstance) []metav1.StatusCause {
+	if _, hasRef := util.LaunchDataRef(vmi); !hasRef {
+		return nil
+	}
+	if _, ok := util.OwningVirtualMachine(vmi); ok {
+		return nil
+	}
+
+	return []metav1.StatusCause{{
+		Type:    metav1.CauseTypeFieldValueInvalid,
+		Message: "launchDataRef can only be set on a VMI owned by a VirtualMachine",
+		Field:   field.String(),
+	}}
 }
 
 func warnDeprecatedAPIs(spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []string {

@@ -168,6 +168,10 @@ func admitHotplug(
 	clusterConfig *virtconfig.ClusterConfig,
 ) *admissionv1.AdmissionResponse {
 
+	if response := admitLaunchDataRef(oldVMI.Spec.Domain.LaunchSecurity, newVMI.Spec.Domain.LaunchSecurity); response != nil {
+		return response
+	}
+
 	if response := admitHotplugCPU(oldVMI.Spec.Domain.CPU, newVMI.Spec.Domain.CPU); response != nil {
 		return response
 	}
@@ -189,6 +193,31 @@ func admitHotplug(
 		newVMI,
 		clusterConfig)
 
+}
+
+// admitLaunchDataRef rejects any change to launchSecurity.launchDataRef. The
+// reference is declarative intent fixed at VMI creation time: mutating it after
+// the fact would let a caller point a running VMI at different launch-time
+// attestation values.
+func admitLaunchDataRef(oldLaunchSecurity, newLaunchSecurity *v1.LaunchSecurity) *admissionv1.AdmissionResponse {
+	oldRef, newRef := "", ""
+	if oldLaunchSecurity != nil {
+		oldRef = oldLaunchSecurity.LaunchDataRef
+	}
+	if newLaunchSecurity != nil {
+		newRef = newLaunchSecurity.LaunchDataRef
+	}
+
+	if oldRef != newRef {
+		return webhookutils.ToAdmissionResponse([]metav1.StatusCause{
+			{
+				Type:    metav1.CauseTypeFieldValueInvalid,
+				Message: "launchSecurity launchDataRef is immutable",
+			},
+		})
+	}
+
+	return nil
 }
 
 func admitHotplugCPU(oldCPUTopology, newCPUTopology *v1.CPU) *admissionv1.AdmissionResponse {
