@@ -193,6 +193,6 @@ Common issues:
 ContainerPath volumes use virtiofs to expose container paths to VMs. When a ContainerPath volume is defined:
 
 1. virt-controller validates that the `ContainerPathVolumes` feature gate is enabled
-2. virt-controller skips generating a virtiofs sidecar container (the path already exists in the compute container)
-3. virt-launcher verifies the path exists before starting the VM
-4. The VM mounts the filesystem: `mount -t virtiofs <name> <mount-point>`
+2. virt-controller leaves the virtiofs container for the pod mutating webhook to inject once the volume is present in the compute container.
+3. The webhook adds virtiofsd to `spec.initContainers` with `restartPolicy: Always`. This keeps the filesystem available while the guest shuts down during pod termination.
+4. The VM mounts the filesystem with `mount -t virtiofs <name> <mount-point>`.

@@ -106,10 +106,14 @@ func (m *VirtLauncherPodMutator) Mutate(ar *admissionv1.AdmissionReview) *admiss
 		return allowedResponse()
 	}
 
-	// Create patch to add containers
+	// Append native sidecars without replacing init containers from other mutators.
 	patchSet := patch.New()
-	for _, container := range containersToAdd {
-		patchSet.AddOption(patch.WithAdd("/spec/containers/-", container))
+	if len(pod.Spec.InitContainers) == 0 {
+		patchSet.AddOption(patch.WithAdd("/spec/initContainers", containersToAdd))
+	} else {
+		for _, container := range containersToAdd {
+			patchSet.AddOption(patch.WithAdd("/spec/initContainers/-", container))
+		}
 	}
 
 	patchBytes, err := patchSet.GeneratePayload()
@@ -234,6 +238,7 @@ func (m *VirtLauncherPodMutator) createVirtiofsContainer(
 		Name:            virtiofs.ContainerPathVirtiofsContainerName(volume.Name),
 		Image:           image,
 		ImagePullPolicy: k8sv1.PullIfNotPresent,
+		RestartPolicy:   pointer.P(k8sv1.ContainerRestartPolicyAlways),
 		Command:         []string{"/usr/libexec/virtiofsd"},
 		Args:            args,
 		VolumeMounts:    volumeMounts,

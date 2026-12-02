@@ -22,11 +22,14 @@ package virtiofs
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
+	"kubevirt.io/kubevirt/tests/framework/matcher"
 	"kubevirt.io/kubevirt/tests/libvmops"
 
 	expect "github.com/google/goexpect"
@@ -67,6 +70,22 @@ var _ = Describe("[sig-compute] virtiofs config volumes", decorators.SigCompute,
 			cm := libconfigmap.New(configMapName, data)
 			cm, err := kubevirt.Client().CoreV1().ConfigMaps(testsuite.GetTestNamespace(cm)).Create(context.Background(), cm, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
+		})
+
+		It("should shut down gracefully when the launcher pod is deleted with a virtiofs filesystem mounted", func() {
+			vmi := libvmifact.NewFedora(
+				libvmi.WithConfigMapFs(configMapName, configMapName),
+				libvmi.WithTerminationGracePeriod(60),
+			)
+			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 300)
+			Expect(console.LoginToFedora(vmi)).To(Succeed())
+			Expect(console.RunCommand(vmi, fmt.Sprintf("mount -t virtiofs %s /mnt && test -r /mnt/option1", configMapName), 30*time.Second)).To(Succeed())
+
+			pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(kubevirt.Client().CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{})).To(Succeed())
+
+			Eventually(matcher.ThisVMI(vmi), 2*time.Minute, time.Second).Should(matcher.BeInPhase(v1.Succeeded))
 		})
 
 		It("Should be the mounted virtiofs layout the same for a pod and vmi", func() {

@@ -26,6 +26,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
+	jsonpatch "gopkg.in/evanphx/json-patch.v4"
 
 	admissionv1 "k8s.io/api/admission/v1"
 	k8sv1 "k8s.io/api/core/v1"
@@ -114,12 +115,12 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 			Expect(response.Allowed).To(BeTrue())
 			if expectInjection {
 				Expect(response.Patch).ToNot(BeNil())
-				var patches []map[string]any
-				Expect(json.Unmarshal(response.Patch, &patches)).To(Succeed())
-				Expect(patches).To(HaveLen(1))
-				Expect(patches[0]["op"]).To(Equal("add"))
-				container := patches[0]["value"].(map[string]any)
-				Expect(container["name"]).To(Equal(virtiofs.ContainerPathVirtiofsContainerName("token-volume")))
+				updated := applyPodPatch(ar, response)
+				Expect(updated.Spec.Containers).To(Equal(pod.Spec.Containers))
+				Expect(updated.Spec.InitContainers).To(HaveLen(1))
+				container := updated.Spec.InitContainers[0]
+				Expect(container.Name).To(Equal(virtiofs.ContainerPathVirtiofsContainerName("token-volume")))
+				Expect(container.RestartPolicy).To(HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways)))
 			} else {
 				Expect(response.Patch).To(BeNil())
 			}
@@ -144,11 +145,9 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 
 			Expect(response.Allowed).To(BeTrue())
 			Expect(response.Patch).ToNot(BeNil())
-			var patches []map[string]any
-			Expect(json.Unmarshal(response.Patch, &patches)).To(Succeed())
-			Expect(patches).To(HaveLen(1))
-			container := patches[0]["value"].(map[string]any)
-			args := container["args"].([]any)
+			updated := applyPodPatch(ar, response)
+			Expect(updated.Spec.InitContainers).To(HaveLen(1))
+			args := updated.Spec.InitContainers[0].Args
 			expectedArg := fmt.Sprintf("--translate-uid=host:%d:0:1", util.NonRootUID)
 			Expect(args).To(ContainElement(expectedArg))
 		})
@@ -168,13 +167,33 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 
 			Expect(response.Allowed).To(BeTrue())
 			Expect(response.Patch).ToNot(BeNil())
-			var patches []map[string]any
-			Expect(json.Unmarshal(response.Patch, &patches)).To(Succeed())
-			Expect(patches).To(HaveLen(1))
-			container := patches[0]["value"].(map[string]any)
-			args := container["args"].([]any)
+			updated := applyPodPatch(ar, response)
+			Expect(updated.Spec.InitContainers).To(HaveLen(1))
+			args := updated.Spec.InitContainers[0].Args
 			translateArg := fmt.Sprintf("--translate-uid=host:%d:0:1", util.NonRootUID)
 			Expect(args).ToNot(ContainElement(translateArg))
+		})
+
+		It("should append to existing init containers and skip injected sidecars on reinvocation", func() {
+			vmi := newVMIWithContainerPath()
+			pod := newVirtLauncherPodWithVolumeMounts(vmi)
+			pod.Spec.InitContainers = []k8sv1.Container{{Name: "existing-init", Image: "init:latest"}}
+
+			virtClient.EXPECT().VirtualMachineInstance(pod.Namespace).Return(vmiInterface).Times(2)
+			vmiInterface.EXPECT().Get(gomock.Any(), vmi.Name, gomock.Any()).Return(vmi, nil).Times(2)
+
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+			mutator := mutators.NewVirtLauncherPodMutator(clusterConfig, virtClient)
+			ar := createPodAdmissionReview(pod)
+			updated := applyPodPatch(ar, mutator.Mutate(ar))
+			Expect(updated.Spec.InitContainers).To(HaveLen(2))
+			Expect(updated.Spec.InitContainers[0]).To(Equal(pod.Spec.InitContainers[0]))
+			Expect(updated.Spec.InitContainers[1].Name).To(Equal(virtiofs.ContainerPathVirtiofsContainerName("token-volume")))
+			Expect(updated.Spec.InitContainers[1].RestartPolicy).To(HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways)))
+
+			response := mutator.Mutate(createPodAdmissionReview(updated))
+			Expect(response.Allowed).To(BeTrue())
+			Expect(response.Patch).To(BeNil())
 		})
 
 		It("should not mutate if virtiofs container already exists", func() {
@@ -200,6 +219,19 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 		})
 	})
 })
+
+func applyPodPatch(ar *admissionv1.AdmissionReview, response *admissionv1.AdmissionResponse) *k8sv1.Pod {
+	GinkgoHelper()
+	Expect(response.Allowed).To(BeTrue())
+	Expect(response.PatchType).To(HaveValue(Equal(admissionv1.PatchTypeJSONPatch)))
+	patch, err := jsonpatch.DecodePatch(response.Patch)
+	Expect(err).NotTo(HaveOccurred())
+	patched, err := patch.Apply(ar.Request.Object.Raw)
+	Expect(err).NotTo(HaveOccurred())
+	pod := &k8sv1.Pod{}
+	Expect(json.Unmarshal(patched, pod)).To(Succeed())
+	return pod
+}
 
 func createPodAdmissionReview(pod *k8sv1.Pod) *admissionv1.AdmissionReview {
 	podBytes, err := json.Marshal(pod)
