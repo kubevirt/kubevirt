@@ -141,7 +141,7 @@ func NewMigrationTargetController(
 		virtLauncherFSRunDirPattern,
 		netStat,
 		hypervisor.NewHypervisorNodeInformation(hypervisorName),
-		hypervisor.GetVirtRuntime(podIsolationDetector, hypervisorName),
+		hypervisor.GetVirtRuntime(hypervisorName),
 		pluginStore,
 	)
 	if err != nil {
@@ -756,7 +756,7 @@ func (c *MigrationTargetController) handleTargetMigrationProxy(vmi *v1.VirtualMa
 	if err != nil {
 		return err
 	}
-	mountRoot, err := res.MountRoot()
+	mountRoot, err := c.mountRoot(res)
 	if err != nil {
 		return err
 	}

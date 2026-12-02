@@ -48,17 +48,20 @@ type TLSConn interface {
 
 type tlsWrapperFunc func(conn net.Conn) TLSConn
 
+// PodIsolationDetector detects pod isolation for a VMI and returns the virt-launcher PID.
+type PodIsolationDetector func(vmi *v1.VirtualMachineInstance) (int, error)
+
 type Dialer struct {
-	isolationDetector isolation.PodIsolationDetector
-	servers           *ServerCache
-	procPath          string
-	netnsDoFn         netnsDoFunc
-	dialFn            vsockDialFunc
-	tlsWrapperFn      tlsWrapperFunc
+	podIsolationDetector PodIsolationDetector
+	servers              *ServerCache
+	procPath             string
+	netnsDoFn            netnsDoFunc
+	dialFn               vsockDialFunc
+	tlsWrapperFn         tlsWrapperFunc
 }
 
 func NewDialer(
-	isolationDetector isolation.PodIsolationDetector,
+	podIsoDetector PodIsolationDetector,
 	serverCache *ServerCache,
 	procPath string,
 	netnsFn netnsDoFunc,
@@ -66,21 +69,27 @@ func NewDialer(
 	tlsWrapperFn tlsWrapperFunc,
 ) *Dialer {
 	return &Dialer{
-		isolationDetector: isolationDetector,
-		servers:           serverCache,
-		procPath:          procPath,
-		dialFn:            dialFn,
-		netnsDoFn:         netnsFn,
-		tlsWrapperFn:      tlsWrapperFn,
+		podIsolationDetector: podIsoDetector,
+		servers:              serverCache,
+		procPath:             procPath,
+		dialFn:               dialFn,
+		netnsDoFn:            netnsFn,
+		tlsWrapperFn:         tlsWrapperFn,
 	}
 }
 
 func NewDefaultDialer(
-	isolationDetector isolation.PodIsolationDetector,
 	certManager certificate.Manager,
 	caManager kvtls.ClientCAManager,
 ) *Dialer {
-	return NewDialer(isolationDetector,
+	return NewDialer(
+		func(vmi *v1.VirtualMachineInstance) (int, error) {
+			res, err := isolation.Detect(vmi)
+			if err != nil {
+				return -1, err
+			}
+			return res.Pid(), nil
+		},
 		NewServerCache(caManager),
 		mode.DefaultProcPath,
 		func(pid int, fn func() error) error { return netns.New(pid).Do(fn) },
@@ -105,12 +114,10 @@ func (d *Dialer) Dial(vmi *v1.VirtualMachineInstance, port uint32, useTLS bool) 
 		return nil, fmt.Errorf("VSOCK is not enabled for the VM")
 	}
 
-	isolationRes, err := d.isolationDetector.Detect(vmi)
+	pid, err := d.podIsolationDetector(vmi)
 	if err != nil {
 		return nil, fmt.Errorf("failed to detect pod isolation: %w", err)
 	}
-
-	pid := isolationRes.Pid()
 
 	cid := *vmi.Status.VSOCKCID
 	vsockMode := mode.ModeGlobal

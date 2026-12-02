@@ -381,7 +381,12 @@ func (app *virtHandlerApp) Run() {
 
 	downwardMetricsManager := dmetricsmanager.NewDownwardMetricsManager(app.HostOverride)
 
-	notifyManager := notifymanager.NewPipeManager(podIsolationDetector, app.VirtShareDir)
+	notifyManager := notifymanager.NewPipeManager(
+		func(vmi *v1.VirtualMachineInstance) (notifymanager.PodIsolation, error) {
+			return isolation.Detect(vmi)
+		},
+		app.VirtShareDir,
+	)
 	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
 
 	netConf := netsetup.NewNetConf(app.clusterConfig)
@@ -598,9 +603,11 @@ func (app *virtHandlerApp) Run() {
 	defer close(doneCh)
 
 	consoleHandler := rest.NewConsoleHandler(
-		podIsolationDetector,
+		func(vmi *v1.VirtualMachineInstance) (rest.PodIsolation, error) {
+			return podIsolationDetector.Detect(vmi)
+		},
 		vmiSourceInformer.GetStore(),
-		vsock.NewDefaultDialer(podIsolationDetector, app.vsockClientCertManager, app.caManager),
+		vsock.NewDefaultDialer(app.vsockClientCertManager, app.caManager),
 	)
 
 	errCh := make(chan error)
