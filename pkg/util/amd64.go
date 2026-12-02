@@ -87,6 +87,16 @@ func LaunchSecurityTypes(launchSec *v1.LaunchSecurity) []string {
 	return types
 }
 
+// LaunchDataRef returns the name of the LaunchData CR referenced by the VMI
+// and true when the reference is set. Returns ("", false) otherwise.
+func LaunchDataRef(vmi *v1.VirtualMachineInstance) (string, bool) {
+	launchSecurity := vmi.Spec.Domain.LaunchSecurity
+	if launchSecurity == nil || launchSecurity.LaunchDataRef == "" {
+		return "", false
+	}
+	return launchSecurity.LaunchDataRef, true
+}
+
 // OwningVirtualMachine returns the controller ownerReference of obj when it
 // references a KubeVirt VirtualMachine, and false otherwise.
 //

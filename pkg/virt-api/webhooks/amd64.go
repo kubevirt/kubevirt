@@ -164,6 +164,26 @@ func ValidateLaunchSecurityAmd64(field *k8sfield.Path, spec *v1.VirtualMachineIn
 				})
 			}
 		}
+
+		if launchSecurity.LaunchDataRef != "" {
+			// launchDataRef requires the InjectLaunchData feature gate
+			if !config.InjectLaunchDataEnabled() {
+				causes = append(causes, metav1.StatusCause{
+					Type:    metav1.CauseTypeFieldValueInvalid,
+					Message: fmt.Sprintf("%s feature gate is not enabled in kubevirt-config", featuregate.InjectLaunchData),
+					Field:   field.Child("launchSecurity", "launchDataRef").String(),
+				})
+			}
+
+			// Only TDX and SEV-SNP carry a launch register for init-data
+			if launchSecurity.TDX == nil && launchSecurity.SNP == nil {
+				causes = append(causes, metav1.StatusCause{
+					Type:    metav1.CauseTypeFieldValueInvalid,
+					Message: "launchDataRef is only supported with TDX or SEV-SNP",
+					Field:   field.Child("launchSecurity", "launchDataRef").String(),
+				})
+			}
+		}
 	}
 
 	return causes
