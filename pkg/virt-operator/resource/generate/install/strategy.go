@@ -502,6 +502,7 @@ func GenerateCurrentInstallStrategy(config *operatorutil.KubeVirtDeploymentConfi
 		components.NewVirtualMachineCloneCrd, components.NewVirtualMachineBackupCrd,
 		components.NewVirtualMachineBackupTrackerCrd,
 		components.NewPluginCrd,
+		components.NewLaunchDataCrd,
 	}
 	for _, f := range functions {
 		crd, err := f()

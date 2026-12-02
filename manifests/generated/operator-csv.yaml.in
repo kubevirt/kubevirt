@@ -1099,6 +1099,19 @@ spec:
           - list
           - watch
         - apiGroups:
+          - kubevirt.io
+          resources:
+          - launchdatas
+          verbs:
+          - get
+          - delete
+          - create
+          - update
+          - patch
+          - list
+          - watch
+          - deletecollection
+        - apiGroups:
           - snapshot.kubevirt.io
           resources:
           - virtualmachinesnapshots
@@ -1285,6 +1298,14 @@ spec:
           - list
           - watch
         - apiGroups:
+          - kubevirt.io
+          resources:
+          - launchdatas
+          verbs:
+          - get
+          - list
+          - watch
+        - apiGroups:
           - snapshot.kubevirt.io
           resources:
           - virtualmachinesnapshots
@@ -1411,6 +1432,7 @@ spec:
           - virtualmachineinstancepresets
           - virtualmachineinstancereplicasets
           - virtualmachineinstancemigrations
+          - launchdatas
           verbs:
           - get
           - list

@@ -1132,6 +1132,19 @@ rules:
   - list
   - watch
 - apiGroups:
+  - kubevirt.io
+  resources:
+  - launchdatas
+  verbs:
+  - get
+  - delete
+  - create
+  - update
+  - patch
+  - list
+  - watch
+  - deletecollection
+- apiGroups:
   - snapshot.kubevirt.io
   resources:
   - virtualmachinesnapshots
@@ -1318,6 +1331,14 @@ rules:
   - list
   - watch
 - apiGroups:
+  - kubevirt.io
+  resources:
+  - launchdatas
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
   - snapshot.kubevirt.io
   resources:
   - virtualmachinesnapshots
@@ -1444,6 +1465,7 @@ rules:
   - virtualmachineinstancepresets
   - virtualmachineinstancereplicasets
   - virtualmachineinstancemigrations
+  - launchdatas
   verbs:
   - get
   - list

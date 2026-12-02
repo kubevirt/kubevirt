@@ -73,6 +73,7 @@ var (
 	VIRTUALMACHINEBACKUP             = "virtualmachinebackups." + backupv1alpha1.SchemeGroupVersion.Group
 	VIRTUALMACHINEBACKUPTRACKER      = "virtualmachinebackuptrackers." + backupv1alpha1.SchemeGroupVersion.Group
 	PLUGIN                           = "plugins." + plugin.GroupName
+	LAUNCHDATA                       = virtv1.ResourceLaunchDataPlural + "." + virtv1.VirtualMachineInstanceGroupVersionKind.Group
 )
 
 func addFieldsToVersion(version *extv1.CustomResourceDefinitionVersion, fields ...interface{}) error {
@@ -1008,5 +1009,68 @@ func NewPluginCrd() (*extv1.CustomResourceDefinition, error) {
 	if err := patchValidationForAllVersions(crd); err != nil {
 		return nil, err
 	}
+	return crd, nil
+}
+
+func NewLaunchDataCrd() (*extv1.CustomResourceDefinition, error) {
+	crd := newBlankCrd()
+
+	crd.ObjectMeta.Name = LAUNCHDATA
+	crd.Spec = extv1.CustomResourceDefinitionSpec{
+		Group: virtv1.VirtualMachineInstanceGroupVersionKind.Group,
+		Versions: []extv1.CustomResourceDefinitionVersion{
+			{
+				Name:    "v1",
+				Served:  true,
+				Storage: true,
+				Schema: &extv1.CustomResourceValidation{
+					OpenAPIV3Schema: &extv1.JSONSchemaProps{
+						Type: "object",
+						Properties: map[string]extv1.JSONSchemaProps{
+							"spec": {
+								Type: "object",
+								Properties: map[string]extv1.JSONSchemaProps{
+									"initData": {
+										Type:        "object",
+										Description: "Init-data values injected into the guest at launch time.",
+										Properties: map[string]extv1.JSONSchemaProps{
+											"mrConfigId": {
+												Type:        "string",
+												Description: "Base64-encoded 48-byte TDX MR_CONFIG_ID digest. Mutually exclusive with hostData.",
+												MaxLength:   pointer.P(int64(64)),
+											},
+											"hostData": {
+												Type:        "string",
+												Description: "Base64-encoded 32-byte SEV-SNP HOST_DATA digest. Mutually exclusive with mrConfigId.",
+												MaxLength:   pointer.P(int64(44)),
+											},
+											"oemStrings": {
+												Type:        "array",
+												Description: "Init-Data bytes delivered via SMBIOS Type 11.",
+												Items: &extv1.JSONSchemaPropsOrArray{
+													Schema: &extv1.JSONSchemaProps{Type: "string"},
+												},
+											},
+										},
+										Required: []string{"oemStrings"},
+									},
+								},
+								Required: []string{"initData"},
+							},
+						},
+						Required: []string{"spec"},
+					},
+				},
+			},
+		},
+		Scope: extv1.NamespaceScoped,
+		Names: extv1.CustomResourceDefinitionNames{
+			Plural:     virtv1.ResourceLaunchDataPlural,
+			Singular:   "launchdata",
+			Kind:       "LaunchData",
+			ShortNames: []string{"launchdata", "ld"},
+		},
+	}
+
 	return crd, nil
 }
