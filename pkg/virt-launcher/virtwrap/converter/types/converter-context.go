@@ -47,7 +47,6 @@ type ConverterContext struct {
 	ApplyCBT                        map[string]string
 	HotplugVolumes                  map[string]v1.VolumeStatus
 	PermanentVolumes                map[string]v1.VolumeStatus
-	MigratedVolumes                 map[string]string
 	DisksInfo                       map[string]*disk.DiskInfo
 	SMBios                          *cmdv1.SMBios
 	SRIOVDevices                    []api.HostDevice
