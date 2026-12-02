@@ -112,6 +112,14 @@ func (c *Controller) sync(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, da
 			log.Log.V(3).Object(vmi).Infof("Delaying pod creation while DataVolume populates or while we wait for PVCs to appear.")
 			return nil, pod
 		}
+		// ensure the LaunchData CR is available and usable before creating the pod
+		launchData := c.resolveLaunchData(vmi)
+		if !launchData.canCreatePod() {
+			log.Log.V(3).Object(vmi).Infof("Delaying pod creation: %s", launchData.message)
+			c.recorder.Eventf(vmi, k8sv1.EventTypeNormal, controller.LaunchDataNotReadyReason,
+				"Cannot create pod: %s", launchData.message)
+			return nil, pod
+		}
 		// ensure the VMI doesn't have an unfinished migration before creating the pod
 		activeMigration, err := migrations.ActiveMigrationExistsForVMI(c.migrationIndexer, vmi)
 		if err != nil {
@@ -161,6 +169,9 @@ func (c *Controller) sync(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, da
 		} else if err != nil {
 			return common.NewSyncError(fmt.Errorf(services.FailedToRenderLaunchManifestErrFormat, err), controller.FailedCreatePodReason), pod
 		}
+
+		// Inject LaunchData values as environment variables into the pod
+		injectLaunchDataEnvVars(templatePod, launchData.launchData)
 
 		var validateErrors []error
 		for _, cause := range c.validateNetworkSpec(k8sfield.NewPath("spec"), &vmi.Spec, c.clusterConfig) {
@@ -305,6 +316,7 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 	}
 
 	aggregateDataVolumesConditions(vmiCopy, dataVolumes)
+	updateLaunchDataCondition(vmiCopy, c.resolveLaunchData(vmi))
 
 	if pvc := backendstorage.PVCForVMI(c.pvcIndexer, vmi); pvc != nil {
 		c.backendStorage.UpdateVolumeStatus(vmiCopy, pvc)

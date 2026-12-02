@@ -164,6 +164,9 @@ type KubeInformerFactory interface {
 	// Watches Plugin objects
 	Plugin() cache.SharedIndexInformer
 
+	// Watches LaunchData objects
+	LaunchData() cache.SharedIndexInformer
+
 	// Watches VirtualMachineClone objects
 	VirtualMachineClone() cache.SharedIndexInformer
 
@@ -888,6 +891,13 @@ func (f *kubeInformerFactory) Plugin() cache.SharedIndexInformer {
 	return f.getInformer("pluginInformer", func() cache.SharedIndexInformer {
 		lw := cache.NewListWatchFromClient(f.virtClient.GeneratedKubeVirtClient().PluginV1alpha1().RESTClient(), plugin.ResourcePluginPlural, k8sv1.NamespaceAll, fields.Everything())
 		return cache.NewSharedIndexInformer(lw, &pluginv1alpha1.Plugin{}, f.defaultResync, cache.Indexers{})
+	})
+}
+
+func (f *kubeInformerFactory) LaunchData() cache.SharedIndexInformer {
+	return f.getInformer("launchDataInformer", func() cache.SharedIndexInformer {
+		lw := cache.NewListWatchFromClient(f.virtClient.GeneratedKubeVirtClient().KubevirtV1().RESTClient(), v1.ResourceLaunchDataPlural, k8sv1.NamespaceAll, fields.Everything())
+		return cache.NewSharedIndexInformer(lw, &v1.LaunchData{}, f.defaultResync, cache.Indexers{})
 	})
 }
 

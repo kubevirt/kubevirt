@@ -223,6 +223,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		kubeVirtInformer, _ := testutils.NewFakeInformerFor(&virtv1.KubeVirt{})
 		rqInformer, _ := testutils.NewFakeInformerFor(&k8sv1.ResourceQuota{})
 		nsInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Namespace{})
+		launchDataInformer, _ := testutils.NewFakeInformerFor(&virtv1.LaunchData{})
 		var qemuGid int64 = 107
 
 		stubNetStatusUpdate := func(vmi *virtv1.VirtualMachineInstance, _ *k8sv1.Pod) error {
@@ -256,6 +257,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			&fakeAllocator{},
 			[]string{},
 			[]string{},
+			launchDataInformer,
 		)
 
 		sanityExecute = func() {

@@ -87,6 +87,9 @@ const (
 	// FailedPvcNotFoundReason is added in an event
 	// when a PVC for a volume was not found.
 	FailedPvcNotFoundReason = "FailedPvcNotFound"
+	// LaunchDataNotReadyReason is added in an event when the LaunchData CR
+	// referenced by a VMI does not exist yet or cannot be used to launch it.
+	LaunchDataNotReadyReason = "LaunchDataNotReady"
 	// SuccessfulMigrationReason is added when a migration attempt completes successfully
 	SuccessfulMigrationReason = "SuccessfulMigration"
 	// FailedMigrationReason is added when a migration attempt fails

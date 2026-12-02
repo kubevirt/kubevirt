@@ -91,6 +91,7 @@ var _ = Describe("Application", func() {
 		defer cancel()
 
 		kvInformer, _ := testutils.NewFakeInformerFor(&v1.KubeVirt{})
+		launchDataInformer, _ := testutils.NewFakeInformerFor(&v1.LaunchData{})
 		vmInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachine{})
 		vmiInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachineInstance{})
 		vmSnapshotInformer, _ := testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineSnapshot{})
@@ -172,6 +173,7 @@ var _ = Describe("Application", func() {
 			stubVSOCKAllocator{},
 			[]string{},
 			[]string{},
+			launchDataInformer,
 		)
 		app.rsController, _ = replicaset.NewController(
 			workqueue.NewTypedRateLimitingQueueWithConfig(
