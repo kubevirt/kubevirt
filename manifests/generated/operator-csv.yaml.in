@@ -1820,6 +1820,14 @@ spec:
           - list
           - watch
         - apiGroups:
+          - coordination.k8s.io
+          resources:
+          - leases
+          verbs:
+          - get
+          - create
+          - patch
+        - apiGroups:
           - ""
           resourceNames:
           - kubevirt-export-ca

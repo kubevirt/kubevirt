@@ -9,7 +9,11 @@ go_library(
 
 go_test(
     name = "go_default_test",
-    srcs = ["lease_test.go"],
+    srcs = [
+        "lease_suite_test.go",
+        "lease_test.go",
+    ],
     embed = [":go_default_library"],
     race = "on",
+    deps = ["//staging/src/kubevirt.io/client-go/testutils:go_default_library"],
 )
