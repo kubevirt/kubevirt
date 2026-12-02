@@ -50,7 +50,7 @@ var _ = Describe("CBTOverlayHook", func() {
 	BeforeEach(func() {
 		calls = nil
 		createErr = nil
-		storage.CreateQCOW2Overlay = func(overlay, data string) error {
+		storage.CreateQCOW2Overlay = func(overlay, data string, _ int64) error {
 			calls = append(calls, overlayCall{overlay, data})
 			return createErr
 		}

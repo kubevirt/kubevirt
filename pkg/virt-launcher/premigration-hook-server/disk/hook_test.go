@@ -36,7 +36,7 @@ var _ = Describe("Hook", func() {
 	It("should create CBT overlays against the rewritten disk paths", func() {
 		var dataPaths []string
 		originalCreate := storage.CreateQCOW2Overlay
-		storage.CreateQCOW2Overlay = func(_, data string) error {
+		storage.CreateQCOW2Overlay = func(_, data string, _ int64) error {
 			dataPaths = append(dataPaths, data)
 			return nil
 		}

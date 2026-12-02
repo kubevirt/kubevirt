@@ -52,7 +52,7 @@ func CBTOverlayHook(_ *convertertypes.ConverterContext, vmi *v1.VirtualMachineIn
 			return fmt.Errorf("no target volume for CBT overlay %s", d.Source.File.File)
 		}
 		d.Source.File.File = cbt.GetQCOW2OverlayPath(vmi, volume)
-		if err := storage.CreateQCOW2Overlay(d.Source.File.File, dataPath); err != nil {
+		if err := storage.CreateQCOW2Overlay(d.Source.File.File, dataPath, 0); err != nil {
 			return fmt.Errorf("failed to create CBT overlay %s: %w", d.Source.File.File, err)
 		}
 	}
