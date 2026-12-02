@@ -24,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
+
 	v1 "kubevirt.io/api/core/v1"
 	"libvirt.org/go/libvirtxml"
 
@@ -73,18 +75,27 @@ func virtualMachineOptions(
 			SCSIMultiIOThreadEnabled:     clusterConfig.SCSIMultiIOThreadEnabled(),
 			MultiIOThreadAutoPolicy:      clusterConfig.MultiIOThreadAutoPolicyEnabled(),
 		}
-		options.GraceHostDeviceAliases = graceHostDeviceAliases(vmi, clusterConfig)
+		graceConfig := clusterConfig.GetConfig().DeepCopy()
+		if graceConfig.GraceIOVirtualization != nil {
+			options.GraceAdditionalPCIDeviceIDs = graceConfig.GraceIOVirtualization.AdditionalPCIDeviceIDs
+		}
+		options.GracePCIConfigurationVersion = 1
+		options.GraceHostDeviceAliases = graceHostDeviceAliases(vmi, graceConfig)
 	}
 
 	return options
 }
 
-func graceHostDeviceAliases(vmi *v1.VirtualMachineInstance, clusterConfig *virtconfig.ClusterConfig) []string {
-	if vmi == nil || clusterConfig == nil || !clusterConfig.GraceIOVirtualizationEnabled() {
+func graceHostDeviceAliases(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) []string {
+	if vmi == nil || config == nil || !featuregate.IsEnabled(featuregate.GraceIOVirtualization, config.DeveloperConfiguration) {
 		return nil
 	}
 
-	graceResourceNames := gracePCIResourceNames(clusterConfig.GetPermittedHostDevices())
+	var additionalIDs []string
+	if config.GraceIOVirtualization != nil {
+		additionalIDs = config.GraceIOVirtualization.AdditionalPCIDeviceIDs
+	}
+	graceResourceNames := gracePCIResourceNames(config.PermittedHostDevices, additionalIDs...)
 	if len(graceResourceNames) == 0 {
 		return nil
 	}
@@ -104,14 +115,18 @@ func graceHostDeviceAliases(vmi *v1.VirtualMachineInstance, clusterConfig *virtc
 	return aliases
 }
 
-func gracePCIResourceNames(permittedHostDevices *v1.PermittedHostDevices) map[string]struct{} {
+func gracePCIResourceNames(permittedHostDevices *v1.PermittedHostDevices, additionalIDs ...string) map[string]struct{} {
+	ids, err := hardware.GracePCIDeviceIDsForRuntime(additionalIDs)
+	if err != nil {
+		ids = hardware.GracePCIDeviceIDs{}
+	}
 	if permittedHostDevices == nil || len(permittedHostDevices.PciHostDevices) == 0 {
 		return nil
 	}
 
 	resourceNames := map[string]struct{}{}
 	for _, pciHostDevice := range permittedHostDevices.PciHostDevices {
-		if pciHostDevice.ResourceName == "" || !hardware.IsNVIDIAGracePCIVendorSelector(pciHostDevice.PCIVendorSelector) {
+		if pciHostDevice.ResourceName == "" || !ids.MatchesSelector(pciHostDevice.PCIVendorSelector) {
 			continue
 		}
 		resourceNames[pciHostDevice.ResourceName] = struct{}{}

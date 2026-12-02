@@ -60,6 +60,12 @@ func (admitter *VMIUpdateAdmitter) Admit(_ context.Context, ar *admissionv1.Admi
 		return webhookutils.ToAdmissionResponseError(err)
 	}
 
+	newExpectation, newPresent := newVMI.Annotations[v1.GraceAdditionalDeviceAliasesAnnotation]
+	oldExpectation, oldPresent := oldVMI.Annotations[v1.GraceAdditionalDeviceAliasesAnnotation]
+	if newExpectation != oldExpectation || newPresent != oldPresent {
+		return webhookutils.ToAdmissionResponse([]metav1.StatusCause{{Type: metav1.CauseTypeFieldValueInvalid, Field: "metadata.annotations", Message: "Grace device admission expectations are immutable"}})
+	}
+
 	if causes := validateContainerPathVolumesFeatureGate(k8sfield.NewPath("spec"), newVMI.Spec.Volumes, oldVMI.Spec.Volumes, admitter.clusterConfig); len(causes) > 0 {
 		return webhookutils.ToAdmissionResponse(causes)
 	}

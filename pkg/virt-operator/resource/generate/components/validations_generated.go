@@ -1202,6 +1202,22 @@ var CRDsValidation map[string]string = map[string]string{
                 migrated instead of shut-off in case of a node drain. If the VirtualMachineInstance specific
                 field is set it overrides the cluster level one.
               type: string
+            graceIOVirtualization:
+              description: |-
+                GraceIOVirtualization configures additional Grace-compatible PCI identities.
+                It does not enable the GraceIOVirtualization feature gate.
+              properties:
+                additionalPCIDeviceIDs:
+                  description: |-
+                    AdditionalPCIDeviceIDs is an additive list of exact hexadecimal vendor:device
+                    pairs for devices verified by the administrator to satisfy the Grace guest
+                    contract. Matching is case-insensitive. Wildcards and duplicates, including
+                    built-in Grace IDs, are not allowed. Empty preserves built-in recognition.
+                  items:
+                    type: string
+                  type: array
+                  x-kubernetes-list-type: atomic
+              type: object
             handlerConfiguration:
               description: |-
                 ReloadableComponentConfiguration holds all generic k8s configuration options which can

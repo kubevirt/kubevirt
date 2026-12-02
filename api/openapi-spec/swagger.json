@@ -12204,7 +12204,7 @@
    "/healthz": {
     "get": {
      "description": "Health endpoint",
-     "operationId": "func17",
+     "operationId": "func1",
      "responses": {
       "401": {
        "description": "Unauthorized"
@@ -15477,6 +15477,21 @@
      }
     }
    },
+   "v1.GraceIOVirtualizationConfiguration": {
+    "description": "GraceIOVirtualizationConfiguration extends Grace device recognition without bypassing permitted-host-device allocation or runtime platform verification.",
+    "type": "object",
+    "properties": {
+     "additionalPCIDeviceIDs": {
+      "description": "AdditionalPCIDeviceIDs is an additive list of exact hexadecimal vendor:device pairs for devices verified by the administrator to satisfy the Grace guest contract. Matching is case-insensitive. Wildcards and duplicates, including built-in Grace IDs, are not allowed. Empty preserves built-in recognition.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "default": ""
+      },
+      "x-kubernetes-list-type": "atomic"
+     }
+    }
+   },
    "v1.GuestAgentCommandInfo": {
     "description": "List of commands that QEMU guest agent supports",
     "type": "object",
@@ -16107,6 +16122,10 @@
      "evictionStrategy": {
       "description": "EvictionStrategy defines at the cluster level if the VirtualMachineInstance should be migrated instead of shut-off in case of a node drain. If the VirtualMachineInstance specific field is set it overrides the cluster level one.",
       "type": "string"
+     },
+     "graceIOVirtualization": {
+      "description": "GraceIOVirtualization configures additional Grace-compatible PCI identities. It does not enable the GraceIOVirtualization feature gate.",
+      "$ref": "#/definitions/v1.GraceIOVirtualizationConfiguration"
      },
      "handlerConfiguration": {
       "$ref": "#/definitions/v1.ReloadableComponentConfiguration"

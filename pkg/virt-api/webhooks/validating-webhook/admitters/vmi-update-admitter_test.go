@@ -79,6 +79,29 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 		disableFeatureGates()
 	})
 
+	DescribeTable("keeps Grace admission expectations immutable", func(oldValue, newValue string) {
+		oldVMI := newBaseVmi()
+		if oldValue != "absent" {
+			oldVMI.Annotations = map[string]string{v1.GraceAdditionalDeviceAliasesAnnotation: oldValue}
+		}
+		newVMI := oldVMI.DeepCopy()
+		if newVMI.Annotations == nil {
+			newVMI.Annotations = map[string]string{}
+		}
+		if newValue == "absent" {
+			delete(newVMI.Annotations, v1.GraceAdditionalDeviceAliasesAnnotation)
+		} else {
+			newVMI.Annotations[v1.GraceAdditionalDeviceAliasesAnnotation] = newValue
+		}
+		newBytes, err := json.Marshal(newVMI)
+		Expect(err).NotTo(HaveOccurred())
+		oldBytes, err := json.Marshal(oldVMI)
+		Expect(err).NotTo(HaveOccurred())
+		resp := vmiUpdateAdmitter.Admit(context.Background(), &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{Resource: webhooks.VirtualMachineInstanceGroupVersionResource, Operation: admissionv1.Update, Object: runtime.RawExtension{Raw: newBytes}, OldObject: runtime.RawExtension{Raw: oldBytes}}})
+		Expect(resp.Allowed).To(BeFalse())
+		Expect(resp.Result.Details.Causes[0].Message).To(ContainSubstring("immutable"))
+	}, Entry("delete", `{"gpu-extra":"10DE:FFFF"}`, "absent"), Entry("replace", `{"gpu-extra":"10DE:FFFF"}`, `{"gpu-extra":"10DE:FFFE"}`), Entry("add empty", "absent", ""))
+
 	DescribeTable("ContainerPath feature gate on VMI update", func(previouslyUsed, allowed bool) {
 		kvConfig := kv.DeepCopy()
 		kvConfig.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates = []string{featuregate.ContainerPathVolumesGate}

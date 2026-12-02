@@ -21,6 +21,7 @@ package admitters
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -41,17 +42,17 @@ type gracePCIDeviceRequest struct {
 }
 
 func validateGraceIOVirtualization(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []metav1.StatusCause {
-	graceRequests, ambiguousNVIDIARequests := gracePCIDeviceRequests(field, spec, config.GetPermittedHostDevices())
-	if len(graceRequests) == 0 && len(ambiguousNVIDIARequests) == 0 {
+	graceRequests, ambiguousGraceRequests := gracePCIDeviceRequests(field, spec, config.GetPermittedHostDevices(), config.GetGraceAdditionalPCIDeviceIDs()...)
+	if len(graceRequests) == 0 && len(ambiguousGraceRequests) == 0 {
 		return nil
 	}
 
 	var causes []metav1.StatusCause
 	if config.GraceIOVirtualizationEnabled() {
-		for _, request := range ambiguousNVIDIARequests {
+		for _, request := range ambiguousGraceRequests {
 			causes = append(causes, metav1.StatusCause{
 				Type:    metav1.CauseTypeFieldValueInvalid,
-				Message: fmt.Sprintf("GraceIOVirtualization requires an exact pciVendorSelector for NVIDIA PCI host device resource %q", request.resourceName),
+				Message: fmt.Sprintf("GraceIOVirtualization requires an exact pciVendorSelector for potentially Grace-compatible PCI host device resource %q", request.resourceName),
 				Field:   request.path.String(),
 			})
 		}
@@ -117,13 +118,22 @@ func validateGraceIOVirtualization(field *k8sfield.Path, spec *v1.VirtualMachine
 	return causes
 }
 
-func validateGraceIOVirtualizationAnnotations(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, annotations map[string]string, config *virtconfig.ClusterConfig) []metav1.StatusCause {
-	graceRequests, _ := gracePCIDeviceRequests(k8sfield.NewPath("spec"), spec, config.GetPermittedHostDevices())
-	if len(graceRequests) == 0 {
-		return nil
-	}
-
+func validateGraceIOVirtualizationAnnotations(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, annotations map[string]string, config *virtconfig.ClusterConfig, requireExpectation ...bool) []metav1.StatusCause {
+	graceRequests, _ := gracePCIDeviceRequests(k8sfield.NewPath("spec"), spec, config.GetPermittedHostDevices(), config.GetGraceAdditionalPCIDeviceIDs()...)
 	var causes []metav1.StatusCause
+	vmi := &v1.VirtualMachineInstance{Spec: *spec}
+	vmi.Annotations = annotations
+	expected, err := hwutil.AdditionalGraceDeviceRequests(vmi, config.GetConfig())
+	if err != nil {
+		return []metav1.StatusCause{{Type: metav1.CauseTypeFieldValueInvalid, Field: "spec.configuration", Message: err.Error()}}
+	}
+	observed, err := hwutil.GraceAdditionalDeviceRequests(vmi)
+	if len(requireExpectation) > 0 && requireExpectation[0] && (err != nil || !reflect.DeepEqual(expected, observed) && (len(expected) != 0 || len(observed) != 0)) {
+		causes = append(causes, metav1.StatusCause{Type: metav1.CauseTypeFieldValueInvalid, Field: "metadata.annotations", Message: "Grace device admission expectation does not match current configuration; retry creation"})
+	}
+	if len(graceRequests) == 0 {
+		return causes
+	}
 	if annotations[v1.PlacePCIDevicesOnRootComplex] == "true" {
 		causes = append(causes, metav1.StatusCause{
 			Type:    metav1.CauseTypeFieldValueInvalid,
@@ -141,30 +151,36 @@ func validateGraceIOVirtualizationAnnotations(field *k8sfield.Path, spec *v1.Vir
 	return causes
 }
 
-func gracePCIDeviceRequests(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, permittedHostDevices *v1.PermittedHostDevices) ([]gracePCIDeviceRequest, []gracePCIDeviceRequest) {
+func gracePCIDeviceRequests(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, permittedHostDevices *v1.PermittedHostDevices, additionalIDs ...string) ([]gracePCIDeviceRequest, []gracePCIDeviceRequest) {
+	ids, err := hwutil.GracePCIDeviceIDsForRuntime(additionalIDs)
+	if err != nil {
+		// Invalid CR configuration is rejected by virt-operator. Retain the
+		// built-in classifier for pre-existing invalid configuration.
+		ids = hwutil.GracePCIDeviceIDs{}
+	}
 	resourceSelectors := permittedPCIResourceSelectors(permittedHostDevices)
 	if len(resourceSelectors) == 0 {
 		return nil, nil
 	}
 
 	var graceRequests []gracePCIDeviceRequest
-	var ambiguousNVIDIARequests []gracePCIDeviceRequest
+	var ambiguousGraceRequests []gracePCIDeviceRequest
 	for _, request := range requestedPCIDeviceResources(field, spec) {
 		selector, exists := resourceSelectors[request.resourceName]
 		if !exists {
 			continue
 		}
 
-		if hwutil.IsNVIDIAGracePCIVendorSelector(selector) {
+		if ids.MatchesSelector(selector) {
 			graceRequests = append(graceRequests, request)
 			continue
 		}
-		if hwutil.IsAmbiguousNVIDIAPCIVendorSelector(selector) {
-			ambiguousNVIDIARequests = append(ambiguousNVIDIARequests, request)
+		if ids.IsAmbiguousSelector(selector) {
+			ambiguousGraceRequests = append(ambiguousGraceRequests, request)
 		}
 	}
 
-	return graceRequests, ambiguousNVIDIARequests
+	return graceRequests, ambiguousGraceRequests
 }
 
 func permittedPCIResourceSelectors(permittedHostDevices *v1.PermittedHostDevices) map[string]string {

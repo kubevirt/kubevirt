@@ -86,6 +86,23 @@ var _ = Describe("GraceIOVirtualization admission", func() {
 		return validateGraceIOVirtualization(k8sfield.NewPath("spec"), spec, config)
 	}
 
+	It("classifies configurable Grace IDs and detects admission configuration removal", func() {
+		base := newGraceConfig("10de:ffff", featuregate.GraceIOVirtualization, featuregate.PCINUMAAwareTopologyEnabled, featuregate.IOMMUFDGate)
+		configured := base.GetConfig().DeepCopy()
+		configured.GraceIOVirtualization = &v1.GraceIOVirtualizationConfiguration{AdditionalPCIDeviceIDs: []string{"10de:ffff"}}
+		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(configured)
+		spec := newGraceSpec()
+		annotations := map[string]string{v1.GraceAdditionalDeviceAliasesAnnotation: `{"gpu-gpu1":"10DE:FFFF"}`}
+		Expect(graceCauses(spec, config)).To(BeEmpty())
+		Expect(validateGraceIOVirtualizationAnnotations(k8sfield.NewPath("metadata"), spec, annotations, config, true)).To(BeEmpty())
+		Expect(validateGraceIOVirtualizationAnnotations(k8sfield.NewPath("metadata"), spec, nil, config, true)).NotTo(BeEmpty())
+		Expect(validateGraceIOVirtualizationAnnotations(k8sfield.NewPath("metadata"), spec, annotations, base, true)).NotTo(BeEmpty())
+		// A VM template is evaluated before VMI mutation and has no marker yet.
+		Expect(validateGraceIOVirtualizationAnnotations(k8sfield.NewPath("metadata"), spec, nil, config)).To(BeEmpty())
+		spec.Domain.CPU.DedicatedCPUPlacement = false
+		Expect(graceCauses(spec, config)).NotTo(BeEmpty())
+	})
+
 	It("accepts a Grace GPU request that satisfies the static baseline", func() {
 		config := newGraceConfig("10DE:2342", featuregate.GraceIOVirtualization, featuregate.PCINUMAAwareTopologyEnabled, featuregate.IOMMUFDGate)
 
@@ -214,6 +231,16 @@ var _ = Describe("GraceIOVirtualization admission", func() {
 		causes := graceCauses(newGraceSpec(), config)
 		Expect(causes).To(HaveLen(1))
 		Expect(causes[0].Field).To(Equal("spec.domain.devices.gpus[0].deviceName"))
+		Expect(causes[0].Message).To(ContainSubstring("exact pciVendorSelector"))
+	})
+
+	It("rejects wildcard selectors for an additionally configured vendor", func() {
+		base := newGraceConfig("1af4:*", featuregate.GraceIOVirtualization, featuregate.PCINUMAAwareTopologyEnabled, featuregate.IOMMUFDGate)
+		configured := base.GetConfig().DeepCopy()
+		configured.GraceIOVirtualization = &v1.GraceIOVirtualizationConfiguration{AdditionalPCIDeviceIDs: []string{"1af4:abcd"}}
+		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(configured)
+		causes := graceCauses(newGraceSpec(), config)
+		Expect(causes).To(HaveLen(1))
 		Expect(causes[0].Message).To(ContainSubstring("exact pciVendorSelector"))
 	})
 

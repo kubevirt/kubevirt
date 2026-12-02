@@ -130,6 +130,9 @@ message VirtualMachineOptions {
   map<string, InterfaceBindingMigration> interfaceMigration = 9;
   bytes pluginsJson = 10;
   repeated string GraceHostDeviceAliases = 11;
+  repeated string GraceAdditionalPCIDeviceIDs = 12;
+  // Version 1 sends an ID snapshot even when the list has been removed.
+  uint32 GracePCIConfigurationVersion = 13;
 }
 
 message VMIRequest {
