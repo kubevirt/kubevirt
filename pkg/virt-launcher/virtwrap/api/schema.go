@@ -1320,6 +1320,11 @@ type SysInfo struct {
 	BaseBoard []Entry `xml:"baseBoard>entry"`
 	Chassis   []Entry `xml:"chassis>entry"`
 	Entries   []Entry `xml:"entry"`
+	// A pointer, unlike the siblings above, so that a VM without init-data keeps
+	// the exact domain XML it had before this field existed. The `a>b` form
+	// always emits the parent element and ignores omitempty, which would add an
+	// empty <oemStrings> to every VM for a feature that is behind a gate.
+	OEMStrings *OEMStrings `xml:"oemStrings,omitempty"`
 }
 
 // MarshalXML emits only the entries of a fwcfg block, encoding/xml would
@@ -1335,6 +1340,10 @@ func (s SysInfo) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	}{s.Type, s.Entries}, start)
 }
 
+type OEMStrings struct {
+	Entry []string `xml:"entry"`
+}
+
 type Entry struct {
 	Name  string `xml:"name,attr"`
 	Value string `xml:",chardata"`
@@ -1342,6 +1351,14 @@ type Entry struct {
 
 //END OS --------------------
 //BEGIN LaunchSecurity --------------------
+
+type LaunchSecurityTDX struct {
+	MRConfigId string `xml:"mrConfigId,omitempty"`
+}
+
+type LaunchSecuritySNP struct {
+	HostData string `xml:"hostData,omitempty"`
+}
 
 type LaunchSecurity struct {
 	Type                   string `xml:"type,attr"`
@@ -1352,6 +1369,8 @@ type LaunchSecurity struct {
 	ReducedPhysBits        string `xml:"reducedPhysBits,omitempty"`
 	Policy                 string `xml:"policy,omitempty"`
 	QuoteGenerationService *QGS   `xml:"quoteGenerationService,omitempty"`
+	LaunchSecurityTDX
+	LaunchSecuritySNP
 }
 
 type QGS struct {

@@ -21,6 +21,7 @@ package compute
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -93,14 +94,16 @@ func amd64LaunchSecurity(vmi *v1.VirtualMachineInstance) (*api.LaunchSecurity, e
 		// Use Default Policy
 		snpPolicyBits := launchsecurity.SEVSNPPolicyToBits(launchSec.SNP)
 		return &api.LaunchSecurity{
-			Type:         "sev-snp",
-			Policy:       "0x" + strconv.FormatUint(uint64(snpPolicyBits), 16),
-			KernelHashes: kernelHashes,
+			Type:              "sev-snp",
+			Policy:            "0x" + strconv.FormatUint(uint64(snpPolicyBits), 16),
+			KernelHashes:      kernelHashes,
+			LaunchSecuritySNP: api.LaunchSecuritySNP{HostData: os.Getenv(v1.LaunchDataHostDataEnvVar)},
 		}, nil
 	case launchSec.TDX != nil:
 		return &api.LaunchSecurity{
 			Type:                   "tdx",
 			QuoteGenerationService: &api.QGS{Path: vmi.Annotations[v1.QGSSocketPathAnnotation]},
+			LaunchSecurityTDX:      api.LaunchSecurityTDX{MRConfigId: os.Getenv(v1.LaunchDataMRConfigIdEnvVar)},
 		}, nil
 	}
 
