@@ -344,7 +344,7 @@ var _ = Describe("Expose", func() {
 				expose.COMMAND_EXPOSE, resType, resName, "--name", serviceName, "--port", servicePortStr, "--target-port", targetPort,
 			)()
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(errOut)).ToNot(ContainSubstring("--target-port is ignored"))
+			Expect(errOut).To(BeEmpty())
 
 			service, err := kubeClient.CoreV1().Services(metav1.NamespaceDefault).Get(context.Background(), serviceName, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
