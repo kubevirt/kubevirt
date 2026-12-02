@@ -648,6 +648,26 @@ func prepareVMIPatch(oldVMI, newVMI *virtv1.VirtualMachineInstance) *patch.Patch
 		}
 		log.Log.V(3).Object(oldVMI).Infof("Patching Volume Status")
 	}
+
+	if !equality.Semantic.DeepEqual(newVMI.Status.VirtualMachineStateVolume, oldVMI.Status.VirtualMachineStateVolume) {
+		// When migration hands off backend storage, the VMS volume moves to a new PVC.
+		// vmi.Status.VirtualMachineStateVolume is patched here to reflect the new PVC.
+		switch {
+		case oldVMI.Status.VirtualMachineStateVolume == nil:
+			patchSet.AddOption(patch.WithAdd("/status/virtualMachineStateVolume", newVMI.Status.VirtualMachineStateVolume))
+		case newVMI.Status.VirtualMachineStateVolume == nil:
+			patchSet.AddOption(
+				patch.WithTest("/status/virtualMachineStateVolume", oldVMI.Status.VirtualMachineStateVolume),
+				patch.WithRemove("/status/virtualMachineStateVolume"),
+			)
+		default:
+			patchSet.AddOption(
+				patch.WithTest("/status/virtualMachineStateVolume", oldVMI.Status.VirtualMachineStateVolume),
+				patch.WithReplace("/status/virtualMachineStateVolume", newVMI.Status.VirtualMachineStateVolume),
+			)
+		}
+		log.Log.V(3).Object(oldVMI).Infof("Patching VirtualMachineState volume status")
+	}
 	// We don't own the object anymore, so patch instead of update
 	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
 	if !vmiConditions.ConditionsEqual(oldVMI, newVMI) {
