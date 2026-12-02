@@ -98,14 +98,9 @@ func convert_v1_BlockSize_To_api_BlockIO(source *v1.Disk, disk *api.Disk, arch s
 				blockSize.Logical, blockSize.Physical, maxCustomBlockSizeS390x, arch)
 		}
 		disk.BlockIO = &api.BlockIO{
-			LogicalBlockSize:  blockSize.Logical,
-			PhysicalBlockSize: blockSize.Physical,
-		}
-		// TODO: as of the time of writing this, KubeVirt uses libvirt < v11.6.0
-		// which means that a discard_granularity value of 0 is omitted.
-		// remove this comment once upgraded.
-		if blockSize.DiscardGranularity != nil {
-			disk.BlockIO.DiscardGranularity = new(*blockSize.DiscardGranularity)
+			LogicalBlockSize:   blockSize.Logical,
+			PhysicalBlockSize:  blockSize.Physical,
+			DiscardGranularity: blockSize.DiscardGranularity,
 		}
 	} else if matchFeature := source.BlockSize.MatchVolume; matchFeature != nil && (matchFeature.Enabled == nil || *matchFeature.Enabled) {
 		blockIO, err := detectOptimalBlockIO(disk)
