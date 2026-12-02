@@ -449,8 +449,9 @@ var _ = Describe(SIG("Live Migration", decorators.RequiresTwoSchedulableNodes, f
 					vmis = append(vmis, vmi)
 				}
 
-				By("selecting a node as the source")
-				sourceNode := libnode.GetAllSchedulableNodes(virtClient).Items[0]
+				By("selecting distinct source and target nodes for migration")
+				sourceNode, targetNode, err := libnode.SelectMigrationNodes(libnode.GetAllSchedulableNodes(virtClient).Items)
+				Expect(err).NotTo(HaveOccurred())
 				libnode.AddLabelToNode(sourceNode.Name, cleanup.TestLabelForNamespace(vmis[0].Namespace), "target")
 
 				By("starting four VMIs on that node")
@@ -466,11 +467,16 @@ var _ = Describe(SIG("Live Migration", decorators.RequiresTwoSchedulableNodes, f
 					)
 				}
 
-				By("selecting a node as the target")
-				targetNode := libnode.GetAllSchedulableNodes(virtClient).Items[1]
+				By("confirming the migration target is still schedulable")
+				targetNode, err = virtClient.CoreV1().Nodes().Get(context.Background(), targetNode.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred(), "could not re-read the migration target")
+				Expect(targetNode.Labels[v1.NodeSchedulable]).To(Equal("true"), "migration target %s no longer has the KubeVirt schedulable label", targetNode.Name)
+				Expect(libnode.ValidateNodeForVMITest(targetNode)).To(Succeed(), "migration target is no longer suitable for the test VMIs")
+
+				By("labeling the target node for migration")
 				libnode.AddLabelToNode(targetNode.Name, cleanup.TestLabelForNamespace(vmis[0].Namespace), "target")
 
-				By("tainting the source node as non-schedulabele")
+				By("tainting the source node as non-schedulable")
 				libnode.Taint(sourceNode.Name, libnode.GetNodeDrainKey(), k8sv1.TaintEffectNoSchedule)
 
 				By("waiting until migration kicks in")
