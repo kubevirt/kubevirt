@@ -221,7 +221,36 @@ var _ = Describe("Apply CRDs", func() {
 		Expect(target.Spec.Versions).To(HaveLen(2))
 	})
 
-	DescribeTable("handles VMExport storage history",
+	It("retains multiple stored versions and leaves target definitions unchanged", func() {
+		target := &extv1.CustomResourceDefinition{
+			Spec: extv1.CustomResourceDefinitionSpec{
+				Versions: []extv1.CustomResourceDefinitionVersion{{Name: "v1", Served: true, Storage: true}},
+			},
+		}
+		cached := target.DeepCopy()
+		cached.Spec.Versions = []extv1.CustomResourceDefinitionVersion{
+			{Name: "v1alpha1", Served: true},
+			{Name: "v1beta1", Served: true, Storage: true},
+			{Name: "v1", Served: false},
+			{Name: "v1alpha2", Served: true},
+		}
+		cached.Status.StoredVersions = []string{"v1alpha1", "v1beta1", "v1"}
+		originalCached := cached.DeepCopy()
+		originalTarget := target.DeepCopy()
+
+		updated, err := preserveStoredCRDVersions(target, cached)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(updated.Spec.Versions).To(Equal([]extv1.CustomResourceDefinitionVersion{
+			{Name: "v1", Served: true, Storage: true},
+			{Name: "v1alpha1"},
+			{Name: "v1beta1"},
+		}))
+		Expect(target).To(Equal(originalTarget))
+		Expect(cached).To(Equal(originalCached))
+	})
+
+	DescribeTable("handles CRD storage history",
 		func(name string, stored []string, includeAlpha, expectAlpha, expectError bool) {
 			target, err := components.NewVirtualMachineExportCrd()
 			Expect(err).ToNot(HaveOccurred())
@@ -270,7 +299,7 @@ var _ = Describe("Apply CRDs", func() {
 			Expect(target.Spec.Versions).To(HaveLen(2))
 		},
 		Entry("beta-only history", components.VIRTUALMACHINEEXPORT, []string{"v1beta1"}, true, false, false),
-		Entry("unrelated CRD", "unrelated.example.com", []string{"v1alpha1"}, true, false, false),
+		Entry("another CRD", "another.example.com", []string{"v1alpha1"}, true, true, false),
 		Entry("missing alpha definition", components.VIRTUALMACHINEEXPORT, []string{"v1alpha1"}, false, false, true),
 	)
 
