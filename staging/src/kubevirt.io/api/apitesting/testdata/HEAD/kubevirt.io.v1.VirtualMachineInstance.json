@@ -400,6 +400,7 @@
         "sku": "skuValue"
       },
       "launchSecurity": {
+        "launchDataRef": "launchDataRefValue",
         "sev": {
           "policy": {
             "encryptedState": true

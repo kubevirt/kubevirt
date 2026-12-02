@@ -429,9 +429,10 @@ func (DiskTarget) SwaggerDoc() map[string]string {
 
 func (LaunchSecurity) SwaggerDoc() map[string]string {
 	return map[string]string{
-		"sev": "AMD Secure Encrypted Virtualization (SEV).",
-		"snp": "AMD SEV-SNP flags defined by the SEV-SNP specifications.\n+optional",
-		"tdx": "Intel Trust Domain Extensions (TDX).",
+		"launchDataRef": "Name of the LaunchData CR that carries the launch-time values for this VMI.\nWhen set, virt-controller blocks virt-launcher pod creation until a LaunchData\nCR with this name exists in the VMI namespace. The field is set at creation\ntime and cannot be mutated afterwards.\n+optional",
+		"sev":           "AMD Secure Encrypted Virtualization (SEV).",
+		"snp":           "AMD SEV-SNP flags defined by the SEV-SNP specifications.\n+optional",
+		"tdx":           "Intel Trust Domain Extensions (TDX).",
 	}
 }
 

@@ -604,6 +604,34 @@ func (KubeVirtList) SwaggerDoc() map[string]string {
 	}
 }
 
+func (LaunchData) SwaggerDoc() map[string]string {
+	return map[string]string{
+		"": "LaunchData carries launch-time attestation values for a confidential VMI.\nThe spec is immutable after creation (complete-on-create).\n\nA LaunchData belongs to exactly one VirtualMachine, named by a controller\nentry in metadata.ownerReferences that includes the VM's UID. virt-controller\nonly starts a VMI whose owning VirtualMachine has that UID, so the data is\nreused across stop/start but not by a VM recreated with the same name, and\ngarbage collection deletes the LaunchData together with its VM.\n\n+k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object\n+genclient",
+	}
+}
+
+func (LaunchDataSpec) SwaggerDoc() map[string]string {
+	return map[string]string{
+		"":         "LaunchDataSpec defines the launch-time values for a confidential VMI.",
+		"initData": "InitData carries the init-data fields.\nFuture revisions may add other launch-time fields (e.g. vcek, idBlock).",
+	}
+}
+
+func (InitDataSpec) SwaggerDoc() map[string]string {
+	return map[string]string{
+		"":           "InitDataSpec defines the init-data values injected into a confidential VMI\nat launch time.",
+		"mrConfigId": "Base64-encoded 48-byte TDX MR_CONFIG_ID digest. Mutually exclusive with HostData.\n+optional",
+		"hostData":   "Base64-encoded 32-byte SEV-SNP HOST_DATA digest. Mutually exclusive with MRConfigId.\n+optional",
+		"oemStrings": "Init-Data bytes delivered via SMBIOS Type 11.\n+listType=atomic",
+	}
+}
+
+func (LaunchDataList) SwaggerDoc() map[string]string {
+	return map[string]string{
+		"": "LaunchDataList is a list of LaunchData resources.\n\n+k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object",
+	}
+}
+
 func (KubeVirtSelfSignConfiguration) SwaggerDoc() map[string]string {
 	return map[string]string{
 		"caRotateInterval":   "Deprecated. Use CA.Duration instead",
