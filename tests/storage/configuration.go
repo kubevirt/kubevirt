@@ -21,26 +21,28 @@ package storage
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	k8sv1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
-	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	cd "kubevirt.io/kubevirt/tests/containerdisk"
+	"kubevirt.io/kubevirt/tests/console"
 	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/flags"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
-	. "kubevirt.io/kubevirt/tests/framework/matcher"
-	"kubevirt.io/kubevirt/tests/libdomain"
-	"kubevirt.io/kubevirt/tests/libstorage"
+	"kubevirt.io/kubevirt/tests/libnode"
+	"kubevirt.io/kubevirt/tests/libvmifact"
 	"kubevirt.io/kubevirt/tests/libvmops"
+	"kubevirt.io/kubevirt/tests/libwait"
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
@@ -51,45 +53,71 @@ var _ = Describe("[sig-storage] Storage configuration", decorators.SigStorage, d
 		virtClient = kubevirt.Client()
 	})
 
-	Context("Block size configuration set", func() {
-		It("[test_id:6966]Should set BlockIO when set to match volume block sizes on block devices", decorators.RequiresBlockStorage, func() {
-			sc, foundSC := libstorage.GetBlockStorageClass(k8sv1.ReadWriteOnce)
-			if !foundSC {
-				Fail(`Block storage is not present. You can skip by "RequiresBlockStorage" label`)
-			}
+	Context("Block size configuration set", Serial, func() {
+		var (
+			pvc *k8sv1.PersistentVolumeClaim
+			vmi *v1.VirtualMachineInstance
+		)
 
-			dataVolume := libdv.NewDataVolume(
-				libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
-				libdv.WithStorage(libdv.StorageWithStorageClass(sc), libdv.StorageWithBlockVolumeMode()),
+		BeforeEach(func() {
+			vmi = nil
+
+			nodeName := libnode.GetNodeNameWithHandler()
+			address, device := CreateSCSIDisk(nodeName, []string{
+				"sector_size=1024", "physblk_exp=2", "lbpu=1", "unmap_granularity=64",
+			})
+			DeferCleanup(RemoveSCSIDisk, nodeName, address)
+
+			var (
+				pv  *k8sv1.PersistentVolume
+				err error
 			)
-			dataVolume, err := virtClient.CdiClient().CdiV1beta1().DataVolumes(testsuite.GetTestNamespace(nil)).Create(context.Background(), dataVolume, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			libstorage.EventuallyDV(dataVolume, 240, Or(HaveSucceeded(), WaitForFirstConsumer()))
-
-			vmi := libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				libvmi.WithPersistentVolumeClaim("disk0", dataVolume.Name),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
-
-			vmi.Spec.Domain.Devices.Disks[0].BlockSize = &v1.BlockSize{MatchVolume: &v1.FeatureState{}}
-
-			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
-			runningVMISpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
-			Expect(err).ToNot(HaveOccurred())
-
-			disks := runningVMISpec.Devices.Disks
-			Expect(vmi.Spec.Domain.Devices.Disks).To(HaveLen(len(disks)))
-
-			Expect(disks[0].Alias.GetName()).To(Equal("disk0"))
-			Expect(disks[0].BlockIO).ToNot(BeNil())
-			Expect(disks[0].BlockIO.LogicalBlockSize).To(SatisfyAny(Equal(uint(512)), Equal(uint(4096))))
-			Expect(disks[0].BlockIO.PhysicalBlockSize).To(SatisfyAny(Equal(uint(512)), Equal(uint(4096))))
-			if discard := disks[0].BlockIO.DiscardGranularity; discard != nil {
-				Expect(*discard%disks[0].BlockIO.LogicalBlockSize).To(Equal(uint(0)),
-					"Discard granularity must align with logical block size")
+			pv, pvc, err = CreatePVandPVCwithSCSIDisk(nodeName, device, testsuite.GetTestNamespace(nil),
+				"scsi-disks-blocksize", "scsipv", "scsipvc")
+			if pv != nil {
+				DeferCleanup(func() {
+					Expect(virtClient.CoreV1().PersistentVolumes().Delete(context.Background(), pv.Name, metav1.DeleteOptions{})).To(Succeed())
+				})
 			}
+			Expect(err).ToNot(HaveOccurred(), "Failed to create PV and PVC for scsi disk")
+		})
+
+		AfterEach(func() {
+			if vmi == nil {
+				return
+			}
+			err := virtClient.VirtualMachineInstance(vmi.Namespace).Delete(context.Background(), vmi.Name, metav1.DeleteOptions{})
+			Expect(err).To(Or(
+				Not(HaveOccurred()),
+				MatchError(errors.IsNotFound, "errors.IsNotFound"),
+			))
+			Expect(libwait.WaitForVirtualMachineToDisappearWithTimeout(vmi, 180*time.Second)).To(Succeed())
+		})
+
+		It("[test_id:6966]Should expose the volume block sizes to the guest when set to match volume", func() {
+			const diskSerial = "matchvolume"
+			vmi = libvmifact.NewAlpineWithTestTooling(
+				libvmi.WithNamespace(testsuite.GetTestNamespace(nil)),
+				libvmi.WithPersistentVolumeClaim("blocksize", pvc.Name,
+					libvmi.WithDiskMatchVolumeBlockSize(),
+					func(d *v1.Disk) { d.Serial = diskSerial },
+				),
+			)
+			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, flags.StartupTimeoutSecondsXLarge())
+			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+
+			output, err := console.RunCommandAndStoreOutput(vmi, fmt.Sprintf(
+				"lsblk --nodeps -bno log-sec,phy-sec,disc-gran /dev/disk/by-id/virtio-%s",
+				diskSerial), 30*time.Second)
+			Expect(err).ToNot(HaveOccurred())
+
+			var logical, physical, discard uint
+			_, err = fmt.Sscan(output, &logical, &physical, &discard)
+			Expect(err).ToNot(HaveOccurred(), "unexpected guest output %q", output)
+
+			Expect(logical).To(Equal(uint(1024)), "logical block size")
+			Expect(physical).To(Equal(uint(4096)), "physical block size")
+			Expect(discard).To(Equal(uint(65536)), "discard granularity")
 		})
 	})
 })
