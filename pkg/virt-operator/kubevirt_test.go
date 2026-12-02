@@ -96,8 +96,9 @@ const (
 	// +1 for ContainerPathVolumes webhook (always enabled in tests)
 	// +1 for virt-exportproxy HPA
 	// +2 for the host-device ValidatingAdmissionPolicy and its binding
-	resourceCount = 97 + virtTemplateResourceCount
-	patchCount    = 65 + virtTemplatePatchCount
+	// +1 for the LaunchData CRD
+	resourceCount = 98 + virtTemplateResourceCount
+	patchCount    = 66 + virtTemplatePatchCount
 	updateCount   = 33 + virtTemplateUpdateCount
 
 	// 1 because a temporary validation webhook is created to block new CRDs until api server is deployed
@@ -123,6 +124,7 @@ var (
 		components.NewMigrationPolicyCrd, components.NewVirtualMachinePreferenceCrd,
 		components.NewVirtualMachineClusterPreferenceCrd, components.NewVirtualMachineCloneCrd,
 		components.NewVirtualMachineBackupTrackerCrd, components.NewPluginCrd,
+		components.NewLaunchDataCrd,
 	}
 	numCRDs = len(crdFunctions) + numVirtTemplateCRDs
 
