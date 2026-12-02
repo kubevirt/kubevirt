@@ -20,6 +20,10 @@
 package compute
 
 import (
+	"encoding/json"
+	"fmt"
+	"os"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -50,6 +54,19 @@ func (s SysInfoDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, dom
 
 	domain.Spec.SysInfo.System = buildSystem(vmi.Spec.Domain.Firmware, s.smBIOS)
 	domain.Spec.SysInfo.Chassis = buildChassis(vmi.Spec.Domain.Chassis)
+
+	// Init-data OEM strings from the LaunchData CR, placed in the pod by
+	// virt-controller. A parse failure must abort the conversion: launching
+	// anyway would populate the hardware launch register with the digest of
+	// init-data the guest never receives, which the guest can only diagnose as
+	// a failed attestation after it has already booted.
+	if oemJSON := os.Getenv(v1.LaunchDataOEMStringsEnvVar); oemJSON != "" {
+		var oemStrings []string
+		if err := json.Unmarshal([]byte(oemJSON), &oemStrings); err != nil {
+			return fmt.Errorf("failed to parse %s: %v", v1.LaunchDataOEMStringsEnvVar, err)
+		}
+		domain.Spec.SysInfo.OEMStrings = &api.OEMStrings{Entry: oemStrings}
+	}
 
 	return nil
 }

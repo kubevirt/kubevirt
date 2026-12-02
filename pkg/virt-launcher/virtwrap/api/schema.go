@@ -1238,6 +1238,15 @@ type SysInfo struct {
 	BIOS      []Entry `xml:"bios>entry"`
 	BaseBoard []Entry `xml:"baseBoard>entry"`
 	Chassis   []Entry `xml:"chassis>entry"`
+	// A pointer, unlike the siblings above, so that a VM without init-data keeps
+	// the exact domain XML it had before this field existed. The `a>b` form
+	// always emits the parent element and ignores omitempty, which would add an
+	// empty <oemStrings> to every VM for a feature that is behind a gate.
+	OEMStrings *OEMStrings `xml:"oemStrings,omitempty"`
+}
+
+type OEMStrings struct {
+	Entry []string `xml:"entry"`
 }
 
 type Entry struct {
@@ -1248,6 +1257,14 @@ type Entry struct {
 //END OS --------------------
 //BEGIN LaunchSecurity --------------------
 
+type LaunchSecurityTDX struct {
+	MRConfigId string `xml:"mrConfigId,omitempty"`
+}
+
+type LaunchSecuritySNP struct {
+	HostData string `xml:"hostData,omitempty"`
+}
+
 type LaunchSecurity struct {
 	Type                   string `xml:"type,attr"`
 	DHCert                 string `xml:"dhCert,omitempty"`
@@ -1256,6 +1273,8 @@ type LaunchSecurity struct {
 	ReducedPhysBits        string `xml:"reducedPhysBits,omitempty"`
 	Policy                 string `xml:"policy,omitempty"`
 	QuoteGenerationService *QGS   `xml:"quoteGenerationService,omitempty"`
+	LaunchSecurityTDX
+	LaunchSecuritySNP
 }
 
 type QGS struct {

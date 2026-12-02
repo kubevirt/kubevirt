@@ -100,6 +100,34 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 		Expect(domain.Spec.LaunchSecurity.QuoteGenerationService).NotTo(BeNil())
 		Expect(domain.Spec.LaunchSecurity.QuoteGenerationService.Path).To(Equal(QGSTestSocketPath))
 	})
+
+	Context("with LaunchData values in the environment", func() {
+		const (
+			testMRConfigId = "mr-config-id-base64"
+			testHostData   = "host-data-base64"
+		)
+
+		configure := func(vmi *v1.VirtualMachineInstance) api.Domain {
+			var domain api.Domain
+			Expect(compute.NewLaunchSecurityDomainConfigurator("amd64").Configure(vmi, &domain)).To(Succeed())
+			return domain
+		}
+
+		It("should set mrConfigId on a TDX VMI", func() {
+			// GinkgoT().Setenv restores the previous value after the test.
+			GinkgoT().Setenv(v1.LaunchDataMRConfigIdEnvVar, testMRConfigId)
+
+			domain := configure(libvmi.New(withTDX()))
+			Expect(domain.Spec.LaunchSecurity.MRConfigId).To(Equal(testMRConfigId))
+		})
+
+		It("should set hostData on a SEV-SNP VMI", func() {
+			GinkgoT().Setenv(v1.LaunchDataHostDataEnvVar, testHostData)
+
+			domain := configure(libvmi.New(libvmi.WithSEV(false, true)))
+			Expect(domain.Spec.LaunchSecurity.HostData).To(Equal(testHostData))
+		})
+	})
 })
 
 func withTDX() libvmi.Option {
