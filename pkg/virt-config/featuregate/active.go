@@ -57,6 +57,13 @@ const (
 	// VSOCK enables the AF_VSOCK host-guest communication channel for VMs.
 	VSOCKGate = "VSOCK"
 
+	// Owner: sig-compute
+	// Alpha: v1.11.0
+	//
+	// InjectLaunchData enables the LaunchData CR, which carries launch-time
+	// attestation values (init-data) for confidential VMs (TDX, SEV-SNP).
+	InjectLaunchData = "InjectLaunchData"
+
 	// AlignCPUsGate allows emulator thread to assign two extra CPUs if needed to complete even parity.
 	AlignCPUsGate = "AlignCPUs"
 
@@ -367,6 +374,7 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: WorkloadEncryptionSEV, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: WorkloadEncryptionTDX, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: VSOCKGate, State: Beta})
+	RegisterFeatureGate(FeatureGate{Name: InjectLaunchData, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: AlignCPUsGate, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: NodeRestrictionGate, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: VirtIOFSStorageVolumeGate, State: Alpha})
