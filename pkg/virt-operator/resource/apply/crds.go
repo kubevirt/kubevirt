@@ -15,7 +15,6 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
-	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
 func getSubresourcesForVersion(crd *extv1.CustomResourceDefinition, version string) *extv1.CustomResourceSubresources {
@@ -47,22 +46,37 @@ func needsSubresourceStatusDisable(crdTargetVersion *extv1.CustomResourceDefinit
 		(crdTargetVersion.Subresources != nil && crdTargetVersion.Subresources.Status != nil)
 }
 
+// preserveStoredCRDVersions keeps definitions Kubernetes still needs to read
+// persisted objects. The API server rejects updates that omit a version listed
+// in status.storedVersions. Keep missing definitions unserved and non-storage
+// until migration clears their history, without changing either input.
+func preserveStoredCRDVersions(crd, cachedCrd *extv1.CustomResourceDefinition) (*extv1.CustomResourceDefinition, error) {
+	updated := crd
+	for _, storedVersion := range cachedCrd.Status.StoredVersions {
+		hasName := func(v extv1.CustomResourceDefinitionVersion) bool { return v.Name == storedVersion }
+		if slices.ContainsFunc(updated.Spec.Versions, hasName) {
+			continue
+		}
+		index := slices.IndexFunc(cachedCrd.Spec.Versions, hasName)
+		if index == -1 {
+			return nil, fmt.Errorf("unable to patch crd %s: %s is recorded in status.storedVersions but its definition is missing from spec.versions; restore the version definition before retrying", crd.Name, storedVersion)
+		}
+		if updated == crd {
+			updated = crd.DeepCopy()
+		}
+		version := cachedCrd.Spec.Versions[index].DeepCopy()
+		version.Served = false
+		version.Storage = false
+		updated.Spec.Versions = append(updated.Spec.Versions, *version)
+	}
+	return updated, nil
+}
+
 func patchCRD(client clientset.Interface, crd, cachedCrd *extv1.CustomResourceDefinition, ops []patch.PatchOption) (*extv1.CustomResourceDefinition, error) {
 	name := crd.GetName()
-	// Kubernetes requires historical storage versions to remain declared until
-	// their persisted objects have been migrated and storedVersions is updated.
-	if name == components.VIRTUALMACHINEEXPORT &&
-		slices.Contains(cachedCrd.Status.StoredVersions, "v1alpha1") &&
-		!slices.ContainsFunc(crd.Spec.Versions, func(v extv1.CustomResourceDefinitionVersion) bool { return v.Name == "v1alpha1" }) {
-		index := slices.IndexFunc(cachedCrd.Spec.Versions, func(v extv1.CustomResourceDefinitionVersion) bool { return v.Name == "v1alpha1" })
-		if index == -1 {
-			return nil, fmt.Errorf("unable to patch crd %s: v1alpha1 is recorded in status.storedVersions but its definition is missing from spec.versions; restore the version definition before retrying", name)
-		}
-		crd = crd.DeepCopy()
-		alpha := cachedCrd.Spec.Versions[index].DeepCopy()
-		alpha.Served = false
-		alpha.Storage = false
-		crd.Spec.Versions = append(crd.Spec.Versions, *alpha)
+	crd, err := preserveStoredCRDVersions(crd, cachedCrd)
+	if err != nil {
+		return nil, err
 	}
 	ops = append(ops, patch.WithReplace("/spec", crd.Spec))
 	patchBytes, err := patch.New(ops...).GeneratePayload()
