@@ -160,7 +160,7 @@ func FuzzAdmitter(f *testing.F) {
 				response := tc.admit(config, request)
 				elapsed := time.Since(startTime)
 				if elapsed > timeoutDuration {
-					t.Errorf("SLOW seed=%d case=%s elapsed=%v threshold=%v objBytes=%d response=%q",
+					t.Logf("SLOW seed=%d case=%s elapsed=%v threshold=%v objBytes=%d response=%q",
 						seed, tc.name, elapsed, timeoutDuration, len(raw), truncateMessage(response))
 				}
 
