@@ -258,6 +258,148 @@ var _ = Describe("Disruptionbudget", func() {
 			Entry("with External eviction strategy", v1.EvictionStrategyExternal),
 		)
 	})
+	Context("Controller informer event handlers", func() {
+
+		It("should enqueue VMI when a migration is updated", func() {
+			vmi := migratableVirtualMachine()
+			vmim := &v1.VirtualMachineInstanceMigration{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-migration",
+					Namespace: vmi.Namespace,
+				},
+				Spec: v1.VirtualMachineInstanceMigrationSpec{
+					VMIName: vmi.Name,
+				},
+			}
+
+			mockQueue.ExpectAdds(1)
+			controller.updateMigration(nil, vmim)
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(1))
+
+			now := metav1.Now()
+			vmim.DeletionTimestamp = &now
+			controller.updateMigration(nil, vmim)
+			Expect(mockQueue.Len()).To(Equal(1))
+		})
+
+		It("should enqueue VMI when a controlled pod is updated and ignore pods without VMI owner", func() {
+			vmi := migratableVirtualMachine()
+			pod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "virt-launcher-testvm",
+					Namespace: vmi.Namespace,
+					OwnerReferences: []metav1.OwnerReference{
+						*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind),
+					},
+				},
+			}
+
+			mockQueue.ExpectAdds(1)
+			controller.updatePod(nil, pod)
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(1))
+
+			// Pod marked for deletion should be ignored
+			now := metav1.Now()
+			deletingPod := pod.DeepCopy()
+			deletingPod.DeletionTimestamp = &now
+			controller.updatePod(nil, deletingPod)
+			Expect(mockQueue.Len()).To(Equal(1))
+
+			// Pod without controllerRef should be ignored
+			orphanPod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "orphan-pod",
+					Namespace: vmi.Namespace,
+				},
+			}
+			controller.updatePod(nil, orphanPod)
+			Expect(mockQueue.Len()).To(Equal(1))
+		})
+
+		It("should handle VMI updates and tombstone deletions gracefully", func() {
+			vmi := migratableVirtualMachine()
+
+			mockQueue.ExpectAdds(1)
+			controller.updateVirtualMachineInstance(nil, vmi)
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(1))
+
+			// Valid tombstone object
+			mockQueue.ExpectAdds(1)
+			controller.enqueueVMI(cache.DeletedFinalStateUnknown{
+				Key: vmi.Namespace + "/" + vmi.Name,
+				Obj: vmi,
+			})
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(1))
+
+			// Non-VMI object and invalid tombstone should not enqueue
+			controller.enqueueVMI("invalid-object")
+			controller.enqueueVMI(cache.DeletedFinalStateUnknown{
+				Key: "default/invalid",
+				Obj: "not-a-vmi",
+			})
+			Expect(mockQueue.Len()).To(Equal(1))
+		})
+
+		It("should handle PDB updates across resource versions, deletion timestamps, and controllerRef changes", func() {
+			vmi1 := migratableVirtualMachine()
+			vmi2 := migratableVirtualMachine()
+			vmi2.Name = "testvm-2"
+			vmi2.UID = "5678"
+
+			oldPDB := newPodDisruptionBudget(vmi1, 1)
+			oldPDB.ResourceVersion = "1"
+
+			// Same ResourceVersion should be ignored
+			sameRVPDB := oldPDB.DeepCopy()
+			controller.updatePodDisruptionBudget(oldPDB, sameRVPDB)
+			Expect(mockQueue.Len()).To(Equal(0))
+
+			// ControllerRef changed from vmi1 to vmi2 should enqueue both VMIs
+			reassignedPDB := newPodDisruptionBudget(vmi2, 1)
+			reassignedPDB.ResourceVersion = "2"
+			mockQueue.ExpectAdds(2)
+			controller.updatePodDisruptionBudget(oldPDB, reassignedPDB)
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(2))
+
+			// DeletionTimestamp set with label change should trigger deletion observation for both old and new
+			now := metav1.Now()
+			deletingPDB := oldPDB.DeepCopy()
+			deletingPDB.ResourceVersion = "3"
+			deletingPDB.DeletionTimestamp = &now
+			deletingPDB.Labels = map[string]string{"updated": "true"}
+			mockQueue.ExpectAdds(2)
+			controller.updatePodDisruptionBudget(oldPDB, deletingPDB)
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(2))
+		})
+
+		It("should handle PDB deletion via direct object, tombstone, and ignore invalid objects", func() {
+			vmi := migratableVirtualMachine()
+			pdb := newPodDisruptionBudget(vmi, 1)
+
+			// Tombstone PDB deletion
+			mockQueue.ExpectAdds(1)
+			controller.deletePodDisruptionBudget(cache.DeletedFinalStateUnknown{
+				Key: pdb.Namespace + "/" + pdb.Name,
+				Obj: pdb,
+			})
+			mockQueue.Wait()
+			Expect(mockQueue.Len()).To(Equal(1))
+
+			// Invalid objects should be ignored safely
+			controller.deletePodDisruptionBudget("invalid-object")
+			controller.deletePodDisruptionBudget(cache.DeletedFinalStateUnknown{
+				Key: "default/invalid",
+				Obj: "not-a-pdb",
+			})
+			Expect(mockQueue.Len()).To(Equal(1))
+		})
+	})
 
 	AfterEach(func() {
 		close(stop)
