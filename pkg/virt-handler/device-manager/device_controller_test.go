@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -73,6 +74,41 @@ func (fp *FakePlugin) ListAndWatch(*pluginapi.Empty, pluginapi.DevicePlugin_List
 
 func (fp *FakePlugin) Allocate(context.Context, *pluginapi.AllocateRequest) (*pluginapi.AllocateResponse, error) {
 	return &pluginapi.AllocateResponse{}, nil
+}
+
+// isolateMDEVHostPaths keeps the refresh loop off the machine's sysfs.
+// A host that has mediated devices otherwise reaches the device handler
+// mock from the loop goroutine.
+func isolateMDEVHostPaths() {
+	empty := GinkgoT().TempDir()
+	devices := filepath.Join(empty, "devices")
+	bus := filepath.Join(empty, "bus")
+	Expect(os.MkdirAll(devices, 0o755)).To(Succeed())
+	Expect(os.MkdirAll(bus, 0o755)).To(Succeed())
+
+	origBus, origBase, origState := mdevClassBusPath, mdevBasePath, managedMdevTypesStateFile
+	mdevClassBusPath = bus
+	mdevBasePath = devices
+	managedMdevTypesStateFile = filepath.Join(empty, "managed-mdev-types")
+	DeferCleanup(func() {
+		mdevClassBusPath = origBus
+		mdevBasePath = origBase
+		managedMdevTypesStateFile = origState
+	})
+}
+
+func runMediatedRefreshLoop(deviceController *DeviceController) {
+	stopCh := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer GinkgoRecover()
+		defer close(done)
+		deviceController.runMediatedDeviceRefreshLoop(stopCh)
+	}()
+	DeferCleanup(func() {
+		close(stopCh)
+		Eventually(done).WithTimeout(2 * time.Second).Should(BeClosed())
+	})
 }
 
 func NewFakePlugin(name string, path string) *FakePlugin {
@@ -323,6 +359,7 @@ var _ = Describe("Device Controller", func() {
 		})
 
 		It("does not scan while no mediated device types are desired", func() {
+			isolateMDEVHostPaths()
 			Expect(fakeNodeStore.Add(&k8sv1.Node{ObjectMeta: metav1.ObjectMeta{Name: host}})).To(Succeed())
 			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 				MediatedDevicesConfiguration: &v1.MediatedDevicesConfiguration{},
@@ -331,10 +368,7 @@ var _ = Describe("Device Controller", func() {
 			deviceController.mdevBurstInterval = 5 * time.Millisecond
 			deviceController.mdevBurstDuration = 40 * time.Millisecond
 			deviceController.mdevSlowInterval = time.Hour
-
-			stopCh := make(chan struct{})
-			defer close(stopCh)
-			go deviceController.runMediatedDeviceRefreshLoop(stopCh)
+			runMediatedRefreshLoop(deviceController)
 
 			Consistently(func() int64 {
 				return deviceController.mdevRefreshCalls.Load()
@@ -342,6 +376,7 @@ var _ = Describe("Device Controller", func() {
 		})
 
 		It("scans on the short burst when mediated device types are desired", func() {
+			isolateMDEVHostPaths()
 			Expect(fakeNodeStore.Add(&k8sv1.Node{ObjectMeta: metav1.ObjectMeta{Name: host}})).To(Succeed())
 			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 				MediatedDevicesConfiguration: &v1.MediatedDevicesConfiguration{
@@ -352,10 +387,7 @@ var _ = Describe("Device Controller", func() {
 			deviceController.mdevBurstInterval = 5 * time.Millisecond
 			deviceController.mdevBurstDuration = time.Second
 			deviceController.mdevSlowInterval = time.Hour
-
-			stopCh := make(chan struct{})
-			defer close(stopCh)
-			go deviceController.runMediatedDeviceRefreshLoop(stopCh)
+			runMediatedRefreshLoop(deviceController)
 
 			Eventually(func() int64 {
 				return deviceController.mdevRefreshCalls.Load()
