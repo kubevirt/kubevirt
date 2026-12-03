@@ -21,6 +21,7 @@ package hostdevice
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -69,12 +70,7 @@ func isRamFBSet(hostDeviceMetadata HostDeviceMetaData) bool {
 			*hostDeviceMetadata.VirtualGPUOptions.Display.RamFB.Enabled)
 }
 func isVgpuDisplaySetIn(hostDevicesData []HostDeviceMetaData) bool {
-	for _, hostDeviceData := range hostDevicesData {
-		if isVgpuDisplaySet(hostDeviceData) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(hostDevicesData, isVgpuDisplaySet)
 }
 
 func CreateMDEVHostDevices(hostDevicesData []HostDeviceMetaData, mdevAddrPool AddressPooler, enableDefaultDisplay bool) ([]api.HostDevice, error) {

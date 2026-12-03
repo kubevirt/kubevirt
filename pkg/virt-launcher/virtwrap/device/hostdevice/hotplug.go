@@ -45,7 +45,7 @@ type DeviceDetacher interface {
 type EventRegistrar interface {
 	Register() error
 	Deregister() error
-	EventChannel() <-chan interface{}
+	EventChannel() <-chan any
 }
 
 func SafelyDetachHostDevices(hostDevices []api.HostDevice, eventDetach EventRegistrar, dom DeviceDetacher, timeout time.Duration) error {
