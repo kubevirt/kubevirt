@@ -155,7 +155,6 @@ linters:
       - tests/network/vmi_lifecycle\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
-      - tests/network/vmi_portranges\.go$
       - tests/network/vmi_subdomain\.go$
 formatters:
   enable:
@@ -191,5 +190,4 @@ formatters:
       - tests/network/vmi_lifecycle\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
-      - tests/network/vmi_portranges\.go$
       - tests/network/vmi_subdomain\.go$
