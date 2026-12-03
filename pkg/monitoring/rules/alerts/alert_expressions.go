@@ -45,9 +45,6 @@ func lowReadyWithNodeAlertExpr(namespace, component string) string {
 
 func noReadyAlertExpr(component string) string {
 	ready := fmt.Sprintf("cluster:kubevirt_virt_%s_ready:sum == 0", component)
-	if component == "operator" {
-		return ready
-	}
 	return fmt.Sprintf(
 		"%s and cluster:kubevirt_virt_%s_pods_running:count > 0",
 		ready, component,

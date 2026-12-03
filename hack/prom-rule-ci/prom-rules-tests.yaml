@@ -109,6 +109,9 @@ tests:
         alertname: NoReadyVirtController
         exp_alerts: [ ]
       - eval_time: 15m
+        alertname: NoReadyVirtOperator
+        exp_alerts: [ ]
+      - eval_time: 15m
         alertname: NoReadyVirtHandler
         exp_alerts: [ ]
       # it must clear again once operators are healthy
@@ -805,6 +808,8 @@ tests:
               namespace: "ci"
 
   # Scaled to 0: falls back to the Deployment's replica count.
+  # Scaled to 0 is VirtOperatorDown's scenario, not NoReady: the
+  # pods_running guard keeps NoReadyVirtOperator silent.
   - interval: 1m
     input_series:
       - series: 'kube_deployment_status_replicas{namespace="ci", deployment="virt-operator"}'
@@ -829,18 +834,10 @@ tests:
               namespace: "ci"
       - eval_time: 10m
         alertname: NoReadyVirtOperator
-        exp_alerts:
-          - exp_annotations:
-              summary: "No ready virt-operator was detected for the last 10 min."
-              runbook_url: "https://kubevirt.io/monitoring/runbooks/NoReadyVirtOperator"
-            exp_labels:
-              severity: "critical"
-              operator_health_impact: "critical"
-              kubernetes_operator_part_of: "kubevirt"
-              kubernetes_operator_component: "kubevirt"
-              namespace: "ci"
+        exp_alerts: [ ]
 
   # Scaled to 0: falls back to the DaemonSet's ready count.
+  # Scaled to 0 is VirtHandlerDown's scenario, not NoReady.
   - interval: 1m
     input_series:
       - series: 'kube_daemonset_status_number_ready{namespace="ci", daemonset="virt-handler"}'
@@ -863,6 +860,9 @@ tests:
               kubernetes_operator_part_of: "kubevirt"
               kubernetes_operator_component: "kubevirt"
               namespace: "ci"
+      - eval_time: 10m
+        alertname: NoReadyVirtHandler
+        exp_alerts: [ ]
 
   # App stops self-reporting (own scrape down) but pod is still Running: real not-ready, must fire.
   - interval: 1m
@@ -890,6 +890,34 @@ tests:
           - exp_annotations:
               summary: "No ready virt-controller was detected for the last 10 min."
               runbook_url: "https://kubevirt.io/monitoring/runbooks/NoReadyVirtController"
+            exp_labels:
+              severity: "critical"
+              operator_health_impact: "critical"
+              kubernetes_operator_part_of: "kubevirt"
+              kubernetes_operator_component: "kubevirt"
+              namespace: "ci"
+
+  # virt-handler app stops self-reporting (own scrape down) but pod is
+  # still Running: real not-ready, must fire.
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{pod="virt-handler-1", namespace="ci", phase="Running"}'
+        values: "1+0x15"
+      - series: 'up{namespace="ci", pod="virt-handler-1"}'
+        values: "1 1 1 1 1 0 0 0 0 0 0 0 0 0 0 0"
+      - series: 'kubevirt_virt_handler_ready_status{namespace="ci", pod="virt-handler-1"}'
+        values: "1 1 1 1 1 stale stale stale stale stale stale stale stale stale stale stale"
+
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: NoReadyVirtHandler
+        exp_alerts: [ ]
+      - eval_time: 15m
+        alertname: NoReadyVirtHandler
+        exp_alerts:
+          - exp_annotations:
+              summary: "No ready virt-handler was detected for the last 10 min."
+              runbook_url: "https://kubevirt.io/monitoring/runbooks/NoReadyVirtHandler"
             exp_labels:
               severity: "critical"
               operator_health_impact: "critical"
