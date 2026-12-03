@@ -32,11 +32,13 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "kubevirt.io/api/core/v1"
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
 	"kubevirt.io/client-go/kubecli"
 
+	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
@@ -583,8 +585,10 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 			Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).ToNot(Equal(originalPVCName))
 
 			By("Starting the restored VM and verifying the cloned state is intact")
-			newVM.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
-			newVM, err = virtClient.VirtualMachine(newVM.Namespace).Update(context.Background(), newVM, metav1.UpdateOptions{})
+			patchData, err := patch.New(patch.WithReplace("/spec/runStrategy", v1.RunStrategyAlways)).GeneratePayload()
+			Expect(err).ToNot(HaveOccurred())
+
+			newVM, err = virtClient.VirtualMachine(newVM.Namespace).Patch(context.Background(), newVM.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Eventually(matcher.ThisVM(newVM)).WithTimeout(360 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())
 			newVMI, err := virtClient.VirtualMachineInstance(newVM.Namespace).Get(context.Background(), newVM.Name, metav1.GetOptions{})
