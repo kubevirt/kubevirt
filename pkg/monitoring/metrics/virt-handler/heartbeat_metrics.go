@@ -27,7 +27,6 @@ import (
 var (
 	heartbeatMetrics = []operatormetrics.Metric{
 		heartbeatNodePatchesTotal,
-		heartbeatLeaseRenewalsTotal,
 	}
 
 	heartbeatNodePatchesTotal = operatormetrics.NewCounter(
@@ -35,18 +34,6 @@ var (
 			Name: "kubevirt_heartbeat_node_patches_total",
 			Help: "Total number of successful Node patches sent by the virt-handler heartbeat, including shutdown.",
 		},
-	)
-
-	// heartbeatLeaseRenewalsTotal is registered before the Lease writer exists.
-	// A CounterVec has no series until the first observation, so do not increment
-	// it with a zero value. The HeartbeatLease writer will count result=success
-	// and result=error.
-	heartbeatLeaseRenewalsTotal = operatormetrics.NewCounterVec(
-		operatormetrics.MetricOpts{
-			Name: "kubevirt_heartbeat_lease_renewals_total",
-			Help: "Total virt-handler heartbeat Lease renew attempts, partitioned by result (success or error).",
-		},
-		[]string{"result"},
 	)
 )
 

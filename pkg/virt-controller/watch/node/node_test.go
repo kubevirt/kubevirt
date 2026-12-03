@@ -218,6 +218,7 @@ var _ = Describe("Node controller with", func() {
 			sanityExecute()
 			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
 			Expect(nodeUnresponsiveCount()).To(Equal(before + 1))
+			Expect(controller.unresponsiveNodes).To(HaveKey(node.Name))
 
 			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(0)
 			Expect(nodeInformer.GetStore().Update(node)).To(Succeed())
@@ -230,6 +231,7 @@ var _ = Describe("Node controller with", func() {
 			Expect(controller.execute(node.Name)).To(Succeed())
 			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
 			Expect(nodeUnresponsiveCount()).To(Equal(before + 2))
+			Expect(controller.unresponsiveNodes).To(HaveKey(node.Name))
 		})
 		DescribeTable("should set a vmi without a pod to failed state if the vmi is in ", func(phase v1.VirtualMachineInstancePhase) {
 			node := NewUnhealthyNode("testnode")
