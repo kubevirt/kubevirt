@@ -37,6 +37,7 @@ import (
 
 	virtv1 "kubevirt.io/api/core/v1"
 
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	virtutil "kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
@@ -245,15 +246,21 @@ var _ = Describe("Heartbeat", func() {
 		}
 
 		It("should keep the annotation and skip the lease while the gate is off", func() {
+			success := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)
+			failed := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)
 			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(), "mynode", "/var/lib/kubelet")
 			heartbeat.do()
 
 			Expect(nodeAnnotation()).NotTo(BeEmpty())
 			_, err := getLease()
 			Expect(err).To(HaveOccurred())
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)).To(Equal(success))
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)).To(Equal(failed))
 		})
 
 		It("should renew a lease and stop writing the annotation after the first success", func() {
+			success := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)
+			failed := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)
 			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
 			heartbeat.do()
 
@@ -276,6 +283,8 @@ var _ = Describe("Heartbeat", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(lease.Spec.RenewTime.Time).To(BeTemporally(">", firstRenew))
 			Expect(nodeAnnotation()).To(BeEmpty())
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)).To(Equal(success + 2))
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)).To(Equal(failed))
 		})
 
 		It("should keep writing the annotation when the lease renew fails", func() {
@@ -285,12 +294,16 @@ var _ = Describe("Heartbeat", func() {
 			fakeClient.PrependReactor("create", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
 				return true, nil, fmt.Errorf("lease create failed")
 			})
+			success := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)
+			failed := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)
 			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
 			heartbeat.do()
 
 			Expect(nodeAnnotation()).NotTo(BeEmpty())
 			_, err := getLease()
 			Expect(err).To(HaveOccurred())
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)).To(Equal(success))
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)).To(Equal(failed + 1))
 		})
 
 		It("should write a fresh annotation when the gate turns off and leave the lease", func() {
@@ -558,6 +571,12 @@ func (f *fakeDeviceController) Initialized() bool {
 
 func (f *fakeDeviceController) RefreshMediatedDeviceTypes() {
 	return
+}
+
+func heartbeatLeaseRenewalCount(result string) float64 {
+	count, err := metrics.GetHeartbeatLeaseRenewalCount(result)
+	Expect(err).NotTo(HaveOccurred())
+	return count
 }
 
 func config(featuregates ...string) *virtconfig.ClusterConfig {

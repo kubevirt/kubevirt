@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "component_metrics.go",
         "guest_metrics.go",
+        "heartbeat_lease_metrics.go",
         "machine_type.go",
         "metrics.go",
         "version_metrics.go",
@@ -20,6 +21,7 @@ go_library(
         "//pkg/monitoring/metrics/virt-handler/migrationdomainstats:go_default_library",
         "//staging/src/kubevirt.io/client-go/log:go_default_library",
         "//staging/src/kubevirt.io/client-go/version:go_default_library",
+        "//vendor/github.com/prometheus/client_model/go:go_default_library",
         "//vendor/github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics:go_default_library",
         "//vendor/k8s.io/client-go/tools/cache:go_default_library",
         "//vendor/libvirt.org/go/libvirtxml:go_default_library",

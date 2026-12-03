@@ -12,6 +12,7 @@
 | kubevirt_exportproxy_active_transfers | Metric | Gauge | Number of admitted export transfers currently being proxied. |
 | kubevirt_exportproxy_transferred_bytes_total | Metric | Counter | Total number of bytes transferred by the export proxy since startup. |
 | kubevirt_exportproxy_transfers_total | Metric | Counter | Total admitted export transfers since startup. Excludes unauthorized and forbidden responses. |
+| kubevirt_heartbeat_lease_renewals_total | Metric | Counter | Total virt-handler heartbeat Lease renew attempts, partitioned by result (success or error). |
 | kubevirt_info | Metric | Gauge | Version information. |
 | kubevirt_node_deprecated_machine_types | Metric | Gauge | List of deprecated machine types based on the capabilities of individual nodes, as detected by virt-handler. |
 | kubevirt_portforward_active_tunnels | Metric | Gauge | Amount of active portforward tunnels, broken down by namespace and vmi name. |

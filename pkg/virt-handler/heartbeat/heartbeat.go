@@ -44,6 +44,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	virtutil "kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
@@ -295,6 +296,7 @@ func (h *HeartBeat) renewLease() {
 	}
 	if h.leases == nil || h.namespace == "" {
 		log.DefaultLogger().Errorf("HeartbeatLease is enabled but virt-handler has no lease client")
+		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
 		return
 	}
 
@@ -318,6 +320,7 @@ func (h *HeartBeat) renewLease() {
 	})
 	if err != nil {
 		log.DefaultLogger().Reason(err).Errorf("Can't marshal heartbeat lease %s", name)
+		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
 		return
 	}
 
@@ -343,9 +346,11 @@ func (h *HeartBeat) renewLease() {
 	}
 	if err != nil {
 		log.DefaultLogger().Reason(err).Errorf("Can't renew heartbeat lease %s/%s", h.namespace, name)
+		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
 		return
 	}
 
+	metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalSuccess)
 	h.mu.Lock()
 	h.leaseRenewed = true
 	h.mu.Unlock()
