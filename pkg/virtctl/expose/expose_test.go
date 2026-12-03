@@ -260,7 +260,7 @@ var _ = Describe("Expose", func() {
 				Entry("with VirtualMachineInstanceReplicaSet", "vmirs"),
 			)
 
-			DescribeTable("to create a service and warn that target-port is ignored", func(resType string) {
+			DescribeTable("to create a service and warn that target-port is ignored without port", func(resType string) {
 				resName := getResName(resType)
 				_, errOut, err := testing.NewRepeatableVirtctlCommandWithOutAndErr(
 					expose.COMMAND_EXPOSE, resType, resName, "--name", serviceName, "--target-port", "8080",
