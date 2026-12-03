@@ -34,7 +34,12 @@ Return `ActionSkip` to leave a pod untouched, `ActionFail` for a terminal failur
 or `ActionNotReady` for a Running pod without readiness. With no hook, the
 simulator binds launcher pods and reports them Running and Ready.
 
-`CustomStatus` replaces the generated status after binding the pod.
+`CustomStatus` replaces the generated status after binding the pod. The sandbox
+failure example in `compute/vm_lifecycle_test.go` uses it to keep a pod Pending
+with `PodScheduled=True` and `PodReadyToStartContainers=False`, then checks the
+failure reason on both the VMI and VM. Its fixed, backdated transition timestamp
+avoids waiting through the controller's grace period. This exercises condition
+propagation; kubelet and CNI behavior still require end-to-end coverage.
 
 Hooks receive a deep copy of the pod and can run repeatedly. Return stable status
 for persistent failures; unchanged status does not cause another API write.
