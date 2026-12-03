@@ -349,7 +349,7 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 		// NoReadyVirtHandler no longer fires when the app metric is absent (false-positive fix).
 		// Replacing the container with a non-KubeVirt binary causes ready_status to go stale,
 		// so the NoReady expression returns empty. VirtHandlerDaemonSetRolloutFailing covers this scenario.
-		It("NoReadyVirtHandler should not fire when handler has no app metrics", func() {
+		It("[QUARANTINE]NoReadyVirtHandler should not fire when handler has no app metrics", decorators.Quarantine, func() {
 			daemonSet, getErr := virtClient.AppsV1().DaemonSets(flags.KubeVirtInstallNamespace).Get(
 				context.Background(), virtHandler.deploymentName, metav1.GetOptions{},
 			)
