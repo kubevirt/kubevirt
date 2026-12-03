@@ -16,6 +16,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
+	"golang.org/x/sys/unix"
 
 	v1 "kubevirt.io/api/core/v1"
 	api2 "kubevirt.io/client-go/api"
@@ -507,5 +508,26 @@ var _ = Describe("LibvirtHelper", func() {
 			Entry("multiple shared filesystems", "/foo/bar1:/foo/bar2", "shared_filesystems = [ \"/foo/bar1\", \"/foo/bar2\" ]"),
 		)
 
+		It("should set max_core from RLIMIT_CORE hard limit", func() {
+			confPath := filepath.Join(GinkgoT().TempDir(), "qemu.conf")
+			Expect(os.WriteFile(confPath, []byte("dummy = 1\n"), 0644)).To(Succeed())
+
+			Expect(configureQemuConf(confPath)).To(Succeed())
+
+			var rlim unix.Rlimit
+			Expect(unix.Getrlimit(unix.RLIMIT_CORE, &rlim)).To(Succeed())
+			content, err := os.ReadFile(confPath)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(strings.Split(string(content), "\n")).To(ContainElement("max_core = " + maxCoreConfValue(rlim.Max)))
+		})
+
+		DescribeTable("maxCoreConfValue",
+			func(hardLimit uint64, expected string) {
+				Expect(maxCoreConfValue(hardLimit)).To(Equal(expected))
+			},
+			Entry("zero", uint64(0), "0"),
+			Entry("bytes", uint64(1048576), "1048576"),
+			Entry("unlimited", uint64(unix.RLIM_INFINITY), `"unlimited"`),
+		)
 	})
 })
