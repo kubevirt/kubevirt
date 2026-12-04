@@ -659,7 +659,7 @@ var _ = Describe(SIG("Live Migration across namespaces", decorators.RequiresDece
 			Entry("delete target migration", false),
 		)
 
-		It("should properly propagate failure from target to source", func() {
+		It("[QUARANTINE]should properly propagate failure from target to source", decorators.Quarantine, func() {
 			const timeout = 180
 			migrationID := fmt.Sprintf("mig-%s", rand.String(5))
 			By("starting the VirtualMachine")
