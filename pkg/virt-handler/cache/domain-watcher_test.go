@@ -23,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -32,9 +33,14 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
+	"k8s.io/client-go/tools/cache"
 
+	v1 "kubevirt.io/api/core/v1"
+
+	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	cmdserver "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cmd-server"
@@ -489,7 +495,222 @@ var _ = Describe("Domain Watcher", func() {
 		})
 	})
 
+	Context("VMI-based socket discovery", func() {
+		const (
+			thisNode  = "this-node"
+			otherNode = "other-node"
+		)
+
+		var vmiStore cache.Store
+
+		vmiKeyFunc := func(obj any) (string, error) {
+			vmi := obj.(*v1.VirtualMachineInstance)
+			return vmi.Namespace + "/" + vmi.Name, nil
+		}
+
+		BeforeEach(func() {
+			vmiStore = cache.NewStore(vmiKeyFunc)
+			cmdclient.SetPodsBaseDir(GinkgoT().TempDir())
+			// Discovery filters ActivePods by node name, so every VMI below
+			// has to claim a pod on the node these tests run as.
+			GinkgoT().Setenv("NODE_NAME", thisNode)
+		})
+
+		// podSocketDir prepares the directory a launcher socket lives in,
+		// and returns the socket path itself without creating it.
+		podSocketDir := func(podUID string) string {
+			Expect(os.MkdirAll(cmdclient.SocketDirectoryOnHost(podUID), 0755)).To(Succeed())
+			return cmdclient.SocketFilePathOnHost(podUID)
+		}
+
+		createSocketForPod := func(podUID string) string {
+			socketPath := podSocketDir(podUID)
+			f, err := os.Create(socketPath)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(f.Close()).To(Succeed())
+			return socketPath
+		}
+
+		addVMI := func(name string, activePods map[types.UID]string) {
+			Expect(vmiStore.Add(&v1.VirtualMachineInstance{
+				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "ns", UID: types.UID("uid-" + name)},
+				Status:     v1.VirtualMachineInstanceStatus{ActivePods: activePods},
+			})).To(Succeed())
+		}
+
+		It("should discover sockets for VMI with ActivePods", func() {
+			const podUID = "pod-uid-1"
+			createSocketForPod(podUID)
+			addVMI("test-vmi", map[types.UID]string{podUID: thisNode})
+
+			entries := vmiSocketSource(vmiStore)()
+			Expect(entries).To(HaveLen(1))
+			Expect(entries[0].path).To(Equal(cmdclient.SocketFilePathOnHost(podUID)))
+			Expect(entries[0].newDomain(api.DomainStatus{}).Name).To(Equal("test-vmi"))
+		})
+
+		It("should skip pods whose socket does not exist on disk", func() {
+			addVMI("no-socket-vmi", map[types.UID]string{"nonexistent-pod": thisNode})
+
+			Expect(vmiSocketSource(vmiStore)()).To(BeEmpty())
+		})
+
+		It("should discover sockets for multiple VMIs", func() {
+			const pod1, pod2 = "pod-uid-a", "pod-uid-b"
+			createSocketForPod(pod1)
+			createSocketForPod(pod2)
+			addVMI("vmi-1", map[types.UID]string{pod1: thisNode})
+			addVMI("vmi-2", map[types.UID]string{pod2: thisNode})
+
+			Expect(vmiSocketSource(vmiStore)()).To(HaveLen(2))
+		})
+
+		It("should handle VMI with no ActivePods", func() {
+			addVMI("empty-vmi", nil)
+
+			Expect(vmiSocketSource(vmiStore)()).To(BeEmpty())
+		})
+
+		It("should skip ActivePods entries for other nodes without touching the filesystem", func() {
+			const localPod, remotePod = "local-pod-uid", "remote-pod-uid"
+			// Both sockets exist on this filesystem. Only the node name
+			// distinguishes them, so a missing node filter would find two.
+			createSocketForPod(localPod)
+			createSocketForPod(remotePod)
+			addVMI("node-filtered-vmi", map[types.UID]string{localPod: thisNode, remotePod: otherNode})
+
+			entries := vmiSocketSource(vmiStore)()
+			Expect(entries).To(HaveLen(1))
+			Expect(entries[0].path).To(Equal(cmdclient.SocketFilePathOnHost(localPod)))
+		})
+
+		It("should report no socket for a VMI with more than one local socket", func() {
+			const first, second = "first-pod-uid", "second-pod-uid"
+			createSocketForPod(first)
+			createSocketForPod(second)
+			addVMI("ambiguous-vmi", map[types.UID]string{first: thisNode, second: thisNode})
+
+			// Domains are keyed by namespace/name, so emitting one event per
+			// socket would make the two launchers overwrite each other every
+			// resync. Reporting neither is what GetLauncherClient does too.
+			Expect(vmiSocketSource(vmiStore)()).To(BeEmpty())
+		})
+
+		It("should discover only the local pod during migration", func() {
+			const localPod, remotePod = "local-pod", "remote-pod"
+			createSocketForPod(localPod)
+			// Do not create a socket for the remote pod, it is on another node
+			addVMI("migrating-vmi", map[types.UID]string{localPod: thisNode, remotePod: otherNode})
+
+			entries := vmiSocketSource(vmiStore)()
+			Expect(entries).To(HaveLen(1))
+			Expect(entries[0].path).To(Equal(cmdclient.SocketFilePathOnHost(localPod)))
+		})
+
+		It("should return nil when vmiStore is nil", func() {
+			Expect(vmiSocketSource(nil)()).To(BeNil())
+		})
+
+		It("should list a launcher that started while virt-handler was down", func() {
+			const podUID = "restarted-pod-uid"
+			runLauncher(podSocketDir(podUID), "restarted-vmi")
+			addVMI("restarted-vmi", map[types.UID]string{podUID: thisNode})
+
+			// This is the case the ghost record cache cannot serve: nothing
+			// wrote a record for a launcher that came up while virt-handler
+			// was not running, so its cache is empty.
+			ghosts := InitializeGhostRecordCache(
+				NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()),
+			)
+			Expect(domainsFrom(ghostRecordSocketSource(ghosts))).To(BeEmpty())
+
+			domains := domainsFrom(vmiSocketSource(vmiStore))
+			Expect(domains).To(HaveLen(1))
+			Expect(domains[0].Name).To(Equal("restarted-vmi"))
+		})
+
+		It("should report no domains while the VMI store is still empty", func() {
+			// The domain informer must not list before the VMI informer has
+			// synced: an early list would report no domains at all and sync
+			// an empty domain cache over a node full of running VMIs.
+			const podUID = "unsynced-pod-uid"
+			runLauncher(podSocketDir(podUID), "unsynced-vmi")
+
+			Expect(domainsFrom(vmiSocketSource(vmiStore))).To(BeEmpty())
+
+			addVMI("unsynced-vmi", map[types.UID]string{podUID: thisNode})
+			Expect(domainsFrom(vmiSocketSource(vmiStore))).To(HaveLen(1))
+		})
+
+		It("should report Unknown for a socket that exists but cannot be dialled", func() {
+			const podUID = "undiallable-pod-uid"
+			Expect(os.WriteFile(podSocketDir(podUID), []byte("not-a-socket"), 0644)).To(Succeed())
+			addVMI("unknown-vmi", map[types.UID]string{podUID: thisNode})
+
+			// The file exists but is not a socket, so the dial fails and the
+			// domain is preserved with Unknown rather than dropped, which is
+			// what sync() skips.
+			domains := domainsFrom(vmiSocketSource(vmiStore))
+			Expect(domains).To(HaveLen(1))
+			Expect(domains[0].Status.Status).To(Equal(api.Unknown))
+		})
+
+		It("should drive handleResync from the VMI store, not ghost records", func() {
+			const podUID = "resync-pod-uid"
+			runLauncher(podSocketDir(podUID), "resync-vmi")
+			addVMI("resync-vmi", map[types.UID]string{podUID: thisNode})
+
+			d := &domainWatcher{
+				result:  make(chan watch.Event, 1),
+				sockets: vmiSocketSource(vmiStore),
+			}
+			d.handleResync(context.Background())
+
+			var event watch.Event
+			Expect(d.result).To(Receive(&event))
+			Expect(event.Type).To(Equal(watch.Modified))
+			Expect(event.Object.(*api.Domain).Name).To(Equal("resync-vmi"))
+		})
+
+		It("should detect stale sockets from the VMI store instead of ghost records", func() {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			const podUID = "stale-pod-uid"
+			socketPath := createSocketForPod(podUID)
+			addVMI("stale-vmi", map[types.UID]string{podUID: thisNode})
+
+			watchdogTimeout := 10
+			oldTime := time.Now().UTC().Unix() - int64(watchdogTimeout) - 5
+			d := &domainWatcher{
+				sockets:             vmiSocketSource(vmiStore),
+				unresponsiveSockets: map[string]int64{socketPath: oldTime},
+				consecutiveFails:    new(int),
+				result:              make(chan watch.Event, 100),
+				cancel:              cancel,
+			}
+
+			Expect(d.handleStaleSocketConnections(ctx, watchdogTimeout)).To(Succeed())
+
+			var receivedEvent watch.Event
+			Eventually(d.result).Should(Receive(&receivedEvent))
+			domain, ok := receivedEvent.Object.(*api.Domain)
+			Expect(ok).To(BeTrue())
+			Expect(domain.Name).To(Equal("stale-vmi"))
+			Expect(domain.ObjectMeta.DeletionTimestamp).ToNot(BeNil())
+		})
+	})
+
 })
+
+// runLauncher serves a launcher command socket that reports one domain.
+func runLauncher(socketPath, domainName string) {
+	domainManager := virtwrap.NewMockDomainManager(gomock.NewController(GinkgoT()))
+	domainManager.EXPECT().ListAllDomains().Return([]*api.Domain{api.NewMinimalDomain(domainName)}, nil).AnyTimes()
+	domainManager.EXPECT().GetGuestOSInfo().Return(nil).AnyTimes()
+	domainManager.EXPECT().InterfacesStatus().Return(nil).AnyTimes()
+	runConnCountingCmdServer(socketPath, domainManager)
+}
 
 // connCountingListener counts the connections it accepted and how many of
 // them are still open.
