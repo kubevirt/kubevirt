@@ -21,6 +21,7 @@ package snapshot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -293,7 +294,10 @@ func (ctrl *VMSnapshotController) updateVMSnapshot(vmSnapshot *snapshotv1.Virtua
 				} else {
 					// create content if does not exist
 					if content == nil {
-						if err := ctrl.createContent(vmSnapshot); err != nil {
+						err := ctrl.createContent(vmSnapshot, source)
+						if errors.Is(err, errLiveConfigurationPending) {
+							retry = snapshotRetryInterval
+						} else if err != nil {
 							return 0, err
 						}
 					}
@@ -342,8 +346,9 @@ func (ctrl *VMSnapshotController) updateVMSnapshot(vmSnapshot *snapshotv1.Virtua
 		}
 	}
 
-	if retry == 0 {
-		return timeUntilDeadline(vmSnapshot), nil
+	remaining := timeUntilDeadline(vmSnapshot)
+	if retry == 0 || (remaining > 0 && remaining < retry) {
+		return remaining, nil
 	}
 
 	return retry, nil
@@ -759,12 +764,7 @@ func (ctrl *VMSnapshotController) getSnapshotSource(vmSnapshot *snapshotv1.Virtu
 	return nil, fmt.Errorf("unknown source %+v", vmSnapshot.Spec.Source)
 }
 
-func (ctrl *VMSnapshotController) createContent(vmSnapshot *snapshotv1.VirtualMachineSnapshot) error {
-	source, err := ctrl.getSnapshotSource(vmSnapshot)
-	if err != nil {
-		return err
-	}
-
+func (ctrl *VMSnapshotController) createContent(vmSnapshot *snapshotv1.VirtualMachineSnapshot, source snapshotSource) error {
 	var volumeBackups []snapshotv1.VolumeBackup
 	pvcs, err := source.PersistentVolumeClaims()
 	if err != nil {

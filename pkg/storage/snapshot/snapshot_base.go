@@ -41,6 +41,7 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	watchutil "kubevirt.io/kubevirt/pkg/virt-controller/watch/util"
 )
 
@@ -67,7 +68,8 @@ type dynamicInformer struct {
 
 // VMSnapshotController is resonsible for snapshotting VMs
 type VMSnapshotController struct {
-	Client kubecli.KubevirtClient
+	Client        kubecli.KubevirtClient
+	ClusterConfig *virtconfig.ClusterConfig
 
 	VMSnapshotInformer        cache.SharedIndexInformer
 	VMSnapshotContentInformer cache.SharedIndexInformer

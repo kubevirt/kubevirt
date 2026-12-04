@@ -29,16 +29,20 @@ import (
 	"strings"
 	"time"
 
+	"github.com/openshift/library-go/pkg/build/naming"
+
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 
 	kubevirtv1 "kubevirt.io/api/core/v1"
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
+	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/log"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
@@ -306,32 +310,32 @@ func (s *vmSnapshotSource) verifyVolumes(pvcNames []string) error {
 }
 
 func (s *vmSnapshotSource) getVMRevision() (*snapshotv1.VirtualMachine, error) {
-	vmi, exists, err := s.controller.getVMI(s.vm)
+	vmi, err := s.controller.Client.VirtualMachineInstance(s.vm.Namespace).Get(context.Background(), s.vm.Name, metav1.GetOptions{})
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
-		return nil, fmt.Errorf("can't get vm revision, vmi doesn't exist")
+	if !metav1.IsControlledBy(vmi, s.vm) {
+		return nil, fmt.Errorf("VMI %s/%s is not owned by the snapshot source", vmi.Namespace, vmi.Name)
 	}
-
-	crName := vmi.Status.VirtualMachineRevisionName
-	storeObj, exists, err := s.controller.CRInformer.GetStore().GetByKey(cacheKeyFunc(vmi.Namespace, crName))
+	cr, err := s.getControllerRevision(vmi.Namespace, vmi.Status.VirtualMachineRevisionName)
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
-		return nil, fmt.Errorf("vm revision %s doesn't exist", crName)
-	}
-
-	cr, ok := storeObj.(*appsv1.ControllerRevision)
-	if !ok {
-		return nil, fmt.Errorf("unexpected resource %+v", storeObj)
-	}
-
 	vmRevision := &snapshotv1.VirtualMachine{}
 	err = json.Unmarshal(cr.Data.Raw, vmRevision)
 	if err != nil {
 		return nil, err
+	}
+	if vmRevision.Spec.Template == nil {
+		return nil, fmt.Errorf("boot revision %s/%s has no VM template", cr.Namespace, cr.Name)
+	}
+	if vmi.IsRunning() {
+		if err := s.captureLiveConfiguration(&vmRevision.Spec, vmi); err != nil {
+			if errors.Is(err, errLiveConfigurationPending) {
+				s.state.lockMsg = err.Error()
+			}
+			return nil, err
+		}
 	}
 	return vmRevision, nil
 }
@@ -343,13 +347,32 @@ func (s *vmSnapshotSource) getControllerRevision(namespace, name string) (*appsv
 		return nil, err
 	}
 	if !exists {
-		return nil, fmt.Errorf("Unable to fetch ControllerRevision %s", crKey)
+		return nil, k8serrors.NewNotFound(appsv1.Resource("controllerrevisions"), name)
 	}
 	cr, ok := obj.(*appsv1.ControllerRevision)
 	if !ok {
 		return nil, fmt.Errorf("Unexpected object format returned by informer")
 	}
 	return cr, nil
+}
+
+func matcherCopyName(original, from, to string) string {
+	suffix := original
+	// Keep the original revision name as the suffix when from == to to avoid a collision.
+	if from != to {
+		suffix = strings.TrimPrefix(original, from+"-")
+	}
+	return naming.GetName(to, suffix, validation.DNS1123SubdomainMaxLength)
+}
+
+func createMatcherCopy(client kubecli.KubevirtClient, namespace string, candidate *appsv1.ControllerRevision) (*appsv1.ControllerRevision, error) {
+	ctx := context.Background()
+	revisions := client.AppsV1().ControllerRevisions(namespace)
+	created, err := revisions.Create(ctx, candidate, metav1.CreateOptions{})
+	if !k8serrors.IsAlreadyExists(err) {
+		return created, err
+	}
+	return revisions.Get(ctx, candidate.Name, metav1.GetOptions{})
 }
 
 func (s *vmSnapshotSource) captureInstancetypeControllerRevision(namespace, revisionName string) (string, error) {
@@ -362,8 +385,7 @@ func (s *vmSnapshotSource) captureInstancetypeControllerRevision(namespace, revi
 	snapshotCR.ObjectMeta.Reset()
 	snapshotCR.ObjectMeta.SetLabels(existingCR.Labels)
 
-	// We strip out the source VM name from the CR name and replace it with the snapshot name
-	snapshotCR.Name = strings.Replace(existingCR.Name, s.snapshot.Spec.Source.Name, s.snapshot.Name, 1)
+	snapshotCR.Name = matcherCopyName(existingCR.Name, s.vm.Name, s.snapshot.Name)
 
 	// Ensure GVK is set before we attempt to create the controller OwnerReference below
 	obj, err := gvk.GenerateKubeVirtGroupVersionKind(s.snapshot)
@@ -376,8 +398,8 @@ func (s *vmSnapshotSource) captureInstancetypeControllerRevision(namespace, revi
 	}
 	snapshotCR.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(snapshot, snapshot.GroupVersionKind())}
 
-	snapshotCR, err = s.controller.Client.AppsV1().ControllerRevisions(s.snapshot.Namespace).Create(context.Background(), snapshotCR, metav1.CreateOptions{})
-	if err != nil && !k8serrors.IsAlreadyExists(err) {
+	snapshotCR, err = createMatcherCopy(s.controller.Client, s.snapshot.Namespace, snapshotCR)
+	if err != nil {
 		return "", err
 	}
 

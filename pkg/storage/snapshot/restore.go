@@ -1212,7 +1212,7 @@ func (t *vmRestoreTarget) getControllerRevision(namespace, name string) (*appsv1
 		return nil, err
 	}
 	if !exists {
-		return nil, fmt.Errorf("Unable to find ControllerRevision %s", revisionKey)
+		return nil, k8serrors.NewNotFound(appsv1.Resource("controllerrevisions"), name)
 	}
 	return obj.(*appsv1.ControllerRevision), nil
 }
@@ -1224,7 +1224,7 @@ func (t *vmRestoreTarget) restoreInstancetypeControllerRevision(vmSnapshotRevisi
 	}
 
 	// Switch the snapshot and vm names for the restored CR name
-	restoredCRName := strings.Replace(vmSnapshotRevisionName, vmSnapshotName, vm.Name, 1)
+	restoredCRName := matcherCopyName(vmSnapshotRevisionName, vmSnapshotName, vm.Name)
 	restoredCR := snapshotCR.DeepCopy()
 	restoredCR.ObjectMeta.Reset()
 	restoredCR.ObjectMeta.SetLabels(snapshotCR.Labels)
@@ -1256,14 +1256,7 @@ func (t *vmRestoreTarget) restoreInstancetypeControllerRevision(vmSnapshotRevisi
 		}
 	}
 
-	restoredCR, err = t.controller.Client.AppsV1().ControllerRevisions(vm.Namespace).Create(context.Background(), restoredCR, metav1.CreateOptions{})
-	// This might not be our first time through the reconcile loop so accommodate previous calls to restoreInstancetypeControllerRevision by ignoring unexpected existing CRs for now.
-	// TODO - Check the contents of the existing CR here against that of the snapshot CR
-	if err != nil && !k8serrors.IsAlreadyExists(err) {
-		return nil, err
-	}
-
-	return restoredCR, nil
+	return createMatcherCopy(t.controller.Client, vm.Namespace, restoredCR)
 }
 
 func (t *vmRestoreTarget) restoreInstancetypeControllerRevisions(vm *kubevirtv1.VirtualMachine) error {
