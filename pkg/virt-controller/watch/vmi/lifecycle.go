@@ -51,6 +51,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/dra"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
+	netcontrollers "kubevirt.io/kubevirt/pkg/network/controllers"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
@@ -423,6 +424,10 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 
 				// Network
 				if err := c.netStatusUpdater.Update(vmiCopy, pod); err != nil {
+					var podLinkError netcontrollers.DRAPodLinkError
+					if errors.As(err, &podLinkError) {
+						return err
+					}
 					log.Log.Errorf("failed to update the interface status: %v", err)
 				}
 

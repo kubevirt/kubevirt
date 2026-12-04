@@ -755,7 +755,7 @@ func (vca *VirtControllerApp) initCommon() {
 		},
 		Network: vmi.NetworkDependencies{
 			AnnotationsGenerator: netAnnotationsGenerator,
-			StatusUpdater:        netcontrollers.NewVMIStatusUpdater(vca.clusterConfig),
+			StatusUpdater:        netcontrollers.NewStatusUpdater(vca.clientSet.ResourceV1(), vca.clusterConfig),
 			SpecValidator: func(
 				field *k8sfield.Path, vmiSpec *v1.VirtualMachineInstanceSpec, clusterCfg *virtconfig.ClusterConfig,
 			) []metav1.StatusCause {

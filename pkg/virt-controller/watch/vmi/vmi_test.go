@@ -56,6 +56,7 @@ import (
 	kubevirtfake "kubevirt.io/client-go/kubevirt/fake"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
+	netcontrollers "kubevirt.io/kubevirt/pkg/network/controllers"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/storage/velero"
 
@@ -1605,6 +1606,25 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 
 			sanityExecute()
 			expectVMIFailedState(vmi)
+		})
+
+		It("retries DRA pod-link resolution before handing the VMI to virt-handler", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			setReadyCondition(vmi, k8sv1.ConditionFalse, virtv1.GuestNotRunningReason)
+			vmi.Status.Phase = virtv1.Scheduling
+			vmi.Spec.Networks = []virtv1.Network{{Name: "dra", NetworkSource: virtv1.NetworkSource{
+				ResourceClaim: &virtv1.ClaimRequest{ClaimName: "network", RequestName: "net"},
+			}}}
+			vmi.Spec.Domain.Devices.Interfaces = []virtv1.Interface{{Name: "dra", InterfaceBindingMethod: virtv1.InterfaceBindingMethod{Bridge: &virtv1.InterfaceBridge{}}}}
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+			pod.Status.ContainerStatuses = []k8sv1.ContainerStatus{{Name: "compute", State: k8sv1.ContainerState{Running: &k8sv1.ContainerStateRunning{}}}}
+			addVirtualMachine(vmi)
+			addPod(pod)
+			controller.netStatusUpdater = netcontrollers.NewStatusUpdater(nil, config)
+
+			sanityExecute()
+			expectVMIBeInPhase(vmi.Namespace, vmi.Name, virtv1.Scheduling)
+			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1))
 		})
 
 		DescribeTable("should hand over pod to virt-handler if pod is ready and running", func(containerStatus []k8sv1.ContainerStatus) {
