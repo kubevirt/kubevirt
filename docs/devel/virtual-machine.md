@@ -100,7 +100,7 @@ get the list of all VirtualMachines or get the concrete one. **DELETE**
 removes the object from etcd and all its resources. If you want to update the
 existing VirtualMachine object use **PUT** and if you want to change
 an item inside the object use **PATCH**.
-More details on the API are in the [documentation](https://kubevirt.github.io/api-reference/master/operations.html).
+More details on the API are in the [documentation](https://kubevirt.github.io/api-reference/main/operations.html).
 
 To data format used when communicating with the API is the JSON. The format is
 set up the usual way by setting the Content-Type header to 'application/json'.
