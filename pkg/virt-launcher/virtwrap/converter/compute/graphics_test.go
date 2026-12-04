@@ -34,26 +34,25 @@ import (
 
 var _ = Describe("Graphics Domain Configurator", func() {
 	Context("AutoattachGraphicsDevice", func() {
-		DescribeTable("should not configure video and VNC when AutoattachGraphicsDevice is false", func(arch string) {
+		DescribeTable("should not configure video and VNC when AutoattachGraphicsDevice is false", func(defaultVideoModel string) {
 			vmi := libvmi.New(libvmi.WithAutoattachGraphicsDevice(false))
 
 			domain := api.Domain{}
-			configurator := compute.NewGraphicsDomainConfigurator(arch, false, false)
+			configurator := compute.NewGraphicsDomainConfigurator(defaultVideoModel, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(api.Domain{}))
 		},
-			Entry("on amd64", "amd64"),
-			Entry("on arm64", "arm64"),
-			Entry("on s390x", "s390x"),
+			Entry("with default VGA", "vga"),
+			Entry("with default virtio", v1.VirtIO),
 		)
 
-		DescribeTable("should configure video and VNC", func(arch string, autoAttach *bool, expectedVideo api.Video) {
+		DescribeTable("should configure video and VNC", func(defaultVideoModel string, autoAttach *bool, expectedVideo api.Video) {
 			vmi := libvmi.New(libvmi.WithUID("test-uid"))
 			vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = autoAttach
 
 			domain := api.Domain{}
-			configurator := compute.NewGraphicsDomainConfigurator(arch, false, false)
+			configurator := compute.NewGraphicsDomainConfigurator(defaultVideoModel, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			expectedDomain := api.Domain{
@@ -75,12 +74,10 @@ var _ = Describe("Graphics Domain Configurator", func() {
 
 			Expect(domain).To(Equal(expectedDomain))
 		},
-			Entry("amd64 when AutoattachGraphicsDevice is true", "amd64", new(true), newExpectedAMD64VideoDevice()),
-			Entry("arm64 when AutoattachGraphicsDevice is true", "arm64", new(true), newExpectedARM64VideoDevice()),
-			Entry("s390x when AutoattachGraphicsDevice is true", "s390x", new(true), newExpectedS390XVideoDevice()),
-			Entry("amd64 when AutoattachGraphicsDevice is nil", "amd64", nil, newExpectedAMD64VideoDevice()),
-			Entry("arm64 when AutoattachGraphicsDevice is nil", "arm64", nil, newExpectedARM64VideoDevice()),
-			Entry("s390x when AutoattachGraphicsDevice is nil", "s390x", nil, newExpectedS390XVideoDevice()),
+			Entry("VGA when AutoattachGraphicsDevice is true", "vga", new(true), newExpectedVGAVideoDevice()),
+			Entry("virtio when AutoattachGraphicsDevice is true", v1.VirtIO, new(true), newExpectedVirtioVideoDevice()),
+			Entry("VGA when AutoattachGraphicsDevice is nil", "vga", nil, newExpectedVGAVideoDevice()),
+			Entry("virtio when AutoattachGraphicsDevice is nil", v1.VirtIO, nil, newExpectedVirtioVideoDevice()),
 		)
 	})
 
@@ -88,7 +85,7 @@ var _ = Describe("Graphics Domain Configurator", func() {
 		It("should disable graphics when cross-arch emulation is enabled", func() {
 			vmi := libvmi.New()
 			domain := api.Domain{}
-			configurator := compute.NewGraphicsDomainConfigurator("amd64", false, true)
+			configurator := compute.NewGraphicsDomainConfigurator("vga", true)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain.Spec.Devices.Graphics).To(BeNil())
@@ -97,11 +94,11 @@ var _ = Describe("Graphics Domain Configurator", func() {
 	})
 
 	Context("Video device configuration", func() {
-		DescribeTable("Should use user-specified video type when provided", func(arch string, bochsForEFI bool) {
+		DescribeTable("Should use user-specified video type when provided", func(defaultVideoModel string) {
 			vmi := libvmi.New(libvmi.WithVideo("virtio"))
 			var domain api.Domain
 
-			configurator := compute.NewGraphicsDomainConfigurator(arch, bochsForEFI, false)
+			configurator := compute.NewGraphicsDomainConfigurator(defaultVideoModel, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			expectedDomain := api.Domain{
@@ -131,18 +128,16 @@ var _ = Describe("Graphics Domain Configurator", func() {
 
 			Expect(domain).To(Equal(expectedDomain))
 		},
-			Entry("on amd64 with bochsForEFI", "amd64", true),
-			Entry("on amd64 without bochsForEFI", "amd64", false),
-			Entry("on arm64 with bochsForEFI", "arm64", true),
-			Entry("on arm64 without bochsForEFI", "arm64", false),
-			Entry("on s390x with bochsForEFI", "s390x", true),
-			Entry("on s390x without bochsForEFI", "s390x", false),
+			Entry("with default VGA", "vga"),
+			Entry("with default Bochs", "bochs"),
+			Entry("with default virtio", v1.VirtIO),
 		)
 
-		DescribeTable("amd64 defaults to VGA with VRAM", func(vmi *v1.VirtualMachineInstance, bochsForEFI bool) {
+		It("should configure default VGA with VRAM", func() {
+			vmi := libvmi.New()
 			var domain api.Domain
 
-			configurator := compute.NewGraphicsDomainConfigurator("amd64", bochsForEFI, false)
+			configurator := compute.NewGraphicsDomainConfigurator("vga", false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			expectedDomain := api.Domain{
@@ -171,17 +166,13 @@ var _ = Describe("Graphics Domain Configurator", func() {
 			}
 
 			Expect(domain).To(Equal(expectedDomain))
-		},
-			Entry("non-EFI with bochsForEFI disabled", libvmi.New(), false),
-			Entry("non-EFI with bochsForEFI enabled", libvmi.New(), true),
-			Entry("EFI with bochsForEFI disabled", libvmi.New(libvmi.WithUefi(true)), false),
-		)
+		})
 
-		It("amd64 EFI with Bochs enabled uses Bochs", func() {
-			vmi := libvmi.New(libvmi.WithUefi(true))
+		It("should configure default Bochs without VRAM", func() {
+			vmi := libvmi.New()
 			var domain api.Domain
 
-			configurator := compute.NewGraphicsDomainConfigurator("amd64", true, false)
+			configurator := compute.NewGraphicsDomainConfigurator("bochs", false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			expectedDomain := api.Domain{
@@ -213,7 +204,7 @@ var _ = Describe("Graphics Domain Configurator", func() {
 	})
 })
 
-func newExpectedAMD64VideoDevice() api.Video {
+func newExpectedVGAVideoDevice() api.Video {
 	return api.Video{
 		Model: api.VideoModel{
 			Type:  "vga",
@@ -223,16 +214,7 @@ func newExpectedAMD64VideoDevice() api.Video {
 	}
 }
 
-func newExpectedARM64VideoDevice() api.Video {
-	return api.Video{
-		Model: api.VideoModel{
-			Type:  v1.VirtIO,
-			Heads: new(uint(1)),
-		},
-	}
-}
-
-func newExpectedS390XVideoDevice() api.Video {
+func newExpectedVirtioVideoDevice() api.Video {
 	return api.Video{
 		Model: api.VideoModel{
 			Type:  v1.VirtIO,
