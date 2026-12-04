@@ -149,6 +149,10 @@ func (v *VirtTail) tailFile() error {
 	}
 	defer f.Close()
 
+	return v.tailOpenedFile(f)
+}
+
+func (v *VirtTail) tailOpenedFile(f *os.File) error {
 	dir := filepath.Dir(v.logFile)
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -168,6 +172,7 @@ func (v *VirtTail) tailFile() error {
 	}()
 	const readBufSize = 32 * 1024 // 32 KiB read buffer
 	buf := make([]byte, readBufSize)
+	firstEOF := true
 
 	for {
 		n, readErr := f.Read(buf)
@@ -180,11 +185,38 @@ func (v *VirtTail) tailFile() error {
 		}
 
 		if readErr == io.EOF {
+			if firstEOF {
+				firstEOF = false
+				// A rotation between opening the file and adding the watch
+				// produces no event for this watcher. Check after draining
+				// the open file so any remaining old lines are still printed.
+				if err := v.checkLogFileIdentity(f); err != nil {
+					return err
+				}
+			}
 			if err := v.waitForChange(watcher); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+func (v *VirtTail) checkLogFileIdentity(f *os.File) error {
+	openedInfo, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("stat open log file: %w", err)
+	}
+	currentInfo, err := os.Stat(v.logFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return errFileGone
+	}
+	if err != nil {
+		return fmt.Errorf("stat current log file: %w", err)
+	}
+	if !os.SameFile(openedInfo, currentInfo) {
+		return errFileGone
+	}
+	return nil
 }
 
 // waitForDirectory blocks until dir exists. The launcher pod runs this

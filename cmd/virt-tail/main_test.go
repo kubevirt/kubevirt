@@ -244,6 +244,50 @@ func TestTailFileIntegration(t *testing.T) {
 	}
 }
 
+func TestTailResumesAfterLogReplacementBeforeWatch(t *testing.T) {
+	logFile := filepath.Join(t.TempDir(), "virt-serial0-log")
+	if err := os.WriteFile(logFile, []byte("old line\nold partial line"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opened, err := os.Open(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer opened.Close()
+
+	// Rotate while the tail holds the old file open and has not installed its watch.
+	if err := os.Rename(logFile, logFile+".0"); err != nil {
+		t.Fatal(err)
+	}
+	const newLine = "new line"
+	if err := os.WriteFile(logFile, []byte(newLine+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	v := &VirtTail{ctx: ctx, logFile: logFile}
+	var output []string
+	oldPrintLine := printLine
+	printLine = func(line string) {
+		output = append(output, line)
+		if line == newLine {
+			cancel()
+		}
+	}
+	defer func() { printLine = oldPrintLine }()
+
+	if err := v.tailOpenedFile(opened); !errors.Is(err, errFileGone) {
+		t.Fatalf("expected to reopen the rotated file, got %v (emitted %q)", err, output)
+	}
+	if err := v.run(); err != nil {
+		t.Fatal(err)
+	}
+	if len(output) != 3 || output[0] != "old line" || output[1] != "old partial line" || output[2] != newLine {
+		t.Fatalf("expected both old lines followed by the replacement line once, got %q", output)
+	}
+}
+
 // guest-console-log starts before compute creates the per-VMI directory.
 func TestRunWaitsForMissingLogDirectory(t *testing.T) {
 	root := t.TempDir()
