@@ -26,6 +26,9 @@ const (
 	nvidiaGraceGPUDeviceID2342 = "2342"
 	nvidiaGraceGPUDeviceID2348 = "2348"
 	nvidiaGraceGPUDeviceID2941 = "2941"
+	nvidiaGraceGPUDeviceID31A1 = "31A1"
+	nvidiaGraceGPUDeviceID31C2 = "31C2"
+	nvidiaGraceGPUDeviceID31C3 = "31C3"
 	nvidiaVeraGPUDeviceID3041  = "3041"
 	nvidiaVeraGPUDeviceID307F  = "307F"
 )
@@ -34,6 +37,9 @@ var nvidiaGraceGPUDeviceIDs = map[string]struct{}{
 	nvidiaGraceGPUDeviceID2342: {},
 	nvidiaGraceGPUDeviceID2348: {},
 	nvidiaGraceGPUDeviceID2941: {},
+	nvidiaGraceGPUDeviceID31A1: {},
+	nvidiaGraceGPUDeviceID31C2: {},
+	nvidiaGraceGPUDeviceID31C3: {},
 	nvidiaVeraGPUDeviceID3041:  {},
 	nvidiaVeraGPUDeviceID307F:  {},
 }
