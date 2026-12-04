@@ -665,6 +665,7 @@ var _ = Describe("render", func() {
 				"",
 				pvcCache,
 				nil,
+				nil,
 				config,
 				107,
 				"",

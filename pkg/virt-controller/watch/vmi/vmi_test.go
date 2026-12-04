@@ -199,6 +199,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 	BeforeEach(func() {
 		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
 		virtClientset = kubevirtfake.NewSimpleClientset()
+		kubeClient = fake.NewSimpleClientset()
 
 		vmiInformer, _ := testutils.NewFakeInformerWithIndexersFor(&virtv1.VirtualMachineInstance{}, kvcontroller.GetVMIInformerIndexers())
 
@@ -231,11 +232,12 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		mockQueue = testutils.NewMockWorkQueue(testutils.NewFrozenClockRateLimitingQueue("virt-controller-vmi"))
 		controller, _ = NewController(ControllerConfig{
 			Queue:         mockQueue,
-			Client:        virtClient,
+			VirtClient:    virtClient,
+			K8sClient:     kubeClient,
 			Recorder:      recorder,
 			ClusterConfig: config,
 			TemplateService: services.NewTemplateService(
-				"a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, config, qemuGid, "g",
+				"a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, kubeClient, config, qemuGid, "g",
 				rqInformer.GetStore(), nsInformer.GetStore(),
 			),
 			Informers: Informers{
@@ -277,7 +279,6 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		virtClient.EXPECT().VirtualMachineInstance(k8sv1.NamespaceDefault).Return(
 			virtClientset.KubevirtV1().VirtualMachineInstances(k8sv1.NamespaceDefault),
 		).AnyTimes()
-		kubeClient = fake.NewSimpleClientset()
 		virtClient.EXPECT().CoreV1().Return(kubeClient.CoreV1()).AnyTimes()
 		virtClient.EXPECT().ResourceV1().Return(kubeClient.ResourceV1()).AnyTimes()
 	})

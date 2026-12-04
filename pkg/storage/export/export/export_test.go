@@ -241,12 +241,12 @@ var _ = Describe("Export controller", func() {
 		vmExportClient = kubevirtfake.NewSimpleClientset()
 		recorder = record.NewFakeRecorder(100)
 
-		virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 		virtClient.EXPECT().VirtualMachineExport(testNamespace).
 			Return(vmExportClient.ExportV1().VirtualMachineExports(testNamespace)).AnyTimes()
 
 		controller = &VMExportController{
-			Client:                      virtClient,
+			VirtClient:                  virtClient,
+			K8sClient:                   k8sClient,
 			Recorder:                    recorder,
 			PVCInformer:                 pvcInformer,
 			PodInformer:                 podInformer,
@@ -255,7 +255,7 @@ var _ = Describe("Export controller", func() {
 			ServiceInformer:             serviceInformer,
 			DataVolumeInformer:          dvInformer,
 			KubevirtNamespace:           "kubevirt",
-			ManifestRenderer:            services.NewTemplateService("a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, config, qemuGid, "g", rqInformer.GetStore(), nsInformer.GetStore()),
+			ManifestRenderer:            services.NewTemplateService("a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, k8sClient, config, qemuGid, "g", rqInformer.GetStore(), nsInformer.GetStore()),
 			caCertManager:               fakeCertManager,
 			RouteCache:                  routeCache,
 			IngressCache:                ingressCache,
@@ -600,11 +600,11 @@ var _ = Describe("Export controller", func() {
 
 		It("does not expire an offline push export past the default TTL, since it has no pull client", func() {
 			vmExport.CreationTimestamp = metav1.NewTime(time.Now().Add(-3 * time.Hour))
-			_, err := controller.Client.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
+			_, err := controller.VirtClient.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			pod := succeededPod()
 			Expect(controller.checkPod(vmExport, pod, pushSource())).To(Succeed())
-			_, err = controller.Client.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
+			_, err = controller.VirtClient.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 		})
 
@@ -622,11 +622,11 @@ var _ = Describe("Export controller", func() {
 
 		It("still expires an offline pull export past the default TTL", func() {
 			vmExport.CreationTimestamp = metav1.NewTime(time.Now().Add(-3 * time.Hour))
-			_, err := controller.Client.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
+			_, err := controller.VirtClient.VirtualMachineExport(testNamespace).Create(context.Background(), vmExport, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			pod := succeededPod()
 			Expect(controller.checkPod(vmExport, pod, pullSource())).To(Succeed())
-			_, err = controller.Client.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
+			_, err = controller.VirtClient.VirtualMachineExport(testNamespace).Get(context.Background(), vmExport.Name, metav1.GetOptions{})
 			Expect(errors.IsNotFound(err)).To(BeTrue())
 		})
 

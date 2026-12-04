@@ -64,7 +64,7 @@ var _ = Describe("VMBackupController", func() {
 			)
 
 			ctrl = &VMBackupController{
-				client:         virtClient,
+				virtClient:     virtClient,
 				backupInformer: backupInformer,
 			}
 		})

@@ -22,6 +22,7 @@ package vmi
 import (
 	"fmt"
 
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/client-go/util/workqueue"
@@ -35,7 +36,8 @@ import (
 // ControllerConfig supplies the dependencies and settings for a VMI controller.
 type ControllerConfig struct {
 	Queue           workqueue.TypedRateLimitingInterface[string]
-	Client          kubecli.KubevirtClient
+	VirtClient      kubecli.KubevirtClient
+	K8sClient       kubernetes.Interface
 	Recorder        record.EventRecorder
 	ClusterConfig   *virtconfig.ClusterConfig
 	TemplateService templateService

@@ -85,7 +85,7 @@ func (ctrl *VMSnapshotController) overlaysRestored(content *snapshotv1.VirtualMa
 		vm.Annotations[lastRestoreAnnotation] == content.Spec.Source.VirtualMachine.Annotations[lastRestoreAnnotation] {
 		return false, nil
 	}
-	restores, err := ctrl.Client.VirtualMachineRestore(vm.Namespace).List(context.Background(), metav1.ListOptions{})
+	restores, err := ctrl.VirtClient.VirtualMachineRestore(vm.Namespace).List(context.Background(), metav1.ListOptions{})
 	if err != nil {
 		return false, err
 	}
@@ -274,7 +274,7 @@ func (ctrl *VMSnapshotController) failOverlaySnapshot(vmSnapshot *snapshotv1.Vir
 	updateSnapshotCondition(updated, newFailureCondition(corev1.ConditionTrue, vmSnapshotOverlaysGoneEarlyError))
 	updateSnapshotCondition(updated, newProgressingCondition(corev1.ConditionFalse, "Operation failed"))
 	updateSnapshotCondition(updated, newReadyCondition(corev1.ConditionFalse, "Not ready"))
-	_, err := ctrl.Client.VirtualMachineSnapshot(updated.Namespace).UpdateStatus(context.Background(), updated, metav1.UpdateOptions{})
+	_, err := ctrl.VirtClient.VirtualMachineSnapshot(updated.Namespace).UpdateStatus(context.Background(), updated, metav1.UpdateOptions{})
 	return err
 }
 
@@ -501,14 +501,14 @@ func (ctrl *VMSnapshotController) canDiscardOverlays(content *snapshotv1.Virtual
 		}
 	}
 	// Confirm destructive cleanup against the API rather than a VMI cache miss.
-	vmi, err := ctrl.Client.VirtualMachineInstance(content.Namespace).Get(context.Background(), source.Name, metav1.GetOptions{})
+	vmi, err := ctrl.VirtClient.VirtualMachineInstance(content.Namespace).Get(context.Background(), source.Name, metav1.GetOptions{})
 	if err == nil && !vmi.IsFinal() {
 		return false, nil
 	}
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return false, err
 	}
-	pods, err := ctrl.Client.CoreV1().Pods(content.Namespace).List(context.Background(), metav1.ListOptions{})
+	pods, err := ctrl.VirtClient.CoreV1().Pods(content.Namespace).List(context.Background(), metav1.ListOptions{})
 	if err != nil {
 		return false, err
 	}
@@ -611,7 +611,7 @@ func (ctrl *VMSnapshotController) settleInterruptedSource(vmSnapshot *snapshotv1
 	}
 	vm = vm.DeepCopy()
 	controller.NewVirtualMachineConditionManager().RemoveCondition(vm, kubevirtv1.VirtualMachineManualRecoveryRequired)
-	if _, err := ctrl.Client.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vm, metav1.UpdateOptions{}); err != nil {
+	if _, err := ctrl.VirtClient.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vm, metav1.UpdateOptions{}); err != nil {
 		return snapshotRetryInterval, err
 	}
 	if committed == "" {
@@ -622,7 +622,7 @@ func (ctrl *VMSnapshotController) settleInterruptedSource(vmSnapshot *snapshotv1
 	if err != nil {
 		return 0, err
 	}
-	_, err = ctrl.Client.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+	_, err = ctrl.VirtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
 	return snapshotRetryInterval, err
 }
 
@@ -669,7 +669,7 @@ func (ctrl *VMSnapshotController) requestOverlays(
 	for _, volumeBackup := range content.Spec.VolumeBackups {
 		options.Volumes = append(options.Volumes, volumeBackup.VolumeName)
 	}
-	return ctrl.Client.VirtualMachineInstance(vmi.Namespace).ExternalSnapshot(context.Background(), vmi.Name, options)
+	return ctrl.VirtClient.VirtualMachineInstance(vmi.Namespace).ExternalSnapshot(context.Background(), vmi.Name, options)
 }
 
 // requestCommit calls CommitSnapshot, a no-op if a commit is already running
@@ -677,7 +677,7 @@ func (ctrl *VMSnapshotController) requestCommit(
 	content *snapshotv1.VirtualMachineSnapshotContent,
 	vmi *kubevirtv1.VirtualMachineInstance,
 ) error {
-	return ctrl.Client.VirtualMachineInstance(vmi.Namespace).CommitSnapshot(
+	return ctrl.VirtClient.VirtualMachineInstance(vmi.Namespace).CommitSnapshot(
 		context.Background(),
 		vmi.Name,
 		&kubevirtv1.SnapshotOverlayOptions{VolumeName: scratchPVCName(content)},
@@ -796,7 +796,7 @@ func (ctrl *VMSnapshotController) createScratchPVC(
 		},
 	}
 
-	created, err := ctrl.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Create(context.Background(), pvc, metav1.CreateOptions{})
+	created, err := ctrl.VirtClient.CoreV1().PersistentVolumeClaims(pvc.Namespace).Create(context.Background(), pvc, metav1.CreateOptions{})
 	if err != nil {
 		if !k8serrors.IsAlreadyExists(err) {
 			return nil, fmt.Errorf("failed to create the overlay scratch volume %s: %w", pvc.Name, err)
@@ -821,7 +821,7 @@ func (ctrl *VMSnapshotController) hotplugScratchVolume(vmi *kubevirtv1.VirtualMa
 	if err != nil {
 		return err
 	}
-	_, err = ctrl.Client.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+	_, err = ctrl.VirtClient.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
 	return err
 }
 
@@ -846,7 +846,7 @@ func (ctrl *VMSnapshotController) patchVMI(vmi *kubevirtv1.VirtualMachineInstanc
 	if err != nil {
 		return err
 	}
-	_, err = ctrl.Client.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+	_, err = ctrl.VirtClient.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
 	return err
 }
 
@@ -911,7 +911,7 @@ func (ctrl *VMSnapshotController) getScratchPVC(content *snapshotv1.VirtualMachi
 	if exists {
 		pvc = obj.(*corev1.PersistentVolumeClaim).DeepCopy()
 	} else {
-		pvc, err = ctrl.Client.CoreV1().PersistentVolumeClaims(content.Namespace).Get(context.Background(), scratchPVCName(content), metav1.GetOptions{})
+		pvc, err = ctrl.VirtClient.CoreV1().PersistentVolumeClaims(content.Namespace).Get(context.Background(), scratchPVCName(content), metav1.GetOptions{})
 		if k8serrors.IsNotFound(err) {
 			return nil, nil
 		}
@@ -941,7 +941,7 @@ func (ctrl *VMSnapshotController) releaseScratchPVC(pvc *corev1.PersistentVolume
 	if err != nil {
 		return err
 	}
-	_, err = ctrl.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Patch(context.Background(), pvc.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+	_, err = ctrl.VirtClient.CoreV1().PersistentVolumeClaims(pvc.Namespace).Patch(context.Background(), pvc.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
 	if err != nil {
 		return fmt.Errorf("failed to release the overlay scratch volume %s: %w", pvc.Name, err)
 	}
@@ -956,7 +956,7 @@ func (ctrl *VMSnapshotController) deleteScratchPVC(pvc *corev1.PersistentVolumeC
 	if pvc.DeletionTimestamp != nil {
 		return nil
 	}
-	err := ctrl.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Delete(context.Background(), pvc.Name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: pointer.P(pvc.UID), ResourceVersion: pointer.P(pvc.ResourceVersion)}})
+	err := ctrl.VirtClient.CoreV1().PersistentVolumeClaims(pvc.Namespace).Delete(context.Background(), pvc.Name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: pointer.P(pvc.UID), ResourceVersion: pointer.P(pvc.ResourceVersion)}})
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return fmt.Errorf("failed to delete the overlay scratch volume %s: %w", pvc.Name, err)
 	}

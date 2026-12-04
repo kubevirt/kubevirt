@@ -343,6 +343,7 @@ func newOfflineRenderer(vmi *v1.VirtualMachineInstance, opts Options) ManifestRe
 		"",
 		pvcCache,
 		nil,
+		nil,
 		cfg,
 		opts.LauncherSubGid,
 		opts.ExporterImage,

@@ -43,6 +43,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/client-go/util/certificate"
@@ -210,7 +211,8 @@ type instancetypeVMHandler interface {
 
 // VMExportController is resonsible for exporting VMs
 type VMExportController struct {
-	Client kubecli.KubevirtClient
+	VirtClient kubecli.KubevirtClient
+	K8sClient  kubernetes.Interface
 
 	ManifestRenderer manifestRenderer
 
@@ -397,13 +399,13 @@ func (ctrl *VMExportController) Init() error {
 			ctrl.InstancetypeInformer.GetStore(),
 			ctrl.ClusterInstancetypeInformer.GetStore(),
 			ctrl.ControllerRevisionInformer.GetStore(),
-			ctrl.Client,
+			ctrl.VirtClient,
 		),
 		preferencefind.NewSpecFinder(
 			ctrl.PreferenceInformer.GetStore(),
 			ctrl.ClusterPreferenceInformer.GetStore(),
 			ctrl.ControllerRevisionInformer.GetStore(),
-			ctrl.Client,
+			ctrl.VirtClient,
 		),
 	)
 
@@ -702,7 +704,7 @@ func (ctrl *VMExportController) manageExporterPod(vmExport *exportv1.VirtualMach
 
 func (ctrl *VMExportController) deleteExporterPod(vmExport *exportv1.VirtualMachineExport, pod *corev1.Pod, deleteReason, message string) error {
 	ctrl.Recorder.Event(vmExport, corev1.EventTypeWarning, deleteReason, message)
-	if err := ctrl.Client.CoreV1().Pods(vmExport.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{}); !k8serrors.IsNotFound(err) {
+	if err := ctrl.K8sClient.CoreV1().Pods(vmExport.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{}); !k8serrors.IsNotFound(err) {
 		return err
 	}
 	return nil
@@ -715,7 +717,7 @@ func (ctrl *VMExportController) checkPod(vmExport *exportv1.VirtualMachineExport
 
 	if !isOfflinePushSource(source) {
 		if ttlExpiration := getExpirationTime(vmExport); !time.Now().Before(ttlExpiration) {
-			if err := ctrl.Client.VirtualMachineExport(vmExport.Namespace).Delete(context.Background(), vmExport.Name, metav1.DeleteOptions{}); err != nil {
+			if err := ctrl.VirtClient.VirtualMachineExport(vmExport.Namespace).Delete(context.Background(), vmExport.Name, metav1.DeleteOptions{}); err != nil {
 				return err
 			}
 			return nil
@@ -774,7 +776,7 @@ func (ctrl *VMExportController) createCertSecret(vmExport *exportv1.VirtualMachi
 	if err != nil {
 		return err
 	}
-	_, err = ctrl.Client.CoreV1().Secrets(vmExport.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
+	_, err = ctrl.K8sClient.CoreV1().Secrets(vmExport.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
 	if err != nil && !k8serrors.IsAlreadyExists(err) {
 		return err
 	} else if err == nil {
@@ -870,7 +872,7 @@ func (ctrl *VMExportController) handleVMExportToken(vmExport *exportv1.VirtualMa
 		},
 	}
 
-	secret, err := ctrl.Client.CoreV1().Secrets(vmExport.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
+	secret, err := ctrl.K8sClient.CoreV1().Secrets(vmExport.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
 	if err != nil {
 		if k8serrors.IsAlreadyExists(err) {
 			return nil
@@ -952,7 +954,7 @@ func (ctrl *VMExportController) getOrCreateExportService(vmExport *exportv1.Virt
 
 	service := ctrl.createServiceManifest(vmExport)
 	log.Log.V(3).Infof("Creating new exporter service %s/%s", service.Namespace, service.Name)
-	service, err = ctrl.Client.CoreV1().Services(vmExport.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
+	service, err = ctrl.K8sClient.CoreV1().Services(vmExport.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -1030,7 +1032,7 @@ func (ctrl *VMExportController) createExporterPod(vmExport *exportv1.VirtualMach
 		}
 
 		log.Log.V(3).Infof("Creating new exporter pod %s/%s", manifest.Namespace, manifest.Name)
-		pod, err := ctrl.Client.CoreV1().Pods(vmExport.Namespace).Create(context.Background(), manifest, metav1.CreateOptions{})
+		pod, err := ctrl.K8sClient.CoreV1().Pods(vmExport.Namespace).Create(context.Background(), manifest, metav1.CreateOptions{})
 		if err != nil {
 			return nil, err
 		}
@@ -1161,12 +1163,12 @@ func (ctrl *VMExportController) reconcileManifestAndAddToPod(vmExport *exportv1.
 	if err != nil {
 		return err
 	}
-	cm, err := ctrl.Client.CoreV1().ConfigMaps(vmExport.Namespace).Get(context.Background(), manifestConfigMap.Name, metav1.GetOptions{})
+	cm, err := ctrl.K8sClient.CoreV1().ConfigMaps(vmExport.Namespace).Get(context.Background(), manifestConfigMap.Name, metav1.GetOptions{})
 	if err != nil {
 		if !k8serrors.IsNotFound(err) {
 			return err
 		}
-		cm, err = ctrl.Client.CoreV1().ConfigMaps(vmExport.Namespace).Create(context.Background(), manifestConfigMap, metav1.CreateOptions{})
+		cm, err = ctrl.K8sClient.CoreV1().ConfigMaps(vmExport.Namespace).Create(context.Background(), manifestConfigMap, metav1.CreateOptions{})
 		if err != nil {
 			return err
 		}
@@ -1181,7 +1183,7 @@ func (ctrl *VMExportController) reconcileManifestAndAddToPod(vmExport *exportv1.
 			if err != nil {
 				return err
 			}
-			cm, err = ctrl.Client.CoreV1().ConfigMaps(vmExport.Namespace).Patch(context.Background(), manifestConfigMap.Name, k8stypes.JSONPatchType, patchBytes, metav1.PatchOptions{})
+			cm, err = ctrl.K8sClient.CoreV1().ConfigMaps(vmExport.Namespace).Patch(context.Background(), manifestConfigMap.Name, k8stypes.JSONPatchType, patchBytes, metav1.PatchOptions{})
 			if err != nil {
 				return err
 			}
@@ -1372,7 +1374,7 @@ func (ctrl *VMExportController) updateCommonVMExportStatusFields(vmExport, vmExp
 
 func (ctrl *VMExportController) updateVMExportStatus(vmExport, vmExportCopy *exportv1.VirtualMachineExport) error {
 	if !equality.Semantic.DeepEqual(vmExport.Status, vmExportCopy.Status) {
-		if _, err := ctrl.Client.VirtualMachineExport(vmExportCopy.Namespace).UpdateStatus(context.Background(), vmExportCopy, metav1.UpdateOptions{}); err != nil {
+		if _, err := ctrl.VirtClient.VirtualMachineExport(vmExportCopy.Namespace).UpdateStatus(context.Background(), vmExportCopy, metav1.UpdateOptions{}); err != nil {
 			return err
 		}
 	}
