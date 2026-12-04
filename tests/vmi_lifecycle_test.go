@@ -688,6 +688,40 @@ var _ = Describe("[rfe_id:273][crit:high][vendor:cnv-qe@redhat.com][level:compon
 			})
 		})
 
+		Context("when the heartbeat annotation is absent", Serial, func() {
+			var ev virtHandlerEviction
+
+			BeforeEach(func() {
+				if checks.HasFeature(featuregate.HeartbeatLease) {
+					Skip("heartbeat leases are enabled; this checks the current flow without them")
+				}
+				evictVirtHandler(&ev)
+			})
+
+			It("should leave the node schedulable", func() {
+				By("removing the heartbeat annotation")
+				patchNodeSchedulable(ev.nodeName, "true", nil, true)
+				node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(node.Annotations).NotTo(HaveKey(v1.VirtHandlerHeartbeat))
+				Expect(node.Labels[v1.NodeSchedulable]).To(Equal("true"))
+
+				// Removing the annotation enqueues the node controller immediately.
+				// Two minutes also covers its one-minute requeue.
+				By("staying schedulable for two minutes")
+				Consistently(func(g Gomega) {
+					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+					g.Expect(err).ToNot(HaveOccurred())
+					g.Expect(node.Annotations).NotTo(HaveKey(v1.VirtHandlerHeartbeat))
+					g.Expect(node.Labels[v1.NodeSchedulable]).To(Equal("true"))
+				}, 2*time.Minute, 5*time.Second).Should(Succeed())
+			})
+
+			AfterEach(func() {
+				restoreEvictedVirtHandler(ev)
+			})
+		})
+
 		Context("when the heartbeat annotation is fresh and the lease is absent", Serial, func() {
 			var ev virtHandlerEviction
 

@@ -168,6 +168,15 @@ var _ = Describe("Node controller with", func() {
 
 			sanityExecute()
 		})
+
+		It("should leave the node schedulable when the heartbeat annotation is absent", func() {
+			node := NewHealthyNode("testnode")
+			delete(node.Annotations, v1.VirtHandlerHeartbeat)
+			addNode(node)
+
+			sanityExecute()
+			Expect(node.Labels[v1.NodeSchedulable]).To(Equal("true"))
+		})
 	})
 
 	Context("unresponsive virt-handler given", func() {
