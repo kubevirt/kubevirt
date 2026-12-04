@@ -21,6 +21,7 @@ package virthandler
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"k8s.io/apimachinery/pkg/types"
@@ -33,6 +34,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	virtcache "kubevirt.io/kubevirt/pkg/virt-handler/cache"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
@@ -214,6 +216,8 @@ type Arbiter struct {
 	vmiGlobalStore cache.Store
 	domainStore    cache.Store
 
+	ghostRecordStore *virtcache.GhostRecordStore
+
 	vmiExpectations *controller.UIDTrackingControllerExpectations
 
 	hasSynced func() bool
@@ -231,6 +235,7 @@ func NewArbiter(
 	vmiTargetInformer cache.SharedIndexInformer,
 	domainInformer cache.SharedInformer,
 	vmiGlobalStore cache.Store,
+	ghostRecordStore *virtcache.GhostRecordStore,
 	vmController *VirtualMachineController,
 	sourceController *MigrationSourceController,
 	targetController *MigrationTargetController,
@@ -245,6 +250,7 @@ func NewArbiter(
 		vmiTargetStore:   vmiTargetInformer.GetStore(),
 		vmiGlobalStore:   vmiGlobalStore,
 		domainStore:      domainInformer.GetStore(),
+		ghostRecordStore: ghostRecordStore,
 		vmController:     vmController,
 		sourceController: sourceController,
 		targetController: targetController,
@@ -286,12 +292,70 @@ func (a *Arbiter) Run(threadiness int, stopCh chan struct{}) {
 
 	a.enqueueUnclaimedDomains()
 
+	// Launchers can be orphaned long after virt-handler last looked at them,
+	// so unlike the domains above this cannot be a one-off at startup.
+	go wait.JitterUntil(a.enqueueOrphanedLaunchers, orphanedLauncherSweepInterval, 0.1, true, stopCh)
+
 	for range threadiness {
 		go wait.Until(a.runWorker, time.Second, stopCh)
 	}
 
 	<-stopCh
 	a.logger.Info("Stopping virt-handler arbiter.")
+}
+
+// orphanedLauncherSweepInterval is how often virt-handler looks for launchers
+// it adopted whose VMI has since left the cluster.
+const orphanedLauncherSweepInterval = time.Minute
+
+// enqueueOrphanedLaunchers queues the VMIs behind launcher sockets this node
+// adopted, whose VMI neither node-scoped informer serves and whose socket is
+// gone from the host. Such a VMI produces no domain and no informer event, so
+// nothing else would ever enqueue it, and the container disk and hotplug
+// mounts virt-handler made for it are known to no one else on the node.
+//
+// The ghost record is the only remaining trace, and it is a record of a
+// launcher this virt-handler adopted through ActivePods, not one it found on
+// disk. It is read in this direction only: it can trigger a teardown of state
+// that is already gone, and can never make virt-handler adopt a launcher.
+//
+// The check is for the socket file, not for anything answering on it. It
+// lives in the launcher pod's emptyDir, so the kubelet removes it with the
+// pod directory. While it is there the pod's mounts may still be in use,
+// whether or not the process behind it is alive, so those records are left
+// for a later sweep.
+func (a *Arbiter) enqueueOrphanedLaunchers() {
+	for _, record := range a.ghostRecordStore.List() {
+		vmiRef := v1.NewVMIReferenceWithUUID(record.Namespace, record.Name, record.UID)
+		key := controller.VirtualMachineInstanceKey(vmiRef)
+
+		// Compare UIDs, not just keys: a new VMI that reused the name does
+		// not make the old launcher's state any less orphaned, and leaving
+		// that record in place stops the new VMI from starting, since
+		// GetLauncherClient refuses to overwrite a record with a different
+		// UID.
+		if servedLocally(a.vmiSourceStore, key, record.UID) || servedLocally(a.vmiTargetStore, key, record.UID) {
+			continue
+		}
+		if _, err := os.Stat(record.SocketFile); err == nil {
+			continue
+		}
+
+		a.logger.Object(vmiRef).Infof("queueing cleanup for launcher %s, its VMI is gone", record.SocketFile)
+		a.queue.Add(key)
+	}
+}
+
+// servedLocally reports whether a node-scoped informer serves the VMI that
+// owns a given launcher. A VMI under the same key but a different UID is a
+// different VMI, and says nothing about this launcher.
+func servedLocally(store cache.Store, key string, uid types.UID) bool {
+	obj, exists, _ := store.GetByKey(key)
+	if !exists {
+		return false
+	}
+	vmi, ok := obj.(*v1.VirtualMachineInstance)
+	return ok && vmi.UID == uid
 }
 
 // enqueueUnclaimedDomains queues the domains on this host that neither node-scoped

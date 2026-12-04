@@ -145,8 +145,10 @@ func (l *launcherClientsManager) GetLauncherClient(vmi *v1.VirtualMachineInstanc
 			return nil, err
 		}
 
-		err = l.ghostRecordStore.Add(vmi.Namespace, vmi.Name, socketFile, vmi.UID)
-		if err != nil {
+		// The record is not used to discover this launcher again. It is
+		// what lets virt-handler reclaim local state for it if the VMI is
+		// gone by the time virt-handler looks again.
+		if err := l.ghostRecordStore.Add(vmi.Namespace, vmi.Name, socketFile, vmi.UID); err != nil {
 			return nil, err
 		}
 

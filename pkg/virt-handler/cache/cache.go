@@ -78,7 +78,7 @@ func NewIterableCheckpointManager(base, tempPath string) IterableCheckpointManag
 	}
 }
 
-type ghostRecord struct {
+type GhostRecord struct {
 	Name       string    `json:"name"`
 	Namespace  string    `json:"namespace"`
 	SocketFile string    `json:"socketFile"`
@@ -86,7 +86,7 @@ type ghostRecord struct {
 }
 
 type GhostRecordStore struct {
-	cache             map[string]ghostRecord
+	cache             map[string]GhostRecord
 	checkpointManager checkpoint.CheckpointManager
 	sync.Mutex
 }
@@ -94,19 +94,19 @@ type GhostRecordStore struct {
 func InitializeGhostRecordCache(iterableCPManager IterableCheckpointManager) *GhostRecordStore {
 
 	store := &GhostRecordStore{
-		cache:             make(map[string]ghostRecord),
+		cache:             make(map[string]GhostRecord),
 		checkpointManager: iterableCPManager,
 	}
 
 	keys := iterableCPManager.ListKeys()
 	for _, key := range keys {
-		ghostRecord := ghostRecord{}
-		if err := store.checkpointManager.Get(key, &ghostRecord); err != nil {
+		GhostRecord := GhostRecord{}
+		if err := store.checkpointManager.Get(key, &GhostRecord); err != nil {
 			log.Log.Reason(err).Errorf("Unable to read ghost record checkpoint, %s", key)
 			continue
 		}
-		key := ghostRecord.Namespace + "/" + ghostRecord.Name
-		store.cache[key] = ghostRecord
+		key := GhostRecord.Namespace + "/" + GhostRecord.Name
+		store.cache[key] = GhostRecord
 		log.Log.Infof("Added ghost record for key %s", key)
 	}
 	return store
@@ -124,11 +124,22 @@ func (store *GhostRecordStore) LastKnownUID(key string) types.UID {
 	return record.UID
 }
 
-func (store *GhostRecordStore) list() []ghostRecord {
+// Find returns the launcher this virt-handler adopted for a VMI, by
+// namespace/name key.
+func (store *GhostRecordStore) Find(key string) (GhostRecord, bool) {
 	store.Lock()
 	defer store.Unlock()
 
-	var records []ghostRecord
+	record, ok := store.cache[key]
+	return record, ok
+}
+
+// List returns every launcher this virt-handler has adopted on this node.
+func (store *GhostRecordStore) List() []GhostRecord {
+	store.Lock()
+	defer store.Unlock()
+
+	var records []GhostRecord
 
 	for _, record := range store.cache {
 		records = append(records, record)
@@ -164,7 +175,7 @@ func (store *GhostRecordStore) Add(namespace string, name string, socketFile str
 	record, ok := store.cache[key]
 	if !ok {
 		// record doesn't exist, so add new one.
-		record := ghostRecord{
+		record := GhostRecord{
 			Name:       name,
 			Namespace:  namespace,
 			SocketFile: socketFile,
@@ -316,7 +327,7 @@ func ghostRecordSocketSource(store *GhostRecordStore) socketSource {
 			return nil
 		}
 		var entries []socketEntry
-		for _, record := range store.list() {
+		for _, record := range store.List() {
 			entries = append(entries, socketEntry{
 				path: record.SocketFile,
 				newDomain: func(status api.DomainStatus) *api.Domain {

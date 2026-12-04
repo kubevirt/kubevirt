@@ -584,6 +584,7 @@ func (app *virtHandlerApp) Run() {
 		vmiTargetInformer,
 		domainSharedInformer,
 		vmiInformer.GetStore(),
+		ghostRecordStore,
 		vmController,
 		migrationSourceController,
 		migrationTargetController,

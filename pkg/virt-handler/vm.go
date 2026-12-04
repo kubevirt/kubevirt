@@ -265,6 +265,38 @@ func (c *VirtualMachineController) Run(stopCh chan struct{}) {
 // execute runs the VM lifecycle loop for a VMI the Arbiter has decided this
 // controller owns. It is never called while a migration this node participates in
 // is in flight, so there is no migration gate left here.
+// orphanedLauncher returns the launcher this node adopted for the VMI's key,
+// when its socket is gone and the VMI now serving that key is not the one it
+// belonged to: either a VMI that migrated away, or a new VMI that reused the
+// name. The identity comes from virt-handler's own record of the adoption,
+// not from anything a launcher claims about itself.
+//
+// A VMI that is simply gone is not handled here. sync() already deletes its
+// domain and cleans up.
+func (c *VirtualMachineController) orphanedLauncher(vmi *v1.VirtualMachineInstance, vmiExists bool) (*v1.VirtualMachineInstance, bool) {
+	if !vmiExists {
+		return nil, false
+	}
+
+	record, found := c.ghostRecordStore.Find(controller.VirtualMachineInstanceKey(vmi))
+	if !found {
+		return nil, false
+	}
+	if record.UID == vmi.UID && c.isVMIOwnedByNode(vmi) {
+		return nil, false
+	}
+	// Existence of the socket file, not of anything listening on it: it
+	// goes when the kubelet removes the pod directory, and until then the
+	// pod's mounts may still be in use.
+	if _, err := os.Stat(record.SocketFile); err == nil {
+		return nil, false
+	}
+
+	orphan := v1.NewVMIReferenceFromNameWithNS(record.Namespace, record.Name)
+	orphan.UID = record.UID
+	return orphan, true
+}
+
 func (c *VirtualMachineController) execute(state *vmiState) error {
 	key, vmi, vmiExists := state.key, state.vmi, state.vmiExists
 	domain, domainExists, domainCachedUID := state.domain, state.domainExists, state.domainCachedUID
@@ -324,6 +356,24 @@ func (c *VirtualMachineController) execute(state *vmiState) error {
 		if err := c.processVmCleanup(vmi); err != nil {
 			return err
 		}
+	}
+
+	// A launcher this node adopted, whose socket is gone and whose VMI is no
+	// longer the one serving this key, leaves behind container disk and
+	// hotplug mounts in the host mount namespace that nothing else on the
+	// node will reclaim. Neither path below reaches it: the ownership check
+	// returns early without a cached domain, and the stale-UID check needs a
+	// domain too, which discovery cannot produce for a launcher that is
+	// already gone.
+	if orphan, found := c.orphanedLauncher(vmi, vmiExists); found {
+		c.logger.Object(orphan).Info("cleaning up local state for a launcher whose VMI is gone")
+		if err := c.processVmCleanup(orphan); err != nil {
+			return err
+		}
+		// A VMI that reused the name still needs this pass, and it could
+		// not have one until the old record was out of the way.
+		c.queue.AddAfter(key, time.Second)
+		return nil
 	}
 
 	if vmiExists && !c.isVMIOwnedByNode(vmi) {
