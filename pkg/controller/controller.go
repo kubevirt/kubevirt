@@ -116,6 +116,11 @@ const (
 	ImagePullBackOffReason = "ImagePullBackOff"
 	// InvalidImageNameReason is set when a containerDisk image name is invalid.
 	InvalidImageNameReason = "InvalidImageName"
+	// PodNotReadyToStartContainersReason is set on the VMI (and mirrored VM) Ready
+	// condition when a scheduled pod is not ready to start containers past a grace period
+	// (the kubelet reports PodReadyToStartContainers=False), e.g. its sandbox could not be
+	// configured.
+	PodNotReadyToStartContainersReason = "PodNotReadyToStartContainers"
 	// NoSuitableNodesForHostModelMigration is set when a VMI with host-model CPU mode tries to migrate but no node
 	// is suitable for migration (since CPU model / required features are not supported)
 	NoSuitableNodesForHostModelMigration = "NoSuitableNodesForHostModelMigration"
