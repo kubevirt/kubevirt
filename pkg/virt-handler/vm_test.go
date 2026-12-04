@@ -698,6 +698,24 @@ var _ = Describe("VirtualMachineInstance", func() {
 			})
 		})
 
+		It("should call PostVMStop when publishing a terminal phase", func() {
+			vmi := NewRunningVMI(vmiTestUUID, podTestUUID, host)
+			createVMI(vmi)
+			vmi = vmi.DeepCopy()
+			oldStatus := vmi.Status.DeepCopy()
+			domain := api.NewMinimalDomainWithUUID(vmi.Name, vmi.UID)
+			domain.Status.Status = api.Shutoff
+			domain.Status.Reason = api.ReasonShutdown
+
+			hooks := plugins.NewMockNodeHookExecutor(gomock.NewController(GinkgoT()))
+			controller.pluginExecutor = hooks
+			hooks.EXPECT().CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, host).Return(nil)
+
+			Expect(controller.updateVMIStatus(oldStatus, vmi, domain, false, nil)).To(Succeed())
+			testutils.ExpectEvent(recorder, "Stopped")
+			Expect(vmi.Status.Phase).To(Equal(v1.Succeeded))
+		})
+
 		It("should cleanup if vmi is finalized and domain does not exist", func() {
 			vmi := clientgoapi.NewMinimalVMI("testvmi")
 			vmi.UID = vmiTestUUID

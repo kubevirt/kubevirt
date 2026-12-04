@@ -227,9 +227,11 @@ type NodeHook struct {
 type NodeHookPoint string
 
 const (
-	NodeHookPreVMStart          NodeHookPoint = "PreVMStart"
-	NodeHookPostVMStart         NodeHookPoint = "PostVMStart"
-	NodeHookOnVMStop            NodeHookPoint = "OnVMStop"
+	NodeHookPreVMStart  NodeHookPoint = "PreVMStart"
+	NodeHookPostVMStart NodeHookPoint = "PostVMStart"
+	NodeHookOnVMStop    NodeHookPoint = "OnVMStop"
+	// NodeHookPostVMStop is attempted after the VMI reaches a final phase and the domain has stopped.
+	// It may run more than once, so implementations must be idempotent.
 	NodeHookPostVMStop          NodeHookPoint = "PostVMStop"
 	NodeHookPreMigrationSource  NodeHookPoint = "PreMigrationSource"
 	NodeHookPreMigrationTarget  NodeHookPoint = "PreMigrationTarget"
