@@ -36,23 +36,22 @@ const COMMAND_RESTART = "restart"
 func NewRestartCommand() *cobra.Command {
 	c := Command{command: COMMAND_RESTART}
 	cmd := &cobra.Command{
-		Use:     "restart (VM)",
+		Use:     "restart [VM]...",
 		Short:   "Restart a virtual machine.",
-		Example: usage(COMMAND_RESTART),
-		Args:    cobra.ExactArgs(1),
+		Example: bulkUsage(COMMAND_RESTART),
+		Args:    vmArgs(),
 		RunE:    c.restartRun,
 	}
 	cmd.Flags().BoolVar(&forceRestart, forceArg, false, "--force=false: Only used when grace-period=0. If true, immediately remove VMI pod from API and bypass graceful deletion. Note that immediate deletion of some resources may result in inconsistency or data loss and requires confirmation.")
 	cmd.Flags().Int64Var(&gracePeriod, gracePeriodArg, -1, "--grace-period=-1: Period of time in seconds given to the VMI to terminate gracefully. Can only be set to 0 when --force is true (force deletion). Currently only setting 0 is supported.")
 	cmd.Flags().BoolVar(&dryRun, dryRunArg, false, dryRunCommandUsage)
+	addAllFlag(cmd)
+	addSelectorFlag(cmd)
 	cmd.SetUsageTemplate(templates.UsageTemplate())
 	return cmd
 }
 
 func (o *Command) restartRun(cmd *cobra.Command, args []string) error {
-	vmiName := args[0]
-	errorFmt := "error restarting VirtualMachine: %v"
-
 	virtClient, namespace, _, err := clientconfig.ClientAndNamespaceFromContext(cmd.Context())
 	if err != nil {
 		return err
@@ -68,15 +67,20 @@ func (o *Command) restartRun(cmd *cobra.Command, args []string) error {
 	restartOpts := &v1.RestartOptions{DryRun: dryRunOption}
 	if forceRestart {
 		restartOpts.GracePeriodSeconds = &gracePeriod
-		errorFmt = "error force restarting VirtualMachine: %v"
 	}
 
-	err = virtClient.VirtualMachine(namespace).Restart(context.Background(), vmiName, restartOpts)
+	vmClient := virtClient.VirtualMachine(namespace)
+	vmNames, err := vmNamesToOperateOn(cmd, vmClient, namespace, args)
 	if err != nil {
-		return fmt.Errorf(errorFmt, err)
+		return err
 	}
 
-	fmt.Printf("VM %s was scheduled to %s\n", vmiName, o.command)
+	return runOnVirtualMachines(o.command, vmNames, func(name string) error {
+		if err := vmClient.Restart(context.Background(), name, restartOpts); err != nil {
+			return err
+		}
 
-	return nil
+		fmt.Printf("VM %s was scheduled to %s\n", name, o.command)
+		return nil
+	})
 }

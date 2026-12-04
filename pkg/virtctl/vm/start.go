@@ -43,21 +43,21 @@ var (
 func NewStartCommand() *cobra.Command {
 	c := Command{command: COMMAND_START}
 	cmd := &cobra.Command{
-		Use:     "start (VM)",
+		Use:     "start [VM]...",
 		Short:   "Start a virtual machine.",
-		Example: usage(COMMAND_START),
-		Args:    cobra.ExactArgs(1),
+		Example: bulkUsage(COMMAND_START),
+		Args:    vmArgs(),
 		RunE:    c.startRun,
 	}
 	cmd.Flags().BoolVar(&startPaused, pausedArg, false, "--paused=false: If set to true, start virtual machine in paused state")
 	cmd.Flags().BoolVar(&dryRun, dryRunArg, false, dryRunCommandUsage)
+	addAllFlag(cmd)
+	addSelectorFlag(cmd)
 	cmd.SetUsageTemplate(templates.UsageTemplate())
 	return cmd
 }
 
 func (o *Command) startRun(cmd *cobra.Command, args []string) error {
-	vmiName := args[0]
-
 	virtClient, namespace, _, err := clientconfig.ClientAndNamespaceFromContext(cmd.Context())
 	if err != nil {
 		return err
@@ -65,12 +65,18 @@ func (o *Command) startRun(cmd *cobra.Command, args []string) error {
 
 	dryRunOption := setDryRunOption(dryRun)
 
-	err = virtClient.VirtualMachine(namespace).Start(context.Background(), vmiName, &v1.StartOptions{Paused: startPaused, DryRun: dryRunOption})
+	vmClient := virtClient.VirtualMachine(namespace)
+	vmNames, err := vmNamesToOperateOn(cmd, vmClient, namespace, args)
 	if err != nil {
-		return fmt.Errorf("Error starting VirtualMachine %v", err)
+		return err
 	}
 
-	fmt.Printf("VM %s was scheduled to %s\n", vmiName, o.command)
+	return runOnVirtualMachines(o.command, vmNames, func(name string) error {
+		if err := vmClient.Start(context.Background(), name, &v1.StartOptions{Paused: startPaused, DryRun: dryRunOption}); err != nil {
+			return err
+		}
 
-	return nil
+		fmt.Printf("VM %s was scheduled to %s\n", name, o.command)
+		return nil
+	})
 }
