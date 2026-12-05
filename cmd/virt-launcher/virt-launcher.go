@@ -347,6 +347,8 @@ func waitForFinalNotify(deleteNotificationSent chan watch.Event,
 }
 
 func main() {
+	// Presence is a capability requirement: older images reject this flag.
+	pflag.Bool("grace-pci-configuration-v1", false, "Require configurable Grace PCI identity support")
 	qemuTimeout := pflag.Duration("qemu-timeout", defaultStartTimeout, "Amount of time to wait for qemu")
 	virtShareDir := pflag.String("kubevirt-share-dir", "/var/run/kubevirt", "Shared directory between virt-handler and virt-launcher")
 	ephemeralDiskDir := pflag.String("ephemeral-disk-dir", "/var/run/kubevirt-ephemeral-disks", "Base directory for ephemeral disk data")

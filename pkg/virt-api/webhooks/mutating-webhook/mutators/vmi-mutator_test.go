@@ -174,6 +174,22 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		mutator.KubeVirtServiceAccounts = webhooks.KubeVirtServiceAccounts(kubeVirtNamespace)
 	})
 
+	It("records configurable Grace requirements and overwrites user metadata", func() {
+		mutator.ClusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+			GraceIOVirtualization: &v1.GraceIOVirtualizationConfiguration{AdditionalPCIDeviceIDs: []string{"10de:ffff"}},
+			PermittedHostDevices:  &v1.PermittedHostDevices{PciHostDevices: []v1.PciHostDevice{{ResourceName: "test/extra", PCIVendorSelector: "10de:ffff"}}},
+		})
+		vmi.Spec.Domain.Devices.GPUs = []v1.GPU{{Name: "extra", DeviceName: "test/extra"}}
+		vmi.Annotations = map[string]string{v1.GraceAdditionalDeviceAliasesAnnotation: `{"gpu-evil":"10DE:FFFE"}`}
+		meta, _, _ := getMetaSpecStatusFromAdmit()
+		Expect(meta.Annotations[v1.GraceAdditionalDeviceAliasesAnnotation]).To(Equal(`{"gpu-extra":"10DE:FFFF"}`))
+	})
+	It("removes forged Grace requirements when no configured device is requested", func() {
+		vmi.Annotations = map[string]string{v1.GraceAdditionalDeviceAliasesAnnotation: `{"gpu-evil":"10DE:FFFF"}`}
+		meta, _, _ := getMetaSpecStatusFromAdmit()
+		Expect(meta.Annotations).NotTo(HaveKey(v1.GraceAdditionalDeviceAliasesAnnotation))
+	})
+
 	Context("with presets", func() {
 		BeforeEach(func() {
 			selector := k8smetav1.LabelSelector{MatchLabels: map[string]string{"test": "test"}}

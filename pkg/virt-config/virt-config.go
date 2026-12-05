@@ -295,6 +295,15 @@ func (c *ClusterConfig) GetMinimumClusterTSCFrequency() *int64 {
 	return c.GetConfig().DeveloperConfiguration.MinimumClusterTSCFrequency
 }
 
+// GetGraceAdditionalPCIDeviceIDs returns an independent configuration snapshot.
+func (c *ClusterConfig) GetGraceAdditionalPCIDeviceIDs() []string {
+	config := c.GetConfig().GraceIOVirtualization
+	if config == nil {
+		return nil
+	}
+	return append([]string(nil), config.AdditionalPCIDeviceIDs...)
+}
+
 func (c *ClusterConfig) GetPermittedHostDevices() *v1.PermittedHostDevices {
 	return c.GetConfig().PermittedHostDevices
 }

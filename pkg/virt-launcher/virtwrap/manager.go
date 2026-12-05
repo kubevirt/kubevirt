@@ -221,8 +221,41 @@ type diskDriverConfigurator interface {
 	SetOptimalIOMode(disk *api.Disk)
 }
 
+// gracePCIConfiguration preserves the topology contract once a domain is
+// defined. A later CR update cannot change a running guest's classification.
+type gracePCIConfiguration struct {
+	ids            []string
+	aliases        []string
+	version        uint32
+	graceEnabled   bool
+	pciNUMAEnabled bool
+}
+
+func (config *gracePCIConfiguration) apply(options *cmdv1.VirtualMachineOptions) *cmdv1.VirtualMachineOptions {
+	if config == nil {
+		return options
+	}
+	snapshot := &cmdv1.VirtualMachineOptions{}
+	if options != nil {
+		*snapshot = *options
+	}
+	cluster := &cmdv1.ClusterConfig{}
+	if snapshot.ClusterConfig != nil {
+		*cluster = *snapshot.ClusterConfig
+	}
+	cluster.GraceIOVirtualizationEnabled = config.graceEnabled
+	cluster.PCINUMAAwareTopologyEnabled = config.pciNUMAEnabled
+	snapshot.ClusterConfig = cluster
+	snapshot.GraceAdditionalPCIDeviceIDs = append([]string(nil), config.ids...)
+	snapshot.GraceHostDeviceAliases = append([]string(nil), config.aliases...)
+	snapshot.GracePCIConfigurationVersion = config.version
+	return snapshot
+}
+
 type LibvirtDomainManager struct {
-	virConn cli.Connection
+	// Protected by domainModifyLock; only SyncVMI freezes/uses this snapshot.
+	gracePCIConfiguration *gracePCIConfiguration
+	virConn               cli.Connection
 
 	// Anytime a get and a set is done on the domain, this lock must be held.
 	domainModifyLock sync.Mutex
@@ -1715,6 +1748,8 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 		}
 
 		c.GraceHostDeviceAliases = options.GetGraceHostDeviceAliases()
+		c.GraceAdditionalPCIDeviceIDs = options.GetGraceAdditionalPCIDeviceIDs()
+		c.GracePCIConfigurationVersion = options.GetGracePCIConfigurationVersion()
 		c.DomainAttachmentByInterfaceName = options.GetInterfaceDomainAttachment()
 	}
 	c.DisksInfo = l.disksInfo
@@ -1810,6 +1845,7 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		}
 	}
 
+	options = l.gracePCIConfiguration.apply(options)
 	c, err := l.generateConverterContext(vmi, allowEmulation, options, false)
 	if err != nil {
 		logger.Reason(err).Error("failed to generate libvirt domain from VMI spec")
@@ -1842,6 +1878,15 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		return nil, err
 	}
 	defer dom.Free()
+	if l.gracePCIConfiguration == nil && len(c.GraceAdditionalPCIDeviceIDs) > 0 && len(c.GraceHostDeviceAliases) > 0 {
+		l.gracePCIConfiguration = &gracePCIConfiguration{
+			ids:            append([]string(nil), c.GraceAdditionalPCIDeviceIDs...),
+			aliases:        append([]string(nil), c.GraceHostDeviceAliases...),
+			version:        c.GracePCIConfigurationVersion,
+			graceEnabled:   c.GraceIOVirtualizationEnabled,
+			pciNUMAEnabled: c.PCINUMAAwareTopologyEnabled,
+		}
+	}
 	domState, reason, err := dom.GetState()
 	if err != nil {
 		logger.Reason(err).Error(failedGetDomainState)

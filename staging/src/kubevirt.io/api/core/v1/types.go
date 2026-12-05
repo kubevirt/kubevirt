@@ -3258,8 +3258,29 @@ type ReloadableComponentConfiguration struct {
 	RestClient *RESTClientConfiguration `json:"restClient,omitempty"`
 }
 
+// GraceIOVirtualizationConfiguration extends Grace device recognition without
+// bypassing permitted-host-device allocation or runtime platform verification.
+type GraceIOVirtualizationConfiguration struct {
+	// AdditionalPCIDeviceIDs is an additive list of exact hexadecimal vendor:device
+	// pairs for devices verified by the administrator to satisfy the Grace guest
+	// contract. Matching is case-insensitive. Wildcards and duplicates, including
+	// built-in Grace IDs, are not allowed. Empty preserves built-in recognition.
+	// +optional
+	// +listType=atomic
+	AdditionalPCIDeviceIDs []string `json:"additionalPCIDeviceIDs,omitempty"`
+}
+
+// GraceAdditionalDeviceAliasesAnnotation records aliases requiring configurable
+// Grace recognition at VMI admission. It is managed by KubeVirt and immutable.
+const GraceAdditionalDeviceAliasesAnnotation = "kubevirt.io/grace-additional-device-aliases"
+
 // KubeVirtConfiguration holds all kubevirt configurations
 type KubeVirtConfiguration struct {
+	// GraceIOVirtualization configures additional Grace-compatible PCI identities.
+	// It does not enable the GraceIOVirtualization feature gate.
+	// +optional
+	GraceIOVirtualization *GraceIOVirtualizationConfiguration `json:"graceIOVirtualization,omitempty"`
+
 	CPUModel               string                  `json:"cpuModel,omitempty"`
 	CPURequest             *resource.Quantity      `json:"cpuRequest,omitempty"`
 	DeveloperConfiguration *DeveloperConfiguration `json:"developerConfiguration,omitempty"`

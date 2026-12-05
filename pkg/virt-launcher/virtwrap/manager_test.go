@@ -5781,3 +5781,22 @@ var _ = Describe("VMState layout normalization", func() {
 		})
 	})
 })
+
+var _ = Describe("Configurable Grace defined-domain snapshot", func() {
+	It("preserves topology options after removal without changing unrelated options", func() {
+		config := &gracePCIConfiguration{ids: []string{"10de:ffff"}, aliases: []string{"gpu-extra"}, version: 1, graceEnabled: true, pciNUMAEnabled: true}
+		updated := &cmdv1.VirtualMachineOptions{MemBalloonStatsPeriod: 17, ClusterConfig: &cmdv1.ClusterConfig{SerialConsoleLogDisabled: true}}
+		frozen := config.apply(updated)
+		Expect(frozen.GraceAdditionalPCIDeviceIDs).To(Equal([]string{"10de:ffff"}))
+		Expect(frozen.GraceHostDeviceAliases).To(Equal([]string{"gpu-extra"}))
+		Expect(frozen.ClusterConfig.GraceIOVirtualizationEnabled).To(BeTrue())
+		Expect(frozen.ClusterConfig.PCINUMAAwareTopologyEnabled).To(BeTrue())
+		Expect(frozen.ClusterConfig.SerialConsoleLogDisabled).To(BeTrue())
+		Expect(frozen.MemBalloonStatsPeriod).To(Equal(uint32(17)))
+		Expect(updated.GraceHostDeviceAliases).To(BeEmpty())
+		Expect(updated.ClusterConfig.GraceIOVirtualizationEnabled).To(BeFalse())
+		frozen.GraceAdditionalPCIDeviceIDs[0] = "10de:fffe"
+		Expect(config.ids).To(Equal([]string{"10de:ffff"}))
+		Expect((*gracePCIConfiguration)(nil).apply(updated)).To(BeIdenticalTo(updated))
+	})
+})

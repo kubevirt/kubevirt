@@ -193,6 +193,19 @@ var _ = Describe("Template", func() {
 			return vmi
 		}
 
+		It("requires a compatible launcher for configurable Grace IDs", func() {
+			config, kvStore, svc = configFactory(defaultArch)
+			vmi := newMinimalWithContainerDisk("grace-config")
+			vmi.Annotations[v1.GraceAdditionalDeviceAliasesAnnotation] = `{"gpu-extra":"10DE:FFFF"}`
+			pod, err := svc.RenderLaunchManifest(vmi)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(pod.Spec.Containers[0].Args).To(ContainElement("--grace-pci-configuration-v1"))
+			delete(vmi.Annotations, v1.GraceAdditionalDeviceAliasesAnnotation)
+			pod, err = svc.RenderLaunchManifest(vmi)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(pod.Spec.Containers[0].Args).NotTo(ContainElement("--grace-pci-configuration-v1"))
+		})
+
 		Context("DRA network resource claims", func() {
 			const (
 				computeContainerName = "compute"

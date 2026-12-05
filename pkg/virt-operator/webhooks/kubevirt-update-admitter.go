@@ -45,6 +45,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/util/hardware"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 	validating_webhooks "kubevirt.io/kubevirt/pkg/util/webhooks/validating-webhooks"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/apply"
@@ -80,6 +81,7 @@ func (admitter *KubeVirtUpdateAdmitter) Admit(ctx context.Context, ar *admission
 	results = append(results, validateCustomizeComponents(newKV.Spec.CustomizeComponents)...)
 	results = append(results, validateCertificates(newKV.Spec.CertificateRotationStrategy.SelfSigned)...)
 	results = append(results, validateGuestToRequestHeadroom(newKV.Spec.Configuration.AdditionalGuestMemoryOverheadRatio)...)
+	results = append(results, validateGracePCIConfiguration(&newKV.Spec.Configuration)...)
 	results = append(results, validateVirtTemplateDeployment(&newKV.Spec.Configuration)...)
 	results = append(results, validateRoleAggregationStrategy(&newKV.Spec.Configuration)...)
 	results = append(results, validateCrossClusterMigrationNetwork(&newKV.Spec.Configuration)...)
@@ -712,4 +714,14 @@ func warnProxyMigrationNetwork(config *v1.KubeVirtConfiguration) []string {
 	return []string{
 		"spec.configuration.migrations.network is set with decentralizedLiveMigrationDatapath=Proxy: synchronization controllers require the migration0 interface at startup and will not start without it",
 	}
+}
+
+func validateGracePCIConfiguration(config *v1.KubeVirtConfiguration) []metav1.StatusCause {
+	if config.GraceIOVirtualization == nil {
+		return nil
+	}
+	if _, err := hardware.NewGracePCIDeviceIDs(config.GraceIOVirtualization.AdditionalPCIDeviceIDs); err != nil {
+		return []metav1.StatusCause{{Type: metav1.CauseTypeFieldValueInvalid, Field: "spec.configuration.graceIOVirtualization.additionalPCIDeviceIDs", Message: err.Error()}}
+	}
+	return nil
 }

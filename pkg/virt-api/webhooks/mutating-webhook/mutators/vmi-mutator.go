@@ -33,10 +33,13 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
+	"encoding/json"
+
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/defaults"
 	kvpointer "kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/util"
+	"kubevirt.io/kubevirt/pkg/util/hardware"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -135,6 +138,23 @@ func (mutator *VMIsMutator) Mutate(ar *admissionv1.AdmissionReview) *admissionv1
 
 		if err := ApplyNewVMIMutations(newVMI, mutator.ClusterConfig); err != nil {
 			return webhookutils.ToAdmissionResponseError(err)
+		}
+
+		// Always overwrite user-supplied internal expectations on CREATE.
+		delete(newVMI.Annotations, v1.GraceAdditionalDeviceAliasesAnnotation)
+		requests, err := hardware.AdditionalGraceDeviceRequests(newVMI, mutator.ClusterConfig.GetConfig())
+		if err != nil {
+			return webhookutils.ToAdmissionResponseError(err)
+		}
+		if len(requests) > 0 {
+			data, err := json.Marshal(requests)
+			if err != nil {
+				return webhookutils.ToAdmissionResponseError(err)
+			}
+			if newVMI.Annotations == nil {
+				newVMI.Annotations = map[string]string{}
+			}
+			newVMI.Annotations[v1.GraceAdditionalDeviceAliasesAnnotation] = string(data)
 		}
 
 		// Add foreground finalizer

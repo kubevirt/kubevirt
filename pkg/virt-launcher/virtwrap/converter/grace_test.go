@@ -74,6 +74,17 @@ var _ = Describe("Grace host device verification", func() {
 		Entry("GB300", "0x31c2", "31C2"),
 	)
 
+	It("rejects an assigned identity differing from the configurable admission expectation", func() {
+		writePCIIdentity(pciDevicesPath, "0000:81:00.0", "0x10de", "0xfffe")
+		domain := &api.DomainSpec{Devices: api.Devices{HostDevices: []api.HostDevice{
+			newGraceTestHostDevice("gpu-extra", api.HostDevicePCI, "0x0000", "0x81", "0x00", "0x0"),
+		}}}
+		vmi := &v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{Devices: v1.Devices{GPUs: []v1.GPU{{Name: "extra"}}}}}}
+		vmi.Annotations = map[string]string{v1.GraceAdditionalDeviceAliasesAnnotation: `{"gpu-extra":"10DE:FFFF"}`}
+		context := &convertertypes.ConverterContext{GraceHostDeviceAliases: []string{"gpu-extra"}, GraceAdditionalPCIDeviceIDs: []string{"10de:ffff", "10de:fffe"}}
+		Expect(verifyGraceAdmissionIdentities(vmi, domain, context)).To(MatchError(ContainSubstring("expected PCI identity 10DE:FFFF, got 10DE:FFFE")))
+	})
+
 	It("fails when an admitted Grace alias is not assigned", func() {
 		domainSpec := &api.DomainSpec{}
 
@@ -263,8 +274,9 @@ var _ = Describe("Grace domain conversion", func() {
 		})
 	})
 
-	It("adds SMMUv3, hostdev ACPI, GI NUMA cells, distances, and pcihole64 for one Grace GPU", func() {
+	DescribeTable("adds SMMUv3, hostdev ACPI, GI NUMA cells, distances, and pcihole64 for one Grace GPU", func(deviceID string, additionalIDs []string) {
 		fakeRuntime.addGraceGPU("0000:81:00.0", 0, 16*1024*1024*1024)
+		fakeRuntime.pciIDs["0000:81:00.0"] = [2]string{"0x10de", deviceID}
 		fakeRuntime.capabilities["0000:81:00.0"] = gracePCICapabilities{SSIDSize: "20", OAS: "48"}
 		fakeRuntime.giNodes = uint32Range(2, 9)
 		fakeRuntime.addDistances(append([]uint32{0}, fakeRuntime.giNodes...))
@@ -272,7 +284,7 @@ var _ = Describe("Grace domain conversion", func() {
 			newGraceTestHostDevice("gpu-gpu0", api.HostDevicePCI, "0x0000", "0x81", "0x00", "0x0"),
 		)
 
-		err := configureGraceIOVirtualization(domainSpec, []string{"gpu-gpu0"}, true)
+		err := configureGraceIOVirtualization(domainSpec, []string{"gpu-gpu0"}, true, additionalIDs...)
 
 		Expect(err).ToNot(HaveOccurred())
 		Expect(domainSpec.Devices.HostDevices[0].Driver).To(Equal(&api.HostDevDriver{Iommufd: "yes"}))
@@ -294,7 +306,7 @@ var _ = Describe("Grace domain conversion", func() {
 		Expect(domainSpec.CPU.NUMA.Cells[1].Distances).ToNot(BeNil())
 		Expect(findGraceSibling(domainSpec.CPU.NUMA.Cells[0].Distances.Siblings, "1").Value).To(Equal(uint64(80)))
 		Expect(findGraceSibling(domainSpec.CPU.NUMA.Cells[1].Distances.Siblings, "0").Value).To(Equal(uint64(80)))
-	})
+	}, Entry("built-in", "0x2342", []string(nil)), Entry("configured compatible variant", "0xffff", []string{"10de:ffff"}))
 
 	It("adds default SMMUv3 address capabilities", func() {
 		fakeRuntime.addGraceGPU("0000:81:00.0", 0, 16*1024*1024*1024)
@@ -796,3 +808,41 @@ func newGraceTestHostDevice(alias, deviceType, domain, bus, slot, function strin
 		}},
 	}
 }
+
+var _ = Describe("Configurable Grace conversion preflight", func() {
+	newRequest := func() (*v1.VirtualMachineInstance, *convertertypes.ConverterContext) {
+		vmi := &v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{CPU: &v1.CPU{DedicatedCPUPlacement: true}, Devices: v1.Devices{GPUs: []v1.GPU{{Name: "extra"}}}}}}
+		vmi.Annotations = map[string]string{v1.GraceAdditionalDeviceAliasesAnnotation: `{"gpu-extra":"10DE:FFFF"}`}
+		c := &convertertypes.ConverterContext{Architecture: archconverter.NewConverter("arm64"), GraceIOVirtualizationEnabled: true, PCINUMAAwareTopologyEnabled: true, IOMMUFDEnabled: true, GraceHostDeviceAliases: []string{"gpu-extra"}, GraceAdditionalPCIDeviceIDs: []string{"10de:ffff"}, GracePCIConfigurationVersion: 1}
+		return vmi, c
+	}
+	It("accepts the consistent handler configuration snapshot", func() {
+		vmi, c := newRequest()
+		Expect(ValidateGraceIOVirtualizationConversion(vmi, c)).To(Succeed())
+	})
+	It("fails after removal before handler alias classification", func() {
+		vmi, c := newRequest()
+		c.GraceHostDeviceAliases = nil
+		c.GraceAdditionalPCIDeviceIDs = nil
+		Expect(ValidateGraceIOVirtualizationConversion(vmi, c)).To(MatchError(ContainSubstring("no longer configured or permitted")))
+	})
+	It("fails when the ID is removed but aliases remain", func() {
+		vmi, c := newRequest()
+		c.GraceAdditionalPCIDeviceIDs = nil
+		Expect(ValidateGraceIOVirtualizationConversion(vmi, c)).To(MatchError(ContainSubstring("no longer configured or permitted")))
+	})
+	It("rejects an older handler with no configuration protocol", func() {
+		vmi, c := newRequest()
+		c.GracePCIConfigurationVersion = 0
+		c.GraceHostDeviceAliases = nil
+		Expect(ValidateGraceIOVirtualizationConversion(vmi, c)).To(MatchError(ContainSubstring("compatible virt-handler")))
+	})
+	It("retains the existing feature gate and IOMMUFD requirements", func() {
+		vmi, c := newRequest()
+		c.GraceIOVirtualizationEnabled = false
+		Expect(ValidateGraceIOVirtualizationConversion(vmi, c)).To(MatchError(ContainSubstring("feature gate")))
+		c.GraceIOVirtualizationEnabled = true
+		c.IOMMUFDEnabled = false
+		Expect(ValidateGraceIOVirtualizationConversion(vmi, c)).To(MatchError(ContainSubstring("IOMMUFD")))
+	})
+})

@@ -185,7 +185,10 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 		}
 
 		if graceIOVirtualizationRequested(c) {
-			return configureGraceIOVirtualization(&domain.Spec, c.GraceHostDeviceAliases, c.IOMMUFDEnabled)
+			if err := verifyGraceAdmissionIdentities(vmi, &domain.Spec, c); err != nil {
+				return err
+			}
+			return configureGraceIOVirtualization(&domain.Spec, c.GraceHostDeviceAliases, c.IOMMUFDEnabled, c.GraceAdditionalPCIDeviceIDs...)
 		}
 
 		if c.PCINUMAAwareTopologyEnabled {

@@ -467,6 +467,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		corev1.FreezeUnfreezeTimeout{}.OpenAPIModelName():                                                 schema_kubevirtio_api_core_v1_FreezeUnfreezeTimeout(ref),
 		corev1.GPU{}.OpenAPIModelName():                                                                   schema_kubevirtio_api_core_v1_GPU(ref),
 		corev1.GenerationStatus{}.OpenAPIModelName():                                                      schema_kubevirtio_api_core_v1_GenerationStatus(ref),
+		corev1.GraceIOVirtualizationConfiguration{}.OpenAPIModelName():                                    schema_kubevirtio_api_core_v1_GraceIOVirtualizationConfiguration(ref),
 		corev1.GuestAgentCommandInfo{}.OpenAPIModelName():                                                 schema_kubevirtio_api_core_v1_GuestAgentCommandInfo(ref),
 		corev1.GuestAgentPing{}.OpenAPIModelName():                                                        schema_kubevirtio_api_core_v1_GuestAgentPing(ref),
 		corev1.HPETTimer{}.OpenAPIModelName():                                                             schema_kubevirtio_api_core_v1_HPETTimer(ref),
@@ -22595,6 +22596,39 @@ func schema_kubevirtio_api_core_v1_GenerationStatus(ref common.ReferenceCallback
 	}
 }
 
+func schema_kubevirtio_api_core_v1_GraceIOVirtualizationConfiguration(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "GraceIOVirtualizationConfiguration extends Grace device recognition without bypassing permitted-host-device allocation or runtime platform verification.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"additionalPCIDeviceIDs": {
+						VendorExtensible: spec.VendorExtensible{
+							Extensions: spec.Extensions{
+								"x-kubernetes-list-type": "atomic",
+							},
+						},
+						SchemaProps: spec.SchemaProps{
+							Description: "AdditionalPCIDeviceIDs is an additive list of exact hexadecimal vendor:device pairs for devices verified by the administrator to satisfy the Grace guest contract. Matching is case-insensitive. Wildcards and duplicates, including built-in Grace IDs, are not allowed. Empty preserves built-in recognition.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: "",
+										Type:    []string{"string"},
+										Format:  "",
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
 func schema_kubevirtio_api_core_v1_GuestAgentCommandInfo(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
@@ -23730,6 +23764,12 @@ func schema_kubevirtio_api_core_v1_KubeVirtConfiguration(ref common.ReferenceCal
 				Description: "KubeVirtConfiguration holds all kubevirt configurations",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
+					"graceIOVirtualization": {
+						SchemaProps: spec.SchemaProps{
+							Description: "GraceIOVirtualization configures additional Grace-compatible PCI identities. It does not enable the GraceIOVirtualization feature gate.",
+							Ref:         ref(corev1.GraceIOVirtualizationConfiguration{}.OpenAPIModelName()),
+						},
+					},
 					"cpuModel": {
 						SchemaProps: spec.SchemaProps{
 							Type:   []string{"string"},
@@ -24056,7 +24096,7 @@ func schema_kubevirtio_api_core_v1_KubeVirtConfiguration(ref common.ReferenceCal
 			},
 		},
 		Dependencies: []string{
-			resource.Quantity{}.OpenAPIModelName(), metav1.LabelSelector{}.OpenAPIModelName(), corev1.ArchConfiguration{}.OpenAPIModelName(), corev1.ChangedBlockTrackingSelectors{}.OpenAPIModelName(), corev1.CommonInstancetypesDeployment{}.OpenAPIModelName(), corev1.ConfidentialComputeConfiguration{}.OpenAPIModelName(), corev1.DeveloperConfiguration{}.OpenAPIModelName(), corev1.HypervisorConfiguration{}.OpenAPIModelName(), corev1.InstancetypeConfiguration{}.OpenAPIModelName(), corev1.KSMConfiguration{}.OpenAPIModelName(), corev1.LiveUpdateConfiguration{}.OpenAPIModelName(), corev1.MediatedDevicesConfiguration{}.OpenAPIModelName(), corev1.MigrationConfiguration{}.OpenAPIModelName(), corev1.MultiIOThreadAutoPolicy{}.OpenAPIModelName(), corev1.NetworkConfiguration{}.OpenAPIModelName(), corev1.PermittedHostDevices{}.OpenAPIModelName(), corev1.PersistentReservationConfiguration{}.OpenAPIModelName(), corev1.ReloadableComponentConfiguration{}.OpenAPIModelName(), corev1.SMBiosConfiguration{}.OpenAPIModelName(), corev1.SeccompConfiguration{}.OpenAPIModelName(), corev1.SupportContainerResources{}.OpenAPIModelName(), corev1.TLSConfiguration{}.OpenAPIModelName(), corev1.VirtTemplateDeployment{}.OpenAPIModelName(), corev1.VirtualMachineOptions{}.OpenAPIModelName()},
+			resource.Quantity{}.OpenAPIModelName(), metav1.LabelSelector{}.OpenAPIModelName(), corev1.ArchConfiguration{}.OpenAPIModelName(), corev1.ChangedBlockTrackingSelectors{}.OpenAPIModelName(), corev1.CommonInstancetypesDeployment{}.OpenAPIModelName(), corev1.ConfidentialComputeConfiguration{}.OpenAPIModelName(), corev1.DeveloperConfiguration{}.OpenAPIModelName(), corev1.GraceIOVirtualizationConfiguration{}.OpenAPIModelName(), corev1.HypervisorConfiguration{}.OpenAPIModelName(), corev1.InstancetypeConfiguration{}.OpenAPIModelName(), corev1.KSMConfiguration{}.OpenAPIModelName(), corev1.LiveUpdateConfiguration{}.OpenAPIModelName(), corev1.MediatedDevicesConfiguration{}.OpenAPIModelName(), corev1.MigrationConfiguration{}.OpenAPIModelName(), corev1.MultiIOThreadAutoPolicy{}.OpenAPIModelName(), corev1.NetworkConfiguration{}.OpenAPIModelName(), corev1.PermittedHostDevices{}.OpenAPIModelName(), corev1.PersistentReservationConfiguration{}.OpenAPIModelName(), corev1.ReloadableComponentConfiguration{}.OpenAPIModelName(), corev1.SMBiosConfiguration{}.OpenAPIModelName(), corev1.SeccompConfiguration{}.OpenAPIModelName(), corev1.SupportContainerResources{}.OpenAPIModelName(), corev1.TLSConfiguration{}.OpenAPIModelName(), corev1.VirtTemplateDeployment{}.OpenAPIModelName(), corev1.VirtualMachineOptions{}.OpenAPIModelName()},
 	}
 }
 

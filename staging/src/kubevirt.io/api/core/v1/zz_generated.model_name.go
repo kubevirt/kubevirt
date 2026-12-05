@@ -439,6 +439,11 @@ func (in GenerationStatus) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in GraceIOVirtualizationConfiguration) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.GraceIOVirtualizationConfiguration"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in GuestAgentCommandInfo) OpenAPIModelName() string {
 	return "io.kubevirt.api.core.v1.GuestAgentCommandInfo"
 }

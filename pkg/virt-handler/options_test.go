@@ -431,3 +431,22 @@ var _ = Describe("Parsing VMI Options", func() {
 		Expect(actualTopology).To(Equal(expectedTopology))
 	})
 })
+
+var _ = Describe("Configurable Grace handler snapshot", func() {
+	It("passes additional IDs and aliases without sharing configuration storage", func() {
+		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+			DeveloperConfiguration: &v1.DeveloperConfiguration{FeatureGates: []string{featuregate.GraceIOVirtualization}},
+			GraceIOVirtualization:  &v1.GraceIOVirtualizationConfiguration{AdditionalPCIDeviceIDs: []string{"10de:ffff"}},
+			PermittedHostDevices:   &v1.PermittedHostDevices{PciHostDevices: []v1.PciHostDevice{{ResourceName: "test/extra", PCIVendorSelector: "10de:ffff"}}},
+		})
+		vmi := &v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{Devices: v1.Devices{
+			GPUs: []v1.GPU{{Name: "extra", DeviceName: "test/extra"}}, HostDevices: []v1.HostDevice{{Name: "extra", DeviceName: "test/extra"}},
+		}}}}
+		options := virtualMachineOptions(vmi, nil, 0, nil, nil, config)
+		Expect(options.GraceHostDeviceAliases).To(Equal([]string{"gpu-extra", "hostdevice-extra"}))
+		Expect(options.GracePCIConfigurationVersion).To(Equal(uint32(1)))
+		Expect(options.GraceAdditionalPCIDeviceIDs).To(Equal([]string{"10de:ffff"}))
+		options.GraceAdditionalPCIDeviceIDs[0] = "10de:fffe"
+		Expect(config.GetGraceAdditionalPCIDeviceIDs()).To(Equal([]string{"10de:ffff"}))
+	})
+})

@@ -915,3 +915,16 @@ func admitKVUpdate(admitter *KubeVirtUpdateAdmitter, oldKV, newKV *v1.KubeVirt) 
 	}
 	return admitter.Admit(context.Background(), request)
 }
+
+var _ = Describe("Configurable Grace PCI validation", func() {
+	DescribeTable("validates optional exact additive IDs", func(ids []string, invalid bool) {
+		config := &v1.KubeVirtConfiguration{GraceIOVirtualization: &v1.GraceIOVirtualizationConfiguration{AdditionalPCIDeviceIDs: ids}}
+		Expect(len(validateGracePCIConfiguration(config)) > 0).To(Equal(invalid))
+	},
+		Entry("empty", nil, false),
+		Entry("exact", []string{"10de:ffff"}, false),
+		Entry("case duplicate", []string{"10de:ffff", "10DE:FFFF"}, true),
+		Entry("builtin", []string{"10de:2941"}, true),
+		Entry("wildcard", []string{"10de:*"}, true),
+	)
+})
