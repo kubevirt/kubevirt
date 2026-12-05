@@ -65,6 +65,7 @@ import (
 	neterrors "kubevirt.io/kubevirt/pkg/network/errors"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/safepath"
+	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -107,6 +108,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 	var recorder *record.FakeRecorder
 
 	var sockFile string
+	var vmiShareDir string
 	var vmiTestUUID types.UID
 	var podTestUUID types.UID
 
@@ -122,7 +124,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 		DeferCleanup(os.RemoveAll, podsDir)
 		certDir := GinkgoT().TempDir()
 
-		vmiShareDir := GinkgoT().TempDir()
+		vmiShareDir = GinkgoT().TempDir()
 		ghostCacheDir := GinkgoT().TempDir()
 
 		ghostRecordStore = virtcache.InitializeGhostRecordCache(virtcache.NewIterableCheckpointManager(ghostCacheDir, GinkgoT().TempDir()))
@@ -1591,6 +1593,52 @@ var _ = Describe("VirtualMachineInstance", func() {
 				Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1))
 			})
 
+		})
+
+		Context("configureVirtioFS", func() {
+			const fsName = "test-fs"
+
+			var (
+				isolationResult isolation.IsolationResult
+				vmi             *v1.VirtualMachineInstance
+			)
+
+			BeforeEach(func() {
+				vmi = libvmi.New(withFilesystemDevice(fsName))
+				var err error
+				isolationResult, err = controller.podIsolationDetector.Detect(vmi)
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("returns waiting for socket error when the socket is missing within the timeout", func() {
+				controller.launcherClients.(*launcherclients.MockLauncherClientManager).ClientInfo.NotInitializedSince = time.Now()
+
+				err := controller.configureVirtioFS(vmi, isolationResult)
+				Expect(err).To(MatchError(ErrWaitingForVirtioFSSocket))
+			})
+
+			It("returns a real error when the socket is still missing after timeout", func() {
+				// set the initalizedSince to trigger the 1 minute timeout
+				controller.launcherClients.(*launcherclients.MockLauncherClientManager).ClientInfo.NotInitializedSince = time.Now().Add(-2 * time.Minute)
+
+				err := controller.configureVirtioFS(vmi, isolationResult)
+				Expect(err).To(MatchError(ContainSubstring("still not been created after one minute")))
+				Expect(err).ToNot(MatchError(ErrWaitingForVirtioFSSocket))
+			})
+
+			It("succeeds once the socket appears within the timeout", func() {
+				controller.launcherClients.(*launcherclients.MockLauncherClientManager).ClientInfo.NotInitializedSince = time.Now()
+
+				Expect(controller.configureVirtioFS(vmi, isolationResult)).To(MatchError(ErrWaitingForVirtioFSSocket))
+
+				sockPath := filepath.Join(vmiShareDir, virtiofs.VirtioFSSocketPath(fsName))
+				Expect(os.MkdirAll(filepath.Dir(sockPath), 0755)).To(Succeed())
+				f, err := os.Create(sockPath)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(f.Close()).To(Succeed())
+
+				Expect(controller.configureVirtioFS(vmi, isolationResult)).To(Succeed())
+			})
 		})
 
 		Context("reacting to a VMI with hotplug", func() {
