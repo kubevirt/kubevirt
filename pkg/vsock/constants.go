@@ -20,6 +20,6 @@
 package vsock
 
 const (
-	// In local namespaced mode, the hardcoded CID will not conflict with other VMs with the same CID.
-	LocalCID uint32 = 3
+	// LegacyLocalCID is the fixed CID v1.10 used in local mode instead of the allocated one.
+	LegacyLocalCID uint32 = 3
 )

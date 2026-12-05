@@ -119,7 +119,6 @@ func (d *Dialer) Dial(vmi *v1.VirtualMachineInstance, port uint32, useTLS bool) 
 	var releaseCAServer func()
 	nsErr := d.netnsDoFn(pid, func() error {
 		if mode.VsockNsMode(d.procPath) == mode.ModeLocal {
-			cid = virtvsock.LocalCID
 			vsockMode = mode.ModeLocal
 
 			if useTLS {
@@ -133,6 +132,14 @@ func (d *Dialer) Dial(vmi *v1.VirtualMachineInstance, port uint32, useTLS bool) 
 
 		log.Log.Object(vmi).Infof("Connecting to %d:%d in %s mode", cid, port, vsockMode)
 		c, err := d.dialFn(cid, port, &vsock.Config{})
+		// shortcut: VMs started in local mode by v1.10 use the legacy CID until restarted, drop once v1.10 is out of support.
+		if err != nil && vsockMode == mode.ModeLocal && cid != virtvsock.LegacyLocalCID {
+			log.Log.Object(vmi).Infof("Connecting to legacy %d:%d in %s mode", virtvsock.LegacyLocalCID, port, vsockMode)
+			// Keep the error of the allocated CID if the legacy one fails too
+			if legacyConn, legacyErr := d.dialFn(virtvsock.LegacyLocalCID, port, &vsock.Config{}); legacyErr == nil {
+				c, err, cid = legacyConn, nil, virtvsock.LegacyLocalCID
+			}
+		}
 		if err != nil {
 			return fmt.Errorf("failed to dial VSOCK %d:%d: %w", cid, port, err)
 		}
