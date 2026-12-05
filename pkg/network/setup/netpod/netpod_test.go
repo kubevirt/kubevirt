@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 
@@ -66,6 +67,13 @@ var _ = Describe("netpod", func() {
 	)
 
 	BeforeEach(dutils.MockDefaultOwnershipManager)
+
+	BeforeEach(func() {
+		// The DHCP cache is located beneath the root filesystem of the virt-launcher, which always exists.
+		const podPID = "0"
+		Expect(baseCacheCreator.New("")).NotTo(BeNil())
+		Expect(os.MkdirAll(filepath.Join(baseCacheCreator.tmpDir, "proc", podPID, "root"), 0o750)).To(Succeed())
+	})
 
 	AfterEach(func() {
 		Expect(baseCacheCreator.New("").Delete()).To(Succeed())

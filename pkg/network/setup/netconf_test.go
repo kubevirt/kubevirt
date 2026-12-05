@@ -169,6 +169,11 @@ func (f stubFS) Stat(name string) (os.FileInfo, error)                          
 func (f stubFS) MkdirAll(path string, perm os.FileMode) error                   { return nil }
 func (f stubFS) ReadFile(filename string) ([]byte, error)                       { return nil, nil }
 func (f stubFS) WriteFile(filename string, data []byte, perm fs.FileMode) error { return nil }
+func (f stubFS) WriteFileNoFollow(_, _ string, _ []byte, _ fs.FileMode, _ func(string) error) error {
+	return nil
+}
+func (f stubFS) RemoveAllNoFollow(_, relPath string) error { return f.RemoveAll(relPath) }
+
 func (f stubFS) RemoveAll(path string) error {
 	if f.failRemove {
 		return fmt.Errorf("remove failed")
