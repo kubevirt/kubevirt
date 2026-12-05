@@ -29,6 +29,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	v1 "kubevirt.io/api/core/v1"
 
@@ -111,6 +112,24 @@ var _ = Describe("GetVerifiedLauncherClient FindSocket check", func() {
 		})
 
 		manager = NewLauncherClientsManager(nil, nil, nil)
+	})
+
+	It("should delete the ghost record when the launcher client is closed", func() {
+		store := virtcache.InitializeGhostRecordCache(
+			virtcache.NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()),
+		)
+		Expect(store.Add("ns", "vmi", socketPath, "vmi-uid")).To(Succeed())
+
+		m := NewLauncherClientsManager(nil, nil, store)
+
+		// A UID is required: CloseLauncherClient returns early without one.
+		m.CloseLauncherClient(&v1.VirtualMachineInstance{
+			ObjectMeta: metav1.ObjectMeta{Name: "vmi", Namespace: "ns", UID: "vmi-uid"},
+		})
+
+		// The record is what the orphan sweep reads, so a launcher that was
+		// closed cleanly must not leave one behind.
+		Expect(store.Exists("ns", "vmi")).To(BeFalse())
 	})
 
 	It("should succeed when Ping succeed without checking the socket", func() {

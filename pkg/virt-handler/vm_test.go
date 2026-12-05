@@ -3824,6 +3824,84 @@ var _ = Describe("VirtualMachineInstance", func() {
 		)
 	})
 
+	Context("orphaned launcher cleanup", func() {
+		const (
+			vmiName = "testvmi"
+			vmiNs   = metav1.NamespaceDefault
+		)
+
+		var goneSocket string
+
+		BeforeEach(func() {
+			// The launcher is gone, which is what makes its record reclaimable.
+			goneSocket = filepath.Join(GinkgoT().TempDir(), "launcher-sock")
+			mockHotplugVolumeMounter.EXPECT().UnmountAll(gomock.Any(), mockCgroupManager).Return(nil).AnyTimes()
+		})
+
+		reconcile := func(vmi *v1.VirtualMachineInstance) {
+			Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+			key, err := virtcontroller.KeyFunc(vmi)
+			Expect(err).ToNot(HaveOccurred())
+			controller.queue.Add(key)
+			sanityExecuteNoDomain()
+		}
+
+		It("should reclaim the state of a VMI that migrated away", func() {
+			Expect(ghostRecordStore.Add(vmiNs, vmiName, goneSocket, vmiTestUUID)).To(Succeed())
+
+			// The VMI is alive, on another node. Without a cached domain the
+			// ownership branch in execute() returns early, so nothing else
+			// reaches the mounts this node made.
+			vmi := libvmi.New(
+				libvmi.WithName(vmiName), libvmi.WithNamespace(vmiNs), libvmi.WithUID(vmiTestUUID),
+				libvmistatus.WithStatus(libvmistatus.New(
+					libvmistatus.WithPhase(v1.Running),
+					libvmistatus.WithNodeName("othernode"),
+				)),
+			)
+
+			reconcile(vmi)
+
+			Expect(ghostRecordStore.Exists(vmiNs, vmiName)).To(BeFalse())
+		})
+
+		It("should reclaim the state of a VMI that a new VMI has replaced by name", func() {
+			Expect(ghostRecordStore.Add(vmiNs, vmiName, goneSocket, vmiTestUUID)).To(Succeed())
+
+			// A record under the same key but a different UID stops the new
+			// VMI from starting: GetLauncherClient refuses to overwrite it.
+			newUID := uuid.NewUUID()
+			vmi := libvmi.New(
+				libvmi.WithName(vmiName), libvmi.WithNamespace(vmiNs), libvmi.WithUID(newUID),
+				libvmistatus.WithStatus(libvmistatus.New(
+					libvmistatus.WithPhase(v1.Scheduled),
+					libvmistatus.WithNodeName(host),
+				)),
+			)
+
+			reconcile(vmi)
+
+			Expect(ghostRecordStore.Add(vmiNs, vmiName, cmdclient.SocketFilePathOnHost(string(newUID)), newUID)).To(Succeed())
+		})
+
+		It("should leave the record alone while the launcher socket is still there", func() {
+			Expect(os.WriteFile(goneSocket, nil, 0600)).To(Succeed())
+			Expect(ghostRecordStore.Add(vmiNs, vmiName, goneSocket, vmiTestUUID)).To(Succeed())
+
+			vmi := libvmi.New(
+				libvmi.WithName(vmiName), libvmi.WithNamespace(vmiNs), libvmi.WithUID(vmiTestUUID),
+				libvmistatus.WithStatus(libvmistatus.New(
+					libvmistatus.WithPhase(v1.Running),
+					libvmistatus.WithNodeName("othernode"),
+				)),
+			)
+
+			reconcile(vmi)
+
+			Expect(ghostRecordStore.Exists(vmiNs, vmiName)).To(BeTrue())
+		})
+	})
+
 	Context("launcher client verification in sync", func() {
 		It("should set domainAlive to false when GetVerifiedLauncherClient fails", func() {
 			vmi := libvmi.New(

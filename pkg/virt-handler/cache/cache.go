@@ -21,6 +21,7 @@ package cache
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,6 +36,7 @@ import (
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/tools/cache"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/checkpoint"
@@ -76,7 +78,7 @@ func NewIterableCheckpointManager(base, tempPath string) IterableCheckpointManag
 	}
 }
 
-type ghostRecord struct {
+type GhostRecord struct {
 	Name       string    `json:"name"`
 	Namespace  string    `json:"namespace"`
 	SocketFile string    `json:"socketFile"`
@@ -84,7 +86,7 @@ type ghostRecord struct {
 }
 
 type GhostRecordStore struct {
-	cache             map[string]ghostRecord
+	cache             map[string]GhostRecord
 	checkpointManager checkpoint.CheckpointManager
 	sync.Mutex
 }
@@ -92,19 +94,19 @@ type GhostRecordStore struct {
 func InitializeGhostRecordCache(iterableCPManager IterableCheckpointManager) *GhostRecordStore {
 
 	store := &GhostRecordStore{
-		cache:             make(map[string]ghostRecord),
+		cache:             make(map[string]GhostRecord),
 		checkpointManager: iterableCPManager,
 	}
 
 	keys := iterableCPManager.ListKeys()
 	for _, key := range keys {
-		ghostRecord := ghostRecord{}
-		if err := store.checkpointManager.Get(key, &ghostRecord); err != nil {
+		GhostRecord := GhostRecord{}
+		if err := store.checkpointManager.Get(key, &GhostRecord); err != nil {
 			log.Log.Reason(err).Errorf("Unable to read ghost record checkpoint, %s", key)
 			continue
 		}
-		key := ghostRecord.Namespace + "/" + ghostRecord.Name
-		store.cache[key] = ghostRecord
+		key := GhostRecord.Namespace + "/" + GhostRecord.Name
+		store.cache[key] = GhostRecord
 		log.Log.Infof("Added ghost record for key %s", key)
 	}
 	return store
@@ -122,30 +124,28 @@ func (store *GhostRecordStore) LastKnownUID(key string) types.UID {
 	return record.UID
 }
 
-func (store *GhostRecordStore) list() []ghostRecord {
+// Find returns the launcher this virt-handler adopted for a VMI, by
+// namespace/name key.
+func (store *GhostRecordStore) Find(key string) (GhostRecord, bool) {
 	store.Lock()
 	defer store.Unlock()
 
-	var records []ghostRecord
+	record, ok := store.cache[key]
+	return record, ok
+}
+
+// List returns every launcher this virt-handler has adopted on this node.
+func (store *GhostRecordStore) List() []GhostRecord {
+	store.Lock()
+	defer store.Unlock()
+
+	var records []GhostRecord
 
 	for _, record := range store.cache {
 		records = append(records, record)
 	}
 
 	return records
-}
-
-func (store *GhostRecordStore) findBySocket(socketFile string) (ghostRecord, bool) {
-	store.Lock()
-	defer store.Unlock()
-
-	for _, record := range store.cache {
-		if filepath.Clean(record.SocketFile) == socketFile {
-			return record, true
-		}
-	}
-
-	return ghostRecord{}, false
 }
 
 func (store *GhostRecordStore) Exists(namespace string, name string) bool {
@@ -175,7 +175,7 @@ func (store *GhostRecordStore) Add(namespace string, name string, socketFile str
 	record, ok := store.cache[key]
 	if !ok {
 		// record doesn't exist, so add new one.
-		record := ghostRecord{
+		record := GhostRecord{
 			Name:       name,
 			Namespace:  namespace,
 			SocketFile: socketFile,
@@ -239,82 +239,157 @@ type domainListWatch struct {
 
 func (domainListWatch) IsWatchListSemanticsUnSupported() bool { return true }
 
-func NewSharedInformer(virtShareDir string, watchdogTimeoutSeconds int, recorder record.EventRecorder, vmiStore cache.Store, resyncPeriod time.Duration, ghostRecordStore *GhostRecordStore) cache.SharedInformer {
+// NewSharedInformer creates the domain SharedInformer. vmiDiscovery mirrors
+// the VMIBasedLauncherDiscovery feature gate and picks where launcher
+// sockets come from, once: VMI.Status.ActivePods, or the on-disk ghost
+// record cache. Nothing below this point tests the gate again.
+func NewSharedInformer(virtShareDir string, watchdogTimeoutSeconds int, recorder record.EventRecorder, vmiStore cache.Store, resyncPeriod time.Duration, ghostRecordStore *GhostRecordStore, vmiDiscovery bool) cache.SharedInformer {
+	sockets := ghostRecordSocketSource(ghostRecordStore)
+	if vmiDiscovery {
+		sockets = vmiSocketSource(vmiStore)
+	}
+
 	consecutiveFails := new(int)
 	runServer := func(ctx context.Context, c chan watch.Event) error {
 		return notifyserver.RunServer(virtShareDir, ctx.Done(), c, recorder, vmiStore)
 	}
+	listFunc := func(_ context.Context, _ metav1.ListOptions) (runtime.Object, error) {
+		return domainList(sockets)
+	}
 	lw := domainListWatch{&cache.ListWatch{
-		ListWithContextFunc: ghostRecordStore.List,
+		ListWithContextFunc: listFunc,
 		WatchFuncWithContext: func(ctx context.Context, _ metav1.ListOptions) (watch.Interface, error) {
-			return newDomainWatcher(ctx, runServer, watchdogTimeoutSeconds, resyncPeriod, recorder, consecutiveFails, ghostRecordStore), nil
+			return newDomainWatcher(ctx, runServer, watchdogTimeoutSeconds, resyncPeriod, recorder, consecutiveFails, sockets), nil
 		},
 	}}
 	return cache.NewSharedInformer(lw, &api.Domain{}, 0)
 }
 
-func (store *GhostRecordStore) List(_ context.Context, _ metav1.ListOptions) (runtime.Object, error) {
+// socketEntry is a launcher socket on this node, paired with a way to build
+// the domain object that owns it. Callers work in terms of entries, so they
+// never need to know which source produced them.
+type socketEntry struct {
+	path      string
+	newDomain func(api.DomainStatus) *api.Domain
+}
+
+// socketSource enumerates the launcher sockets on this node.
+type socketSource func() []socketEntry
+
+// vmiSocketSource derives at most one launcher socket per VMI from the VMI
+// store. This replaces ghost record enumeration when the
+// VMIBasedLauncherDiscovery feature gate is enabled.
+//
+// cmdclient.FindSocket applies exactly the filters this needs, and is what
+// GetLauncherClient uses to pick its socket: it reads the node name from
+// NODE_NAME (which the virt-handler DaemonSet sets) and skips ActivePods
+// entries for other nodes without touching the filesystem, keeps only
+// sockets that exist, and refuses to guess when a VMI has more than one
+// local socket. Sharing it keeps the domain-watcher and the VM controller
+// on the same peer.
+func vmiSocketSource(vmiStore cache.Store) socketSource {
+	return func() []socketEntry {
+		if vmiStore == nil {
+			return nil
+		}
+		var entries []socketEntry
+		for _, obj := range vmiStore.List() {
+			vmi, ok := obj.(*v1.VirtualMachineInstance)
+			if !ok {
+				continue
+			}
+			socket, err := cmdclient.FindSocket(vmi)
+			if err != nil {
+				// No local socket is the normal case: the VMI runs on another
+				// node, or its launcher has not created the socket yet.
+				if !errors.Is(err, cmdclient.ErrNoSocketFound) {
+					log.Log.Object(vmi).Reason(err).Warning("skipping VMI during launcher socket discovery")
+				}
+				continue
+			}
+			entries = append(entries, socketEntry{
+				path: socket,
+				newDomain: func(status api.DomainStatus) *api.Domain {
+					return newDomain(vmi.Namespace, vmi.Name, vmi.UID, status)
+				},
+			})
+		}
+		return entries
+	}
+}
+
+// ghostRecordSocketSource enumerates the sockets virt-handler recorded on
+// disk. This is the default path, used while VMIBasedLauncherDiscovery is
+// off.
+func ghostRecordSocketSource(store *GhostRecordStore) socketSource {
+	return func() []socketEntry {
+		if store == nil {
+			return nil
+		}
+		var entries []socketEntry
+		for _, record := range store.List() {
+			entries = append(entries, socketEntry{
+				path: record.SocketFile,
+				newDomain: func(status api.DomainStatus) *api.Domain {
+					return newDomain(record.Namespace, record.Name, record.UID, status)
+				},
+			})
+		}
+		return entries
+	}
+}
+
+func domainList(sockets socketSource) (runtime.Object, error) {
 	log.Log.V(3).Info("Synchronizing domains")
-	domains := store.listAllKnownDomains()
 	list := api.DomainList{
 		Items: []api.Domain{},
 	}
-	for _, domain := range domains {
-		list.Items = append(list.Items, *domain)
+	for _, entry := range sockets() {
+		if domain := getDomain(entry); domain != nil {
+			list.Items = append(list.Items, *domain)
+		}
 	}
 	return &list, nil
 }
 
-func (store *GhostRecordStore) listAllKnownDomains() []*api.Domain {
-	var domains []*api.Domain
-
-	ghostRecords := store.list()
-	for _, record := range ghostRecords {
-		if domain := getDomainFromRecord(record); domain != nil {
-			domains = append(domains, domain)
-		}
-	}
-	return domains
-}
-
-func newDomainFromGhostRecord(record ghostRecord, status api.DomainStatus) *api.Domain {
-	domain := api.NewMinimalDomainWithNS(record.Namespace, record.Name)
-	domain.ObjectMeta.UID = record.UID
-	domain.Spec.Metadata.KubeVirt.UID = record.UID
+func newDomain(namespace, name string, uid types.UID, status api.DomainStatus) *api.Domain {
+	domain := api.NewMinimalDomainWithNS(namespace, name)
+	domain.ObjectMeta.UID = uid
+	domain.Spec.Metadata.KubeVirt.UID = uid
 	domain.Status = status
 
 	return domain
 }
 
-func getDomainFromRecord(record ghostRecord) *api.Domain {
-	socketFile := record.SocketFile
-
-	exists, err := diskutils.FileExists(socketFile)
+// getDomain reads the domain behind a discovered socket. A socket that is
+// gone yields a domain marked for deletion, so the informer drops it.
+func getDomain(entry socketEntry) *api.Domain {
+	exists, err := diskutils.FileExists(entry.path)
 	if err != nil {
 		log.Log.Reason(err).Error("failed access cmd client socket")
 		return nil
 	}
 
 	if !exists {
-		domain := newDomainFromGhostRecord(record, api.DomainStatus{})
+		domain := entry.newDomain(api.DomainStatus{})
 		now := metav1.Now()
 		domain.DeletionTimestamp = &now
-		log.Log.Object(domain).Warning("detected stale domain from ghost record")
+		log.Log.Object(domain).Warning("detected stale domain, its launcher socket is gone")
 		return domain
 	}
 
-	log.Log.V(3).Infof("List domains from sock %s", socketFile)
-	client, err := cmdclient.NewClient(socketFile)
+	log.Log.V(3).Infof("List domains from sock %s", entry.path)
+	client, err := cmdclient.NewClient(entry.path)
 	if err != nil {
-		log.Log.Reason(err).Warningf("failed to connect to cmd client socket %s, preserving domain with Unknown status", socketFile)
-		return newDomainFromGhostRecord(record, api.DomainStatus{Status: api.Unknown})
+		log.Log.Reason(err).Warningf("failed to connect to cmd client socket %s, preserving domain with Unknown status", entry.path)
+		return entry.newDomain(api.DomainStatus{Status: api.Unknown})
 	}
 	defer client.Close()
 
 	domain, exists, err := client.GetDomain()
 	if err != nil {
-		log.Log.Reason(err).Warningf("failed to list domains on cmd client socket %s, preserving domain with Unknown status", socketFile)
-		return newDomainFromGhostRecord(record, api.DomainStatus{Status: api.Unknown})
+		log.Log.Reason(err).Warningf("failed to list domains on cmd client socket %s, preserving domain with Unknown status", entry.path)
+		return entry.newDomain(api.DomainStatus{Status: api.Unknown})
 	}
 	if !exists {
 		return nil

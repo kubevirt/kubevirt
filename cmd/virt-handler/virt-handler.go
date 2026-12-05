@@ -275,6 +275,10 @@ func (app *virtHandlerApp) Run() {
 	vmiSourceInformer := factory.VMISourceHost(app.HostOverride)
 	vmiTargetInformer := factory.VMITargetHost(app.HostOverride)
 	pluginInformer := factory.Plugin()
+	// Registered here, before factory.Start, because the feature gate is
+	// read from this informer's store once it has synced. Requesting it
+	// after Start would hand back an informer nothing ever runs.
+	kubeVirtInformer := factory.KubeVirt()
 
 	checkpointPath := filepath.Join(app.VirtPrivateDir, "ghost-records")
 	checkpointPathTmp := filepath.Join(app.VirtPrivateDir, "ghost-records-temp")
@@ -287,13 +291,11 @@ func (app *virtHandlerApp) Run() {
 	if err != nil {
 		panic(err)
 	}
-	// We keep a record on disk of every VMI virt-handler starts.
-	// That record isn't deleted from this node until the VMI
-	// is completely torn down.
+	// We keep a record on disk of every launcher virt-handler adopts. It is
+	// not used to find that launcher again, discovery does that from
+	// ActivePods. It is what lets virt-handler reclaim the mounts it made
+	// for a VMI that is gone by the time it looks again.
 	ghostRecordStore := virtcache.InitializeGhostRecordCache(virtcache.NewIterableCheckpointManager(checkpointPath, checkpointPathTmp))
-
-	// Wire Domain controller
-	domainSharedInformer := virtcache.NewSharedInformer(app.VirtShareDir, int(app.WatchdogTimeoutDuration.Seconds()), recorder, vmiInformer.GetStore(), time.Duration(app.domainResyncPeriodSeconds)*time.Second, ghostRecordStore)
 
 	cmdclient.SetPodsBaseDir("/pods")
 	containerdisk.SetKubeletPodsDirectory(app.KubeletPodsDir)
@@ -304,7 +306,7 @@ func (app *virtHandlerApp) Run() {
 	}
 
 	podIsolationDetector := isolation.NewSocketBasedIsolationDetector()
-	app.clusterConfig, err = virtconfig.NewClusterConfig(factory.CRD(), factory.KubeVirt(), app.namespace)
+	app.clusterConfig, err = virtconfig.NewClusterConfig(factory.CRD(), kubeVirtInformer, app.namespace)
 	if err != nil {
 		panic(err)
 	}
@@ -383,7 +385,8 @@ func (app *virtHandlerApp) Run() {
 	downwardMetricsManager := dmetricsmanager.NewDownwardMetricsManager(app.HostOverride)
 
 	notifyManager := notifymanager.NewPipeManager(podIsolationDetector, app.VirtShareDir)
-	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
+	// launcherClientsManager and the domain informer are built further down,
+	// once the KubeVirt informer has synced and the feature gate can be read.
 
 	netConf := netsetup.NewNetConf(app.clusterConfig)
 	netStat := netsetup.NewNetStat(app.clusterConfig)
@@ -392,6 +395,35 @@ func (app *virtHandlerApp) Run() {
 	// Bootstrapping. From here on the startup order matters
 
 	factory.Start(stop)
+
+	// The feature gate lives in the KubeVirt CR, so it cannot be read until
+	// that informer has synced: before then ClusterConfig falls back to the
+	// defaults and every gate reads as disabled. Resolve it once here and
+	// pass the result down, so the whole process agrees on one value.
+	if !cache.WaitForCacheSync(stop, kubeVirtInformer.HasSynced) {
+		logger.Criticalf("failed to sync the KubeVirt informer")
+		return
+	}
+	vmiDiscovery := app.clusterConfig.VMIBasedLauncherDiscoveryEnabled()
+	// Logged unconditionally, including when disabled: an enabled gate that
+	// virt-handler failed to observe is otherwise indistinguishable from one
+	// that was never set.
+	logger.Infof("VMI-based launcher discovery enabled: %t", vmiDiscovery)
+
+	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
+	domainSharedInformer := virtcache.NewSharedInformer(app.VirtShareDir, int(app.WatchdogTimeoutDuration.Seconds()), recorder, vmiInformer.GetStore(), time.Duration(app.domainResyncPeriodSeconds)*time.Second, ghostRecordStore, vmiDiscovery)
+
+	if vmiDiscovery {
+		// Discovery reads the VMI store, so an early List against an empty
+		// store would report no domains at all and sync an empty domain
+		// cache. Starting both informers concurrently was only safe while
+		// List read ghost records, which come from disk.
+		logger.Info("VMIBasedLauncherDiscovery enabled: waiting for VMI informer sync before domain list")
+		if !cache.WaitForCacheSync(stop, vmiInformer.HasSynced) {
+			logger.Criticalf("failed to sync VMI informer before starting the domain informer")
+			return
+		}
+	}
 	go domainSharedInformer.Run(stop)
 	go nodeInformer.Run(stop)
 	cache.WaitForCacheSync(
@@ -401,7 +433,7 @@ func (app *virtHandlerApp) Run() {
 		vmiTargetInformer.HasSynced,
 		domainSharedInformer.HasSynced,
 		factory.CRD().HasSynced,
-		factory.KubeVirt().HasSynced,
+		kubeVirtInformer.HasSynced,
 		nodeInformer.HasSynced,
 		pluginInformer.HasSynced,
 	)
@@ -552,6 +584,7 @@ func (app *virtHandlerApp) Run() {
 		vmiTargetInformer,
 		domainSharedInformer,
 		vmiInformer.GetStore(),
+		ghostRecordStore,
 		vmController,
 		migrationSourceController,
 		migrationTargetController,
