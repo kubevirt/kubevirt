@@ -21,6 +21,7 @@ package vm_test
 
 import (
 	"context"
+	"fmt"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -50,7 +51,107 @@ var _ = Describe("Stop command", func() {
 		cmd := testing.NewRepeatableVirtctlCommand("stop")
 		err := cmd()
 		Expect(err).To(HaveOccurred())
-		Expect(err).Should(MatchError("accepts 1 arg(s), received 0"))
+		Expect(err).Should(MatchError("expected at least one VirtualMachine name, --selector or --all"))
+	})
+
+	It("should fail when VirtualMachine names and --selector are combined", func() {
+		cmd := testing.NewRepeatableVirtctlCommand("stop", vmName, "--selector", "app=myapp")
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err).Should(MatchError("cannot use --selector together with VirtualMachine names"))
+	})
+
+	It("should stop multiple virtual machines", func() {
+		otherName := "testvm2"
+
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().Stop(context.Background(), vmName, &v1.StopOptions{DryRun: nil}).Return(nil).Times(1)
+		vmInterface.EXPECT().Stop(context.Background(), otherName, &v1.StopOptions{DryRun: nil}).Return(nil).Times(1)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", vmName, otherName)
+		Expect(cmd()).To(Succeed())
+	})
+
+	It("should stop all virtual machines matching a label selector", func() {
+		vmA := kubecli.NewMinimalVM("vm-a")
+		vmB := kubecli.NewMinimalVM("vm-b")
+		// deliberately returned out of order, the command must sort the names
+		vmList := &v1.VirtualMachineList{Items: []v1.VirtualMachine{*vmB, *vmA}}
+
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().List(context.Background(), k8smetav1.ListOptions{LabelSelector: "app=myapp"}).Return(vmList, nil).Times(1)
+		gomock.InOrder(
+			vmInterface.EXPECT().Stop(context.Background(), "vm-a", &v1.StopOptions{DryRun: nil}).Return(nil).Times(1),
+			vmInterface.EXPECT().Stop(context.Background(), "vm-b", &v1.StopOptions{DryRun: nil}).Return(nil).Times(1),
+		)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--selector", "app=myapp")
+		Expect(cmd()).To(Succeed())
+	})
+
+	It("should fail when the label selector matches no virtual machine", func() {
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().List(context.Background(), k8smetav1.ListOptions{LabelSelector: "app=nomatch"}).Return(&v1.VirtualMachineList{}, nil).Times(1)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--selector", "app=nomatch")
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("no VirtualMachine in namespace"))
+	})
+
+	It("should fail when --all and --selector are combined", func() {
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--all", "--selector", "app=myapp")
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err).Should(MatchError("cannot use --all together with --selector"))
+	})
+
+	It("should fail when --all and VirtualMachine names are combined", func() {
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--all", vmName)
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err).Should(MatchError("cannot use --all together with VirtualMachine names"))
+	})
+
+	It("should reject an explicitly empty label selector instead of acting on every virtual machine", func() {
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--selector", "")
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err).Should(MatchError("--selector must not be empty; use --all to act on every VirtualMachine in the namespace"))
+	})
+
+	It("should stop every virtual machine in the namespace with --all", func() {
+		vmA := kubecli.NewMinimalVM("vm-a")
+		vmB := kubecli.NewMinimalVM("vm-b")
+		// deliberately returned out of order, the command must sort the names
+		vmList := &v1.VirtualMachineList{Items: []v1.VirtualMachine{*vmB, *vmA}}
+
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().List(context.Background(), k8smetav1.ListOptions{}).Return(vmList, nil).Times(1)
+		gomock.InOrder(
+			vmInterface.EXPECT().Stop(context.Background(), "vm-a", &v1.StopOptions{DryRun: nil}).Return(nil).Times(1),
+			vmInterface.EXPECT().Stop(context.Background(), "vm-b", &v1.StopOptions{DryRun: nil}).Return(nil).Times(1),
+		)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--all")
+		Expect(cmd()).To(Succeed())
+	})
+
+	It("should keep going after a failed virtual machine and report every failure", func() {
+		const failing = "vm-a"
+		const healthy = "vm-b"
+
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		gomock.InOrder(
+			vmInterface.EXPECT().Stop(context.Background(), failing, &v1.StopOptions{DryRun: nil}).Return(fmt.Errorf("VM is not running")).Times(1),
+			vmInterface.EXPECT().Stop(context.Background(), healthy, &v1.StopOptions{DryRun: nil}).Return(nil).Times(1),
+		)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", failing, healthy)
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("1 of 2 VirtualMachines failed to stop"))
+		Expect(err.Error()).To(ContainSubstring("vm-a: VM is not running"))
 	})
 
 	It("with dry-run parameter should not stop VM", func() {
