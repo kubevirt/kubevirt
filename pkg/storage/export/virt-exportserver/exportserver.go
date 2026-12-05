@@ -95,7 +95,6 @@ type ExportServerConfig struct {
 	ListenAddr string
 
 	CertFile, KeyFile   string
-	BackupCACert        []byte
 	TLSMinVersion       uint16
 	TLSCipherSuites     []uint16
 	TLSCurvePreferences []tls.CurveID
