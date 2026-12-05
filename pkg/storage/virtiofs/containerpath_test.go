@@ -359,7 +359,7 @@ var _ = Describe("ContainerPath helpers", func() {
 			Expect(result).To(ContainElement("virtiofs-fs2"))
 		})
 
-		It("should count restartable sidecars but not one-shot init containers", func() {
+		It("should count both restartable and one-shot init container names", func() {
 			restartPolicy := k8sv1.ContainerRestartPolicyAlways
 			pod := &k8sv1.Pod{
 				Spec: k8sv1.PodSpec{
@@ -369,7 +369,7 @@ var _ = Describe("ContainerPath helpers", func() {
 					},
 				},
 			}
-			Expect(MissingContainerPathContainers(vmi, pod)).To(ConsistOf("virtiofs-fs2"))
+			Expect(MissingContainerPathContainers(vmi, pod)).To(BeEmpty())
 		})
 
 		It("should return nil when all containers exist", func() {

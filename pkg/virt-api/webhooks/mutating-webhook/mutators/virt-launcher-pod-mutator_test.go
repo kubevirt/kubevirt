@@ -121,6 +121,8 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 				container := updated.Spec.InitContainers[0]
 				Expect(container.Name).To(Equal(virtiofs.ContainerPathVirtiofsContainerName("token-volume")))
 				Expect(container.RestartPolicy).To(HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways)))
+				socketPath := virtiofs.VirtioFSSocketPath("token-volume")
+				Expect(container.Command).To(Equal(virtiofs.VirtiofsdCommand(socketPath)))
 			} else {
 				Expect(response.Patch).To(BeNil())
 			}
@@ -196,14 +198,16 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 			Expect(response.Patch).To(BeNil())
 		})
 
-		It("should not mutate if virtiofs container already exists", func() {
+		DescribeTable("should not inject a duplicate container name", func(initContainer bool) {
 			vmi := newVMIWithContainerPath()
 			pod := newVirtLauncherPodWithVolumeMounts(vmi)
 
-			// Add the virtiofs container to simulate idempotency
-			pod.Spec.Containers = append(pod.Spec.Containers, k8sv1.Container{
-				Name: virtiofs.ContainerPathVirtiofsContainerName("token-volume"),
-			})
+			existing := k8sv1.Container{Name: virtiofs.ContainerPathVirtiofsContainerName("token-volume")}
+			if initContainer {
+				pod.Spec.InitContainers = append(pod.Spec.InitContainers, existing)
+			} else {
+				pod.Spec.Containers = append(pod.Spec.Containers, existing)
+			}
 
 			virtClient.EXPECT().VirtualMachineInstance(pod.Namespace).Return(vmiInterface)
 			vmiInterface.EXPECT().Get(gomock.Any(), vmi.Name, gomock.Any()).Return(vmi, nil)
@@ -216,7 +220,10 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 
 			Expect(response.Allowed).To(BeTrue())
 			Expect(response.Patch).To(BeNil())
-		})
+		},
+			Entry("used by a regular container", false),
+			Entry("used by a one-shot init container", true),
+		)
 	})
 })
 

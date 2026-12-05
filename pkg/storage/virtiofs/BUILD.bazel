@@ -22,6 +22,7 @@ go_test(
     srcs = [
         "containerpath_test.go",
         "virtiofs_suite_test.go",
+        "virtiofs_test.go",
     ],
     embed = [":go_default_library"],
     race = "on",

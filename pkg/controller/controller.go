@@ -521,6 +521,17 @@ func IsPodReady(pod *k8sv1.Pod) bool {
 		}
 	}
 
+	for _, containerStatus := range pod.Status.InitContainerStatuses {
+		// QEMU cannot reconnect to virtiofsd once it exits. A restarted
+		// container may briefly report ready before the startup guard prevents
+		// virtiofsd from starting again. Therefore we also check that the
+		// container has never restarted.
+		if strings.HasPrefix(containerStatus.Name, "virtiofs-") &&
+			(!containerStatus.Ready || containerStatus.RestartCount > 0) {
+			return false
+		}
+	}
+
 	return pod.Status.Phase == k8sv1.PodRunning
 }
 

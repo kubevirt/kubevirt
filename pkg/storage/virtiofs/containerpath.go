@@ -85,15 +85,13 @@ func MissingContainerPathContainers(vmi *v1.VirtualMachineInstance, pod *k8sv1.P
 		return nil
 	}
 
-	// Older virt-launcher pods run virtiofsd as a regular container.
+	// Build set of existing container names
 	existingContainers := make(map[string]struct{})
 	for _, container := range pod.Spec.Containers {
 		existingContainers[container.Name] = struct{}{}
 	}
 	for _, container := range pod.Spec.InitContainers {
-		if container.RestartPolicy != nil && *container.RestartPolicy == k8sv1.ContainerRestartPolicyAlways {
-			existingContainers[container.Name] = struct{}{}
-		}
+		existingContainers[container.Name] = struct{}{}
 	}
 
 	// Find missing containers

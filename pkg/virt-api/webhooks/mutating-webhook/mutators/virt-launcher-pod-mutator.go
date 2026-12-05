@@ -239,7 +239,7 @@ func (m *VirtLauncherPodMutator) createVirtiofsContainer(
 		Image:           image,
 		ImagePullPolicy: k8sv1.PullIfNotPresent,
 		RestartPolicy:   pointer.P(k8sv1.ContainerRestartPolicyAlways),
-		Command:         []string{"/usr/libexec/virtiofsd"},
+		Command:         virtiofs.VirtiofsdCommand(socketPath),
 		Args:            args,
 		VolumeMounts:    volumeMounts,
 		Resources:       resources,

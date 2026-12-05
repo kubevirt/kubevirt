@@ -68,7 +68,8 @@ func virtioFSMountPoint(volume *v1.Volume) string {
 
 func generateContainerFromVolume(volume *v1.Volume, image string, resources k8sv1.ResourceRequirements, imagePullPolicy k8sv1.PullPolicy) k8sv1.Container {
 
-	socketPathArg := fmt.Sprintf("--socket-path=%s", virtiofs.VirtioFSSocketPath(volume.Name))
+	socketPath := virtiofs.VirtioFSSocketPath(volume.Name)
+	socketPathArg := fmt.Sprintf("--socket-path=%s", socketPath)
 	sourceArg := fmt.Sprintf("--shared-dir=%s", virtioFSMountPoint(volume))
 
 	args := []string{socketPathArg, sourceArg, "--sandbox=none", "--cache=auto"}
@@ -120,7 +121,7 @@ func generateContainerFromVolume(volume *v1.Volume, image string, resources k8sv
 		Image:           image,
 		ImagePullPolicy: imagePullPolicy,
 		RestartPolicy:   pointer.P(k8sv1.ContainerRestartPolicyAlways),
-		Command:         []string{"/usr/libexec/virtiofsd"},
+		Command:         virtiofs.VirtiofsdCommand(socketPath),
 		Args:            args,
 		VolumeMounts:    volumeMounts,
 		Resources:       resources,

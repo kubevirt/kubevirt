@@ -6220,11 +6220,14 @@ var _ = Describe("Template", func() {
 
 		pod, err := svc.RenderLaunchManifest(vmi)
 		Expect(err).NotTo(HaveOccurred())
-		for _, name := range []string{"virtiofs-config", "virtiofs-token"} {
+		for _, volume := range []string{"config", "token"} {
+			name := "virtiofs-" + volume
+			socketPath := virtiofs.VirtioFSSocketPath(volume)
 			Expect(pod.Spec.Containers).NotTo(ContainElement(HaveField("Name", name)))
 			Expect(pod.Spec.InitContainers).To(ContainElement(SatisfyAll(
 				HaveField("Name", name),
 				HaveField("RestartPolicy", HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways))),
+				HaveField("Command", Equal(virtiofs.VirtiofsdCommand(socketPath))),
 			)))
 		}
 	})
