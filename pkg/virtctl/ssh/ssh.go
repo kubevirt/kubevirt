@@ -219,15 +219,16 @@ func DefaultUsername() string {
 }
 
 // ParseTarget parse the SSH target argument supporting the form of [username@]type/name[/namespace]
+// The target is split at the last '@', like OpenSSH does, so usernames may contain '@'
+// (e.g. user@example.com@vmi/testvmi). Resource names and namespaces can't contain '@'.
 func ParseTarget(arg string) (kind, namespace, name, username string, err error) {
 	username = ""
-	usernameAndTarget := strings.Split(arg, "@")
-	if len(usernameAndTarget) > 1 {
-		username = usernameAndTarget[0]
+	if i := strings.LastIndex(arg, "@"); i >= 0 {
+		username = arg[:i]
 		if username == "" {
 			return "", "", "", "", errors.New("expected username before '@'")
 		}
-		arg = usernameAndTarget[1]
+		arg = arg[i+1:]
 	}
 
 	if arg == "" {
