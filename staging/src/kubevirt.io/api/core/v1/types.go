@@ -26,6 +26,7 @@ package v1
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -656,6 +657,14 @@ func (v *VirtualMachineInstance) WantsToHaveQOSGuaranteed() bool {
 // ShouldStartPaused returns true if VMI should be started in paused state
 func (v *VirtualMachineInstance) ShouldStartPaused() bool {
 	return v.Spec.StartStrategy != nil && *v.Spec.StartStrategy == StartStrategyPaused
+}
+
+// ShouldSkipLauncherVersionCheck reports whether the VMI opts out of comparing
+// its launcher image reference with the configured launcher image reference.
+// Missing or invalid annotation values do not enable the exemption.
+func (v *VirtualMachineInstance) ShouldSkipLauncherVersionCheck() bool {
+	skip, _ := strconv.ParseBool(v.Annotations[SkipLauncherVersionCheckAnnotation])
+	return skip
 }
 
 func (v *VirtualMachineInstance) IsRealtimeEnabled() bool {
@@ -1592,6 +1601,12 @@ const (
 	// QGSSocketPathAnnotation specifies the path to the TDX Quote Generation Service socket.
 	// This annotation is set by virt-handler based on the cluster configuration.
 	QGSSocketPathAnnotation = "kubevirt.io/qgs-socket-path"
+
+	// SkipLauncherVersionCheckAnnotation, when set to a truthy value (strconv.ParseBool)
+	// on a VMI, skips comparing its launcher image reference with the configured
+	// launcher image reference for outdated detection and image-driven updates.
+	// The alternative launcher provider owns image updates.
+	SkipLauncherVersionCheckAnnotation string = "kubevirt.io/skip-launcher-version-check"
 
 	// PauseGuestAgentProbesAnnotation, when set to a truthy value (strconv.ParseBool)
 	// on a VMI, causes virt-launcher to short-circuit GuestAgentPing probes and

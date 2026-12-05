@@ -7,6 +7,7 @@ Index of all documentation files under docs/, grouped by directory.
 ## docs
 
 - [README.md](docs/README.md)
+- [alternative-launcher-images.md](docs/alternative-launcher-images.md)
 - [architecture.md](docs/architecture.md)
 - [backup-restore-integration.md](docs/backup-restore-integration.md)
 - [build-the-builder.md](docs/build-the-builder.md)
