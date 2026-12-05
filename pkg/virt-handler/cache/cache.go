@@ -103,6 +103,10 @@ func InitializeGhostRecordCache(iterableCPManager IterableCheckpointManager) *Gh
 			log.Log.Reason(err).Errorf("Unable to read ghost record checkpoint, %s", key)
 			continue
 		}
+		// Older versions could checkpoint a socket path that was not
+		// normalized. Clean it here, so records restored from disk match
+		// the normalized paths used everywhere else.
+		ghostRecord.SocketFile = filepath.Clean(ghostRecord.SocketFile)
 		key := ghostRecord.Namespace + "/" + ghostRecord.Name
 		store.cache[key] = ghostRecord
 		log.Log.Infof("Added ghost record for key %s", key)
