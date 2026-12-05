@@ -1,10 +1,13 @@
 package tls_test
 
 import (
+	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -162,6 +165,18 @@ var _ = Describe("TLS", func() {
 			components.VirtHandlerCertSecretName,
 			"x509: certificate specifies an incompatible key usage",
 		),
+		Entry(
+			"fail if client uses a client certificate with wrong common name",
+			components.VirtHandlerServerCertSecretName,
+			components.VirtSynchronizationControllerCertSecretName,
+			"remote error: tls: bad certificate",
+		),
+		Entry(
+			"fail if server uses a server certificate with wrong common name",
+			components.VirtSynchronizationControllerServerCertSecretName,
+			components.VirtHandlerCertSecretName,
+			"common name is invalid",
+		),
 	)
 
 	DescribeTable("on virt-handler with externally-managed certificates should", func(serverSecret, clientSecret string, errStr string) {
@@ -204,6 +219,102 @@ var _ = Describe("TLS", func() {
 			components.VirtHandlerCertSecretName,
 			components.VirtHandlerCertSecretName,
 			"x509: certificate specifies an incompatible key usage",
+		),
+		Entry(
+			"fail if client uses a client certificate with wrong common name",
+			components.VirtHandlerServerCertSecretName,
+			components.VirtSynchronizationControllerCertSecretName,
+			"remote error: tls: bad certificate",
+		),
+		Entry(
+			"fail if server uses a server certificate with wrong common name",
+			components.VirtSynchronizationControllerServerCertSecretName,
+			components.VirtHandlerCertSecretName,
+			"common name is invalid",
+		),
+	)
+
+	DescribeTable("on virt-handler with intermediate-CA externally-managed certificates should", func(serverCN, clientCN, errStr string) {
+		rootKey, err := cert.NewECDSAPrivateKey()
+		Expect(err).ToNot(HaveOccurred())
+		rootCA, err := cert.NewSelfSignedCACert(cert.Config{CommonName: "external-root-ca"}, rootKey, time.Hour)
+		Expect(err).ToNot(HaveOccurred())
+
+		interKey, err := cert.NewECDSAPrivateKey()
+		Expect(err).ToNot(HaveOccurred())
+		interTmpl := &x509.Certificate{
+			SerialNumber:          big.NewInt(2),
+			Subject:               pkix.Name{CommonName: "external-intermediate-ca"},
+			NotBefore:             rootCA.NotBefore,
+			NotAfter:              time.Now().Add(time.Hour).UTC(),
+			KeyUsage:              x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+			BasicConstraintsValid: true,
+			IsCA:                  true,
+		}
+		interDER, err := x509.CreateCertificate(rand.Reader, interTmpl, rootCA, interKey.Public(), rootKey)
+		Expect(err).ToNot(HaveOccurred())
+		interCA, err := x509.ParseCertificate(interDER)
+		Expect(err).ToNot(HaveOccurred())
+
+		newLeafCertManager := func(cn string, usage x509.ExtKeyUsage) certificate.Manager {
+			leafKey, err := cert.NewECDSAPrivateKey()
+			Expect(err).ToNot(HaveOccurred())
+			leafCert, err := cert.NewSignedCert(cert.Config{
+				CommonName: cn,
+				Usages:     []x509.ExtKeyUsage{usage},
+			}, leafKey, interCA, interKey, time.Hour)
+			Expect(err).ToNot(HaveOccurred())
+			return &mockCertManager{
+				crt: &tls.Certificate{
+					Certificate: [][]byte{leafCert.Raw, interCA.Raw},
+					PrivateKey:  leafKey,
+					Leaf:        leafCert,
+				},
+			}
+		}
+
+		externalCAManager := &mockCAManager{caBundle: cert.EncodeCertPEM(rootCA)}
+		serverCertMgr := newLeafCertManager(serverCN, x509.ExtKeyUsageServerAuth)
+		clientCertMgr := newLeafCertManager(clientCN, x509.ExtKeyUsageClientAuth)
+
+		serverTLSConfig := kvtls.SetupTLSForVirtHandlerServer(externalCAManager, serverCertMgr, true, clusterConfig, []string{"virt-handler"})
+		clientTLSConfig := kvtls.SetupTLSForVirtHandlerClients(externalCAManager, clientCertMgr, true)
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintln(w, "hello")
+		}))
+		srv.TLS = serverTLSConfig
+		srv.StartTLS()
+		defer srv.Close()
+		client := &http.Client{Transport: &http.Transport{TLSClientConfig: clientTLSConfig}}
+		resp, err := client.Get(srv.URL)
+		if errStr == "" {
+			Expect(err).ToNot(HaveOccurred())
+		} else {
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring(errStr))
+			return
+		}
+		body, err := io.ReadAll(resp.Body)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(strings.TrimSpace(string(body))).To(Equal("hello"))
+	},
+		Entry(
+			"connect when intermediate-CA chain and expected common names match",
+			"kubevirt.io:system:node:virt-handler",
+			"kubevirt.io:system:client:virt-handler",
+			"",
+		),
+		Entry(
+			"fail when intermediate-CA client certificate has mismatched common name",
+			"kubevirt.io:system:node:virt-handler",
+			"kubevirt.io:system:client:other-workload",
+			"remote error: tls: bad certificate",
+		),
+		Entry(
+			"fail when intermediate-CA server certificate has mismatched common name",
+			"kubevirt.io:system:node:other-workload",
+			"kubevirt.io:system:client:virt-handler",
+			"common name is invalid",
 		),
 	)
 
