@@ -20,7 +20,9 @@
 package storage
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -29,6 +31,7 @@ import (
 	"strings"
 	"time"
 
+	expect "github.com/google/goexpect"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/gstruct"
@@ -1903,11 +1906,6 @@ func verifyPullEndpoints(virtClient kubecli.KubevirtClient, vmbackup *backupv1.V
 }
 
 func verifyPullEndpointsWithDataCheck(virtClient kubecli.KubevirtClient, vmbackup *backupv1.VirtualMachineBackup, expectedBackupType backupv1.BackupType, token string, targetVolumeName string, offset int, length int, expectedPattern string) {
-	const (
-		caCertPath  = "/cacerts"
-		caBundleKey = "ca-bundle"
-	)
-
 	Expect(vmbackup.Status.IncludedVolumes).ToNot(BeEmpty(), "Should have at least one included volume")
 
 	if targetVolumeName != "" {
@@ -1937,7 +1935,64 @@ func verifyPullEndpointsWithDataCheck(virtClient kubecli.KubevirtClient, vmbacku
 		HaveField("Type", Equal(expectedBackupType)),
 	)), "Volume %s should have been backed up as %s", curlVolumeName, expectedBackupType)
 
-	By("Creating CA configmap and downloader pod")
+	pod, cleanup := createPullBackupDownloader(virtClient, vmbackup)
+	defer cleanup()
+
+	By("Reading the backup extent map over HTTPS")
+	out := downloadBackupEndpoint(pod, curlVolume.MapEndpoint, token)
+	var mapResp exportapi.ExportMapResponse
+	err := json.Unmarshal([]byte(out), &mapResp)
+	Expect(err).ToNot(HaveOccurred(), "Failed to unmarshal Map endpoint JSON response: %s", out)
+
+	Expect(mapResp.Extents).ToNot(BeEmpty(), "Map endpoint should return at least one extent")
+	Expect(mapResp.Extents[0].Length).To(BeNumerically(">", 0), "First extent should have a valid length greater than 0")
+
+	if expectedBackupType == backupv1.Incremental {
+		Expect(mapResp.Extents).To(ContainElement(HaveField("Description", Equal("dirty"))),
+			"Incremental backup map should contain at least one 'dirty' extent")
+	} else {
+		Expect(mapResp.Extents).ToNot(ContainElement(HaveField("Description", Equal("dirty"))),
+			"Full backup map should report no dirty extents, since no bitmap is requested for it")
+	}
+
+	By("Downloading and verifying the requested byte range")
+	dataURL := fmt.Sprintf("%s?length=%d&offset=%d", curlVolume.DataEndpoint, length, offset)
+	downloadBackupEndpoint(pod, dataURL, token, "--output", "/tmp/chunk")
+
+	verifySizeCmd := []string{"stat", "-c", "%s", "/tmp/chunk"}
+	sizeOut, _, err := exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, verifySizeCmd)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(strings.TrimSpace(sizeOut)).To(Equal(strconv.Itoa(length)), "Should have downloaded exactly the requested bytes")
+
+	if expectedPattern != "" {
+		By("Verifying downloaded data matches the expected pattern")
+		catCmd := []string{"cat", "/tmp/chunk"}
+		dataOut, _, err := exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, catCmd)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(dataOut).To(ContainSubstring(expectedPattern), "Exported data pattern mismatch")
+	}
+}
+
+const backupCACertFile = "/cacerts/ca-bundle"
+
+func downloadBackupEndpoint(pod *corev1.Pod, endpoint, token string, args ...string) string {
+	cmd := append([]string{"curl", "--silent", "--show-error", "--location", "--fail", "--max-time", "60", "--cacert", backupCACertFile,
+		"--get", "--data-urlencode", "x-kubevirt-export-token=" + token, endpoint}, args...)
+	var out string
+	Eventually(func() error {
+		var stderr string
+		var err error
+		out, stderr, err = exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, cmd)
+		if err != nil {
+			return fmt.Errorf("curl failed: %w, stderr: %s", err, stderr)
+		}
+		return nil
+	}, 3*time.Minute, 2*time.Second).Should(Succeed(), "failed to download %s", endpoint)
+	return out
+}
+
+func createPullBackupDownloader(virtClient kubecli.KubevirtClient, vmbackup *backupv1.VirtualMachineBackup) (*corev1.Pod, func()) {
+	By("Creating the CA ConfigMap and downloader pod")
 	Expect(vmbackup.Status.Links.Internal.Cert).ToNot(BeEmpty(), "Internal link cert should be populated")
 	caConfigMap := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
@@ -1945,7 +2000,7 @@ func verifyPullEndpointsWithDataCheck(virtClient kubecli.KubevirtClient, vmbacku
 			Namespace: vmbackup.Namespace,
 		},
 		Data: map[string]string{
-			caBundleKey: vmbackup.Status.Links.Internal.Cert,
+			filepath.Base(backupCACertFile): vmbackup.Status.Links.Internal.Cert,
 		},
 	}
 	_, err := virtClient.CoreV1().ConfigMaps(caConfigMap.Namespace).Create(context.Background(), caConfigMap, metav1.CreateOptions{})
@@ -1964,82 +2019,17 @@ func verifyPullEndpointsWithDataCheck(virtClient kubecli.KubevirtClient, vmbacku
 	pod.Spec.Containers[0].VolumeMounts = append(pod.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{
 		Name:      "cacerts",
 		ReadOnly:  true,
-		MountPath: caCertPath,
+		MountPath: filepath.Dir(backupCACertFile),
 	})
 	pod.Namespace = vmbackup.Namespace
 	pod, err = libpod.Run(pod, pod.Namespace)
 	Expect(err).ToNot(HaveOccurred())
-	Eventually(matcher.ThisPod(pod), 30*time.Second, 1*time.Second).Should(matcher.HaveConditionTrue(corev1.PodReady))
+	Eventually(matcher.ThisPod(pod), 30*time.Second, time.Second).Should(matcher.HaveConditionTrue(corev1.PodReady))
 
-	By("Curling and parsing the Map endpoint using our injected token")
-	mapUrl := fmt.Sprintf("%s?x-kubevirt-export-token=%s", curlVolume.MapEndpoint, token)
-	curlMapCmd := []string{
-		"curl", "-s", "-L", "--fail", "--cacert", filepath.Join(caCertPath, caBundleKey), mapUrl,
+	return pod, func() {
+		Expect(virtClient.CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{})).To(Succeed())
+		Expect(virtClient.CoreV1().ConfigMaps(caConfigMap.Namespace).Delete(context.Background(), caConfigMap.Name, metav1.DeleteOptions{})).To(Succeed())
 	}
-
-	var out string
-	Eventually(func() error {
-		var stderr string
-		var err error
-		out, stderr, err = exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, curlMapCmd)
-		if err != nil {
-			return fmt.Errorf("curl failed: %v, stderr: %s", err, stderr)
-		}
-		return nil
-	}, 3*time.Minute, 2*time.Second).Should(Succeed(), "Failed to curl map endpoint after retries")
-
-	var mapResp exportapi.ExportMapResponse
-	err = json.Unmarshal([]byte(out), &mapResp)
-	Expect(err).ToNot(HaveOccurred(), "Failed to unmarshal Map endpoint JSON response: %s", out)
-
-	Expect(mapResp.Extents).ToNot(BeEmpty(), "Map endpoint should return at least one extent")
-	Expect(mapResp.Extents[0].Length).To(BeNumerically(">", 0), "First extent should have a valid length greater than 0")
-
-	if expectedBackupType == backupv1.Incremental {
-		Expect(mapResp.Extents).To(ContainElement(HaveField("Description", Equal("dirty"))),
-			"Incremental backup map should contain at least one 'dirty' extent")
-	} else {
-		Expect(mapResp.Extents).ToNot(ContainElement(HaveField("Description", Equal("dirty"))),
-			"Full backup map should report no dirty extents, since no bitmap is requested for it")
-	}
-
-	By("Curling the Data endpoint using the length and offset query parameters")
-	dataUrl := fmt.Sprintf("%s?x-kubevirt-export-token=%s&length=%d", curlVolume.DataEndpoint, token, length)
-	if offset > 0 {
-		dataUrl += fmt.Sprintf("&offset=%d", offset)
-	}
-
-	curlDataCmd := []string{
-		"curl", "-s", "-L", "--fail", "--cacert", filepath.Join(caCertPath, caBundleKey), dataUrl, "--output", "/tmp/chunk",
-	}
-
-	Eventually(func() error {
-		_, stderr, err := exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, curlDataCmd)
-		if err != nil {
-			return fmt.Errorf("curl failed: %v, stderr: %s", err, stderr)
-		}
-		return nil
-	}, 3*time.Minute, 2*time.Second).Should(Succeed(), "Failed to curl data endpoint after retries")
-
-	verifySizeCmd := []string{"stat", "-c", "%s", "/tmp/chunk"}
-	sizeOut, _, err := exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, verifySizeCmd)
-	Expect(err).ToNot(HaveOccurred())
-	Expect(strings.TrimSpace(sizeOut)).To(Equal(strconv.Itoa(length)), "Should have downloaded exactly the requested bytes")
-
-	if expectedPattern != "" {
-		By("Verifying downloaded data matches the expected pattern")
-		catCmd := []string{"cat", "/tmp/chunk"}
-		dataOut, _, err := exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, catCmd)
-		Expect(err).ToNot(HaveOccurred())
-		Expect(dataOut).To(ContainSubstring(expectedPattern), "Exported data pattern mismatch")
-	}
-
-	By("Cleaning up downloader pod and configmap")
-	err = virtClient.CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{})
-	Expect(err).ToNot(HaveOccurred())
-
-	err = virtClient.CoreV1().ConfigMaps(caConfigMap.Namespace).Delete(context.Background(), caConfigMap.Name, metav1.DeleteOptions{})
-	Expect(err).ToNot(HaveOccurred())
 }
 
 func verifyPullBackupLinks(links *backupv1.BackupLinks, includedVolumes []backupv1.BackupVolumeInfo) {
@@ -2169,6 +2159,13 @@ func withCloudInitNoCloudDummy() libvmi.VMOption {
 }
 
 var _ = Describe(SIG("Offline Backup", func() {
+	const (
+		offlineBackupDiskSize   = "64Mi"
+		offlineBackupVolumeName = "backup-data"
+		offlineBackupBlockSize  = 1024 * 1024
+		offlineBackupChangeMiB  = 4
+	)
+
 	var (
 		err        error
 		virtClient kubecli.KubevirtClient
@@ -2179,6 +2176,56 @@ var _ = Describe(SIG("Offline Backup", func() {
 		virtClient = kubevirt.Client()
 	})
 
+	latestBackupCheckpointName := func(tracker *backupv1.VirtualMachineBackupTracker) (string, error) {
+		current, err := virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
+		if err != nil || current.Status == nil || current.Status.LatestCheckpoint == nil {
+			return "", err
+		}
+		return current.Status.LatestCheckpoint.Name, nil
+	}
+
+	It("keeps a stopped VM backup pending without output when offline backup is disabled", Serial, func() {
+		vm = createRunningCBTVMForOfflineBackup(virtClient)
+		By("Stopping the CBT-enabled VM")
+		vm = libvmops.StopVirtualMachine(vm)
+
+		By("Disabling offline backup while keeping incremental backup enabled")
+		kvconfig.DisableFeatureGate(featuregate.OfflineIncrementalBackupGate)
+		Expect(checks.HasFeature(featuregate.OfflineIncrementalBackupGate)).To(BeFalse())
+		Expect(checks.HasFeature(featuregate.IncrementalBackupGate)).To(BeTrue())
+
+		By("Requesting a backup of the stopped VM")
+		targetPVC := libstorage.CreateFSPVC("target-pvc", vm.Namespace, getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		request := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, targetPVC.Name)
+		_, err := virtClient.VirtualMachineBackup(vm.Namespace).Create(context.Background(), request, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+
+		By("Verifying the backup stays pending without an export")
+		pendingWithoutOutput := func(g Gomega) {
+			current, err := virtClient.VirtualMachineBackup(vm.Namespace).Get(context.Background(), request.Name, metav1.GetOptions{})
+			g.Expect(err).ToNot(HaveOccurred())
+			g.Expect(current.Status).ToNot(BeNil())
+			g.Expect(meta.FindStatusCondition(current.Status.Conditions, string(backupv1.ConditionProgressing))).To(gstruct.PointTo(And(
+				HaveField("Status", metav1.ConditionTrue),
+				HaveField("Reason", backupv1.ReasonInitializing),
+				HaveField("Message", ContainSubstring("not running")),
+			)))
+			g.Expect(current.Status.StartTimestamp).To(BeNil())
+			g.Expect(current.Status.IncludedVolumes).To(BeEmpty())
+			g.Expect(current.Status.Links).To(BeNil())
+			_, err = virtClient.VirtualMachineExport(vm.Namespace).Get(context.Background(), request.Name, metav1.GetOptions{})
+			g.Expect(err).To(MatchError(errors.IsNotFound, "no backup export"))
+		}
+		Eventually(pendingWithoutOutput, time.Minute, time.Second).Should(Succeed())
+		Consistently(pendingWithoutOutput, 10*time.Second, time.Second).Should(Succeed())
+
+		By("Verifying the target PVC has no backup output")
+		pod := createExecutorPod(targetPVC)
+		_, err = exec.ExecuteCommandOnPod(pod, pod.Spec.Containers[0].Name,
+			[]string{"test", "!", "-e", filepath.Join(libstorage.DefaultPvcMountPath, vm.Name)})
+		Expect(err).ToNot(HaveOccurred(), "backup must not write to the target PVC")
+	})
+
 	It("Offline push mode Full Backup with source VirtualMachine", func() {
 		const (
 			testDataSizeMB    = 50
@@ -2187,15 +2234,14 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
-		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		By(fmt.Sprintf("Writing %d MiB of data while the VM is running", testDataSizeMB))
+		writeDataWhileRunning(virtClient, vm, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", testDataSizeMB))
 
-		By("Stopping the VM")
+		By("Stopping the VM so the backup runs offline")
 		vm = libvmops.StopVirtualMachine(vm)
 
-		By("Writing known data, then stopping the VM again so the backup runs offline")
-		vm = writeDataWhileRunning(virtClient, vm, testDataSizeMB)
-
 		By("Creating the offline full push backup")
+		targetPVC := libstorage.CreateFSPVC("target-pvc", vm.Namespace, getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 		vmbackup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, targetPVC.Name)
 		vmbackup.Spec.Mode = pointer.P(backupv1.PushMode)
 		vmbackup, err = virtClient.VirtualMachineBackup(vmbackup.Namespace).Create(context.Background(), vmbackup, metav1.CreateOptions{})
@@ -2208,70 +2254,13 @@ var _ = Describe(SIG("Offline Backup", func() {
 		verifyBackupTargetPVCOutput(virtClient, targetPVC, vm.Name, 1, []int64{testDataSizeBytes})
 	})
 
-	It("Offline push mode Full and Incremental Backup with BackupTracker", func() {
-		const (
-			testDataSizeMB    = 50
-			testDataSizeBytes = testDataSizeMB * 1024 * 1024
-		)
-
-		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
-
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-
-		By("Creating BackupTracker")
-		tracker := createBackupTracker(virtClient, vm)
-
-		By("Stopping the VM")
-		vm = libvmops.StopVirtualMachine(vm)
-
-		By("Writing known data, then stopping the VM again so the backup runs offline")
-		vm = writeDataWhileRunning(virtClient, vm, testDataSizeMB)
-
-		By("Creating first offline full push backup with tracker reference")
-		fullBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, fullBackupPVC.Name, tracker.Name, backupv1.PushMode, "")
-		fullBackup = waitBackupSucceeded(virtClient, vm.Namespace, fullBackup.Name)
-		Expect(fullBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)), "First backup should be Full")
-		Expect(fullBackup.Status.CheckpointName).ToNot(BeNil())
-		Expect(fullBackup.Status.IncludedVolumes).To(HaveLen(1), "Should have one included volume")
-
-		By("Verifying full backup size covers at least the known data written")
-		verifyBackupTargetPVCOutput(virtClient, fullBackupPVC, vm.Name, 1, []int64{testDataSizeBytes})
-
-		By("Verifying BackupTracker advanced with the first checkpoint")
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		firstCheckpoint := tracker.Status.LatestCheckpoint
-		Expect(firstCheckpoint).ToNot(BeNil(), "Tracker should have checkpoint after first backup")
-		Expect(firstCheckpoint.Name).To(Equal(*fullBackup.Status.CheckpointName))
-
-		By("Starting the VM to write new data, then stopping it again")
-		vm = writeDataWhileRunning(virtClient, vm, testDataSizeMB)
-
-		By("Creating second offline incremental push backup with same tracker reference")
-		incrementalBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, incrementalBackupPVC.Name, tracker.Name, backupv1.PushMode, "")
-		incrementalBackup = waitBackupSucceeded(virtClient, vm.Namespace, incrementalBackup.Name)
-		Expect(incrementalBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)), "Second backup should be Incremental")
-		Expect(incrementalBackup.Status.IncludedVolumes).To(HaveLen(1), "Should have one included volume")
-
-		By("Verifying BackupTracker advanced with the new checkpoint")
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(tracker.Status.LatestCheckpoint).ToNot(BeNil())
-		Expect(tracker.Status.LatestCheckpoint.Name).To(Equal(*incrementalBackup.Status.CheckpointName))
-		Expect(tracker.Status.LatestCheckpoint.Name).ToNot(Equal(firstCheckpoint.Name), "Second checkpoint should have a different name")
-
-		By("Verifying incremental backup size matches the amount of data written")
-		verifyBackupTargetPVCOutput(virtClient, incrementalBackupPVC, vm.Name, 1, []int64{testDataSizeBytes})
-	})
-
 	It("Checkpoint from an offline backup redefines correctly and backs an online incremental after restart", func() {
 		const (
 			testDataSizeMB    = 50
 			testDataSizeBytes = testDataSizeMB * 1024 * 1024
 		)
 
-		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
+		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
 		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 
@@ -2286,6 +2275,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 		fullBackup = waitBackupSucceeded(virtClient, vm.Namespace, fullBackup.Name)
 		Expect(fullBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
 
+		By("Verifying the tracker recorded the offline checkpoint")
 		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		offlineCheckpoint := tracker.Status.LatestCheckpoint
@@ -2293,15 +2283,9 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		By("Starting the VM again")
 		vm = libvmops.StartVirtualMachine(vm)
-		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
-		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
-		vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-
-		By(fmt.Sprintf("Writing %dMB of data after restart", testDataSizeMB))
-		Expect(console.LoginToAlpine(vmi)).To(Succeed(), "Should be able to login to Alpine VM")
-		Expect(console.RunCommand(vmi, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", testDataSizeMB), 2*time.Minute)).ToNot(HaveOccurred())
+		By(fmt.Sprintf("Writing %d MiB of data after restart", testDataSizeMB))
+		writeDataWhileRunning(virtClient, vm, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", testDataSizeMB))
 
 		By("Creating an online incremental backup against the redefined checkpoint")
 		incrementalPVC := libstorage.CreateFSPVC("online-incremental-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
@@ -2313,130 +2297,254 @@ var _ = Describe(SIG("Offline Backup", func() {
 		verifyBackupTargetPVCOutput(virtClient, incrementalPVC, vm.Name, 1, []int64{testDataSizeBytes})
 	})
 
-	It("Offline push mode succeeds a second incremental with no changes since the base checkpoint", func() {
-		vm = createRunningCBTVMForOfflineBackup(virtClient)
+	writeOfflineBackupPattern := func(vm *v1.VirtualMachine, offsetMiB int, pattern byte) (string, uint64) {
+		cmd := fmt.Sprintf(`test "$(cat /sys/class/block/vdb/serial)" = %s && head -c %d /dev/zero | tr '\000' '\%03o' > /tmp/cbt-pattern && dd if=/tmp/cbt-pattern of=/dev/vdb bs=1M seek=%d conv=notrunc && sync`,
+			offlineBackupVolumeName, offlineBackupBlockSize, pattern, offsetMiB)
+		vmi := writeDataWhileRunning(virtClient, vm, cmd)
+		By("Reading the guest disk size and checksum")
+		res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
+			&expect.BSnd{S: `echo "$(blockdev --getsize64 /dev/vdb) $(sha256sum /dev/vdb)"` + "\n"},
+			&expect.BExp{R: `(?m)^([0-9]+) ([a-f0-9]{64}) +/dev/vdb`},
+		}, 60)
+		Expect(err).ToNot(HaveOccurred())
+		// The console helper adds a capture before the command output.
+		size, err := strconv.ParseUint(res[0].Match[2], 10, 64)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(size).To(BeNumerically(">", 0))
+		return res[0].Match[3], size
+	}
 
-		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-		emptyBackupPVC := libstorage.CreateFSPVC("empty-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+	verifyOfflinePushBackup := func(vm *v1.VirtualMachine, result *backupv1.VirtualMachineBackup, pvc *corev1.PersistentVolumeClaim, backupType backupv1.BackupType, checksum string, diskSize uint64) {
+		By("Verifying the backup image on the target PVC")
+		pod := createExecutorPod(pvc)
+		defer func() {
+			Expect(virtClient.CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{})).To(Succeed())
+		}()
+		disk := filepath.Join(libstorage.DefaultPvcMountPath, vm.Name, result.Name+"-"+result.CreationTimestamp.UTC().Format("2006-01-02_15-04-05"), result.Name+"-"+offlineBackupVolumeName+".qcow2")
+		if backupType == backupv1.Incremental {
+			out, err := exec.ExecuteCommandOnPod(pod, pod.Spec.Containers[0].Name, []string{"qemu-img", "map", "--output=json", disk})
+			Expect(err).ToNot(HaveOccurred())
+			type extent struct {
+				Start   uint64 `json:"start"`
+				Length  uint64 `json:"length"`
+				Present bool   `json:"present"`
+			}
+			var extents []extent
+			Expect(json.Unmarshal([]byte(out), &extents)).To(Succeed())
+			Expect(extents).NotTo(BeEmpty())
+			lastExtent := extents[len(extents)-1]
+			Expect(lastExtent.Start+lastExtent.Length).To(Equal(diskSize), "the backup image must match the guest disk size")
+			allocated := slices.DeleteFunc(extents, func(e extent) bool { return !e.Present })
+			if checksum == "" {
+				Expect(allocated).To(BeEmpty(), "an unchanged incremental must contain no allocated data")
+				return
+			}
+			Expect(allocated).To(ConsistOf(extent{Start: offlineBackupChangeMiB * offlineBackupBlockSize, Length: offlineBackupBlockSize, Present: true}))
+		}
 
-		By("Creating BackupTracker")
+		checksumCommand := `sha256sum /tmp/backup.raw`
+		if backupType == backupv1.Incremental {
+			checksumCommand = fmt.Sprintf(`dd if=/tmp/backup.raw bs=1M skip=%d count=1 status=none | sha256sum`, offlineBackupChangeMiB)
+		}
+		cmd := `set -o pipefail; qemu-img convert -f qcow2 -O raw "$1" /tmp/backup.raw && ` + checksumCommand
+		out, err := exec.ExecuteCommandOnPod(pod, pod.Spec.Containers[0].Name, []string{"bash", "-c", cmd, "--", disk})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out).To(HavePrefix(checksum + " "))
+	}
+
+	verifyOfflinePullBackup := func(result *backupv1.VirtualMachineBackup, token string, backupType backupv1.BackupType, checksum string, diskSize uint64) {
+		verifyPullBackupLinks(result.Status.Links, result.Status.IncludedVolumes)
+		Expect(result.Status.Links.Internal).NotTo(BeNil())
+		Expect(result.Status.Links.Internal.Volumes).To(HaveLen(1))
+		volume := result.Status.Links.Internal.Volumes[0]
+		pod, cleanup := createPullBackupDownloader(virtClient, result)
+		defer cleanup()
+
+		By("Reading the backup extent map over HTTPS")
+		var backupMap exportapi.ExportMapResponse
+		Expect(json.Unmarshal([]byte(downloadBackupEndpoint(pod, volume.MapEndpoint, token)), &backupMap)).To(Succeed())
+		Expect(backupMap.NextOffset).To(BeNil(), "the map for the test disk must fit in one page")
+		var covered uint64
+		for _, extent := range backupMap.Extents {
+			Expect(extent.Offset).To(Equal(covered), "the export extents must be contiguous")
+			Expect(extent.Length).To(And(BeNumerically(">", 0), BeNumerically("<=", diskSize-covered)))
+			covered += extent.Length
+		}
+		Expect(covered).To(Equal(diskSize), "the export extents must cover the entire guest disk")
+		if checksum == "" {
+			Expect(backupMap.Extents).To(HaveEach(HaveField("Description", Or(Equal("clean"), Equal("zero")))),
+				"an unchanged incremental must contain only clean or zero extents")
+			return
+		}
+		dirty := slices.DeleteFunc(backupMap.Extents, func(e exportapi.ExportMapExtent) bool { return !strings.HasPrefix(e.Description, "dirty") })
+		dataURL := volume.DataEndpoint
+		if backupType == backupv1.Incremental {
+			Expect(dirty).To(ConsistOf(And(
+				HaveField("Offset", uint64(offlineBackupChangeMiB*offlineBackupBlockSize)),
+				HaveField("Length", uint64(offlineBackupBlockSize)),
+				HaveField("Description", Equal("dirty")),
+			)))
+			dataURL += fmt.Sprintf("?offset=%d&length=%d", dirty[0].Offset, dirty[0].Length)
+		} else {
+			Expect(dirty).To(BeEmpty())
+		}
+
+		By("Downloading the backup data and checking its checksum")
+		downloadBackupEndpoint(pod, dataURL, token, "--output", "/tmp/backup.raw")
+		out, err := exec.ExecuteCommandOnPod(pod, pod.Spec.Containers[0].Name, []string{"sha256sum", "/tmp/backup.raw"})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out).To(HavePrefix(checksum + " "))
+	}
+
+	DescribeTable("verifies full, changed, and unchanged offline backup data", func(mode *backupv1.BackupMode) {
+		By("Preparing a dedicated blank data disk for the backup integrity checks")
+		dv := libdv.NewDataVolume(
+			libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
+			libdv.WithBlankImageSource(),
+			libdv.WithStorage(libdv.StorageWithVolumeSize(offlineBackupDiskSize)),
+		)
+		// Give CBT one eligible disk so the boot filesystem cannot introduce unrelated writes.
+		vmi := libvmifact.NewAlpineWithTestTooling(
+			libvmi.WithNamespace(dv.Namespace),
+			libvmi.WithDataVolume(offlineBackupVolumeName, dv.Name, func(disk *v1.Disk) { disk.Serial = offlineBackupVolumeName }),
+		)
+		vm = createAndWaitForCBTVM(virtClient, libvmi.NewVirtualMachine(vmi,
+			libvmi.WithDataVolumeTemplate(dv),
+			libvmi.WithLabels(cbt.CBTLabel),
+			libvmi.WithRunStrategy(v1.RunStrategyAlways),
+		))
+
+		By("Creating a backup tracker for the source VM")
 		tracker := createBackupTracker(virtClient, vm)
+		pull := mode != nil && *mode == backupv1.PullMode
+		var token, tokenSecretName string
+		var scratchPVC *corev1.PersistentVolumeClaim
+		if pull {
+			By("Creating the Pull token and scratch PVC")
+			value, secret := createBackupTokenSecret(virtClient, vm.Namespace)
+			token, tokenSecretName = value, secret.Name
+			scratchPVC = libstorage.CreateFSPVC("scratch-pvc", vm.Namespace, getTargetPVCSizeWithOverhead(offlineBackupDiskSize), libstorage.WithStorageProfile())
+		}
 
-		By("Stopping the VM so the backup runs offline")
+		By("Writing the baseline pattern to the data disk")
+		baselineChecksum, diskSize := writeOfflineBackupPattern(vm, 1, 'A')
+
+		var lastCheckpoint string
+		verifyBackup := func(backupType backupv1.BackupType, checksum string) {
+			name := backupName(vm.Name)
+			pvc := scratchPVC
+			if !pull {
+				pvc = libstorage.CreateFSPVC(name, vm.Namespace, getTargetPVCSizeWithOverhead(offlineBackupDiskSize), libstorage.WithStorageProfile())
+			}
+			request := newBackupWithTracker(name, vm.Namespace, pvc.Name, tracker.Name)
+			request.Spec.Mode = mode
+			request.Spec.TokenSecretRef = tokenSecretName
+			request.Spec.ForceFullBackup = backupType == backupv1.Full && lastCheckpoint != ""
+
+			options := metav1.ListOptions{FieldSelector: "metadata.name=" + vm.Name}
+			vmis, err := virtClient.VirtualMachineInstance(vm.Namespace).List(context.Background(), options)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(vmis.Items).To(BeEmpty(), "source VM must be stopped before the backup")
+			options.ResourceVersion = vmis.ResourceVersion
+			watcher, err := virtClient.VirtualMachineInstance(vm.Namespace).Watch(context.Background(), options)
+			Expect(err).ToNot(HaveOccurred())
+			defer watcher.Stop()
+
+			_, err = virtClient.VirtualMachineBackup(vm.Namespace).Create(context.Background(), request, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			var result *backupv1.VirtualMachineBackup
+			if pull {
+				result = waitBackupExportReady(virtClient, vm.Namespace, name)
+				verifyOfflinePullBackup(result, token, backupType, checksum, diskSize)
+				By("Checking that the tracker is unchanged before deleting the Pull request")
+				Expect(latestBackupCheckpointName(tracker)).To(Equal(lastCheckpoint), "Pull must leave the tracker unchanged until deletion")
+				deleteVMBackup(virtClient, vm.Namespace, name)
+			} else {
+				result = waitBackupSucceeded(virtClient, vm.Namespace, name)
+				verifyOfflinePushBackup(vm, result, pvc, backupType, checksum, diskSize)
+			}
+
+			By("Verifying the backup type, new checkpoint, and stopped VM")
+			Expect(result.Status.IncludedVolumes).To(ConsistOf(backupv1.BackupVolumeInfo{
+				VolumeName: offlineBackupVolumeName,
+				Type:       backupType,
+			}))
+			Expect(result.Status.CheckpointName).To(HaveValue(And(Not(BeEmpty()), Not(Equal(lastCheckpoint)))))
+			checkpoint := *result.Status.CheckpointName
+			Eventually(func() (string, error) {
+				return latestBackupCheckpointName(tracker)
+			}, time.Minute, time.Second).Should(Equal(checkpoint))
+			lastCheckpoint = checkpoint
+
+			Expect(matcher.ThisVMIWith(vm.Namespace, vm.Name)()).To(matcher.BeGone(), "source VM must still be stopped after the backup")
+			select {
+			case event, open := <-watcher.ResultChan():
+				Expect(open).To(BeTrue(), "the VMI watch must cover the entire backup")
+				Fail(fmt.Sprintf("unexpected VMI event during offline backup: %s", event.Type))
+			default:
+			}
+		}
+
+		By("Stopping the VM and taking a full offline backup")
 		vm = libvmops.StopVirtualMachine(vm)
+		verifyBackup(backupv1.Full, baselineChecksum)
 
-		By("Creating the offline full push backup")
-		fullBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, fullBackupPVC.Name, tracker.Name, backupv1.PushMode, "")
-		fullBackup = waitBackupSucceeded(virtClient, vm.Namespace, fullBackup.Name)
-		Expect(fullBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
+		By("Restarting the VM and writing a pattern to a different disk region")
+		const changedPattern = 'B'
+		vm = libvmops.StartVirtualMachine(vm)
+		fullChecksum, restartedDiskSize := writeOfflineBackupPattern(vm, offlineBackupChangeMiB, changedPattern)
+		Expect(restartedDiskSize).To(Equal(diskSize), "the guest disk size must stay the same across backups")
 
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		checkpointAfterFull := tracker.Status.LatestCheckpoint
-		Expect(checkpointAfterFull).ToNot(BeNil())
+		By("Stopping the VM and verifying that the incremental backup contains only the changed region")
+		vm = libvmops.StopVirtualMachine(vm)
+		changedChecksum := fmt.Sprintf("%x", sha256.Sum256(bytes.Repeat([]byte{changedPattern}, offlineBackupBlockSize)))
+		verifyBackup(backupv1.Incremental, changedChecksum)
 
-		By("Creating a second offline incremental without starting the VM in between")
-		emptyBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, emptyBackupPVC.Name, tracker.Name, backupv1.PushMode, "")
-		emptyBackup = waitBackupSucceeded(virtClient, vm.Namespace, emptyBackup.Name)
+		By("Verifying a second incremental has no changed blocks while the VM stays stopped")
+		verifyBackup(backupv1.Incremental, "")
 
-		By("Verifying the empty incremental succeeded like an online incremental with no delta")
-		Expect(emptyBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)))
+		By("Requesting and verifying a fresh full backup on the same tracker")
+		verifyBackup(backupv1.Full, fullChecksum)
+	},
+		Entry("using default Push mode", (*backupv1.BackupMode)(nil)),
+		Entry("using Pull mode", pointer.P(backupv1.PullMode)),
+	)
 
-		By("Verifying the BackupTracker advanced to the new checkpoint")
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(tracker.Status.LatestCheckpoint.Name).ToNot(Equal(checkpointAfterFull.Name))
-	})
-
-	It("Offline pull mode succeeds a second incremental with no changes since the base checkpoint", func() {
+	It("advances the offline pull checkpoint when a ready backup is deleted before retrieval", func() {
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
-
+		By("Preparing the Pull token, backup tracker, and scratch PVC")
 		_, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-
-		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", vm.Namespace, getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 
-		By("Stopping the VM so the backup runs offline")
+		By("Stopping the VM before taking offline backups")
 		vm = libvmops.StopVirtualMachine(vm)
 
-		By("Creating the offline full pull backup")
-		fullBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name, backupv1.PullMode, tokenSecret.Name)
-		fullBackup = waitBackupExportReady(virtClient, fullBackup.Namespace, fullBackup.Name)
-		Expect(fullBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
+		var previousCheckpoint string
+		for _, backupType := range []backupv1.BackupType{backupv1.Full, backupv1.Incremental} {
+			By(fmt.Sprintf("Requesting an offline %s Pull backup", strings.ToLower(string(backupType))))
+			request := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name, backupv1.PullMode, tokenSecret.Name)
+			result := waitBackupExportReady(virtClient, vm.Namespace, request.Name)
+			Expect(result.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupType)))
+			Expect(result.Status.CheckpointName).To(HaveValue(And(Not(BeEmpty()), Not(Equal(previousCheckpoint)))))
+			checkpoint := *result.Status.CheckpointName
 
-		By("Deleting the full backup to finalize and advance the checkpoint")
-		deleteVMBackup(virtClient, vm.Namespace, fullBackup.Name)
+			By("Checking the unchanged checkpoint and deleting the ready request without retrieval")
+			Expect(latestBackupCheckpointName(tracker)).To(Equal(previousCheckpoint), "Pull must leave the tracker unchanged until deletion")
+			deleteVMBackup(virtClient, vm.Namespace, result.Name)
 
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		checkpointAfterFull := tracker.Status.LatestCheckpoint
-		Expect(checkpointAfterFull).ToNot(BeNil())
-
-		By("Creating a second offline incremental pull backup without starting the VM in between")
-		emptyBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name, backupv1.PullMode, tokenSecret.Name)
-		emptyBackup = waitBackupExportReady(virtClient, vm.Namespace, emptyBackup.Name)
-
-		By("Verifying the empty incremental is served like an online incremental with no delta")
-		Expect(emptyBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)))
-
-		By("Deleting the empty incremental to finalize and advance the checkpoint")
-		deleteVMBackup(virtClient, vm.Namespace, emptyBackup.Name)
-
-		By("Verifying the BackupTracker advanced to the new checkpoint")
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(tracker.Status.LatestCheckpoint.Name).ToNot(Equal(checkpointAfterFull.Name))
-	})
-
-	It("Offline pull mode Full and Incremental Backup with endpoint verification", func() {
-		const testDataSizeMB = 50
-
-		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
-
-		By("Creating BackupTracker")
-		tracker := createBackupTracker(virtClient, vm)
-
-		tokenValue, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
-
-		By("Creating scratch PVC for the offline pull backup")
-		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
-
-		By("Stopping the VM so the backup runs offline")
-		vm = libvmops.StopVirtualMachine(vm)
-
-		By("Creating offline full pull backup")
-		fullBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name, backupv1.PullMode, tokenSecret.Name)
-		fullBackup = waitBackupExportReady(virtClient, fullBackup.Namespace, fullBackup.Name)
-		verifyPullEndpoints(virtClient, fullBackup, backupv1.Full, tokenValue)
-
-		By("Deleting the full backup to finalize and advance the checkpoint")
-		deleteVMBackup(virtClient, vm.Namespace, fullBackup.Name)
-
-		By("Verifying BackupTracker advanced after the pull backup was deleted")
-		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(tracker.Status.LatestCheckpoint).ToNot(BeNil(), "Tracker should have checkpoint after first backup deletion")
-
-		By("Starting the VM to write new data, then stopping it again")
-		vm = writeDataWhileRunning(virtClient, vm, testDataSizeMB)
-
-		By("Creating offline incremental pull backup")
-		incBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name, backupv1.PullMode, tokenSecret.Name)
-		incBackup = waitBackupExportReady(virtClient, incBackup.Namespace, incBackup.Name)
-		Expect(incBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)))
-		verifyPullEndpoints(virtClient, incBackup, backupv1.Incremental, tokenValue)
-
-		By("Deleting the incremental backup to finalize")
-		deleteVMBackup(virtClient, vm.Namespace, incBackup.Name)
+			By("Verifying the tracker advanced to the new checkpoint after deletion")
+			Expect(latestBackupCheckpointName(tracker)).To(Equal(checkpoint))
+			previousCheckpoint = checkpoint
+		}
 	})
 
 	It("holds VM start while an offline backup is in progress", func() {
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
+		By("Creating the Pull token and scratch PVC")
 		tokenValue, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
-
-		By("Creating scratch PVC for the offline pull backup")
 		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 
 		By("Stopping the VM so the backup runs offline")
@@ -2461,7 +2569,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 		err = virtClient.VirtualMachine(vm.Namespace).Start(context.Background(), vm.Name, &v1.StartOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
-		By("Verifying virt-launcher creation stays held: no VMI is created while the VM is held")
+		By("Verifying the backup keeps the VM stopped after the start request")
 		Consistently(matcher.ThisVMIWith(vm.Namespace, vm.Name), 30*time.Second, 5*time.Second).Should(
 			matcher.BeGone(), "no VMI should be created while an offline backup holds the VM")
 
@@ -2473,7 +2581,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 	})
 }))
 
-func createRunningCBTVMForOfflineBackup(virtClient kubecli.KubevirtClient, extraOpts ...libvmi.VMOption) *v1.VirtualMachine {
+func createRunningCBTVMForOfflineBackup(virtClient kubecli.KubevirtClient) *v1.VirtualMachine {
 	dv := libdv.NewDataVolume(
 		libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
 		libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
@@ -2481,33 +2589,35 @@ func createRunningCBTVMForOfflineBackup(virtClient kubecli.KubevirtClient, extra
 			libdv.StorageWithVolumeSize(cd.AlpineVolumeSize),
 		),
 	)
-	opts := append([]libvmi.VMOption{
+	vm := libstorage.RenderVMWithDataVolumeTemplate(dv,
 		libvmi.WithLabels(cbt.CBTLabel),
 		libvmi.WithRunStrategy(v1.RunStrategyAlways),
-	}, extraOpts...)
-	vm := libstorage.RenderVMWithDataVolumeTemplate(dv, opts...)
+		withCloudInitNoCloudDummy(),
+	)
+	return createAndWaitForCBTVM(virtClient, vm)
+}
 
+func createAndWaitForCBTVM(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachine) *v1.VirtualMachine {
 	By(fmt.Sprintf("Creating VM %s", vm.Name))
 	vm, err := virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
 	ExpectWithOffset(1, err).ToNot(HaveOccurred())
+	By("Waiting for the guest agent and changed block tracking")
 	EventuallyWithOffset(1, matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(
 		matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 	libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 	return vm
 }
 
-func writeDataWhileRunning(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachine, sizeMB int) *v1.VirtualMachine {
-	vm = libvmops.StartVirtualMachine(vm)
+func writeDataWhileRunning(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachine, command string) *v1.VirtualMachineInstance {
 	EventuallyWithOffset(1, matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(
 		matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 	libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
 	vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 	ExpectWithOffset(1, err).ToNot(HaveOccurred())
-	ExpectWithOffset(1, console.LoginToAlpine(vmi)).To(Succeed(), "Should be able to login to Alpine VM")
-	ExpectWithOffset(1, console.RunCommand(vmi, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", sizeMB), 2*time.Minute)).ToNot(HaveOccurred())
-
-	return libvmops.StopVirtualMachine(vm)
+	ExpectWithOffset(1, console.LoginToAlpine(vmi)).To(Succeed())
+	ExpectWithOffset(1, console.RunCommand(vmi, command, 2*time.Minute)).To(Succeed())
+	return vmi
 }
 
 func createOfflineBackupWithTracker(virtClient kubecli.KubevirtClient, name, namespace, pvcName, trackerName string, mode backupv1.BackupMode, tokenSecretRef string) *backupv1.VirtualMachineBackup {
