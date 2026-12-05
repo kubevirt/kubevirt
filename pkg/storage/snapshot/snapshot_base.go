@@ -97,8 +97,8 @@ type VMSnapshotController struct {
 
 var supportedCRDVersions = []string{"v1"}
 
-// Init initializes the snapshot controller
-func (ctrl *VMSnapshotController) Init() error {
+// initControllerState initializes the workqueues and dynamic informer map.
+func (ctrl *VMSnapshotController) initControllerState() {
 	ctrl.vmSnapshotQueue = workqueue.NewTypedRateLimitingQueueWithConfig[string](
 		workqueue.DefaultTypedControllerRateLimiter[string](),
 		workqueue.TypedRateLimitingQueueConfig[string]{Name: "virt-controller-snapshot-vmsnapshot"},
@@ -124,6 +124,11 @@ func (ctrl *VMSnapshotController) Init() error {
 		volumeSnapshotCRD:      {informerFunc: controller.VolumeSnapshotInformer},
 		volumeSnapshotClassCRD: {informerFunc: controller.VolumeSnapshotClassInformer},
 	}
+}
+
+// Init initializes the snapshot controller
+func (ctrl *VMSnapshotController) Init() error {
+	ctrl.initControllerState()
 
 	ctrl.eventHandlerMap = map[string]cache.ResourceEventHandlerFuncs{
 		volumeSnapshotCRD: {
