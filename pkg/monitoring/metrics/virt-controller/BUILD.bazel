@@ -8,6 +8,7 @@ go_library(
         "metrics.go",
         "migration_metrics.go",
         "migrationstats_collector.go",
+        "node_metrics.go",
         "perfscale_metrics.go",
         "vmistats_collector.go",
         "vmsnapshot.go",
