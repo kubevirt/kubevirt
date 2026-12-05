@@ -42,8 +42,10 @@ var (
 			Storage: true,
 		},
 		{
+			// Retain the definition for clusters with historical alpha storage.
+			// Removing it requires storage migration and storedVersions cleanup.
 			Name:               "v1alpha3",
-			Served:             true,
+			Served:             false,
 			Storage:            false,
 			Deprecated:         true,
 			DeprecationWarning: pointer.String("kubevirt.io/v1alpha3 is now deprecated and will be removed in a future release."),
