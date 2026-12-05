@@ -88,7 +88,6 @@ pkg/virt-launcher/virtwrap/device
 pkg/virt-launcher/virtwrap/disksource
 pkg/virt-launcher/virtwrap/efi
 pkg/virt-launcher/virtwrap/errors
-pkg/virt-launcher/virtwrap/libvirtxml
 pkg/virt-launcher/virtwrap/network
 pkg/virt-launcher/virtwrap/pci
 pkg/virt-launcher/virtwrap/stats
