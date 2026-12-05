@@ -525,6 +525,10 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 			c.syncVolumesUpdate(vmiCopy)
 		}
 
+		if err := c.syncRunningVSOCKCID(vmiCopy, pod); err != nil {
+			return err
+		}
+
 		c.syncMigrationRequiredCondition(vmiCopy, pod)
 
 	case vmi.IsScheduled():
@@ -663,6 +667,19 @@ func prepareVMIPatch(oldVMI, newVMI *virtv1.VirtualMachineInstance) *patch.Patch
 			patch.WithReplace("/status/conditions", newVMI.Status.Conditions),
 		)
 		log.Log.V(3).Object(oldVMI).Infof("Patching VMI conditions")
+	}
+
+	if !equality.Semantic.DeepEqual(newVMI.Status.VSOCKCID, oldVMI.Status.VSOCKCID) {
+		patchSet.AddOption(patch.WithTest("/metadata/resourceVersion", oldVMI.ResourceVersion))
+		if oldVMI.Status.VSOCKCID == nil {
+			patchSet.AddOption(patch.WithAdd("/status/VSOCKCID", newVMI.Status.VSOCKCID))
+		} else {
+			patchSet.AddOption(
+				patch.WithTest("/status/VSOCKCID", oldVMI.Status.VSOCKCID),
+				patch.WithReplace("/status/VSOCKCID", newVMI.Status.VSOCKCID),
+			)
+		}
+		log.Log.V(3).Object(oldVMI).Infof("Patching VMI VSOCKCID")
 	}
 
 	if !equality.Semantic.DeepEqual(newVMI.Status.ActivePods, oldVMI.Status.ActivePods) {
@@ -1270,6 +1287,10 @@ func (c *Controller) syncMigrationRequiredCondition(vmi *virtv1.VirtualMachineIn
 	}
 
 	result := c.netMigrationEvaluator.Evaluate(vmi, pod)
+
+	if result != k8sv1.ConditionTrue && vsockRequiresMigration(vmi, pod) {
+		result = k8sv1.ConditionTrue
+	}
 
 	cm := controller.NewVirtualMachineInstanceConditionManager()
 	existingCondition := cm.GetCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)

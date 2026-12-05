@@ -39,6 +39,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
@@ -69,6 +70,11 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 	enableFeatureGate := func(featureGate string) {
 		kvConfig := kv.DeepCopy()
 		kvConfig.Spec.Configuration.DeveloperConfiguration.FeatureGates = []string{featureGate}
+		testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvConfig)
+	}
+	disableFeatureGate := func(featureGate string) {
+		kvConfig := kv.DeepCopy()
+		kvConfig.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates = []string{featureGate}
 		testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvConfig)
 	}
 	disableFeatureGates := func() {
@@ -167,6 +173,49 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 		Entry("detach and disk removal in one update", "prepared", true, true, false),
 		Entry("scratch attachment", "starting", false, false, true),
 		Entry("scratch detachment", "prepared", true, false, true),
+	)
+
+	DescribeTable("VSOCK hotplug on VMI update", func(gateEnabled, oldEnabled, newEnabled bool, oldCID, newCID *uint32, allowed bool) {
+		if gateEnabled {
+			enableFeatureGate(featuregate.VSOCKGate)
+		} else {
+			disableFeatureGate(featuregate.VSOCKGate)
+		}
+		autoattach := func(enabled bool) *bool {
+			if !enabled {
+				return pointer.P(false)
+			}
+			return pointer.P(true)
+		}
+		oldVMI := newBaseVmi()
+		oldVMI.Spec.Domain.CPU = &v1.CPU{}
+		oldVMI.Spec.Domain.Devices.AutoattachVSOCK = autoattach(oldEnabled)
+		oldVMI.Status.VSOCKCID = oldCID
+		newVMI := oldVMI.DeepCopy()
+		newVMI.Spec.Domain.Devices.AutoattachVSOCK = autoattach(newEnabled)
+		newVMI.Status.VSOCKCID = newCID
+
+		oldBytes, err := json.Marshal(oldVMI)
+		Expect(err).ToNot(HaveOccurred())
+		newBytes, err := json.Marshal(newVMI)
+		Expect(err).ToNot(HaveOccurred())
+
+		resp := vmiUpdateAdmitter.Admit(context.Background(), &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{
+			UserInfo:  authv1.UserInfo{Username: "system:serviceaccount:kubevirt:kubevirt-controller"},
+			Resource:  webhooks.VirtualMachineInstanceGroupVersionResource,
+			Operation: admissionv1.Update,
+			Object:    runtime.RawExtension{Raw: newBytes},
+			OldObject: runtime.RawExtension{Raw: oldBytes},
+		}})
+		Expect(resp.Allowed).To(Equal(allowed), "response: %+v", resp.Result)
+	},
+		Entry("enables VSOCK with the gate enabled", true, false, true, nil, nil, true),
+		Entry("rejects enabling VSOCK with the gate disabled", false, false, true, nil, nil, false),
+		Entry("allows the rollback while no CID exists", false, true, false, nil, nil, true),
+		Entry("rejects the rollback after the CID was allocated", true, true, false, pointer.P[uint32](42), pointer.P[uint32](42), false),
+		Entry("rejects disabling while clearing the CID", true, true, false, pointer.P[uint32](42), nil, false),
+		Entry("rejects disabling when only the new CID is set", true, true, false, nil, pointer.P[uint32](42), false),
+		Entry("allows an unchanged request without the gate", false, true, true, nil, nil, true),
 	)
 
 	Context("Node restriction", func() {

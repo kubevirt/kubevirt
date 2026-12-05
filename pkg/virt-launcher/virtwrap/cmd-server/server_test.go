@@ -44,6 +44,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/grpcserver"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 
+	com "kubevirt.io/kubevirt/pkg/handler-launcher-com"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
@@ -123,6 +124,15 @@ var _ = Describe("Virt remote commands", func() {
 			domainManager.EXPECT().SyncVMI(vmi, allowEmulation, &cmdv1.VirtualMachineOptions{}).Return(&domain.Spec, nil)
 
 			Expect(client.SyncVirtualMachine(vmi, &cmdv1.VirtualMachineOptions{})).To(Succeed())
+		})
+
+		It("should transport the VSOCK hotplug failure through the error reason", func() {
+			vmi := v1.NewVMIReferenceFromName("testvmi")
+			domainManager.EXPECT().SyncVMI(vmi, allowEmulation, &cmdv1.VirtualMachineOptions{}).Return(nil, fmt.Errorf("%w: attaching failed", com.ErrVSOCKHotplugFailed))
+
+			err := client.SyncVirtualMachine(vmi, &cmdv1.VirtualMachineOptions{})
+			Expect(err).To(MatchError(ContainSubstring("attaching failed")))
+			Expect(errors.Is(err, com.ErrVSOCKHotplugFailed)).To(BeTrue())
 		})
 
 		It("should kill a vmi", func() {
