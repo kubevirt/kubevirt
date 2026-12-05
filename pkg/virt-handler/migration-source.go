@@ -505,10 +505,8 @@ func (c *MigrationSourceController) migrateVMI(vmi *v1.VirtualMachineInstance, d
 
 	vmiCopy := vmi.DeepCopy()
 
-	if c.clusterConfig.PasstBindingEnabled() {
-		if err = c.passtRepairHandler.HandleMigrationSource(vmi, c.passtSocketDirOnHostForVMI); err != nil {
-			c.logger.Object(vmi).Warningf("failed to call passt-repair for migration source, %v", err)
-		}
+	if err = c.passtRepairHandler.HandleMigrationSource(vmi, c.passtSocketDirOnHostForVMI); err != nil {
+		c.logger.Object(vmi).Warningf("failed to call passt-repair for migration source, %v", err)
 	}
 
 	if c.pluginExecutor != nil {

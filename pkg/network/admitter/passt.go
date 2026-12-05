@@ -27,17 +27,9 @@ import (
 )
 
 func validatePasstBinding(
-	fieldPath *field.Path, idx int, iface v1.Interface, net v1.Network, config clusterConfigChecker,
+	fieldPath *field.Path, idx int, iface v1.Interface, net v1.Network,
 ) []metav1.StatusCause {
 	var causes []metav1.StatusCause
-
-	if iface.PasstBinding != nil && !config.PasstBindingEnabled() {
-		causes = append(causes, metav1.StatusCause{
-			Type:    metav1.CauseTypeFieldValueInvalid,
-			Message: "PasstBinding feature gate is not enabled",
-			Field:   fieldPath.Child("domain", "devices", "interfaces").Index(idx).Child("name").String(),
-		})
-	}
 
 	if iface.PasstBinding != nil && net.Pod == nil {
 		causes = append(causes, metav1.StatusCause{
