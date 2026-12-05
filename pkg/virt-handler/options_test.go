@@ -50,14 +50,14 @@ var _ = Describe("Parsing VMI Options", func() {
 				},
 			}),
 		)
-		It("should pass Grace feature gates and admitted host device aliases", func() {
+		DescribeTable("should pass Grace feature gates and admitted host device aliases", func(resourceName, selector string) {
 			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{
 					FeatureGates: []string{featuregate.GraceIOVirtualization},
 				},
 				PermittedHostDevices: &v1.PermittedHostDevices{
 					PciHostDevices: []v1.PciHostDevice{
-						{ResourceName: "nvidia.com/gb200", PCIVendorSelector: "10de:2342"},
+						{ResourceName: resourceName, PCIVendorSelector: selector},
 						{ResourceName: "nvidia.com/gh200", PCIVendorSelector: "10de:2941"},
 						{ResourceName: "nvidia.com/a100", PCIVendorSelector: "10de:20b0"},
 					},
@@ -68,7 +68,7 @@ var _ = Describe("Parsing VMI Options", func() {
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{
 							GPUs: []v1.GPU{
-								{Name: "gpu0", DeviceName: "nvidia.com/gb200"},
+								{Name: "gpu0", DeviceName: resourceName},
 								{Name: "gpu1", DeviceName: "nvidia.com/a100"},
 							},
 							HostDevices: []v1.HostDevice{
@@ -83,7 +83,14 @@ var _ = Describe("Parsing VMI Options", func() {
 
 			Expect(options.ClusterConfig.GetGraceIOVirtualizationEnabled()).To(BeTrue())
 			Expect(options.GraceHostDeviceAliases).To(Equal([]string{"gpu-gpu0", "hostdevice-hostdev0"}))
-		})
+		},
+			Entry("GB200", "nvidia.com/gb200", "10de:2941"),
+			Entry("GB300 MaxQ", "nvidia.com/31a1", "10de:31a1"),
+			Entry("GB300-252", "nvidia.com/31c3", "10de:31c3"),
+			Entry("Vera Rubin", "nvidia.com/3041", "10de:3041"),
+			Entry("Vera Rubin alternate ID", "nvidia.com/307f", "10de:307f"),
+			Entry("GB300", "nvidia.com/31c2", "10de:31c2"),
+		)
 
 		It("should convert libvirtxml.Caps to cmdv1.Topology with single NUMA node", func() {
 			caps := &libvirtxml.Caps{Host: libvirtxml.CapsHost{NUMA: &libvirtxml.CapsHostNUMATopology{}}}

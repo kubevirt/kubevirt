@@ -39,6 +39,7 @@ import (
 	jsonpatch "gopkg.in/evanphx/json-patch.v4"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	batchv1 "k8s.io/api/batch/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	k8sv1 "k8s.io/api/core/v1"
@@ -93,8 +94,10 @@ const (
 	NAMESPACE = "kubevirt-test"
 
 	// +1 for ContainerPathVolumes webhook (always enabled in tests)
-	resourceCount = 94 + virtTemplateResourceCount
-	patchCount    = 62 + virtTemplatePatchCount
+	// +1 for virt-exportproxy HPA
+	// +2 for the host-device ValidatingAdmissionPolicy and its binding
+	resourceCount = 97 + virtTemplateResourceCount
+	patchCount    = 65 + virtTemplatePatchCount
 	updateCount   = 33 + virtTemplateUpdateCount
 
 	// 1 because a temporary validation webhook is created to block new CRDs until api server is deployed
@@ -229,6 +232,7 @@ func (k *KubeVirtTestData) BeforeTest() {
 	informers.InstallStrategyJob, _ = testutils.NewFakeInformerFor(&batchv1.Job{})
 	informers.InfrastructurePod, _ = testutils.NewFakeInformerFor(&k8sv1.Pod{})
 	informers.PodDisruptionBudget, _ = testutils.NewFakeInformerFor(&policyv1.PodDisruptionBudget{})
+	informers.HorizontalPodAutoscaler, _ = testutils.NewFakeInformerFor(&autoscalingv2.HorizontalPodAutoscaler{})
 	informers.Namespace, _ = testutils.NewFakeInformerWithIndexersFor(
 		&k8sv1.Namespace{}, cache.Indexers{
 			"namespace_name": func(obj interface{}) ([]string, error) {
@@ -316,6 +320,14 @@ func (k *KubeVirtTestData) BeforeTest() {
 			return true, nil, nil
 		}
 
+		if action.GetVerb() == "patch" && action.GetResource().Resource == "horizontalpodautoscalers" {
+			return true, &autoscalingv2.HorizontalPodAutoscaler{}, nil
+		}
+
+		if action.GetVerb() == "patch" && action.GetResource().Resource == "nodes" {
+			return true, &k8sv1.Node{}, nil
+		}
+
 		if action.GetVerb() == "get" && action.GetResource().Resource == "serviceaccounts" {
 			return true, nil, errors.NewNotFound(schema.GroupResource{Group: "", Resource: "serviceaccounts"}, "whatever")
 		}
@@ -323,8 +335,7 @@ func (k *KubeVirtTestData) BeforeTest() {
 			return true, nil, errors.NewNotFound(schema.GroupResource{Group: "", Resource: "configmaps"}, "whatever")
 		}
 		if action.GetVerb() == "list" && action.GetResource().Resource == "nodes" {
-			dummyNode := k8sv1.Node{}
-			nodeList := &k8sv1.NodeList{Items: []k8sv1.Node{dummyNode, *dummyNode.DeepCopy(), *dummyNode.DeepCopy()}}
+			nodeList := &k8sv1.NodeList{Items: defaultSchedulableTestNodes()}
 			return true, nodeList, nil
 		}
 		if action.GetVerb() != "get" || action.GetResource().Resource != "namespaces" {
@@ -359,6 +370,27 @@ func (k *KubeVirtTestData) BeforeTest() {
 
 	err = rules.SetupRules(k.defaultConfig.Namespace)
 	Expect(err).ToNot(HaveOccurred())
+}
+
+func defaultSchedulableTestNodes() []k8sv1.Node {
+	return []k8sv1.Node{
+		{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "test-node-0",
+				Labels: map[string]string{
+					v1.NodeSchedulable: "true",
+				},
+			},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "test-node-1",
+				Labels: map[string]string{
+					v1.NodeSchedulable: "true",
+				},
+			},
+		},
+	}
 }
 
 func (k *KubeVirtTestData) AfterTest() {
@@ -462,6 +494,7 @@ func (k *KubeVirtTestData) shouldExpectDeletions() {
 	k.kubeClient.Fake.PrependReactor("delete", "secrets", genericDeleteFunc)
 	k.kubeClient.Fake.PrependReactor("delete", "configmaps", genericDeleteFunc)
 	k.kubeClient.Fake.PrependReactor("delete", "poddisruptionbudgets", genericDeleteFunc)
+	k.kubeClient.Fake.PrependReactor("delete", "horizontalpodautoscalers", genericDeleteFunc)
 	k.secClient.Fake.PrependReactor("delete", "securitycontextconstraints", genericDeleteFunc)
 	k.promClient.Fake.PrependReactor("delete", "servicemonitors", genericDeleteFunc)
 	k.promClient.Fake.PrependReactor("delete", "prometheusrules", genericDeleteFunc)
@@ -526,6 +559,8 @@ func (k *KubeVirtTestData) deleteResource(resource string, key string) {
 		k.deleteValidatingAdmissionPolicy(key)
 	case "poddisruptionbudgets":
 		k.deletePodDisruptionBudget(key)
+	case "horizontalpodautoscalers":
+		k.deleteHorizontalPodAutoscaler(key)
 	case "secrets":
 		k.deleteSecret(key)
 	case "securitycontextconstraints":
@@ -643,6 +678,13 @@ func (k *KubeVirtTestData) deletePodDisruptionBudget(key string) {
 	k.mockQueue.Add(key)
 }
 
+func (k *KubeVirtTestData) deleteHorizontalPodAutoscaler(key string) {
+	if obj, exists, _ := k.controller.stores.HorizontalPodAutoscalerCache.GetByKey(key); exists {
+		k.controller.stores.HorizontalPodAutoscalerCache.Delete(obj.(runtime.Object))
+	}
+	k.mockQueue.Add(key)
+}
+
 func (k *KubeVirtTestData) deleteSecret(key string) {
 	if obj, exists, _ := k.controller.stores.SecretCache.GetByKey(key); exists {
 		k.controller.stores.SecretCache.Delete(obj.(runtime.Object))
@@ -711,6 +753,7 @@ func (k *KubeVirtTestData) shouldExpectPatchesAndUpdates(kv *v1.KubeVirt) {
 	daemonsetPatchFunc := k.daemonsetPatchFunc()
 	deploymentPatchFunc := k.deploymentPatchFunc()
 	podDisruptionBudgetPatchFunc := k.podDisruptionBudgetPatchFunc()
+	horizontalPodAutoscalerPatchFunc := k.horizontalPodAutoscalerPatchFunc()
 	k.extClient.Fake.PrependReactor("patch", "customresourcedefinitions", k.crdPatchFunc())
 	k.kubeClient.Fake.PrependReactor("patch", "serviceaccounts", genericPatchFunc)
 	k.kubeClient.Fake.PrependReactor("update", "clusterroles", genericUpdateFunc)
@@ -726,6 +769,7 @@ func (k *KubeVirtTestData) shouldExpectPatchesAndUpdates(kv *v1.KubeVirt) {
 	k.kubeClient.Fake.PrependReactor("patch", "daemonsets", daemonsetPatchFunc)
 	k.kubeClient.Fake.PrependReactor("patch", "deployments", deploymentPatchFunc)
 	k.kubeClient.Fake.PrependReactor("patch", "poddisruptionbudgets", podDisruptionBudgetPatchFunc)
+	k.kubeClient.Fake.PrependReactor("patch", "horizontalpodautoscalers", horizontalPodAutoscalerPatchFunc)
 	k.secClient.Fake.PrependReactor("update", "securitycontextconstraints", genericUpdateFunc)
 	k.promClient.Fake.PrependReactor("patch", "servicemonitors", genericPatchFunc)
 	k.promClient.Fake.PrependReactor("patch", "prometheusrules", genericPatchFunc)
@@ -835,6 +879,14 @@ func (k *KubeVirtTestData) podDisruptionBudgetPatchFunc() func(action testing.Ac
 	}
 }
 
+func (k *KubeVirtTestData) horizontalPodAutoscalerPatchFunc() func(action testing.Action) (handled bool, obj runtime.Object, err error) {
+	return func(action testing.Action) (handled bool, obj runtime.Object, err error) {
+		k.genericPatchFunc()(action)
+
+		return true, &autoscalingv2.HorizontalPodAutoscaler{}, nil
+	}
+}
+
 func (k *KubeVirtTestData) crdPatchFunc() func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 	return func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 		k.genericPatchFunc()(action)
@@ -859,6 +911,7 @@ func (k *KubeVirtTestData) shouldExpectCreations() {
 	k.kubeClient.Fake.PrependReactor("create", "secrets", genericCreateFunc)
 	k.kubeClient.Fake.PrependReactor("create", "configmaps", genericCreateFunc)
 	k.kubeClient.Fake.PrependReactor("create", "poddisruptionbudgets", genericCreateFunc)
+	k.kubeClient.Fake.PrependReactor("create", "horizontalpodautoscalers", genericCreateFunc)
 	k.secClient.Fake.PrependReactor("create", "securitycontextconstraints", genericCreateFunc)
 	k.promClient.Fake.PrependReactor("create", "servicemonitors", genericCreateFunc)
 	k.promClient.Fake.PrependReactor("create", "prometheusrules", genericCreateFunc)
@@ -933,6 +986,9 @@ func (k *KubeVirtTestData) addResource(obj runtime.Object, config *util.KubeVirt
 	case *policyv1.PodDisruptionBudget:
 		injectMetadata(&obj.(*policyv1.PodDisruptionBudget).ObjectMeta, config)
 		k.addPodDisruptionBudget(resource, kv)
+	case *autoscalingv2.HorizontalPodAutoscaler:
+		injectMetadata(&obj.(*autoscalingv2.HorizontalPodAutoscaler).ObjectMeta, config)
+		k.addHorizontalPodAutoscaler(resource, kv)
 	case *k8sv1.Secret:
 		injectMetadata(&obj.(*k8sv1.Secret).ObjectMeta, config)
 		k.addSecret(resource)
@@ -1078,6 +1134,16 @@ func (k *KubeVirtTestData) addPodDisruptionBudget(podDisruptionBudget *policyv1.
 	}
 	k.controller.stores.PodDisruptionBudgetCache.Add(podDisruptionBudget)
 	key, err := kubecontroller.KeyFunc(podDisruptionBudget)
+	Expect(err).To(Not(HaveOccurred()))
+	k.mockQueue.Add(key)
+}
+
+func (k *KubeVirtTestData) addHorizontalPodAutoscaler(horizontalPodAutoscaler *autoscalingv2.HorizontalPodAutoscaler, kv *v1.KubeVirt) {
+	if kv != nil {
+		apply.SetGeneration(&kv.Status.Generations, horizontalPodAutoscaler)
+	}
+	k.controller.stores.HorizontalPodAutoscalerCache.Add(horizontalPodAutoscaler)
+	key, err := kubecontroller.KeyFunc(horizontalPodAutoscaler)
 	Expect(err).To(Not(HaveOccurred()))
 	k.mockQueue.Add(key)
 }
@@ -1333,9 +1399,10 @@ func (k *KubeVirtTestData) addAllWithExclusionMap(config *util.KubeVirtDeploymen
 	all = append(all, apiDeployment, apiDeploymentPdb, controller, controllerPdb, handler)
 
 	exportProxy := components.NewExportProxyDeployment(config, "", "", "")
-	exportProxyPdb := components.NewPodDisruptionBudgetForDeployment(exportProxy)
+	exportProxyPdb := components.NewExportProxyPodDisruptionBudget(exportProxy)
+	exportProxyHpa := components.NewExportProxyHorizontalPodAutoscaler(exportProxy.Namespace, components.ExportProxyHPAMetricsProfileResource)
 	route := components.NewExportProxyRoute(NAMESPACE)
-	all = append(all, exportProxy, exportProxyPdb, route)
+	all = append(all, exportProxy, exportProxyPdb, exportProxyHpa, route)
 
 	all = append(all, rbac.GetAllServiceMonitor(NAMESPACE, config.GetPotentialMonitorNamespaces()[0], config.GetMonitorServiceAccountName())...)
 	all = append(all, components.NewServiceMonitorCR(NAMESPACE, config.GetPotentialMonitorNamespaces()[0], true))
@@ -1422,8 +1489,10 @@ func (k *KubeVirtTestData) addAllWithExclusionMap(config *util.KubeVirtDeploymen
 		all = append(all, secret)
 	}
 
-	userName := fmt.Sprintf("system:serviceaccount:%s:%s", config.GetNamespace(), components.HandlerServiceAccountName)
+	userName := components.ServiceAccountUsername(config.GetNamespace(), components.HandlerServiceAccountName)
 	all = append(all, vap.NewHandlerV1ValidatingAdmissionPolicy(userName), vap.NewHandlerV1ValidatingAdmissionPolicyBinding())
+	controllerUser := components.ServiceAccountUsername(config.GetNamespace(), components.ControllerServiceAccountName)
+	all = append(all, vap.NewHostDevicesValidatingAdmissionPolicy(controllerUser), vap.NewHostDevicesValidatingAdmissionPolicyBinding(config.GetNamespace()))
 	if config.PluginsEnabled() {
 		all = append(all, vap.NewSidecarSubPathValidatingAdmissionPolicy(), vap.NewSidecarSubPathValidatingAdmissionPolicyBinding())
 	}
@@ -1574,16 +1643,29 @@ func (k *KubeVirtTestData) shouldExpectInstallStrategyDeletion() {
 	})
 }
 
-func (k *KubeVirtTestData) makeDeploymentsReady(kv *v1.KubeVirt) {
+func (k *KubeVirtTestData) makeDeploymentsReady(config *util.KubeVirtDeploymentConfig, kv *v1.KubeVirt) {
 	makeDeploymentReady := func(item interface{}) {
 		depl, _ := item.(*appsv1.Deployment)
 		deplNew := depl.DeepCopy()
-		var replicas int32 = 1
-		if depl.Spec.Replicas != nil {
-			replicas = *depl.Spec.Replicas
+		if deplNew.Annotations == nil {
+			deplNew.Annotations = map[string]string{}
 		}
-		deplNew.Status.Replicas = replicas
-		deplNew.Status.ReadyReplicas = replicas
+		deplNew.Annotations[v1.InstallStrategyVersionAnnotation] = config.GetKubeVirtVersion()
+		deplNew.Annotations[v1.InstallStrategyRegistryAnnotation] = config.GetImageRegistry()
+		deplNew.Annotations[v1.InstallStrategyIdentifierAnnotation] = config.GetDeploymentID()
+		deplNew.Status.ObservedGeneration = deplNew.Generation
+		deplNew.Status.AvailableReplicas = 1
+		deplNew.Status.Conditions = []appsv1.DeploymentCondition{
+			{
+				Type:   appsv1.DeploymentProgressing,
+				Status: k8sv1.ConditionTrue,
+				Reason: "NewReplicaSetAvailable",
+			},
+			{
+				Type:   appsv1.DeploymentAvailable,
+				Status: k8sv1.ConditionTrue,
+			},
+		}
 		k.controller.stores.DeploymentCache.Update(deplNew)
 		key, err := kubecontroller.KeyFunc(deplNew)
 		Expect(err).To(Not(HaveOccurred()))
@@ -1646,6 +1728,7 @@ func (k *KubeVirtTestData) makeHandlerReady() {
 			handlerNew.Status.NumberReady = 1
 			handlerNew.Status.NumberAvailable = 1
 			handlerNew.Status.UpdatedNumberScheduled = 1
+			handlerNew.Status.ObservedGeneration = handlerNew.Generation
 			maxUnavailable := intstr.FromInt(1)
 			handlerNew.Spec.UpdateStrategy.RollingUpdate = &appsv1.RollingUpdateDaemonSet{
 				MaxUnavailable: &maxUnavailable,
@@ -1703,7 +1786,7 @@ func (k *KubeVirtTestData) addInstallStrategy(config *util.KubeVirtDeploymentCon
 func (k *KubeVirtTestData) addPodDisruptionBudgets(config *util.KubeVirtDeploymentConfig, deployments []*appsv1.Deployment, kv *v1.KubeVirt) {
 	for _, deployment := range deployments {
 		minAvailable := intstr.FromInt32(1)
-		if deployment.Spec.Replicas != nil {
+		if deployment.Name != components.VirtExportProxyName && deployment.Spec.Replicas != nil {
 			minAvailable = intstr.FromInt32(*deployment.Spec.Replicas - 1)
 		}
 		if minAvailable.IntValue() < 1 {
@@ -1748,6 +1831,7 @@ func (k *KubeVirtTestData) addPodsWithIndividualConfigs(config *util.KubeVirtDep
 	configExportProxy *util.KubeVirtDeploymentConfig,
 	configHandler *util.KubeVirtDeploymentConfig,
 	shouldAddPodDisruptionBudgets bool,
+	shouldAddExportProxyHorizontalPodAutoscaler bool,
 	kv *v1.KubeVirt) {
 	// we need at least one active pod for
 	// virt-api
@@ -1847,14 +1931,23 @@ func (k *KubeVirtTestData) addPodsWithIndividualConfigs(config *util.KubeVirtDep
 	if shouldAddPodDisruptionBudgets {
 		k.addPodDisruptionBudgets(config, deployments, kv)
 	}
+	if shouldAddExportProxyHorizontalPodAutoscaler {
+		k.addExportProxyHorizontalPodAutoscaler(config, exportProxy, kv)
+	}
 }
 
-func (k *KubeVirtTestData) addPodsWithOptionalPodDisruptionBudgets(config *util.KubeVirtDeploymentConfig, shouldAddPodDisruptionBudgets bool, kv *v1.KubeVirt) {
-	k.addPodsWithIndividualConfigs(config, config, config, config, shouldAddPodDisruptionBudgets, kv)
+func (k *KubeVirtTestData) addExportProxyHorizontalPodAutoscaler(config *util.KubeVirtDeploymentConfig, exportProxy *appsv1.Deployment, kv *v1.KubeVirt) {
+	hpa := components.NewExportProxyHorizontalPodAutoscaler(exportProxy.Namespace, components.ExportProxyHPAMetricsProfileResource)
+	injectMetadata(&hpa.ObjectMeta, config)
+	k.addHorizontalPodAutoscaler(hpa, kv)
+}
+
+func (k *KubeVirtTestData) addPodsWithOptionalPodDisruptionBudgets(config *util.KubeVirtDeploymentConfig, shouldAddPodDisruptionBudgets bool, shouldAddExportProxyHorizontalPodAutoscaler bool, kv *v1.KubeVirt) {
+	k.addPodsWithIndividualConfigs(config, config, config, config, shouldAddPodDisruptionBudgets, shouldAddExportProxyHorizontalPodAutoscaler, kv)
 }
 
 func (k *KubeVirtTestData) addPodsAndPodDisruptionBudgets(config *util.KubeVirtDeploymentConfig, kv *v1.KubeVirt) {
-	k.addPodsWithOptionalPodDisruptionBudgets(config, true, kv)
+	k.addPodsWithOptionalPodDisruptionBudgets(config, true, true, kv)
 }
 
 func (k *KubeVirtTestData) getConfig(registry, version string) *util.KubeVirtDeploymentConfig {
@@ -2015,7 +2108,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addInstallStrategy(kvTestData.defaultConfig)
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 			kvTestData.shouldExpectPatchesAndUpdates(kv)
 
@@ -2092,7 +2185,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addInstallStrategy(customConfig)
 			kvTestData.addPodsAndPodDisruptionBudgets(customConfig, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(customConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectKubeVirtUpdateStatusVersion(1, customConfig)
@@ -2134,7 +2227,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addInstallStrategy(kvTestData.defaultConfig)
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectDeletions()
@@ -2206,7 +2299,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addInstallStrategy(kvTestData.defaultConfig)
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectDeletions()
@@ -2248,7 +2341,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addInstallStrategy(kvTestData.defaultConfig)
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.fakeNamespaceModificationEvent()
@@ -2308,8 +2401,8 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addKubeVirt(kv)
 			kvTestData.addInstallStrategy(newConfig)
 			kvTestData.addAll(newConfig, kv)
-			kvTestData.addPodsWithOptionalPodDisruptionBudgets(newConfig, true, kvNoTemplate)
-			kvTestData.makeDeploymentsReady(kvNoTemplate)
+			kvTestData.addPodsWithOptionalPodDisruptionBudgets(newConfig, true, true, kvNoTemplate)
+			kvTestData.makeDeploymentsReady(newConfig, kvNoTemplate)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.fakeNamespaceModificationEvent()
@@ -2338,8 +2431,8 @@ var _ = Describe("KubeVirt Operator", func() {
 				kvTestData.mockQueue.Done(key)
 			}
 			kvTestData.addKubeVirt(kv)
-			kvTestData.addPodsWithOptionalPodDisruptionBudgets(newConfig, true, kv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.addPodsWithOptionalPodDisruptionBudgets(newConfig, true, true, kv)
+			kvTestData.makeDeploymentsReady(newConfig, kv)
 			kvTestData.shouldExpectPatchesAndUpdates(kv)
 			kvTestData.shouldExpectKubeVirtUpdateStatus(1)
 
@@ -2384,7 +2477,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addInstallStrategy(kvTestData.defaultConfig)
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.fakeNamespaceModificationEvent()
@@ -2446,7 +2539,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			numResources := kvTestData.generateRandomResources()
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectDeletions()
@@ -2931,11 +3024,12 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			// 7 in total are yet missing at this point
 			// because waiting on controller, controller's PDB and virt-handler daemonset until API server deploys successfully
-			// also exportProxy + PDB
+			// also exportProxy + PDB + HPA
 			// also virt-template-apiserver and virt-template-controller
-			expectedUncreatedResources := 7
+			expectedUncreatedResources := 8
 
 			Expect(kvTestData.totalAdds).To(Equal(resourceCount - expectedUncreatedResources + expectedTemporaryResources + externalCAConfigMapCount))
+			expectHostDevicePolicyBeforeBinding(kvTestData.kubeClient.Fake.Actions())
 
 			Expect(kvTestData.controller.stores.ServiceAccountCache.List()).To(HaveLen(7))
 			Expect(kvTestData.controller.stores.ClusterRoleCache.List()).To(HaveLen(22))
@@ -3032,7 +3126,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.addToCache = false
@@ -3056,9 +3150,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			// 8 because 2 for virt-controller service and deployment,
 			// 1 because of the pdb of virt-controller
 			// and another 1 because of the namespace was not patched yet.
-			// also virt-exportproxy and pdb (2)
+			// also virt-exportproxy, pdb, and hpa (3)
 			// also virt-template-apiserver and virt-template-controller (2)
-			Expect(kvTestData.totalPatches).To(Equal(patchCount - 8))
+			Expect(kvTestData.totalPatches).To(Equal(patchCount - 9))
 			Expect(kvTestData.totalUpdates).To(Equal(updateCount))
 
 			Expect(kvTestData.resourceChanges["poddisruptionbudgets"][Patched]).To(Equal(1))
@@ -3103,7 +3197,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvTestData.addAll(kvTestData.defaultConfig, kv)
 			kvTestData.addPodsAndPodDisruptionBudgets(kvTestData.defaultConfig, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.addToCache = false
@@ -3126,9 +3220,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			//   daemonsets and before controller and namespace
 
 			// 9 because virt-controller, virt-api, PDBs and the namespace are not patched
-			// also virt-exportproxy and pdb (2)
+			// also virt-exportproxy, pdb, and hpa (3)
 			// also virt-template-apiserver and virt-template-controller (2)
-			Expect(kvTestData.totalPatches).To(Equal(patchCount - 9))
+			Expect(kvTestData.totalPatches).To(Equal(patchCount - 10))
 
 			// Make sure the 5 unpatched are as expected
 			Expect(kvTestData.resourceChanges["deployments"][Patched]).To(Equal(0))          // virt-controller and virt-api unpatched
@@ -3177,9 +3271,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			// add already updated virt-handler
 			kvTestData.addVirtHandler(updatedConfig, kv)
 
-			kvTestData.addPodsWithIndividualConfigs(kvTestData.defaultConfig, kvTestData.defaultConfig, kvTestData.defaultConfig, updatedConfig, true, kv)
+			kvTestData.addPodsWithIndividualConfigs(kvTestData.defaultConfig, kvTestData.defaultConfig, kvTestData.defaultConfig, updatedConfig, true, true, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(kvTestData.defaultConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.addToCache = false
@@ -3200,9 +3294,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			// That will allow both daemonset and controller pods to get patched before the pause.
 
 			// 8 because virt-handler, virt-api, PDB and the namespace should not be patched
-			// also virt-exportproxy and pdb (2)
+			// also virt-exportproxy, pdb, and hpa (3)
 			// also virt-template-apiserver and virt-template-controller (2)
-			Expect(kvTestData.totalPatches).To(Equal(patchCount - 8))
+			Expect(kvTestData.totalPatches).To(Equal(patchCount - 9))
 
 			// Make sure the 4 unpatched are as expected
 			Expect(kvTestData.resourceChanges["deployments"][Patched]).To(Equal(1))          // virt-operator patched, virt-api unpatched
@@ -3454,7 +3548,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				kvTestData.addDeployment(exportProxyDeployment, kv)
 				kvTestData.addDaemonset(handlerDaemonset, kv)
 				kvTestData.addPodsAndPodDisruptionBudgets(customConfig, kv)
-				kvTestData.makeDeploymentsReady(kv)
+				kvTestData.makeDeploymentsReady(customConfig, kv)
 				kvTestData.makeHandlerReady()
 
 				var apiDeploy, ctrlDeploy, tplApiDeploy, tplCtrlDeploy, exportproxyDeploy *appsv1.Deployment
@@ -3621,7 +3715,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				kvTestData.addDeployment(exportProxyDeployment, kv)
 				kvTestData.addDaemonset(handlerDaemonset, kv)
 				kvTestData.addPodsAndPodDisruptionBudgets(customConfig, kv)
-				kvTestData.makeDeploymentsReady(kv)
+				kvTestData.makeDeploymentsReady(customConfig, kv)
 				kvTestData.makeHandlerReady()
 
 				kvTestData.daemonSetPatchReactionFunc = func(action testing.Action) (handled bool, obj runtime.Object, err error) {
@@ -3698,9 +3792,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			// also skip virt-handler as it takes more than 1 sync-loop execution
 			// to perform a canary-upgrade
 			kvTestData.addVirtHandler(updatedConfig, kv)
-			kvTestData.addPodsWithOptionalPodDisruptionBudgets(updatedConfig, false, kv)
+			kvTestData.addPodsWithOptionalPodDisruptionBudgets(updatedConfig, false, false, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(updatedConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectPatchesAndUpdates(kv)
@@ -3769,9 +3863,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			// pods for the new version are added so this test won't
 			// wait for daemonsets to rollover before updating/patching
 			// all resources.
-			kvTestData.addPodsWithOptionalPodDisruptionBudgets(updatedConfig, false, kv)
+			kvTestData.addPodsWithOptionalPodDisruptionBudgets(updatedConfig, false, false, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(updatedConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectPatchesAndUpdates(kv)
@@ -3854,9 +3948,9 @@ var _ = Describe("KubeVirt Operator", func() {
 			// pods for the new version are added so this test won't
 			// wait for daemonsets to rollover before updating/patching
 			// all resources.
-			kvTestData.addPodsWithOptionalPodDisruptionBudgets(updatedConfig, false, kv)
+			kvTestData.addPodsWithOptionalPodDisruptionBudgets(updatedConfig, false, false, kv)
 
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(updatedConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectPatchesAndUpdates(kv)
@@ -3911,7 +4005,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			shouldExpectStatusConditions(kv, k8sv1.ConditionFalse, k8sv1.ConditionFalse, k8sv1.ConditionTrue)
 		})
 
-		It("should remove poddisruptionbudgets on deletion", func() {
+		It("should remove poddisruptionbudgets and export-proxy HPA on deletion", func() {
 
 			kvTestData := KubeVirtTestData{}
 			kvTestData.BeforeTest()
@@ -3945,6 +4039,7 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			// 3 PDBs: virt-api, virt-controller, virt-exportproxy
 			Expect(kvTestData.resourceChanges["poddisruptionbudgets"][Deleted]).To(Equal(3))
+			Expect(kvTestData.resourceChanges["horizontalpodautoscalers"][Deleted]).To(Equal(1))
 		})
 	})
 
@@ -4007,9 +4102,9 @@ var _ = Describe("KubeVirt Operator", func() {
 
 			// 39 in total should be missing at this point
 			// because waiting on controller, controller's PDB and virt-handler daemonset until API server deploys successfully
-			// also exportProxy + PDB
+			// also exportProxy + PDB + HPA
 			// and all virt-template resources
-			expectedUncreatedResources := 5 + virtTemplateResourceCount
+			expectedUncreatedResources := 6 + virtTemplateResourceCount
 
 			// KV should be progressing, resources have been added, but they are not all ready yet
 			shouldExpectStatusConditions(kvTestData.getLatestKubeVirt(kv), k8sv1.ConditionFalse, k8sv1.ConditionTrue, k8sv1.ConditionFalse)
@@ -4090,7 +4185,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			// Add updated Pods for new config
 			kvTestData.addPodsAndPodDisruptionBudgets(newConfig, newKv)
 			kvTestData.addVirtHandler(newConfig, newKv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(newConfig, newKv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectDeletions()
@@ -4151,7 +4246,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			// Add updated Pods for new config
 			kvTestData.addPodsAndPodDisruptionBudgets(newConfig, newKv)
 			kvTestData.addVirtHandler(newConfig, newKv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(newConfig, kv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.deleteFromCache = false
@@ -4258,7 +4353,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			// Add updated Pods for new config
 			kvTestData.addPodsAndPodDisruptionBudgets(newConfig, newKv)
 			kvTestData.addVirtHandler(newConfig, newKv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(newConfig, newKv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectDeletions()
@@ -4304,7 +4399,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			// Add updated Pods for new config
 			kvTestData.addPodsAndPodDisruptionBudgets(newConfig, newKv)
 			kvTestData.addVirtHandler(newConfig, newKv)
-			kvTestData.makeDeploymentsReady(kv)
+			kvTestData.makeDeploymentsReady(newConfig, newKv)
 			kvTestData.makeHandlerReady()
 
 			kvTestData.shouldExpectCreations()
@@ -4458,6 +4553,41 @@ func injectMetadata(objectMeta *metav1.ObjectMeta, config *util.KubeVirtDeployme
 	if config.GetProductComponent() != "" {
 		objectMeta.Labels[v1.AppComponentLabel] = config.GetProductComponent()
 	}
+}
+
+// expectHostDevicePolicyBeforeBinding checks that the host-device policy is
+// created before its binding. The apiserver rejects a paramRef binding when
+// the policy is not already present.
+func expectHostDevicePolicyBeforeBinding(actions []testing.Action) {
+	policyIndex := -1
+	bindingIndex := -1
+	for i, action := range actions {
+		if action.GetVerb() != "create" {
+			continue
+		}
+		switch action.GetResource().Resource {
+		case "validatingadmissionpolicies":
+			create, ok := action.(testing.CreateAction)
+			if !ok {
+				continue
+			}
+			policy, ok := create.GetObject().(*admissionregistrationv1.ValidatingAdmissionPolicy)
+			if ok && policy.Name == vap.HostDevicesRestrictionPolicyName {
+				policyIndex = i
+			}
+		case "validatingadmissionpolicybindings":
+			create, ok := action.(testing.CreateAction)
+			if !ok {
+				continue
+			}
+			binding, ok := create.GetObject().(*admissionregistrationv1.ValidatingAdmissionPolicyBinding)
+			if ok && binding.Name == vap.HostDevicesRestrictionBindingName {
+				bindingIndex = i
+			}
+		}
+	}
+	Expect(policyIndex).To(BeNumerically(">=", 0))
+	Expect(bindingIndex).To(BeNumerically(">", policyIndex))
 }
 
 func shouldExpectStatusConditions(kv *v1.KubeVirt, available k8sv1.ConditionStatus, progressing k8sv1.ConditionStatus, degraded k8sv1.ConditionStatus) {

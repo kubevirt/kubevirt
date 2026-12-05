@@ -19887,14 +19887,14 @@ func schema_kubevirtio_api_core_v1_CPU(ref common.ReferenceCallback) common.Open
 				Properties: map[string]spec.Schema{
 					"cores": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Cores specifies the number of cores inside the vmi. Must be a value greater or equal 1.",
+							Description: "Cores specifies the number of cores inside the vmi. Defaults to 1 if omitted or set to 0.",
 							Type:        []string{"integer"},
 							Format:      "int64",
 						},
 					},
 					"sockets": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Sockets specifies the number of sockets inside the vmi. Must be a value greater or equal 1.",
+							Description: "Sockets specifies the number of sockets inside the vmi. Defaults to 1 if omitted or set to 0. If cores, sockets and threads are all omitted or set to 0, sockets defaults to the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.",
 							Type:        []string{"integer"},
 							Format:      "int64",
 						},
@@ -19908,7 +19908,7 @@ func schema_kubevirtio_api_core_v1_CPU(ref common.ReferenceCallback) common.Open
 					},
 					"threads": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Threads specifies the number of threads inside the vmi. Must be a value greater or equal 1.",
+							Description: "Threads specifies the number of threads inside the vmi. Defaults to 1 if omitted or set to 0.",
 							Type:        []string{"integer"},
 							Format:      "int64",
 						},
@@ -21272,7 +21272,7 @@ func schema_kubevirtio_api_core_v1_Devices(ref common.ReferenceCallback) common.
 					},
 					"blockMultiQueue": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Whether or not to enable virtio multi-queue for block devices. Defaults to false.",
+							Description: "Whether or not to enable virtio multi-queue for block devices. Explicit false configures a single request queue. When omitted, the queue count depends on device and IOThread configuration, falling back to hypervisor defaults when unspecified.",
 							Type:        []string{"boolean"},
 							Format:      "",
 						},
@@ -25082,6 +25082,13 @@ func schema_kubevirtio_api_core_v1_MigrationConfiguration(ref common.ReferenceCa
 							Format:      "",
 						},
 					},
+					"allowMigrationNetworkFallback": {
+						SchemaProps: spec.SchemaProps{
+							Description: "AllowMigrationNetworkFallback specifies whether to fall back to the pod network when the configured migration network (Network) does not provide a usable IP. When false or unset, virt-handler and the synchronization controllers fail to start in that case. When true, they use the pod network instead. The value is read once at startup, so changing it rolls the virt-handler and synchronization-controller pods. Defaults to false.",
+							Type:        []string{"boolean"},
+							Format:      "",
+						},
+					},
 					"matchSELinuxLevelOnMigration": {
 						SchemaProps: spec.SchemaProps{
 							Description: "By default, the SELinux level of target virt-launcher pods is forced to the level of the source virt-launcher. When set to true, MatchSELinuxLevelOnMigration lets the CRI auto-assign a random level to the target. That will ensure the target virt-launcher doesn't share categories with another pod on the node. However, migrations will fail when using RWX volumes that don't automatically deal with SELinux levels.",
@@ -25675,7 +25682,7 @@ func schema_kubevirtio_api_core_v1_PermittedHostDevices(ref common.ReferenceCall
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
 			SchemaProps: spec.SchemaProps{
-				Description: "PermittedHostDevices holds information about devices allowed for passthrough",
+				Description: "PermittedHostDevices holds information about devices allowed for passthrough.\n\nvirt-handler exposes each entry as a device plugin. An entry that does not set externalResourceProvider can be allocated only by virt-controller.",
 				Type:        []string{"object"},
 				Properties: map[string]spec.Schema{
 					"pciHostDevices": {
@@ -34549,7 +34556,7 @@ func schema_kubevirtio_api_plugin_v1alpha1_LauncherHook(ref common.ReferenceCall
 					},
 					"failureStrategy": {
 						SchemaProps: spec.SchemaProps{
-							Description: "FailureStrategy specifies how to handle hook failures (Fail or Ignore).\n\nPossible enum values:\n - `\"Fail\"`\n - `\"Ignore\"`",
+							Description: "FailureStrategy specifies how to handle failures of this hook (Fail or Ignore). Defaults to the plugin-level FailureStrategy, or Fail if neither is set.\n\nPossible enum values:\n - `\"Fail\"`\n - `\"Ignore\"`",
 							Type:        []string{"string"},
 							Format:      "",
 							Enum:        []interface{}{"Fail", "Ignore"},
@@ -34614,7 +34621,7 @@ func schema_kubevirtio_api_plugin_v1alpha1_NodeHook(ref common.ReferenceCallback
 					},
 					"failureStrategy": {
 						SchemaProps: spec.SchemaProps{
-							Description: "FailureStrategy specifies how to handle hook failures (Fail or Ignore).\n\nPossible enum values:\n - `\"Fail\"`\n - `\"Ignore\"`",
+							Description: "FailureStrategy specifies how to handle failures of this hook (Fail or Ignore). Defaults to the plugin-level FailureStrategy, or Fail if neither is set.\n\nPossible enum values:\n - `\"Fail\"`\n - `\"Ignore\"`",
 							Type:        []string{"string"},
 							Format:      "",
 							Enum:        []interface{}{"Fail", "Ignore"},
@@ -34753,7 +34760,7 @@ func schema_kubevirtio_api_plugin_v1alpha1_PluginSpec(ref common.ReferenceCallba
 					},
 					"failureStrategy": {
 						SchemaProps: spec.SchemaProps{
-							Description: "FailureStrategy specifies the default behavior when the plugin itself is unhealthy (e.g. a referenced webhook is not ready, or a sidecar socket is unreachable). Individual hooks may override this with their own FailureStrategy.\n\nPossible enum values:\n - `\"Fail\"`\n - `\"Ignore\"`",
+							Description: "FailureStrategy specifies the default behavior when one of the plugin's launcher or node hooks fails (e.g. its socket is unreachable, the call times out, or the hook returns an error). Individual hooks may override this with their own FailureStrategy. Defaults to Fail. Errors evaluating a plugin or hook Condition always fail the operation, regardless of FailureStrategy.\n\nPossible enum values:\n - `\"Fail\"`\n - `\"Ignore\"`",
 							Type:        []string{"string"},
 							Format:      "",
 							Enum:        []interface{}{"Fail", "Ignore"},

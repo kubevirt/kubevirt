@@ -140,14 +140,14 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			libmonitoring.VerifyAlertExist(virtClient, virtOperator.downAlert)
 		})
 
-		// NoReadyVirtOperator no longer fires when all pods are absent (false-positive fix).
-		// When the operator is scaled to 0, the app-level ready_status metric becomes stale,
-		// so the NoReady expression returns empty. The VirtOperatorDown alert covers this scenario.
+		// NoReadyVirtOperator does not fire when no pod is running: the
+		// pods_running guard keeps it silent and VirtOperatorDown covers
+		// the "scaled to 0" scenario, like for the other components.
 		It("NoReadyVirtOperator should not fire when operator is scaled to zero", func() {
 			By("Waiting for the operator ready metric to be zero")
 			libmonitoring.WaitForMetricValue(virtClient, "cluster:kubevirt_virt_operator_ready:sum", 0)
 
-			By("Verifying the NoReady alert does NOT fire (absent metrics)")
+			By("Verifying the NoReady alert does NOT fire (no running pods)")
 			libmonitoring.WaitUntilAlertDoesNotExist(virtClient, virtOperator.noReadyAlert)
 		})
 
@@ -180,8 +180,9 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			libmonitoring.VerifyAlertExist(virtClient, virtController.noReadyAlert)
 		})
 
-		// NoReadyVirtController no longer fires when all pods are absent (false-positive fix).
-		// VirtControllerDown covers the "scaled to 0" scenario.
+		// NoReadyVirtController does not fire when no pod is running: the
+		// pods_running guard keeps it silent and VirtControllerDown covers
+		// the "scaled to 0" scenario.
 		It("NoReadyVirtController should not fire when controller is scaled to zero", func() {
 			By("Scaling down the controller")
 			scales.UpdateScale(virtController.deploymentName, int32(0))
@@ -189,7 +190,7 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			By("Waiting for the controller ready metric to be zero")
 			libmonitoring.WaitForMetricValue(virtClient, "cluster:kubevirt_virt_controller_ready:sum", 0)
 
-			By("Verifying the NoReady alert does NOT fire (absent metrics)")
+			By("Verifying the NoReady alert does NOT fire (no running pods)")
 			libmonitoring.WaitUntilAlertDoesNotExist(virtClient, virtController.noReadyAlert)
 		})
 
@@ -222,8 +223,9 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			libmonitoring.VerifyAlertExist(virtClient, virtAPI.noReadyAlert)
 		})
 
-		// NoReadyVirtAPI no longer fires when all pods are absent (false-positive fix).
-		// VirtAPIDown covers the "scaled to 0" scenario.
+		// NoReadyVirtAPI does not fire when no pod is running: the
+		// pods_running guard keeps it silent and VirtAPIDown covers
+		// the "scaled to 0" scenario.
 		It("NoReadyVirtAPI should not fire when api is scaled to zero", func() {
 			By("Scaling down the api")
 			scales.UpdateScale(virtAPI.deploymentName, int32(0))
@@ -231,7 +233,7 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			By("Waiting for the api ready metric to be zero")
 			libmonitoring.WaitForMetricValue(virtClient, "cluster:kubevirt_virt_api_ready:sum", 0)
 
-			By("Verifying the NoReady alert does NOT fire (absent metrics)")
+			By("Verifying the NoReady alert does NOT fire (no running pods)")
 			libmonitoring.WaitUntilAlertDoesNotExist(virtClient, virtAPI.noReadyAlert)
 		})
 
@@ -346,10 +348,11 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			}, 5*time.Minute, 10*time.Second).Should(Succeed())
 		})
 
-		// NoReadyVirtHandler no longer fires when the app metric is absent (false-positive fix).
-		// Replacing the container with a non-KubeVirt binary causes ready_status to go stale,
-		// so the NoReady expression returns empty. VirtHandlerDaemonSetRolloutFailing covers this scenario.
-		It("NoReadyVirtHandler should not fire when handler has no app metrics", func() {
+		// A Running virt-handler pod whose own scrape fails (bad container,
+		// ports still open) is a real not-ready case: the ready recording
+		// rule falls back to a real 0 while pods are still running, so the
+		// NoReady alert must fire, like for the other components.
+		It("NoReadyVirtHandler should be triggered when handler pods are running but unscrapeable", func() {
 			daemonSet, getErr := virtClient.AppsV1().DaemonSets(flags.KubeVirtInstallNamespace).Get(
 				context.Background(), virtHandler.deploymentName, metav1.GetOptions{},
 			)
@@ -367,18 +370,14 @@ var _ = Describe("[sig-monitoring]Component Monitoring", Serial, Ordered, decora
 			err = patchDaemonSetFirstContainer(virtClient, daemonSet.Name, badContainer)
 			Expect(err).ToNot(HaveOccurred())
 
-			By("Waiting for virt-handler pods to be running but not ready")
-			Eventually(func(g Gomega) {
-				ready, errReady := libmonitoring.GetMetricValueWithLabels(virtClient, "cluster:kubevirt_virt_handler_ready:sum", nil)
-				running, errRunning := libmonitoring.GetMetricValueWithLabels(virtClient, "cluster:kubevirt_virt_handler_pods_running:count", nil)
-				g.Expect(errReady).ToNot(HaveOccurred())
-				g.Expect(errRunning).ToNot(HaveOccurred())
-				g.Expect(ready).To(BeNumerically("==", 0))
-				g.Expect(running).To(BeNumerically(">", 0))
-			}, 5*time.Minute, 2*time.Second).Should(Succeed())
+			waitForRunningButNotReady(
+				virtClient,
+				"cluster:kubevirt_virt_handler_ready:sum",
+				"cluster:kubevirt_virt_handler_pods_running:count",
+			)
 
-			By("Verifying the NoReady alert does NOT fire (absent app metrics)")
-			libmonitoring.WaitUntilAlertDoesNotExist(virtClient, virtHandler.noReadyAlert)
+			By("Verifying the alert exists")
+			libmonitoring.VerifyAlertExist(virtClient, virtHandler.noReadyAlert)
 		})
 	})
 

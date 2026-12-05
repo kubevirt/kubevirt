@@ -35,8 +35,6 @@ import (
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
 	"kubevirt.io/client-go/log"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
-	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	virtsnapshot "kubevirt.io/kubevirt/pkg/storage/snapshot"
 )
 
@@ -140,12 +138,6 @@ func (ctrl *VMCloneController) sync(vmClone *clone.VirtualMachineClone) (syncInf
 				event:          SourceDoesNotExist,
 				reason:         err.Error(),
 			}, nil
-		case ErrSourceWithBackendStorage:
-			return syncInfoType{
-				isCloneFailing: true,
-				event:          SourceWithBackendStorageInvalid,
-				reason:         err.Error(),
-			}, nil
 		default:
 			return syncInfoType{}, err
 		}
@@ -173,9 +165,6 @@ func (ctrl *VMCloneController) retrieveCloneInfo(vmClone *clone.VirtualMachineCl
 		}
 
 		sourceVM := sourceVMObj.(*k6tv1.VirtualMachine)
-		if backendstorage.HasLegacyBackendStorage(sourceVM) {
-			return nil, fmt.Errorf("%w: VM %s/%s", ErrSourceWithBackendStorage, vmClone.Namespace, sourceInfo.Name)
-		}
 		cloneInfo.sourceVm = sourceVM
 
 	case sourceTypeSnapshot:
@@ -319,7 +308,7 @@ func (ctrl *VMCloneController) updateStatus(origClone *clone.VirtualMachineClone
 	}
 	if isInPhase(vmClone, clone.SnapshotInProgress) {
 		if snapshotName := syncInfo.snapshotName; snapshotName != "" {
-			vmClone.Status.SnapshotName = pointer.P(snapshotName)
+			vmClone.Status.SnapshotName = new(snapshotName)
 		}
 
 		if syncInfo.snapshotReady {
@@ -328,7 +317,7 @@ func (ctrl *VMCloneController) updateStatus(origClone *clone.VirtualMachineClone
 	}
 	if isInPhase(vmClone, clone.RestoreInProgress) {
 		if restoreName := syncInfo.restoreName; restoreName != "" {
-			vmClone.Status.RestoreName = pointer.P(restoreName)
+			vmClone.Status.RestoreName = new(restoreName)
 		}
 
 		if syncInfo.restoreReady {
@@ -337,7 +326,7 @@ func (ctrl *VMCloneController) updateStatus(origClone *clone.VirtualMachineClone
 	}
 	if isInPhase(vmClone, clone.CreatingTargetVM) {
 		if targetVMName := syncInfo.targetVMName; targetVMName != "" {
-			vmClone.Status.TargetName = pointer.P(targetVMName)
+			vmClone.Status.TargetName = new(targetVMName)
 		}
 
 		if syncInfo.targetVMCreated {
@@ -487,10 +476,6 @@ func (ctrl *VMCloneController) verifySnapshotContent(snapshot *snapshotv1.Virtua
 
 	if vm.Spec.Template == nil {
 		return nil
-	}
-
-	if backendstorage.HasLegacyBackendStorage(vm) {
-		return fmt.Errorf("%w: snapshot %s/%s", ErrSourceWithBackendStorage, snapshot.Namespace, snapshot.Name)
 	}
 
 	var volumesNotBackedUpErr error
@@ -675,7 +660,7 @@ func (ctrl *VMCloneController) getTargetType(vmClone *clone.VirtualMachineClone)
 	}
 }
 
-func (ctrl *VMCloneController) getSource(vmClone *clone.VirtualMachineClone, name, namespace, sourceKind string, store cache.Store) (interface{}, error) {
+func (ctrl *VMCloneController) getSource(vmClone *clone.VirtualMachineClone, name, namespace, sourceKind string, store cache.Store) (any, error) {
 	key := getKey(name, namespace)
 	obj, exists, err := store.GetByKey(key)
 	if err != nil {

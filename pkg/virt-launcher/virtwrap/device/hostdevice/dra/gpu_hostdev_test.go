@@ -17,7 +17,6 @@ import (
 
 	resourcev1 "k8s.io/api/resource/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -101,7 +100,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
-						ResourceClaimName: ptr.To("claim1"),
+						ResourceClaimName: new("claim1"),
 					}},
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{
@@ -165,7 +164,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
-						ResourceClaimName: ptr.To("claim1"),
+						ResourceClaimName: new("claim1"),
 					}},
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{
@@ -230,7 +229,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
-						ResourceClaimName: ptr.To("claim1"),
+						ResourceClaimName: new("claim1"),
 					}},
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{
@@ -315,8 +314,8 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
-						{Name: "pgpu", ResourceClaimName: ptr.To("pgpu-claim")},
-						{Name: "vgpu", ResourceClaimName: ptr.To("vgpu-claim")},
+						{Name: "pgpu", ResourceClaimName: new("pgpu-claim")},
+						{Name: "vgpu", ResourceClaimName: new("vgpu-claim")},
 					},
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{
@@ -398,8 +397,8 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
-						{Name: "claim1", ResourceClaimName: ptr.To("claim1")},
-						{Name: "claim2", ResourceClaimName: ptr.To("claim2")},
+						{Name: "claim1", ResourceClaimName: new("claim1")},
+						{Name: "claim2", ResourceClaimName: new("claim2")},
 					},
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{

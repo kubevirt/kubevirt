@@ -1428,6 +1428,14 @@ var CRDsValidation map[string]string = map[string]string{
                     AllowAutoConverge allows the platform to compromise performance/availability of VMIs to
                     guarantee successful VMI live migrations. Defaults to false
                   type: boolean
+                allowMigrationNetworkFallback:
+                  description: |-
+                    AllowMigrationNetworkFallback specifies whether to fall back to the pod network when the
+                    configured migration network (Network) does not provide a usable IP. When false or unset,
+                    virt-handler and the synchronization controllers fail to start in that case. When true, they
+                    use the pod network instead. The value is read once at startup, so changing it rolls the
+                    virt-handler and synchronization-controller pods. Defaults to false.
+                  type: boolean
                 allowPostCopy:
                   description: |-
                     AllowPostCopy enables post-copy live migrations. Such migrations allow even the busiest VMIs
@@ -1660,8 +1668,11 @@ var CRDsValidation map[string]string = map[string]string{
               description: Deprecated. Use architectureConfiguration instead.
               type: string
             permittedHostDevices:
-              description: PermittedHostDevices holds information about devices allowed
-                for passthrough
+              description: |-
+                PermittedHostDevices holds information about devices allowed for passthrough.
+
+                virt-handler exposes each entry as a device plugin. An entry that does not
+                set externalResourceProvider can be allocated only by virt-controller.
               properties:
                 mediatedDevices:
                   items:
@@ -5441,9 +5452,11 @@ var CRDsValidation map[string]string = map[string]string{
           type: string
         failureStrategy:
           description: |-
-            FailureStrategy specifies the default behavior when the plugin itself is unhealthy
-            (e.g. a referenced webhook is not ready, or a sidecar socket is unreachable).
+            FailureStrategy specifies the default behavior when one of the plugin's launcher or node hooks fails
+            (e.g. its socket is unreachable, the call times out, or the hook returns an error).
             Individual hooks may override this with their own FailureStrategy.
+            Defaults to Fail.
+            Errors evaluating a plugin or hook Condition always fail the operation, regardless of FailureStrategy.
           type: string
           x-kubernetes-validations:
           - message: 'failureStrategy must be one of: Fail, Ignore'
@@ -5490,8 +5503,9 @@ var CRDsValidation map[string]string = map[string]string{
                   The expression may reference only 'vmi' and must evaluate to a bool.
                 type: string
               failureStrategy:
-                description: FailureStrategy specifies how to handle hook failures
-                  (Fail or Ignore).
+                description: |-
+                  FailureStrategy specifies how to handle failures of this hook (Fail or Ignore).
+                  Defaults to the plugin-level FailureStrategy, or Fail if neither is set.
                 type: string
                 x-kubernetes-validations:
                 - message: 'failureStrategy must be one of: Fail, Ignore'
@@ -5602,8 +5616,9 @@ var CRDsValidation map[string]string = map[string]string{
                   The expression may reference only 'vmi' and must evaluate to a bool.
                 type: string
               failureStrategy:
-                description: FailureStrategy specifies how to handle hook failures
-                  (Fail or Ignore).
+                description: |-
+                  FailureStrategy specifies how to handle failures of this hook (Fail or Ignore).
+                  Defaults to the plugin-level FailureStrategy, or Fail if neither is set.
                 type: string
                 x-kubernetes-validations:
                 - message: 'failureStrategy must be one of: Fail, Ignore'
@@ -7674,7 +7689,7 @@ var CRDsValidation map[string]string = map[string]string{
                         cores:
                           description: |-
                             Cores specifies the number of cores inside the vmi.
-                            Must be a value greater or equal 1.
+                            Defaults to 1 if omitted or set to 0.
                           format: int32
                           type: integer
                         dedicatedCpuPlacement:
@@ -7749,13 +7764,15 @@ var CRDsValidation map[string]string = map[string]string{
                         sockets:
                           description: |-
                             Sockets specifies the number of sockets inside the vmi.
-                            Must be a value greater or equal 1.
+                            Defaults to 1 if omitted or set to 0.
+                            If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+                            the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
                           format: int32
                           type: integer
                         threads:
                           description: |-
                             Threads specifies the number of threads inside the vmi.
-                            Must be a value greater or equal 1.
+                            Defaults to 1 if omitted or set to 0.
                           format: int32
                           type: integer
                       type: object
@@ -7796,7 +7813,9 @@ var CRDsValidation map[string]string = map[string]string{
                         blockMultiQueue:
                           description: |-
                             Whether or not to enable virtio multi-queue for block devices.
-                            Defaults to false.
+                            Explicit false configures a single request queue.
+                            When omitted, the queue count depends on device and IOThread
+                            configuration, falling back to hypervisor defaults when unspecified.
                           type: boolean
                         clientPassthrough:
                           description: To configure and access client devices such
@@ -14346,7 +14365,7 @@ var CRDsValidation map[string]string = map[string]string{
                 cores:
                   description: |-
                     Cores specifies the number of cores inside the vmi.
-                    Must be a value greater or equal 1.
+                    Defaults to 1 if omitted or set to 0.
                   format: int32
                   type: integer
                 dedicatedCpuPlacement:
@@ -14421,13 +14440,15 @@ var CRDsValidation map[string]string = map[string]string{
                 sockets:
                   description: |-
                     Sockets specifies the number of sockets inside the vmi.
-                    Must be a value greater or equal 1.
+                    Defaults to 1 if omitted or set to 0.
+                    If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+                    the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
                   format: int32
                   type: integer
                 threads:
                   description: |-
                     Threads specifies the number of threads inside the vmi.
-                    Must be a value greater or equal 1.
+                    Defaults to 1 if omitted or set to 0.
                   format: int32
                   type: integer
               type: object
@@ -14467,7 +14488,9 @@ var CRDsValidation map[string]string = map[string]string{
                 blockMultiQueue:
                   description: |-
                     Whether or not to enable virtio multi-queue for block devices.
-                    Defaults to false.
+                    Explicit false configures a single request queue.
+                    When omitted, the queue count depends on device and IOThread
+                    configuration, falling back to hypervisor defaults when unspecified.
                   type: boolean
                 clientPassthrough:
                   description: To configure and access client devices such as redirecting
@@ -18960,7 +18983,7 @@ var CRDsValidation map[string]string = map[string]string{
                 cores:
                   description: |-
                     Cores specifies the number of cores inside the vmi.
-                    Must be a value greater or equal 1.
+                    Defaults to 1 if omitted or set to 0.
                   format: int32
                   type: integer
                 dedicatedCpuPlacement:
@@ -19035,13 +19058,15 @@ var CRDsValidation map[string]string = map[string]string{
                 sockets:
                   description: |-
                     Sockets specifies the number of sockets inside the vmi.
-                    Must be a value greater or equal 1.
+                    Defaults to 1 if omitted or set to 0.
+                    If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+                    the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
                   format: int32
                   type: integer
                 threads:
                   description: |-
                     Threads specifies the number of threads inside the vmi.
-                    Must be a value greater or equal 1.
+                    Defaults to 1 if omitted or set to 0.
                   format: int32
                   type: integer
               type: object
@@ -19081,7 +19106,9 @@ var CRDsValidation map[string]string = map[string]string{
                 blockMultiQueue:
                   description: |-
                     Whether or not to enable virtio multi-queue for block devices.
-                    Defaults to false.
+                    Explicit false configures a single request queue.
+                    When omitted, the queue count depends on device and IOThread
+                    configuration, falling back to hypervisor defaults when unspecified.
                   type: boolean
                 clientPassthrough:
                   description: To configure and access client devices such as redirecting
@@ -21553,7 +21580,7 @@ var CRDsValidation map[string]string = map[string]string{
                         cores:
                           description: |-
                             Cores specifies the number of cores inside the vmi.
-                            Must be a value greater or equal 1.
+                            Defaults to 1 if omitted or set to 0.
                           format: int32
                           type: integer
                         dedicatedCpuPlacement:
@@ -21628,13 +21655,15 @@ var CRDsValidation map[string]string = map[string]string{
                         sockets:
                           description: |-
                             Sockets specifies the number of sockets inside the vmi.
-                            Must be a value greater or equal 1.
+                            Defaults to 1 if omitted or set to 0.
+                            If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+                            the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
                           format: int32
                           type: integer
                         threads:
                           description: |-
                             Threads specifies the number of threads inside the vmi.
-                            Must be a value greater or equal 1.
+                            Defaults to 1 if omitted or set to 0.
                           format: int32
                           type: integer
                       type: object
@@ -21675,7 +21704,9 @@ var CRDsValidation map[string]string = map[string]string{
                         blockMultiQueue:
                           description: |-
                             Whether or not to enable virtio multi-queue for block devices.
-                            Defaults to false.
+                            Explicit false configures a single request queue.
+                            When omitted, the queue count depends on device and IOThread
+                            configuration, falling back to hypervisor defaults when unspecified.
                           type: boolean
                         clientPassthrough:
                           description: To configure and access client devices such
@@ -26982,7 +27013,7 @@ var CRDsValidation map[string]string = map[string]string{
                                 cores:
                                   description: |-
                                     Cores specifies the number of cores inside the vmi.
-                                    Must be a value greater or equal 1.
+                                    Defaults to 1 if omitted or set to 0.
                                   format: int32
                                   type: integer
                                 dedicatedCpuPlacement:
@@ -27059,13 +27090,15 @@ var CRDsValidation map[string]string = map[string]string{
                                 sockets:
                                   description: |-
                                     Sockets specifies the number of sockets inside the vmi.
-                                    Must be a value greater or equal 1.
+                                    Defaults to 1 if omitted or set to 0.
+                                    If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+                                    the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
                                   format: int32
                                   type: integer
                                 threads:
                                   description: |-
                                     Threads specifies the number of threads inside the vmi.
-                                    Must be a value greater or equal 1.
+                                    Defaults to 1 if omitted or set to 0.
                                   format: int32
                                   type: integer
                               type: object
@@ -27106,7 +27139,9 @@ var CRDsValidation map[string]string = map[string]string{
                                 blockMultiQueue:
                                   description: |-
                                     Whether or not to enable virtio multi-queue for block devices.
-                                    Defaults to false.
+                                    Explicit false configures a single request queue.
+                                    When omitted, the queue count depends on device and IOThread
+                                    configuration, falling back to hypervisor defaults when unspecified.
                                   type: boolean
                                 clientPassthrough:
                                   description: To configure and access client devices
@@ -32948,7 +32983,7 @@ var CRDsValidation map[string]string = map[string]string{
                                     cores:
                                       description: |-
                                         Cores specifies the number of cores inside the vmi.
-                                        Must be a value greater or equal 1.
+                                        Defaults to 1 if omitted or set to 0.
                                       format: int32
                                       type: integer
                                     dedicatedCpuPlacement:
@@ -33025,13 +33060,15 @@ var CRDsValidation map[string]string = map[string]string{
                                     sockets:
                                       description: |-
                                         Sockets specifies the number of sockets inside the vmi.
-                                        Must be a value greater or equal 1.
+                                        Defaults to 1 if omitted or set to 0.
+                                        If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+                                        the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
                                       format: int32
                                       type: integer
                                     threads:
                                       description: |-
                                         Threads specifies the number of threads inside the vmi.
-                                        Must be a value greater or equal 1.
+                                        Defaults to 1 if omitted or set to 0.
                                       format: int32
                                       type: integer
                                   type: object
@@ -33072,7 +33109,9 @@ var CRDsValidation map[string]string = map[string]string{
                                     blockMultiQueue:
                                       description: |-
                                         Whether or not to enable virtio multi-queue for block devices.
-                                        Defaults to false.
+                                        Explicit false configures a single request queue.
+                                        When omitted, the queue count depends on device and IOThread
+                                        configuration, falling back to hypervisor defaults when unspecified.
                                       type: boolean
                                     clientPassthrough:
                                       description: To configure and access client

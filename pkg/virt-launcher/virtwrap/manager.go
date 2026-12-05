@@ -937,16 +937,9 @@ func (l *LibvirtDomainManager) generateSomeCloudInitISO(vmi *v1.VirtualMachineIn
 		}
 		var err error
 		if size != 0 {
-			err = cloudinit.GenerateEmptyIso(vmi.Name, vmi.Namespace, cloudInitDataStore, size)
+			err = cloudinit.GenerateIsoPlaceholder(vmi.Name, vmi.Namespace, cloudInitDataStore, size)
 		} else {
-			// ClusterInstancetype will take precedence over a namespaced Instancetype
-			// for setting instance_type in the metadata
-			instancetype := vmi.Annotations[v1.ClusterInstancetypeAnnotation]
-			if instancetype == "" {
-				instancetype = vmi.Annotations[v1.InstancetypeAnnotation]
-			}
-
-			err = cloudinit.GenerateLocalData(vmi, instancetype, cloudInitDataStore)
+			err = cloudinit.GenerateIso(vmi.Name, vmi.Namespace, cloudInitDataStore)
 		}
 		if err != nil {
 			return fmt.Errorf("generating local cloud-init data failed: %v", err)
@@ -1958,7 +1951,7 @@ func (l *LibvirtDomainManager) syncDisks(
 			logger.Reason(err).Error("deleting CBT overlay")
 			return err
 		}
-		err = dom.DetachDeviceFlags(strings.ToLower(string(detachBytes)), affectDeviceLiveAndConfigLibvirtFlags)
+		err = dom.DetachDeviceFlags(string(detachBytes), affectDeviceLiveAndConfigLibvirtFlags)
 		if err != nil {
 			logger.Reason(err).Error("detaching device")
 			return err
@@ -1987,7 +1980,7 @@ func (l *LibvirtDomainManager) syncDisks(
 			logger.Reason(err).Error("marshalling attached disk failed")
 			return err
 		}
-		err = dom.AttachDeviceFlags(strings.ToLower(string(attachBytes)), affectDeviceLiveAndConfigLibvirtFlags)
+		err = dom.AttachDeviceFlags(string(attachBytes), affectDeviceLiveAndConfigLibvirtFlags)
 		if err != nil {
 			logger.Reason(err).Error("attaching device")
 			return err
@@ -2015,7 +2008,7 @@ func (l *LibvirtDomainManager) syncDisks(
 			return err
 		}
 
-		err = dom.UpdateDeviceFlags(strings.ToLower(string(updateBytes)), affectDeviceLiveAndConfigLibvirtFlags)
+		err = dom.UpdateDeviceFlags(string(updateBytes), affectDeviceLiveAndConfigLibvirtFlags)
 		if err != nil {
 			logger.Reason(err).Error("updating device")
 			return err

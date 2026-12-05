@@ -53,6 +53,7 @@ var ApplyDefaulte2eConfiguration bool
 
 var DeployFakeKWOKNodesFlag = false
 var DeployTestingInfrastructureFlag = false
+var SkipClusterWideWorkloadReadiness = false
 var PathToTestingInfrastrucureManifests = ""
 var DNSServiceName = ""
 var DNSServiceNamespace = ""
@@ -60,6 +61,7 @@ var DNSServiceNamespace = ""
 var MigrationNetworkNIC = "eth1"
 var MigrationNetworkName string
 var EmulatedSRIOV bool
+var EmulatedVGPUMDEV bool
 var PrimaryNetworkBindingPlugin string
 var OrasTestArtifactImage = "quay.io/vladikr/alpine-oras-artifact:devel"
 
@@ -79,13 +81,14 @@ func init() {
 	flag.StringVar(&PrometheusNamespace, "prometheus-installed-namespace", "monitoring", "Set the namespace Prometheus is installed in")
 	flag.BoolVar(&DeployFakeKWOKNodesFlag, "deploy-fake-kwok-nodes", false, "Deploy fake KWOK nodes to test performance.")
 	flag.BoolVar(&DeployTestingInfrastructureFlag, "deploy-testing-infra", false, "Deploy testing infrastructure if set")
-	flag.StringVar(&PathToTestingInfrastrucureManifests, "path-to-testing-infra-manifests", "manifests/testing", "Set path to testing infrastructure manifests")
+	flag.BoolVar(&SkipClusterWideWorkloadReadiness, "skip-cluster-wide-workload-readiness", false, "Skip cluster-wide Pod and DaemonSet readiness waits when deploying testing infrastructure")
+	flag.StringVar(&PathToTestingInfrastrucureManifests, "path-to-testing-infra-manifests", "", "Deprecated alias for -testing-manifest-path; takes precedence when both are set")
 	flag.StringVar(&PreviousReleaseTag, "previous-release-tag", "", "Set tag of the release to test updating from")
 	flag.StringVar(&PreviousReleaseRegistry, "previous-release-registry", "quay.io/kubevirt", "Set registry of the release to test updating from")
 	flag.StringVar(&ConfigFile, "config", "tests/default-config.json", "Path to a JSON formatted file from which the test suite will load its configuration. The path may be absolute or relative; relative paths start at the current working directory.")
 	flag.StringVar(&ArtifactsDir, "artifacts", os.Getenv("ARTIFACTS"), "Directory for storing reporter artifacts like junit files or logs")
 	flag.StringVar(&OperatorManifestPath, "operator-manifest-path", "", "Set path to virt-operator manifest file")
-	flag.StringVar(&TestingManifestPath, "testing-manifest-path", "", "Set path to testing manifests directory")
+	flag.StringVar(&TestingManifestPath, "testing-manifest-path", "", "Path to rendered testing manifests (defaults to _out/manifests/testing)")
 	flag.BoolVar(&SkipShasumCheck, "skip-shasums-check", false, "Skip tests with sha sums.")
 	flag.BoolVar(&SkipDualStackTests, "skip-dual-stack-test", false, "Skip test that actively checks for the presence of IPv6 address in the cluster pods.")
 	flag.StringVar(&IPV4ConnectivityCheckAddress, "conn-check-ipv4-address", "", "Address that is used for testing IPV4 connectivity to the outside world")
@@ -97,6 +100,7 @@ func init() {
 	flag.StringVar(&MigrationNetworkNIC, "migration-network-nic", "eth1", "NIC to use on cluster nodes to access the dedicated migration network")
 	flag.StringVar(&MigrationNetworkName, "migration-network-name", "", "name of the NetworkAttachmentDefinition CR to be used for dedicated migration network tests")
 	flag.BoolVar(&EmulatedSRIOV, "emulated-sriov", false, "Run SR-IOV tests in emulated mode")
+	flag.BoolVar(&EmulatedVGPUMDEV, "emulated-vgpu-mdev", false, "Run vGPU mediated-device tests with the emulated vGPU driver")
 	flag.StringVar(&PrimaryNetworkBindingPlugin, "primary-network-binding-plugin", "", "Name of a pre-registered network binding plugin to use instead of masquerade in conformance tests")
 	flag.StringVar(&OrasTestArtifactImage, "oras-test-artifact-image", OrasTestArtifactImage, "OCI artifact image for ORAS functional tests")
 }
@@ -109,5 +113,9 @@ func NormalizeFlags() {
 
 	if KubeVirtUtilityRepoPrefix == "" {
 		KubeVirtUtilityRepoPrefix = KubeVirtRepoPrefix
+	}
+
+	if PathToTestingInfrastrucureManifests != "" {
+		TestingManifestPath = PathToTestingInfrastrucureManifests
 	}
 }

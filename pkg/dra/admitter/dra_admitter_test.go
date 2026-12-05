@@ -16,7 +16,7 @@ limitations under the License.
 Copyright The KubeVirt Authors.
 */
 
-package admitter
+package admitter_test
 
 import (
 	"fmt"
@@ -30,8 +30,8 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/dra"
+	"kubevirt.io/kubevirt/pkg/dra/admitter"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 const (
@@ -50,7 +50,7 @@ type fakeConfigChecker struct {
 func resourceClaim(name string) v1.VirtualMachineInstanceResourceClaim {
 	return v1.VirtualMachineInstanceResourceClaim{
 		Name:              name,
-		ResourceClaimName: pointer.P(name),
+		ResourceClaimName: new(name),
 	}
 }
 
@@ -174,7 +174,7 @@ var _ = Describe("DRA Admitter", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 					Name:                      claim1,
-					ResourceClaimTemplateName: pointer.P(template1),
+					ResourceClaimTemplateName: new(template1),
 				}},
 			}
 
@@ -185,7 +185,7 @@ var _ = Describe("DRA Admitter", func() {
 		It("should reject a resource claim without name", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
-					ResourceClaimName: pointer.P(claim1),
+					ResourceClaimName: new(claim1),
 				}},
 			}
 
@@ -233,7 +233,7 @@ var _ = Describe("DRA Admitter", func() {
 				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 					{
 						Name:              "../claim1",
-						ResourceClaimName: pointer.P(claim1),
+						ResourceClaimName: new(claim1),
 					},
 				},
 			}
@@ -246,7 +246,7 @@ var _ = Describe("DRA Admitter", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 					Name:              claim1,
-					ResourceClaimName: pointer.P("../claim1"),
+					ResourceClaimName: new("../claim1"),
 				}},
 			}
 
@@ -258,7 +258,7 @@ var _ = Describe("DRA Admitter", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 					Name:                      claim1,
-					ResourceClaimTemplateName: pointer.P("../claim-template"),
+					ResourceClaimTemplateName: new("../claim-template"),
 				}},
 			}
 
@@ -270,8 +270,8 @@ var _ = Describe("DRA Admitter", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 					Name:                      claim1,
-					ResourceClaimName:         pointer.P(claim1),
-					ResourceClaimTemplateName: pointer.P(template1),
+					ResourceClaimName:         new(claim1),
+					ResourceClaimTemplateName: new(template1),
 				}},
 			}
 
@@ -933,49 +933,8 @@ var _ = Describe("DRA Admitter", func() {
 			}}))
 		})
 	})
-
-	Context("Validator methods", func() {
-		It("ValidateCreation should delegate to validateCreationDRA", func() {
-			checker.gpuDRAEnabled = true
-			spec := &v1.VirtualMachineInstanceSpec{
-				ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{resourceClaim(claim1)},
-				Domain: v1.DomainSpec{
-					Devices: v1.Devices{
-						GPUs: []v1.GPU{{
-							Name: "gpu1",
-							ClaimRequest: &v1.ClaimRequest{
-								ClaimName:   claim1,
-								RequestName: "req1",
-							},
-						}},
-					},
-				},
-			}
-			v := NewValidator(field, spec, checker)
-			causes := v.ValidateCreation()
-			Expect(causes).To(BeEmpty())
-		})
-
-		It("Validate should delegate to validateCreationDRA", func() {
-			checker.gpuDRAEnabled = false
-			spec := &v1.VirtualMachineInstanceSpec{
-				Domain: v1.DomainSpec{
-					Devices: v1.Devices{
-						GPUs: []v1.GPU{{
-							Name: "gpu1",
-							ClaimRequest: &v1.ClaimRequest{
-								ClaimName:   claim1,
-								RequestName: "req1",
-							},
-						}},
-					},
-				},
-			}
-			v := NewValidator(field, spec, checker)
-			causes := v.Validate()
-			Expect(causes).To(HaveLen(1))
-			Expect(causes[0].Message).To(ContainSubstring("feature gate is not enabled"))
-			Expect(causes[0].Field).To(Equal("spec.domain.devices.gpus"))
-		})
-	})
 })
+
+func validateCreationDRA(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, checker *fakeConfigChecker) []metav1.StatusCause {
+	return admitter.NewValidator(field, spec, checker).ValidateCreation()
+}

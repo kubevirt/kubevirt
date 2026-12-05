@@ -229,32 +229,40 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		var qemuGid int64 = 107
 
 		mockQueue = testutils.NewMockWorkQueue(testutils.NewFrozenClockRateLimitingQueue("virt-controller-vmi"))
-		controller, _ = NewController(mockQueue,
-			services.NewTemplateService("a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, config, qemuGid, "g", rqInformer.GetStore(), nsInformer.GetStore()),
-			vmiInformer,
-			vmInformer,
-			podInformer,
-			pvcInformer,
-			migrationInformer,
-			storageClassInformer,
-			recorder,
-			virtClient,
-			dataVolumeInformer,
-			storageProfileInformer,
-			cdiInformer,
-			cdiConfigInformer,
-			kubeVirtInformer,
-			config,
-			topology.NewTopologyHinter(&cache.FakeCustomStore{}, &cache.FakeCustomStore{}, config),
-			stubNetworkAnnotationsGenerator{},
-			stubStorageAnnotationsGenerator{},
-			stubNetStatusUpdater{},
-			validateNetVMISpecStub(),
-			stubMigrationEvaluator{result: k8sv1.ConditionUnknown},
-			&fakeAllocator{},
-			[]string{},
-			[]string{},
-		)
+		controller, _ = NewController(ControllerConfig{
+			Queue:         mockQueue,
+			Client:        virtClient,
+			Recorder:      recorder,
+			ClusterConfig: config,
+			TemplateService: services.NewTemplateService(
+				"a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, config, qemuGid, "g",
+				rqInformer.GetStore(), nsInformer.GetStore(),
+			),
+			Informers: Informers{
+				VMI:            vmiInformer,
+				VM:             vmInformer,
+				Pod:            podInformer,
+				PVC:            pvcInformer,
+				Migration:      migrationInformer,
+				StorageClass:   storageClassInformer,
+				DataVolume:     dataVolumeInformer,
+				StorageProfile: storageProfileInformer,
+				CDI:            cdiInformer,
+				CDIConfig:      cdiConfigInformer,
+				KubeVirt:       kubeVirtInformer,
+			},
+			Network: NetworkDependencies{
+				AnnotationsGenerator: stubNetworkAnnotationsGenerator{},
+				StatusUpdater:        stubNetStatusUpdater{},
+				SpecValidator:        validateNetVMISpecStub(),
+				MigrationEvaluator:   stubMigrationEvaluator{result: k8sv1.ConditionUnknown},
+			},
+			StorageAnnotationsGenerator:       stubStorageAnnotationsGenerator{},
+			TopologyHinter:                    topology.NewTopologyHinter(&cache.FakeCustomStore{}, &cache.FakeCustomStore{}, config),
+			VsockAllocator:                    &fakeAllocator{},
+			AdditionalLauncherAnnotationsSync: []string{},
+			AdditionalLauncherLabelsSync:      []string{},
+		})
 
 		sanityExecute = func() {
 			controllertesting.SanityExecute(controller, []cache.Store{
@@ -2282,6 +2290,141 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			Entry("ErrImagePull --> ImagePullBackOff", kvcontroller.ErrImagePullReason, kvcontroller.ImagePullBackOffReason),
 			Entry("ImagePullBackOff --> ErrImagePull", kvcontroller.ImagePullBackOffReason, kvcontroller.ErrImagePullReason),
 		)
+
+		DescribeTable("should report a pod that is not ready to start containers on the Ready condition",
+			func(notReadySince time.Duration, readyToStartContainers *k8sv1.ConditionStatus, expectReported, expectReEnqueue bool) {
+				vmi := newPendingVirtualMachine("testvmi")
+				vmi.Status.Phase = virtv1.Scheduling
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+				pod.Status.Conditions = append(pod.Status.Conditions, k8sv1.PodCondition{
+					Type:   k8sv1.PodScheduled,
+					Status: k8sv1.ConditionTrue,
+				})
+				const podMessage = "no pod sandbox exists"
+				if readyToStartContainers != nil {
+					pod.Status.Conditions = append(pod.Status.Conditions, k8sv1.PodCondition{
+						Type:   k8sv1.PodReadyToStartContainers,
+						Status: *readyToStartContainers,
+						// A stable KubeVirt reason is reported regardless of the pod's own
+						// reason, so consumers watch one signal; only the message is forwarded.
+						Reason:             "PodSandboxNotReady",
+						Message:            podMessage,
+						LastTransitionTime: metav1.NewTime(time.Now().Add(-notReadySince)),
+					})
+				}
+
+				addVirtualMachine(vmi)
+				addPod(pod)
+
+				sanityExecute()
+
+				notReadyCondition := MatchFields(IgnoreExtras, Fields{
+					"Type":    Equal(virtv1.VirtualMachineInstanceReady),
+					"Status":  Equal(k8sv1.ConditionFalse),
+					"Reason":  Equal(kvcontroller.PodNotReadyToStartContainersReason),
+					"Message": Equal(podMessage),
+				})
+				if expectReported {
+					expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, ContainElement(notReadyCondition))
+				} else {
+					expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, Not(ContainElement(notReadyCondition)))
+				}
+
+				// Within the grace period the pod will not change again on its own, so the
+				// VMI must schedule a single re-check; otherwise it must not.
+				if expectReEnqueue {
+					Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+				} else {
+					Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+				}
+			},
+			Entry("reports once not ready past the grace period", time.Hour, new(k8sv1.ConditionFalse), true, false),
+			Entry("does not report but re-checks while within the grace period", time.Duration(0), new(k8sv1.ConditionFalse), false, true),
+			Entry("does not report when the kubelet omits the condition", time.Hour, nil, false, false),
+			Entry("does not report once the pod is ready to start containers", time.Hour, new(k8sv1.ConditionTrue), false, false),
+		)
+
+		It("should report a generic message when the pod condition carries none", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Scheduling
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+			pod.Status.Conditions = append(pod.Status.Conditions,
+				k8sv1.PodCondition{Type: k8sv1.PodScheduled, Status: k8sv1.ConditionTrue},
+				k8sv1.PodCondition{
+					Type:               k8sv1.PodReadyToStartContainers,
+					Status:             k8sv1.ConditionFalse,
+					LastTransitionTime: metav1.NewTime(time.Now().Add(-time.Hour)),
+					// No Message: exercise the fallback for kubelets that omit it.
+				},
+			)
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":    Equal(virtv1.VirtualMachineInstanceReady),
+				"Status":  Equal(k8sv1.ConditionFalse),
+				"Reason":  Equal(kvcontroller.PodNotReadyToStartContainersReason),
+				"Message": Equal("virt-launcher pod is not yet ready to start containers"),
+			})))
+		})
+
+		It("should revert the Ready condition reason once the pod is ready to start containers", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Scheduling
+			vmi.Status.Conditions = []virtv1.VirtualMachineInstanceCondition{{
+				Type:   virtv1.VirtualMachineInstanceReady,
+				Status: k8sv1.ConditionFalse,
+				Reason: kvcontroller.PodNotReadyToStartContainersReason,
+			}}
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+			pod.Status.Conditions = append(pod.Status.Conditions,
+				k8sv1.PodCondition{Type: k8sv1.PodScheduled, Status: k8sv1.ConditionTrue},
+				k8sv1.PodCondition{
+					Type:               k8sv1.PodReadyToStartContainers,
+					Status:             k8sv1.ConditionTrue,
+					LastTransitionTime: metav1.NewTime(time.Now().Add(-time.Hour)),
+				},
+			)
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":   Equal(virtv1.VirtualMachineInstanceReady),
+				"Status": Equal(k8sv1.ConditionFalse),
+				"Reason": Equal(virtv1.GuestNotRunningReason),
+			})))
+		})
+
+		It("should measure the grace period from the pod creation time when the condition has no transition time", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Scheduling
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodPending)
+			pod.CreationTimestamp = metav1.NewTime(time.Now())
+			// False with no LastTransitionTime: grace falls back to the recent creation time
+			// rather than reporting immediately.
+			pod.Status.Conditions = append(pod.Status.Conditions,
+				k8sv1.PodCondition{Type: k8sv1.PodScheduled, Status: k8sv1.ConditionTrue},
+				k8sv1.PodCondition{Type: k8sv1.PodReadyToStartContainers, Status: k8sv1.ConditionFalse},
+			)
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, Not(ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":   Equal(virtv1.VirtualMachineInstanceReady),
+				"Reason": Equal(kvcontroller.PodNotReadyToStartContainersReason),
+			}))))
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+		})
+
 		It("should add MigrationTransport to VMI status", func() {
 			vmi := newPendingVirtualMachine("testvmi")
 			vmi.Status.Phase = virtv1.Scheduling
@@ -3274,6 +3417,27 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			return makePodWithVirtlauncher(virtlauncherPod, indexes...)
 		}
 
+		// Mutating admission webhooks (e.g. Dynatrace) can inject extra
+		// non-PVC volumes into attachment pods.
+		injectedVolumes := []k8sv1.Volume{
+			{
+				Name:         "injected-emptydir",
+				VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
+			},
+			{
+				Name: "injected-configmap",
+				VolumeSource: k8sv1.VolumeSource{ConfigMap: &k8sv1.ConfigMapVolumeSource{
+					LocalObjectReference: k8sv1.LocalObjectReference{Name: "injected-config"},
+				}},
+			},
+		}
+
+		makePodWithInjectedVolumes := func(index int) *k8sv1.Pod {
+			pod := makePods(index)[0]
+			pod.Spec.Volumes = append(pod.Spec.Volumes, injectedVolumes...)
+			return pod
+		}
+
 		makePodsWithDeletion := func(indexes ...int) []*k8sv1.Pod {
 			attachmentPods := makePods(indexes...)
 			for _, pod := range attachmentPods {
@@ -3675,6 +3839,8 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				},
 			}, makePods(0), BeTrue()),
 			Entry("matching volume, multiple attachmentPods", makeVolumes(0), []*k8sv1.Pod{makePods(0)[0], makePods(1)[0]}, BeTrue()),
+			Entry("matching volume, single attachmentPod with injected non-PVC volumes", makeVolumes(0), []*k8sv1.Pod{makePodWithInjectedVolumes(0)}, BeFalse()),
+			Entry("mismatched volume, single attachmentPod with injected non-PVC volumes", makeVolumes(1), []*k8sv1.Pod{makePodWithInjectedVolumes(0)}, BeTrue()),
 		)
 
 		DescribeTable("Should find active and old pods", func(hotplugVolumes []*virtv1.Volume, attachmentPods []*k8sv1.Pod, expectedActive *k8sv1.Pod, expectedOld []*k8sv1.Pod) {
@@ -3688,6 +3854,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			Entry("matching volume, nil attachmentPods since marked for deletion", makeVolumes(0), makePodsWithDeletion(0), nil, []*k8sv1.Pod{}),
 			Entry("matching volume, multiple attachmentPods, first pod matches", makeVolumes(0), []*k8sv1.Pod{makePods(0)[0], makePods(1)[0]}, makePods(0)[0], makePods(1)),
 			Entry("matching volume, multiple attachmentPods, second pod matches", makeVolumes(1), []*k8sv1.Pod{makePods(0)[0], makePods(1)[0]}, makePods(1)[0], makePods(0)),
+			Entry("matching volume, single attachmentPod with injected non-PVC volumes", makeVolumes(0), []*k8sv1.Pod{makePodWithInjectedVolumes(0)}, makePodWithInjectedVolumes(0), []*k8sv1.Pod{}),
 		)
 
 		It("Should get default filesystem overhead if there are multiple CDI instances", func() {
@@ -6487,4 +6654,34 @@ func actionsSummary(actions []testing.Action) []expectedAction {
 		result = append(result, expectedAction{Verb: a.GetVerb(), Resource: a.GetResource().Resource})
 	}
 	return result
+}
+
+var _ = Describe("VMI controller cache synchronization", func() {
+	It("waits for the migration cache even after the other caches have synced", func() {
+		informer, _ := testutils.NewFakeInformerFor(&virtv1.VirtualMachineInstance{})
+		shared := &syncStatusInformer{SharedIndexInformer: informer, synced: true}
+		migration := &syncStatusInformer{SharedIndexInformer: informer}
+
+		controller, err := NewController(ControllerConfig{
+			Informers: Informers{
+				VMI: shared, VM: shared, Pod: shared, PVC: shared,
+				Migration: migration, StorageClass: shared, DataVolume: shared,
+				StorageProfile: shared, CDI: shared, CDIConfig: shared, KubeVirt: shared,
+			},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(controller.hasSynced()).To(BeFalse())
+
+		migration.synced = true
+		Expect(controller.hasSynced()).To(BeTrue())
+	})
+})
+
+type syncStatusInformer struct {
+	cache.SharedIndexInformer
+	synced bool
+}
+
+func (i *syncStatusInformer) HasSynced() bool {
+	return i.synced
 }

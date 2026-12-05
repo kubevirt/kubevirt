@@ -16,7 +16,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virtctl/clientconfig"
 	"kubevirt.io/kubevirt/pkg/virtctl/templates"
 )
@@ -81,7 +80,7 @@ virtualmachineinstance (vmi), virtualmachine (vm), virtualmachineinstancereplica
 	cmd.Flags().StringVar(&c.externalIP, "external-ip", "", "Additional external IP address (not managed by the cluster) to accept for the service. If this IP is routed to a node, the service can be accessed by this IP in addition to its generated service IP. Optional.")
 	cmd.Flags().Int32Var(&c.port, "port", 0, "The port that the service should serve on.")
 	cmd.Flags().StringVar(&c.strProtocol, "protocol", "TCP", "The network protocol for the service to be created.")
-	cmd.Flags().StringVar(&c.strTargetPort, "target-port", "", "Name or number for the port on the VM that the service should direct traffic to. Optional.")
+	cmd.Flags().StringVar(&c.strTargetPort, "target-port", "", "Name or number for the port on the VM that the service should direct traffic to. Only used together with --port. Optional.")
 	cmd.Flags().StringVar(&c.strServiceType, "type", "ClusterIP", "Type for this service: ClusterIP, NodePort, or LoadBalancer.")
 	cmd.Flags().StringVar(&c.portName, "port-name", "", "Name of the port. Optional.")
 	cmd.Flags().StringVar(&c.strIPFamily, "ip-family", "", "IP family over which the service will be exposed. Valid values are 'IPv4', 'IPv6', 'IPv4,IPv6' or 'IPv6,IPv4'")
@@ -111,6 +110,10 @@ func (c *command) run(cmd *cobra.Command, args []string) error {
 
 	if err := c.parseFlags(); err != nil {
 		return err
+	}
+
+	if c.port == 0 && c.strTargetPort != "" {
+		cmd.PrintErrln("Warning: --target-port is ignored without --port. Set --port to choose the service port it applies to.")
 	}
 
 	var err error
@@ -226,7 +229,7 @@ func (c *command) getResourceInfo(vmType, vmName string) (*resourceInfo, error) 
 
 func (c *command) createService(resInfo *resourceInfo) error {
 	ownerRef := metav1.NewControllerRef(resInfo.owner, resInfo.gvk)
-	ownerRef.BlockOwnerDeletion = pointer.P(false)
+	ownerRef.BlockOwnerDeletion = new(false)
 
 	service := &k8sv1.Service{
 		ObjectMeta: metav1.ObjectMeta{

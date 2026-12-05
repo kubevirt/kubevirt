@@ -350,16 +350,18 @@ type ResourceRequirements struct {
 // CPU allows specifying the CPU topology.
 type CPU struct {
 	// Cores specifies the number of cores inside the vmi.
-	// Must be a value greater or equal 1.
+	// Defaults to 1 if omitted or set to 0.
 	Cores uint32 `json:"cores,omitempty"`
 	// Sockets specifies the number of sockets inside the vmi.
-	// Must be a value greater or equal 1.
+	// Defaults to 1 if omitted or set to 0.
+	// If cores, sockets and threads are all omitted or set to 0, sockets defaults to
+	// the CPU limit, if specified, or the CPU request, rounded up to the nearest integer.
 	Sockets uint32 `json:"sockets,omitempty"`
 	// MaxSockets specifies the maximum amount of sockets that can
 	// be hotplugged
 	MaxSockets uint32 `json:"maxSockets,omitempty"`
 	// Threads specifies the number of threads inside the vmi.
-	// Must be a value greater or equal 1.
+	// Defaults to 1 if omitted or set to 0.
 	Threads uint32 `json:"threads,omitempty"`
 	// Model specifies the CPU model inside the VMI.
 	// List of available models https://github.com/libvirt/libvirt/tree/master/src/cpu_map.
@@ -576,7 +578,9 @@ type Devices struct {
 	// +optional
 	Rng *Rng `json:"rng,omitempty"`
 	// Whether or not to enable virtio multi-queue for block devices.
-	// Defaults to false.
+	// Explicit false configures a single request queue.
+	// When omitted, the queue count depends on device and IOThread
+	// configuration, falling back to hypervisor defaults when unspecified.
 	// +optional
 	BlockMultiQueue *bool `json:"blockMultiQueue,omitempty"`
 	// If specified, virtual network interfaces configured with a virtio bus will also enable the vhost multiqueue feature for network devices. The number of queues created depends on additional factors of the VirtualMachineInstance, like the number of guest CPUs.
@@ -1763,7 +1767,6 @@ type Network struct {
 	// More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
 	Name string `json:"name"`
 	// NetworkSource represents the network type and the source interface that should be connected to the virtual machine.
-	// Defaults to Pod, if no type is specified.
 	NetworkSource `json:",inline"`
 }
 

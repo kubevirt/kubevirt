@@ -463,14 +463,14 @@ func newCallbackerStub(failRegister, failDeregister bool) *callbackerStub {
 	return &callbackerStub{
 		failRegister:   failRegister,
 		failDeregister: failDeregister,
-		eventChan:      make(chan interface{}, hostdevice.MaxConcurrentHotPlugDevicesEvents),
+		eventChan:      make(chan any, hostdevice.MaxConcurrentHotPlugDevicesEvents),
 	}
 }
 
 type callbackerStub struct {
 	failRegister   bool
 	failDeregister bool
-	eventChan      chan interface{}
+	eventChan      chan any
 }
 
 func (c *callbackerStub) Register() error {
@@ -487,7 +487,7 @@ func (c *callbackerStub) Deregister() error {
 	return nil
 }
 
-func (c *callbackerStub) EventChannel() <-chan interface{} {
+func (c *callbackerStub) EventChannel() <-chan any {
 	return c.eventChan
 }
 

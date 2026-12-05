@@ -6,7 +6,7 @@ ARG BAZEL_ARCH
 ARG ENVTEST_K8S_VERSION=1.37.0
 ARG SETUP_ENVTEST_VERSION=v0.24.1
 
-ENV BAZEL_VERSION=7.5.0
+ENV BAZEL_VERSION=9.3.1
 ENV GIMME_GO_VERSION=1.26.10
 ENV OPERATOR_COURIER_VERSION=2.1.11
 ENV SONOBUOY_VERSION=0.56.9
@@ -93,7 +93,6 @@ RUN set -x && \
     source /etc/profile.d/gimme.sh && \
     go install -v github.com/mattn/goveralls@21feffdfd && \
     go install -v go.uber.org/mock/mockgen@v0.6.0 && \
-    go install -v github.com/rmohr/go-swagger-utils/swagger-doc@v0.0.0-20181110145135-878f7deb1d17 && \
     go clean -cache -modcache
 
 RUN set -x && \

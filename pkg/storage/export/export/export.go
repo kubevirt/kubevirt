@@ -24,6 +24,7 @@ import (
 	"crypto/ecdsa"
 	cryptorand "crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"strconv"
@@ -33,7 +34,7 @@ import (
 	"github.com/openshift/library-go/pkg/build/naming"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
-	"k8s.io/apimachinery/pkg/api/errors"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
@@ -87,6 +88,7 @@ const (
 	podReadyReason            = "PodReady"
 	podCompletedReason        = "PodCompleted"
 	podFailedReason           = "PodFailed"
+	exporterPodErrorReason    = "ExporterPodError"
 	vmNotFoundReason          = "VMNotFound"
 	volumesNotPopulatedReason = "VolumesNotPopulated"
 	noVolumeVMReason          = "VMNoVolumes"
@@ -194,6 +196,8 @@ type exportSource interface {
 	ConfigurePod(pod *corev1.Pod)
 	ConfigureExportLink(exportLink *exportv1.VirtualMachineExportLink, paths *ServerPaths, vmExport *exportv1.VirtualMachineExport, pod *corev1.Pod, hostAndBase, scheme string)
 	UpdateStatus(vmExport *exportv1.VirtualMachineExport, pod *corev1.Pod, svc *corev1.Service) (time.Duration, error)
+	ManifestData() (key string, data []byte, extra map[string]string, err error)
+	SupportsOCI() bool
 }
 
 type manifestRenderer interface {
@@ -584,7 +588,10 @@ func (ctrl *VMExportController) updateVMExport(vmExport *exportv1.VirtualMachine
 		if sourceVolumes == nil {
 			return 0, fmt.Errorf("unexpected nil sourceVolumes")
 		}
-		return ctrl.handleSource(vmExport, NewVMSnapshotSource(sourceVolumes, ctrl.getVmNameFromVmSnapshot(vmExport)))
+		vmName := ctrl.getVmNameFromVmSnapshot(vmExport)
+		return ctrl.handleSource(vmExport, NewVMSnapshotSource(sourceVolumes, vmName, func() (*virtv1.VirtualMachine, []*cdiv1.DataVolume, error) {
+			return ctrl.getVMManifestInputs(vmExport.Namespace, vmName)
+		}))
 	}
 	if ctrl.isSourceVM(&vmExport.Spec) {
 		sourceVolumes, err := ctrl.getPVCFromSourceVM(vmExport)
@@ -594,7 +601,9 @@ func (ctrl *VMExportController) updateVMExport(vmExport *exportv1.VirtualMachine
 		if sourceVolumes == nil {
 			return 0, fmt.Errorf("unexpected nil sourceVolumes")
 		}
-		return ctrl.handleSource(vmExport, NewVMSource(sourceVolumes))
+		return ctrl.handleSource(vmExport, NewVMSource(sourceVolumes, func() (*virtv1.VirtualMachine, []*cdiv1.DataVolume, error) {
+			return ctrl.getVMManifestInputs(vmExport.Namespace, vmExport.Spec.Source.Name)
+		}))
 	}
 	if ctrl.isSourceVMTemplate(&vmExport.Spec) {
 		tpl, sourceVolumes, err := ctrl.getPVCFromSourceVMTemplate(vmExport)
@@ -646,12 +655,14 @@ func (ctrl *VMExportController) handleSource(vmExport *exportv1.VirtualMachineEx
 		return 0, err
 	}
 
-	pod, err := ctrl.manageExporterPod(vmExport, service, source)
-	if err != nil {
-		return 0, err
+	// Update the status even on failure, so the export does not stay empty.
+	pod, podErr := ctrl.manageExporterPod(vmExport, service, source)
+	requeue, statusErr := ctrl.updateStatus(vmExport, pod, service, source, podErr)
+	if podErr != nil {
+		return 0, errors.Join(podErr, statusErr)
 	}
 
-	return ctrl.updateStatus(vmExport, pod, service, source)
+	return requeue, statusErr
 }
 
 func (ctrl *VMExportController) manageExporterPod(vmExport *exportv1.VirtualMachineExport, service *corev1.Service, source exportSource) (*corev1.Pod, error) {
@@ -691,7 +702,7 @@ func (ctrl *VMExportController) manageExporterPod(vmExport *exportv1.VirtualMach
 
 func (ctrl *VMExportController) deleteExporterPod(vmExport *exportv1.VirtualMachineExport, pod *corev1.Pod, deleteReason, message string) error {
 	ctrl.Recorder.Event(vmExport, corev1.EventTypeWarning, deleteReason, message)
-	if err := ctrl.Client.CoreV1().Pods(vmExport.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{}); !errors.IsNotFound(err) {
+	if err := ctrl.Client.CoreV1().Pods(vmExport.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{}); !k8serrors.IsNotFound(err) {
 		return err
 	}
 	return nil
@@ -764,7 +775,7 @@ func (ctrl *VMExportController) createCertSecret(vmExport *exportv1.VirtualMachi
 		return err
 	}
 	_, err = ctrl.Client.CoreV1().Secrets(vmExport.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
-	if err != nil && !errors.IsAlreadyExists(err) {
+	if err != nil && !k8serrors.IsAlreadyExists(err) {
 		return err
 	} else if err == nil {
 		log.Log.V(3).Infof("Created new exporter pod secret")
@@ -861,7 +872,7 @@ func (ctrl *VMExportController) handleVMExportToken(vmExport *exportv1.VirtualMa
 
 	secret, err := ctrl.Client.CoreV1().Secrets(vmExport.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
 	if err != nil {
-		if errors.IsAlreadyExists(err) {
+		if k8serrors.IsAlreadyExists(err) {
 			return nil
 		}
 		return err
@@ -1125,67 +1136,24 @@ func (ctrl *VMExportController) createExporterPodManifest(vmExport *exportv1.Vir
 
 	source.ConfigurePod(podManifest)
 
-	if ctrl.clusterConfig.OCIExportEnabled() && ctrl.supportsOCI(&vmExport.Spec) {
+	if ctrl.clusterConfig.OCIExportEnabled() && source.SupportsOCI() {
 		podManifest.Spec.Containers[0].Env = append(podManifest.Spec.Containers[0].Env, corev1.EnvVar{
 			Name:  "EXPORT_OCI_URI",
 			Value: ociPath,
 		})
 	}
 
-	if err := ctrl.configureSourceManifest(vmExport, podManifest, service, source); err != nil {
+	key, data, extra, err := source.ManifestData()
+	if err != nil {
 		return nil, err
+	}
+	if key != "" {
+		if err := ctrl.reconcileManifestAndAddToPod(vmExport, key, data, podManifest, service, extra); err != nil {
+			return nil, err
+		}
 	}
 
 	return podManifest, nil
-}
-
-// TODO: replace this with a source.ManifestData != nil check once ManifestData was added to exportSource interface
-func (ctrl *VMExportController) supportsOCI(source *exportv1.VirtualMachineExportSpec) bool {
-	return ctrl.isSourceVM(source) || ctrl.isSourceVMSnapshot(source) || ctrl.isSourceVMTemplate(source)
-}
-
-// TODO: add ManifestData to exportSource interface, refactor other sources, and remove this helper again.
-func (ctrl *VMExportController) configureSourceManifest(vmExport *exportv1.VirtualMachineExport, podManifest *corev1.Pod, service *corev1.Service, source exportSource) error {
-	var (
-		key   string
-		data  []byte
-		extra map[string]string
-	)
-
-	switch {
-	case ctrl.isSourceVMTemplate(&vmExport.Spec):
-		tplSource, ok := source.(*VMTemplateSource)
-		if !ok {
-			return fmt.Errorf("expected source to be of type VMTemplateSource")
-		}
-		var err error
-		key, data, extra, err = tplSource.ManifestData()
-		if err != nil {
-			return err
-		}
-	default:
-		vm, err := ctrl.getVmFromExport(vmExport)
-		if err != nil {
-			return err
-		}
-		if vm != nil {
-			key = vmManifest
-			data, err = ctrl.generateVMDefinitionFromVm(vm)
-			if err != nil {
-				return err
-			}
-			extra, err = ctrl.extraVMData(vm)
-			if err != nil {
-				return err
-			}
-		}
-	}
-
-	if key != "" {
-		return ctrl.reconcileManifestAndAddToPod(vmExport, key, data, podManifest, service, extra)
-	}
-
-	return nil
 }
 
 func (ctrl *VMExportController) reconcileManifestAndAddToPod(vmExport *exportv1.VirtualMachineExport, manifestKey string, manifestBytes []byte, podManifest *corev1.Pod, service *corev1.Service, extraData map[string]string) error {
@@ -1195,7 +1163,7 @@ func (ctrl *VMExportController) reconcileManifestAndAddToPod(vmExport *exportv1.
 	}
 	cm, err := ctrl.Client.CoreV1().ConfigMaps(vmExport.Namespace).Get(context.Background(), manifestConfigMap.Name, metav1.GetOptions{})
 	if err != nil {
-		if !errors.IsNotFound(err) {
+		if !k8serrors.IsNotFound(err) {
 			return err
 		}
 		cm, err = ctrl.Client.CoreV1().ConfigMaps(vmExport.Namespace).Create(context.Background(), manifestConfigMap, metav1.CreateOptions{})
@@ -1286,24 +1254,6 @@ func (ctrl *VMExportController) createManifestConfigMap(vmExport *exportv1.Virtu
 	}, nil
 }
 
-func (ctrl *VMExportController) extraVMData(vm *virtv1.VirtualMachine) (map[string]string, error) {
-	datavolumes, err := ctrl.generateDataVolumesFromVm(vm)
-	if err != nil {
-		return nil, err
-	}
-	extra := make(map[string]string)
-	for _, datavolume := range datavolumes {
-		if datavolume != nil {
-			dvBytes, err := json.Marshal(datavolume)
-			if err != nil {
-				return nil, err
-			}
-			extra[fmt.Sprintf("dv-%s", datavolume.Name)] = string(dvBytes)
-		}
-	}
-	return extra, nil
-}
-
 func (ctrl *VMExportController) createExportCaConfigMap(ca, vmExportName string) *corev1.ConfigMap {
 	data := make(map[string]string)
 	data["ca.pem"] = ca
@@ -1318,26 +1268,6 @@ func (ctrl *VMExportController) createExportCaConfigMap(ca, vmExportName string)
 
 func (ctrl *VMExportController) getVmManifestConfigMapName(vmExport *exportv1.VirtualMachineExport) string {
 	return fmt.Sprintf("exporter-vm-manifest-%s", vmExport.Name)
-}
-
-func (ctrl *VMExportController) getVmFromExport(vmExport *exportv1.VirtualMachineExport) (*virtv1.VirtualMachine, error) {
-	vmName := ""
-	if ctrl.isSourceVMSnapshot(&vmExport.Spec) {
-		vmName = ctrl.getVmNameFromVmSnapshot(vmExport)
-	} else if ctrl.isSourceVM(&vmExport.Spec) {
-		vmName = vmExport.Spec.Source.Name
-	}
-	if vmName == "" {
-		return nil, nil
-	}
-	vm, exists, err := ctrl.getVm(vmExport.Namespace, vmName)
-	if err != nil {
-		return nil, err
-	}
-	if exists {
-		return ctrl.instancetypeHandler.Expand(vm)
-	}
-	return nil, nil
 }
 
 func (ctrl *VMExportController) isKubevirtContentType(pvc *corev1.PersistentVolumeClaim) bool {
@@ -1367,12 +1297,12 @@ func (ctrl *VMExportController) isKubevirtContentType(pvc *corev1.PersistentVolu
 	return isKubevirt
 }
 
-func (ctrl *VMExportController) updateStatus(vmExport *exportv1.VirtualMachineExport, exporterPod *corev1.Pod, service *corev1.Service, source exportSource) (time.Duration, error) {
+func (ctrl *VMExportController) updateStatus(vmExport *exportv1.VirtualMachineExport, exporterPod *corev1.Pod, service *corev1.Service, source exportSource, podErr error) (time.Duration, error) {
 	var requeue time.Duration
 
 	vmExportCopy := vmExport.DeepCopy()
 
-	if err := ctrl.updateCommonVMExportStatusFields(vmExport, vmExportCopy, exporterPod, service, source); err != nil {
+	if err := ctrl.updateCommonVMExportStatusFields(vmExport, vmExportCopy, exporterPod, service, source, podErr); err != nil {
 		return requeue, err
 	}
 
@@ -1387,13 +1317,17 @@ func (ctrl *VMExportController) updateStatus(vmExport *exportv1.VirtualMachineEx
 	return requeue, nil
 }
 
-func (ctrl *VMExportController) updateCommonVMExportStatusFields(vmExport, vmExportCopy *exportv1.VirtualMachineExport, exporterPod *corev1.Pod, service *corev1.Service, source exportSource) error {
+func (ctrl *VMExportController) updateCommonVMExportStatusFields(vmExport, vmExportCopy *exportv1.VirtualMachineExport, exporterPod *corev1.Pod, service *corev1.Service, source exportSource, podErr error) error {
 	var err error
 
 	vmExportCopy.Status.ServiceName = service.Name
 	vmExportCopy.Status.Links = &exportv1.VirtualMachineExportLinks{}
 	if exporterPod == nil {
-		vmExportCopy.Status.Conditions = updateCondition(vmExportCopy.Status.Conditions, source.ReadyCondition())
+		condition := source.ReadyCondition()
+		if podErr != nil {
+			condition = newReadyCondition(corev1.ConditionFalse, exporterPodErrorReason, podErr.Error())
+		}
+		vmExportCopy.Status.Conditions = updateCondition(vmExportCopy.Status.Conditions, condition)
 		vmExportCopy.Status.Phase = exportv1.Pending
 	} else {
 		if optutil.PodIsReady(exporterPod) {
@@ -1423,7 +1357,7 @@ func (ctrl *VMExportController) updateCommonVMExportStatusFields(vmExport, vmExp
 		}
 	}
 
-	if ctrl.clusterConfig.OCIExportEnabled() && ctrl.supportsOCI(&vmExport.Spec) {
+	if ctrl.clusterConfig.OCIExportEnabled() && source.SupportsOCI() {
 		ociStatus := corev1.ConditionFalse
 		ociReason := ociDigestsPendingReason
 		if exporterPod != nil && optutil.PodIsReady(exporterPod) {
@@ -1590,7 +1524,29 @@ func (ctrl *VMExportController) pvcConditionFromPVC(pvcs []*corev1.PersistentVol
 	return cond
 }
 
-func (ctrl *VMExportController) updateHttpSourceDataVolumeTemplate(vm *virtv1.VirtualMachine) (*virtv1.VirtualMachine, error) {
+func (ctrl *VMExportController) getVMManifestInputs(namespace, vmName string) (*virtv1.VirtualMachine, []*cdiv1.DataVolume, error) {
+	if vmName == "" {
+		return nil, nil, nil
+	}
+	vm, exists, err := ctrl.getVm(namespace, vmName)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !exists {
+		return nil, nil, nil
+	}
+	expandedVm, err := ctrl.instancetypeHandler.Expand(vm)
+	if err != nil {
+		return nil, nil, err
+	}
+	dvs, err := ctrl.generateDataVolumesFromVm(expandedVm)
+	if err != nil {
+		return nil, nil, err
+	}
+	return expandedVm, dvs, nil
+}
+
+func updateHttpSourceDataVolumeTemplate(vm *virtv1.VirtualMachine) (*virtv1.VirtualMachine, error) {
 	volumes, err := storageutils.GetVolumes(vm, nil)
 	if err != nil {
 		return nil, err
@@ -1605,13 +1561,13 @@ func (ctrl *VMExportController) updateHttpSourceDataVolumeTemplate(vm *virtv1.Vi
 			volumeName = volume.PersistentVolumeClaim.ClaimName
 		}
 		if volumeName != "" {
-			vm.Spec.DataVolumeTemplates = ctrl.replaceUrlDVTemplate(volumeName, vm.Spec.DataVolumeTemplates)
+			vm.Spec.DataVolumeTemplates = replaceUrlDVTemplate(volumeName, vm.Spec.DataVolumeTemplates)
 		}
 	}
 	return vm, nil
 }
 
-func (ctrl *VMExportController) replaceUrlDVTemplate(volumeName string, templates []virtv1.DataVolumeTemplateSpec) []virtv1.DataVolumeTemplateSpec {
+func replaceUrlDVTemplate(volumeName string, templates []virtv1.DataVolumeTemplateSpec) []virtv1.DataVolumeTemplateSpec {
 	res := make([]virtv1.DataVolumeTemplateSpec, 0)
 	for _, template := range templates {
 		if template.ObjectMeta.Name == volumeName {
@@ -1629,33 +1585,6 @@ func (ctrl *VMExportController) replaceUrlDVTemplate(volumeName string, template
 		}
 	}
 	return res
-}
-
-func (ctrl *VMExportController) generateVMDefinitionFromVm(vm *virtv1.VirtualMachine) ([]byte, error) {
-	expandedVm, err := ctrl.instancetypeHandler.Expand(vm)
-	if err != nil {
-		return nil, err
-	}
-	// Clear status
-	expandedVm.Status = virtv1.VirtualMachineStatus{}
-	expandedVm.ManagedFields = nil
-	cleanedObjectMeta := metav1.ObjectMeta{}
-	cleanedObjectMeta.Name = expandedVm.ObjectMeta.Name
-	cleanedObjectMeta.Namespace = expandedVm.ObjectMeta.Namespace
-	cleanedObjectMeta.Labels = expandedVm.ObjectMeta.Labels
-	cleanedObjectMeta.Annotations = expandedVm.Annotations
-	expandedVm.ObjectMeta = cleanedObjectMeta
-
-	// Update dvTemplates if exists
-	expandedVm, err = ctrl.updateHttpSourceDataVolumeTemplate(expandedVm)
-	if err != nil {
-		return nil, err
-	}
-	vmBytes, err := json.Marshal(expandedVm)
-	if err != nil {
-		return nil, err
-	}
-	return vmBytes, nil
 }
 
 func (ctrl *VMExportController) generateDataVolumesFromVm(vm *virtv1.VirtualMachine) ([]*cdiv1.DataVolume, error) {

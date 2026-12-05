@@ -162,8 +162,8 @@ func usage() string {
   # Copy a file to the remote home folder of user jdoe without specifying a file name on the target
   {{ProgramName}} scp myfile.bin jdoe@vmi/testvmi:.
 
-  # Copy a file to 'testvm' in 'mynamespace' namespace
-  {{ProgramName}} scp myfile.bin jdoe@vmi/testvmi.mynamespace:myfile.bin
+  # Copy a file to 'testvmi' in 'mynamespace' namespace
+  {{ProgramName}} scp myfile.bin jdoe@vmi/testvmi/mynamespace:myfile.bin
 
   # Copy a file from the remote location to a local folder
   {{ProgramName}} scp jdoe@vmi/testvmi:myfile.bin ~/myfile.bin`

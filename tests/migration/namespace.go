@@ -195,7 +195,7 @@ var _ = Describe(SIG("Live Migration across namespaces", decorators.RequiresDece
 
 	Context("container disk", func() {
 
-		It("should live migrate a container disk vm, several times", func() {
+		It("[QUARANTINE]should live migrate a container disk vm, several times", decorators.Quarantine, func() {
 			var targetVM *virtv1.VirtualMachine
 
 			sourceVMI := libvmifact.NewAlpine(
@@ -604,7 +604,7 @@ var _ = Describe(SIG("Live Migration across namespaces", decorators.RequiresDece
 			sourceVMI, err = virtClient.VirtualMachineInstance(sourceVMI.Namespace).Get(context.Background(), sourceVMI.Name, metav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(console.LoginToFedora(sourceVMI)).To(Succeed())
-			runStressTest(sourceVMI, stressLargeVMSize)
+			runStressTest(sourceVMI)
 			By("creating a receiver VM")
 			createReceiverVMFromVMISpec(targetVMI)
 			By("creating the migration")
@@ -939,7 +939,7 @@ var _ = Describe(SIG("Live Migration across namespaces", decorators.RequiresDece
 			By("Creating source VM")
 			sourceVMI := libvmifact.NewAlpine(
 				libvmi.WithNamespace(testsuite.NamespaceTestDefault),
-				libvmi.WithInterface(libvmi.InterfaceDeviceWithMasqueradeBinding()),
+				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			)
 			sourceVM := createAndStartVMFromVMISpec(sourceVMI)

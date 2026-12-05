@@ -58,10 +58,18 @@ generate:
 	hack/dockerized hack/common-instancetypes/sync.sh
 	hack/dockerized hack/virt-template/sync.sh
 	./hack/update-generated-api-testdata.sh
+	./hack/gen-docs-map.py
 
-generate-verify: generate
+# docs-map-verify is already covered by generate plus the tree-cleanliness
+# check verify-generate.sh runs afterwards; it is kept because it fails faster
+# and with a precise hint on how to refresh the map. Running it as the first
+# prerequisite relies on make executing prerequisites serially and in order.
+generate-verify: docs-map-verify generate
 	./hack/verify-generate.sh
 	./hack/check-for-binaries.sh
+
+docs-map-verify:
+	./hack/gen-docs-map.py --verify
 
 apidocs:
 	hack/dockerized "./hack/gen-swagger-doc/gen-swagger-docs.sh v1 html"
@@ -224,11 +232,15 @@ olm-push:
 	hack/dockerized "DOCKER_TAG=${DOCKER_TAG} CSV_VERSION=${CSV_VERSION} QUAY_USERNAME=${QUAY_USERNAME} \
 	    QUAY_PASSWORD=${QUAY_PASSWORD} QUAY_REPOSITORY=${QUAY_REPOSITORY} PACKAGE_NAME=${PACKAGE_NAME} ./hack/olm.sh push"
 
+bump-apitesting:
+	./hack/bump-apitesting.sh
+
 bump-kubevirtci:
 	./hack/bump-kubevirtci.sh
 
 fossa:
-	hack/dockerized "FOSSA_TOKEN_FILE=${FOSSA_TOKEN_FILE} PULL_BASE_REF=${PULL_BASE_REF} CI=${CI} ./hack/fossa.sh"
+	hack/dockerized "FOSSA_TOKEN_FILE=${FOSSA_TOKEN_FILE} ARTIFACTS=${ARTIFACTS} JOB_TYPE=${JOB_TYPE} \
+		PULL_NUMBER=${PULL_NUMBER} PULL_BASE_REF=${PULL_BASE_REF} CI=${CI} ./hack/fossa.sh"
 
 format:
 	./hack/dockerized "hack/bazel-fmt.sh"
@@ -240,7 +252,7 @@ lint:
 	hack/dockerized "hack/lint-newcirros-deprecation.sh"
 	hack/dockerized "hack/golangci-lint.sh"
 	hack/dockerized "monitoringlinter ./pkg/..."
-	hack/dockerized "hack/license-header-check.sh"
+	hack/dockerized "hack/license-header/license-header-check.sh"
 	hack/dockerized "hack/go-fix.sh --diff"
 
 lint-metrics:
@@ -266,6 +278,9 @@ vmlog-checker:
 	@CGO_ENABLED=0 go build -o tools/vmlog-checker/vmlog-checker tools/vmlog-checker/main.go
 	@echo "Built successfully: tools/vmlog-checker/vmlog-checker"
 	@echo "Usage: ./tools/vmlog-checker/vmlog-checker --log <file> [options]"
+
+rpm-mirror-checker:
+	hack/dockerized "go run ./hack/rpm-mirror-checker/rpm-mirror-checker.go"
 
 .PHONY: \
 	build-verify \
@@ -305,11 +320,14 @@ vmlog-checker:
 	lint \
 	lint-metrics \
 	update-generated-api-testdata \
+	docs-map-verify \
 	rpm-deps \
 	rpm-deps-cs9 \
 	rpm-deps-cs10 \
 	rpm-deps-all \
+	bump-apitesting \
 	feature-gate-report \
 	vmlog-checker \
 	test-integration \
+	rpm-mirror-checker \
 	$(NULL)

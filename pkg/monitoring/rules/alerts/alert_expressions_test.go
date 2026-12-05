@@ -99,8 +99,8 @@ var _ = Describe("alert expressions", func() {
 	It("builds noReadyAlertExpr from recording rules", func() {
 		expectContains(noReadyAlertExpr("operator"), []string{
 			"cluster:kubevirt_virt_operator_ready:sum == 0",
+			"cluster:kubevirt_virt_operator_pods_running:count > 0",
 		})
-		Expect(noReadyAlertExpr("operator")).ToNot(ContainSubstring("pods_running"))
 		expectContains(noReadyAlertExpr("controller"), []string{
 			"cluster:kubevirt_virt_controller_ready:sum == 0",
 			"cluster:kubevirt_virt_controller_pods_running:count > 0",
