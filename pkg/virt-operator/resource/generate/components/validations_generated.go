@@ -5246,6 +5246,20 @@ var CRDsValidation map[string]string = map[string]string{
       type: object
     spec:
       properties:
+        advanced:
+          description: AdvancedMigrationOptions holds stable Beta opt-in migration
+            tunables.
+          properties:
+            compression:
+              description: |-
+                Compression selects the algorithm for compressing the live migration
+                data stream. When omitted (nil) or set to "none", compression is
+                disabled.
+              enum:
+              - none
+              - zstd
+              type: string
+          type: object
         allowAutoConverge:
           type: boolean
         allowPostCopy:
@@ -5266,15 +5280,6 @@ var CRDsValidation map[string]string = map[string]string{
             ExperimentalMigrationOptions is an alpha API. It is intended for experimental
             purposes only and will be removed in the future.
           properties:
-            compression:
-              description: |-
-                Compression selects the algorithm for compressing the live migration
-                data stream. When omitted (nil) or set to "none", compression is
-                disabled.
-              enum:
-              - none
-              - zstd
-              type: string
             downtimeTuning:
               description: |-
                 DowntimeTuning configures iteration-aware downtime ramping for live
@@ -17495,6 +17500,20 @@ var CRDsValidation map[string]string = map[string]string{
             migrationConfiguration:
               description: Migration configurations to apply
               properties:
+                advanced:
+                  description: AdvancedMigrationOptions holds stable Beta opt-in migration
+                    tunables.
+                  properties:
+                    compression:
+                      description: |-
+                        Compression selects the algorithm for compressing the live migration
+                        data stream. When omitted (nil) or set to "none", compression is
+                        disabled.
+                      enum:
+                      - none
+                      - zstd
+                      type: string
+                  type: object
                 allowAutoConverge:
                   description: |-
                     AllowAutoConverge allows the platform to compromise performance/availability of VMIs to
@@ -17544,15 +17563,6 @@ var CRDsValidation map[string]string = map[string]string{
                     ExperimentalMigrationOptions is an alpha API. It is intended for experimental
                     purposes only and will be removed in the future.
                   properties:
-                    compression:
-                      description: |-
-                        Compression selects the algorithm for compressing the live migration
-                        data stream. When omitted (nil) or set to "none", compression is
-                        disabled.
-                      enum:
-                      - none
-                      - zstd
-                      type: string
                     downtimeTuning:
                       description: |-
                         DowntimeTuning configures iteration-aware downtime ramping for live
@@ -18374,6 +18384,20 @@ var CRDsValidation map[string]string = map[string]string{
             migrationConfiguration:
               description: Migration configurations to apply
               properties:
+                advanced:
+                  description: AdvancedMigrationOptions holds stable Beta opt-in migration
+                    tunables.
+                  properties:
+                    compression:
+                      description: |-
+                        Compression selects the algorithm for compressing the live migration
+                        data stream. When omitted (nil) or set to "none", compression is
+                        disabled.
+                      enum:
+                      - none
+                      - zstd
+                      type: string
+                  type: object
                 allowAutoConverge:
                   description: |-
                     AllowAutoConverge allows the platform to compromise performance/availability of VMIs to
@@ -18423,15 +18447,6 @@ var CRDsValidation map[string]string = map[string]string{
                     ExperimentalMigrationOptions is an alpha API. It is intended for experimental
                     purposes only and will be removed in the future.
                   properties:
-                    compression:
-                      description: |-
-                        Compression selects the algorithm for compressing the live migration
-                        data stream. When omitted (nil) or set to "none", compression is
-                        disabled.
-                      enum:
-                      - none
-                      - zstd
-                      type: string
                     downtimeTuning:
                       description: |-
                         DowntimeTuning configures iteration-aware downtime ramping for live
