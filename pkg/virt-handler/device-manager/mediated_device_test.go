@@ -55,15 +55,14 @@ var _ = Describe("Mediated Device", func() {
 	var fakePermittedHostDevices v1.PermittedHostDevices
 	var ctrl *gomock.Controller
 	var fakeSupportedTypesPath string
-	var fakeNodeStore cache.Store
+	var fakeNodeInformer cache.SharedIndexInformer
 	resourceNameToTypeName := func(rawName string) string {
 		typeNameStr := strings.Replace(rawName, " ", "_", -1)
 		typeNameStr = strings.TrimSpace(typeNameStr)
 		return typeNameStr
 	}
 	BeforeEach(func() {
-		fakeNodeInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Node{})
-		fakeNodeStore = fakeNodeInformer.GetStore()
+		fakeNodeInformer, _ = testutils.NewFakeInformerFor(&k8sv1.Node{})
 		By("creating a temporary fake mdev directory tree")
 		// create base mdev dir instead of /sys/bus/mdev/devices
 		fakeMdevBasePath, err := os.MkdirTemp("/tmp", "mdevs")
@@ -209,7 +208,7 @@ var _ = Describe("Mediated Device", func() {
 
 			By("creating an empty device controller")
 			var noDevices []Device
-			deviceController := NewDeviceController("master", 100, "rw", noDevices, fakeClusterConfig, fakeNodeStore)
+			deviceController := NewDeviceController("master", 100, "rw", noDevices, fakeClusterConfig, fakeNodeInformer)
 
 			By("adding a host device to the cluster config")
 			kvConfig := kv.DeepCopy()

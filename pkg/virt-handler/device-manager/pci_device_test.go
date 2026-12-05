@@ -51,11 +51,10 @@ const (
 
 var _ = Describe("PCI Device", func() {
 	var fakePermittedHostDevices v1.PermittedHostDevices
-	var fakeNodeStore cache.Store
+	var fakeNodeInformer cache.SharedIndexInformer
 
 	BeforeEach(func() {
-		fakeNodeInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Node{})
-		fakeNodeStore = fakeNodeInformer.GetStore()
+		fakeNodeInformer, _ = testutils.NewFakeInformerFor(&k8sv1.Node{})
 		By("making sure the environment has a PCI device at " + fakeAddress)
 		_, err := os.Stat("/sys/bus/pci/devices/" + fakeAddress)
 		if errors.Is(err, os.ErrNotExist) {
@@ -150,7 +149,7 @@ pciHostDevices:
 
 		By("creating an empty device controller")
 		var noDevices []Device
-		deviceController := NewDeviceController("master", 100, "rw", noDevices, fakeClusterConfig, fakeNodeStore)
+		deviceController := NewDeviceController("master", 100, "rw", noDevices, fakeClusterConfig, fakeNodeInformer)
 
 		By("adding a host device to the cluster config")
 		kvConfig := kv.DeepCopy()

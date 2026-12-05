@@ -145,7 +145,7 @@ func NewVirtualMachineController(
 	recorder record.EventRecorder,
 	virtClient kubecli.KubevirtClient,
 	k8sClient kubernetes.Interface,
-	nodeStore cache.Store,
+	nodeInformer cache.SharedInformer,
 	host string,
 	kubeletRoot string,
 	launcherClients launcherclients.LauncherClientsManager,
@@ -233,7 +233,7 @@ func NewVirtualMachineController(
 		permissions,
 		deviceManager.PermanentHostDevicePlugins(c.hypervisorNodeInfo.GetHypervisorDevice(), maxDevices, permissions),
 		clusterConfig,
-		nodeStore)
+		nodeInformer)
 	c.heartBeat = heartbeat.NewHeartBeat(k8sClient.CoreV1(), c.deviceManagerController, clusterConfig, host, kubeletRoot)
 
 	return c, nil

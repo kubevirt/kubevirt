@@ -183,7 +183,6 @@ var _ = Describe("VirtualMachineInstance", func() {
 			GhostRecordStore: ghostRecordStore,
 		}
 		fakeNodeInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Node{})
-		fakeNodeStore := fakeNodeInformer.GetStore()
 		cbtHandler := NewCBTHandler()
 		mockQueue = testutils.NewMockWorkQueue(testutils.NewFrozenClockRateLimitingQueue("virt-handler-vm"))
 		controller, _ = NewVirtualMachineController(
@@ -192,7 +191,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			recorder,
 			virtClient,
 			k8sfakeClient,
-			fakeNodeStore,
+			fakeNodeInformer,
 			host,
 			util.KubeletRoot,
 			launcherClientManager,
