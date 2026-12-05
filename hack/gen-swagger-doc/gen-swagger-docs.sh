@@ -40,16 +40,36 @@ SWAGGER_JSON="api/openapi-spec/swagger.json"
 java --add-opens java.base/java.lang=ALL-UNNAMED \
     -jar /opt/swagger2markup-cli/swagger2markup-cli-1.3.3.jar convert -i $SWAGGER_JSON -d $WORKDIR/
 
-#insert a TOC for top level API objects
+#insert a TOC for top level API objects, grouped by API group
 buf="${HEADER}${HEADER} Top Level API Objects\n\n"
-top_level_models=$(grep '&[A-Za-z]*{},' staging/src/kubevirt.io/api/core/${VERSION}/types.go | sed 's/.*&//;s/{},//')
+# The top level objects are the types registered with the scheme in each API
+# group under staging/src/kubevirt.io/api, core first. Each group version with
+# objects in the spec gets its own section, named after the group name and
+# version (e.g. backup.kubevirt.io/v1beta1). The existence check below drops
+# group versions that are not part of the generated spec, e.g. older alpha
+# versions of a group.
+api_root="staging/src/kubevirt.io/api"
+for group in core $(ls "${api_root}" | grep -vE '^(core|apitesting)$' | sort); do
+    [ -f "${api_root}/${group}/register.go" ] || continue
+    group_name=$(sed -n 's/.*GroupName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${api_root}/${group}/register.go" | head -1)
+    group_name=${group_name:-${group}}
+    for version_dir in "${api_root}/${group}"/*/; do
+        [ -f "${version_dir}register.go" ] || continue
+        group_version="$(basename "${version_dir}")"
+        top_level_models=$(grep '&[A-Za-z]*{},' "${version_dir}register.go" | sed 's/.*&//;s/{},//')
 
-# check if the top level models exist in the definitions.$SUFFIX. If they exist,
-# their name will be <version>.<model_name>
-for m in $top_level_models; do
-    if grep -xq "${HEADER}${HEADER}${HEADER} ${VERSION}.$m" "$WORKDIR/definitions.${SUFFIX}"; then
-        buf+="$(eval echo $LINK1_TEMPLATE)\n"
-    fi
+        entries=""
+        # check if the top level models exist in the definitions.$SUFFIX. If they exist,
+        # their name will be <version>.<model_name>
+        for m in $top_level_models; do
+            if grep -xq "${HEADER}${HEADER}${HEADER} ${group_version}.$m" "$WORKDIR/definitions.${SUFFIX}"; then
+                entries+="$(m="$m" VERSION="${group_version}" eval echo "$LINK1_TEMPLATE")\n"
+            fi
+        done
+        if [ -n "$entries" ]; then
+            buf+="${HEADER}${HEADER}${HEADER} ${group_name}/${group_version}\n\n${entries}\n"
+        fi
+    done
 done
 sed -i "1i $buf" "$WORKDIR/definitions.${SUFFIX}"
 
