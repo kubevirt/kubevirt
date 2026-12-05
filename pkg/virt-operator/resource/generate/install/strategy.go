@@ -608,6 +608,12 @@ func GenerateCurrentInstallStrategy(config *operatorutil.KubeVirtDeploymentConfi
 	virtHandlerServiceAccount := components.ServiceAccountUsername(config.GetNamespace(), components.HandlerServiceAccountName)
 	strategy.validatingAdmissionPolicies = append(strategy.validatingAdmissionPolicies, vap.NewHandlerV1ValidatingAdmissionPolicy(virtHandlerServiceAccount))
 
+	// The handler Role can create and patch any Lease in the install namespace.
+	// This policy, not the node-restriction binding, limits those writes to
+	// kubevirt-heartbeat-* objects.
+	strategy.validatingAdmissionPolicyBindings = append(strategy.validatingAdmissionPolicyBindings, vap.NewHeartbeatLeaseValidatingAdmissionPolicyBinding())
+	strategy.validatingAdmissionPolicies = append(strategy.validatingAdmissionPolicies, vap.NewHeartbeatLeaseValidatingAdmissionPolicy(virtHandlerServiceAccount))
+
 	// Host devices registered by virt-handler are cluster-wide extended resources.
 	// Restrict them to pods created by virt-controller (see issue kubevirt/kubevirt#19288).
 	strategy.validatingAdmissionPolicyBindings = append(strategy.validatingAdmissionPolicyBindings, vap.NewHostDevicesValidatingAdmissionPolicyBinding(config.GetNamespace()))

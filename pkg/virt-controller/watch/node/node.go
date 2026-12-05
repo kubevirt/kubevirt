@@ -3,11 +3,15 @@ package node
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	coordinationv1 "k8s.io/api/coordination/v1"
 	v1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/types"
@@ -22,7 +26,9 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
 	"kubevirt.io/kubevirt/pkg/util/lookup"
+	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
 
 const (
@@ -31,20 +37,38 @@ const (
 	NodeUnresponsiveReason = "NodeUnresponsive"
 )
 
+var errLeaseCacheNotReady = errors.New("heartbeat lease cache is not synced")
+
+type heartbeatSignal int
+
+const (
+	heartbeatMissing heartbeatSignal = iota
+	heartbeatFresh
+	heartbeatStale
+)
+
 // Controller is the main Controller struct.
 type Controller struct {
 	clientset        kubecli.KubevirtClient
 	Queue            workqueue.TypedRateLimitingInterface[string]
 	nodeStore        cache.Store
 	vmiStore         cache.Store
+	leaseStore       cache.Store
 	recorder         record.EventRecorder
+	namespace        string
+	clusterConfig    *virtconfig.ClusterConfig
 	heartBeatTimeout time.Duration
 	recheckInterval  time.Duration
 	hasSynced        func() bool
+	leaseSynced      func() bool
+
+	mu            sync.Mutex
+	leaseGate     bool
+	suppressUntil time.Time
 }
 
 // NewController creates a new instance of the NodeController struct.
-func NewController(clientset kubecli.KubevirtClient, nodeInformer cache.SharedIndexInformer, vmiInformer cache.SharedIndexInformer, recorder record.EventRecorder) (*Controller, error) {
+func NewController(clientset kubecli.KubevirtClient, nodeInformer cache.SharedIndexInformer, vmiInformer cache.SharedIndexInformer, leaseInformer cache.SharedIndexInformer, namespace string, clusterConfig *virtconfig.ClusterConfig, recorder record.EventRecorder) (*Controller, error) {
 	c := &Controller{
 		clientset: clientset,
 		Queue: workqueue.NewTypedRateLimitingQueueWithConfig[string](
@@ -54,12 +78,32 @@ func NewController(clientset kubecli.KubevirtClient, nodeInformer cache.SharedIn
 		nodeStore:        nodeInformer.GetStore(),
 		vmiStore:         vmiInformer.GetStore(),
 		recorder:         recorder,
+		namespace:        namespace,
+		clusterConfig:    clusterConfig,
 		heartBeatTimeout: 5 * time.Minute,
 		recheckInterval:  1 * time.Minute,
 	}
+	if leaseInformer != nil {
+		c.leaseStore = leaseInformer.GetStore()
+		c.leaseSynced = leaseInformer.HasSynced
+	} else {
+		c.leaseSynced = func() bool { return false }
+	}
 
 	c.hasSynced = func() bool {
-		return nodeInformer.HasSynced() && vmiInformer.HasSynced()
+		synced := nodeInformer.HasSynced() && vmiInformer.HasSynced()
+		if leaseInformer != nil {
+			synced = synced && leaseInformer.HasSynced()
+		}
+		return synced
+	}
+
+	// Lease renewals are not enqueued. A renew does not make a dead handler
+	// visible any sooner, and at 1000 nodes it would add about 10 reconciles
+	// per second. Expiry has no watch event either. recheckInterval covers both.
+	if clusterConfig != nil {
+		c.leaseGate = clusterConfig.HeartbeatLeaseEnabled()
+		clusterConfig.SetConfigModifiedCallback(c.onConfigChange)
 	}
 
 	_, err := nodeInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
@@ -173,8 +217,10 @@ func (c *Controller) execute(key string) error {
 	}
 
 	var node *v1.Node
+	var nodeName string
 	if nodeExists {
 		node = obj.(*v1.Node)
+		nodeName = node.Name
 		logger = logger.Object(node)
 	} else {
 		namespace, name, err := cache.SplitMetaNamespaceKey(key)
@@ -187,13 +233,20 @@ func (c *Controller) execute(key string) error {
 			params = append(params, "name", name)
 			params = append(params, "kind", "Node")
 			logger = logger.With(params)
+			nodeName = name
 		}
-
+		if nodeName == "" {
+			nodeName = key
+		}
+		if err := c.deleteHeartbeatLease(nodeName); err != nil {
+			return err
+		}
 	}
 
-	unresponsive, err := isNodeUnresponsive(node, c.heartBeatTimeout)
+	unresponsive, err := c.isNodeUnresponsive(node)
 	if err != nil {
-		logger.Reason(err).Error("Failed to determine if node is responsive, will not reenqueue")
+		logger.Reason(err).Error("Failed to determine if node is responsive")
+		c.requeueIfExists(key, node)
 		return nil
 	}
 
@@ -448,19 +501,212 @@ func isControlledByVMI(controllerRef *metav1.OwnerReference) bool {
 	return controllerRef != nil && controllerRef.Kind == virtv1.VirtualMachineInstanceGroupVersionKind.Kind
 }
 
-func isNodeUnresponsive(node *v1.Node, timeout time.Duration) (bool, error) {
+func (c *Controller) onConfigChange() {
+	if c.clusterConfig == nil {
+		return
+	}
+	enabled := c.clusterConfig.HeartbeatLeaseEnabled()
+	c.mu.Lock()
+	wasEnabled := c.leaseGate
+	c.leaseGate = enabled
+	c.mu.Unlock()
+	// Registration fires this immediately. Only the on-to-off edge stores a
+	// deadline. A new leader that finds the gate already off does not invent one.
+	if wasEnabled && !enabled {
+		if err := c.writeSuppressionLease(); err != nil {
+			log.Log.Reason(err).Error("Failed to store the heartbeat suppression deadline")
+		}
+	}
+}
+
+func (c *Controller) heartbeatLeaseEnabled() bool {
+	if c.clusterConfig == nil {
+		return false
+	}
+	return c.clusterConfig.HeartbeatLeaseEnabled()
+}
+
+func (c *Controller) writeSuppressionLease() error {
+	if c.namespace == "" {
+		return fmt.Errorf("heartbeat suppression lease has no namespace")
+	}
+	deadline := time.Now().Add(c.heartBeatTimeout).UTC()
+	stamp := deadline.Format(time.RFC3339Nano)
+	annotations := map[string]string{
+		heartbeatlease.SuppressUntilAnnotation: stamp,
+	}
+	data, err := json.Marshal(map[string]any{
+		"metadata": map[string]any{
+			"annotations": annotations,
+		},
+	})
+	if err != nil {
+		return err
+	}
+	name := heartbeatlease.SuppressionLeaseName
+	_, err = c.clientset.CoordinationV1().Leases(c.namespace).Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+	if apierrors.IsNotFound(err) {
+		lease := &coordinationv1.Lease{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:        name,
+				Namespace:   c.namespace,
+				Annotations: annotations,
+			},
+		}
+		_, err = c.clientset.CoordinationV1().Leases(c.namespace).Create(context.Background(), lease, metav1.CreateOptions{})
+		if apierrors.IsAlreadyExists(err) {
+			_, err = c.clientset.CoordinationV1().Leases(c.namespace).Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+		}
+	}
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	if deadline.After(c.suppressUntil) {
+		c.suppressUntil = deadline
+	}
+	c.mu.Unlock()
+	return nil
+}
+
+func (c *Controller) suppressed() bool {
+	if c.heartbeatLeaseEnabled() {
+		return false
+	}
+	deadline := c.suppressionDeadline()
+	return !deadline.IsZero() && time.Now().Before(deadline)
+}
+
+func (c *Controller) suppressionDeadline() time.Time {
+	c.mu.Lock()
+	local := c.suppressUntil
+	c.mu.Unlock()
+	fromLease := c.leaseSuppressionDeadline()
+	if fromLease.After(local) {
+		return fromLease
+	}
+	return local
+}
+
+func (c *Controller) leaseSuppressionDeadline() time.Time {
+	lease, exists, err := c.lookupLease(heartbeatlease.SuppressionLeaseName)
+	if err != nil || !exists || lease.Annotations == nil {
+		return time.Time{}
+	}
+	raw := lease.Annotations[heartbeatlease.SuppressUntilAnnotation]
+	if raw == "" {
+		return time.Time{}
+	}
+	deadline, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		deadline, err = time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return time.Time{}
+		}
+	}
+	return deadline
+}
+
+func (c *Controller) lookupLease(name string) (*coordinationv1.Lease, bool, error) {
+	if c.leaseStore == nil || c.namespace == "" || name == "" {
+		return nil, false, nil
+	}
+	obj, exists, err := c.leaseStore.GetByKey(c.namespace + "/" + name)
+	if err != nil || !exists {
+		return nil, false, err
+	}
+	lease, ok := obj.(*coordinationv1.Lease)
+	if !ok {
+		return nil, false, fmt.Errorf("unexpected object %T in lease store", obj)
+	}
+	return lease, true, nil
+}
+
+func (c *Controller) deleteHeartbeatLease(nodeName string) error {
+	if c.namespace == "" || nodeName == "" {
+		return nil
+	}
+	name := heartbeatlease.Name(nodeName)
+	_, exists, err := c.lookupLease(name)
+	if err != nil || !exists {
+		return err
+	}
+	err = c.clientset.CoordinationV1().Leases(c.namespace).Delete(context.Background(), name, metav1.DeleteOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
+func (c *Controller) leaseSignal(nodeName string) heartbeatSignal {
+	lease, exists, err := c.lookupLease(heartbeatlease.Name(nodeName))
+	if err != nil || !exists {
+		return heartbeatMissing
+	}
+	if lease.Spec.RenewTime == nil || lease.Spec.RenewTime.Time.Before(time.Now().Add(-c.heartBeatTimeout)) {
+		return heartbeatStale
+	}
+	return heartbeatFresh
+}
+
+func annotationSignal(node *v1.Node, timeout time.Duration) (heartbeatSignal, error) {
+	if node == nil {
+		return heartbeatMissing, nil
+	}
+	raw, exists := node.Annotations[virtv1.VirtHandlerHeartbeat]
+	if !exists || raw == "" {
+		return heartbeatMissing, nil
+	}
+	timestamp := metav1.Time{}
+	if err := json.Unmarshal([]byte(`"`+raw+`"`), &timestamp); err != nil {
+		return heartbeatStale, err
+	}
+	if timestamp.Time.Before(time.Now().Add(-timeout)) {
+		return heartbeatStale, nil
+	}
+	return heartbeatFresh, nil
+}
+
+func (c *Controller) isNodeUnresponsive(node *v1.Node) (bool, error) {
 	if node == nil {
 		return true, nil
 	}
-	if lastHeartBeat, exists := node.Annotations[virtv1.VirtHandlerHeartbeat]; exists {
-
-		timestamp := metav1.Time{}
-		if err := json.Unmarshal([]byte(`"`+lastHeartBeat+`"`), &timestamp); err != nil {
-			return false, err
+	annotation, annErr := annotationSignal(node, c.heartBeatTimeout)
+	if !c.heartbeatLeaseEnabled() {
+		if c.suppressed() {
+			return false, nil
 		}
-		if timestamp.Time.Before(metav1.Now().Add(-timeout)) {
-			return true, nil
+		if annErr != nil {
+			return false, annErr
+		}
+		return annotation == heartbeatStale, nil
+	}
+	if c.leaseSynced == nil || !c.leaseSynced() {
+		return false, errLeaseCacheNotReady
+	}
+	lease := c.leaseSignal(node.Name)
+	if annotation == heartbeatFresh || lease == heartbeatFresh {
+		return false, nil
+	}
+	if annErr != nil {
+		return false, annErr
+	}
+	present := 0
+	stale := 0
+	if annotation != heartbeatMissing {
+		present++
+		if annotation == heartbeatStale {
+			stale++
 		}
 	}
-	return false, nil
+	if lease != heartbeatMissing {
+		present++
+		if lease == heartbeatStale {
+			stale++
+		}
+	}
+	if present == 0 {
+		return false, nil
+	}
+	return stale == present, nil
 }

@@ -26,19 +26,28 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
+	coordinationv1 "k8s.io/api/coordination/v1"
+	k8sv1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
+	coordcli "k8s.io/client-go/kubernetes/typed/coordination/v1"
 	k8scli "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/util/retry"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
+	"kubevirt.io/kubevirt/pkg/pointer"
 	virtutil "kubevirt.io/kubevirt/pkg/util"
+	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	device_manager "kubevirt.io/kubevirt/pkg/virt-handler/device-manager"
 )
@@ -47,6 +56,9 @@ const failedSetCPUManagerLabelFmt = "failed to set a cpu manager label on host %
 
 type HeartBeat struct {
 	clientset                 k8scli.CoreV1Interface
+	leases                    coordcli.LeaseInterface
+	namespace                 string
+	nodeStore                 cache.Store
 	deviceManagerController   device_manager.DeviceControllerInterface
 	clusterConfig             *virtconfig.ClusterConfig
 	host                      string
@@ -55,14 +67,23 @@ type HeartBeat struct {
 	devicePluginWaitTimeout   time.Duration
 	// imageHash fingerprints the running virt-handler image; empty if unset.
 	imageHash string
+
+	mu           sync.Mutex
+	leaseRenewed bool
+	// leaseGate is the last observed HeartbeatLease value. The registration
+	// callback is not a transition.
+	leaseGate bool
 }
 
-func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager.DeviceControllerInterface, clusterConfig *virtconfig.ClusterConfig, host string, kubeletRoot string) *HeartBeat {
+func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager.DeviceControllerInterface, clusterConfig *virtconfig.ClusterConfig, host string, kubeletRoot string, leases coordcli.LeaseInterface, namespace string, nodeStore cache.Store) *HeartBeat {
 	const cpuManagerOS3Path = virtutil.HostRootMount + "var/lib/origin/openshift.local.volumes/cpu_manager_state"
 	// #nosec G304 cpuManagerPath is resolved at construction time from the --kubelet-root flag
 	cpuManagerPath := filepath.Join(kubeletRoot, "cpu_manager_state")
-	return &HeartBeat{
+	heartbeat := &HeartBeat{
 		clientset:               clientset,
+		leases:                  leases,
+		namespace:               namespace,
+		nodeStore:               nodeStore,
 		deviceManagerController: deviceManager,
 		clusterConfig:           clusterConfig,
 		host:                    host,
@@ -71,6 +92,31 @@ func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager
 		devicePluginPollIntervall: 1 * time.Second,
 		devicePluginWaitTimeout:   10 * time.Second,
 		imageHash:                 virtutil.ImageHashLabelValue(os.Getenv(virtutil.VirtHandlerImageEnvName)),
+	}
+	if clusterConfig != nil {
+		heartbeat.leaseGate = clusterConfig.HeartbeatLeaseEnabled()
+		clusterConfig.SetConfigModifiedCallback(heartbeat.onConfigChange)
+	}
+	return heartbeat
+}
+
+func (h *HeartBeat) onConfigChange() {
+	enabled := h.clusterConfig.HeartbeatLeaseEnabled()
+	h.mu.Lock()
+	wasEnabled := h.leaseGate
+	h.leaseGate = enabled
+	// A later renew failure must not resume the annotation, but turning the
+	// gate off and back on starts that rule over. The next successful renew
+	// is what drops the annotation again.
+	if wasEnabled && !enabled {
+		h.leaseRenewed = false
+	}
+	h.mu.Unlock()
+	// Gate off must publish a fresh annotation immediately. Waiting for the
+	// next tick would leave the node with a stale annotation and no reader
+	// of the Lease. The Lease itself stays.
+	if wasEnabled && !enabled {
+		_ = h.patchNode(h.schedulableLabel(), h.cpuManagerEnabled(), true)
 	}
 }
 
@@ -102,30 +148,15 @@ func (h *HeartBeat) heartBeat(heartBeatInterval time.Duration, stopCh chan struc
 	wait.JitterUntil(h.do, heartBeatInterval, 1.2, true, stopCh)
 }
 
+// labelNodeUnschedulable runs when the heartbeat loop is asked to stop.
+// It sets schedulable=false and leaves the Lease in place. A missing Lease
+// is healthy, so deleting it would hide a handler that does not come back.
+// With the gate on, it also leaves the heartbeat annotation alone. A fresh
+// timestamp would keep the node healthy after renewal has stopped.
 func (h *HeartBeat) labelNodeUnschedulable() {
+	includeAnnotation := !h.clusterConfig.HeartbeatLeaseEnabled()
 	err := retry.OnError(retry.DefaultBackoff, func(err error) bool { return err != nil }, func() error {
-		now, err := json.Marshal(metav1.Now())
-		if err != nil {
-			log.DefaultLogger().Reason(err).Errorf("Can't determine date")
-			return err
-		}
-
-		cpuManagerEnabled := h.clusterConfig.CPUManagerEnabled() && h.isCPUManagerEnabled(h.cpuManagerPaths)
-		labelsJSON, err := json.Marshal(h.nodeLabels("false", cpuManagerEnabled))
-		if err != nil {
-			log.DefaultLogger().Reason(err).Errorf("Can't marshal node labels")
-			return err
-		}
-		data := fmt.Appendf(nil, `{"metadata": { "labels": %s, "annotations": {"%s": %s}}}`,
-			labelsJSON,
-			v1.VirtHandlerHeartbeat, string(now),
-		)
-		_, err = h.clientset.Nodes().Patch(context.Background(), h.host, types.StrategicMergePatchType, data, metav1.PatchOptions{})
-		if err != nil {
-			log.DefaultLogger().Reason(err).Errorf("Can't patch node %s", h.host)
-			return err
-		}
-		return nil
+		return h.patchNode("false", h.cpuManagerEnabled(), includeAnnotation)
 	})
 
 	if err != nil {
@@ -147,38 +178,17 @@ func (h *HeartBeat) waitForDevicePlugins(stopCh chan struct{}) {
 }
 
 func (h *HeartBeat) do() {
-	now, err := json.Marshal(metav1.Now())
-	if err != nil {
-		log.DefaultLogger().Reason(err).Errorf("Can't determine date")
-		return
-	}
-
-	kubevirtSchedulable := "true"
-	if !h.deviceManagerController.Initialized() {
-		kubevirtSchedulable = "false"
-	}
-
-	// Label the node if cpu manager is running on it
-	// This is a temporary workaround until k8s bug #66525 is resolved
-	cpuManagerEnabled := false
-	if h.clusterConfig.CPUManagerEnabled() {
-		cpuManagerEnabled = h.isCPUManagerEnabled(h.cpuManagerPaths)
-	}
-
-	labelsJSON, err := json.Marshal(h.nodeLabels(kubevirtSchedulable, cpuManagerEnabled))
-	if err != nil {
-		log.DefaultLogger().Reason(err).Errorf("Can't marshal node labels")
-		return
-	}
-
-	data := fmt.Appendf(nil, `{"metadata": { "labels": %s, "annotations": {"%s": %s}}}`,
-		labelsJSON,
-		v1.VirtHandlerHeartbeat, string(now),
-	)
-	_, err = h.clientset.Nodes().Patch(context.Background(), h.host, types.StrategicMergePatchType, data, metav1.PatchOptions{})
-	if err != nil {
-		log.DefaultLogger().Reason(err).Errorf("Can't patch node %s", h.host)
-		return
+	h.renewLease()
+	schedulable := h.schedulableLabel()
+	cpuManagerEnabled := h.cpuManagerEnabled()
+	includeAnnotation := h.includeHeartbeatAnnotation()
+	// The annotation is a new timestamp on every write, so it cannot be
+	// compared away. Once it is no longer required, skip the Node API call
+	// unless a label this handler owns has changed.
+	if includeAnnotation || h.labelsDiffer(schedulable, cpuManagerEnabled) {
+		if err := h.patchNode(schedulable, cpuManagerEnabled, includeAnnotation); err != nil {
+			return
+		}
 	}
 
 	// A configuration of mediated devices types on this node depends on the existing node labels
@@ -190,6 +200,160 @@ func (h *HeartBeat) do() {
 	}
 
 	log.DefaultLogger().V(4).Infof("Heartbeat sent")
+}
+
+func (h *HeartBeat) schedulableLabel() string {
+	if !h.deviceManagerController.Initialized() {
+		return "false"
+	}
+	return "true"
+}
+
+// includeHeartbeatAnnotation reports whether this tick must still write
+// kubevirt.io/heartbeat. The annotation stays until the first renew in this
+// process succeeds, so a missing permission cannot take a live node dark.
+// After that, the annotation is left to age out. Gate off always writes it.
+func (h *HeartBeat) includeHeartbeatAnnotation() bool {
+	if !h.clusterConfig.HeartbeatLeaseEnabled() {
+		return true
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return !h.leaseRenewed
+}
+
+func (h *HeartBeat) cpuManagerEnabled() bool {
+	if !h.clusterConfig.CPUManagerEnabled() {
+		return false
+	}
+	return h.isCPUManagerEnabled(h.cpuManagerPaths)
+}
+
+// labelsDiffer reports whether the Node cache is missing a label virt-handler
+// writes. The compared keys are schedulable, cpumanager, and the image hash
+// when one is set. A full label map would never match. A missing cache entry
+// is a difference, so the patch still goes out.
+func (h *HeartBeat) labelsDiffer(schedulable string, cpuManagerEnabled bool) bool {
+	node, ok := h.cachedNode()
+	if !ok {
+		return true
+	}
+	for key, value := range h.nodeLabels(schedulable, cpuManagerEnabled) {
+		if node.Labels[key] != value {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *HeartBeat) cachedNode() (*k8sv1.Node, bool) {
+	if h.nodeStore == nil {
+		return nil, false
+	}
+	obj, exists, err := h.nodeStore.GetByKey(h.host)
+	if err != nil || !exists {
+		return nil, false
+	}
+	node, ok := obj.(*k8sv1.Node)
+	return node, ok
+}
+
+func (h *HeartBeat) patchNode(schedulable string, cpuManagerEnabled bool, includeAnnotation bool) error {
+	labelsJSON, err := json.Marshal(h.nodeLabels(schedulable, cpuManagerEnabled))
+	if err != nil {
+		log.DefaultLogger().Reason(err).Errorf("Can't marshal node labels")
+		return err
+	}
+
+	var data []byte
+	if includeAnnotation {
+		now, err := json.Marshal(metav1.Now())
+		if err != nil {
+			log.DefaultLogger().Reason(err).Errorf("Can't determine date")
+			return err
+		}
+		data = fmt.Appendf(nil, `{"metadata": { "labels": %s, "annotations": {"%s": %s}}}`,
+			labelsJSON,
+			v1.VirtHandlerHeartbeat, string(now),
+		)
+	} else {
+		data = fmt.Appendf(nil, `{"metadata": { "labels": %s}}`, labelsJSON)
+	}
+	_, err = h.clientset.Nodes().Patch(context.Background(), h.host, types.StrategicMergePatchType, data, metav1.PatchOptions{})
+	if err != nil {
+		log.DefaultLogger().Reason(err).Errorf("Can't patch node %s", h.host)
+		return err
+	}
+	return nil
+}
+
+// renewLease writes this node's heartbeat Lease. A later failure does not
+// resume the annotation: the first success in this process is enough to
+// switch. The Lease is not deleted when renewal stops.
+func (h *HeartBeat) renewLease() {
+	if !h.clusterConfig.HeartbeatLeaseEnabled() {
+		return
+	}
+	if h.leases == nil || h.namespace == "" {
+		log.DefaultLogger().Errorf("HeartbeatLease is enabled but virt-handler has no lease client")
+		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
+		return
+	}
+
+	now := metav1.NewMicroTime(time.Now())
+	name := heartbeatlease.Name(h.host)
+	spec := coordinationv1.LeaseSpec{
+		HolderIdentity:       new(h.host),
+		LeaseDurationSeconds: pointer.P(heartbeatlease.DurationSeconds),
+		RenewTime:            &now,
+	}
+	data, err := json.Marshal(map[string]any{
+		"metadata": map[string]any{
+			"labels": map[string]string{
+				heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+			},
+			"annotations": map[string]string{
+				heartbeatlease.NodeAnnotation: h.host,
+			},
+		},
+		"spec": spec,
+	})
+	if err != nil {
+		log.DefaultLogger().Reason(err).Errorf("Can't marshal heartbeat lease %s", name)
+		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
+		return
+	}
+
+	_, err = h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+	if errors.IsNotFound(err) {
+		lease := &coordinationv1.Lease{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: h.namespace,
+				Labels: map[string]string{
+					heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+				},
+				Annotations: map[string]string{
+					heartbeatlease.NodeAnnotation: h.host,
+				},
+			},
+			Spec: spec,
+		}
+		_, err = h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
+		if errors.IsAlreadyExists(err) {
+			_, err = h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+		}
+	}
+	if err != nil {
+		log.DefaultLogger().Reason(err).Errorf("Can't renew heartbeat lease %s/%s", h.namespace, name)
+		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
+		return
+	}
+
+	metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalSuccess)
+	h.mu.Lock()
+	h.leaseRenewed = true
+	h.mu.Unlock()
 }
 
 // nodeLabels returns the labels virt-handler maintains on its own node.

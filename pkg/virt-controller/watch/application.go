@@ -154,6 +154,7 @@ type VirtControllerApp struct {
 	kvPodInformer   cache.SharedIndexInformer
 
 	nodeInformer   cache.SharedIndexInformer
+	leaseInformer  cache.SharedIndexInformer
 	nodeController *node.Controller
 
 	vmiCache      cache.Store
@@ -774,7 +775,11 @@ func (vca *VirtControllerApp) initCommon() {
 	}
 
 	recorder := vca.newRecorder(k8sv1.NamespaceAll, "node-controller")
-	vca.nodeController, err = node.NewController(vca.clientSet, vca.nodeInformer, vca.vmiInformer, recorder)
+	// Construct the Lease informer before leadership. Start() only runs
+	// informers that already exist, and onStartedLeading is what starts the
+	// factory for this process's controllers.
+	vca.leaseInformer = vca.informerFactory.Leases()
+	vca.nodeController, err = node.NewController(vca.clientSet, vca.nodeInformer, vca.vmiInformer, vca.leaseInformer, vca.kubevirtNamespace, vca.clusterConfig, recorder)
 	if err != nil {
 		panic(err)
 	}

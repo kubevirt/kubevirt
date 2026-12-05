@@ -76,6 +76,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/monitoring/rules"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
+	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/apply"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
@@ -96,8 +97,9 @@ const (
 	// +1 for ContainerPathVolumes webhook (always enabled in tests)
 	// +1 for virt-exportproxy HPA
 	// +2 for the host-device ValidatingAdmissionPolicy and its binding
-	resourceCount = 97 + virtTemplateResourceCount
-	patchCount    = 65 + virtTemplatePatchCount
+	// +2 for the handler heartbeat Lease ValidatingAdmissionPolicy and its binding
+	resourceCount = 99 + virtTemplateResourceCount
+	patchCount    = 67 + virtTemplatePatchCount
 	updateCount   = 33 + virtTemplateUpdateCount
 
 	// 1 because a temporary validation webhook is created to block new CRDs until api server is deployed
@@ -1491,6 +1493,7 @@ func (k *KubeVirtTestData) addAllWithExclusionMap(config *util.KubeVirtDeploymen
 
 	userName := components.ServiceAccountUsername(config.GetNamespace(), components.HandlerServiceAccountName)
 	all = append(all, vap.NewHandlerV1ValidatingAdmissionPolicy(userName), vap.NewHandlerV1ValidatingAdmissionPolicyBinding())
+	all = append(all, vap.NewHeartbeatLeaseValidatingAdmissionPolicy(userName), vap.NewHeartbeatLeaseValidatingAdmissionPolicyBinding())
 	controllerUser := components.ServiceAccountUsername(config.GetNamespace(), components.ControllerServiceAccountName)
 	all = append(all, vap.NewHostDevicesValidatingAdmissionPolicy(controllerUser), vap.NewHostDevicesValidatingAdmissionPolicyBinding(config.GetNamespace()))
 	if config.PluginsEnabled() {
@@ -2019,6 +2022,10 @@ var _ = Describe("KubeVirt Operator", func() {
 			Entry("unrelated lease created", "virt-controller", Added, 0),
 			Entry("unrelated lease deleted", "virt-controller", Deleted, 0),
 			Entry("unrelated lease tombstone", "virt-controller", "tombstone", 0),
+			Entry("heartbeat lease created", heartbeatlease.Name("worker-1"), Added, 0),
+			Entry("heartbeat lease deleted", heartbeatlease.Name("worker-1"), Deleted, 0),
+			Entry("heartbeat lease tombstone", heartbeatlease.Name("worker-1"), "tombstone", 0),
+			Entry("suppression lease created", heartbeatlease.SuppressionLeaseName, Added, 0),
 		)
 
 		DescribeTable("synchronization lease updates", func(name string, modify func(*coordinationv1.Lease), expected bool) {
