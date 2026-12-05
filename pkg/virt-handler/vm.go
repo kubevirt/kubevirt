@@ -36,6 +36,7 @@ import (
 	"time"
 
 	"github.com/opencontainers/cgroups"
+	"k8s.io/apimachinery/pkg/types"
 	"libvirt.org/go/libvirtxml"
 
 	k8sv1 "k8s.io/api/core/v1"
@@ -53,6 +54,7 @@ import (
 	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/config"
 	"kubevirt.io/kubevirt/pkg/controller"
 	drautil "kubevirt.io/kubevirt/pkg/dra"
@@ -965,9 +967,16 @@ func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineI
 
 	// Only issue vmi update if status has changed
 	if !equality.Semantic.DeepEqual(*oldStatus, vmi.Status) {
+		patchBytes, err := patch.New(
+			patch.WithTest("/status", *oldStatus),
+			patch.WithReplace("/status", vmi.Status),
+		).GeneratePayload()
+		if err != nil {
+			return err
+		}
 		key := controller.VirtualMachineInstanceKey(vmi)
 		c.vmiExpectations.SetExpectations(key, 1, 0)
-		_, err := c.vmiClient.VirtualMachineInstances(vmi.ObjectMeta.Namespace).Update(context.Background(), vmi, metav1.UpdateOptions{})
+		_, err = c.vmiClient.VirtualMachineInstances(vmi.ObjectMeta.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, patchBytes, metav1.PatchOptions{})
 		if err != nil {
 			c.vmiExpectations.SetExpectations(key, 0, 0)
 			return err
