@@ -70,6 +70,7 @@ import (
 	"kubevirt.io/kubevirt/tests/framework/checks"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
+	"kubevirt.io/kubevirt/tests/libdomain"
 	"kubevirt.io/kubevirt/tests/libkubevirt"
 	kvconfig "kubevirt.io/kubevirt/tests/libkubevirt/config"
 	"kubevirt.io/kubevirt/tests/libmigration"
@@ -643,6 +644,46 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Verifying second backup is a full backup")
 		verifyBackupTargetPVCOutput(virtClient, secondBackupPVC, vm.Name, 1, []int64{expectedDiskSize.Value()})
+	})
+
+	It("Backup falls back to Full after an abrupt shutdown and recovers to Incremental", func() {
+		const testDataSizeMB = 50
+
+		vm = createRunningCBTVM(virtClient, withCloudInitNoCloudDummy())
+		ns := testsuite.GetTestNamespace(vm)
+		pvcSize := getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize)
+		tracker := createBackupTracker(virtClient, vm)
+
+		By("Creating first full backup")
+		pvc := libstorage.CreateFSPVC("full-backup-pvc", ns, pvcSize, libstorage.WithStorageProfile())
+		backup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, pvc.Name, tracker.Name, waitBackupSucceeded)
+		Expect(backup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
+
+		vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		killQEMU(vmi)
+
+		By("Waiting for the VM to be restarted with a new VMI")
+		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(And(
+			HaveField("ObjectMeta.UID", Not(Equal(vmi.UID))),
+			matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected),
+		))
+		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+
+		By("Creating second backup - should fall back to Full since the bitmap is inconsistent")
+		pvc = libstorage.CreateFSPVC("fallback-backup-pvc", ns, pvcSize, libstorage.WithStorageProfile())
+		backup = createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, pvc.Name, tracker.Name, waitBackupSucceeded)
+		Expect(backup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
+
+		By(fmt.Sprintf("Writing %dMB of data and creating third backup - should be Incremental again", testDataSizeMB))
+		vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(console.LoginToAlpine(vmi)).To(Succeed())
+		Expect(console.RunCommand(vmi, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", testDataSizeMB), 2*time.Minute)).To(Succeed())
+		pvc = libstorage.CreateFSPVC("incremental-backup-pvc", ns, pvcSize, libstorage.WithStorageProfile())
+		backup = createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, pvc.Name, tracker.Name, waitBackupSucceeded)
+		Expect(backup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)))
+		verifyBackupTargetPVCOutput(virtClient, pvc, vm.Name, 1, []int64{testDataSizeMB * 1024 * 1024})
 	})
 
 	It("Backup stays incremental after hotplug volume removal and restart", func() {
@@ -1762,6 +1803,18 @@ func createExecutorPod(targetPVC *corev1.PersistentVolumeClaim) *corev1.Pod {
 	return runPodAndExpectPhase(pod, corev1.PodRunning)
 }
 
+// killQEMU kills QEMU with SIGKILL so it cannot store its persistent dirty bitmaps
+func killQEMU(vmi *v1.VirtualMachineInstance) {
+	By("Killing QEMU with SIGKILL so the persistent bitmaps are not stored")
+	domSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
+	Expect(err).ToNot(HaveOccurred())
+	emulator := filepath.Base(domSpec.Devices.Emulator)
+	pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+	Expect(err).ToNot(HaveOccurred())
+	_, err = exec.ExecuteCommandOnPod(pod, "compute", []string{"sh", "-c", "kill -9 $(pidof " + emulator + ")"})
+	Expect(err).ToNot(HaveOccurred(), "Should be able to kill QEMU")
+}
+
 func corruptBitmap(virtClient kubecli.KubevirtClient, namespace, pvcName, cbtOverlayPath string) {
 	pvc, err := virtClient.CoreV1().PersistentVolumeClaims(namespace).Get(context.Background(), pvcName, metav1.GetOptions{})
 	Expect(err).ToNot(HaveOccurred())
@@ -2185,7 +2238,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 			testDataSizeBytes = testDataSizeMB * 1024 * 1024
 		)
 
-		vm = createRunningCBTVMForOfflineBackup(virtClient)
+		vm = createRunningCBTVM(virtClient)
 
 		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 
@@ -2214,7 +2267,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 			testDataSizeBytes = testDataSizeMB * 1024 * 1024
 		)
 
-		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
+		vm = createRunningCBTVM(virtClient, withCloudInitNoCloudDummy())
 
 		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 		incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
@@ -2271,7 +2324,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 			testDataSizeBytes = testDataSizeMB * 1024 * 1024
 		)
 
-		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
+		vm = createRunningCBTVM(virtClient, withCloudInitNoCloudDummy())
 
 		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 
@@ -2314,7 +2367,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 	})
 
 	It("Offline push mode succeeds a second incremental with no changes since the base checkpoint", func() {
-		vm = createRunningCBTVMForOfflineBackup(virtClient)
+		vm = createRunningCBTVM(virtClient)
 
 		fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
 		emptyBackupPVC := libstorage.CreateFSPVC("empty-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
@@ -2349,7 +2402,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 	})
 
 	It("Offline pull mode succeeds a second incremental with no changes since the base checkpoint", func() {
-		vm = createRunningCBTVMForOfflineBackup(virtClient)
+		vm = createRunningCBTVM(virtClient)
 
 		_, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
 		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
@@ -2392,7 +2445,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 	It("Offline pull mode Full and Incremental Backup with endpoint verification", func() {
 		const testDataSizeMB = 50
 
-		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
+		vm = createRunningCBTVM(virtClient, withCloudInitNoCloudDummy())
 
 		By("Creating BackupTracker")
 		tracker := createBackupTracker(virtClient, vm)
@@ -2432,7 +2485,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 	})
 
 	It("holds VM start while an offline backup is in progress", func() {
-		vm = createRunningCBTVMForOfflineBackup(virtClient)
+		vm = createRunningCBTVM(virtClient)
 
 		tokenValue, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
 
@@ -2473,7 +2526,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 	})
 }))
 
-func createRunningCBTVMForOfflineBackup(virtClient kubecli.KubevirtClient, extraOpts ...libvmi.VMOption) *v1.VirtualMachine {
+func createRunningCBTVM(virtClient kubecli.KubevirtClient, extraOpts ...libvmi.VMOption) *v1.VirtualMachine {
 	dv := libdv.NewDataVolume(
 		libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
 		libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
