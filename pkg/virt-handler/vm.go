@@ -123,6 +123,7 @@ type VirtualMachineController struct {
 	heartBeat                *heartbeat.HeartBeat
 	heartBeatInterval        time.Duration
 	lastSeenPanicCount       sync.Map
+	postVMStopCalled         sync.Map
 	netConf                  netconf
 	sriovHotplugExecutorPool *executor.RateLimitedExecutorPool
 	vmiGlobalStore           cache.Store
@@ -984,7 +985,35 @@ func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineI
 				return err
 			}
 		}
+
+		// Call PostVMStop on the transition to a final phase, like PostVMStart above. The VMI can
+		// leave the cache before a later reconcile sees it in its final phase.
+		if vmi.IsFinal() {
+			if err := c.callPostVMStopHooks(vmi); err != nil {
+				return err
+			}
+		}
 	}
+
+	return nil
+}
+
+// callPostVMStopHooks calls the PostVMStop node hooks once per VMI for the lifetime of this
+// virt-handler. A restart of virt-handler can call them again, so hooks should be idempotent.
+func (c *VirtualMachineController) callPostVMStopHooks(vmi *v1.VirtualMachineInstance) error {
+	if c.pluginExecutor == nil {
+		return nil
+	}
+
+	if _, called := c.postVMStopCalled.Load(string(vmi.UID)); called {
+		return nil
+	}
+
+	if err := c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, c.host); err != nil {
+		return err
+	}
+
+	c.postVMStopCalled.Store(string(vmi.UID), struct{}{})
 
 	return nil
 }
@@ -1437,10 +1466,16 @@ func (c *VirtualMachineController) sync(key string,
 		}
 	}
 
-	if c.pluginExecutor != nil && vmiExists && vmi.IsFinal() && !domainAlive {
-		if err := c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, c.host); err != nil {
+	// Covers VMIs that were marked final by virt-controller rather than by the
+	// status update below, e.g. when the launcher pod disappeared.
+	if vmiExists && vmi.IsFinal() && !domainAlive {
+		if err := c.callPostVMStopHooks(vmi); err != nil {
 			return err
 		}
+	}
+
+	if !vmiExists && vmi.UID != "" {
+		c.postVMStopCalled.Delete(string(vmi.UID))
 	}
 
 	var syncErr error
