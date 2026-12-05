@@ -34,32 +34,45 @@ type DHCPInterfaceCache struct {
 }
 
 func ReadDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) (*DHCPConfig, error) {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+	dhcpCache, err := newDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
 	if err != nil {
 		return nil, err
 	}
 	return dhcpCache.Read()
 }
 
-func WriteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string, dhcpConfig *DHCPConfig) error {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+func WriteDHCPInterfaceCache(c anchoredCacheCreator, pid, ifaceName string, dhcpConfig *DHCPConfig) error {
+	dhcpCache, err := newAnchoredDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
 	if err != nil {
 		return err
 	}
 	return dhcpCache.Write(dhcpConfig)
 }
 
-func DeleteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) error {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+func DeleteDHCPInterfaceCache(c anchoredCacheCreator, pid, ifaceName string) error {
+	dhcpCache, err := newAnchoredDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
 	if err != nil {
 		return err
 	}
 	return dhcpCache.Delete()
 }
 
-func NewDHCPInterfaceCache(creator cacheCreator, pid string) DHCPInterfaceCache {
-	podRootFilesystemPath := fmt.Sprintf("/proc/%s/root", pid)
-	return DHCPInterfaceCache{creator.New(filepath.Join(podRootFilesystemPath, util.VirtPrivateDir))}
+func dhcpInterfaceCacheRoot(pid string) string {
+	return fmt.Sprintf("/proc/%s/root", pid)
+}
+
+// newDHCPInterfaceCache builds a cache for reading the DHCP cache file, which
+// lives under the virt-launcher container root.
+func newDHCPInterfaceCache(creator cacheCreator, pid string) DHCPInterfaceCache {
+	return DHCPInterfaceCache{creator.New(filepath.Join(dhcpInterfaceCacheRoot(pid), util.VirtPrivateDir))}
+}
+
+// newAnchoredDHCPInterfaceCache builds a cache for writing or removing the DHCP
+// cache file. The operation is anchored at the (untrusted) virt-launcher
+// container root so the remaining path is resolved without following symlinks
+// the launcher may have planted.
+func newAnchoredDHCPInterfaceCache(creator anchoredCacheCreator, pid string) DHCPInterfaceCache {
+	return DHCPInterfaceCache{creator.NewAnchored(dhcpInterfaceCacheRoot(pid), util.VirtPrivateDir)}
 }
 
 func (d DHCPInterfaceCache) IfaceEntry(ifaceName string) (DHCPInterfaceCache, error) {
