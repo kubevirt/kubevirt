@@ -547,7 +547,7 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 			snapshot := libstorage.NewSnapshot(vm.Name, vm.Namespace)
 			_, err = virtClient.VirtualMachineSnapshot(vm.Namespace).Create(context.Background(), snapshot, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			libstorage.WaitSnapshotSucceeded(virtClient, vm.Namespace, snapshot.Name)
+			libstorage.WaitSnapshotReady(virtClient, vm.Namespace, snapshot.Name)
 
 			By("Restoring the snapshot to a new VM")
 			newVMName := "restored-" + vm.Name

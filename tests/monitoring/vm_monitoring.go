@@ -248,7 +248,7 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 				context.Background(), snapshot, metav1.CreateOptions{},
 			)
 			Expect(err).ToNot(HaveOccurred())
-			libstorage.WaitSnapshotSucceeded(virtClient, vm.Namespace, snapshot.Name)
+			libstorage.WaitSnapshotReady(virtClient, vm.Namespace, snapshot.Name)
 
 			labels := map[string]string{
 				"name":          snapshot.Spec.Source.Name,
