@@ -145,7 +145,7 @@ var _ = Describe("Pool", func() {
 			recorder.IncludeObject = true
 
 			crInformer, _ := testutils.NewFakeInformerWithIndexersFor(&appsv1.ControllerRevision{}, cache.Indexers{
-				"vmpool": func(obj interface{}) ([]string, error) {
+				"vmpool": func(obj any) ([]string, error) {
 					cr := obj.(*appsv1.ControllerRevision)
 					for _, ref := range cr.OwnerReferences {
 						if ref.Kind == "VirtualMachinePool" {
@@ -313,7 +313,7 @@ var _ = Describe("Pool", func() {
 		It("should delete controller revisions when pool is being deleted", func() {
 			pool, _ := DefaultPool(1)
 			pool.Status.Replicas = 0
-			pool.DeletionTimestamp = pointer.P(metav1.Now())
+			pool.DeletionTimestamp = new(metav1.Now())
 
 			poolRevision := createPoolRevision(pool)
 
@@ -479,7 +479,7 @@ var _ = Describe("Pool", func() {
 
 			sanityExecute()
 
-			for x := 0; x < 10; x++ {
+			for range 10 {
 				testutils.ExpectEvent(recorder, common.SuccessfulCreateVirtualMachineReason)
 			}
 			// Check if only 10 are created
@@ -501,7 +501,7 @@ var _ = Describe("Pool", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(vmpool.Status.Replicas).To(Equal(int32(15)))
 
-			for x := 0; x < 10; x++ {
+			for range 10 {
 				testutils.ExpectEvent(recorder, common.SuccessfulDeleteVirtualMachineReason)
 			}
 			// Check if only 10 are deleted
@@ -523,7 +523,7 @@ var _ = Describe("Pool", func() {
 				if i >= 5 {
 					break
 				}
-				vm.DeletionTimestamp = pointer.P(metav1.Now())
+				vm.DeletionTimestamp = new(metav1.Now())
 				_, err := fakeVirtClient.KubevirtV1().VirtualMachines(pool.Namespace).Update(context.TODO(), vm, metav1.UpdateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 			}
@@ -538,7 +538,7 @@ var _ = Describe("Pool", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(newVMs.Items).To(HaveLen(5))
 
-			for x := 0; x < 5; x++ {
+			for range 5 {
 				testutils.ExpectEvent(recorder, common.SuccessfulDeleteVirtualMachineReason)
 			}
 			// Check if only 5 are deleted
@@ -986,7 +986,7 @@ var _ = Describe("Pool", func() {
 			vm1.Name = fmt.Sprintf("%s-0", pool.Name)
 			vm1.Spec = *indexVMSpec(&pool.Spec, 0)
 			vm1.Finalizers = []string{poolv1.VirtualMachinePoolControllerFinalizer}
-			vm1.DeletionTimestamp = pointer.P(metav1.Now())
+			vm1.DeletionTimestamp = new(metav1.Now())
 			vm1.UID = k8stypes.UID("123")
 
 			vm2 := vm.DeepCopy()
@@ -1049,7 +1049,7 @@ var _ = Describe("Pool", func() {
 				addDataVolume(createDataVolume(fmt.Sprintf("alpine-dv-%d", i), &vmlist.Items[i]))
 			}
 
-			pool.Spec.Replicas = pointer.P(int32(2))
+			pool.Spec.Replicas = new(int32(2))
 
 			_, err = fakeVirtClient.PoolV1beta1().VirtualMachinePools(pool.Namespace).Update(context.TODO(), pool, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -1133,8 +1133,8 @@ var _ = Describe("Pool", func() {
 			Expect(testing.FilterActions(&fakeVirtClient.Fake, "create", "virtualmachines")).To(HaveLen(3))
 		},
 			Entry("do not append index by default", nil),
-			Entry("do not append index if set to false", pointer.P(false)),
-			Entry("append index if set to true", pointer.P(true)),
+			Entry("do not append index if set to false", new(false)),
+			Entry("append index if set to true", new(true)),
 		)
 
 		DescribeTable("should respect name generation settings for CloudInit volumes", func(appendIndex *bool) {
@@ -1197,8 +1197,8 @@ var _ = Describe("Pool", func() {
 			Expect(testing.FilterActions(&fakeVirtClient.Fake, "create", "virtualmachines")).To(HaveLen(3))
 		},
 			Entry("do not append index by default", nil),
-			Entry("do not append index if set to false", pointer.P(false)),
-			Entry("append index if set to true", pointer.P(true)),
+			Entry("do not append index if set to false", new(false)),
+			Entry("append index if set to true", new(true)),
 		)
 
 		DescribeTable("should respect name generation settings for CloudInitConfigDrive volumes", func(appendIndex *bool) {
@@ -1261,8 +1261,8 @@ var _ = Describe("Pool", func() {
 			Expect(testing.FilterActions(&fakeVirtClient.Fake, "create", "virtualmachines")).To(HaveLen(3))
 		},
 			Entry("do not append index by default", nil),
-			Entry("do not append index if set to false", pointer.P(false)),
-			Entry("append index if set to true", pointer.P(true)),
+			Entry("do not append index if set to false", new(false)),
+			Entry("append index if set to true", new(true)),
 		)
 
 		It("should remove finalizer on vms when pool is marked for deletion and VMs are orphaned", func() {
@@ -1272,7 +1272,7 @@ var _ = Describe("Pool", func() {
 			vm.OwnerReferences = []metav1.OwnerReference{}
 			createVMsWithOrdinal(pool, 3, poolRevision, poolRevision, vm)
 
-			pool.DeletionTimestamp = pointer.P(metav1.Now())
+			pool.DeletionTimestamp = new(metav1.Now())
 			pool.ObjectMeta.Finalizers = []string{poolv1.VirtualMachinePoolControllerFinalizer}
 
 			_, err := fakeVirtClient.PoolV1beta1().VirtualMachinePools(pool.Namespace).Update(context.TODO(), pool, metav1.UpdateOptions{})
@@ -1429,7 +1429,7 @@ var _ = Describe("Pool", func() {
 			vm1 := vm.DeepCopy()
 			vm1.Name = fmt.Sprintf("%s-0", pool.Name)
 			vm1.Finalizers = []string{poolv1.VirtualMachinePoolControllerFinalizer}
-			vm1.DeletionTimestamp = pointer.P(metav1.Now())
+			vm1.DeletionTimestamp = new(metav1.Now())
 
 			vm2 := vm.DeepCopy()
 			vm2.Name = fmt.Sprintf("%s-1", pool.Name)
@@ -1449,7 +1449,7 @@ var _ = Describe("Pool", func() {
 		It("should cleanup VMs with autohealing when the threshold for Consecutive failures is exceeded", func() {
 			pool, vm := DefaultPool(1)
 			pool.Spec.Autohealing = &poolv1.VirtualMachinePoolAutohealingStrategy{
-				StartUpFailureThreshold: pointer.P(uint32(3)),
+				StartUpFailureThreshold: new(uint32(3)),
 			}
 
 			addPool(pool)
@@ -1590,7 +1590,7 @@ func DefaultPoolWithDataVolume(replicas int32) (*poolv1.VirtualMachinePool, *v1.
 			Spec: cdiv1.DataVolumeSpec{
 				Source: &cdiv1.DataVolumeSource{
 					Registry: &cdiv1.DataVolumeSourceRegistry{
-						URL: pointer.P("docker://registry:5000/kubevirt/alpine-container-disk-demo:devel"),
+						URL: new("docker://registry:5000/kubevirt/alpine-container-disk-demo:devel"),
 					},
 				},
 				PVC: &k8sv1.PersistentVolumeClaimSpec{
@@ -1600,7 +1600,7 @@ func DefaultPoolWithDataVolume(replicas int32) (*poolv1.VirtualMachinePool, *v1.
 							"storage": resource.MustParse("2Gi"),
 						},
 					},
-					StorageClassName: pointer.P("local"),
+					StorageClassName: new("local"),
 				},
 			},
 		},
@@ -1662,17 +1662,15 @@ func createReadyVMI(vm *v1.VirtualMachine, poolRevision *appsv1.ControllerRevisi
 	)
 	vmi.Spec = vm.Spec.Template.Spec
 	vmi.Labels = make(map[string]string)
-	for k, v := range vm.Spec.Template.ObjectMeta.Labels {
-		vmi.Labels[k] = v
-	}
+	maps.Copy(vmi.Labels, vm.Spec.Template.ObjectMeta.Labels)
 	vmi.Labels[v1.VirtualMachinePoolRevisionName] = poolRevision.Name
 	vmi.OwnerReferences = []metav1.OwnerReference{{
 		APIVersion:         v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
 		Kind:               v1.VirtualMachineGroupVersionKind.Kind,
 		Name:               vm.ObjectMeta.Name,
 		UID:                vm.ObjectMeta.UID,
-		Controller:         pointer.P(true),
-		BlockOwnerDeletion: pointer.P(true),
+		Controller:         new(true),
+		BlockOwnerDeletion: new(true),
 	}}
 	vmi.Status.Phase = v1.Running
 	vmi.Status.Conditions = []v1.VirtualMachineInstanceCondition{
@@ -1695,15 +1693,15 @@ func createDataVolume(name string, vm *v1.VirtualMachine) *cdiv1.DataVolume {
 					Kind:               v1.VirtualMachineGroupVersionKind.Kind,
 					Name:               vm.Name,
 					UID:                vm.UID,
-					Controller:         pointer.P(true),
-					BlockOwnerDeletion: pointer.P(true),
+					Controller:         new(true),
+					BlockOwnerDeletion: new(true),
 				},
 			},
 		},
 		Spec: cdiv1.DataVolumeSpec{
 			Source: &cdiv1.DataVolumeSource{
 				Registry: &cdiv1.DataVolumeSourceRegistry{
-					URL: pointer.P("docker://registry:5000/kubevirt/alpine-container-disk-demo:devel"),
+					URL: new("docker://registry:5000/kubevirt/alpine-container-disk-demo:devel"),
 				},
 			},
 			PVC: &k8sv1.PersistentVolumeClaimSpec{
@@ -1713,7 +1711,7 @@ func createDataVolume(name string, vm *v1.VirtualMachine) *cdiv1.DataVolume {
 						"storage": resource.MustParse("2Gi"),
 					},
 				},
-				StorageClassName: pointer.P("local"),
+				StorageClassName: new("local"),
 			},
 		},
 	}
