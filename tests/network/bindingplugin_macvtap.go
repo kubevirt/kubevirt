@@ -171,7 +171,7 @@ var _ = Describe(SIG("VirtualMachineInstance with macvtap network binding plugin
 
 				Expect(serverVMI.Status.Interfaces).NotTo(BeEmpty(), "a migrate-able VMI must have network interfaces")
 
-				serverIP, err = waitVMMacvtapIfaceIPReport(serverVMI, serverMAC, macvtapIfaceIPReportTimeout)
+				serverIP, err = waitVMMacvtapIfaceIPReport(serverVMI.Namespace, serverVMI.Name, serverMAC, macvtapIfaceIPReportTimeout)
 				Expect(err).NotTo(HaveOccurred(), "should have managed to figure out the IP of the server VMI")
 			})
 
@@ -209,10 +209,10 @@ func waitForPodCompleted(podNamespace, podName string) error {
 	return fmt.Errorf("pod hasn't completed, current Phase: %s", pod.Status.Phase)
 }
 
-func waitVMMacvtapIfaceIPReport(vmi *v1.VirtualMachineInstance, macAddress string, timeout time.Duration) (string, error) {
+func waitVMMacvtapIfaceIPReport(namespace, vmiName, macAddress string, timeout time.Duration) (string, error) {
 	var vmiIP string
 	err := virtwait.PollImmediately(time.Second, timeout, func(ctx context.Context) (done bool, err error) {
-		vmi, err := kubevirt.Client().VirtualMachineInstance(vmi.Namespace).Get(ctx, vmi.Name, metav1.GetOptions{})
+		vmi, err := kubevirt.Client().VirtualMachineInstance(namespace).Get(ctx, vmiName, metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
