@@ -150,7 +150,6 @@ linters:
       - tests/network/probes\.go$
       - tests/network/services\.go$
       - tests/network/sriov\.go$
-      - tests/network/vmi_infosource\.go$
       - tests/network/vmi_istio\.go$
       - tests/network/vmi_lifecycle\.go$
       - tests/network/vmi_multus\.go$
@@ -185,7 +184,6 @@ formatters:
       - tests/network/probes\.go$
       - tests/network/services\.go$
       - tests/network/sriov\.go$
-      - tests/network/vmi_infosource\.go$
       - tests/network/vmi_istio\.go$
       - tests/network/vmi_lifecycle\.go$
       - tests/network/vmi_multus\.go$
