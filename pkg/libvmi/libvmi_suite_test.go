@@ -17,7 +17,7 @@
  *
  */
 
-package libvmi
+package libvmi_test
 
 import (
 	"testing"
