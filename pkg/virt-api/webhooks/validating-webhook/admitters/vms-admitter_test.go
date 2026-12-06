@@ -204,7 +204,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			vmi := api.NewMinimalVMI("testvmi")
 			vm := &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					Running: pointer.P(false),
+					Running: new(false),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{
 						Spec: vmi.Spec,
 					},
@@ -241,7 +241,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			vm := &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					Running: pointer.P(false),
+					Running: new(false),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{
 						Spec: vmi.Spec,
 					},
@@ -264,12 +264,12 @@ var _ = Describe("Validating VM Admitter", func() {
 				},
 			})
 			vmi.Spec.Domain.Devices.GPUs = []v1.GPU{
-				{Name: "gpu0", DeviceName: "vendor.com/gpu0", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}}}},
-				{Name: "gpu1", DeviceName: "vendor.com/gpu1", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}}}},
+				{Name: "gpu0", DeviceName: "vendor.com/gpu0", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}}}},
+				{Name: "gpu1", DeviceName: "vendor.com/gpu1", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}}}},
 			}
 			vm := &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					Running:  pointer.P(false),
+					Running:  new(false),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{Spec: vmi.Spec},
 				},
 			}
@@ -288,7 +288,7 @@ var _ = Describe("Validating VM Admitter", func() {
 				DeletionTimestamp: &now,
 			},
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -308,7 +308,7 @@ var _ = Describe("Validating VM Admitter", func() {
 		})
 		vm := &v1.VirtualMachine{
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -332,7 +332,7 @@ var _ = Describe("Validating VM Admitter", func() {
 
 		vm := &v1.VirtualMachine{
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -355,7 +355,7 @@ var _ = Describe("Validating VM Admitter", func() {
 		}
 		vm := &v1.VirtualMachine{
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -381,7 +381,7 @@ var _ = Describe("Validating VM Admitter", func() {
 
 		vm := &v1.VirtualMachine{
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -416,7 +416,7 @@ var _ = Describe("Validating VM Admitter", func() {
 				Namespace: vmi.Namespace,
 			},
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: *vmi.Spec.DeepCopy(),
 				},
@@ -524,7 +524,7 @@ var _ = Describe("Validating VM Admitter", func() {
 				Namespace: vmi.Namespace,
 			},
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: *vmi.Spec.DeepCopy(),
 				},
@@ -696,7 +696,7 @@ var _ = Describe("Validating VM Admitter", func() {
 								Bus: "scsi",
 							},
 						},
-						DedicatedIOThread: pointer.P(true),
+						DedicatedIOThread: new(true),
 					},
 					VolumeSource: &v1.HotplugVolumeSource{
 						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
@@ -718,7 +718,7 @@ var _ = Describe("Validating VM Admitter", func() {
 								Bus: "virtio",
 							},
 						},
-						DedicatedIOThread: pointer.P(true),
+						DedicatedIOThread: new(true),
 					},
 					VolumeSource: &v1.HotplugVolumeSource{
 						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
@@ -875,7 +875,7 @@ var _ = Describe("Validating VM Admitter", func() {
 				Namespace: vmi.Namespace,
 			},
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -1155,7 +1155,7 @@ var _ = Describe("Validating VM Admitter", func() {
 
 			// generate fake userdata
 			userdata := ""
-			for i := 0; i < userDataLen; i++ {
+			for range userDataLen {
 				userdata = fmt.Sprintf("%sa", userdata)
 			}
 
@@ -1186,7 +1186,7 @@ var _ = Describe("Validating VM Admitter", func() {
 
 			// generate fake networkdata
 			networkdata := ""
-			for i := 0; i < networkDataLen; i++ {
+			for range networkDataLen {
 				networkdata = fmt.Sprintf("%sa", networkdata)
 			}
 
@@ -1457,7 +1457,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			enableLiveUpdate()
 			vm = &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					Running: pointer.P(false),
+					Running: new(false),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{
 						Spec: vmi.Spec,
 					},
@@ -1594,8 +1594,8 @@ var _ = Describe("Validating VM Admitter", func() {
 					Message: fmt.Sprintf("Guest memory must be %s aligned", resource.NewQuantity(memory.HotplugBlockAlignmentBytes, resource.BinarySI)),
 				}),
 				Entry("guest memory with hugepages is not properly aligned", func(vm *v1.VirtualMachine) {
-					vm.Spec.Template.Spec.Domain.Memory.Guest = pointer.P(resource.MustParse("2G"))
-					vm.Spec.Template.Spec.Domain.Memory.MaxGuest = pointer.P(resource.MustParse("16Gi"))
+					vm.Spec.Template.Spec.Domain.Memory.Guest = new(resource.MustParse("2G"))
+					vm.Spec.Template.Spec.Domain.Memory.MaxGuest = new(resource.MustParse("16Gi"))
 					vm.Spec.Template.Spec.Domain.Memory.Hugepages = &v1.Hugepages{PageSize: "1Gi"}
 				}, metav1.StatusCause{
 					Type:    metav1.CauseTypeFieldValueInvalid,
@@ -1610,7 +1610,7 @@ var _ = Describe("Validating VM Admitter", func() {
 					Message: "Memory hotplug is only available for x86_64 VMs",
 				}),
 				Entry("guest memory is less than 1Gi", func(vm *v1.VirtualMachine) {
-					vm.Spec.Template.Spec.Domain.Memory.Guest = pointer.P(resource.MustParse("512Mi"))
+					vm.Spec.Template.Spec.Domain.Memory.Guest = new(resource.MustParse("512Mi"))
 				}, metav1.StatusCause{
 					Type:    metav1.CauseTypeFieldValueInvalid,
 					Field:   "spec.template.spec.domain.memory.guest",
@@ -1635,7 +1635,7 @@ var _ = Describe("Validating VM Admitter", func() {
 		vmi := api.NewMinimalVMI("testvmi")
 		vm := &v1.VirtualMachine{
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -1684,7 +1684,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			Architecture: "amd64",
 			Domain: v1.DomainSpec{
 				Features: &v1.Features{ACPI: v1.FeatureState{Enabled: new(false)}},
-				Firmware: &v1.Firmware{Bootloader: &v1.Bootloader{EFI: &v1.EFI{SecureBoot: pointer.P(false)}}},
+				Firmware: &v1.Firmware{Bootloader: &v1.Bootloader{EFI: &v1.EFI{SecureBoot: new(false)}}},
 			},
 		}, false),
 		Entry("arm64 with ACPI explicitly disabled", v1.VirtualMachineInstanceSpec{
@@ -1708,7 +1708,7 @@ var _ = Describe("Validating VM Admitter", func() {
 		vmi := api.NewMinimalVMI("testvmi")
 		vm := &v1.VirtualMachine{
 			Spec: v1.VirtualMachineSpec{
-				Running: pointer.P(false),
+				Running: new(false),
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: vmi.Spec,
 				},
@@ -1773,7 +1773,7 @@ var _ = Describe("Validating virtualMachineState immutability", func() {
 	templateWithCapacity := func(class string, capacity string) *k8sv1.PersistentVolumeClaimTemplate {
 		return &k8sv1.PersistentVolumeClaimTemplate{
 			Spec: k8sv1.PersistentVolumeClaimSpec{
-				StorageClassName: pointer.P(class),
+				StorageClassName: new(class),
 				Resources: k8sv1.VolumeResourceRequirements{
 					Requests: k8sv1.ResourceList{
 						k8sv1.ResourceStorage: resource.MustParse(capacity),
@@ -1832,7 +1832,7 @@ var _ = Describe("Validating virtualMachineState immutability", func() {
 
 	It("should allow an otherwise-forbidden change while a restore is in progress", func() {
 		oldVM := vmWithState(&v1.VirtualMachineStateSpec{Source: &v1.VirtualMachineStateSource{Name: "x"}})
-		oldVM.Status.RestoreInProgress = pointer.P("my-vmrestore")
+		oldVM.Status.RestoreInProgress = new("my-vmrestore")
 		newVM := vmWithState(&v1.VirtualMachineStateSpec{Source: &v1.VirtualMachineStateSource{Name: "y"}})
 		causes := validateVirtualMachineStateImmutability(field, oldVM, newVM)
 		Expect(causes).To(BeEmpty())

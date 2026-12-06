@@ -73,7 +73,7 @@ var _ = Describe("Validating VirtualMachineClone Admitter", func() {
 		}),
 		Entry("Source with empty APIGroup", func() *k8sv1.TypedLocalObjectReference {
 			source := newValidObjReference()
-			source.APIGroup = pointer.P("")
+			source.APIGroup = new("")
 			return source
 		}),
 		Entry("Source with bad kind", func() *k8sv1.TypedLocalObjectReference {

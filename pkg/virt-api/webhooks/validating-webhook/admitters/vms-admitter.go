@@ -22,6 +22,7 @@ package admitters
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	admissionv1 "k8s.io/api/admission/v1"
 	k8sv1 "k8s.io/api/core/v1"
@@ -337,13 +338,7 @@ func validateRunStrategy(field *k8sfield.Path, spec *v1.VirtualMachineSpec, conf
 				Field:   field.Child("runStrategy").String(),
 			})
 		} else {
-			validRunStrategy := false
-			for _, strategy := range validRunStrategies {
-				if *spec.RunStrategy == strategy {
-					validRunStrategy = true
-					break
-				}
-			}
+			validRunStrategy := slices.Contains(validRunStrategies, *spec.RunStrategy)
 			if !validRunStrategy {
 				causes = append(causes, metav1.StatusCause{
 					Type:    metav1.CauseTypeFieldValueInvalid,
@@ -429,7 +424,6 @@ func (admitter *VMsAdmitter) validateVolumeRequests(ctx context.Context, vm *v1.
 
 	newSpec := vm.Spec.Template.Spec.DeepCopy()
 	for _, volumeRequest := range vm.Status.VolumeRequests {
-		volumeRequest := volumeRequest
 		name := ""
 		if volumeRequest.AddVolumeOptions != nil && volumeRequest.RemoveVolumeOptions != nil {
 			return []metav1.StatusCause{{

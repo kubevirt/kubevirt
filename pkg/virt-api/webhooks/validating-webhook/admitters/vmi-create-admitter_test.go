@@ -497,7 +497,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 	})
 
 	DescribeTable("should reject documents containing unknown or missing fields for", func(data string, validationResult string, gvr metav1.GroupVersionResource, review func(ctx context.Context, ar *admissionv1.AdmissionReview) *admissionv1.AdmissionResponse) {
-		input := map[string]interface{}{}
+		input := map[string]any{}
 		json.Unmarshal([]byte(data), &input)
 
 		ar := &admissionv1.AdmissionReview{
@@ -1059,7 +1059,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 		It("should reject greater hugepages.size than guest memory", func() {
 			vmi.Spec.Domain.Memory = &v1.Memory{
-				Guest:     pointer.P(resource.MustParse("64Mi")),
+				Guest:     new(resource.MustParse("64Mi")),
 				Hugepages: &v1.Hugepages{},
 			}
 			vmi.Spec.Domain.Memory.Hugepages.PageSize = "1Gi"
@@ -1351,7 +1351,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 		It("should allow BlockMultiQueue with CPU settings", func() {
 			vmi := api.NewMinimalVMI("testvm")
-			vmi.Spec.Domain.Devices.BlockMultiQueue = pointer.P(true)
+			vmi.Spec.Domain.Devices.BlockMultiQueue = new(true)
 			vmi.Spec.Domain.Resources.Limits = k8sv1.ResourceList{}
 			vmi.Spec.Domain.Resources.Limits[k8sv1.ResourceCPU] = resource.MustParse("5")
 
@@ -1361,7 +1361,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 		It("should ignore CPU settings for explicitly rejected BlockMultiQueue", func() {
 			vmi := api.NewMinimalVMI("testvm")
-			vmi.Spec.Domain.Devices.BlockMultiQueue = pointer.P(false)
+			vmi.Spec.Domain.Devices.BlockMultiQueue = new(false)
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(BeEmpty())
@@ -1390,7 +1390,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi := api.NewMinimalVMI("testvm")
 			vmi.Spec.Domain.IOThreadsPolicy = pointer.P(v1.IOThreadsPolicySupplementalPool)
 			vmi.Spec.Domain.IOThreads = &v1.DiskIOThreads{
-				SupplementalPoolThreadCount: pointer.P(uint32(0)),
+				SupplementalPoolThreadCount: new(uint32(0)),
 			}
 			vmi.Spec.Domain.CPU = &v1.CPU{
 				Cores:                 2,
@@ -1420,7 +1420,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 					DeviceName: "vendor.com/gpu_name",
 					VirtualGPUOptions: &v1.VGPUOptions{
 						Display: &v1.VGPUDisplayOptions{
-							Enabled: pointer.P(true),
+							Enabled: new(true),
 						},
 					},
 				},
@@ -1429,7 +1429,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 					DeviceName: "vendor.com/gpu_name1",
 					VirtualGPUOptions: &v1.VGPUOptions{
 						Display: &v1.VGPUDisplayOptions{
-							Enabled: pointer.P(true),
+							Enabled: new(true),
 						},
 					},
 				},
@@ -1458,14 +1458,14 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			Expect(causes[0].Field).To(Equal("fake.GPUs"))
 		},
 			Entry("two vGPUs whose ramFB is present with enabled unset",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}},
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}}),
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}},
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}}),
 			Entry("an unset ramFB alongside an absent ramFB",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}},
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: nil}),
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}},
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: nil}),
 			Entry("an unset ramFB alongside an explicitly enabled ramFB",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}},
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{Enabled: pointer.P(true)}}),
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}},
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{Enabled: new(true)}}),
 			Entry("an unset display defaults to enabled so its ramFB is counted",
 				&v1.VGPUDisplayOptions{Enabled: nil, RamFB: &v1.FeatureState{}},
 				&v1.VGPUDisplayOptions{Enabled: nil, RamFB: &v1.FeatureState{}}),
@@ -1476,16 +1476,16 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			Expect(causes).To(BeEmpty())
 		},
 			Entry("a single vGPU whose ramFB is present with enabled unset",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}}),
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}}),
 			Entry("two vGPUs with ramFB explicitly disabled",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{Enabled: pointer.P(false)}},
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{Enabled: pointer.P(false)}}),
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{Enabled: new(false)}},
+				&v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{Enabled: new(false)}}),
 			Entry("a disabled display is not counted even with ramFB enabled",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(false), RamFB: &v1.FeatureState{Enabled: pointer.P(true)}},
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(false), RamFB: &v1.FeatureState{Enabled: pointer.P(true)}}),
+				&v1.VGPUDisplayOptions{Enabled: new(false), RamFB: &v1.FeatureState{Enabled: new(true)}},
+				&v1.VGPUDisplayOptions{Enabled: new(false), RamFB: &v1.FeatureState{Enabled: new(true)}}),
 			Entry("a disabled display is not counted even with ramFB unset",
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(false), RamFB: &v1.FeatureState{}},
-				&v1.VGPUDisplayOptions{Enabled: pointer.P(false), RamFB: nil}),
+				&v1.VGPUDisplayOptions{Enabled: new(false), RamFB: &v1.FeatureState{}},
+				&v1.VGPUDisplayOptions{Enabled: new(false), RamFB: nil}),
 		)
 
 		It("should accept legacy GPU devices if PermittedHostDevices aren't set", func() {
@@ -1590,7 +1590,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				},
 			}
 			vmi.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
-				{Name: "claim1", ResourceClaimName: pointer.P("claim1")},
+				{Name: "claim1", ResourceClaimName: new("claim1")},
 			}
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
@@ -1626,7 +1626,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				},
 			}
 			vmi.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
-				{Name: "claim1", ResourceClaimName: pointer.P("claim1")},
+				{Name: "claim1", ResourceClaimName: new("claim1")},
 			}
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
@@ -1710,7 +1710,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				vmi.Spec.DNSConfig = dnsConfig
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(HaveLen(causeCount))
-				for i := 0; i < causeCount; i++ {
+				for i := range causeCount {
 					Expect(causes[i].Message).To(Equal(causeMessage[i]))
 				}
 			},
@@ -1742,7 +1742,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 					{Value: &dnsConfigTestOption},
 				},
 			}, 1, []string{"Option.Name must not be empty"}),
-			Entry("with DNSPolicy None and nil DNSConfig", k8sv1.DNSNone, interface{}(nil), 1,
+			Entry("with DNSPolicy None and nil DNSConfig", k8sv1.DNSNone, any(nil), 1,
 				[]string{fmt.Sprintf("must provide `dnsConfig` when `dnsPolicy` is %s", k8sv1.DNSNone)}),
 		)
 
@@ -2751,7 +2751,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 			vmi.Spec.Domain.Features = &v1.Features{
 				SMM: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			}
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
@@ -2783,7 +2783,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(false),
+						SecureBoot: new(false),
 					},
 				},
 			}
@@ -2798,7 +2798,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				vmi.Spec.Domain.Firmware = &v1.Firmware{
 					Bootloader: &v1.Bootloader{
 						EFI: &v1.EFI{
-							SecureBoot: pointer.P(true),
+							SecureBoot: new(true),
 						},
 					},
 				}
@@ -2835,7 +2835,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 			It("should accept ARM64 EFI without SecureBoot and without ARM64SecureBoot feature gate", func() {
 				enableFeatureGates(featuregate.MultiArchitecture)
-				vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = pointer.P(false)
+				vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = new(false)
 
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(BeEmpty())
@@ -2847,7 +2847,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(true),
+						SecureBoot: new(true),
 					},
 				},
 			}
@@ -2863,7 +2863,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(true),
+						SecureBoot: new(true),
 					},
 				},
 			}
@@ -2878,7 +2878,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 			vmi.Spec.Domain.Features = &v1.Features{
 				SMM: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			}
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
@@ -2929,7 +2929,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(true),
+						SecureBoot: new(true),
 					},
 				},
 			}
@@ -3069,7 +3069,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(false),
+						SecureBoot: new(false),
 					},
 				},
 			}
@@ -3107,10 +3107,10 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject when SecureBoot is enabled", func() {
 			vmi.Spec.Domain.Features = &v1.Features{
 				SMM: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			}
-			vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = pointer.P(true)
+			vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = new(true)
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
 			Expect(causes[0].Message).To(ContainSubstring("SEV does not work along with SecureBoot"))
@@ -3173,7 +3173,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			It("should reject when persistent EFI variables are enabled", func() {
-				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(HaveLen(1))
 				Expect(causes[0].Type).To(Equal(metav1.CauseTypeFieldValueInvalid))
@@ -3182,7 +3182,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			It("should accept when persistent EFI variables are disabled", func() {
-				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(false)
+				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(false)
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(BeEmpty())
 			})
@@ -3221,7 +3221,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(false),
+						SecureBoot: new(false),
 					},
 				},
 			}
@@ -3232,7 +3232,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject when SMM is enabled", func() {
 			vmi.Spec.Domain.Features = &v1.Features{
 				SMM: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			}
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
@@ -3244,13 +3244,13 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: pointer.P(true),
+						SecureBoot: new(true),
 					},
 				},
 			}
 			vmi.Spec.Domain.Features = &v1.Features{
 				SMM: &v1.FeatureState{
-					Enabled: pointer.P(false),
+					Enabled: new(false),
 				},
 			}
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
@@ -3309,7 +3309,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 
 		It("should reject when persistent EFI variables are enabled", func() {
-			vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+			vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
 			Expect(causes[0].Type).To(Equal(metav1.CauseTypeFieldValueInvalid))
@@ -3318,7 +3318,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 
 		It("should accept when persistent EFI variables are disabled", func() {
-			vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(false)
+			vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(false)
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(BeEmpty())
 		})
@@ -3343,7 +3343,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			It("should accept vmi with vsocks defined", func() {
-				vmi.Spec.Domain.Devices.AutoattachVSOCK = pointer.P(true)
+				vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(BeEmpty())
 			})
@@ -3352,7 +3352,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		Context("feature gate disabled", func() {
 			It("should reject when the feature gate is disabled", func() {
 				withDisabledFeatureGates(featuregate.VSOCKGate)
-				vmi.Spec.Domain.Devices.AutoattachVSOCK = pointer.P(true)
+				vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(HaveLen(1))
 				Expect(causes[0].Message).To(ContainSubstring(fmt.Sprintf("%s feature gate is not enabled", featuregate.VSOCKGate)))
@@ -4005,7 +4005,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		enablePersistentReservation := func() {
 			kvConfig := kv.DeepCopy()
 			kvConfig.Spec.Configuration.PersistentReservationConfiguration = &v1.PersistentReservationConfiguration{
-				Enabled: pointer.P(true),
+				Enabled: new(true),
 			}
 			testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvConfig)
 		}
@@ -4219,7 +4219,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 
 		It("should reject when autoattachGraphicsDevice is set to false", func() {
-			vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = pointer.P(false)
+			vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = new(false)
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
 			Expect(causes[0].Type).To(Equal(metav1.CauseTypeFieldValueInvalid))
@@ -4344,7 +4344,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				libvmi.WithResourceMemory("128M"),
 				libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
 					Name:              "my-gpu-claim",
-					ResourceClaimName: pointer.P("my-gpu-claim"),
+					ResourceClaimName: new("my-gpu-claim"),
 				}),
 			)
 			vmi.Spec.Domain.Devices.GPUs = []v1.GPU{
@@ -4386,7 +4386,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
 				{
 					Name:              "my-gpu-claim",
-					ResourceClaimName: pointer.P("my-gpu-claim"),
+					ResourceClaimName: new("my-gpu-claim"),
 				},
 			}
 
@@ -4439,7 +4439,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
 				{
 					Name:              "my-gpu-claim",
-					ResourceClaimName: pointer.P("my-gpu-claim"),
+					ResourceClaimName: new("my-gpu-claim"),
 				},
 			}
 
@@ -4490,7 +4490,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 		DescribeTable("should accept valid values", func(value v1.EmulationPolicy) {
 			enableFeatureGates(featuregate.CrossArchitectureVirtualization)
-			vmi.Spec.EmulationPolicy = pointer.P(value)
+			vmi.Spec.EmulationPolicy = new(value)
 
 			ar, err := newAdmissionReviewForVMICreation(vmi)
 			Expect(err).ToNot(HaveOccurred())
@@ -4653,13 +4653,13 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				Relaxed: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				Runtime: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				Reset: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4673,7 +4673,7 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				EVMCS: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4699,7 +4699,7 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				EVMCS: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4715,10 +4715,10 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				EVMCS: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				VAPIC: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4742,10 +4742,10 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				EVMCS: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				VAPIC: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4769,10 +4769,10 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				EVMCS: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				VAPIC: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4786,13 +4786,13 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				Relaxed: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				SyNIC: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				SyNICTimer: &v1.SyNICTimer{
-					FeatureState: v1.FeatureState{Enabled: pointer.P(true)},
+					FeatureState: v1.FeatureState{Enabled: new(true)},
 				},
 			},
 		}
@@ -4806,16 +4806,16 @@ var _ = Describe("additional tests", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				Relaxed: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				VPIndex: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				SyNIC: &v1.FeatureState{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				},
 				SyNICTimer: &v1.SyNICTimer{
-					FeatureState: v1.FeatureState{Enabled: pointer.P(true)},
+					FeatureState: v1.FeatureState{Enabled: new(true)},
 				},
 			},
 		}
