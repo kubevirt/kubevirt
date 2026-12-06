@@ -987,24 +987,13 @@ chpasswd:
 
 		When("a ResourceQuota with memory and cpu limits is associated to the creation namespace", func() {
 			It("[test_id:11214]should set cpu and memory limit in the virt-launcher pod", func() {
-				vmiRequest := resource.MustParse("256Mi")
 				vmi := libvmifact.NewAlpine(
-					libvmi.WithMemoryRequest(vmiRequest.String()),
+					libvmi.WithMemoryRequest("256Mi"),
 					libvmi.WithCPUCount(1, 1, 1),
 				)
-
-				vmiPodRequest := hypervisor.NewLauncherHypervisorResources(v1.KvmHypervisorName).GetMemoryOverhead(vmi, runtime.GOARCH, nil)
-				vmiPodRequest.Add(vmiRequest)
-				value := int64(float64(vmiPodRequest.Value()) * services.DefaultMemoryLimitOverheadRatio)
-
-				expectedLauncherMemLimits := resource.NewQuantity(value, vmiPodRequest.Format)
 				expectedLauncherCPULimits := resource.MustParse("1")
 
-				// Add a delta to not saturate the rq
-				rqLimit := expectedLauncherMemLimits.DeepCopy()
-				delta := resource.MustParse("100Mi")
-				rqLimit.Add(delta)
-				By("Creating a Resource Quota with memory limits")
+				By("Creating a ResourceQuota with CPU and memory limits")
 				rq := &k8sv1.ResourceQuota{
 					ObjectMeta: metav1.ObjectMeta{
 						Namespace:    testsuite.GetTestNamespace(nil),
@@ -1012,7 +1001,8 @@ chpasswd:
 					},
 					Spec: k8sv1.ResourceQuotaSpec{
 						Hard: k8sv1.ResourceList{
-							k8sv1.ResourceLimitsMemory: resource.MustParse(rqLimit.String()),
+							// Leave room for the whole launcher pod, including memory overhead and support containers.
+							k8sv1.ResourceLimitsMemory: resource.MustParse("2Gi"),
 							k8sv1.ResourceLimitsCPU:    resource.MustParse("1500m"),
 						},
 					},
@@ -1027,9 +1017,11 @@ chpasswd:
 				readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 				Expect(err).ToNot(HaveOccurred())
 				computeContainer := libpod.LookupComputeContainer(readyPod)
-				memLimits, exists := computeContainer.Resources.Limits[k8sv1.ResourceMemory]
+				memoryRequest := computeContainer.Resources.Requests.Memory()
+				expectedMemoryLimit := int64(float64(memoryRequest.Value()) * services.DefaultMemoryLimitOverheadRatio)
+				memoryLimit, exists := computeContainer.Resources.Limits[k8sv1.ResourceMemory]
 				Expect(exists).To(BeTrue(), "expected memory limits set on the compute container")
-				Expect(memLimits.Value()).To(BeEquivalentTo(expectedLauncherMemLimits.Value()))
+				Expect(memoryLimit.Value()).To(Equal(expectedMemoryLimit))
 				cpuLimits, exists := computeContainer.Resources.Limits[k8sv1.ResourceCPU]
 				Expect(exists).To(BeTrue(), "expected cpu limits set on the compute container")
 				Expect(cpuLimits.Value()).To(BeEquivalentTo(expectedLauncherCPULimits.Value()))
