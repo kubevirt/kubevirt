@@ -65,11 +65,7 @@ pkg/util/nodes
 pkg/util/ratelimiter
 pkg/util/trace
 pkg/util/webhooks/validating-webhooks
-pkg/virt-api/definitions
-pkg/virt-api/rest
-pkg/virt-api/webhooks/fuzz
-pkg/virt-api/webhooks/mutating-webhook
-pkg/virt-api/webhooks/validating-webhook
+pkg/virt-api
 pkg/virt-config/featuregate
 pkg/virt-controller/leaderelectionconfig
 pkg/virt-controller/services
