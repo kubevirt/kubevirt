@@ -196,7 +196,6 @@ linters:
       - builtin$
       - examples$
       - (^|/)vendor/
-      - tests/network/bindingplugin_macvtap\.go$
       - tests/network/hotplug_bridge\.go$
       - tests/network/networkpolicy\.go$
       - tests/network/port_forward\.go$
@@ -225,7 +224,6 @@ formatters:
       - builtin$
       - examples$
       - (^|/)vendor/
-      - tests/network/bindingplugin_macvtap\.go$
       - tests/network/hotplug_bridge\.go$
       - tests/network/networkpolicy\.go$
       - tests/network/port_forward\.go$
