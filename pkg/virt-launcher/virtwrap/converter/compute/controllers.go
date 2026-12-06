@@ -33,7 +33,6 @@ import (
 type ControllersDomainConfigurator struct {
 	isUSBNeeded               bool
 	scsiModel                 string
-	totalThreads              uint
 	useLaunchSecuritySEV      bool
 	useLaunchSecurityPV       bool
 	supportPCIHole64Disabling bool
@@ -64,7 +63,7 @@ func (c ControllersDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance,
 	}
 
 	if requiresSCSIController(vmi) {
-		scsiControllerDriver := c.configureSCSIControllerDriver(vmi, c.totalThreads, controllerDriver.DeepCopy())
+		scsiControllerDriver := c.configureSCSIControllerDriver(vmi, controllerDriver.DeepCopy())
 		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newSCSIController(c.scsiModel, scsiControllerDriver))
 	}
 
@@ -92,12 +91,6 @@ func ControllersWithUSBNeeded(isUSBNeeded bool) controllersOption {
 func ControllersWithSCSIModel(scsiModel string) controllersOption {
 	return func(c *ControllersDomainConfigurator) {
 		c.scsiModel = scsiModel
-	}
-}
-
-func ControllersWithSCSIIOThreads(totalThreads uint) controllersOption {
-	return func(c *ControllersDomainConfigurator) {
-		c.totalThreads = totalThreads
 	}
 }
 
@@ -239,11 +232,28 @@ func (c ControllersDomainConfigurator) shouldConfigSCSIThread(vmi *v1.VirtualMac
 	}
 }
 
+func (c ControllersDomainConfigurator) scsiControllerThreads(vmi *v1.VirtualMachineInstance) uint {
+	// only want to assign threads if the feature gate is enabled and an iothreads policy is set
+	if !c.scsiMultiIOThreadEnabled || !iothreads.HasIOThreads(vmi) || vmi.Spec.Domain.IOThreadsPolicy == nil {
+		return 0
+	}
+
+	ioThreadCount, autoThreads := iothreads.GetIOThreadsCountType(vmi)
+	if *vmi.Spec.Domain.IOThreadsPolicy == v1.IOThreadsPolicySupplementalPool {
+		return uint(ioThreadCount)
+	}
+
+	// when supplemental pool is not set, limit the number of threads to the number of vCPUs
+	// this is to avoid over-allocating threads and causing performance degradation
+	vcpus := uint(vcpu.CalculateRequestedVCPUs(vcpu.GetCPUTopology(vmi)))
+	return uint(iothreads.AutoPoolSize(autoThreads, vcpus))
+}
+
 func (c ControllersDomainConfigurator) configureSCSIControllerDriver(
 	vmi *v1.VirtualMachineInstance,
-	totalThreads uint,
 	scsiControllerDriver *api.ControllerDriver,
 ) *api.ControllerDriver {
+	totalThreads := c.scsiControllerThreads(vmi)
 	configureIOThreads := totalThreads != 0 && c.shouldConfigSCSIThread(vmi)
 	multiQueueDisabled := vmi.Spec.Domain.Devices.BlockMultiQueue != nil && !*vmi.Spec.Domain.Devices.BlockMultiQueue
 	if !configureIOThreads && !multiQueueDisabled {
