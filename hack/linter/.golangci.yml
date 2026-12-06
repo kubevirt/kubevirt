@@ -29,6 +29,7 @@ linters:
     - nolintlint
     - rowserrcheck
     - staticcheck
+    - testpackage
     - unconvert
     - unused
     - whitespace
@@ -125,6 +126,67 @@ linters:
       - linters:
           - staticcheck
         text: 'SA1019: checks.SkipTestIfNoCPUManager'
+      # Existing in-package tests in directories already covered by lint-paths.txt.
+      - linters: [testpackage]
+        path: 'pkg/downwardmetrics/scraper/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/dra/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/instancetype/compatibility/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/common/client/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/common/labels/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/common/vmisync/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-controller/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-exportproxy/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-handler/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-handler/collector/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-handler/domainstats/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-handler/gpuinfo/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-handler/migrationdomainstats/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/metrics/virt-synchronization-controller/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/monitoring/rules/alerts/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/network/dns/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/network/domainspec/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/storage/host-disk/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/storage/oci/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/tpm/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-handler/ksm/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/premigration-hook-server/vgpuhook/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/access-credentials/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/agent-poller/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/converter/arch/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/converter/iothreads/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/converter/translate/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/network/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'pkg/virt-launcher/virtwrap/storage/diskdriver/[^/]+_test[.]go$'
+      - linters: [testpackage]
+        path: 'tests/integration/framework/[^/]+_test[.]go$'
       - linters:
           - mnd
         source: 'Log\.V\('

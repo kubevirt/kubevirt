@@ -17,26 +17,28 @@
  *
  */
 
-package libvmi
+package libvmi_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/types"
+
+	"kubevirt.io/kubevirt/pkg/libvmi"
 )
 
 var _ = DescribeTable("WithUefi configures Secure Boot for the selected architecture",
-	func(opts []Option, secureBoot bool, expectedFeatures types.GomegaMatcher) {
-		vmi := New(opts...)
+	func(opts []libvmi.Option, secureBoot bool, expectedFeatures types.GomegaMatcher) {
+		vmi := libvmi.New(opts...)
 		Expect(vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot).To(HaveValue(Equal(secureBoot)))
 		Expect(vmi.Spec.Domain.Features).To(expectedFeatures)
 	},
 	Entry("ARM64 Secure Boot does not enable SMM",
-		[]Option{WithArchitecture("arm64"), WithUefi(true)}, true, Or(BeNil(), HaveField("SMM", BeNil()))),
+		[]libvmi.Option{libvmi.WithArchitecture("arm64"), libvmi.WithUefi(true)}, true, Or(BeNil(), HaveField("SMM", BeNil()))),
 	Entry("amd64 Secure Boot enables SMM",
-		[]Option{WithArchitecture("amd64"), WithUefi(true)}, true, HaveField("SMM.Enabled", HaveValue(BeTrue()))),
+		[]libvmi.Option{libvmi.WithArchitecture("amd64"), libvmi.WithUefi(true)}, true, HaveField("SMM.Enabled", HaveValue(BeTrue()))),
 	Entry("Secure Boot without an explicit architecture enables SMM",
-		[]Option{WithUefi(true)}, true, HaveField("SMM.Enabled", HaveValue(BeTrue()))),
+		[]libvmi.Option{libvmi.WithUefi(true)}, true, HaveField("SMM.Enabled", HaveValue(BeTrue()))),
 	Entry("ARM64 EFI without Secure Boot does not enable SMM",
-		[]Option{WithArchitecture("arm64"), WithUefi(false)}, false, Or(BeNil(), HaveField("SMM", BeNil()))),
+		[]libvmi.Option{libvmi.WithArchitecture("arm64"), libvmi.WithUefi(false)}, false, Or(BeNil(), HaveField("SMM", BeNil()))),
 )
