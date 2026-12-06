@@ -17,7 +17,7 @@ var _ = Describe("VSOCK", func() {
 
 	newRandomVMIsWithORWithoutVSOCK := func(totalVMINum, vsockVMINum int) []*virtv1.VirtualMachineInstance {
 		var vmis []*virtv1.VirtualMachineInstance
-		for i := 0; i < totalVMINum; i++ {
+		for i := range totalVMINum {
 			vmi := libvmifact.NewCirros()
 			// NewCirros isn't guaranteed to have a unique name.
 			vmi.Name = fmt.Sprintf("%s-%d", vmi.Name, i)

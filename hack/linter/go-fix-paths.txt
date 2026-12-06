@@ -82,6 +82,7 @@ pkg/virt-controller/watch/util
 pkg/virt-controller/watch/vm
 pkg/virt-controller/watch/vmi
 pkg/virt-controller/watch/volume-migration
+pkg/virt-controller/watch/vsock
 pkg/virt-handler
 pkg/virt-launcher/metadata
 pkg/virt-launcher/notify-client
