@@ -10,8 +10,6 @@ import (
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/client-go/tools/cache"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
-
 	virtv1 "kubevirt.io/api/core/v1"
 )
 
@@ -53,7 +51,7 @@ var _ = Describe("Hinter", func() {
 		g.Expect(GetTscFrequencyRequirement(vmi).Type).ToNot(g.Equal(NotRequired))
 		g.Expect(hinter.TopologyHintsForVMI(vmi)).To(g.Equal(
 			&virtv1.TopologyHints{
-				TSCFrequency: pointer.P(int64(12)),
+				TSCFrequency: new(int64(12)),
 			},
 		))
 	})
@@ -90,7 +88,7 @@ func hinterWithNodes(nodes ...*v1.Node) *topologyHinter {
 	return &topologyHinter{
 		clusterConfig: stubClusterConfigurer{},
 		nodeStore: &cache.FakeCustomStore{
-			ListFunc: func() []interface{} {
+			ListFunc: func() []any {
 				return NodesToObjects(nodes...)
 			},
 		},
@@ -100,21 +98,21 @@ func hinterWithNodes(nodes ...*v1.Node) *topologyHinter {
 func hinterWithVMIs(vmis ...*virtv1.VirtualMachineInstance) *topologyHinter {
 	return &topologyHinter{
 		vmiStore: &cache.FakeCustomStore{
-			ListFunc: func() []interface{} {
+			ListFunc: func() []any {
 				return VMIsToObjects(vmis...)
 			},
 		},
 	}
 }
 
-func NodesToObjects(nodes ...*v1.Node) (objs []interface{}) {
+func NodesToObjects(nodes ...*v1.Node) (objs []any) {
 	for i := range nodes {
 		objs = append(objs, nodes[i])
 	}
 	return
 }
 
-func VMIsToObjects(vmis ...*virtv1.VirtualMachineInstance) (objs []interface{}) {
+func VMIsToObjects(vmis ...*virtv1.VirtualMachineInstance) (objs []any) {
 	for i := range vmis {
 		objs = append(objs, vmis[i])
 	}

@@ -77,6 +77,7 @@ pkg/virt-controller/watch/node
 pkg/virt-controller/watch/pool
 pkg/virt-controller/watch/replicaset
 pkg/virt-controller/watch/testing
+pkg/virt-controller/watch/topology
 pkg/virt-controller/watch/util
 pkg/virt-controller/watch/vm
 pkg/virt-controller/watch/vmi

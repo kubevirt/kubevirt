@@ -56,8 +56,8 @@ func TSCFrequencyFromNode(node *v1.Node) (frequency int64, scalable bool, err er
 
 func TSCFrequenciesOnNode(node *v1.Node) (frequencies []int64) {
 	for key := range node.Labels {
-		if strings.HasPrefix(key, TSCFrequencySchedulingLabel+"-") {
-			freq, err := strconv.ParseInt(strings.TrimPrefix(key, TSCFrequencySchedulingLabel+"-"), 10, 64)
+		if after, ok := strings.CutPrefix(key, TSCFrequencySchedulingLabel+"-"); ok {
+			freq, err := strconv.ParseInt(after, 10, 64)
 			if err != nil {
 				log.DefaultLogger().Object(node).Reason(err).Errorf("Label %s is invalid", key)
 				continue

@@ -88,7 +88,7 @@ func Or(predicates ...FilterPredicateFunc) FilterPredicateFunc {
 	}
 }
 
-func FilterNodesFromCache(objs []interface{}, predicates ...FilterPredicateFunc) []*v1.Node {
+func FilterNodesFromCache(objs []any, predicates ...FilterPredicateFunc) []*v1.Node {
 	match := []*v1.Node{}
 	for _, obj := range objs {
 		node := obj.(*v1.Node)
