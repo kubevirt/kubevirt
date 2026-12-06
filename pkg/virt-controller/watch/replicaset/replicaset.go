@@ -119,7 +119,7 @@ func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(c.runWorker, time.Second, stopCh)
 	}
 
@@ -271,7 +271,7 @@ func (c *Controller) scale(rs *virtv1.VirtualMachineInstanceReplicaSet, vmis []*
 		// TODO: Possible deletion order: not yet running VMIs < migrating VMIs < other
 		deleteCandidates := vmis[0:maxDiff]
 		c.expectations.ExpectDeletions(rsKey, controller.VirtualMachineInstanceKeys(deleteCandidates))
-		for i := 0; i < maxDiff; i++ {
+		for i := range maxDiff {
 			go func(idx int) {
 				defer wg.Done()
 				deleteCandidate := vmis[idx]
@@ -420,7 +420,7 @@ func (c *Controller) getMatchingControllers(vmi *virtv1.VirtualMachineInstance) 
 }
 
 // When a vmi is created, enqueue the replica set that manages it and update its expectations.
-func (c *Controller) addVirtualMachine(obj interface{}) {
+func (c *Controller) addVirtualMachine(obj any) {
 	vmi := obj.(*virtv1.VirtualMachineInstance)
 
 	if vmi.DeletionTimestamp != nil {
@@ -463,7 +463,7 @@ func (c *Controller) addVirtualMachine(obj interface{}) {
 // When a vmi is updated, figure out what replica set/s manage it and wake them
 // up. If the labels of the vmi have changed we need to awaken both the old
 // and new replica set. old and cur must be *metav1.VirtualMachineInstance types.
-func (c *Controller) updateVirtualMachine(old, cur interface{}) {
+func (c *Controller) updateVirtualMachine(old, cur any) {
 	curVMI := cur.(*virtv1.VirtualMachineInstance)
 	oldVMI := old.(*virtv1.VirtualMachineInstance)
 	if curVMI.ResourceVersion == oldVMI.ResourceVersion {
@@ -526,7 +526,7 @@ func (c *Controller) updateVirtualMachine(old, cur interface{}) {
 
 // When a vmi is deleted, enqueue the replica set that manages the vmi and update its expectations.
 // obj could be an *metav1.VirtualMachineInstance, or a DeletionFinalStateUnknown marker item.
-func (c *Controller) deleteVirtualMachine(obj interface{}) {
+func (c *Controller) deleteVirtualMachine(obj any) {
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 
 	// When a delete is dropped, the relist will notice a vmi in the store not
@@ -563,19 +563,19 @@ func (c *Controller) deleteVirtualMachine(obj interface{}) {
 	c.enqueueReplicaSet(rs)
 }
 
-func (c *Controller) addReplicaSet(obj interface{}) {
+func (c *Controller) addReplicaSet(obj any) {
 	c.enqueueReplicaSet(obj)
 }
 
-func (c *Controller) deleteReplicaSet(obj interface{}) {
+func (c *Controller) deleteReplicaSet(obj any) {
 	c.enqueueReplicaSet(obj)
 }
 
-func (c *Controller) updateReplicaSet(_, curr interface{}) {
+func (c *Controller) updateReplicaSet(_, curr any) {
 	c.enqueueReplicaSet(curr)
 }
 
-func (c *Controller) enqueueReplicaSet(obj interface{}) {
+func (c *Controller) enqueueReplicaSet(obj any) {
 	logger := log.Log
 	rs := obj.(*virtv1.VirtualMachineInstanceReplicaSet)
 	key, err := controller.KeyFunc(rs)
@@ -774,7 +774,7 @@ func (c *Controller) cleanFinishedVmis(rs *virtv1.VirtualMachineInstanceReplicaS
 	log.Log.V(4).Object(rs).Info("Delete finished VM's")
 	deleteCandidates := vmis[0:diff]
 	c.expectations.ExpectDeletions(rsKey, controller.VirtualMachineInstanceKeys(deleteCandidates))
-	for i := 0; i < diff; i++ {
+	for i := range diff {
 		go func(idx int) {
 			defer wg.Done()
 			deleteCandidate := vmis[idx]
