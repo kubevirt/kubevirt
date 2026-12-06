@@ -71,6 +71,7 @@ pkg/virt-controller/services
 pkg/virt-controller/watch/clone
 pkg/virt-controller/watch/common
 pkg/virt-controller/watch/descheduler
+pkg/virt-controller/watch/drain
 pkg/virt-controller/watch/migration
 pkg/virt-controller/watch/util
 pkg/virt-controller/watch/vm
