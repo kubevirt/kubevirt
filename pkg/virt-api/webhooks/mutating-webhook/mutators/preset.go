@@ -21,6 +21,7 @@ package mutators
 
 import (
 	"fmt"
+	"maps"
 
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -42,7 +43,7 @@ func listPresets(vmiPresetInformer cache.SharedIndexInformer, namespace string) 
 	indexer := vmiPresetInformer.GetIndexer()
 	selector := labels.NewSelector()
 	result := []kubev1.VirtualMachineInstancePreset{}
-	err := cache.ListAllByNamespace(indexer, namespace, selector, func(obj interface{}) {
+	err := cache.ListAllByNamespace(indexer, namespace, selector, func(obj any) {
 		preset := obj.(*kubev1.VirtualMachineInstancePreset)
 		result = append(result, *preset)
 	})
@@ -126,9 +127,7 @@ func mergeDomainSpec(presetSpec *kubev1.DomainSpec, vmiSpec *kubev1.DomainSpec) 
 	if len(presetSpec.Resources.Requests) > 0 {
 		if vmiSpec.Resources.Requests == nil {
 			vmiSpec.Resources.Requests = k8sv1.ResourceList{}
-			for key, val := range presetSpec.Resources.Requests {
-				vmiSpec.Resources.Requests[key] = val
-			}
+			maps.Copy(vmiSpec.Resources.Requests, presetSpec.Resources.Requests)
 		}
 		if equality.Semantic.DeepEqual(vmiSpec.Resources.Requests, presetSpec.Resources.Requests) {
 			applied = true

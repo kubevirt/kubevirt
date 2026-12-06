@@ -68,6 +68,7 @@ pkg/util/webhooks/validating-webhooks
 pkg/virt-api/definitions
 pkg/virt-api/rest
 pkg/virt-api/webhooks/fuzz
+pkg/virt-api/webhooks/mutating-webhook
 pkg/virt-config/featuregate
 pkg/virt-controller/leaderelectionconfig
 pkg/virt-controller/services
