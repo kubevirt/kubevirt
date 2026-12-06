@@ -177,7 +177,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 
 					if addOpts != nil {
 						vmClient.EXPECT().PatchStatus(context.Background(), vm.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-							func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions) (interface{}, interface{}) {
+							func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions) (any, any) {
 								//check that dryRun option has been propagated to patch request
 								Expect(opts.DryRun).To(BeEquivalentTo(addOpts.DryRun))
 								return patchedVM, nil
@@ -185,7 +185,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 						app.VMAddVolumeRequestHandler(request, response)
 					} else {
 						vmClient.EXPECT().PatchStatus(context.Background(), vm.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-							func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions) (interface{}, interface{}) {
+							func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions) (any, any) {
 								//check that dryRun option has been propagated to patch request
 								Expect(opts.DryRun).To(BeEquivalentTo(removeOpts.DryRun))
 								return patchedVM, nil
@@ -195,7 +195,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 				} else {
 					if addOpts != nil {
 						vmClient.EXPECT().Patch(context.Background(), vm.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-							func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions, _ ...string) (interface{}, interface{}) {
+							func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions, _ ...string) (any, any) {
 								//check that dryRun option has been propagated to patch request
 								Expect(opts.DryRun).To(BeEquivalentTo(addOpts.DryRun))
 								return vm, nil
@@ -203,7 +203,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 						app.VMAddVolumeRequestHandler(request, response)
 					} else {
 						vmClient.EXPECT().Patch(context.Background(), vm.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-							func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions, _ ...string) (interface{}, interface{}) {
+							func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions, _ ...string) (any, any) {
 								//check that dryRun option has been propagated to patch request
 								Expect(opts.DryRun).To(BeEquivalentTo(removeOpts.DryRun))
 								return vm, nil
@@ -215,7 +215,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 				vmiClient.EXPECT().Get(context.Background(), vmi.Name, metav1.GetOptions{}).Return(vmi, nil).AnyTimes()
 				if addOpts != nil {
 					vmiClient.EXPECT().Patch(context.Background(), vmi.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-						func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions, _ ...string) (interface{}, interface{}) {
+						func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions, _ ...string) (any, any) {
 							//check that dryRun option has been propagated to patch request
 							Expect(opts.DryRun).To(BeEquivalentTo(addOpts.DryRun))
 							return vmi, nil
@@ -223,7 +223,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 					app.VMIAddVolumeRequestHandler(request, response)
 				} else {
 					vmiClient.EXPECT().Patch(context.Background(), vmi.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-						func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions, _ ...string) (interface{}, interface{}) {
+						func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions, _ ...string) (any, any) {
 							//check that dryRun option has been propagated to patch request
 							Expect(opts.DryRun).To(BeEquivalentTo(removeOpts.DryRun))
 							return vmi, nil
@@ -352,7 +352,7 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 				Kind:       "VirtualMachine",
 				Name:       request.PathParameter("name"),
 				UID:        types.UID("1234"),
-				Controller: pointer.P(true),
+				Controller: new(true),
 			},
 		}
 

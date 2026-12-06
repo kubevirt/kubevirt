@@ -97,7 +97,7 @@ func (n netDial) DialUnderlying(vmi *v1.VirtualMachineInstance) (net.Conn, *k8se
 		return nil, k8serrors.NewBadRequest(fmt.Sprintf("unsupported protocol %q", protocol))
 	}
 
-	addr := fmt.Sprintf("%s:%s", targetIP, port)
+	addr := net.JoinHostPort(targetIP, port)
 	if netutils.IsIPv6String(targetIP) {
 		addr = fmt.Sprintf("[%s]:%s", targetIP, port)
 	}

@@ -237,7 +237,7 @@ var _ = Describe("Memory dump Subresource api", func() {
 		}
 		vmiClient.EXPECT().Get(context.Background(), vm.Name, metav1.GetOptions{}).Return(vmi, nil).AnyTimes()
 		vmClient.EXPECT().PatchStatus(context.Background(), vm.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-			func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions) (interface{}, interface{}) {
+			func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions) (any, any) {
 				return patchedVM, nil
 			}).AnyTimes()
 		app.MemoryDumpVMRequestHandler(request, response)
@@ -294,7 +294,7 @@ var _ = Describe("Memory dump Subresource api", func() {
 		})
 		vmiClient.EXPECT().Get(context.Background(), vm.Name, metav1.GetOptions{}).Return(vmi, nil).AnyTimes()
 		vmClient.EXPECT().PatchStatus(context.Background(), vm.Name, types.JSONPatchType, gomock.Any(), gomock.Any()).DoAndReturn(
-			func(ctx context.Context, name string, patchType types.PatchType, body interface{}, opts metav1.PatchOptions) (interface{}, interface{}) {
+			func(ctx context.Context, name string, patchType types.PatchType, body any, opts metav1.PatchOptions) (any, any) {
 				return patchedVM, nil
 			}).AnyTimes()
 		if statusCode == http.StatusAccepted {

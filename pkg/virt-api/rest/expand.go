@@ -46,7 +46,7 @@ func (app *SubresourceAPIApp) ExpandSpecRequestHandler(request *restful.Request,
 		return
 	}
 
-	rawObj := map[string]interface{}{}
+	rawObj := map[string]any{}
 	err = json.Unmarshal(bodyBytes, &rawObj)
 	if err != nil {
 		writeError(errors.NewBadRequest(fmt.Sprintf(unmarshalRequestErrFmt, err)), response)
