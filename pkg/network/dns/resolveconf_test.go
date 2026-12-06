@@ -16,14 +16,14 @@
  * Copyright The KubeVirt Authors.
  */
 
-package dns
+package dns_test
 
 import (
-	"fmt"
 	"net"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"kubevirt.io/kubevirt/pkg/network/dns"
 )
 
 var _ = Describe("Resolveconf", func() {
@@ -31,7 +31,7 @@ var _ = Describe("Resolveconf", func() {
 		It("should return a byte array of nameservers", func() {
 			ns1, ns2 := []uint8{8, 8, 8, 8}, []uint8{8, 8, 4, 4}
 			resolvConf := "nameserver 8.8.8.8\nnameserver 8.8.4.4\n"
-			nameservers, err := ParseNameservers(resolvConf)
+			nameservers, err := dns.ParseNameservers(resolvConf)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(nameservers.IPv4).To(Equal([][]byte{ns1, ns2}))
 			Expect(nameservers.IPv6).To(BeEmpty())
@@ -41,7 +41,7 @@ var _ = Describe("Resolveconf", func() {
 			ipv6_1 := net.ParseIP("2001:db8::1").To16()
 			ipv6_2 := net.ParseIP("::1").To16()
 			resolvConf := "nameserver 2001:db8::1\nnameserver ::1\n"
-			nameservers, err := ParseNameservers(resolvConf)
+			nameservers, err := dns.ParseNameservers(resolvConf)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(nameservers.IPv4).To(BeEmpty())
 			Expect(nameservers.IPv6).To(Equal([][]byte{ipv6_1, ipv6_2}))
@@ -51,7 +51,7 @@ var _ = Describe("Resolveconf", func() {
 			ipv4 := []uint8{8, 8, 8, 8}
 			ipv6 := net.ParseIP("2001:db8::1").To16()
 			resolvConf := "nameserver 8.8.8.8\nnameserver 2001:db8::1\n"
-			nameservers, err := ParseNameservers(resolvConf)
+			nameservers, err := dns.ParseNameservers(resolvConf)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(nameservers.IPv4).To(Equal([][]byte{ipv4}))
 			Expect(nameservers.IPv6).To(Equal([][]byte{ipv6}))
@@ -60,15 +60,15 @@ var _ = Describe("Resolveconf", func() {
 		It("should ignore non-nameserver lines and malformed nameserver lines", func() {
 			ns1, ns2 := []uint8{8, 8, 8, 8}, []uint8{8, 8, 4, 4}
 			resolvConf := "search example.com\nnameserver 8.8.8.8\nnameserver 8.8.4.4\nnameserver mynameserver\n"
-			nameservers, err := ParseNameservers(resolvConf)
+			nameservers, err := dns.ParseNameservers(resolvConf)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(nameservers.IPv4).To(Equal([][]byte{ns1, ns2}))
 			Expect(nameservers.IPv6).To(BeEmpty())
 		})
 
 		It("should return a default nameserver if none is parsed", func() {
-			nameservers, err := ParseNameservers("")
-			expectedDNS := net.ParseIP(defaultDNS).To4()
+			nameservers, err := dns.ParseNameservers("")
+			expectedDNS := net.ParseIP("8.8.8.8").To4()
 			Expect(err).ToNot(HaveOccurred())
 			Expect(nameservers.IPv4).To(Equal([][]byte{expectedDNS}))
 			Expect(nameservers.IPv6).To(BeEmpty())
@@ -78,42 +78,42 @@ var _ = Describe("Resolveconf", func() {
 	Context("Function ParseSearchDomains()", func() {
 		It("should return a string of search domains", func() {
 			resolvConf := "search cluster.local svc.cluster.local example.com\nnameserver 8.8.8.8\n"
-			searchDomains, err := ParseSearchDomains(resolvConf)
+			searchDomains, err := dns.ParseSearchDomains(resolvConf)
 			Expect(searchDomains).To(Equal([]string{"cluster.local", "svc.cluster.local", "example.com"}))
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should handle multi-line search domains", func() {
 			resolvConf := "search cluster.local\nsearch svc.cluster.local example.com\nnameserver 8.8.8.8\n"
-			searchDomains, err := ParseSearchDomains(resolvConf)
+			searchDomains, err := dns.ParseSearchDomains(resolvConf)
 			Expect(searchDomains).To(Equal([]string{"cluster.local", "svc.cluster.local", "example.com"}))
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should clean up extra whitespace between search domains", func() {
 			resolvConf := "search cluster.local\tsvc.cluster.local    example.com\nnameserver 8.8.8.8\n"
-			searchDomains, err := ParseSearchDomains(resolvConf)
+			searchDomains, err := dns.ParseSearchDomains(resolvConf)
 			Expect(searchDomains).To(Equal([]string{"cluster.local", "svc.cluster.local", "example.com"}))
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should handle non-presence of search domains by returning default search domain", func() {
-			resolvConf := fmt.Sprintf("nameserver %s\n", defaultDNS)
-			searchDomains, err := ParseSearchDomains(resolvConf)
-			Expect(searchDomains).To(Equal([]string{defaultSearchDomain}))
+			resolvConf := "nameserver 8.8.8.8\n"
+			searchDomains, err := dns.ParseSearchDomains(resolvConf)
+			Expect(searchDomains).To(Equal([]string{"cluster.local"}))
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should allow partial search domains", func() {
 			resolvConf := "search local\nnameserver 8.8.8.8\n"
-			searchDomains, err := ParseSearchDomains(resolvConf)
+			searchDomains, err := dns.ParseSearchDomains(resolvConf)
 			Expect(searchDomains).To(Equal([]string{"local"}))
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should normalize search domains to lower-case", func() {
 			resolvConf := "search LoCaL\nnameserver 8.8.8.8\n"
-			searchDomains, err := ParseSearchDomains(resolvConf)
+			searchDomains, err := dns.ParseSearchDomains(resolvConf)
 			Expect(searchDomains).To(Equal([]string{"local"}))
 			Expect(err).ToNot(HaveOccurred())
 		})
@@ -128,7 +128,7 @@ var _ = Describe("Resolveconf", func() {
 				"14wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
 				"4wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
 			}
-			domain := GetDomainName(searchDomains)
+			domain := dns.GetDomainName(searchDomains)
 			Expect(domain).To(Equal("14wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com"))
 		})
 	})
@@ -138,7 +138,7 @@ var _ = Describe("Resolveconf", func() {
 			searchDomains := []string{"default.svc.cluster.local", "svc.cluster.local", "cluster.local"}
 
 			const subdomain = "subdomain"
-			domain := DomainNameWithSubdomain(searchDomains, subdomain)
+			domain := dns.DomainNameWithSubdomain(searchDomains, subdomain)
 			Expect(domain).To(Equal(subdomain + "." + searchDomains[0]))
 		})
 
@@ -146,7 +146,7 @@ var _ = Describe("Resolveconf", func() {
 			searchDomains := []string{"default.svc.cluster.local", "svc.cluster.local", "cluster.local"}
 
 			const subdomain = ""
-			domain := DomainNameWithSubdomain(searchDomains, subdomain)
+			domain := dns.DomainNameWithSubdomain(searchDomains, subdomain)
 			Expect(domain).To(Equal(""))
 		})
 
@@ -154,7 +154,7 @@ var _ = Describe("Resolveconf", func() {
 			searchDomains := []string{"svc.cluster.local", "cluster.local", "default.svc.cluster.local"}
 
 			const subdomain = "subdomain"
-			domain := DomainNameWithSubdomain(searchDomains, subdomain)
+			domain := dns.DomainNameWithSubdomain(searchDomains, subdomain)
 			Expect(domain).To(Equal(subdomain + "." + searchDomains[2]))
 		})
 
@@ -162,7 +162,7 @@ var _ = Describe("Resolveconf", func() {
 			searchDomains := []string{"svc.cluster.local", "cluster.local", "subdomain.default.svc.cluster.local"}
 
 			const subdomain = "subdomain"
-			domain := DomainNameWithSubdomain(searchDomains, subdomain)
+			domain := dns.DomainNameWithSubdomain(searchDomains, subdomain)
 			Expect(domain).To(Equal(""))
 		})
 
@@ -173,7 +173,7 @@ var _ = Describe("Resolveconf", func() {
 			}
 
 			const subdomain = "subdomain"
-			domain := DomainNameWithSubdomain(searchDomains, subdomain)
+			domain := dns.DomainNameWithSubdomain(searchDomains, subdomain)
 			Expect(domain).To(Equal(subdomain + "." + searchDomains[0]))
 		})
 
@@ -181,7 +181,7 @@ var _ = Describe("Resolveconf", func() {
 			searchDomains := []string{"example.com"}
 
 			const subdomain = "subdomain"
-			domain := DomainNameWithSubdomain(searchDomains, subdomain)
+			domain := dns.DomainNameWithSubdomain(searchDomains, subdomain)
 			Expect(domain).To(Equal(""))
 		})
 	})
