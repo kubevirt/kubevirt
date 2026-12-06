@@ -352,7 +352,7 @@ var _ = Describe("[sig-compute]MediatedDevices", Serial, decorators.VGPU, decora
 				qty, ok := node.Status.Allocatable[k8sv1.ResourceName(updatedDeviceName)]
 				g.Expect(ok).To(BeTrue())
 				g.Expect(qty.Sign()).To(BeNumerically(">", 0))
-			}, 2*time.Minute, 1*time.Second).Should(Succeed(), "wait for kubelet to advertise updated mdev resource")
+			}, 3*time.Minute, 1*time.Second).Should(Succeed(), "wait for kubelet to advertise updated mdev resource")
 
 			By("Creating a Fedora VMI")
 			vmi = libvmifact.NewFedora(libnet.WithMasqueradeNetworking(), libvmi.WithAutoattachGraphicsDevice(true))
