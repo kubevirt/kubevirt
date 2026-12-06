@@ -450,7 +450,7 @@ func newLibvirtDomainManager(
 		for cmd, ttl := range agentDataCommandTTLs {
 			reCalcFunc := func() (string, error) {
 				data, err := connection.QemuAgentCommand(`{"execute":"`+cmd+`"}`, domainName)
-				if isAgentCommandNotSupported(err) || isAgentCommandFailed(err) {
+				if isAgentCommandNotSupported(err) || domainerrors.IsAgentCommandFailed(err) {
 					// The guest agent rejected the command, most commonly
 					// because it does not implement it (for example
 					// guest-get-devices on non-Windows guests). Treat it as an
@@ -3484,12 +3484,6 @@ func isAgentCommandNotSupported(err error) bool {
 		libvirt.ERR_OPERATION_UNSUPPORTED,
 		libvirt.ERR_NO_SUPPORT,
 	)
-}
-
-// isAgentCommandFailed detects VIR_ERR_AGENT_COMMAND_FAILED, which libvirt
-// returns whenever the guest agent rejects a command
-func isAgentCommandFailed(err error) bool {
-	return hasLibvirtErrorCode(err, libvirt.ERR_AGENT_COMMAND_FAILED)
 }
 
 func hasLibvirtErrorCode(err error, codes ...libvirt.ErrorNumber) bool {
