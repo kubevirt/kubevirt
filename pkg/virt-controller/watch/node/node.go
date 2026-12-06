@@ -73,7 +73,7 @@ func NewController(clientset kubecli.KubevirtClient, nodeInformer cache.SharedIn
 
 	_, err = vmiInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
 		AddFunc:    c.addVirtualMachine,
-		DeleteFunc: func(_ interface{}) { /* nothing to do */ },
+		DeleteFunc: func(_ any) { /* nothing to do */ },
 		UpdateFunc: c.updateVirtualMachine,
 	})
 	if err != nil {
@@ -83,19 +83,19 @@ func NewController(clientset kubecli.KubevirtClient, nodeInformer cache.SharedIn
 	return c, nil
 }
 
-func (c *Controller) addNode(obj interface{}) {
+func (c *Controller) addNode(obj any) {
 	c.enqueueNode(obj)
 }
 
-func (c *Controller) deleteNode(obj interface{}) {
+func (c *Controller) deleteNode(obj any) {
 	c.enqueueNode(obj)
 }
 
-func (c *Controller) updateNode(_, curr interface{}) {
+func (c *Controller) updateNode(_, curr any) {
 	c.enqueueNode(curr)
 }
 
-func (c *Controller) enqueueNode(obj interface{}) {
+func (c *Controller) enqueueNode(obj any) {
 	logger := log.Log
 	node := obj.(*v1.Node)
 	key, err := controller.KeyFunc(node)
@@ -106,14 +106,14 @@ func (c *Controller) enqueueNode(obj interface{}) {
 	c.Queue.Add(key)
 }
 
-func (c *Controller) addVirtualMachine(obj interface{}) {
+func (c *Controller) addVirtualMachine(obj any) {
 	vmi := obj.(*virtv1.VirtualMachineInstance)
 	if vmi.Status.NodeName != "" {
 		c.Queue.Add(vmi.Status.NodeName)
 	}
 }
 
-func (c *Controller) updateVirtualMachine(_, curr interface{}) {
+func (c *Controller) updateVirtualMachine(_, curr any) {
 	currVMI := curr.(*virtv1.VirtualMachineInstance)
 	if currVMI.Status.NodeName != "" {
 		c.Queue.Add(currVMI.Status.NodeName)
@@ -130,7 +130,7 @@ func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(c.runWorker, time.Second, stopCh)
 	}
 
@@ -303,7 +303,7 @@ func (c *Controller) markNodeAsUnresponsive(node *v1.Node, logger *log.FilteredL
 	c.recorder.Event(node, v1.EventTypeNormal, NodeUnresponsiveReason, "virt-handler is not responsive, marking node as unresponsive")
 	logger.V(4).Infof("Marking node %s as unresponsive", node.Name)
 
-	data := []byte(fmt.Sprintf(`{"metadata": { "labels": {"%s": "false"}}}`, virtv1.NodeSchedulable))
+	data := fmt.Appendf(nil, `{"metadata": { "labels": {"%s": "false"}}}`, virtv1.NodeSchedulable)
 	_, err := c.clientset.CoreV1().Nodes().Patch(context.Background(), node.Name, types.StrategicMergePatchType, data, metav1.PatchOptions{})
 	if err != nil {
 		logger.Reason(err).Error("Failed to mark node as unschedulable")
