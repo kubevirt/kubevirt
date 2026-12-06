@@ -451,7 +451,7 @@ func resourceProxyAutodiscovery(gvr schema.GroupVersionResource) (*restful.WebSe
 	return ws, nil
 }
 
-func createOperation(ws *restful.WebService, subPath string, objExample interface{}) *restful.RouteBuilder {
+func createOperation(ws *restful.WebService, subPath string, objExample any) *restful.RouteBuilder {
 	return ws.POST(subPath).
 		Produces(mime.MIME_JSON, mime.MIME_YAML).
 		Consumes(mime.MIME_JSON, mime.MIME_YAML).
@@ -462,7 +462,7 @@ func createOperation(ws *restful.WebService, subPath string, objExample interfac
 		Returns(http.StatusUnauthorized, "Unauthorized", "")
 }
 
-func replaceOperation(ws *restful.WebService, subPath string, objExample interface{}) *restful.RouteBuilder {
+func replaceOperation(ws *restful.WebService, subPath string, objExample any) *restful.RouteBuilder {
 	return addPutParams(ws,
 		ws.PUT(subPath).
 			Produces(mime.MIME_JSON, mime.MIME_YAML).
@@ -474,7 +474,7 @@ func replaceOperation(ws *restful.WebService, subPath string, objExample interfa
 	)
 }
 
-func patchOperation(ws *restful.WebService, subPath string, objExample interface{}) *restful.RouteBuilder {
+func patchOperation(ws *restful.WebService, subPath string, objExample any) *restful.RouteBuilder {
 	return addPatchParams(ws,
 		ws.PATCH(subPath).
 			Consumes(mime.MIME_JSON_PATCH, mime.MIME_MERGE_PATCH).
@@ -508,7 +508,7 @@ func deleteCollectionOperation(ws *restful.WebService, subPath string) *restful.
 	)
 }
 
-func readOperation(ws *restful.WebService, subPath string, objExample interface{}) *restful.RouteBuilder {
+func readOperation(ws *restful.WebService, subPath string, objExample any) *restful.RouteBuilder {
 	return addGetParams(ws,
 		ws.GET(subPath).
 			Produces(mime.MIME_JSON, mime.MIME_YAML, mime.MIME_JSON_STREAM).
@@ -518,7 +518,7 @@ func readOperation(ws *restful.WebService, subPath string, objExample interface{
 	)
 }
 
-func listOperation(ws *restful.WebService, subPath string, listExample interface{}) *restful.RouteBuilder {
+func listOperation(ws *restful.WebService, subPath string, listExample any) *restful.RouteBuilder {
 	return addGetListParams(ws,
 		ws.GET(subPath).
 			Produces(mime.MIME_JSON, mime.MIME_YAML, mime.MIME_JSON_STREAM).
