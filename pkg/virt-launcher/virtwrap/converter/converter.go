@@ -91,7 +91,7 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 		),
 		compute.TPMDomainConfigurator{},
 		compute.VSOCKDomainConfigurator{ProcPath: c.VSOCKProcPath},
-		compute.NewLaunchSecurityDomainConfigurator(architecture),
+		compute.NewLaunchSecurityDomainConfigurator(c.Architecture.UseLaunchSecurity()),
 		compute.ChannelsDomainConfigurator{},
 		compute.ClockDomainConfigurator{},
 		compute.NewRNGDomainConfigurator(
