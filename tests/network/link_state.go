@@ -188,9 +188,9 @@ var _ = Describe(SIG("interface state up/down", decorators.WgS390x, func() {
 		}
 
 		Eventually(func() ([]v1.VirtualMachineInstanceNetworkInterface, error) {
-			fetchedVMI, err := kubevirt.Client().VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
-			if err != nil {
-				return nil, err
+			fetchedVMI, getErr := kubevirt.Client().VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+			if getErr != nil {
+				return nil, getErr
 			}
 			return normalizeIfaceStatuses(fetchedVMI.Status.Interfaces), nil
 		}).WithTimeout(waitForExpectedIfaceStatusesTimeout).Should(ConsistOf(expectedIfaceStatuses))
