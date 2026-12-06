@@ -627,6 +627,57 @@ var _ = Describe("Clone", func() {
 				expectSnapshotDoesNotExist()
 			})
 
+			It("when restore fails - should fail clone with restore failure reason and keep restore", func() {
+				const failureReason = "Restore target failed to be ready within 5m0s. Please power off the target VM before attempting restore"
+
+				snapshot := createVirtualMachineSnapshot(sourceVM, createOwnerReference(vmClone))
+				snapshot.Status.ReadyToUse = new(true)
+
+				restore := createVirtualMachineRestore(sourceVM, snapshot.Name, createOwnerReference(vmClone))
+				restore.Status.Complete = new(false)
+				restore.Status.Conditions = []snapshotv1.Condition{
+					{
+						Type:   snapshotv1.ConditionFailure,
+						Status: k8sv1.ConditionTrue,
+						Reason: failureReason,
+					},
+				}
+
+				targetVM := sourceVM.DeepCopy()
+				targetVM.Name = vmClone.Spec.Target.Name
+
+				vmClone.Status.SnapshotName = new(snapshot.Name)
+				vmClone.Status.RestoreName = new(restore.Name)
+				vmClone.Status.Phase = clone.RestoreInProgress
+
+				addVM(sourceVM)
+				addVM(targetVM)
+				addClone(vmClone)
+				addSnapshot(snapshot)
+				addRestore(restore)
+
+				sanityExecute()
+				expectEvent(RestoreFailed)
+				expectCloneBeInPhase(clone.Failed)
+				expectSnapshotExists()
+				expectRestoreExists()
+
+				updatedClone, err := client.CloneV1beta1().VirtualMachineClones(vmClone.Namespace).Get(context.Background(), vmClone.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updatedClone.Status.Conditions).To(ContainElements(
+					And(
+						HaveField("Type", clone.ConditionProgressing),
+						HaveField("Status", k8sv1.ConditionFalse),
+						HaveField("Reason", "Failed"),
+					),
+					And(
+						HaveField("Type", clone.ConditionReady),
+						HaveField("Status", k8sv1.ConditionFalse),
+						HaveField("Reason", failureReason),
+					),
+				))
+			})
+
 			It("when snapshot already exists and vmclone is not update yet- should update the clone phase", func() {
 				vmClone.Status.Phase = clone.PhaseUnset
 
