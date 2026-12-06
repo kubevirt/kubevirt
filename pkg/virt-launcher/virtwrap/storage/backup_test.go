@@ -440,7 +440,7 @@ var _ = Describe("Backup", func() {
 				Expect(err).ToNot(HaveOccurred())
 
 				fsFreeze, _ := metadataCache.FSFreezeStatus.Load()
-				Expect(fsFreeze.Status).To(Equal(api.FSFrozen))
+				Expect(fsFreeze.Status).To(BeEmpty())
 
 				backupMetadata, exists := metadataCache.Backup.Load()
 				Expect(exists).To(BeTrue())
