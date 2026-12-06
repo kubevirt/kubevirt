@@ -276,11 +276,25 @@ var _ = Describe("Disruptionbudget", func() {
 			controller.updateMigration(nil, vmim)
 			mockQueue.Wait()
 			Expect(mockQueue.Len()).To(Equal(1))
+		})
 
+		It("should ignore migration marked for deletion", func() {
+			vmi := migratableVirtualMachine()
 			now := metav1.Now()
-			vmim.DeletionTimestamp = &now
+			vmim := &v1.VirtualMachineInstanceMigration{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:              "test-migration",
+					Namespace:         vmi.Namespace,
+					DeletionTimestamp: &now,
+				},
+				Spec: v1.VirtualMachineInstanceMigrationSpec{
+					VMIName: vmi.Name,
+				},
+			}
+
+			Expect(mockQueue.Len()).To(Equal(0))
 			controller.updateMigration(nil, vmim)
-			Expect(mockQueue.Len()).To(Equal(1))
+			Expect(mockQueue.Len()).To(Equal(0))
 		})
 
 		It("should enqueue VMI when a controlled pod is updated and ignore pods without VMI owner", func() {
@@ -300,13 +314,6 @@ var _ = Describe("Disruptionbudget", func() {
 			mockQueue.Wait()
 			Expect(mockQueue.Len()).To(Equal(1))
 
-			// Pod marked for deletion should be ignored
-			now := metav1.Now()
-			deletingPod := pod.DeepCopy()
-			deletingPod.DeletionTimestamp = &now
-			controller.updatePod(nil, deletingPod)
-			Expect(mockQueue.Len()).To(Equal(1))
-
 			// Pod without controllerRef should be ignored
 			orphanPod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
@@ -316,6 +323,25 @@ var _ = Describe("Disruptionbudget", func() {
 			}
 			controller.updatePod(nil, orphanPod)
 			Expect(mockQueue.Len()).To(Equal(1))
+		})
+
+		It("should ignore pod marked for deletion", func() {
+			vmi := migratableVirtualMachine()
+			now := metav1.Now()
+			pod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:              "virt-launcher-testvm",
+					Namespace:         vmi.Namespace,
+					DeletionTimestamp: &now,
+					OwnerReferences: []metav1.OwnerReference{
+						*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind),
+					},
+				},
+			}
+
+			Expect(mockQueue.Len()).To(Equal(0))
+			controller.updatePod(nil, pod)
+			Expect(mockQueue.Len()).To(Equal(0))
 		})
 
 		It("should handle VMI updates and tombstone deletions gracefully", func() {
@@ -378,18 +404,28 @@ var _ = Describe("Disruptionbudget", func() {
 			Expect(mockQueue.Len()).To(Equal(2))
 		})
 
-		It("should handle PDB deletion via direct object, tombstone, and ignore invalid objects", func() {
+		It("should handle PDB deletion via tombstone and ignore invalid objects", func() {
 			vmi := migratableVirtualMachine()
 			pdb := newPodDisruptionBudget(vmi, 1)
+
+			vmiKey, err := cache.MetaNamespaceKeyFunc(vmi)
+			Expect(err).ToNot(HaveOccurred())
+			pdbKey, err := cache.MetaNamespaceKeyFunc(pdb)
+			Expect(err).ToNot(HaveOccurred())
+
+			// Register expected PDB deletion before sending tombstone
+			controller.podDisruptionBudgetExpectations.ExpectDeletions(vmiKey, []string{pdbKey})
+			Expect(controller.podDisruptionBudgetExpectations.SatisfiedExpectations(vmiKey)).To(BeFalse())
 
 			// Tombstone PDB deletion
 			mockQueue.ExpectAdds(1)
 			controller.deletePodDisruptionBudget(cache.DeletedFinalStateUnknown{
-				Key: pdb.Namespace + "/" + pdb.Name,
+				Key: pdbKey,
 				Obj: pdb,
 			})
 			mockQueue.Wait()
 			Expect(mockQueue.Len()).To(Equal(1))
+			Expect(controller.podDisruptionBudgetExpectations.SatisfiedExpectations(vmiKey)).To(BeTrue())
 
 			// Invalid objects should be ignored safely
 			controller.deletePodDisruptionBudget("invalid-object")
@@ -400,7 +436,6 @@ var _ = Describe("Disruptionbudget", func() {
 			Expect(mockQueue.Len()).To(Equal(1))
 		})
 	})
-
 	AfterEach(func() {
 		close(stop)
 		// Ensure that we add checks for expected events to every test
