@@ -80,7 +80,7 @@ var _ = Describe("Volume Migration", func() {
 					Namespace: ns,
 				},
 				Spec: k8sv1.PersistentVolumeClaimSpec{
-					DataSourceRef: pointer.P(k8sv1.TypedObjectReference{}),
+					DataSourceRef: new(k8sv1.TypedObjectReference{}),
 				}}
 			pvcNOCSI := &k8sv1.PersistentVolumeClaim{
 				ObjectMeta: metav1.ObjectMeta{
@@ -193,7 +193,7 @@ var _ = Describe("Volume Migration", func() {
 					Namespace: ns,
 				},
 				Spec: k8sv1.PersistentVolumeClaimSpec{
-					DataSourceRef: pointer.P(k8sv1.TypedObjectReference{}),
+					DataSourceRef: new(k8sv1.TypedObjectReference{}),
 				},
 			}
 			Expect(dataVolumeStore.Add(dv)).To(Succeed())
@@ -1121,7 +1121,7 @@ func withShareableVolume(diskName, claim string) libvmi.Option {
 				DiskDevice: v1.DiskDevice{
 					Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 				},
-				Shareable: virtpointer.P(true),
+				Shareable: new(true),
 			})
 		addPVC(vmi, diskName, claim)
 	}
