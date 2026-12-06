@@ -45,158 +45,164 @@ import (
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
-var _ = Describe(SIG("VirtualMachineInstance with macvtap network binding plugin", decorators.Macvtap, decorators.NetCustomBindingPlugins, Serial, func() {
-	const (
-		macvtapLowerDevice = "eth0"
-		macvtapNetworkName = "net1"
-	)
-
-	BeforeEach(func() {
-		const macvtapBindingName = "macvtap"
-		err := config.RegisterKubevirtConfigChange(
-			config.WithNetBindingPluginIfNotPresent(macvtapBindingName, v1.InterfaceBindingPlugin{
-				DomainAttachmentType: v1.Tap,
-			}),
-		)
-		Expect(err).NotTo(HaveOccurred())
-	})
-
-	BeforeEach(func() {
-		netAttachDef := libnet.NewMacvtapNetAttachDef(macvtapNetworkName, macvtapLowerDevice)
-		_, err := libnet.CreateNetAttachDef(context.Background(), testsuite.GetTestNamespace(nil), netAttachDef)
-		Expect(err).NotTo(HaveOccurred())
-	})
-
-	var serverMAC, clientMAC string
-	BeforeEach(func() {
-		serverMAC = libnet.GenerateRandomMac().String()
-		clientMAC = libnet.GenerateRandomMac().String()
-	})
-
-	It("two VMs with macvtap interface should be able to communicate over macvtap network", func() {
+var _ = Describe(SIG("VirtualMachineInstance with macvtap network binding plugin",
+	decorators.Macvtap, decorators.NetCustomBindingPlugins, Serial, func() {
 		const (
-			guestIfaceName = "eth0"
-			serverIPAddr   = "192.0.2.102"
-			serverCIDR     = serverIPAddr + "/24"
-			clientCIDR     = "192.0.2.101/24"
-			serverLabel    = "macvtap-server"
+			macvtapLowerDevice = "eth0"
+			macvtapNetworkName = "net1"
 		)
-
-		commonOpts := []libvmi.Option{
-			libvmi.WithInterface(libvmi.NewInterface(macvtapNetworkName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}))),
-			libvmi.WithNetwork(libvmi.MultusNetwork(macvtapNetworkName, macvtapNetworkName)),
-		}
-		serverVMI := libvmifact.NewAlpineWithTestTooling(append(commonOpts,
-			libvmi.WithLabel(serverLabel, ""),
-		)...)
-		clientVMI := libvmifact.NewAlpineWithTestTooling(append(commonOpts,
-			libvmi.WithRequiredPodAffinity(k8sv1.PodAffinityTerm{
-				LabelSelector: &metav1.LabelSelector{
-					MatchExpressions: []metav1.LabelSelectorRequirement{
-						{Key: serverLabel, Operator: metav1.LabelSelectorOpExists},
-					},
-				},
-				TopologyKey: k8sv1.LabelHostname,
-			}),
-		)...)
-
-		var err error
-		ns := testsuite.GetTestNamespace(nil)
-		serverVMI, err = kubevirt.Client().VirtualMachineInstance(ns).Create(context.Background(), serverVMI, metav1.CreateOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		clientVMI, err = kubevirt.Client().VirtualMachineInstance(ns).Create(context.Background(), clientVMI, metav1.CreateOptions{})
-		Expect(err).ToNot(HaveOccurred())
-
-		serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToAlpine)
-		clientVMI = libwait.WaitUntilVMIReady(clientVMI, console.LoginToAlpine)
-
-		Expect(libnet.AddIPAddress(serverVMI, guestIfaceName, serverCIDR)).To(Succeed())
-		Expect(libnet.AddIPAddress(clientVMI, guestIfaceName, clientCIDR)).To(Succeed())
-
-		Expect(libnet.PingFromVMConsole(clientVMI, serverIPAddr)).To(Succeed())
-	})
-
-	Context("VMI migration", decorators.RequiresTwoSchedulableNodes, func() {
-		var clientVMI *v1.VirtualMachineInstance
 
 		BeforeEach(func() {
-			clientVMI = libvmifact.NewAlpineWithTestTooling(
-				libvmi.WithInterface(libvmi.NewInterface(
-					"test",
-					libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}),
-					libvmi.WithMac(clientMAC),
-				)),
-				libvmi.WithNetwork(libvmi.MultusNetwork("test", macvtapNetworkName)),
+			const macvtapBindingName = "macvtap"
+			err := config.RegisterKubevirtConfigChange(
+				config.WithNetBindingPluginIfNotPresent(macvtapBindingName, v1.InterfaceBindingPlugin{
+					DomainAttachmentType: v1.Tap,
+				}),
 			)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		BeforeEach(func() {
+			netAttachDef := libnet.NewMacvtapNetAttachDef(macvtapNetworkName, macvtapLowerDevice)
+			_, err := libnet.CreateNetAttachDef(context.Background(), testsuite.GetTestNamespace(nil), netAttachDef)
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		var serverMAC, clientMAC string
+		BeforeEach(func() {
+			serverMAC = libnet.GenerateRandomMac().String()
+			clientMAC = libnet.GenerateRandomMac().String()
+		})
+
+		It("two VMs with macvtap interface should be able to communicate over macvtap network", func() {
+			const (
+				guestIfaceName = "eth0"
+				serverIPAddr   = "192.0.2.102"
+				serverCIDR     = serverIPAddr + "/24"
+				clientCIDR     = "192.0.2.101/24"
+				serverLabel    = "macvtap-server"
+			)
+
+			commonOpts := []libvmi.Option{
+				libvmi.WithInterface(libvmi.NewInterface(macvtapNetworkName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}))),
+				libvmi.WithNetwork(libvmi.MultusNetwork(macvtapNetworkName, macvtapNetworkName)),
+			}
+			serverVMI := libvmifact.NewAlpineWithTestTooling(append(commonOpts,
+				libvmi.WithLabel(serverLabel, ""),
+			)...)
+			clientVMI := libvmifact.NewAlpineWithTestTooling(append(commonOpts,
+				libvmi.WithRequiredPodAffinity(k8sv1.PodAffinityTerm{
+					LabelSelector: &metav1.LabelSelector{
+						MatchExpressions: []metav1.LabelSelectorRequirement{
+							{Key: serverLabel, Operator: metav1.LabelSelectorOpExists},
+						},
+					},
+					TopologyKey: k8sv1.LabelHostname,
+				}),
+			)...)
+
 			var err error
-			clientVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), clientVMI, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should create VMI successfully")
+			ns := testsuite.GetTestNamespace(nil)
+			serverVMI, err = kubevirt.Client().VirtualMachineInstance(ns).Create(context.Background(), serverVMI, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			clientVMI, err = kubevirt.Client().VirtualMachineInstance(ns).Create(context.Background(), clientVMI, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToAlpine)
 			clientVMI = libwait.WaitUntilVMIReady(clientVMI, console.LoginToAlpine)
+
+			Expect(libnet.AddIPAddress(serverVMI, guestIfaceName, serverCIDR)).To(Succeed())
+			Expect(libnet.AddIPAddress(clientVMI, guestIfaceName, clientCIDR)).To(Succeed())
+
+			Expect(libnet.PingFromVMConsole(clientVMI, serverIPAddr)).To(Succeed())
 		})
 
-		It("should be successful when the VMI MAC address is defined in its spec", func() {
-			Expect(clientVMI.Status.Interfaces).To(HaveLen(1), "should have a single interface")
-			Expect(clientVMI.Status.Interfaces[0].MAC).To(Equal(clientMAC), "the expected MAC address should be set in the VMI")
-
-			By("starting the migration")
-			migration := libmigration.New(clientVMI.Name, clientVMI.Namespace)
-			migration = libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(kubevirt.Client(), migration)
-
-			// check VMI, confirm migration state
-			libmigration.ConfirmVMIPostMigration(kubevirt.Client(), clientVMI, migration)
-		})
-
-		Context("with live traffic", func() {
-			var serverVMI *v1.VirtualMachineInstance
-			var serverIP string
-
-			const macvtapIfaceIPReportTimeout = 4 * time.Minute
+		Context("VMI migration", decorators.RequiresTwoSchedulableNodes, func() {
+			var clientVMI *v1.VirtualMachineInstance
 
 			BeforeEach(func() {
-				serverVMI = libvmifact.NewFedora(
+				clientVMI = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithInterface(libvmi.NewInterface(
-						macvtapNetworkName,
+						"test",
 						libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}),
-						libvmi.WithMac(serverMAC),
+						libvmi.WithMac(clientMAC),
 					)),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
-					libvmi.WithNetwork(libvmi.MultusNetwork(macvtapNetworkName, macvtapNetworkName)),
+					libvmi.WithNetwork(libvmi.MultusNetwork("test", macvtapNetworkName)),
 				)
 				var err error
-				serverVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), serverVMI, metav1.CreateOptions{})
+				clientVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).
+					Create(context.Background(), clientVMI, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred(), "should create VMI successfully")
-				serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToFedora)
-
-				Expect(serverVMI.Status.Interfaces).NotTo(BeEmpty(), "a migrate-able VMI must have network interfaces")
-
-				serverIP, err = waitVMMacvtapIfaceIPReport(serverVMI.Namespace, serverVMI.Name, serverMAC, macvtapIfaceIPReportTimeout)
-				Expect(err).NotTo(HaveOccurred(), "should have managed to figure out the IP of the server VMI")
+				clientVMI = libwait.WaitUntilVMIReady(clientVMI, console.LoginToAlpine)
 			})
 
-			BeforeEach(func() {
-				// TODO test also the IPv6 address (issue- https://github.com/kubevirt/kubevirt/issues/7506)
-				libnet.SkipWhenClusterNotSupportIpv4()
-				Expect(libnet.PingFromVMConsole(clientVMI, serverIP)).To(Succeed(), "connectivity is expected *before* migrating the VMI")
+			It("should be successful when the VMI MAC address is defined in its spec", func() {
+				Expect(clientVMI.Status.Interfaces).To(HaveLen(1), "should have a single interface")
+				Expect(clientVMI.Status.Interfaces[0].MAC).To(Equal(clientMAC), "the expected MAC address should be set in the VMI")
+
+				By("starting the migration")
+				migration := libmigration.New(clientVMI.Name, clientVMI.Namespace)
+				migration = libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(kubevirt.Client(), migration)
+
+				// check VMI, confirm migration state
+				libmigration.ConfirmVMIPostMigration(kubevirt.Client(), clientVMI, migration)
 			})
 
-			It("should keep connectivity after a migration", func() {
-				const containerCompletionWaitTime = 60
-				serverVmiPod, err := libpod.GetPodByVirtualMachineInstance(serverVMI, testsuite.GetTestNamespace(nil))
-				Expect(err).ToNot(HaveOccurred())
-				migration := libmigration.New(serverVMI.Name, serverVMI.GetNamespace())
-				_ = libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(kubevirt.Client(), migration)
-				// In case of clientVMI and serverVMI running on the same node before migration, the serverVMI
-				// will be reachable only when the original launcher pod terminates.
-				Eventually(func() error {
-					return waitForPodCompleted(serverVMI.Namespace, serverVmiPod.Name)
-				}, containerCompletionWaitTime, time.Second).Should(Succeed(), fmt.Sprintf("all containers should complete in source virt-launcher pod: %s", serverVMI.Name))
-				Expect(libnet.PingFromVMConsole(clientVMI, serverIP)).To(Succeed(), "connectivity is expected *after* migrating the VMI")
+			Context("with live traffic", func() {
+				var serverVMI *v1.VirtualMachineInstance
+				var serverIP string
+
+				const macvtapIfaceIPReportTimeout = 4 * time.Minute
+
+				BeforeEach(func() {
+					serverVMI = libvmifact.NewFedora(
+						libvmi.WithInterface(libvmi.NewInterface(
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+						libvmi.WithInterface(libvmi.NewInterface(
+							macvtapNetworkName,
+							libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}),
+							libvmi.WithMac(serverMAC),
+						)),
+						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.MultusNetwork(macvtapNetworkName, macvtapNetworkName)),
+					)
+					var err error
+					serverVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).
+						Create(context.Background(), serverVMI, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred(), "should create VMI successfully")
+					serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToFedora)
+
+					Expect(serverVMI.Status.Interfaces).NotTo(BeEmpty(), "a migrate-able VMI must have network interfaces")
+
+					serverIP, err = waitVMMacvtapIfaceIPReport(serverVMI.Namespace, serverVMI.Name, serverMAC, macvtapIfaceIPReportTimeout)
+					Expect(err).NotTo(HaveOccurred(), "should have managed to figure out the IP of the server VMI")
+				})
+
+				BeforeEach(func() {
+					// TODO test also the IPv6 address (issue- https://github.com/kubevirt/kubevirt/issues/7506)
+					libnet.SkipWhenClusterNotSupportIpv4()
+					Expect(libnet.PingFromVMConsole(clientVMI, serverIP)).To(Succeed(), "connectivity is expected *before* migrating the VMI")
+				})
+
+				It("should keep connectivity after a migration", func() {
+					const containerCompletionWaitTime = 60
+					serverVmiPod, err := libpod.GetPodByVirtualMachineInstance(serverVMI, testsuite.GetTestNamespace(nil))
+					Expect(err).ToNot(HaveOccurred())
+					migration := libmigration.New(serverVMI.Name, serverVMI.GetNamespace())
+					_ = libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(kubevirt.Client(), migration)
+					// In case of clientVMI and serverVMI running on the same node before migration, the serverVMI
+					// will be reachable only when the original launcher pod terminates.
+					Eventually(func() error {
+						return waitForPodCompleted(serverVMI.Namespace, serverVmiPod.Name)
+					}, containerCompletionWaitTime, time.Second).Should(
+						Succeed(),
+						fmt.Sprintf("all containers should complete in source virt-launcher pod: %s", serverVMI.Name),
+					)
+					Expect(libnet.PingFromVMConsole(clientVMI, serverIP)).To(Succeed(), "connectivity is expected *after* migrating the VMI")
+				})
 			})
 		})
-	})
-}))
+	}))
 
 func waitForPodCompleted(podNamespace, podName string) error {
 	pod, err := kubevirt.Client().CoreV1().Pods(podNamespace).Get(context.Background(), podName, metav1.GetOptions{})
