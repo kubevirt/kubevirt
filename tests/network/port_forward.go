@@ -182,7 +182,8 @@ func createAlpineVMIWithPortsAndBlockUntilReady(virtClient kubecli.KubevirtClien
 }
 
 func testConnectivityThroughLocalPort(ipFamily k8sv1.IPFamily, portNumber int) error {
-	return exec.Command("curl", fmt.Sprintf("%s:%d", libnet.GetLoopbackAddressForURL(ipFamily), portNumber)).Run()
+	target := fmt.Sprintf("%s:%d", libnet.GetLoopbackAddressForURL(ipFamily), portNumber)
+	return exec.CommandContext(context.Background(), "curl", target).Run()
 }
 
 func waitForPortForwardCmd(ipFamily k8sv1.IPFamily, stdout io.ReadCloser, src, dst int) {
