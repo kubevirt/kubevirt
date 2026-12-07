@@ -54,32 +54,6 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, Serial, func(
 		config.EnableFeatureGate(featuregate.PortRangesSpec)
 	})
 
-	masqueradeVMI := func(ports []v1.Port, ipv4NetworkCIDR string) *v1.VirtualMachineInstance {
-		net := v1.DefaultPodNetwork()
-		if ipv4NetworkCIDR != "" {
-			net.NetworkSource.Pod.VMNetworkCIDR = ipv4NetworkCIDR
-		}
-		return libvmifact.NewAlpineWithTestTooling(
-			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name,
-				libvmi.WithMasqueradeBinding(),
-				libvmi.WithPorts(ports...),
-			)),
-			libvmi.WithNetwork(net),
-		)
-	}
-
-	masqueradeVMIWithForward := func(portRanges []v1.PortRange) *v1.VirtualMachineInstance {
-		return libvmifact.NewAlpineWithTestTooling(
-			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name,
-				libvmi.WithMasqueradeBinding(),
-				libvmi.WithPortRanges(portRanges...),
-			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
-		)
-	}
-
 	const connectivityTimeoutSeconds = 30
 	verifyPortRangesForwarding := func(
 		clientVMI, serverVMI *v1.VirtualMachineInstance,
@@ -110,12 +84,26 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, Serial, func(
 	) {
 		libnet.SkipWhenClusterNotSupportIpv4()
 
+		clientVMI := libvmifact.NewAlpineWithTestTooling(
+			libvmi.WithInterface(libvmi.NewInterface(
+				v1.DefaultPodNetwork().Name,
+				libvmi.WithMasqueradeBinding(),
+			)),
+			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		)
 		clientVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(), masqueradeVMI([]v1.Port{}, ""), metav1.CreateOptions{},
+			context.Background(), clientVMI, metav1.CreateOptions{},
 		)
 		Expect(err).ToNot(HaveOccurred())
 
-		serverVMI := masqueradeVMIWithForward(portRanges)
+		serverVMI := libvmifact.NewAlpineWithTestTooling(
+			libvmi.WithInterface(libvmi.NewInterface(
+				v1.DefaultPodNetwork().Name,
+				libvmi.WithMasqueradeBinding(),
+				libvmi.WithPortRanges(portRanges...),
+			)),
+			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		)
 		serverVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
 			context.Background(), serverVMI, metav1.CreateOptions{},
 		)
