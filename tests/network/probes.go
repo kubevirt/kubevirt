@@ -103,9 +103,9 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 
 			By("Checking that the VMI is still running after a while")
 			Consistently(func() bool {
-				vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				currentVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				return vmi.IsFinal()
+				return currentVMI.IsFinal()
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(Not(BeTrue()))
@@ -120,9 +120,9 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 
 			By("Checking that the VMI is in a final state after a while")
 			Eventually(func() bool {
-				vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				currentVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				return vmi.IsFinal()
+				return currentVMI.IsFinal()
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(BeTrue())
