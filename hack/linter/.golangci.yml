@@ -98,6 +98,7 @@ linters:
         - ^ExpectWithOffset$
         - ^console\.ExpectBatch$
         - ^console\.RunCommand$
+        - ^console\.SafeExpectBatch$
         - ^libnet\.VerifyDynamicInterfaceChange$
     nolintlint:
       require-explanation: false # don't require an explanation for nolint directives
@@ -208,7 +209,6 @@ linters:
       - tests/network/sriov\.go$
       - tests/network/vmi_infosource\.go$
       - tests/network/vmi_istio\.go$
-      - tests/network/vmi_lifecycle\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
       - tests/network/vmi_subdomain\.go$
@@ -239,7 +239,6 @@ formatters:
       - tests/network/sriov\.go$
       - tests/network/vmi_infosource\.go$
       - tests/network/vmi_istio\.go$
-      - tests/network/vmi_lifecycle\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
       - tests/network/vmi_subdomain\.go$
