@@ -930,7 +930,7 @@ func (c *VirtualMachineController) updateVMIConditions(vmi *v1.VirtualMachineIns
 	return nil
 }
 
-func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineInstanceStatus, vmi *v1.VirtualMachineInstance, domain *api.Domain, domainAlive bool, syncError error) (err error) {
+func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineInstanceStatus, vmi *v1.VirtualMachineInstance, domain *api.Domain, syncError error) (err error) {
 	condManager := controller.NewVirtualMachineInstanceConditionManager()
 
 	// Don't update the VirtualMachineInstance if it is already in a final state
@@ -978,15 +978,6 @@ func (c *VirtualMachineController) updateVMIStatus(oldStatus *v1.VirtualMachineI
 	// Record an event on the VMI when the VMI's phase changes
 	if oldStatus.Phase != vmi.Status.Phase {
 		c.recordPhaseChangeEvent(vmi)
-
-		if c.pluginExecutor != nil {
-			switch {
-			case vmi.Status.Phase == v1.Running && !vmi.IsMigrationTarget():
-				return c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStart, vmi, c.host)
-			case vmi.IsFinal() && !domainAlive:
-				return c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, c.host)
-			}
-		}
 	}
 
 	return nil
@@ -1420,14 +1411,16 @@ func (c *VirtualMachineController) sync(key string,
 	}
 
 	// Determine if an active (or about to be active) VirtualMachineInstance should be updated.
+	var pendingPhase v1.VirtualMachineInstancePhase
 	if vmiExists && !vmi.IsFinal() {
 		// requiring the phase of the domain and VirtualMachineInstance to be in sync is an
 		// optimization that prevents unnecessary re-processing VMIs during the start flow.
-		phase, err := c.calculateVmPhaseForStatusReason(domain, vmi)
+		var err error
+		pendingPhase, err = c.calculateVmPhaseForStatusReason(domain, vmi)
 		if err != nil {
 			return err
 		}
-		if vmi.Status.Phase == phase {
+		if vmi.Status.Phase == pendingPhase {
 			shouldUpdate = true
 		}
 
@@ -1440,10 +1433,8 @@ func (c *VirtualMachineController) sync(key string,
 		}
 	}
 
-	if c.pluginExecutor != nil && vmiExists && vmi.IsFinal() && !domainAlive {
-		if err := c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, c.host); err != nil {
-			return err
-		}
+	if err := c.callPostVMStopHook(vmi, vmiExists, domainAlive, pendingPhase); err != nil {
+		return err
 	}
 
 	var syncErr error
@@ -1483,9 +1474,14 @@ func (c *VirtualMachineController) sync(key string,
 	// Update the VirtualMachineInstance status, if the VirtualMachineInstance exists
 	if vmiExists {
 		vmi.Spec = *oldSpec
-		if err := c.updateVMIStatus(oldStatus, vmi, domain, domainAlive, syncErr); err != nil {
+		if err := c.updateVMIStatus(oldStatus, vmi, domain, syncErr); err != nil {
 			c.logger.Object(vmi).Reason(err).Error("Updating the VirtualMachineInstance status failed.")
 			return err
+		}
+		if c.pluginExecutor != nil && oldStatus.Phase != v1.Running && vmi.IsRunning() && !vmi.IsMigrationTarget() {
+			if err := c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStart, vmi, c.host); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -1496,6 +1492,21 @@ func (c *VirtualMachineController) sync(key string,
 	c.logger.Object(vmi).V(3).Info("Synchronization loop succeeded.")
 	return nil
 
+}
+
+func (c *VirtualMachineController) callPostVMStopHook(vmi *v1.VirtualMachineInstance, vmiExists, domainAlive bool, pendingPhase v1.VirtualMachineInstancePhase) error {
+	if c.pluginExecutor == nil || !vmiExists || domainAlive {
+		return nil
+	}
+	if !vmi.IsFinal() {
+		if pendingPhase != v1.Succeeded && pendingPhase != v1.Failed {
+			return nil
+		}
+		// Give the hook the pending phase without advancing the VMI on error.
+		vmi = vmi.DeepCopy()
+		vmi.Status.Phase = pendingPhase
+	}
+	return c.pluginExecutor.CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, c.host)
 }
 
 func (c *VirtualMachineController) processVmCleanup(vmi *v1.VirtualMachineInstance) error {

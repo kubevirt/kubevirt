@@ -698,23 +698,45 @@ var _ = Describe("VirtualMachineInstance", func() {
 			})
 		})
 
-		It("should call PostVMStop when publishing a terminal phase", func() {
-			vmi := NewRunningVMI(vmiTestUUID, podTestUUID, host)
-			createVMI(vmi)
-			vmi = vmi.DeepCopy()
-			oldStatus := vmi.Status.DeepCopy()
-			domain := api.NewMinimalDomainWithUUID(vmi.Name, vmi.UID)
-			domain.Status.Status = api.Shutoff
-			domain.Status.Reason = api.ReasonShutdown
+		DescribeTable("should call PostVMStop before deleting the domain or publishing the terminal phase",
+			func(hookErr error, expectedPhase v1.VirtualMachineInstancePhase) {
+				vmi := NewRunningVMI(vmiTestUUID, podTestUUID, host)
+				createVMI(vmi)
+				domain := api.NewMinimalDomainWithUUID(vmi.Name, vmi.UID)
+				domain.Status.Status = api.Shutoff
+				domain.Status.Reason = api.ReasonShutdown
 
-			hooks := plugins.NewMockNodeHookExecutor(gomock.NewController(GinkgoT()))
-			controller.pluginExecutor = hooks
-			hooks.EXPECT().CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, vmi, host).Return(nil)
+				hooks := plugins.NewMockNodeHookExecutor(gomock.NewController(GinkgoT()))
+				controller.pluginExecutor = hooks
+				hookVMI := vmi.DeepCopy()
+				hookVMI.Status.Phase = v1.Succeeded
+				hooks.EXPECT().CallNodeHooks(pluginv1alpha1.NodeHookPostVMStop, hookVMI, host).
+					DoAndReturn(func(_ pluginv1alpha1.NodeHookPoint, _ *v1.VirtualMachineInstance, _ string) error {
+						current, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+						Expect(err).NotTo(HaveOccurred())
+						Expect(current.Status.Phase).To(Equal(v1.Running))
+						if hookErr == nil {
+							client.EXPECT().DeleteDomain(gomock.Any())
+							mockHotplugVolumeMounter.EXPECT().UnmountAll(gomock.Any(), mockCgroupManager).Return(nil)
+						}
+						return hookErr
+					})
 
-			Expect(controller.updateVMIStatus(oldStatus, vmi, domain, false, nil)).To(Succeed())
-			testutils.ExpectEvent(recorder, "Stopped")
-			Expect(vmi.Status.Phase).To(Equal(v1.Succeeded))
-		})
+				err := controller.sync(vmi.Namespace+"/"+vmi.Name, vmi.DeepCopy(), true, domain, true)
+				if hookErr == nil {
+					Expect(err).NotTo(HaveOccurred())
+					testutils.ExpectEvent(recorder, VMISignalDeletion)
+					testutils.ExpectEvent(recorder, "Stopped")
+				} else {
+					Expect(err).To(MatchError(hookErr))
+				}
+				current, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(current.Status.Phase).To(Equal(expectedPhase))
+			},
+			Entry("when the hook succeeds", nil, v1.Succeeded),
+			Entry("when the hook fails", fmt.Errorf("stop hook failed"), v1.Running),
+		)
 
 		It("should cleanup if vmi is finalized and domain does not exist", func() {
 			vmi := clientgoapi.NewMinimalVMI("testvmi")
