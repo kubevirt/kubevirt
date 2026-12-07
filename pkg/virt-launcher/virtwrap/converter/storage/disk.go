@@ -181,7 +181,7 @@ func getOptimalBlockIOForDevice(path string) (*api.BlockIO, error) {
 	}
 	if *blockIO.DiscardGranularity%blockIO.LogicalBlockSize != 0 {
 		log.Log.Infof("Invalid discard granularity %d. Matching it to physical size %d", *blockIO.DiscardGranularity, blockIO.PhysicalBlockSize)
-		blockIO.DiscardGranularity = new(uint(physicalSize))
+		blockIO.DiscardGranularity = new(blockIO.PhysicalBlockSize)
 	}
 	return blockIO, nil
 }
