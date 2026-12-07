@@ -52,6 +52,7 @@ type VMRestoreController struct {
 	VMIInformer               cache.SharedIndexInformer
 	DataVolumeInformer        cache.SharedIndexInformer
 	PVCInformer               cache.SharedIndexInformer
+	PodInformer               cache.SharedIndexInformer
 	StorageClassInformer      cache.SharedIndexInformer
 	CRInformer                cache.SharedIndexInformer
 
@@ -133,6 +134,7 @@ func (ctrl *VMRestoreController) Run(threadiness int, stopCh <-chan struct{}) er
 		ctrl.VMIInformer.HasSynced,
 		ctrl.DataVolumeInformer.HasSynced,
 		ctrl.PVCInformer.HasSynced,
+		ctrl.PodInformer.HasSynced,
 	) {
 		return fmt.Errorf("failed to wait for caches to sync")
 	}

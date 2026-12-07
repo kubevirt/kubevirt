@@ -275,6 +275,7 @@ var _ = Describe("Restore controller", func() {
 			vmInformer, _ := testutils.NewFakeInformerFor(&kubevirtv1.VirtualMachine{})
 			dataVolumeInformer, _ := testutils.NewFakeInformerFor(&cdiv1.DataVolume{})
 			pvcInformer, _ := testutils.NewFakeInformerFor(&corev1.PersistentVolumeClaim{})
+			podInformer, _ := testutils.NewFakeInformerFor(&corev1.Pod{})
 			storageClassInformer, _ := testutils.NewFakeInformerFor(&storagev1.StorageClass{})
 			crInformer, _ := testutils.NewFakeInformerWithIndexersFor(&appsv1.ControllerRevision{}, virtcontroller.GetControllerRevisionInformerIndexers())
 
@@ -300,6 +301,7 @@ var _ = Describe("Restore controller", func() {
 				VMInformer:                vmInformer,
 				VMIInformer:               vmiInformer,
 				PVCInformer:               pvcInformer,
+				PodInformer:               podInformer,
 				StorageClassInformer:      storageClassInformer,
 				DataVolumeInformer:        dataVolumeInformer,
 				Recorder:                  recorder,
@@ -983,6 +985,169 @@ var _ = Describe("Restore controller", func() {
 
 				Expect(*patchDVCalls).To(Equal(1))   // DV associated with PVC edited to be prePopulated
 				Expect(*deletePVCCalls).To(Equal(1)) // Original PVC got deleted
+			})
+
+			It("InPlace refuses to delete a PVC another pod is using", func() {
+				r := createRestoreWithOwner()
+				r.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
+					newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
+				}
+				r.Spec.VolumeRestorePolicy = pointer.P(snapshotv1.VolumeRestorePolicyInPlace)
+				r.Status.Restores = []snapshotv1.VolumeRestore{
+					{
+						VolumeName:                diskName,
+						PersistentVolumeClaimName: "alpine-dv",
+						VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-disk1",
+					},
+				}
+
+				vm := createRestoreInProgressVM()
+				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
+
+				// Standalone PVC: no DataVolume owner, so the InPlace path deletes immediately.
+				pvc := getRestorePVCs(r)[0]
+				Expect(controller.PVCInformer.GetStore().Add(&pvc)).To(Succeed())
+
+				holder := &corev1.Pod{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "virt-launcher-other",
+						Namespace: testNamespace,
+					},
+					Spec: corev1.PodSpec{
+						Volumes: []corev1.Volume{{
+							Name: "disk",
+							VolumeSource: corev1.VolumeSource{
+								PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+									ClaimName: pvc.Name,
+								},
+							},
+						}},
+					},
+					Status: corev1.PodStatus{Phase: corev1.PodRunning},
+				}
+				Expect(controller.PodInformer.GetStore().Add(holder)).To(Succeed())
+
+				inUse := "PVC default/alpine-dv is in use by 1 pod(s) (virt-launcher-other) and cannot be replaced by volumeRestorePolicy InPlace"
+				ur := r.DeepCopy()
+				ur.ResourceVersion = "1"
+				ur.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionFalse, inUse),
+					newReadyCondition(corev1.ConditionFalse, inUse),
+				}
+
+				addVirtualMachineRestore(r)
+				deletePVCCalls := expectPVCDeletion(k8sClient, r)
+				updateStatusCalls := expectVMRestoreUpdateStatus(kubevirtClient, ur)
+
+				controller.processVMRestoreWorkItem()
+
+				Expect(*deletePVCCalls).To(Equal(0))
+				Expect(*updateStatusCalls).To(Equal(1))
+				testutils.ExpectEvent(recorder, "VirtualMachineRestoreError")
+			})
+
+			It("InPlace refuses to delete a DataVolume PVC another pod is using", func() {
+				r := createRestoreWithOwner()
+				r.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
+					newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
+				}
+				r.Spec.VolumeRestorePolicy = pointer.P(snapshotv1.VolumeRestorePolicyInPlace)
+				r.Status.Restores = []snapshotv1.VolumeRestore{
+					{
+						VolumeName:                diskName,
+						PersistentVolumeClaimName: "alpine-dv",
+						VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-disk1",
+						DataVolumeName:            pointer.P("alpine-dv"),
+					},
+				}
+
+				vm := createRestoreInProgressVM()
+				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
+
+				dv := &cdiv1.DataVolume{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      vm.Spec.DataVolumeTemplates[0].Name,
+						Namespace: vm.Namespace,
+					},
+					Status: cdiv1.DataVolumeStatus{
+						Phase: cdiv1.Succeeded,
+					},
+				}
+				Expect(controller.DataVolumeInformer.GetStore().Add(dv)).To(Succeed())
+
+				pvc := getRestorePVCs(r)[0]
+				pvc.OwnerReferences = []metav1.OwnerReference{
+					*metav1.NewControllerRef(dv, schema.GroupVersionKind{Group: "cdi.kubevirt.io", Version: "v1beta1", Kind: "DataVolume"}),
+				}
+				Expect(controller.PVCInformer.GetStore().Add(&pvc)).To(Succeed())
+				Expect(controller.PodInformer.GetStore().Add(&corev1.Pod{
+					ObjectMeta: metav1.ObjectMeta{Name: "virt-launcher-other", Namespace: testNamespace},
+					Spec: corev1.PodSpec{Volumes: []corev1.Volume{{
+						Name: "disk",
+						VolumeSource: corev1.VolumeSource{
+							PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvc.Name},
+						},
+					}}},
+					Status: corev1.PodStatus{Phase: corev1.PodRunning},
+				})).To(Succeed())
+
+				inUse := "PVC default/alpine-dv is in use by 1 pod(s) (virt-launcher-other) and cannot be replaced by volumeRestorePolicy InPlace"
+				ur := r.DeepCopy()
+				ur.ResourceVersion = "1"
+				ur.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionFalse, inUse),
+					newReadyCondition(corev1.ConditionFalse, inUse),
+				}
+
+				addVirtualMachineRestore(r)
+				deletePVCCalls := expectPVCDeletion(k8sClient, r)
+				patchDVCalls := expectDataVolumePatch(cdiClient, dv, dv)
+				updateStatusCalls := expectVMRestoreUpdateStatus(kubevirtClient, ur)
+
+				controller.processVMRestoreWorkItem()
+
+				Expect(*patchDVCalls).To(Equal(0))
+				Expect(*deletePVCCalls).To(Equal(0))
+				Expect(*updateStatusCalls).To(Equal(1))
+			})
+
+			It("InPlace still deletes a PVC when the only holder pod has succeeded", func() {
+				r := createRestoreWithOwner()
+				r.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
+					newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
+				}
+				r.Spec.VolumeRestorePolicy = pointer.P(snapshotv1.VolumeRestorePolicyInPlace)
+				r.Status.Restores = []snapshotv1.VolumeRestore{
+					{
+						VolumeName:                diskName,
+						PersistentVolumeClaimName: "alpine-dv",
+						VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-disk1",
+					},
+				}
+
+				vm := createRestoreInProgressVM()
+				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
+
+				pvc := getRestorePVCs(r)[0]
+				Expect(controller.PVCInformer.GetStore().Add(&pvc)).To(Succeed())
+				Expect(controller.PodInformer.GetStore().Add(&corev1.Pod{
+					ObjectMeta: metav1.ObjectMeta{Name: "finished-holder", Namespace: testNamespace},
+					Spec: corev1.PodSpec{Volumes: []corev1.Volume{{
+						Name: "disk",
+						VolumeSource: corev1.VolumeSource{
+							PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvc.Name},
+						},
+					}}},
+					Status: corev1.PodStatus{Phase: corev1.PodSucceeded},
+				})).To(Succeed())
+
+				addVirtualMachineRestore(r)
+				deletePVCCalls := expectPVCDeletion(k8sClient, r)
+				controller.processVMRestoreWorkItem()
+				Expect(*deletePVCCalls).To(Equal(1))
 			})
 
 			It("new volume gets created when volume restore policy is InPlace", func() {

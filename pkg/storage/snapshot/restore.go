@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"sort"
 	"strings"
 	"time"
 
@@ -52,6 +53,7 @@ import (
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	typesutil "kubevirt.io/kubevirt/pkg/storage/types"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
+	watchutil "kubevirt.io/kubevirt/pkg/virt-controller/watch/util"
 )
 
 const (
@@ -532,6 +534,13 @@ func (ctrl *VMRestoreController) reconcileVolumeRestores(vmRestore *snapshotv1.V
 			}
 			createdPVC = true
 		} else if isVolumeRestorePolicyInPlace(vmRestore) && !hasLastRestoreAnnotation(vmRestore, pvc) {
+			// Another pod, including a second VM's virt-launcher, still has this claim mounted.
+			// Deleting it would detach that workload, and pvc-protection only delays the delete
+			// until the holder restarts. Refuse until every consumer is gone.
+			if err := ctrl.errIfPVCInUse(vmRestore.Namespace, pvc.Name); err != nil {
+				return false, err
+			}
+
 			// This volume is backed by a DataVolume, and we're about to delete the PVC of that DV. This PVC will be re-created shortly after
 			// from a VolumeSnapshot, and the DV should rebind to its PVC. But that leaves the DV with no PVC for a short amount of time.
 			// To prevent race conditions and possible reconciles of the DV during the PVC restore, we mark it as prePopulated to prevent any
@@ -1887,6 +1896,25 @@ func isVolumeRestorePolicyInPlace(vmRestore *snapshotv1.VirtualMachineRestore) b
 	}
 
 	return *vmRestore.Spec.VolumeRestorePolicy == snapshotv1.VolumeRestorePolicyInPlace
+}
+
+// errIfPVCInUse reports pods that still mount pvcName. PodsUsingPVCs ignores
+// succeeded pods, matching the offline snapshot lock.
+func (ctrl *VMRestoreController) errIfPVCInUse(namespace, pvcName string) error {
+	pods, err := watchutil.PodsUsingPVCs(ctrl.PodInformer, namespace, sets.NewString(pvcName))
+	if err != nil {
+		return err
+	}
+	if len(pods) == 0 {
+		return nil
+	}
+
+	names := make([]string, len(pods))
+	for i, pod := range pods {
+		names[i] = pod.Name
+	}
+	sort.Strings(names)
+	return fmt.Errorf("PVC %s/%s is in use by %d pod(s) (%s) and cannot be replaced by volumeRestorePolicy InPlace", namespace, pvcName, len(pods), strings.Join(names, ", "))
 }
 
 // prepopulateDataVolume marks a DataVolume as already populated, effectively blocking it

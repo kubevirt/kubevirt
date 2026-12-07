@@ -963,6 +963,7 @@ func (vca *VirtControllerApp) initRestoreController() {
 		VMIInformer:               vca.vmiInformer,
 		DataVolumeInformer:        vca.dataVolumeInformer,
 		PVCInformer:               vca.persistentVolumeClaimInformer,
+		PodInformer:               vca.allPodInformer,
 		StorageClassInformer:      vca.storageClassInformer,
 		VolumeSnapshotProvider:    vca.snapshotController,
 		Recorder:                  recorder,
