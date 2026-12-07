@@ -147,7 +147,9 @@ var _ = Describe(SIG("Port-forward", func() {
 }))
 
 func portForwardCommand(pod *k8sv1.Pod, sourcePort, targetPort int) (*exec.Cmd, error) {
-	_, cmd, err := clientcmd.CreateCommandWithNS(pod.Namespace, "kubectl", "port-forward", pod.Name, fmt.Sprintf("%d:%d", sourcePort, targetPort))
+	_, cmd, err := clientcmd.CreateCommandWithNS(
+		pod.Namespace, "kubectl", "port-forward", pod.Name, fmt.Sprintf("%d:%d", sourcePort, targetPort),
+	)
 
 	return cmd, err
 }
@@ -193,7 +195,9 @@ func waitForPortForwardCmd(ipFamily k8sv1.IPFamily, stdout io.ReadCloser, src, d
 		_, err := stdout.Read(tmp)
 		Expect(err).NotTo(HaveOccurred())
 		return string(tmp)
-	}, 30*time.Second, 1*time.Second).Should(ContainSubstring(fmt.Sprintf("Forwarding from %s:%d -> %d", libnet.GetLoopbackAddressForURL(ipFamily), src, dst)))
+	}, 30*time.Second, 1*time.Second).Should(
+		ContainSubstring(fmt.Sprintf("Forwarding from %s:%d -> %d", libnet.GetLoopbackAddressForURL(ipFamily), src, dst)),
+	)
 }
 
 func getMasqueradeInternalAddress(ipFamily k8sv1.IPFamily) string {
