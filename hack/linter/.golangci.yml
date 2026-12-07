@@ -132,8 +132,6 @@ linters:
       - linters: [testpackage]
         path: 'pkg/dra/[^/]+_test[.]go$'
       - linters: [testpackage]
-        path: 'pkg/instancetype/compatibility/[^/]+_test[.]go$'
-      - linters: [testpackage]
         path: 'pkg/monitoring/metrics/common/client/[^/]+_test[.]go$'
       - linters: [testpackage]
         path: 'pkg/monitoring/metrics/common/labels/[^/]+_test[.]go$'

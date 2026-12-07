@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  *
  */
-package compatibility
+package compatibility_test
 
 import (
 	"encoding/json"
@@ -32,6 +32,7 @@ import (
 	v1beta1 "kubevirt.io/api/instancetype/v1beta1"
 	snapshotv1beta1 "kubevirt.io/api/snapshot/v1beta1"
 
+	"kubevirt.io/kubevirt/pkg/instancetype/compatibility"
 	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
@@ -94,7 +95,7 @@ var _ = Describe("compatibility", func() {
 				},
 			}
 
-			spec, err := GetInstancetypeSpec(revision)
+			spec, err := compatibility.GetInstancetypeSpec(revision)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(*spec).To(Equal(*expectedInstancetypeSpec))
 		},
@@ -142,7 +143,7 @@ var _ = Describe("compatibility", func() {
 			}),
 		)
 		It("decode ControllerRevision fails due to unknown object", func() {
-			_, err := GetInstancetypeSpec(generateUnknownObjectControllerRevision())
+			_, err := compatibility.GetInstancetypeSpec(generateUnknownObjectControllerRevision())
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("unexpected type in ControllerRevision"))
 		})
@@ -179,7 +180,7 @@ var _ = Describe("compatibility", func() {
 				},
 			}
 
-			spec, err := GetPreferenceSpec(revision)
+			spec, err := compatibility.GetPreferenceSpec(revision)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(*spec).To(Equal(*expectedPreferenceSpec))
 		},
@@ -187,10 +188,10 @@ var _ = Describe("compatibility", func() {
 				preference := v1beta1.VirtualMachinePreference{
 					TypeMeta: metav1.TypeMeta{
 						APIVersion: v1beta1.SchemeGroupVersion.String(),
-						Kind:       "VirtualMachineClusterPreference",
+						Kind:       "VirtualMachinePreference",
 					},
 					ObjectMeta: metav1.ObjectMeta{
-						Name: "VirtualMachineClusterPreference",
+						Name: "VirtualMachinePreference",
 					},
 					Spec: generatev1beta1PreferenceSpec(),
 				}
@@ -217,7 +218,7 @@ var _ = Describe("compatibility", func() {
 			}),
 		)
 		It("decode ControllerRevision fails due to unknown object", func() {
-			_, err := GetPreferenceSpec(generateUnknownObjectControllerRevision())
+			_, err := compatibility.GetPreferenceSpec(generateUnknownObjectControllerRevision())
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("unexpected type in ControllerRevision"))
 		})
