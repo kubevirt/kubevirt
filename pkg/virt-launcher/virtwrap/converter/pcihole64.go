@@ -49,10 +49,14 @@ const (
 	// guest RAM above the 32-bit PCI hole.
 	above4GStartBytes = uint64(4) << 30 // 4 GiB
 
+	// Q35 caps low RAM at 2 GiB when boot RAM reaches 2.75 GiB.
+	q35RAMSplitThresholdBytes = uint64(0xb0000000)
+	q35LargeGuestLowRAMBytes  = uint64(2) << 30
+
 	// amdHTReservedStartBytes is the start of the HyperTransport reserved
 	// range on AMD platforms. QEMU's pc_q35 code relocates the above-4G RAM
 	// region from above4GStartBytes to amdRelocatedStartBytes when, with an
-	// AMD guest CPU, RAM would otherwise overlap this range.
+	// AMD guest CPU, the highest used address would reach this range.
 	amdHTReservedStartBytes = uint64(0xfd00000000)
 
 	// amdRelocatedStartBytes is where QEMU restarts the above-4G RAM region
@@ -74,9 +78,8 @@ var passthroughPCIDevicesPath = hardware.PciBasePath
 //
 // The hole is sized from the real BARs of the assigned devices (summed,
 // margined and rounded up to a power of two, as Grace IO virtualization does
-// for arm64 in grace.go) because QEMU only aligns the hole's start address to
-// 1 GiB: a power-of-two window is what guarantees a naturally aligned BAR of
-// that size fits inside it.
+// for arm64 in grace.go). The address space check accounts for where QEMU
+// places that window.
 func passthroughPCIHole64KiB(vmi *v1.VirtualMachineInstance, hostDeviceLists ...[]api.HostDevice) uint {
 	var totalBARBytes uint64
 	for _, hostDevices := range hostDeviceLists {
@@ -118,8 +121,7 @@ func passthroughPCIHole64KiB(vmi *v1.VirtualMachineInstance, hostDeviceLists ...
 	if fits, effectivePhysBits := fitsGuestPhysAddressSpace(vmi, pciHoleKiB); !fits {
 		log.Log.Warningf(
 			"Skipping pcihole64 expansion: VMI needs a %d KiB PCI hole for its passthrough devices, "+
-				"but that does not fit under the %d-bit guest physical address width available to its CPU "+
-				"model; set spec.domain.cpu.model to host-passthrough to use these devices", pciHoleKiB, effectivePhysBits)
+				"but that does not fit under the configured CPU model's %d-bit guest physical address width", pciHoleKiB, effectivePhysBits)
 		return 0
 	}
 
@@ -150,32 +152,45 @@ func fitsGuestPhysAddressSpace(vmi *v1.VirtualMachineInstance, pciHoleKiB uint64
 		}
 	}
 
-	guestMemory := guestMemoryBytes(vmi)
-	var ramAbove4G uint64
-	if guestMemory > above4GStartBytes {
-		ramAbove4G = guestMemory - above4GStartBytes
-	}
-
-	above4GStart := above4GStartBytes
-	if assumeAMDReservedRange && above4GStart+ramAbove4G > amdHTReservedStartBytes {
-		above4GStart = amdRelocatedStartBytes
-	}
-
-	// pciHoleKiB is only guaranteed to fit in a uint64 KiB value; converting
-	// it to bytes below would silently wrap around if it does not also fit
-	// after the <<10 shift, so treat that as not fitting.
-	if pciHoleKiB > math.MaxUint64>>10 {
+	if effectivePhysBits >= 64 || pciHoleKiB > math.MaxUint64>>10 {
 		return false, effectivePhysBits
 	}
+	holeBytes := pciHoleKiB << 10
 
-	holeAlignment := pciHole64AlignmentBytes
-	if pciHoleKiB<<10 > holeAlignment {
-		holeAlignment = pciHoleKiB << 10
+	bootMemory, err := vcpu.QuantityToByte(*vcpu.GetVirtualMemory(vmi))
+	if err != nil {
+		return false, effectivePhysBits
 	}
-	holeStart := roundUpToMultiple(above4GStart+ramAbove4G, holeAlignment)
+	var ramAbove4G uint64
+	if bootMemory.Value >= q35RAMSplitThresholdBytes {
+		ramAbove4G = bootMemory.Value - q35LargeGuestLowRAMBytes
+	}
 
-	topOfHoleBytes := holeStart + pciHoleKiB<<10
-	return topOfHoleBytes <= uint64(1)<<effectivePhysBits, effectivePhysBits
+	// QEMU aligns the start of the hotplug reservation and the start of the
+	// aperture separately. KubeVirt uses virtio-mem without DIMM slots.
+	holeOffset := roundUpToMultiple(ramAbove4G, pciHole64AlignmentBytes)
+	if memory := vmi.Spec.Domain.Memory; memory != nil && memory.MaxGuest != nil {
+		maxMemory, err := vcpu.QuantityToByte(*memory.MaxGuest)
+		if err != nil {
+			return false, effectivePhysBits
+		}
+		if maxMemory.Value > bootMemory.Value {
+			holeOffset += maxMemory.Value - bootMemory.Value
+			holeOffset = roundUpToMultiple(holeOffset, pciHole64AlignmentBytes)
+		}
+	}
+
+	// Compare against exclusive limits without adding the aperture size.
+	exceedsLimit := func(holeStart, limit uint64) bool {
+		return holeBytes > limit || holeStart > limit-holeBytes
+	}
+	holeStart := above4GStartBytes + holeOffset
+	// Apply current Q35 relocation rules conservatively to older machine
+	// types too, even though pc-q35-7.0 and earlier disable relocation.
+	if assumeAMDReservedRange && exceedsLimit(holeStart, amdHTReservedStartBytes) {
+		holeStart = amdRelocatedStartBytes + holeOffset
+	}
+	return !exceedsLimit(holeStart, uint64(1)<<effectivePhysBits), effectivePhysBits
 }
 
 func roundUpToMultiple(value, multiple uint64) uint64 {
@@ -184,11 +199,4 @@ func roundUpToMultiple(value, multiple uint64) uint64 {
 		return value
 	}
 	return value + (multiple - remainder)
-}
-
-func guestMemoryBytes(vmi *v1.VirtualMachineInstance) uint64 {
-	if vmi.Spec.Domain.Memory != nil && vmi.Spec.Domain.Memory.MaxGuest != nil {
-		return uint64(vmi.Spec.Domain.Memory.MaxGuest.Value())
-	}
-	return uint64(vcpu.GetVirtualMemory(vmi).Value())
 }
