@@ -155,6 +155,7 @@ var _ = Describe("Notify", func() {
 				mockConn.ConnectionEXPECT().DomainEventDeviceRemovedRegister(gomock.Any()).Return(nil)
 				mockConn.ConnectionEXPECT().DomainEventMemoryDeviceSizeChangeRegister(gomock.Any()).Return(nil)
 				mockConn.ConnectionEXPECT().DomainEventJobCompletedRegister(gomock.Any()).Return(nil)
+				mockConn.ConnectionEXPECT().DomainEventRebootRegister(gomock.Any()).Return(nil)
 				mockConn.ConnectionEXPECT().AgentEventLifecycleRegister(gomock.Any()).Return(nil)
 
 				vmi := api2.NewMinimalVMI("test-vmi")
@@ -756,6 +757,47 @@ var _ = Describe("Notify", func() {
 			Expect(recorder.Events).To(Receive(Equal(fmt.Sprintf("%s %s %s involvedObject{kind=VirtualMachineInstance,apiVersion=kubevirt.io/v1}", eventType, eventReason, eventMessage))))
 		})
 
+		It("Should generate a k8s event on guest reboot", func() {
+			domain := api.NewMinimalDomain("test")
+			x, err := xml.Marshal(domain.Spec)
+			Expect(err).ToNot(HaveOccurred())
+
+			ctrl := gomock.NewController(GinkgoT())
+			mockLibvirt := testing.NewLibvirt(ctrl)
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(mockLibvirt.VirtDomain, nil).AnyTimes()
+			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, -1, nil)
+			mockLibvirt.DomainEXPECT().Free()
+			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+
+			vmi := api2.NewMinimalVMI("fake-vmi")
+			vmi.UID = "4321"
+			vmiStore.Add(vmi)
+			eventType := "Normal"
+			eventReason := "GuestRebooted"
+			eventMessage := "VirtualMachineInstance rebooted by guest OS"
+			metadataCache := metadata.NewCache()
+			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{RebootEvent: true}, client, deleteNotificationSent, nil, nil, vmi, nil, metadataCache, false)
+			Expect(recorder.Events).To(Receive(Equal(fmt.Sprintf("%s %s %s involvedObject{kind=VirtualMachineInstance,apiVersion=kubevirt.io/v1}", eventType, eventReason, eventMessage))))
+		})
+
+		It("Should generate a k8s event on guest reboot even when the domain cannot be fetched", func() {
+			domain := api.NewMinimalDomain("test")
+
+			ctrl := gomock.NewController(GinkgoT())
+			mockLibvirt := testing.NewLibvirt(ctrl)
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR, Message: "internal error"})
+
+			vmi := api2.NewMinimalVMI("fake-vmi")
+			vmi.UID = "4321"
+			vmiStore.Add(vmi)
+			eventType := "Normal"
+			eventReason := "GuestRebooted"
+			eventMessage := "VirtualMachineInstance rebooted by guest OS"
+			metadataCache := metadata.NewCache()
+			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{RebootEvent: true}, client, deleteNotificationSent, nil, nil, vmi, nil, metadataCache, false)
+			Expect(recorder.Events).To(Receive(Equal(fmt.Sprintf("%s %s %s involvedObject{kind=VirtualMachineInstance,apiVersion=kubevirt.io/v1}", eventType, eventReason, eventMessage))))
+		})
+
 		Context("handleGuestPanicEvent", func() {
 			It("should return GuestPanicInfo with type unknown when log file is missing", func() {
 				vmi := api2.NewMinimalVMI("test-vmi")
@@ -817,6 +859,25 @@ var _ = Describe("Notify", func() {
 
 				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
 				Expect(panicInfo).To(BeNil())
+			})
+		})
+
+		Context("handleGuestRebootEvent", func() {
+			It("should send a GuestRebooted event", func() {
+				vmi := api2.NewMinimalVMI("test-vmi")
+				vmi.Namespace = "test-ns"
+				vmi.UID = "1234"
+				vmiStore.Add(vmi)
+
+				e.handleGuestRebootEvent(client, vmi)
+
+				Expect(recorder.Events).To(Receive(Equal("Normal GuestRebooted VirtualMachineInstance rebooted by guest OS involvedObject{kind=VirtualMachineInstance,apiVersion=kubevirt.io/v1}")))
+			})
+
+			It("should not send an event when VMI is nil", func() {
+				e.handleGuestRebootEvent(client, nil)
+
+				Consistently(recorder.Events, 500*time.Millisecond).ShouldNot(Receive())
 			})
 		})
 
