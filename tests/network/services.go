@@ -80,7 +80,8 @@ var _ = Describe(SIG("Services", func() {
 				libvmi.WithHostname("inbound"),
 			)
 			var err error
-			inboundVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), inboundVMI, metav1.CreateOptions{})
+			inboundVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.NamespaceTestDefault).
+				Create(context.Background(), inboundVMI, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
 			inboundVMI = libwait.WaitUntilVMIReady(inboundVMI, console.LoginToAlpine)
@@ -99,14 +100,18 @@ var _ = Describe(SIG("Services", func() {
 			})
 
 			It("[test_id:1547] should be able to reach the vmi based on labels specified on the vmi", func() {
-				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", serviceName, inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobSuccessRetry)
+				tcpJob, err := createServiceConnectivityJob(
+					fmt.Sprintf("%s.%s", serviceName, inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobSuccessRetry,
+				)
 				Expect(err).NotTo(HaveOccurred())
 
 				Expect(job.WaitForJobToSucceed(tcpJob, jobTimeout)).To(Succeed(), expectConnectivityToExposedService)
 			})
 
 			It("[test_id:1548] should fail to reach the vmi if an invalid servicename is used", func() {
-				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", "wrongservice", inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobFailureRetry)
+				tcpJob, err := createServiceConnectivityJob(
+					fmt.Sprintf("%s.%s", "wrongservice", inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobFailureRetry,
+				)
 				Expect(err).NotTo(HaveOccurred())
 
 				err = job.WaitForJobToFail(tcpJob, jobTimeout)
@@ -156,38 +161,42 @@ var _ = Describe(SIG("Services", func() {
 				libvmi.WithHostname("inbound"),
 			)
 			var err error
-			inboundVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), inboundVMI, metav1.CreateOptions{})
+			inboundVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.NamespaceTestDefault).
+				Create(context.Background(), inboundVMI, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
 			inboundVMI = libwait.WaitUntilVMIReady(inboundVMI, console.LoginToFedora)
 		})
 
 		Context("with a service matching the vmi exposed", func() {
-			DescribeTable("should be able to reach the vmi based on labels specified on the vmi", decorators.Conformance, func(ipFamily k8sv1.IPFamily) {
-				var service *k8sv1.Service
-				serviceName := "myservice"
+			DescribeTable("should be able to reach the vmi based on labels specified on the vmi",
+				decorators.Conformance, func(ipFamily k8sv1.IPFamily) {
+					var service *k8sv1.Service
+					serviceName := "myservice"
 
-				libnet.SkipWhenClusterNotSupportIPFamily(ipFamily)
-				startFedoraTCPServer(inboundVMI, servicePort, ipFamily)
+					libnet.SkipWhenClusterNotSupportIPFamily(ipFamily)
+					startFedoraTCPServer(inboundVMI, servicePort, ipFamily)
 
-				By("setting up resources to expose the VMI via a service")
-				if ipFamily == k8sv1.IPv6Protocol {
-					serviceName += "v6"
-					service = netservice.BuildIPv6Spec(serviceName, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
-				} else {
-					service = netservice.BuildSpec(serviceName, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
-				}
+					By("setting up resources to expose the VMI via a service")
+					if ipFamily == k8sv1.IPv6Protocol {
+						serviceName += "v6"
+						service = netservice.BuildIPv6Spec(serviceName, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
+					} else {
+						service = netservice.BuildSpec(serviceName, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
+					}
 
-				virtClient := kubevirt.Client()
-				_, err := virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
-				Expect(err).NotTo(HaveOccurred(), "the k8sv1.Service entity should have been created.")
+					virtClient := kubevirt.Client()
+					_, err := virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred(), "the k8sv1.Service entity should have been created.")
 
-				By("checking connectivity the exposed service")
-				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", serviceName, inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobSuccessRetry)
-				Expect(err).NotTo(HaveOccurred())
+					By("checking connectivity the exposed service")
+					tcpJob, err := createServiceConnectivityJob(
+						fmt.Sprintf("%s.%s", serviceName, inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobSuccessRetry,
+					)
+					Expect(err).NotTo(HaveOccurred())
 
-				Expect(job.WaitForJobToSucceed(tcpJob, jobTimeout)).To(Succeed(), expectConnectivityToExposedService)
-			},
+					Expect(job.WaitForJobToSucceed(tcpJob, jobTimeout)).To(Succeed(), expectConnectivityToExposedService)
+				},
 				Entry("when the service is exposed by an IPv4 address.", k8sv1.IPv4Protocol),
 				Entry("when the service is exposed by an IPv6 address.", k8sv1.IPv6Protocol),
 			)
@@ -195,7 +204,9 @@ var _ = Describe(SIG("Services", func() {
 
 		Context("*without* a service matching the vmi exposed", func() {
 			It("should fail to reach the vmi", func() {
-				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", "missingservice", inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobFailureRetry)
+				tcpJob, err := createServiceConnectivityJob(
+					fmt.Sprintf("%s.%s", "missingservice", inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobFailureRetry,
+				)
 				Expect(err).NotTo(HaveOccurred())
 
 				err = job.WaitForJobToFail(tcpJob, jobTimeout)
