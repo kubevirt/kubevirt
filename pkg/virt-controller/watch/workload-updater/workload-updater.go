@@ -163,7 +163,7 @@ func (c *WorkloadUpdateController) getKubeVirtKey() (string, error) {
 	return "", nil
 }
 
-func (c *WorkloadUpdateController) addMigration(obj interface{}) {
+func (c *WorkloadUpdateController) addMigration(obj any) {
 	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
 	if !ok {
 		return
@@ -185,7 +185,7 @@ func (c *WorkloadUpdateController) addMigration(obj interface{}) {
 	c.queue.AddAfter(key, defaultThrottleInterval)
 }
 
-func (c *WorkloadUpdateController) deleteMigration(_ interface{}) {
+func (c *WorkloadUpdateController) deleteMigration(_ any) {
 	key, err := c.getKubeVirtKey()
 	if key == "" || err != nil {
 		return
@@ -194,7 +194,7 @@ func (c *WorkloadUpdateController) deleteMigration(_ interface{}) {
 	c.queue.AddAfter(key, defaultThrottleInterval)
 }
 
-func (c *WorkloadUpdateController) updateMigration(_, _ interface{}) {
+func (c *WorkloadUpdateController) updateMigration(_, _ any) {
 	key, err := c.getKubeVirtKey()
 	if key == "" || err != nil {
 		return
@@ -203,7 +203,7 @@ func (c *WorkloadUpdateController) updateMigration(_, _ interface{}) {
 	c.queue.AddAfter(key, defaultThrottleInterval)
 }
 
-func (c *WorkloadUpdateController) updateVmi(oldObj, obj interface{}) {
+func (c *WorkloadUpdateController) updateVmi(oldObj, obj any) {
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 	if !ok {
 		return
@@ -233,19 +233,19 @@ func (c *WorkloadUpdateController) updateVmi(oldObj, obj interface{}) {
 	c.queue.AddAfter(key, defaultThrottleInterval)
 }
 
-func (c *WorkloadUpdateController) addKubeVirt(obj interface{}) {
+func (c *WorkloadUpdateController) addKubeVirt(obj any) {
 	c.enqueueKubeVirt(obj)
 }
 
-func (c *WorkloadUpdateController) deleteKubeVirt(obj interface{}) {
+func (c *WorkloadUpdateController) deleteKubeVirt(obj any) {
 	c.enqueueKubeVirt(obj)
 }
 
-func (c *WorkloadUpdateController) updateKubeVirt(_, curr interface{}) {
+func (c *WorkloadUpdateController) updateKubeVirt(_, curr any) {
 	c.enqueueKubeVirt(curr)
 }
 
-func (c *WorkloadUpdateController) enqueueKubeVirt(obj interface{}) {
+func (c *WorkloadUpdateController) enqueueKubeVirt(obj any) {
 	logger := log.Log
 	kv, ok := obj.(*virtv1.KubeVirt)
 	if !ok {
@@ -274,7 +274,7 @@ func (c *WorkloadUpdateController) Run(stopCh <-chan struct{}) {
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(c.runWorker, time.Second, stopCh)
 	}
 
@@ -545,10 +545,7 @@ func (c *WorkloadUpdateController) sync(kv *virtv1.KubeVirt) error {
 	// right now.
 	maxParallelMigrations := int(*c.clusterConfig.GetMigrationConfiguration().ParallelMigrationsPerCluster)
 
-	maxNewMigrations := maxParallelMigrations - data.numActiveMigrations
-	if maxNewMigrations < 0 {
-		maxNewMigrations = 0
-	}
+	maxNewMigrations := max(maxParallelMigrations-data.numActiveMigrations, 0)
 
 	migrateCount := int(math.Min(float64(maxNewMigrations), float64(len(data.migratableOutdatedVMIs))))
 	var migrationCandidates []*virtv1.VirtualMachineInstance

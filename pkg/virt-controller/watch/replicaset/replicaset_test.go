@@ -29,7 +29,6 @@ import (
 	"kubevirt.io/client-go/testing"
 
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 	watchtesting "kubevirt.io/kubevirt/pkg/virt-controller/watch/testing"
@@ -215,7 +214,7 @@ var _ = Describe("Replicaset", func() {
 
 			expectVMIReplicas(rs, HaveLen(10))
 			expectReplicasAndReadyReplicas(rs.Name, 0, 0)
-			for x := 0; x < 10; x++ {
+			for range 10 {
 				testutils.ExpectEvent(recorder, common.SuccessfulCreateVirtualMachineReason)
 			}
 			Expect(testing.FilterActions(&virtClientset.Fake, "create", "virtualmachineinstances")).To(HaveLen(10))
@@ -225,7 +224,7 @@ var _ = Describe("Replicaset", func() {
 			rs, _ := defaultReplicaSet(10)
 			addReplicaSet(rs)
 			// Add 3 VMIs to the cache which are already running
-			for x := 0; x < 3; x++ {
+			for x := range 3 {
 				vmi := api.NewMinimalVMI(fmt.Sprintf("testvmi%d", x))
 				vmi.ObjectMeta.Labels = map[string]string{"test": "test"}
 				vmi.OwnerReferences = []metav1.OwnerReference{OwnerRef(rs)}
@@ -236,7 +235,7 @@ var _ = Describe("Replicaset", func() {
 				vmi := api.NewMinimalVMI(fmt.Sprintf("testvmi%d", x))
 				vmi.ObjectMeta.Labels = map[string]string{"test": "test"}
 				vmi.OwnerReferences = []metav1.OwnerReference{OwnerRef(rs)}
-				vmi.DeletionTimestamp = pointer.P(metav1.Now())
+				vmi.DeletionTimestamp = new(metav1.Now())
 				addVMI(vmi)
 			}
 
@@ -247,7 +246,7 @@ var _ = Describe("Replicaset", func() {
 			// There will be 7 created vms, 3 are already there and 3 are there but marked for deletion
 			expectVMIReplicas(rs, HaveLen(13))
 			Expect(testing.FilterActions(&virtClientset.Fake, "create", "virtualmachineinstances")).To(HaveLen(7))
-			for x := 0; x < 7; x++ {
+			for range 7 {
 				testutils.ExpectEvent(recorder, common.SuccessfulCreateVirtualMachineReason)
 			}
 		})
@@ -257,7 +256,7 @@ var _ = Describe("Replicaset", func() {
 			addReplicaSet(rs)
 
 			// Add 15 VMIs to the cache
-			for x := 0; x < 15; x++ {
+			for x := range 15 {
 				vmi := api.NewMinimalVMI(fmt.Sprintf("testvmi%d", x))
 				vmi.ObjectMeta.Labels = map[string]string{"test": "test"}
 				vmi.OwnerReferences = []metav1.OwnerReference{OwnerRef(rs)}
@@ -267,7 +266,7 @@ var _ = Describe("Replicaset", func() {
 			controller.Execute()
 
 			expectVMIReplicas(rs, HaveLen(5))
-			for x := 0; x < 10; x++ {
+			for range 10 {
 				testutils.ExpectEvent(recorder, common.SuccessfulDeleteVirtualMachineReason)
 			}
 			Expect(testing.FilterActions(&virtClientset.Fake, "delete", "virtualmachineinstances")).To(HaveLen(10))
@@ -278,7 +277,7 @@ var _ = Describe("Replicaset", func() {
 			addReplicaSet(rs)
 
 			// Add 5 VMIs without deletion timestamp
-			for x := 0; x < 5; x++ {
+			for x := range 5 {
 				vmi := api.NewMinimalVMI(fmt.Sprintf("testvmi%d", x))
 				vmi.ObjectMeta.Labels = map[string]string{"test": "test"}
 				vmi.OwnerReferences = []metav1.OwnerReference{OwnerRef(rs)}
@@ -289,7 +288,7 @@ var _ = Describe("Replicaset", func() {
 				vmi := api.NewMinimalVMI(fmt.Sprintf("testvmi%d", x))
 				vmi.ObjectMeta.Labels = map[string]string{"test": "test"}
 				vmi.OwnerReferences = []metav1.OwnerReference{OwnerRef(rs)}
-				vmi.DeletionTimestamp = pointer.P(metav1.Now())
+				vmi.DeletionTimestamp = new(metav1.Now())
 				addVMI(vmi)
 			}
 
@@ -300,7 +299,7 @@ var _ = Describe("Replicaset", func() {
 			// There will be 3 are already there and 4 are there but marked for deletion
 			expectVMIReplicas(rs, HaveLen(7))
 			Expect(testing.FilterActions(&virtClientset.Fake, "delete", "virtualmachineinstances")).To(HaveLen(2))
-			for x := 0; x < 2; x++ {
+			for range 2 {
 				testutils.ExpectEvent(recorder, common.SuccessfulDeleteVirtualMachineReason)
 			}
 		})

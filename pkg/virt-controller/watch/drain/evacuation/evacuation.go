@@ -109,19 +109,19 @@ func NewEvacuationController(
 	return c, nil
 }
 
-func (c *EvacuationController) addNode(obj interface{}) {
+func (c *EvacuationController) addNode(obj any) {
 	c.enqueueNode(obj)
 }
 
-func (c *EvacuationController) deleteNode(obj interface{}) {
+func (c *EvacuationController) deleteNode(obj any) {
 	c.enqueueNode(obj)
 }
 
-func (c *EvacuationController) updateNode(_, curr interface{}) {
+func (c *EvacuationController) updateNode(_, curr any) {
 	c.enqueueNode(curr)
 }
 
-func (c *EvacuationController) enqueueNode(obj interface{}) {
+func (c *EvacuationController) enqueueNode(obj any) {
 	logger := log.Log
 	node := obj.(*k8sv1.Node)
 	key, err := controller.KeyFunc(node)
@@ -132,19 +132,19 @@ func (c *EvacuationController) enqueueNode(obj interface{}) {
 	c.Queue.Add(key)
 }
 
-func (c *EvacuationController) addVirtualMachineInstance(obj interface{}) {
+func (c *EvacuationController) addVirtualMachineInstance(obj any) {
 	c.enqueueVMI(obj)
 }
 
-func (c *EvacuationController) deleteVirtualMachineInstance(obj interface{}) {
+func (c *EvacuationController) deleteVirtualMachineInstance(obj any) {
 	c.enqueueVMI(obj)
 }
 
-func (c *EvacuationController) updateVirtualMachineInstance(_, curr interface{}) {
+func (c *EvacuationController) updateVirtualMachineInstance(_, curr any) {
 	c.enqueueVMI(curr)
 }
 
-func (c *EvacuationController) enqueueVMI(obj interface{}) {
+func (c *EvacuationController) enqueueVMI(obj any) {
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 
 	// When a delete is dropped, the relist will notice a migration in the store not
@@ -169,7 +169,7 @@ func (c *EvacuationController) enqueueVMI(obj interface{}) {
 	}
 }
 
-func (c *EvacuationController) nodeFromVMI(obj interface{}) string {
+func (c *EvacuationController) nodeFromVMI(obj any) string {
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 
 	// When a delete is dropped, the relist will notice a migration in the store not
@@ -191,7 +191,7 @@ func (c *EvacuationController) nodeFromVMI(obj interface{}) string {
 	return vmi.Status.NodeName
 }
 
-func (c *EvacuationController) addMigration(obj interface{}) {
+func (c *EvacuationController) addMigration(obj any) {
 	migration := obj.(*virtv1.VirtualMachineInstanceMigration)
 
 	node := ""
@@ -216,15 +216,15 @@ func (c *EvacuationController) addMigration(obj interface{}) {
 	}
 }
 
-func (c *EvacuationController) deleteMigration(obj interface{}) {
+func (c *EvacuationController) deleteMigration(obj any) {
 	c.enqueueMigration(obj)
 }
 
-func (c *EvacuationController) updateMigration(_, curr interface{}) {
+func (c *EvacuationController) updateMigration(_, curr any) {
 	c.enqueueMigration(curr)
 }
 
-func (c *EvacuationController) enqueueMigration(obj interface{}) {
+func (c *EvacuationController) enqueueMigration(obj any) {
 	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
 
 	// When a delete is dropped, the relist will notice a migration in the store not
@@ -262,7 +262,7 @@ func (c *EvacuationController) Run(threadiness int, stopCh <-chan struct{}) {
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(c.runWorker, time.Second, stopCh)
 	}
 

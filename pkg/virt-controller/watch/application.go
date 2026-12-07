@@ -1044,12 +1044,12 @@ func (vca *VirtControllerApp) initBackupController() {
 }
 
 func (vca *VirtControllerApp) leaderProbe(_ *restful.Request, response *restful.Response) {
-	res := map[string]interface{}{}
+	res := map[string]any{}
 
 	select {
 	case _, opened := <-vca.readyChan:
 		if !opened {
-			res["apiserver"] = map[string]interface{}{"leader": "true"}
+			res["apiserver"] = map[string]any{"leader": "true"}
 			if err := response.WriteHeaderAndJson(http.StatusOK, res, restful.MIME_JSON); err != nil {
 				log.Log.Warningf("failed to return 200 OK reply: %v", err)
 			}
@@ -1057,7 +1057,7 @@ func (vca *VirtControllerApp) leaderProbe(_ *restful.Request, response *restful.
 		}
 	default:
 	}
-	res["apiserver"] = map[string]interface{}{"leader": "false"}
+	res["apiserver"] = map[string]any{"leader": "false"}
 	if err := response.WriteHeaderAndJson(http.StatusOK, res, restful.MIME_JSON); err != nil {
 		log.Log.Warningf("failed to return 200 OK reply: %v", err)
 	}

@@ -174,7 +174,7 @@ func (c *Controller) resolveVMIControllerRef(namespace string, controllerRef *me
 	return vm.(*virtv1.VirtualMachine)
 }
 
-func (c *Controller) addVMIHandler(obj interface{}) {
+func (c *Controller) addVMIHandler(obj any) {
 	vmi := obj.(*virtv1.VirtualMachineInstance)
 
 	if vmi.DeletionTimestamp != nil {
@@ -216,12 +216,12 @@ func (c *Controller) addVMIHandler(obj interface{}) {
 
 }
 
-func (c *Controller) updateVMIHandler(old, cur interface{}) {
+func (c *Controller) updateVMIHandler(old, cur any) {
 	c.addVMIHandler(cur)
 }
 
 // When a revision is created, enqueue the pool that manages it and update its expectations.
-func (c *Controller) addRevisionHandler(obj interface{}) {
+func (c *Controller) addRevisionHandler(obj any) {
 	cr := obj.(*appsv1.ControllerRevision)
 
 	// If it has a ControllerRef, that's all that matters.
@@ -240,7 +240,7 @@ func (c *Controller) addRevisionHandler(obj interface{}) {
 	}
 }
 
-func (c *Controller) updateRevisionHandler(old, cur interface{}) {
+func (c *Controller) updateRevisionHandler(old, cur any) {
 	cr := cur.(*appsv1.ControllerRevision)
 
 	// If it has a ControllerRef, that's all that matters.
@@ -256,7 +256,7 @@ func (c *Controller) updateRevisionHandler(old, cur interface{}) {
 }
 
 // When a vm is created, enqueue the pool that manages it and update its expectations.
-func (c *Controller) addVMHandler(obj interface{}) {
+func (c *Controller) addVMHandler(obj any) {
 	vm := obj.(*virtv1.VirtualMachine)
 
 	if vm.DeletionTimestamp != nil {
@@ -286,7 +286,7 @@ func (c *Controller) addVMHandler(obj interface{}) {
 // When a vm is updated, figure out what pool/s manage it and wake them
 // up. If the labels of the vm have changed we need to awaken both the old
 // and new pool. old and cur must be *metav1.VirtualMachine types.
-func (c *Controller) updateVMHandler(old, cur interface{}) {
+func (c *Controller) updateVMHandler(old, cur any) {
 	curVM := cur.(*virtv1.VirtualMachine)
 	oldVM := old.(*virtv1.VirtualMachine)
 	if curVM.ResourceVersion == oldVM.ResourceVersion {
@@ -326,7 +326,7 @@ func (c *Controller) updateVMHandler(old, cur interface{}) {
 
 // When a vm is deleted, enqueue the pool that manages the vm and update its expectations.
 // obj could be an *metav1.VirtualMachine, or a DeletionFinalStateUnknown marker item.
-func (c *Controller) deleteVMHandler(obj interface{}) {
+func (c *Controller) deleteVMHandler(obj any) {
 	vm, ok := obj.(*virtv1.VirtualMachine)
 
 	// When a delete is dropped, the relist will notice a vm in the store not
@@ -362,19 +362,19 @@ func (c *Controller) deleteVMHandler(obj interface{}) {
 	c.enqueuePool(pool)
 }
 
-func (c *Controller) addPool(obj interface{}) {
+func (c *Controller) addPool(obj any) {
 	c.enqueuePool(obj)
 }
 
-func (c *Controller) deletePool(obj interface{}) {
+func (c *Controller) deletePool(obj any) {
 	c.enqueuePool(obj)
 }
 
-func (c *Controller) updatePool(_, curr interface{}) {
+func (c *Controller) updatePool(_, curr any) {
 	c.enqueuePool(curr)
 }
 
-func (c *Controller) enqueuePool(obj interface{}) {
+func (c *Controller) enqueuePool(obj any) {
 	logger := log.Log
 	pool := obj.(*poolv1.VirtualMachinePool)
 	key, err := controller.KeyFunc(pool)
@@ -422,7 +422,7 @@ func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(c.runWorker, time.Second, stopCh)
 	}
 
@@ -731,7 +731,7 @@ func calculateNewVMNames(count int, baseName string, namespace string, vmStore c
 
 	// generate `count` new unused VM names
 	curIndex := 0
-	for n := 0; n < count; n++ {
+	for range count {
 		// find next unused index starting where we left off last
 		i := curIndex
 		for {
@@ -752,7 +752,7 @@ func calculateNewVMNames(count int, baseName string, namespace string, vmStore c
 }
 
 func poolOwnerRef(pool *poolv1.VirtualMachinePool) metav1.OwnerReference {
-	t := pointer.P(true)
+	t := new(true)
 	gvk := schema.GroupVersionKind{Group: poolv1.SchemeGroupVersion.Group, Version: poolv1.SchemeGroupVersion.Version, Kind: poolv1.VirtualMachinePoolKind}
 	return metav1.OwnerReference{
 		APIVersion:         gvk.GroupVersion().String(),
@@ -1070,7 +1070,7 @@ func (c *Controller) opportunisticUpdate(pool *poolv1.VirtualMachinePool, vmOutd
 
 	wg.Add(len(vmOutdatedList))
 	errChan := make(chan error, len(vmOutdatedList))
-	for i := 0; i < len(vmOutdatedList); i++ {
+	for i := range vmOutdatedList {
 		go func(idx int) {
 			defer wg.Done()
 			vm := vmOutdatedList[idx]
@@ -1340,7 +1340,7 @@ func (c *Controller) pruneUnusedRevisions(pool *poolv1.VirtualMachinePool, vms [
 		return common.NewSyncError(fmt.Errorf("error while pruning vmpool revisions: %v", err), FailedRevisionPruningReason)
 	}
 
-	deletionMap := make(map[string]interface{})
+	deletionMap := make(map[string]any)
 	for _, key := range keys {
 		strs := strings.Split(key, "/")
 		if len(strs) != 2 {

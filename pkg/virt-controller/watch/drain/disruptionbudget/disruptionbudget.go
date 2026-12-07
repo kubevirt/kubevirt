@@ -100,7 +100,7 @@ func NewDisruptionBudgetController(
 	return c, nil
 }
 
-func (c *DisruptionBudgetController) updateMigration(_, curr interface{}) {
+func (c *DisruptionBudgetController) updateMigration(_, curr any) {
 	vmim := curr.(*virtv1.VirtualMachineInstanceMigration)
 
 	if vmim.DeletionTimestamp != nil {
@@ -116,7 +116,7 @@ func (c *DisruptionBudgetController) updateMigration(_, curr interface{}) {
 	c.enqueueVirtualMachine(vmi)
 }
 
-func (c *DisruptionBudgetController) updatePod(_, curr interface{}) {
+func (c *DisruptionBudgetController) updatePod(_, curr any) {
 	pod := curr.(*corev1.Pod)
 
 	if pod.DeletionTimestamp != nil {
@@ -134,19 +134,19 @@ func (c *DisruptionBudgetController) updatePod(_, curr interface{}) {
 	c.enqueueVirtualMachine(vmi)
 }
 
-func (c *DisruptionBudgetController) addVirtualMachineInstance(obj interface{}) {
+func (c *DisruptionBudgetController) addVirtualMachineInstance(obj any) {
 	c.enqueueVMI(obj)
 }
 
-func (c *DisruptionBudgetController) deleteVirtualMachineInstance(obj interface{}) {
+func (c *DisruptionBudgetController) deleteVirtualMachineInstance(obj any) {
 	c.enqueueVMI(obj)
 }
 
-func (c *DisruptionBudgetController) updateVirtualMachineInstance(_, curr interface{}) {
+func (c *DisruptionBudgetController) updateVirtualMachineInstance(_, curr any) {
 	c.enqueueVMI(curr)
 }
 
-func (c *DisruptionBudgetController) enqueueVMI(obj interface{}) {
+func (c *DisruptionBudgetController) enqueueVMI(obj any) {
 	logger := log.Log
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 
@@ -174,7 +174,7 @@ func (c *DisruptionBudgetController) enqueueVMI(obj interface{}) {
 }
 
 // When a pdb is created, enqueue the vmi that manages it and update its pdbExpectations.
-func (c *DisruptionBudgetController) addPodDisruptionBudget(obj interface{}) {
+func (c *DisruptionBudgetController) addPodDisruptionBudget(obj any) {
 	pdb := obj.(*policyv1.PodDisruptionBudget)
 
 	if pdb.DeletionTimestamp != nil {
@@ -201,7 +201,7 @@ func (c *DisruptionBudgetController) addPodDisruptionBudget(obj interface{}) {
 // When a pdb is updated, figure out what vmi/s manage it and wake them
 // up. If the labels of the pdb have changed we need to awaken both the old
 // and new vmi. old and cur must be *v1.PodDisruptionBudget types.
-func (c *DisruptionBudgetController) updatePodDisruptionBudget(old, cur interface{}) {
+func (c *DisruptionBudgetController) updatePodDisruptionBudget(old, cur any) {
 	curPodDisruptionBudget := cur.(*policyv1.PodDisruptionBudget)
 	oldPodDisruptionBudget := old.(*policyv1.PodDisruptionBudget)
 	if curPodDisruptionBudget.ResourceVersion == oldPodDisruptionBudget.ResourceVersion {
@@ -242,7 +242,7 @@ func (c *DisruptionBudgetController) updatePodDisruptionBudget(old, cur interfac
 
 // When a pdb is deleted, enqueue the vmi that manages the pdb and update its pdbExpectations.
 // obj could be an *v1.PodDisruptionBudget, or a DeletionFinalStateUnknown marker item.
-func (c *DisruptionBudgetController) deletePodDisruptionBudget(obj interface{}) {
+func (c *DisruptionBudgetController) deletePodDisruptionBudget(obj any) {
 	pdb, ok := obj.(*policyv1.PodDisruptionBudget)
 
 	// When a delete is dropped, the relist will notice a pdb in the store not
@@ -279,7 +279,7 @@ func (c *DisruptionBudgetController) deletePodDisruptionBudget(obj interface{}) 
 	c.enqueueVirtualMachine(vmi)
 }
 
-func (c *DisruptionBudgetController) enqueueVirtualMachine(obj interface{}) {
+func (c *DisruptionBudgetController) enqueueVirtualMachine(obj any) {
 	logger := log.Log
 	vmi := obj.(*virtv1.VirtualMachineInstance)
 	key, err := controller.KeyFunc(vmi)
@@ -319,7 +319,7 @@ func (c *DisruptionBudgetController) Run(threadiness int, stopCh <-chan struct{}
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(c.runWorker, time.Second, stopCh)
 	}
 

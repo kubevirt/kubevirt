@@ -155,20 +155,20 @@ var _ = Describe("Application", func() {
 				close(app.readyChan)
 				request.URL, _ = url.Parse("/leader")
 				handler.ServeHTTP(recorder, request)
-				var x map[string]interface{}
+				var x map[string]any
 				Expect(json.Unmarshal(recorder.Body.Bytes(), &x)).To(Succeed())
 				Expect(recorder.Code).To(Equal(http.StatusOK))
-				Expect(x["apiserver"].(map[string]interface{})["leader"]).To(Equal("true"))
+				Expect(x["apiserver"].(map[string]any)["leader"]).To(Equal("true"))
 			})
 		})
 		Context("with opened channel", func() {
 			It("should return 200 and that it is not the leader", func() {
 				request.URL, _ = url.Parse("/leader")
 				handler.ServeHTTP(recorder, request)
-				var x map[string]interface{}
+				var x map[string]any
 				Expect(json.Unmarshal(recorder.Body.Bytes(), &x)).To(Succeed())
 				Expect(recorder.Code).To(Equal(http.StatusOK))
-				Expect(x["apiserver"].(map[string]interface{})["leader"]).To(Equal("false"))
+				Expect(x["apiserver"].(map[string]any)["leader"]).To(Equal("false"))
 			})
 		})
 	})
