@@ -29,6 +29,7 @@ import (
 const (
 	specifyingVMReadinessProbe = "Specifying a VMI with a readiness probe"
 	specifyingVMLivenessProbe  = "Specifying a VMI with a liveness probe"
+	vmiLaunchTimeoutSeconds    = 180
 )
 
 var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
@@ -62,7 +63,7 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 			Eventually(matcher.ThisVMI(vmi)).WithTimeout(3 * time.Minute).WithPolling(3 * time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 			vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			vmnetserver.StartTCPServer(vmi, 1500, console.LoginToAlpine)
+			vmnetserver.StartTCPServer(vmi, port, console.LoginToAlpine)
 
 			Eventually(matcher.ThisVMI(vmi)).
 				WithTimeout(2 * time.Minute).
@@ -74,7 +75,7 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 			By(specifyingVMReadinessProbe)
 			readinessProbe := createTCPProbe(period, initialSeconds, port)
 			vmi = libvmifact.NewAlpine(withReadinessProbe(readinessProbe))
-			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 180)
+			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiLaunchTimeoutSeconds)
 
 			By("Checking that the VMI is consistently non-ready")
 			Consistently(matcher.ThisVMI(vmi)).
@@ -99,7 +100,7 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 			vmi = createReadyAlpineVMIWithLivenessProbe(livenessProbe)
 
 			By("Starting the server inside the VMI")
-			vmnetserver.StartTCPServer(vmi, 1500, console.LoginToAlpine)
+			vmnetserver.StartTCPServer(vmi, port, console.LoginToAlpine)
 
 			By("Checking that the VMI is still running after a while")
 			Consistently(func() bool {
@@ -116,7 +117,7 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 
 			livenessProbe := createTCPProbe(period, initialSeconds, port)
 			vmi = libvmifact.NewAlpine(withLivenessProbe(livenessProbe))
-			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 180)
+			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiLaunchTimeoutSeconds)
 
 			By("Checking that the VMI is in a final state after a while")
 			Eventually(func() bool {
@@ -132,13 +133,13 @@ var _ = Describe(SIG("[ref_id:1182]Probes", decorators.WgS390x, func() {
 
 func createReadyAlpineVMIWithReadinessProbe(probe *v1.Probe) *v1.VirtualMachineInstance {
 	vmi := libvmifact.NewAlpineWithTestTooling(libnet.WithMasqueradeNetworking(), withReadinessProbe(probe))
-	return libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 180)
+	return libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiLaunchTimeoutSeconds)
 }
 
 func createReadyAlpineVMIWithLivenessProbe(probe *v1.Probe) *v1.VirtualMachineInstance {
 	vmi := libvmifact.NewAlpineWithTestTooling(libnet.WithMasqueradeNetworking(), withLivenessProbe(probe))
 
-	return libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 180)
+	return libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiLaunchTimeoutSeconds)
 }
 
 func createTCPProbe(period, initialSeconds int32, port int) *v1.Probe {
