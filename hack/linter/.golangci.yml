@@ -93,6 +93,8 @@ linters:
         - condition
         - return
       ignored-functions:
+        - ^Consistently$
+        - ^ConsistentlyWithOffset$
         - ^Eventually$
         - ^EventuallyWithOffset$
         - ^ExpectWithOffset$
