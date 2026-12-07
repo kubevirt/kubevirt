@@ -56,6 +56,7 @@ const (
 
 	jobSuccessRetry = 3
 	jobFailureRetry = 0
+	jobTimeout      = 90 * time.Second
 )
 
 var _ = Describe(SIG("Services", func() {
@@ -101,14 +102,14 @@ var _ = Describe(SIG("Services", func() {
 				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", serviceName, inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobSuccessRetry)
 				Expect(err).NotTo(HaveOccurred())
 
-				Expect(job.WaitForJobToSucceed(tcpJob, 90*time.Second)).To(Succeed(), expectConnectivityToExposedService)
+				Expect(job.WaitForJobToSucceed(tcpJob, jobTimeout)).To(Succeed(), expectConnectivityToExposedService)
 			})
 
 			It("[test_id:1548] should fail to reach the vmi if an invalid servicename is used", func() {
 				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", "wrongservice", inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobFailureRetry)
 				Expect(err).NotTo(HaveOccurred())
 
-				err = job.WaitForJobToFail(tcpJob, 90*time.Second)
+				err = job.WaitForJobToFail(tcpJob, jobTimeout)
 				Expect(err).NotTo(HaveOccurred(), "connectivity is *not* expected, since there isn't an exposed service")
 			})
 		})
@@ -130,7 +131,7 @@ var _ = Describe(SIG("Services", func() {
 				tcpJob, err := createServiceConnectivityJob(podFQDN, inboundVMI.Namespace, servicePort, jobSuccessRetry)
 				Expect(err).NotTo(HaveOccurred())
 
-				Expect(job.WaitForJobToSucceed(tcpJob, 90*time.Second)).To(Succeed(), expectConnectivityToExposedService)
+				Expect(job.WaitForJobToSucceed(tcpJob, jobTimeout)).To(Succeed(), expectConnectivityToExposedService)
 			})
 		})
 	})
@@ -185,7 +186,7 @@ var _ = Describe(SIG("Services", func() {
 				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", serviceName, inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobSuccessRetry)
 				Expect(err).NotTo(HaveOccurred())
 
-				Expect(job.WaitForJobToSucceed(tcpJob, 90*time.Second)).To(Succeed(), expectConnectivityToExposedService)
+				Expect(job.WaitForJobToSucceed(tcpJob, jobTimeout)).To(Succeed(), expectConnectivityToExposedService)
 			},
 				Entry("when the service is exposed by an IPv4 address.", k8sv1.IPv4Protocol),
 				Entry("when the service is exposed by an IPv6 address.", k8sv1.IPv6Protocol),
@@ -197,7 +198,7 @@ var _ = Describe(SIG("Services", func() {
 				tcpJob, err := createServiceConnectivityJob(fmt.Sprintf("%s.%s", "missingservice", inboundVMI.Namespace), inboundVMI.Namespace, servicePort, jobFailureRetry)
 				Expect(err).NotTo(HaveOccurred())
 
-				err = job.WaitForJobToFail(tcpJob, 90*time.Second)
+				err = job.WaitForJobToFail(tcpJob, jobTimeout)
 				Expect(err).NotTo(HaveOccurred(), "connectivity is *not* expected, since there isn't an exposed service")
 			})
 		})
