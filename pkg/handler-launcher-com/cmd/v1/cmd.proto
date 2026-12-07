@@ -255,6 +255,7 @@ message AgentNetworkInterfacesRequest {}
 message AgentMemoryBlocksRequest {}
 message AgentFsInfoRequest {}
 message AgentDevicesRequest {}
+message AgentBootTimeRequest {}
 
 message VMStatsRequest {
   DomainStatsRequest domainStats = 1;
@@ -275,6 +276,7 @@ message VMStatsRequest {
   AgentMemoryBlocksRequest guestGetMemoryBlocks = 16;
   AgentFsInfoRequest guestGetFsInfo = 17;
   AgentDevicesRequest guestGetDevices = 18;
+  AgentBootTimeRequest guestGetBootTime = 19;
 }
 
 message VMStatsResponse {
@@ -299,6 +301,7 @@ message VMStatsResponse {
   Response guestGetMemoryBlocks = 18;
   Response guestGetFsInfo = 19;
   Response guestGetDevices = 20;
+  Response guestGetBootTime = 21;
 }
 
 message ExternalSnapshotRequest {

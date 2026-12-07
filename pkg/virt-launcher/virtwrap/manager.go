@@ -167,6 +167,9 @@ var agentDataCommandTTLs = map[string]time.Duration{
 
 	// 30min
 	stats.GuestGetMemoryBlocksKey: thirtyMinutes,
+	// The boot time only changes on guest reboots, which reset the caches
+	// through the domain reboot event callback.
+	stats.GuestGetBootTimeKey: thirtyMinutes,
 }
 
 type contextStore struct {
@@ -448,18 +451,7 @@ func newLibvirtDomainManager(
 	if vmStatsCollectorEnabled {
 		manager.agentDataCaches = make(map[string]*virtcache.TimeDefinedCache[string], len(agentDataCommandTTLs))
 		for cmd, ttl := range agentDataCommandTTLs {
-			reCalcFunc := func() (string, error) {
-				data, err := connection.QemuAgentCommand(`{"execute":"`+cmd+`"}`, domainName)
-				if err != nil && isAgentCommandNotSupported(err) {
-					// The guest agent does not implement this command (for
-					// example guest-get-devices on non-Windows guests). Treat it
-					// as an empty successful result so the cache records a
-					// timestamp and does not re-issue the command until the TTL
-					// elapses.
-					return "", nil
-				}
-				return data, err
-			}
+			reCalcFunc := agentDataRecalcFunc(connection, domainName, cmd)
 			cache, err := virtcache.NewTimeDefinedCache(ttl, true, reCalcFunc)
 			if err != nil {
 				return nil, fmt.Errorf("failed to create agent data cache for %s: %w", cmd, err)
@@ -3118,12 +3110,83 @@ func (l *LibvirtDomainManager) GetAgentData(dataKey string) (string, error) {
 		return "", fmt.Errorf("cache not found for data key: %s", dataKey)
 	}
 
-	data, err := cache.Get()
+	get := cache.Get
+	if dataKey == stats.GuestGetBootTimeKey {
+		// The boot-time lookup goes through guest-exec, which can be slow
+		// on a busy guest, longer than the GetVMStats deadline on
+		// virt-handler's side. GetAsync never delays the stats collection
+		// on it: the cached value is served and re-calculated in the
+		// background.
+		get = cache.GetAsync
+	}
+
+	data, err := get()
 	if err != nil {
 		return data, fmt.Errorf("failed to get agent data for %s: %w", dataKey, err)
 	}
 
 	return data, nil
+}
+
+// agentDataRecalcFunc returns the function used to refresh the cached data
+// of an agent command. Most keys map directly to a single guest agent
+// command with the same name. The guest boot time is derived instead: it is
+// read from btime in the guest's /proc/stat through guest-exec.
+func agentDataRecalcFunc(connection cli.Connection, domainName, cmd string) func() (string, error) {
+	if cmd == stats.GuestGetBootTimeKey {
+		return func() (string, error) {
+			return guestBootTime(connection, domainName)
+		}
+	}
+
+	return func() (string, error) {
+		data, err := connection.QemuAgentCommand(`{"execute":"`+cmd+`"}`, domainName)
+		if err != nil && isAgentCommandNotSupported(err) {
+			// The guest agent does not implement this command (for
+			// example guest-get-devices on non-Windows guests). Treat it
+			// as an empty successful result so the cache records a
+			// timestamp and does not re-issue the command until the TTL
+			// elapses.
+			return "", nil
+		}
+		return data, err
+	}
+}
+
+// guestBootTime returns the guest boot time in seconds since the epoch,
+// reading the btime field of /proc/stat through the guest agent. The result
+// is normalized like a guest agent command response, e.g. {"return": 1765102848}.
+func guestBootTime(connection cli.Connection, domainName string) (string, error) {
+	const execTimeoutSeconds = 10
+
+	procStat, err := agent.GuestExec(connection, domainName, "cat", []string{"/proc/stat"}, execTimeoutSeconds)
+	if err != nil {
+		if isAgentCommandNotSupported(err) {
+			// guest-exec is not implemented by the guest agent. Treat it
+			// as an empty successful result, like any other unsupported
+			// agent command, so the lookup is not re-issued until the TTL
+			// elapses.
+			return "", nil
+		}
+		// Other failures, like guest-exec being disabled in the agent
+		// configuration or the guest agent restarting mid-lookup, stay
+		// retryable: the boot time is simply unavailable until a lookup
+		// succeeds.
+		return "", err
+	}
+
+	for _, line := range strings.Split(procStat, "\n") {
+		if !strings.HasPrefix(line, "btime ") {
+			continue
+		}
+		btime, err := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(line, "btime ")), 10, 64)
+		if err != nil {
+			return "", fmt.Errorf("failed to parse btime from /proc/stat: %w", err)
+		}
+		return fmt.Sprintf(`{"return": %d}`, btime), nil
+	}
+
+	return "", fmt.Errorf("btime not found in /proc/stat")
 }
 
 func (l *LibvirtDomainManager) GetScreenshot(vmi *v1.VirtualMachineInstance) (*cmdv1.ScreenshotResponse, error) {

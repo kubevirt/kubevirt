@@ -54,6 +54,7 @@ var agentDataFields = []agentDataField{
 	{stats.GuestNetworkGetInterfacesKey, func(r *cmdv1.VMStatsRequest) bool { return r.GuestNetworkGetInterfaces != nil }, func(r *cmdv1.VMStatsResponse, resp *cmdv1.Response) { r.GuestNetworkGetInterfaces = resp }},
 	{stats.GuestGetMemoryBlocksKey, func(r *cmdv1.VMStatsRequest) bool { return r.GuestGetMemoryBlocks != nil }, func(r *cmdv1.VMStatsResponse, resp *cmdv1.Response) { r.GuestGetMemoryBlocks = resp }},
 	{stats.GuestGetDevicesKey, func(r *cmdv1.VMStatsRequest) bool { return r.GuestGetDevices != nil }, func(r *cmdv1.VMStatsResponse, resp *cmdv1.Response) { r.GuestGetDevices = resp }},
+	{stats.GuestGetBootTimeKey, func(r *cmdv1.VMStatsRequest) bool { return r.GuestGetBootTime != nil }, func(r *cmdv1.VMStatsResponse, resp *cmdv1.Response) { r.GuestGetBootTime = resp }},
 }
 
 func AgentDataCommandKeys() []string {
