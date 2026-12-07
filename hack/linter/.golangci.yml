@@ -198,7 +198,6 @@ linters:
       - (^|/)vendor/
       - tests/network/bindingplugin_macvtap\.go$
       - tests/network/hotplug_bridge\.go$
-      - tests/network/networkpolicy\.go$
       - tests/network/port_forward\.go$
       - tests/network/probes\.go$
       - tests/network/sriov\.go$
@@ -227,7 +226,6 @@ formatters:
       - (^|/)vendor/
       - tests/network/bindingplugin_macvtap\.go$
       - tests/network/hotplug_bridge\.go$
-      - tests/network/networkpolicy\.go$
       - tests/network/port_forward\.go$
       - tests/network/probes\.go$
       - tests/network/sriov\.go$
