@@ -30,7 +30,6 @@ import (
 
 	batchv1 "k8s.io/api/batch/v1"
 	k8sv1 "k8s.io/api/core/v1"
-	k8smetav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -95,7 +94,7 @@ var _ = Describe(SIG("Services", func() {
 				virtClient := kubevirt.Client()
 				service := netservice.BuildSpec(serviceName, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
 				var err error
-				service, err = virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, k8smetav1.CreateOptions{})
+				service, err = virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 			})
 
@@ -121,7 +120,7 @@ var _ = Describe(SIG("Services", func() {
 				service := netservice.BuildHeadlessSpec(name, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
 				var err error
 				virtClient := kubevirt.Client()
-				service, err = virtClient.CoreV1().Services(namespace).Create(context.Background(), service, k8smetav1.CreateOptions{})
+				service, err = virtClient.CoreV1().Services(namespace).Create(context.Background(), service, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 			})
 
@@ -182,7 +181,7 @@ var _ = Describe(SIG("Services", func() {
 
 				virtClient := kubevirt.Client()
 				var err error
-				service, err = virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, k8smetav1.CreateOptions{})
+				service, err = virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred(), "the k8sv1.Service entity should have been created.")
 
 				By("checking connectivity the exposed service")
@@ -213,7 +212,7 @@ func createServiceConnectivityJob(host, namespace string, servicePort int, retri
 	By(fmt.Sprintf("starting a job which tries to reach the VMI via %s on port %d", host, servicePort))
 	tcpJob := job.NewHelloWorldJobTCP(host, strconv.Itoa(servicePort))
 	tcpJob.Spec.BackoffLimit = &retries
-	return kubevirt.Client().BatchV1().Jobs(namespace).Create(context.Background(), tcpJob, k8smetav1.CreateOptions{})
+	return kubevirt.Client().BatchV1().Jobs(namespace).Create(context.Background(), tcpJob, metav1.CreateOptions{})
 }
 
 func startFedoraTCPServer(vmi *v1.VirtualMachineInstance, port int, ipFamily k8sv1.IPFamily) {
