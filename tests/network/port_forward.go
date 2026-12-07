@@ -187,8 +187,9 @@ func testConnectivityThroughLocalPort(ipFamily k8sv1.IPFamily, portNumber int) e
 }
 
 func waitForPortForwardCmd(ipFamily k8sv1.IPFamily, stdout io.ReadCloser, src, dst int) {
+	const readBufferSize = 1024
 	Eventually(func() string {
-		tmp := make([]byte, 1024)
+		tmp := make([]byte, readBufferSize)
 		_, err := stdout.Read(tmp)
 		Expect(err).NotTo(HaveOccurred())
 		return string(tmp)
