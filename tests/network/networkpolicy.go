@@ -167,7 +167,12 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 						Ingress: []networkv1.NetworkPolicyIngressRule{},
 					},
 				}
-				policy = createNetworkPolicy(serverVMI.Namespace, "deny-by-label", metav1.LabelSelector{MatchLabels: serverVMILabels}, []networkv1.NetworkPolicyIngressRule{})
+				policy = createNetworkPolicy(
+					serverVMI.Namespace,
+					"deny-by-label",
+					metav1.LabelSelector{MatchLabels: serverVMILabels},
+					[]networkv1.NetworkPolicyIngressRule{},
+				)
 			})
 
 			AfterEach(func() {
@@ -330,7 +335,11 @@ func assertPingFail(fromVmi, toVmi *v1.VirtualMachineInstance) {
 	}, 5*time.Second, 1*time.Second).ShouldNot(Succeed())
 }
 
-func createNetworkPolicy(namespace, name string, labelSelector metav1.LabelSelector, ingress []networkv1.NetworkPolicyIngressRule) *networkv1.NetworkPolicy {
+func createNetworkPolicy(
+	namespace, name string,
+	labelSelector metav1.LabelSelector,
+	ingress []networkv1.NetworkPolicyIngressRule,
+) *networkv1.NetworkPolicy {
 	policy := &networkv1.NetworkPolicy{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: namespace,
@@ -358,7 +367,9 @@ func waitForNetworkPolicyDeletion(policy *networkv1.NetworkPolicy) {
 
 	virtClient := kubevirt.Client()
 
-	ExpectWithOffset(1, virtClient.NetworkingV1().NetworkPolicies(policy.Namespace).Delete(context.Background(), policy.Name, metav1.DeleteOptions{})).To(Succeed())
+	ExpectWithOffset(1,
+		virtClient.NetworkingV1().NetworkPolicies(policy.Namespace).Delete(context.Background(), policy.Name, metav1.DeleteOptions{}),
+	).To(Succeed())
 	EventuallyWithOffset(1, func() error {
 		_, err := virtClient.NetworkingV1().NetworkPolicies(policy.Namespace).Get(context.Background(), policy.Name, metav1.GetOptions{})
 		return err
@@ -433,7 +444,9 @@ func createClientVmi(namespace string, virtClient kubecli.KubevirtClient) (*v1.V
 	return clientVMI, nil
 }
 
-func createServerVmi(virtClient kubecli.KubevirtClient, namespace string, serverVMILabels map[string]string) (*v1.VirtualMachineInstance, error) {
+func createServerVmi(
+	virtClient kubecli.KubevirtClient, namespace string, serverVMILabels map[string]string,
+) (*v1.VirtualMachineInstance, error) {
 	networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 	serverVMI := libvmifact.NewAlpineWithTestTooling(
 		libvmi.WithCloudInitNoCloud(
