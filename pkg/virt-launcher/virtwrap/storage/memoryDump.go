@@ -71,7 +71,11 @@ func (m *StorageManager) memoryDump(vmi *v1.VirtualMachineInstance, dumpPath str
 	logger.Infof("Starting memory dump")
 	failed := false
 	reason := ""
-	err = dom.CoreDumpWithFormat(dumpPath, libvirt.DOMAIN_CORE_DUMP_FORMAT_RAW, libvirt.DUMP_MEMORY_ONLY)
+	// Bypass the page cache: a buffered write is charged to the compute container's memory
+	// cgroup, which for hugepages-backed guests is only the small overhead limit. On slow
+	// storage (e.g. NFS) the pages under writeback cannot be reclaimed and the dump gets
+	// virt-launcher OOM-killed.
+	err = dom.CoreDumpWithFormat(dumpPath, libvirt.DOMAIN_CORE_DUMP_FORMAT_RAW, libvirt.DUMP_MEMORY_ONLY|libvirt.DUMP_BYPASS_CACHE)
 	if err != nil {
 		failed = true
 		reason = fmt.Sprintf("%s: %s", FailedDomainMemoryDump, err)
