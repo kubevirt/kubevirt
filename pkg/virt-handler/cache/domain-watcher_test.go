@@ -41,8 +41,8 @@ import (
 )
 
 var _ = Describe("Domain Watcher", func() {
-	Context("listSockets ", func() {
-		It("should return socket list from ghost record cache", func() {
+	Context("ghostRecordSocketSource", func() {
+		It("should return the sockets of the ghost record cache", func() {
 			const podUID = "5678"
 			const socketPath = "/path/to/domainsock"
 
@@ -53,10 +53,14 @@ var _ = Describe("Domain Watcher", func() {
 			err := ghostRecordStore.Add("test-ns", "test-domain", socketPath, podUID)
 			Expect(err).ToNot(HaveOccurred())
 
-			socketFiles := listSockets(ghostRecordStore.list())
-			Expect(socketFiles).To(HaveLen(1))
-			Expect(socketFiles[0]).To(Equal(socketPath))
+			entries := ghostRecordSocketSource(ghostRecordStore)()
+			Expect(entries).To(HaveLen(1))
+			Expect(entries[0].path).To(Equal(socketPath))
+			Expect(entries[0].newDomain(api.DomainStatus{}).Name).To(Equal("test-domain"))
+		})
 
+		It("should return nothing for a nil store", func() {
+			Expect(ghostRecordSocketSource(nil)()).To(BeNil())
 		})
 	})
 
@@ -122,7 +126,7 @@ var _ = Describe("Domain Watcher", func() {
 				1*time.Hour,
 				nil,
 				new(int),
-				nil,
+				noSockets,
 			)
 
 			Eventually(d.result).Should(BeClosed())
@@ -166,7 +170,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			// Call handleStaleSocketConnections - the socket is now responsive
@@ -196,7 +200,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			watchdogTimeout := 10
@@ -228,7 +232,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			err = d.handleStaleSocketConnections(ctx, watchdogTimeout)
@@ -254,7 +258,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			err = d.handleStaleSocketConnections(ctx, 10)
@@ -299,7 +303,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			err = d.handleStaleSocketConnections(ctx, 10)
@@ -334,7 +338,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			err = d.handleStaleSocketConnections(ctx, watchdogTimeout)
@@ -367,7 +371,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			// Should not panic or error when ghost record doesn't exist
@@ -413,7 +417,7 @@ var _ = Describe("Domain Watcher", func() {
 				consecutiveFails:    new(int),
 				result:              make(chan watch.Event, 100),
 				cancel:              cancel,
-				ghostRecordStore:    ghostRecordStore,
+				sockets:             ghostRecordSocketSource(ghostRecordStore),
 			}
 
 			// Call handleStaleSocketConnections - all sockets are now responsive
@@ -466,7 +470,7 @@ var _ = Describe("Domain Watcher", func() {
 			// Nobody reads the unbuffered result channel until we do, so
 			// handleResync waits on every send like it does when the
 			// informer is slow.
-			d := &domainWatcher{result: make(chan watch.Event), ghostRecordStore: ghostRecordStore}
+			d := &domainWatcher{result: make(chan watch.Event), sockets: ghostRecordSocketSource(ghostRecordStore)}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			done := make(chan struct{})
