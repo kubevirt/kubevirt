@@ -93,8 +93,7 @@ var _ = Describe(SIG("Services", func() {
 			BeforeEach(func() {
 				virtClient := kubevirt.Client()
 				service := netservice.BuildSpec(serviceName, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
-				var err error
-				service, err = virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
+				_, err := virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 			})
 
@@ -118,9 +117,8 @@ var _ = Describe(SIG("Services", func() {
 			BeforeEach(func() {
 				namespace, name := inboundVMI.Namespace, inboundVMI.Spec.Subdomain
 				service := netservice.BuildHeadlessSpec(name, servicePort, servicePort, selectorLabelKey, selectorLabelValue)
-				var err error
 				virtClient := kubevirt.Client()
-				service, err = virtClient.CoreV1().Services(namespace).Create(context.Background(), service, metav1.CreateOptions{})
+				_, err := virtClient.CoreV1().Services(namespace).Create(context.Background(), service, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 			})
 
@@ -180,8 +178,7 @@ var _ = Describe(SIG("Services", func() {
 				}
 
 				virtClient := kubevirt.Client()
-				var err error
-				service, err = virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
+				_, err := virtClient.CoreV1().Services(inboundVMI.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred(), "the k8sv1.Service entity should have been created.")
 
 				By("checking connectivity the exposed service")
