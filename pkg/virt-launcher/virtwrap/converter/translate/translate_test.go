@@ -17,7 +17,7 @@
  *
  */
 
-package translate
+package translate_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -28,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 
 	api "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/translate"
 )
 
 var _ = Describe("Domain translation", func() {
@@ -35,7 +36,7 @@ var _ = Describe("Domain translation", func() {
 		It("should convert a minimal DomainSpec", func() {
 			spec := api.NewMinimalDomainSpec("test-vm")
 			spec.Type = "kvm"
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain).ToNot(BeNil())
 			Expect(domain.Name).To(Equal("test-vm"))
@@ -64,7 +65,7 @@ var _ = Describe("Domain translation", func() {
 				},
 			}
 
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain.Devices.Disks).To(HaveLen(1))
 			Expect(domain.Devices.Disks[0].Source.File).ToNot(BeNil())
@@ -86,7 +87,7 @@ var _ = Describe("Domain translation", func() {
 				},
 			}
 
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain.Devices.Interfaces).To(HaveLen(1))
 			Expect(domain.Devices.Interfaces[0].Source.Bridge).ToNot(BeNil())
@@ -108,7 +109,7 @@ var _ = Describe("Domain translation", func() {
 				},
 			}
 
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain.QEMUCommandline).ToNot(BeNil())
 			Expect(domain.QEMUCommandline.Args).To(HaveLen(2))
@@ -132,7 +133,7 @@ var _ = Describe("Domain translation", func() {
 				},
 			}
 
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain.Metadata).ToNot(BeNil())
 			Expect(domain.Metadata.XML).To(ContainSubstring("test-uid-12345"))
@@ -140,7 +141,7 @@ var _ = Describe("Domain translation", func() {
 
 		It("should handle an empty DomainSpec", func() {
 			spec := &api.DomainSpec{}
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain).ToNot(BeNil())
 		})
@@ -148,13 +149,13 @@ var _ = Describe("Domain translation", func() {
 		It("should handle a DomainSpec with empty devices", func() {
 			spec := api.NewMinimalDomainSpec("test-vm")
 			spec.Devices = api.Devices{}
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(domain).ToNot(BeNil())
 		})
 
 		It("should return error for nil DomainSpec", func() {
-			_, err := ToLibvirtDomain(nil)
+			_, err := translate.ToLibvirtDomain(nil)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("must not be nil"))
 		})
@@ -164,10 +165,10 @@ var _ = Describe("Domain translation", func() {
 		It("should convert a libvirtxml Domain back to DomainSpec", func() {
 			spec := api.NewMinimalDomainSpec("test-vm")
 			spec.Type = "kvm"
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 
-			spec2, err := FromLibvirtDomain(domain)
+			spec2, err := translate.FromLibvirtDomain(domain)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(spec2).ToNot(BeNil())
 			Expect(spec2.Name).To(Equal("test-vm"))
@@ -175,7 +176,7 @@ var _ = Describe("Domain translation", func() {
 		})
 
 		It("should return error for nil libvirtxml Domain", func() {
-			_, err := FromLibvirtDomain(nil)
+			_, err := translate.FromLibvirtDomain(nil)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("must not be nil"))
 		})
@@ -185,7 +186,7 @@ var _ = Describe("Domain translation", func() {
 				Name:            "test-vm",
 				QEMUCommandline: &libvirtxml.DomainQEMUCommandline{},
 			}
-			spec, err := FromLibvirtDomain(domain)
+			spec, err := translate.FromLibvirtDomain(domain)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(spec.XmlNS).To(Equal("http://libvirt.org/schemas/domain/qemu/1.0"))
 			Expect(spec.QEMUCmd).To(BeNil())
@@ -199,7 +200,7 @@ var _ = Describe("Domain translation", func() {
 					Add: []libvirtxml.DomainQEMUCapabilitiesEntry{{Name: "cap-test"}},
 				},
 			}
-			spec, err := FromLibvirtDomain(domain)
+			spec, err := translate.FromLibvirtDomain(domain)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(spec.Name).To(Equal("test-vm"))
 		})
@@ -217,7 +218,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.XmlNS).To(Equal("http://libvirt.org/schemas/domain/qemu/1.0"))
 			Expect(spec.QEMUCmd).NotTo(BeNil())
@@ -236,7 +237,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.XmlNS).To(Equal("http://libvirt.org/schemas/domain/qemu/1.0"))
 			Expect(spec.QEMUCmd).To(BeNil())
@@ -249,7 +250,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.XmlNS).To(BeEmpty())
 			Expect(spec.QEMUCmd).To(BeNil())
@@ -264,7 +265,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.QEMUCmd).NotTo(BeNil())
 			Expect(spec.QEMUCmd.QEMUEnv).To(HaveLen(1))
@@ -282,7 +283,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.QEMUCmd).NotTo(BeNil())
 			Expect(spec.QEMUCmd.QEMUEnv).To(HaveLen(1))
@@ -299,7 +300,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.QEMUCmd).NotTo(BeNil())
 			Expect(spec.QEMUCmd.QEMUArg).To(HaveLen(2))
@@ -319,7 +320,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.QEMUCmd).NotTo(BeNil())
 			Expect(spec.QEMUCmd.QEMUArg).To(HaveLen(2))
@@ -337,7 +338,7 @@ var _ = Describe("Domain translation", func() {
 			</domain>`
 
 			spec := &api.DomainSpec{}
-			TransferQEMUCommandline(domainXML, spec)
+			translate.TransferQEMUCommandline(domainXML, spec)
 
 			Expect(spec.QEMUCmd).NotTo(BeNil())
 			Expect(spec.QEMUCmd.QEMUArg).To(HaveLen(1))
@@ -357,10 +358,10 @@ var _ = Describe("Domain translation", func() {
 				},
 			}
 
-			domain, err := ToLibvirtDomain(spec)
+			domain, err := translate.ToLibvirtDomain(spec)
 			Expect(err).ToNot(HaveOccurred())
 
-			roundTripped, err := FromLibvirtDomain(domain)
+			roundTripped, err := translate.FromLibvirtDomain(domain)
 			Expect(err).ToNot(HaveOccurred())
 
 			Expect(roundTripped.Metadata.KubeVirt.UID).To(Equal(types.UID("test-uid-12345")))
@@ -457,10 +458,10 @@ var _ = Describe("Domain translation", func() {
 })
 
 func assertDomainSpecRoundTrip(original *api.DomainSpec) {
-	domain, err := ToLibvirtDomain(original)
+	domain, err := translate.ToLibvirtDomain(original)
 	Expect(err).ToNot(HaveOccurred())
 
-	roundTripped, err := FromLibvirtDomain(domain)
+	roundTripped, err := translate.FromLibvirtDomain(domain)
 	Expect(err).ToNot(HaveOccurred())
 
 	expected := original.DeepCopy()

@@ -17,7 +17,7 @@
  *
  */
 
-package iothreads
+package iothreads_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -26,6 +26,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/iothreads"
 )
 
 var _ = Describe("GetIOThreadsCountType", func() {
@@ -44,10 +45,10 @@ var _ = Describe("GetIOThreadsCountType", func() {
 		}
 
 		Expect(func() {
-			GetIOThreadsCountType(vmi)
+			iothreads.GetIOThreadsCountType(vmi)
 		}).NotTo(Panic())
 
-		ioThreadCount, autoThreads := GetIOThreadsCountType(vmi)
+		ioThreadCount, autoThreads := iothreads.GetIOThreadsCountType(vmi)
 		Expect(ioThreadCount).To(Equal(2))
 		Expect(autoThreads).To(Equal(1))
 	})

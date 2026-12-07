@@ -17,7 +17,7 @@
  *
  */
 
-package translate
+package translate_test
 
 import (
 	"testing"

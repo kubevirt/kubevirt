@@ -17,7 +17,7 @@
  *
  */
 
-package tpm
+package tpm_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -28,20 +28,21 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/tpm"
 )
 
 var _ = Describe("HasPersistentDevice", func() {
 	DescribeTable("should report whether the TPM device is persistent",
-		func(tpm *v1.TPMDevice, vmState *v1.VirtualMachineStateSpec, expected bool) {
+		func(tpmdev *v1.TPMDevice, vmState *v1.VirtualMachineStateSpec, expected bool) {
 			vmiSpec := &v1.VirtualMachineInstanceSpec{
 				Domain: v1.DomainSpec{
 					Devices: v1.Devices{
-						TPM: tpm,
+						TPM: tpmdev,
 					},
 				},
 				VirtualMachineState: vmState,
 			}
-			Expect(HasPersistentDevice(vmiSpec)).To(Equal(expected))
+			Expect(tpm.HasPersistentDevice(vmiSpec)).To(Equal(expected))
 		},
 		Entry("no TPM device", nil, nil, false),
 		Entry("device without persistent and no VirtualMachineState", &v1.TPMDevice{}, nil, false),

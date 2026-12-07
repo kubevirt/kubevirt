@@ -17,7 +17,7 @@
  *
  */
 
-package tpm
+package tpm_test
 
 import (
 	"testing"
