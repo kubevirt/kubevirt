@@ -36,6 +36,12 @@ type TimeDefinedCache[T any] struct {
 	value              T
 	reCalcFunc         func() (T, error)
 	valueLock          *sync.Mutex
+	// refreshing is set while a background re-calculation started by
+	// GetAsync() is in flight, so that it is only started once.
+	refreshing bool
+	// generation counts Reset() calls, letting a background re-calculation
+	// detect that the value it calculated belongs to an outdated state.
+	generation uint64
 }
 
 // NewTimeDefinedCache creates a new cache that will refresh the value every minRefreshDuration. If the value is requested
@@ -67,7 +73,7 @@ func (t *TimeDefinedCache[T]) Get() (T, error) {
 		defer t.valueLock.Unlock()
 	}
 
-	if t.lastRefresh != nil && t.minRefreshDuration.Nanoseconds() != 0 && time.Since(*t.lastRefresh) <= t.minRefreshDuration {
+	if t.isFresh() {
 		return t.value, nil
 	}
 
@@ -79,6 +85,68 @@ func (t *TimeDefinedCache[T]) Get() (T, error) {
 	t.setWithoutLock(value)
 
 	return t.value, nil
+}
+
+// GetAsync returns the cached value like Get(), but never runs the
+// re-calculation on the caller's goroutine: when the value is expired, the
+// stale value is served and a single background re-calculation is started.
+// If no value was calculated yet, the zero value and an error are returned
+// until the background re-calculation completes.
+// This decouples callers that must not block on the re-calculation, like the
+// VM stats collection, from slow lookups.
+// The cache must be lock-protected (useValueLock); without a lock this falls
+// back to the synchronous Get().
+func (t *TimeDefinedCache[T]) GetAsync() (T, error) {
+	if t.valueLock == nil {
+		return t.Get()
+	}
+
+	t.valueLock.Lock()
+	defer t.valueLock.Unlock()
+
+	if t.isFresh() {
+		return t.value, nil
+	}
+
+	var zero T
+	if !t.refreshing {
+		t.refreshing = true
+		reCalcFunc := t.reCalcFunc
+		generation := t.generation
+		go func() {
+			value, err := reCalcFunc()
+
+			t.valueLock.Lock()
+			defer t.valueLock.Unlock()
+
+			t.refreshing = false
+
+			if err != nil {
+				log.Log.Errorf("Error updating cache in background: %v", err)
+				return
+			}
+
+			if t.generation != generation {
+				// The cache was reset while the value was calculated; the
+				// result is outdated and gets dropped.
+				return
+			}
+
+			t.setWithoutLock(value)
+		}()
+	}
+
+	if t.lastRefresh != nil {
+		return t.value, nil
+	}
+
+	return zero, fmt.Errorf("value is not available yet, a re-calculation is in progress")
+}
+
+// isFresh reports whether the cached value exists and is still within the
+// minimum refresh duration. It must be called with the value lock held.
+func (t *TimeDefinedCache[T]) isFresh() bool {
+	return t.lastRefresh != nil && t.minRefreshDuration.Nanoseconds() != 0 && time.Since(*t.lastRefresh) <= t.minRefreshDuration
 }
 
 func (t *TimeDefinedCache[T]) Set(value T) {
@@ -100,6 +168,9 @@ func (t *TimeDefinedCache[T]) Reset() {
 	var zero T
 	t.value = zero
 	t.lastRefresh = nil
+	// Invalidate results of background re-calculations that are still in
+	// flight, so a value calculated before the reset is not stored after it.
+	t.generation++
 }
 
 // KeepValueUpdated will keep the value updated in the cache by calling the re-calculation function every minRefreshDuration

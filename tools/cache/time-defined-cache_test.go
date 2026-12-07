@@ -189,6 +189,134 @@ var _ = Describe("time defined cache", func() {
 		})
 	})
 
+	Context("get async", func() {
+		It("should return the fresh value without re-calculating", func() {
+			recalcCalls := int32(0)
+			cache, err := virtcache.NewTimeDefinedCache(time.Hour, true, func() (int, error) {
+				atomic.AddInt32(&recalcCalls, 1)
+				return 42, nil
+			})
+			Expect(err).ToNot(HaveOccurred())
+
+			cache.Set(7)
+
+			value, err := cache.GetAsync()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(value).To(Equal(7))
+			Expect(atomic.LoadInt32(&recalcCalls)).To(BeZero())
+		})
+
+		It("should return an error while the value is calculated in the background", func() {
+			release := make(chan struct{})
+			cache, err := virtcache.NewTimeDefinedCache(time.Hour, true, func() (int, error) {
+				<-release
+				return 42, nil
+			})
+			Expect(err).ToNot(HaveOccurred())
+
+			value, err := cache.GetAsync()
+			Expect(err).To(HaveOccurred())
+			Expect(value).To(BeZero())
+
+			close(release)
+			Eventually(func(g Gomega) {
+				value, err := cache.GetAsync()
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(value).To(Equal(42))
+			}).Should(Succeed())
+		})
+
+		It("should re-calculate only once while multiple callers get the value", func() {
+			recalcCalls := int32(0)
+			started := make(chan struct{})
+			release := make(chan struct{})
+			cache, err := virtcache.NewTimeDefinedCache(time.Hour, true, func() (int, error) {
+				atomic.AddInt32(&recalcCalls, 1)
+				started <- struct{}{}
+				<-release
+				return 42, nil
+			})
+			Expect(err).ToNot(HaveOccurred())
+
+			for i := 0; i < 10; i++ {
+				_, err := cache.GetAsync()
+				Expect(err).To(HaveOccurred())
+			}
+			Eventually(started).Should(Receive(), "the background re-calculation should have started")
+			Expect(atomic.LoadInt32(&recalcCalls)).To(Equal(int32(1)))
+
+			close(release)
+			Eventually(func(g Gomega) {
+				value, err := cache.GetAsync()
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(value).To(Equal(42))
+			}).Should(Succeed())
+			Expect(atomic.LoadInt32(&recalcCalls)).To(Equal(int32(1)))
+		})
+
+		It("should serve the stale value while it is re-calculated in the background", func() {
+			recalcCalls := int32(0)
+			started := make(chan struct{})
+			release := make(chan struct{})
+			cache, err := virtcache.NewTimeDefinedCache(time.Nanosecond, true, func() (int, error) {
+				atomic.AddInt32(&recalcCalls, 1)
+				started <- struct{}{}
+				<-release
+				return 42, nil
+			})
+			Expect(err).ToNot(HaveOccurred())
+
+			cache.Set(7)
+			time.Sleep(10 * time.Millisecond)
+
+			value, err := cache.GetAsync()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(value).To(Equal(7))
+
+			value, err = cache.GetAsync()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(value).To(Equal(7))
+			Eventually(started).Should(Receive(), "the background re-calculation should have started")
+			Expect(atomic.LoadInt32(&recalcCalls)).To(Equal(int32(1)))
+
+			close(release)
+			Eventually(func(g Gomega) {
+				value, err := cache.GetAsync()
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(value).To(Equal(42))
+			}).Should(Succeed())
+		})
+
+		It("should drop the result of a re-calculation that started before a reset", func() {
+			attempts := int32(0)
+			release := make(chan struct{})
+			cache, err := virtcache.NewTimeDefinedCache(time.Hour, true, func() (int, error) {
+				if atomic.AddInt32(&attempts, 1) == 1 {
+					<-release
+					return 42, nil
+				}
+				return 0, fmt.Errorf("re-calculation failed")
+			})
+			Expect(err).ToNot(HaveOccurred())
+
+			_, err = cache.GetAsync()
+			Expect(err).To(HaveOccurred())
+
+			cache.Reset()
+			close(release)
+
+			// The result calculated before the reset is dropped: the value
+			// stays unavailable and a new re-calculation is started, which
+			// fails and keeps the value empty.
+			Consistently(func(g Gomega) {
+				value, err := cache.GetAsync()
+				g.Expect(err).To(HaveOccurred())
+				g.Expect(value).To(BeZero())
+			}).Should(Succeed())
+			Expect(atomic.LoadInt32(&attempts)).To(BeNumerically(">=", 2))
+		})
+	})
+
 	It("re-set a recalculation function", func() {
 		cache, err := virtcache.NewTimeDefinedCache(0, false, getMockCalcFunc())
 		Expect(err).ToNot(HaveOccurred())

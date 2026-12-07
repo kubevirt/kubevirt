@@ -579,6 +579,7 @@ func (c *VirtLauncherClient) GetVMStats(request *cmdv1.VMStatsRequest) (*stats.V
 	setAgentData(result, stats.GuestNetworkGetInterfacesKey, vmstatsResponse.GetGuestNetworkGetInterfaces(), &result.GuestNetworkGetInterfaces)
 	setAgentData(result, stats.GuestGetMemoryBlocksKey, vmstatsResponse.GetGuestGetMemoryBlocks(), &result.GuestGetMemoryBlocks)
 	setAgentData(result, stats.GuestGetDevicesKey, vmstatsResponse.GetGuestGetDevices(), &result.GuestGetDevices)
+	setAgentData(result, stats.GuestGetBootTimeKey, vmstatsResponse.GetGuestGetBootTime(), &result.GuestGetBootTime)
 
 	return result, nil
 }
