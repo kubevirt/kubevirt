@@ -37,6 +37,11 @@ import (
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
+const (
+	httpPort80 = 80
+	httpPort81 = 81
+)
+
 var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:component]Networkpolicy", decorators.WgS390x, func() {
 	var (
 		virtClient      kubecli.KubevirtClient
@@ -87,8 +92,8 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 				assertPingFail(serverVMI, clientVMI)
 			})
 			It("[test_id:369] should deny http traffic for ports 80/81 from clientVMI to serverVMI", func() {
-				assertHTTPPingFailed(clientVMI, serverVMI, 80)
-				assertHTTPPingFailed(clientVMI, serverVMI, 81)
+				assertHTTPPingFailed(clientVMI, serverVMI, httpPort80)
+				assertHTTPPingFailed(clientVMI, serverVMI, httpPort81)
 			})
 		})
 
@@ -220,8 +225,8 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			var policy *networkv1.NetworkPolicy
 
 			BeforeEach(func() {
-				port80 := intstr.FromInt(80)
-				port81 := intstr.FromInt(81)
+				port80 := intstr.FromInt(httpPort80)
+				port81 := intstr.FromInt(httpPort81)
 				tcp := corev1.ProtocolTCP
 				policy = createNetworkPolicy(serverVMI.Namespace, "allow-all-http-ports", metav1.LabelSelector{},
 					[]networkv1.NetworkPolicyIngressRule{
@@ -243,15 +248,15 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 				waitForNetworkPolicyDeletion(policy)
 			})
 			It("[test_id:2774] should allow http traffic for ports 80 and 81 from clientVMI to serverVMI", func() {
-				assertHTTPPingSucceed(clientVMI, serverVMI, 80)
-				assertHTTPPingSucceed(clientVMI, serverVMI, 81)
+				assertHTTPPingSucceed(clientVMI, serverVMI, httpPort80)
+				assertHTTPPingSucceed(clientVMI, serverVMI, httpPort81)
 			})
 		})
 		Context("and TCP connectivity on ports 80 between VMI/s is allowed by networkpolicy", func() {
 			var policy *networkv1.NetworkPolicy
 
 			BeforeEach(func() {
-				port80 := intstr.FromInt(80)
+				port80 := intstr.FromInt(httpPort80)
 				tcp := corev1.ProtocolTCP
 				policy = createNetworkPolicy(serverVMI.Namespace, "allow-http80-ports", metav1.LabelSelector{},
 					[]networkv1.NetworkPolicyIngressRule{
@@ -272,8 +277,8 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 				waitForNetworkPolicyDeletion(policy)
 			})
 			It("[test_id:2775] should allow http traffic at port 80 and deny at port 81 from clientVMI to serverVMI", func() {
-				assertHTTPPingSucceed(clientVMI, serverVMI, 80)
-				assertHTTPPingFailed(clientVMI, serverVMI, 81)
+				assertHTTPPingSucceed(clientVMI, serverVMI, httpPort80)
+				assertHTTPPingFailed(clientVMI, serverVMI, httpPort81)
 			})
 		})
 	})
@@ -436,8 +441,8 @@ func createServerVmi(virtClient kubecli.KubevirtClient, namespace string, server
 			libvmici.WithNoCloudNetworkData(networkData),
 		),
 		libvmi.WithInterface(libnet.ConformancePodNetworkInterface(
-			v1.Port{Name: "http80", Port: 80, Protocol: "TCP"},
-			v1.Port{Name: "http81", Port: 81, Protocol: "TCP"},
+			v1.Port{Name: "http80", Port: httpPort80, Protocol: "TCP"},
+			v1.Port{Name: "http81", Port: httpPort81, Protocol: "TCP"},
 		)),
 		libvmi.WithNetwork(v1.DefaultPodNetwork()),
 	)
@@ -449,8 +454,8 @@ func createServerVmi(virtClient kubecli.KubevirtClient, namespace string, server
 	serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToAlpine)
 
 	By("Start HTTP server at serverVMI on ports 80 and 81")
-	vmnetserver.HTTPServer.Start(serverVMI, 80)
-	vmnetserver.HTTPServer.Start(serverVMI, 81)
+	vmnetserver.HTTPServer.Start(serverVMI, httpPort80)
+	vmnetserver.HTTPServer.Start(serverVMI, httpPort81)
 
 	return serverVMI, nil
 }
