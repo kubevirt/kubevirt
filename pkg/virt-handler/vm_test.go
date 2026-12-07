@@ -368,6 +368,80 @@ var _ = Describe("VirtualMachineInstance", func() {
 			testutils.ExpectEvent(recorder, VMISignalDeletion)
 		})
 
+		DescribeTable("should retry SyncVirtualMachine instead of deleting a defined Shutoff domain for a Scheduled VMI", func(reason api.StateChangeReason, scheduledAge time.Duration) {
+			vmi := clientgoapi.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.ObjectMeta.ResourceVersion = "1"
+			vmi.Status.Phase = v1.Scheduled
+			if scheduledAge > 0 {
+				vmi.Status.PhaseTransitionTimestamps = []v1.VirtualMachineInstancePhaseTransitionTimestamp{
+					{
+						Phase:                    v1.Scheduled,
+						PhaseTransitionTimestamp: metav1.NewTime(time.Now().Add(-scheduledAge)),
+					},
+				}
+			}
+			vmi = addActivePods(vmi, podTestUUID, host)
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = api.Shutoff
+			domain.Status.Reason = reason
+
+			addVMI(vmi, domain)
+			client.EXPECT().DeleteDomain(gomock.Any()).Times(0)
+			client.EXPECT().SyncVirtualMachine(vmi, gomock.Any())
+			mockHotplugVolumeMounter.EXPECT().Mount(gomock.Any(), mockCgroupManager).Return(nil)
+
+			sanityExecute()
+
+			updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(updatedVMI.Status.Phase).To(Equal(v1.Scheduled))
+		},
+			Entry("with empty reason", api.StateChangeReason(""), time.Duration(0)),
+			Entry("with ReasonUnknown (freshly defined libvirt domain)", api.ReasonUnknown, time.Duration(0)),
+			Entry("with ReasonFailed", api.ReasonFailed, time.Duration(0)),
+			Entry("even when Scheduled for more than 5 minutes", api.StateChangeReason(""), 10*time.Minute),
+		)
+
+		DescribeTable("should finalize a Running VMI before deleting its stopped domain", func(domainStatus api.LifeCycle, reason api.StateChangeReason, expectedPhase v1.VirtualMachineInstancePhase, expectedEvent string) {
+			vmi := clientgoapi.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.ObjectMeta.ResourceVersion = "1"
+			vmi.Status.Phase = v1.Running
+			vmi = addActivePods(vmi, podTestUUID, host)
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = domainStatus
+			domain.Status.Reason = reason
+
+			By("First pass: persist the final VMI phase without calling DeleteDomain or wiping domainStore")
+			addVMI(vmi, domain)
+			sanityExecute()
+			testutils.ExpectEvent(recorder, expectedEvent)
+
+			updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(updatedVMI.Status.Phase).To(Equal(expectedPhase))
+
+			By("Second pass: once VMI is final, delete the domain and clean up local state")
+			Expect(controller.vmiStore.Update(updatedVMI)).To(Succeed())
+			key, err := virtcontroller.KeyFunc(updatedVMI)
+			Expect(err).NotTo(HaveOccurred())
+			controller.vmiExpectations.SetExpectations(key, 0, 0)
+			controller.queue.Add(key)
+
+			client.EXPECT().DeleteDomain(gomock.Any())
+			mockHotplugVolumeMounter.EXPECT().UnmountAll(gomock.Any(), mockCgroupManager).Return(nil)
+
+			sanityExecuteNoDomain()
+			testutils.ExpectEvent(recorder, VMISignalDeletion)
+			Expect(controller.domainStore.List()).To(BeEmpty())
+		},
+			Entry("on graceful guest shutdown", api.Shutoff, api.ReasonShutdown, v1.Succeeded, VMIShutdown),
+			Entry("on guest crash", api.Crashed, api.ReasonPanicked, v1.Failed, VMICrashed),
+		)
+
 		It("should attempt graceful shutdown of Domain if no cluster wide equivalent exists", func() {
 			vmi := clientgoapi.NewMinimalVMI("testvmi")
 			vmi.UID = vmiTestUUID
@@ -3749,6 +3823,32 @@ var _ = Describe("VirtualMachineInstance", func() {
 
 			// domainAlive was set to false, triggering deleteVM which removes the domain from the store
 			Expect(controller.domainStore.List()).To(BeEmpty())
+		})
+
+		It("should not trigger deletion when GetVerifiedLauncherClient fails with IrrecoverableError before a domain exists", func() {
+			vmi := libvmi.New(
+				libvmi.WithName("testvmi"),
+				libvmi.WithNamespace(metav1.NamespaceDefault),
+				libvmi.WithUID(vmiTestUUID),
+			)
+			vmi.ObjectMeta.ResourceVersion = "1"
+			vmi.Status.Phase = v1.Scheduled
+			vmi = addActivePods(vmi, podTestUUID, host)
+
+			controller.launcherClients = &launcherclients.MockLauncherClientManager{
+				Client:           nil,
+				Initialized:      false,
+				IrrecoverableErr: true,
+			}
+
+			createVMI(vmi)
+
+			sanityExecute()
+
+			updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(updatedVMI.Status.Phase).To(Equal(v1.Scheduled))
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeNumerically(">", 0))
 		})
 
 		It("should proceed normally when GetVerifiedLauncherClient succeeds", func() {

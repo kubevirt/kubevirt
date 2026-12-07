@@ -1354,6 +1354,12 @@ func (c *VirtualMachineController) sync(key string,
 		if _, err := c.launcherClients.GetVerifiedLauncherClient(vmi); goerror.Is(err, launcherclients.IrrecoverableError) {
 			log.Log.Reason(err).Errorf("Virt-launcher client not found for VMI %s/%s", vmi.Namespace, vmi.Name)
 			domainAlive = false
+			// Preserve fast cleanup of stale cached domains when the launcher socket is gone
+			// without re-introducing broad deletion of inactive domains whose launcher is alive.
+			if domainExists && !vmi.IsFinal() {
+				c.logger.Object(vmi).V(3).Info("Deleting domain for vmi with missing virt-launcher client.")
+				shouldDelete = true
+			}
 		}
 	}
 
@@ -1399,11 +1405,6 @@ func (c *VirtualMachineController) sync(key string,
 	// shutting down naturally (guest internal invoked shutdown)
 	if vmiExists && vmi.IsFinal() {
 		c.logger.Object(vmi).V(3).Info("Removing domain and ephemeral data for finalized vmi.")
-		shouldDelete = true
-	}
-
-	if !domainAlive && domainExists && !vmi.IsFinal() {
-		c.logger.Object(vmi).V(3).Info("Deleting inactive domain for vmi.")
 		shouldDelete = true
 	}
 
