@@ -1,5 +1,18 @@
 ## KubeVirt Monitoring
 
+### Where to Add New Observability Artifacts
+
+New externally derivable observability artifacts belong in the standalone [kubevirt-observability-controller](https://github.com/kubevirt/kubevirt-observability-controller), not in `kubevirt/kubevirt`:
+
+- Metrics derived from KubeVirt or Kubernetes custom resources
+- Prometheus recording rules
+- Prometheus alerting rules
+
+Keep the following in `kubevirt/kubevirt`:
+
+- Modifying, fixing, or removing existing metrics, recording rules, and alerts
+- Adding in-process component metrics that cannot be derived externally from Kubernetes resources
+
 ### Observability Compatibility Policy
 
 This policy covers all KubeVirt observability signal. Like: metrics (and their names, label sets, and types), Prometheus recording rules, and alerting rules. Unless explicitly stated otherwise, these signals are considered implementation details and are subject to change.
