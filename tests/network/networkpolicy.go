@@ -291,8 +291,8 @@ func assertPingSucceed(fromVmi, toVmi *v1.VirtualMachineInstance) {
 	Expect(ipAddressesToPing).NotTo(BeEmpty(), "no IPs left to ping after filtering link-local addresses")
 
 	ConsistentlyWithOffset(1, func() error {
-		for _, toIp := range ipAddressesToPing {
-			if err := libnet.PingFromVMConsole(fromVmi, toIp); err != nil {
+		for _, toIP := range ipAddressesToPing {
+			if err := libnet.PingFromVMConsole(fromVmi, toIP); err != nil {
 				return err
 			}
 		}
@@ -306,8 +306,8 @@ func assertPingFail(fromVmi, toVmi *v1.VirtualMachineInstance) {
 
 	EventuallyWithOffset(1, func() error {
 		var err error
-		for _, toIp := range ipAddressesToPing {
-			if err = libnet.PingFromVMConsole(fromVmi, toIp); err == nil {
+		for _, toIP := range ipAddressesToPing {
+			if err = libnet.PingFromVMConsole(fromVmi, toIP); err == nil {
 				return nil
 			}
 		}
@@ -316,8 +316,8 @@ func assertPingFail(fromVmi, toVmi *v1.VirtualMachineInstance) {
 
 	ConsistentlyWithOffset(1, func() error {
 		var err error
-		for _, toIp := range ipAddressesToPing {
-			if err = libnet.PingFromVMConsole(fromVmi, toIp); err == nil {
+		for _, toIP := range ipAddressesToPing {
+			if err = libnet.PingFromVMConsole(fromVmi, toIP); err == nil {
 				return nil
 			}
 		}
