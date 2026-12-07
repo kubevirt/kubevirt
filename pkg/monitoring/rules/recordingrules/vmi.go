@@ -55,6 +55,10 @@ var vmiRecordingRules = []operatorrules.RecordingRule{
 			Help: "Guest queue length.",
 		},
 		MetricType: operatormetrics.GaugeType,
-		Expr:       intstr.FromString("clamp_min(kubevirt_vmi_guest_load_1m - kubevirt_vmi_vcpu_count, 0)"),
+		Expr: intstr.FromString(
+			"clamp_min(" +
+				"sum by (name, namespace) (kubevirt_vmi_guest_load_1m) - " +
+				"sum by (name, namespace) (kubevirt_vmi_vcpu_count), 0)",
+		),
 	},
 }
