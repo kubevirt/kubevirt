@@ -3,6 +3,7 @@ load("@io_bazel_rules_go//go:def.bzl", "go_library")
 go_library(
     name = "go_default_library",
     srcs = [
+        "assignedaddress.go",
         "classify_call.go",
         "element.go",
         "errorcode.go",
@@ -13,16 +14,14 @@ go_library(
         "recv.go",
         "toonew.go",
         "types.go",
-        "varkind.go",
-        "varkind_go124.go",
         "zerovalue.go",
     ],
     importmap = "kubevirt.io/kubevirt/vendor/golang.org/x/tools/internal/typesinternal",
     importpath = "golang.org/x/tools/internal/typesinternal",
     visibility = ["//vendor/golang.org/x/tools:__subpackages__"],
     deps = [
+        "//vendor/golang.org/x/tools/go/ast/edge:go_default_library",
         "//vendor/golang.org/x/tools/go/ast/inspector:go_default_library",
-        "//vendor/golang.org/x/tools/go/types/typeutil:go_default_library",
         "//vendor/golang.org/x/tools/internal/stdlib:go_default_library",
         "//vendor/golang.org/x/tools/internal/versions:go_default_library",
     ],

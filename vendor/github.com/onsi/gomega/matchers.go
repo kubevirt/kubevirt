@@ -291,6 +291,8 @@ func HaveSuffix(suffix string, args ...any) types.GomegaMatcher {
 // MatchJSON succeeds if actual is a string or stringer of JSON that matches
 // the expected JSON.  The JSONs are decoded and the resulting objects are compared via
 // reflect.DeepEqual so things like key-ordering and whitespace shouldn't matter.
+// Numbers are compared as float64s, except for integers too large to be represented
+// exactly by a float64 (beyond ±2^53), which are compared exactly.
 func MatchJSON(json any) types.GomegaMatcher {
 	return &matchers.MatchJSONMatcher{
 		JSONToMatch: json,
@@ -300,6 +302,8 @@ func MatchJSON(json any) types.GomegaMatcher {
 // MatchXML succeeds if actual is a string or stringer of XML that matches
 // the expected XML.  The XMLs are decoded and the resulting objects are compared via
 // reflect.DeepEqual so things like whitespaces shouldn't matter.
+// Namespace prefixes are ignored: element and attribute names are compared by
+// namespace URI, and the namespace URIs declared on each element must match.
 func MatchXML(xml any) types.GomegaMatcher {
 	return &matchers.MatchXMLMatcher{
 		XMLToMatch: xml,
@@ -309,6 +313,8 @@ func MatchXML(xml any) types.GomegaMatcher {
 // MatchYAML succeeds if actual is a string or stringer of YAML that matches
 // the expected YAML.  The YAML's are decoded and the resulting objects are compared via
 // reflect.DeepEqual so things like key-ordering and whitespace shouldn't matter.
+// Multi-document YAML streams are compared document by document; empty documents
+// (e.g. from a leading or trailing "---") are ignored.
 func MatchYAML(yaml any) types.GomegaMatcher {
 	return &matchers.MatchYAMLMatcher{
 		YAMLToMatch: yaml,
@@ -320,15 +326,25 @@ func BeEmpty() types.GomegaMatcher {
 	return &matchers.BeEmptyMatcher{}
 }
 
-// HaveLen succeeds if actual has the passed-in length.  Actual must be of type string, array, map, chan, or slice.
-func HaveLen(count int) types.GomegaMatcher {
+// HaveLen succeeds if actual has the passed-in length.  Actual must be of type string, array, map, chan, slice, or iterator.
+//
+// count can be any integer type, or a matcher that is applied to the (int) length:
+//
+//	Expect([]int{1, 2, 3}).To(HaveLen(3))
+//	Expect([]int{1, 2, 3}).To(HaveLen(BeNumerically(">=", 2)))
+func HaveLen(count any) types.GomegaMatcher {
 	return &matchers.HaveLenMatcher{
 		Count: count,
 	}
 }
 
 // HaveCap succeeds if actual has the passed-in capacity.  Actual must be of type array, chan, or slice.
-func HaveCap(count int) types.GomegaMatcher {
+//
+// count can be any integer type, or a matcher that is applied to the (int) capacity:
+//
+//	Expect(make([]int, 0, 10)).To(HaveCap(10))
+//	Expect(make([]int, 0, 10)).To(HaveCap(BeNumerically(">", 5)))
+func HaveCap(count any) types.GomegaMatcher {
 	return &matchers.HaveCapMatcher{
 		Count: count,
 	}
@@ -480,6 +496,19 @@ func HaveKeyWithValue(key any, value any) types.GomegaMatcher {
 	}
 }
 
+// ContainMap succeeds if actual is a map or iter.Seq2 that has every key:value pair in expected
+// (also a map or iter.Seq2).  Actual may have additional entries.  Each expected entry is checked as
+// HaveKeyWithValue would check it, and every failure is reported together.  Keys and values are compared
+// with Equal() unless a matcher is passed in instead (which requires an interface key or value type):
+//
+//	Expect(map[string]int{"a": 1, "b": 2, "c": 3}).Should(ContainMap(map[string]int{"a": 1, "b": 2}))
+//	Expect(map[string]int{"a": 1, "b": 2}).Should(ContainMap(map[string]any{"a": BeNumerically(">", 0)}))
+func ContainMap(expected any) types.GomegaMatcher {
+	return &matchers.ContainMapMatcher{
+		Expected: expected,
+	}
+}
+
 // HaveField succeeds if actual is a struct and the value at the passed in field
 // matches the passed in matcher.  By default HaveField used Equal() to perform the match,
 // however a matcher can be passed in in stead.
@@ -619,6 +648,18 @@ func BeARegularFile() types.GomegaMatcher {
 // Actual must be a string representing the abs path to the file being checked.
 func BeADirectory() types.GomegaMatcher {
 	return &matchers.BeADirectoryMatcher{}
+}
+
+// BeASlice succeeds if actual is a value of slice type.
+// This is useful when actual has type any (interface{}) and you want to assert it is a slice.
+func BeASlice() types.GomegaMatcher {
+	return &matchers.BeASliceMatcher{}
+}
+
+// BeAnArray succeeds if actual is a value of array type.
+// This is useful when actual has type any (interface{}) and you want to assert it is an array.
+func BeAnArray() types.GomegaMatcher {
+	return &matchers.BeAnArrayMatcher{}
 }
 
 // HaveHTTPStatus succeeds if the Status or StatusCode field of an HTTP response matches.
