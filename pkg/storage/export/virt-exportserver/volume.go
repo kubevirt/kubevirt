@@ -112,7 +112,7 @@ func newTarReader(mountPoint string) (io.ReadCloser, error) {
 		excludeArgs = append(excludeArgs, "--exclude="+name)
 	}
 
-	args := []string{"Scv"}
+	args := []string{"Sc"}
 	args = append(args, excludeArgs...)
 	args = append(args, ".")
 
