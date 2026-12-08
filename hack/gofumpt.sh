@@ -19,5 +19,18 @@
 
 set -e
 
-covered_paths=$(cat hack/linter/lint-paths.txt | tr '\n' ' ')
-gofumpt -l -w -extra ${covered_paths}
+source hack/linter/lint-paths.sh
+build_lint_paths
+
+shopt -s nullglob
+files=()
+for path in "${lint_paths[@]}"; do
+    files+=("$path"/*.go)
+done
+shopt -u nullglob
+
+if (( ${#files[@]} == 0 )); then
+    echo "no Go files selected for gofumpt" >&2
+    exit 1
+fi
+gofumpt -l -w -extra "${files[@]}"
