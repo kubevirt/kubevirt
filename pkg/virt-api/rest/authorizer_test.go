@@ -214,17 +214,11 @@ var _ = Describe("Authorizer", func() {
 				Entry("subresource v1 version", "/apis/subresources.kubevirt.io/v1/version"),
 				Entry("subresource v1 guestfs", "/apis/subresources.kubevirt.io/v1/guestfs"),
 				Entry("subresource v1 healthz", "/apis/subresources.kubevirt.io/v1/healthz"),
-				Entry("subresource v1 start profiler", "/apis/subresources.kubevirt.io/v1/start-cluster-profiler"),
-				Entry("subresource v1 stop profiler", "/apis/subresources.kubevirt.io/v1/stop-cluster-profiler"),
-				Entry("subresource v1 dump profiler", "/apis/subresources.kubevirt.io/v1/dump-cluster-profiler"),
 				// Subresource v1alpha3
 				Entry("subresource v1alpha3 groupversion", "/apis/subresources.kubevirt.io/v1alpha3"),
 				Entry("subresource v1alpha3 version", "/apis/subresources.kubevirt.io/v1alpha3/version"),
 				Entry("subresource v1alpha3 guestfs", "/apis/subresources.kubevirt.io/v1alpha3/guestfs"),
 				Entry("subresource v1alpha3 healthz", "/apis/subresources.kubevirt.io/v1alpha3/healthz"),
-				Entry("subresource v1alpha3 start profiler", "/apis/subresources.kubevirt.io/v1alpha3/start-cluster-profiler"),
-				Entry("subresource v1alpha3 stop profiler", "/apis/subresources.kubevirt.io/v1alpha3/stop-cluster-profiler"),
-				Entry("subresource v1alpha3 dump profiler", "/apis/subresources.kubevirt.io/v1alpha3/dump-cluster-profiler"),
 			)
 
 			DescribeTable("should use correct subresource in SAR", func(pathSuffix, expectedSubresource string) {
@@ -268,6 +262,70 @@ var _ = Describe("Authorizer", func() {
 				Entry("unknown namespaced base resource endpoint", "/apis/subresources.kubevirt.io/v1/namespaces/default/madethisup"),
 			)
 		})
+
+		Context("with cluster profiler resource", func() {
+			profilerReview := func(version, resource string, reviewAllowed bool) func(*authv1.SubjectAccessReview) (*authv1.SubjectAccessReview, error) {
+				return func(sar *authv1.SubjectAccessReview) (*authv1.SubjectAccessReview, error) {
+					Expect(sar.Spec.User).To(Equal("user"))
+					Expect(sar.Spec.Groups).To(Equal([]string{"userGroup"}))
+					Expect(sar.Spec.NonResourceAttributes).To(BeNil())
+					Expect(sar.Spec.ResourceAttributes).To(Equal(&authv1.ResourceAttributes{
+						Group:    "subresources.kubevirt.io",
+						Version:  version,
+						Resource: resource,
+						Verb:     "list",
+					}))
+					sar.Status.Allowed = reviewAllowed
+					return sar, nil
+				}
+			}
+
+			BeforeEach(func() {
+				req.Request.Method = http.MethodGet
+				req.Request.URL.Path = "/apis/subresources.kubevirt.io/v1/start-cluster-profiler"
+			})
+
+			It("should reject unauthenticated user", func() {
+				req.Request.TLS = nil
+				allowed, reason, err := app.Authorize(req)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(allowed).To(BeFalse())
+				Expect(reason).To(Equal("request is not authenticated"))
+			})
+
+			It("should reject unauthorized user", func() {
+				allowedFn = profilerReview("v1", "start-cluster-profiler", false)
+				allowed, _, err := app.Authorize(req)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(allowed).To(BeFalse())
+			})
+
+			DescribeTable("should allow authorized user", func(version, resource string) {
+				req.Request.URL.Path = "/apis/subresources.kubevirt.io/" + version + "/" + resource
+				allowedFn = profilerReview(version, resource, true)
+				allowed, _, err := app.Authorize(req)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(allowed).To(BeTrue())
+			},
+				Entry("v1 start", "v1", "start-cluster-profiler"),
+				Entry("v1 stop", "v1", "stop-cluster-profiler"),
+				Entry("v1 dump", "v1", "dump-cluster-profiler"),
+				Entry("v1alpha3 start", "v1alpha3", "start-cluster-profiler"),
+				Entry("v1alpha3 stop", "v1alpha3", "stop-cluster-profiler"),
+				Entry("v1alpha3 dump", "v1alpha3", "dump-cluster-profiler"),
+			)
+
+			DescribeTable("should reject unknown cluster profiler endpoint paths", func(path string) {
+				req.Request.URL.Path = path
+				allowed, _, err := app.Authorize(req)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(allowed).To(BeFalse())
+			},
+				Entry("unknown version", "/apis/subresources.kubevirt.io/v2/start-cluster-profiler"),
+				Entry("unknown group", "/apis/kubevirt.io/v1/start-cluster-profiler"),
+				Entry("extra segment", "/apis/subresources.kubevirt.io/v1/start-cluster-profiler/extra"),
+			)
+		})
 	})
 
 	DescribeTable("should map verbs", func(httpVerb string, resourceName string, expectedRbacVerb string) {
@@ -276,6 +334,7 @@ var _ = Describe("Authorizer", func() {
 		Entry("http post to create", http.MethodPost, "", "create"),
 		Entry("http get with resource to get", http.MethodGet, "foo", "get"),
 		Entry("http get without resource to list", http.MethodGet, "", "list"),
+		Entry("http head without resource to list", http.MethodHead, "", "list"),
 		Entry("http put to update", http.MethodPut, "", "update"),
 		Entry("http patch to patch", http.MethodPatch, "", "patch"),
 		Entry("http delete with reource to delete", http.MethodDelete, "foo", "delete"),
