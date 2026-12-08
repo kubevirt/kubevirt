@@ -3,6 +3,7 @@ language: en-US
 reviews:
   profile: chill
   request_changes_workflow: false
+  high_level_summary_in_walkthrough: true
   auto_review:
     enabled: false
   path_filters:
@@ -39,23 +40,49 @@ reviews:
       instructions: "Follow the rules in docs/api/design_guidelines.md."
     - path: "**/*"
       instructions: |
-        For every PR review, read the full subject and body of every
-        commit currently in the PR, including during incremental reviews.
-        Use commit messages to understand rationale, scope, and intentional
-        behavior before raising findings.
-        Check the messages against docs/commit-message-guidelines.md.
-        Verify implementation claims against the code and relevant evidence.
-        Report the inspected commit SHAs in the review walkthrough.
-        If commit messages cannot be retrieved, state that limitation.
-
-        Also read the current PR title and full description, including
-        during incremental reviews. Check them against
-        docs/pr-description-guidelines.md. Report material contradictions
-        between the description and the diff, commit messages, or tests.
-        State in the review walkthrough that the PR title and description
-        were inspected. If either cannot be retrieved, state that limitation.
+        Use the PR title, PR description, and the full subject and body of
+        every commit currently in the PR (including during incremental reviews)
+        to understand rationale, scope, and intentional behavior before raising
+        code review findings. Verify implementation claims made in the PR
+        description and commit messages against the code and tests, and flag
+        material contradictions.
   pre_merge_checks:
+    description:
+      mode: "off"
     custom_checks:
+      - name: "PR description guidelines"
+        mode: "warning"
+        instructions: |
+          Read docs/pr-description-guidelines.md and evaluate the
+          author-written PR title and full PR description against it (ignore
+          any auto-generated CodeRabbit summary block). Also check for material
+          contradictions between the description and the diff, commit messages,
+          or tests (including undocumented behavior changes or an inaccurate
+          release note).
+
+          Pass when the PR title and description satisfy the guidelines and
+          match the change.
+          Fail when any guideline is violated or a material contradiction is
+          found, listing each specific gap and how to address it.
+          Return Inconclusive if the PR description or guideline file cannot be
+          retrieved.
+      - name: "Commit message guidelines"
+        mode: "warning"
+        instructions: |
+          Read docs/commit-message-guidelines.md and evaluate the full subject
+          and body of every non-merge commit belonging to this PR against it.
+          List the inspected commit SHAs in the explanation. Also check for
+          material contradictions between commit claims and the diff.
+
+          Pass when all PR commits satisfy the guidelines (treat soft
+          preferences, such as subjects between 51 and 72 characters, as
+          advisory notes rather than failures on their own; allow lowercase
+          area prefixes such as "pkg/network:" or "reviewcfg:").
+          Fail when any commit violates the guidelines or materially
+          contradicts its diff, naming each offending commit SHA and the rule
+          violated.
+          Return Inconclusive if the PR commits or guideline file cannot be
+          retrieved.
       - name: "New metrics, rules, or alerts placement"
         mode: "warning"
         instructions: |
