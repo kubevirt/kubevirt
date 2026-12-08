@@ -27,6 +27,9 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	libvmici "kubevirt.io/kubevirt/pkg/libvmi/cloudinit"
+	netcloudinit "kubevirt.io/kubevirt/tests/libnet/cloudinit"
+
 	resourcev1 "k8s.io/api/resource/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -51,10 +54,14 @@ import (
 var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomBindingPlugins, decorators.DRANetwork,
 	decorators.OncePerOrderedCleanup, Serial, Ordered, func() {
 		const (
-			bindingName               = "dra-binding"
-			networkName               = "dranet"
-			multusIfaceName           = "multus-ptp"
-			ptpNADName                = "ptp-dra"
+			bindingName     = "dra-binding"
+			draNetworkName    = "dranet"
+			multusNetworkName = "multus-br"
+			bridgeNADName     = "br2-nad"
+			bridgeNameOnNode          = "br2"
+			staticServerIP            = "10.1.1.10"
+			staticClientIP            = "10.1.1.20"
+			staticIPSubnet            = "/24"
 			resourceClaimTemplateName = "dra-net-claim-template"
 			resourceClaimName         = "dra-net-claim"
 			requestName               = "netdev"
@@ -67,18 +74,22 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 			serverIP           string
 		)
 
-		newDRAVMI := func() *v1.VirtualMachineInstance {
+		newDRAVMI := func(ip string) *v1.VirtualMachineInstance {
+			mac := libnet.GenerateRandomMac()
+			networkData := netcloudinit.CreateNetworkDataWithStaticIPsByMac("multus", mac.String(), ip)
+
 			return libvmifact.NewAlpineWithTestTooling(
 				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithInterface(libvmi.NewInterface(multusIfaceName, libvmi.WithBridgeBinding())),
-				libvmi.WithInterface(libvmi.NewInterface(networkName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: bindingName}))),
+				libvmi.WithInterface(libvmi.NewInterface(multusNetworkName, libvmi.WithBridgeBinding(), libvmi.WithMac(mac.String()))),
+				libvmi.WithInterface(libvmi.NewInterface(draNetworkName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: bindingName}))),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				libvmi.WithNetwork(libvmi.MultusNetwork(multusIfaceName, ptpNADName)),
-				libvmi.WithNetwork(libvmi.DRANetwork(networkName, resourceClaimName, requestName)),
+				libvmi.WithNetwork(libvmi.MultusNetwork(multusNetworkName, bridgeNADName)),
+				libvmi.WithNetwork(libvmi.DRANetwork(draNetworkName, resourceClaimName, requestName)),
 				libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
 					Name:                      resourceClaimName,
 					ResourceClaimTemplateName: new(resourceClaimTemplateName),
 				}),
+				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 			)
 		}
 
@@ -102,12 +113,14 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 			)
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(createPtpNetworkAttachmentDefinition(testsuite.GetTestNamespace(nil), ptpNADName, ptpSubnet)).To(Succeed())
+			netAttachDef2 := libnet.NewBridgeNetAttachDef(bridgeNADName, bridgeNameOnNode)
+			_, err = libnet.CreateNetAttachDef(context.Background(), testsuite.GetTestNamespace(nil), netAttachDef2)
+			Expect(err).NotTo(HaveOccurred())
 		})
 
 		BeforeAll(func() {
-			serverVMI := newDRAVMI()
-			clientVMI = newDRAVMI()
+			serverVMI := newDRAVMI(staticServerIP + staticIPSubnet)
+			clientVMI = newDRAVMI(staticClientIP + staticIPSubnet)
 
 			var err error
 			serverVM = libvmi.NewVirtualMachine(serverVMI, libvmi.WithRunStrategy(v1.RunStrategyAlways))
@@ -137,7 +150,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 			Expect(console.LoginToAlpine(serverVMI)).To(Succeed())
 
 			for _, vmi := range []*v1.VirtualMachineInstance{clientVMI, serverVMI} {
-				Eventually(acquireDHCPLease).WithArguments(vmi, networkName).
+				Eventually(acquireDHCPLease).WithArguments(vmi, draNetworkName).
 					WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 			}
 
@@ -147,7 +160,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 				g.Expect(err).ToNot(HaveOccurred())
 				g.Expect(serverVMI.Status.Interfaces).To(ConsistOf(
 					SatisfyAll(
-						HaveField("Name", networkName),
+						HaveField("Name", draNetworkName),
 						HaveField("IPs", Not(BeEmpty())),
 						HaveField("InfoSource", And(
 							ContainSubstring(vmispec.InfoSourceDomain),
@@ -156,13 +169,14 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 						)),
 					),
 					SatisfyAll(
-						HaveField("Name", multusIfaceName),
+						HaveField("Name", multusNetworkName),
 						HaveField("InfoSource", ContainSubstring(vmispec.InfoSourceMultusStatus)),
+						HaveField("IPs", ContainElement(staticServerIP)),
 					),
 					HaveField("Name", v1.DefaultPodNetwork().Name),
 				))
 			}).WithTimeout(5 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
-			serverIP = vmispec.LookupInterfaceStatusByName(serverVMI.Status.Interfaces, networkName).IPs[0]
+			serverIP = vmispec.LookupInterfaceStatusByName(serverVMI.Status.Interfaces, draNetworkName).IPs[0]
 
 			By("Starting a TCP server on the server VM")
 			vmnetserver.StartTCPServer(serverVMI, draPort, console.LoginToAlpine)
@@ -175,9 +189,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 		})
 
 		It("should communicate over the secondary multus network", func() {
-			Eventually(acquireDHCPLease).WithArguments(clientVMI, multusIfaceName).
-				WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
-			Expect(libnet.PingFromVMConsole(clientVMI, ptpSubnetIP1)).To(Succeed())
+			Expect(libnet.PingFromVMConsole(clientVMI, staticServerIP)).To(Succeed())
 		})
 
 		It("should retain network connectivity after client migration", func() {
