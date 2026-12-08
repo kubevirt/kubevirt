@@ -17,7 +17,7 @@
  *
  */
 
-package server
+package server_test
 
 import (
 	"net"
@@ -30,10 +30,17 @@ import (
 	. "github.com/onsi/gomega"
 
 	v1 "kubevirt.io/api/core/v1"
+
+	"kubevirt.io/kubevirt/pkg/network/dhcp/server"
+)
+
+const (
+	errorSearchDomainNotValid = "Search domain is not valid"
+	errorSearchDomainTooLong  = "Search domains length exceeded allowable size"
 )
 
 var _ = Describe("DHCP Server", func() {
-	var config DHCPHandlerConfig
+	var config server.DHCPHandlerConfig
 
 	BeforeEach(func() {
 		config = baseConfig()
@@ -122,7 +129,7 @@ var _ = Describe("DHCP Server", func() {
 
 		It("should reject invalid domains", func() {
 			config.SearchDomains = []string{"foo,com"}
-			_, err := NewDHCPHandler(config)
+			_, err := server.NewDHCPHandler(config)
 			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainNotValid)))
 		})
 
@@ -135,7 +142,7 @@ var _ = Describe("DHCP Server", func() {
 				"m130lhs7a8yjgpn6almqggkqc222otedms6vslcd.com",
 				"t4lanpt7z4ix58nvxl4d.com",
 			}
-			_, err := NewDHCPHandler(config)
+			_, err := server.NewDHCPHandler(config)
 			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainTooLong)))
 		})
 	})
@@ -151,7 +158,7 @@ var _ = Describe("DHCP Server", func() {
 
 		DescribeTable("should *REJECT* domains", func(domainToTest string) {
 			config.SearchDomains = []string{domainToTest}
-			_, err := NewDHCPHandler(config)
+			_, err := server.NewDHCPHandler(config)
 			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainNotValid)))
 		},
 			Entry("that start with '-'", "-foo.com"),
@@ -163,7 +170,7 @@ var _ = Describe("DHCP Server", func() {
 
 		DescribeTable("should *ACCEPT* domains", func(domainToTest string) {
 			config.SearchDomains = []string{domainToTest}
-			_, err := NewDHCPHandler(config)
+			_, err := server.NewDHCPHandler(config)
 			Expect(err).ToNot(HaveOccurred())
 		},
 			Entry("that have 63 character labels", string(append(createBytes(63), []byte(".com")...))),
@@ -242,8 +249,8 @@ var _ = Describe("DHCP Server", func() {
 
 const maxSearchDomainLen = 253
 
-func baseConfig() DHCPHandlerConfig {
-	return DHCPHandlerConfig{
+func baseConfig() server.DHCPHandlerConfig {
+	return server.DHCPHandlerConfig{
 		ClientMAC:  mustMAC("12:34:56:78:9a:bc"),
 		ClientIP:   net.ParseIP("192.168.2.2"),
 		ClientMask: net.ParseIP("192.168.2.1").DefaultMask(),
@@ -254,8 +261,8 @@ func baseConfig() DHCPHandlerConfig {
 	}
 }
 
-func newHandler(config DHCPHandlerConfig) *DHCPHandler {
-	handler, err := NewDHCPHandler(config)
+func newHandler(config server.DHCPHandlerConfig) *server.DHCPHandler {
+	handler, err := server.NewDHCPHandler(config)
 	Expect(err).ToNot(HaveOccurred())
 	return handler
 }
@@ -264,7 +271,7 @@ func request(messageType dhcp4.MessageType, clientMAC net.HardwareAddr) dhcp4.Pa
 	return dhcp4.RequestPacket(messageType, clientMAC, nil, []byte{1, 2, 3, 4}, false, nil)
 }
 
-func replyOptions(handler *DHCPHandler, messageType dhcp4.MessageType, clientMAC net.HardwareAddr) dhcp4.Options {
+func replyOptions(handler *server.DHCPHandler, messageType dhcp4.MessageType, clientMAC net.HardwareAddr) dhcp4.Options {
 	reply := handler.ServeDHCP(request(messageType, clientMAC), messageType, nil)
 	Expect(reply).ToNot(BeNil())
 	return reply.ParseOptions()
