@@ -101,6 +101,10 @@ var _ = Describe("[sig-monitoring]Metrics", decorators.SigMonitoring, func() {
 			// Needs a guest crash - tested in VM Monitoring, guest panic metrics
 			"kubevirt_vmi_guest_os_panic_total": true,
 
+			// error-only counter: no series until a domain-list error occurs,
+			// increment logic is covered by unit tests
+			"kubevirt_virt_handler_domain_list_errors_total": true,
+
 			// CPU load metrics need an updated libvirt version running on the nodes
 			// that exposes the CPU load information
 			"kubevirt_vmi_guest_load_1m":  true,

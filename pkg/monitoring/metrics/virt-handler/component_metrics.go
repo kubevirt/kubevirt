@@ -18,11 +18,21 @@
 
 package virthandler
 
-import "github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+import (
+	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+	"kubevirt.io/client-go/log"
+)
+
+var virtHandlerNodeName string
+
+func SetNodeName(name string) {
+	virtHandlerNodeName = name
+}
 
 var (
 	componentMetrics = []operatormetrics.Metric{
 		virtHandlerReady,
+		domainListErrors,
 	}
 
 	virtHandlerReady = operatormetrics.NewGauge(
@@ -30,6 +40,14 @@ var (
 			Name: "kubevirt_virt_handler_ready_status",
 			Help: "Indication for a virt-handler that is ready to serve requests.",
 		},
+	)
+
+	domainListErrors = operatormetrics.NewCounterVec(
+		operatormetrics.MetricOpts{
+			Name: "kubevirt_virt_handler_domain_list_errors_total",
+			Help: "Total number of errors encountered while listing libvirt domains.",
+		},
+		[]string{"node"},
 	)
 )
 
@@ -39,4 +57,17 @@ func SetVirtHandlerReady() {
 
 func SetVirtHandlerNotReady() {
 	virtHandlerReady.Set(0)
+}
+
+func GetDomainListErrors() *operatormetrics.CounterVec {
+	return domainListErrors
+}
+
+func IncDomainListErrors() {
+	counter, err := domainListErrors.GetMetricWithLabelValues(virtHandlerNodeName)
+	if err != nil {
+		log.Log.Reason(err).Errorf("failed to get domain list errors counter for node %s", virtHandlerNodeName)
+		return
+	}
+	counter.Inc()
 }
