@@ -37,6 +37,7 @@ import (
 const (
 	errorSearchDomainNotValid = "Search domain is not valid"
 	errorSearchDomainTooLong  = "Search domains length exceeded allowable size"
+	errorNTPConfiguration     = "Could not parse NTP server as IPv4 address"
 )
 
 var _ = Describe("DHCP Server", func() {
@@ -219,6 +220,18 @@ var _ = Describe("DHCP Server", func() {
 			Expect(options[dhcp4.OptionRouter]).To(Equal([]byte{192, 168, 2, 1}))
 		})
 
+		It("should contain the MTU and hostname", func() {
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			Expect(options[dhcp4.OptionInterfaceMTU]).To(Equal([]byte{5, 220}))
+			Expect(options[dhcp4.OptionHostName]).To(Equal([]byte("myhost")))
+		})
+
+		It("should reject an invalid NTP server", func() {
+			config.CustomDHCPOptions = &v1.DHCPOptions{NTPServers: []string{"not-an-ip"}}
+			_, err := server.NewDHCPHandler(config)
+			Expect(err).To(MatchError(ContainSubstring(errorNTPConfiguration)))
+		})
+
 		Context("Options set to invalid value", func() {
 			var options dhcp4.Options
 
@@ -243,6 +256,59 @@ var _ = Describe("DHCP Server", func() {
 				_, found := options[dhcp4.OptionSubnetMask]
 				Expect(found).To(BeFalse())
 			})
+		})
+	})
+
+	Context("DHCP replies", func() {
+		It("offers on a discover request", func() {
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			Expect(options[dhcp4.OptionDHCPMessageType]).To(Equal([]byte{byte(dhcp4.Offer)}))
+		})
+
+		It("acks on a request", func() {
+			options := replyOptions(newHandler(config), dhcp4.Request, config.ClientMAC)
+			Expect(options[dhcp4.OptionDHCPMessageType]).To(Equal([]byte{byte(dhcp4.ACK)}))
+		})
+
+		It("ignores a request from another client", func() {
+			handler := newHandler(config)
+			reply := handler.ServeDHCP(
+				request(dhcp4.Discover, mustMAC("aa:bb:cc:dd:ee:ff")),
+				dhcp4.Discover,
+				nil,
+			)
+			Expect(reply).To(BeNil())
+		})
+
+		It("ignores unsupported message types", func() {
+			handler := newHandler(config)
+			reply := handler.ServeDHCP(request(dhcp4.Decline, config.ClientMAC), dhcp4.Decline, nil)
+			Expect(reply).To(BeNil())
+		})
+
+		It("accepts any client when no client MAC is configured", func() {
+			config.ClientMAC = nil
+			options := replyOptions(newHandler(config), dhcp4.Discover, mustMAC("aa:bb:cc:dd:ee:ff"))
+			Expect(options[dhcp4.OptionDHCPMessageType]).To(Equal([]byte{byte(dhcp4.Offer)}))
+		})
+	})
+
+	Context("SingleClientDHCPServer", func() {
+		It("returns configuration errors before starting the listener", func() {
+			err := server.SingleClientDHCPServer(
+				config.ClientMAC,
+				config.ClientIP,
+				config.ClientMask,
+				"does-not-exist",
+				config.ServerIP,
+				config.RouterIP,
+				nil,
+				nil,
+				[]string{"foo,com"},
+				1500,
+				nil,
+			)
+			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainNotValid)))
 		})
 	})
 })
