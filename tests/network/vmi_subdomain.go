@@ -128,7 +128,9 @@ var _ = Describe(SIG("Subdomain", func() {
 				},
 			}
 
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), vmiSpec, metav1.CreateOptions{})
+			vmi, err := virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(
+				context.Background(), vmiSpec, metav1.CreateOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 			vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
 
@@ -152,7 +154,9 @@ var _ = Describe(SIG("Subdomain", func() {
 			Searches:    []string{"example.com"},
 		}
 
-		vmi, err := virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), vmiSpec, metav1.CreateOptions{})
+		vmi, err := virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(
+			context.Background(), vmiSpec, metav1.CreateOptions{},
+		)
 		Expect(err).ToNot(HaveOccurred())
 		vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
 
