@@ -40,7 +40,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/certificates/triple"
 	"kubevirt.io/kubevirt/pkg/certificates/triple/cert"
 	"kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	fakestrategy "kubevirt.io/kubevirt/pkg/virt-operator/resource/apply/fake"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
@@ -960,7 +959,7 @@ var _ = Describe("Apply", func() {
 					Namespace: kubevirtNamespace,
 				},
 				Spec: coordinationv1.LeaseSpec{
-					HolderIdentity: pointer.P(holder),
+					HolderIdentity: new(holder),
 				},
 			}
 		}
@@ -1016,7 +1015,7 @@ var _ = Describe("Apply", func() {
 				ObjectMeta: metav1.ObjectMeta{
 					Name:              synchronizationControllerPodName,
 					Namespace:         kubevirtNamespace,
-					DeletionTimestamp: pointer.P(metav1.Now()),
+					DeletionTimestamp: new(metav1.Now()),
 				},
 				Status: corev1.PodStatus{
 					PodIPs: []corev1.PodIP{
@@ -1140,7 +1139,7 @@ var _ = Describe("Apply", func() {
 			}
 			kv.Spec.Configuration.MigrationConfiguration = &v1.MigrationConfiguration{
 				DecentralizedLiveMigrationDatapath: &datapath,
-				CrossClusterNetwork:                pointer.P("kubevirt/crosscluster-cni"),
+				CrossClusterNetwork:                new("kubevirt/crosscluster-cni"),
 			}
 			pod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
@@ -1171,7 +1170,7 @@ var _ = Describe("Apply", func() {
 			}
 			kv.Spec.Configuration.MigrationConfiguration = &v1.MigrationConfiguration{
 				DecentralizedLiveMigrationDatapath: &datapath,
-				CrossClusterNetwork:                pointer.P("kubevirt/crosscluster-cni"),
+				CrossClusterNetwork:                new("kubevirt/crosscluster-cni"),
 			}
 			pod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
@@ -1208,7 +1207,7 @@ var _ = Describe("Apply", func() {
 			}
 			kv.Spec.Configuration.MigrationConfiguration = &v1.MigrationConfiguration{
 				DecentralizedLiveMigrationDatapath: &datapath,
-				Network:                            pointer.P("kubevirt/lm-network"),
+				Network:                            new("kubevirt/lm-network"),
 			}
 			pod := &corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
@@ -1505,12 +1504,12 @@ var _ = Describe("Apply", func() {
 				Expect(kv.Status.SynchronizationAddresses).To(Equal([]string{"ingress-host.example.com:443"}))
 			})
 
-			DescribeTable("should report duplicate endpoints without repeating warnings when cache order changes", func(kind string, first, second interface{}) {
+			DescribeTable("should report duplicate endpoints without repeating warnings when cache order changes", func(kind string, first, second any) {
 				enableProxyWithoutCrossCluster()
 				createLeaseAndPod()
 				kv.Status.SynchronizationAddresses = []string{"stale.example.com:443"}
 
-				store := &MockStore{list: []interface{}{second, first}}
+				store := &MockStore{list: []any{second, first}}
 				switch kind {
 				case "Routes":
 					reconciler.stores.SynchronizationRouteCache = store
@@ -1532,7 +1531,7 @@ var _ = Describe("Apply", func() {
 				Expect(reconciler.recorder.(*record.FakeRecorder).Events).To(Receive(ContainSubstring(util.ConditionReasonSynchronizationEndpointMisconfigured)))
 
 				By("reconciling with the same endpoints in the opposite cache order")
-				store.list = []interface{}{first, second}
+				store.list = []any{first, second}
 				Expect(reconciler.updateSynchronizationAddress()).To(Succeed())
 				Expect(kv.Status.SynchronizationAddresses).To(BeNil())
 				Expect(synchronizationEndpointCondition(kv).Message).To(Equal(message))
@@ -1569,7 +1568,7 @@ var _ = Describe("Apply", func() {
 				}
 				kv.Spec.Configuration.MigrationConfiguration = &v1.MigrationConfiguration{
 					DecentralizedLiveMigrationDatapath: &datapath,
-					CrossClusterNetwork:                pointer.P("kubevirt/crosscluster-cni"),
+					CrossClusterNetwork:                new("kubevirt/crosscluster-cni"),
 				}
 				createLeaseAndPod()
 				Expect(stores.SynchronizationRouteCache.Add(&routev1.Route{

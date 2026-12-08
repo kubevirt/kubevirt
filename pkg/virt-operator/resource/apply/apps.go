@@ -19,7 +19,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	kvtls "kubevirt.io/kubevirt/pkg/util/tls"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/placement"
@@ -84,7 +83,7 @@ func (r *Reconciler) applyExportProxyReplicaPolicy(deployment *appsv1.Deployment
 		return
 	}
 	if desiredReplicas == 1 {
-		deployment.Spec.Replicas = pointer.P(desiredReplicas)
+		deployment.Spec.Replicas = new(desiredReplicas)
 		return
 	}
 	obj, exists, _ := r.stores.DeploymentCache.Get(deployment)
@@ -93,7 +92,7 @@ func (r *Reconciler) applyExportProxyReplicaPolicy(deployment *appsv1.Deployment
 	}
 	cached := obj.(*appsv1.Deployment)
 	if cached.Spec.Replicas != nil {
-		deployment.Spec.Replicas = pointer.P(*cached.Spec.Replicas)
+		deployment.Spec.Replicas = new(*cached.Spec.Replicas)
 	}
 }
 
@@ -124,7 +123,7 @@ func (r *Reconciler) syncDeployment(origDeployment *appsv1.Deployment) (*appsv1.
 		if err != nil {
 			log.Log.Object(deployment).Warningf("%s", err.Error())
 		} else {
-			deployment.Spec.Replicas = pointer.P(replicas)
+			deployment.Spec.Replicas = new(replicas)
 		}
 	}
 
@@ -156,7 +155,7 @@ func (r *Reconciler) syncDeployment(origDeployment *appsv1.Deployment) (*appsv1.
 	}
 
 	cachedDeployment := obj.(*appsv1.Deployment)
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	existingCopy := cachedDeployment.DeepCopy()
 	expectedGeneration := GetExpectedGeneration(deployment, kv.Status.Generations)
 
@@ -378,7 +377,7 @@ func (r *Reconciler) syncDaemonSet(daemonSet *appsv1.DaemonSet) (bool, error) {
 	cachedDaemonSet = obj.(*appsv1.DaemonSet)
 	existingCopy := cachedDaemonSet.DeepCopy()
 
-	objectMetaModified := resourcemerge.BoolPtr(false)
+	objectMetaModified := new(false)
 	resourcemerge.EnsureObjectMeta(objectMetaModified, &existingCopy.ObjectMeta, daemonSet.ObjectMeta)
 
 	specChanged := !util.DaemonSetIsUpToDate(r.kv, cachedDaemonSet) || *objectMetaModified
@@ -466,7 +465,7 @@ func (r *Reconciler) syncPodDisruptionBudget(namespace string, podDisruptionBudg
 	}
 
 	cachedPodDisruptionBudget = obj.(*policyv1.PodDisruptionBudget)
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	existingCopy := cachedPodDisruptionBudget.DeepCopy()
 	expectedGeneration := GetExpectedGeneration(podDisruptionBudget, kv.Status.Generations)
 
@@ -542,10 +541,7 @@ func getDesiredApiReplicas(clientset kubernetes.Interface) (replicas int32, err 
 
 	const minReplicas = 2
 
-	replicas = int32(nodesCount) / 10
-	if replicas < minReplicas {
-		replicas = minReplicas
-	}
+	replicas = max(int32(nodesCount)/10, minReplicas)
 
 	return replicas, nil
 }

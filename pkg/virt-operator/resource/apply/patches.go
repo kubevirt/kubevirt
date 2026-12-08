@@ -100,7 +100,7 @@ func (c *Customizer) Hash() string {
 	return c.hash
 }
 
-func (c *Customizer) GenericApplyPatches(objects interface{}) error {
+func (c *Customizer) GenericApplyPatches(objects any) error {
 	switch reflect.TypeOf(objects).Kind() {
 	case reflect.Slice:
 		s := reflect.ValueOf(objects)

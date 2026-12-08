@@ -214,7 +214,7 @@ func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admis
 		return nil
 	}
 
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	existingCopy := cachedWebhook.DeepCopy()
 	expectedGeneration := GetExpectedGeneration(webhook, r.kv.Status.Generations)
 
@@ -288,7 +288,7 @@ func (r *Reconciler) createOrDeleteContainerPathVolumesWebhook(caBundle []byte) 
 	return nil
 }
 
-func generateWebhooksPatch(generation int64, metaData metav1.ObjectMeta, webhooks interface{}) ([]byte, error) {
+func generateWebhooksPatch(generation int64, metaData metav1.ObjectMeta, webhooks any) ([]byte, error) {
 	patchSet := patch.New(patch.WithTest("/metadata/generation", generation))
 	patchSet.AddOption(createLabelsAndAnnotationsPatch(&metaData)...)
 	patchSet.AddOption(patch.WithReplace("/webhooks", webhooks))
@@ -348,7 +348,7 @@ func (r *Reconciler) createOrUpdateMutatingWebhookConfiguration(webhook *admissi
 		return nil
 	}
 
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	existingCopy := cachedWebhook.DeepCopy()
 	expectedGeneration := GetExpectedGeneration(webhook, r.kv.Status.Generations)
 

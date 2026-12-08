@@ -87,7 +87,7 @@ pkg/virt-launcher/virtwrap/stats
 pkg/virt-launcher/virtwrap/statsconv/util
 pkg/virt-launcher/virtwrap/storage/diskdriver
 pkg/virt-launcher/virtwrap/testing
-pkg/virt-operator/resource/apply/fake
+pkg/virt-operator/resource/apply
 pkg/virt-operator/resource/placement
 pkg/virtctl
 pkg/vsock

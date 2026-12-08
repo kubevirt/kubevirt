@@ -98,7 +98,7 @@ func (r *Reconciler) createOrUpdateCrd(crd *extv1.CustomResourceDefinition) erro
 	}
 
 	cachedCrd = obj.(*extv1.CustomResourceDefinition)
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	expectedGeneration := GetExpectedGeneration(crd, r.kv.Status.Generations)
 
 	resourcemerge.EnsureObjectMeta(modified, &cachedCrd.ObjectMeta, crd.ObjectMeta)

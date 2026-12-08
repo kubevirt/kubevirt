@@ -3,6 +3,7 @@ package apply
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"k8s.io/apimachinery/pkg/runtime"
 
@@ -63,7 +64,7 @@ func rbacCreateOrUpdate(r *Reconciler, required runtime.Object, imageTag, imageR
 		return nil
 	}
 
-	metaChanged := resourcemerge.BoolPtr(false)
+	metaChanged := new(false)
 	existingCopy := cachedRoleInterface.(runtime.Object).DeepCopyObject()
 	existingCopyMeta := getRbacMetaObject(existingCopy)
 
@@ -287,14 +288,7 @@ func changeRbacExistingByRequired(existing runtime.Object, required runtime.Obje
 		}
 
 		for _, existingSubject := range *existingSubjects {
-			found := false
-
-			for _, requiredSubject := range *requiredSubjects {
-				if existingSubject == requiredSubject {
-					found = true
-					break
-				}
-			}
+			found := slices.Contains(*requiredSubjects, existingSubject)
 
 			if !found {
 				modified = true
