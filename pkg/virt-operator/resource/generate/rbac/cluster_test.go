@@ -49,6 +49,19 @@ var _ = Describe("Cluster role and cluster role bindings", func() {
 			Expect(clusterObjects).ToNot(BeNil())
 		})
 
+		It("should grant list access to the three cluster profiler resources", func() {
+			const roleName = "kubevirt-cluster-profiler"
+			clusterRole := getObject(clusterObjects, reflect.TypeOf(&rbacv1.ClusterRole{}), roleName)
+			Expect(clusterRole).NotTo(BeNil())
+			role := clusterRole.(*rbacv1.ClusterRole)
+			Expect(role.Labels).To(Equal(map[string]string{virtv1.AppLabel: ""}))
+			Expect(role.Rules).To(Equal([]rbacv1.PolicyRule{{
+				APIGroups: []string{"subresources.kubevirt.io"},
+				Resources: []string{"start-cluster-profiler", "stop-cluster-profiler", "dump-cluster-profiler"},
+				Verbs:     []string{"list"},
+			}}))
+		})
+
 		Context("default cluster role", func() {
 
 			DescribeTable("should contain rule to", func(apiGroup, resource string, verbs ...string) {

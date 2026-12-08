@@ -1523,6 +1523,14 @@ spec:
           - watch
           - deletecollection
         - apiGroups:
+          - subresources.kubevirt.io
+          resources:
+          - start-cluster-profiler
+          - stop-cluster-profiler
+          - dump-cluster-profiler
+          verbs:
+          - list
+        - apiGroups:
           - k8s.cni.cncf.io
           resources:
           - network-attachment-definitions
