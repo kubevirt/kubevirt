@@ -83,6 +83,16 @@ var _ = Describe("volume", func() {
 		Expect(io.ReadAll(reader)).To(BeEquivalentTo("disk"))
 	})
 
+	It("should fail the raw gz download when the disk cannot be read", func() {
+		volume, err := virtexportserver.NewVolume(
+			fstest.MapFS{"vol/disk.img/file": {}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		Expect(get(volume, "/volume/v1/disk.img.gz").Code).To(Equal(http.StatusInternalServerError))
+	})
+
 	It("should serve the files of a directory volume under the dir URI", func() {
 		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/data/file.txt": {Data: []byte("file")}},

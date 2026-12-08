@@ -20,6 +20,7 @@
 package virtexportserver
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"io"
@@ -37,7 +38,10 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
-const lostAndFound = "lost+found"
+const (
+	lostAndFound   = "lost+found"
+	readBufferSize = 32 * 1024
+)
 
 type Volume struct {
 	info export.VolumeInfo
@@ -126,25 +130,23 @@ func newTarReader(mountPoint string) (io.ReadCloser, error) {
 	return &execReader{cmd: cmd, stdout: stdout, wait: wait}, nil
 }
 
-func pipeToGzip(reader io.ReadCloser) io.ReadCloser {
-	pr, pw := io.Pipe()
-	zw := gzip.NewWriter(pw)
-
-	go func() {
-		n, err := io.Copy(zw, reader)
-		if err != nil {
-			log.Log.Reason(err).Error("error piping to gzip")
-		}
-		if err = zw.Close(); err != nil {
-			log.Log.Reason(err).Error("error closing gzip writer")
-		}
-		if err = pw.Close(); err != nil {
-			log.Log.Reason(err).Error("error closing pipe writer")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
-	}()
-
-	return pr
+func writeGzip(w http.ResponseWriter, req *http.Request, reader io.Reader) {
+	buffered := bufio.NewReaderSize(reader, readBufferSize)
+	if _, err := buffered.Peek(1); err != nil && err != io.EOF {
+		log.Log.Reason(err).Errorf("error reading %s", req.URL.Path)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	zw := gzip.NewWriter(w)
+	n, err := io.Copy(zw, buffered)
+	if closeErr := zw.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		log.Log.Reason(err).Errorf("error compressing %s", req.URL.Path)
+		panic(http.ErrAbortHandler)
+	}
+	log.Log.Infof("Compressed %d bytes\n", n)
 }
 
 func archiveHandler(fsys fs.FS, mountPoint string) http.Handler {
@@ -166,13 +168,7 @@ func archiveHandler(fsys fs.FS, mountPoint string) http.Handler {
 			return
 		}
 		defer tarReader.Close()
-		gzipReader := pipeToGzip(tarReader)
-		defer gzipReader.Close()
-		n, err := io.Copy(w, gzipReader)
-		if err != nil {
-			log.Log.Reason(err).Error("error writing response body")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
+		writeGzip(w, req, tarReader)
 	})
 }
 
@@ -189,13 +185,7 @@ func gzipHandler(fsys fs.FS, name string) http.Handler {
 			return
 		}
 		defer f.Close()
-		gzipReader := pipeToGzip(f)
-		defer gzipReader.Close()
-		n, err := io.Copy(w, gzipReader)
-		if err != nil {
-			log.Log.Reason(err).Error("error writing response body")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
+		writeGzip(w, req, f)
 	})
 }
 
