@@ -48,7 +48,6 @@ import (
 	"k8s.io/utils/trace"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/util"
 
@@ -1173,7 +1172,7 @@ func (c *Controller) handleMigrationBackoff(key string, vmi *virtv1.VirtualMachi
 
 	if backoff > 0 {
 		log.Log.Object(vmi).Errorf("vmi in migration backoff, re-enqueueing after %v", backoff)
-		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning), After: backoff}, key)
+		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning), After: backoff}, key)
 		return migrationBackoffError
 	}
 	return nil
@@ -1772,7 +1771,7 @@ func (c *Controller) handleUtilityVolumes(migrationCopy *virtv1.VirtualMachineIn
 	}
 
 	delay := time.Second * time.Duration(utilityVolumesTimeout-secondsSpentWaiting)
-	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning), After: delay}, migrationKey)
+	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning), After: delay}, migrationKey)
 
 	return true, nil
 }
@@ -1806,7 +1805,7 @@ func (c *Controller) handlePendingPodTimeout(migration *virtv1.VirtualMachineIns
 		} else {
 			// Make sure we check this again after some time
 			delay := time.Second * time.Duration(unschedulableTimeout-secondsSpentPending)
-			c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning), After: delay}, migrationKey)
+			c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning), After: delay}, migrationKey)
 		}
 	}
 
@@ -1815,7 +1814,7 @@ func (c *Controller) handlePendingPodTimeout(migration *virtv1.VirtualMachineIns
 	} else {
 		// Make sure we check this again after some time
 		delay := time.Second * time.Duration(catchAllTimeout-secondsSpentPending)
-		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning), After: delay}, migrationKey)
+		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning), After: delay}, migrationKey)
 	}
 
 	return nil
@@ -2070,7 +2069,7 @@ func (c *Controller) enqueueMigration(obj any) {
 	}
 	// If the migration is running, it will default to the active priority.
 	if migration.Status.Phase == virtv1.MigrationRunning {
-		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning)}, key)
+		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning)}, key)
 	} else {
 		c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: migrationsutil.PriorityFromMigration(migration)}, key)
 	}
@@ -2134,7 +2133,7 @@ func (c *Controller) addPod(obj any) {
 	}
 	log.Log.V(4).Object(pod).Infof("Pod created for key %s", migrationKey)
 	c.podExpectations.CreationObserved(migrationKey)
-	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning)}, migrationKey)
+	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning)}, migrationKey)
 }
 
 // When a pod is updated, figure out what migration manages it and wake them
@@ -2179,7 +2178,7 @@ func (c *Controller) updatePod(old, cur any) {
 	if err != nil {
 		return
 	}
-	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning)}, migrationKey)
+	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning)}, migrationKey)
 }
 
 // When a resourceQuota is updated, figure out if there are pending migration in the namespace
@@ -2292,7 +2291,7 @@ func (c *Controller) addPVC(obj any) {
 	}
 	migrationKey := controller.NamespacedKey(pvc.Namespace, migrationName)
 	c.pvcExpectations.CreationObserved(migrationKey)
-	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: pointer.P(migrationsutil.QueuePriorityRunning)}, migrationKey)
+	c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning)}, migrationKey)
 }
 
 type vmimCollection []*virtv1.VirtualMachineInstanceMigration

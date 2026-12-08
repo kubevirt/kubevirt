@@ -55,7 +55,6 @@ import (
 
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	testutils "kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 	watchtesting "kubevirt.io/kubevirt/pkg/virt-controller/watch/testing"
@@ -831,7 +830,7 @@ var _ = Describe("Pool", func() {
 			pool.Spec.UpdateStrategy = &poolv1.VirtualMachinePoolUpdateStrategy{
 				Proactive: &poolv1.VirtualMachinePoolProactiveUpdateStrategy{
 					SelectionPolicy: &poolv1.VirtualMachinePoolSelectionPolicy{
-						SortPolicy: pointer.P(poolv1.VirtualMachinePoolSortPolicyNewest),
+						SortPolicy: new(poolv1.VirtualMachinePoolSortPolicyNewest),
 					},
 				},
 			}
@@ -895,7 +894,7 @@ var _ = Describe("Pool", func() {
 			pool.Spec.ScaleInStrategy = &poolv1.VirtualMachinePoolScaleInStrategy{
 				Proactive: &poolv1.VirtualMachinePoolProactiveScaleInStrategy{
 					SelectionPolicy: &poolv1.VirtualMachinePoolSelectionPolicy{
-						SortPolicy: pointer.P(poolv1.VirtualMachinePoolSortPolicyOldest),
+						SortPolicy: new(poolv1.VirtualMachinePoolSortPolicyOldest),
 					},
 				},
 			}
@@ -939,7 +938,7 @@ var _ = Describe("Pool", func() {
 			pool.Spec.ScaleInStrategy = &poolv1.VirtualMachinePoolScaleInStrategy{
 				Proactive: &poolv1.VirtualMachinePoolProactiveScaleInStrategy{
 					SelectionPolicy: &poolv1.VirtualMachinePoolSelectionPolicy{
-						SortPolicy: pointer.P(poolv1.VirtualMachinePoolSortPolicyDescendingOrder),
+						SortPolicy: new(poolv1.VirtualMachinePoolSortPolicyDescendingOrder),
 					},
 				},
 			}
@@ -974,7 +973,7 @@ var _ = Describe("Pool", func() {
 
 			pool.Spec.ScaleInStrategy = &poolv1.VirtualMachinePoolScaleInStrategy{
 				Opportunistic: &poolv1.VirtualMachinePoolOpportunisticScaleInStrategy{
-					StatePreservation: pointer.P(poolv1.StatePreservationOffline),
+					StatePreservation: new(poolv1.StatePreservationOffline),
 				},
 			}
 
@@ -1029,9 +1028,9 @@ var _ = Describe("Pool", func() {
 			pool, vm := DefaultPoolWithDataVolume(3)
 			pool.Spec.ScaleInStrategy = &poolv1.VirtualMachinePoolScaleInStrategy{
 				Proactive: &poolv1.VirtualMachinePoolProactiveScaleInStrategy{
-					StatePreservation: pointer.P(poolv1.StatePreservationOffline),
+					StatePreservation: new(poolv1.StatePreservationOffline),
 					SelectionPolicy: &poolv1.VirtualMachinePoolSelectionPolicy{
-						SortPolicy: pointer.P(poolv1.VirtualMachinePoolSortPolicyDescendingOrder),
+						SortPolicy: new(poolv1.VirtualMachinePoolSortPolicyDescendingOrder),
 					},
 				},
 			}

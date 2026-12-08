@@ -64,7 +64,6 @@ import (
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	"kubevirt.io/kubevirt/pkg/dra"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storageannotations "kubevirt.io/kubevirt/pkg/storage/pod/annotations"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -713,7 +712,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				sanityExecute()
 				expectVirtualMachinePendingState(vmi.Namespace, vmi.Name)
 			},
-				Entry("using explicit Immediate mode", pointer.P(storagev1.VolumeBindingImmediate)),
+				Entry("using explicit Immediate mode", new(storagev1.VolumeBindingImmediate)),
 				Entry("using nil mode", nil))
 
 			It("should create a corresponding Pod on VMI creation with a storage class in WaitForFirstConsumer mode", func() {
@@ -721,7 +720,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					ObjectMeta: metav1.ObjectMeta{
 						Name: "testsc456",
 					},
-					VolumeBindingMode: pointer.P(storagev1.VolumeBindingWaitForFirstConsumer),
+					VolumeBindingMode: new(storagev1.VolumeBindingWaitForFirstConsumer),
 				}
 				Expect(storageClassStore.Add(sc)).To(Succeed())
 
@@ -751,7 +750,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					ObjectMeta: metav1.ObjectMeta{
 						Name: "testsc123",
 					},
-					VolumeBindingMode: pointer.P(storagev1.VolumeBindingImmediate),
+					VolumeBindingMode: new(storagev1.VolumeBindingImmediate),
 				}
 				sp := &cdiv1.StorageProfile{
 					ObjectMeta: metav1.ObjectMeta{
@@ -759,13 +758,13 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					},
 					Spec: cdiv1.StorageProfileSpec{
 						ClaimPropertySets: []cdiv1.ClaimPropertySet{
-							{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: pointer.P(k8sv1.PersistentVolumeFilesystem)},
+							{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: new(k8sv1.PersistentVolumeFilesystem)},
 						},
 					},
 					Status: cdiv1.StorageProfileStatus{
 						StorageClass: new(sc.Name),
 						ClaimPropertySets: []cdiv1.ClaimPropertySet{
-							{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: pointer.P(k8sv1.PersistentVolumeFilesystem)},
+							{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: new(k8sv1.PersistentVolumeFilesystem)},
 						},
 					},
 				}
@@ -3701,7 +3700,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 						AccessModes: []k8sv1.PersistentVolumeAccessMode{
 							k8sv1.ReadOnlyMany,
 						},
-						FilesystemOverhead: pointer.P(storagetypes.DefaultFSOverhead),
+						FilesystemOverhead: new(storagetypes.DefaultFSOverhead),
 					},
 				})
 			}
@@ -4893,7 +4892,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					Target: "",
 					PersistentVolumeClaimInfo: &virtv1.PersistentVolumeClaimInfo{
 						ClaimName:          "existing",
-						FilesystemOverhead: pointer.P(virtv1.Percent("0.055")),
+						FilesystemOverhead: new(virtv1.Percent("0.055")),
 					},
 				},
 				{
@@ -4904,7 +4903,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					Message: "PVC is in phase Bound",
 					PersistentVolumeClaimInfo: &virtv1.PersistentVolumeClaimInfo{
 						ClaimName:          "hotplug",
-						FilesystemOverhead: pointer.P(virtv1.Percent("0.055")),
+						FilesystemOverhead: new(virtv1.Percent("0.055")),
 					},
 					HotplugVolume: &virtv1.HotplugVolumeStatus{},
 				},
@@ -5002,7 +5001,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					Target: "",
 					PersistentVolumeClaimInfo: &virtv1.PersistentVolumeClaimInfo{
 						ClaimName:          "existing",
-						FilesystemOverhead: pointer.P(virtv1.Percent("0.055"))},
+						FilesystemOverhead: new(virtv1.Percent("0.055"))},
 				},
 				{
 					Name:   "hotplug",

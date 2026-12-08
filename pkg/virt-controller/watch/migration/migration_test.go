@@ -60,7 +60,6 @@ import (
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	"kubevirt.io/kubevirt/pkg/dra"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/util"
@@ -1294,7 +1293,7 @@ var _ = Describe("Migration watcher", func() {
 				},
 			}
 			migration := newMigration("testmigration", vmi.Name, v1.MigrationPending)
-			migration.Spec.Priority = pointer.P(v1.PrioritySystemCritical)
+			migration.Spec.Priority = new(v1.PrioritySystemCritical)
 
 			addMigration(migration)
 			addVirtualMachineInstance(vmi)
@@ -1332,7 +1331,7 @@ var _ = Describe("Migration watcher", func() {
 				},
 			}
 			migration := newMigration("testmigration", vmi.Name, v1.MigrationPending)
-			migration.Spec.Priority = pointer.P(v1.PrioritySystemCritical)
+			migration.Spec.Priority = new(v1.PrioritySystemCritical)
 
 			addMigration(migration)
 			addVirtualMachineInstance(vmi)
@@ -1371,7 +1370,7 @@ var _ = Describe("Migration watcher", func() {
 				},
 			}
 			migration := newMigration("testmigration", vmi.Name, v1.MigrationPending)
-			migration.Spec.Priority = pointer.P(v1.PrioritySystemCritical)
+			migration.Spec.Priority = new(v1.PrioritySystemCritical)
 
 			addMigration(migration)
 			addVirtualMachineInstance(vmi)
@@ -3039,7 +3038,7 @@ var _ = Describe("Migration watcher", func() {
 			By("Creating 1 pending migration. It will be picked up by the call to Execute()")
 			vmi := newVirtualMachine("testvmipending", v1.Running)
 			migration := newMigration("testmigrationpending", vmi.Name, v1.MigrationPending)
-			migration.Spec.Priority = pointer.P(v1.PrioritySystemCritical)
+			migration.Spec.Priority = new(v1.PrioritySystemCritical)
 			addMigration(migration)
 			addVirtualMachineInstance(vmi)
 			addPod(newSourcePodForVirtualMachine(vmi))
@@ -3049,7 +3048,7 @@ var _ = Describe("Migration watcher", func() {
 			for i := range 5 {
 				vmi := newVirtualMachine(fmt.Sprintf("testvmi%d", i), v1.Running)
 				migration := newMigration(fmt.Sprintf(migrationNamePrefix, i), vmi.Name, v1.MigrationRunning)
-				migration.Spec.Priority = pointer.P(v1.PrioritySystemMaintenance)
+				migration.Spec.Priority = new(v1.PrioritySystemMaintenance)
 				pod := newTargetPodForVirtualMachine(vmi, migration, k8sv1.PodRunning)
 				addMigration(migration)
 				addVirtualMachineInstance(vmi)
@@ -3083,7 +3082,7 @@ var _ = Describe("Migration watcher", func() {
 		It("should re-enqueue with migration priority when pending pod creations exist", func() {
 			vmi := newVirtualMachine("testvmipending", v1.Running)
 			migration := newMigration("testmigrationpending", vmi.Name, v1.MigrationPending)
-			migration.Spec.Priority = pointer.P(v1.PriorityUserTriggered)
+			migration.Spec.Priority = new(v1.PriorityUserTriggered)
 			addMigration(migration)
 			addVirtualMachineInstance(vmi)
 			addPod(newSourcePodForVirtualMachine(vmi))
@@ -3102,7 +3101,7 @@ var _ = Describe("Migration watcher", func() {
 		It("should re-enqueue with migration priority when multiple active pods exist for VMI", func() {
 			vmi := newVirtualMachine("testvmipending", v1.Running)
 			migration := newMigration("testmigrationpending", vmi.Name, v1.MigrationPending)
-			migration.Spec.Priority = pointer.P(v1.PrioritySystemMaintenance)
+			migration.Spec.Priority = new(v1.PrioritySystemMaintenance)
 
 			pod1 := newTargetPodForVirtualMachine(vmi, migration, k8sv1.PodPending)
 			pod1.Labels[v1.MigrationJobLabel] = "some-other-job"
@@ -3133,7 +3132,7 @@ var _ = Describe("Migration watcher", func() {
 			for i := range 5 {
 				vmi := newVirtualMachine(fmt.Sprintf("testvmi%d", i), v1.Running)
 				migration := newMigration(fmt.Sprintf(runningMigNamePrefix, i), vmi.Name, v1.MigrationRunning)
-				migration.Spec.Priority = pointer.P(v1.PrioritySystemCritical)
+				migration.Spec.Priority = new(v1.PrioritySystemCritical)
 				controller.enqueueMigration(migration)
 			}
 
@@ -3141,12 +3140,12 @@ var _ = Describe("Migration watcher", func() {
 			for i := range 5 {
 				vmi := newVirtualMachine(fmt.Sprintf("testvmi-user-%d", i), v1.Running)
 				migration := newMigration(fmt.Sprintf(userTriggeredMigNamePrefix, i), vmi.Name, v1.MigrationPending)
-				migration.Spec.Priority = pointer.P(v1.PriorityUserTriggered)
+				migration.Spec.Priority = new(v1.PriorityUserTriggered)
 				controller.enqueueMigration(migration)
 
 				vmi = newVirtualMachine(fmt.Sprintf("testvmi-crit-%d", i), v1.Running)
 				migration = newMigration(fmt.Sprintf(criticalMigNamePrefix, i), vmi.Name, v1.MigrationPending)
-				migration.Spec.Priority = pointer.P(v1.PrioritySystemCritical)
+				migration.Spec.Priority = new(v1.PrioritySystemCritical)
 				controller.enqueueMigration(migration)
 
 				vmi = newVirtualMachine(fmt.Sprintf("testvmi-noprio-%d", i), v1.Running)
@@ -3155,7 +3154,7 @@ var _ = Describe("Migration watcher", func() {
 
 				vmi = newVirtualMachine(fmt.Sprintf("testvmi-maint-%d", i), v1.Running)
 				migration = newMigration(fmt.Sprintf(maintenanceMigNamePrefix, i), vmi.Name, v1.MigrationPending)
-				migration.Spec.Priority = pointer.P(v1.PrioritySystemMaintenance)
+				migration.Spec.Priority = new(v1.PrioritySystemMaintenance)
 				controller.enqueueMigration(migration)
 			}
 
@@ -3258,13 +3257,13 @@ var _ = Describe("Migration watcher", func() {
 				ObjectMeta: metav1.ObjectMeta{Name: sc.Name},
 				Spec: cdiv1.StorageProfileSpec{
 					ClaimPropertySets: []cdiv1.ClaimPropertySet{
-						{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: pointer.P(k8sv1.PersistentVolumeFilesystem)},
+						{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: new(k8sv1.PersistentVolumeFilesystem)},
 					},
 				},
 				Status: cdiv1.StorageProfileStatus{
 					StorageClass: new(sc.Name),
 					ClaimPropertySets: []cdiv1.ClaimPropertySet{
-						{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: pointer.P(k8sv1.PersistentVolumeFilesystem)},
+						{AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce}, VolumeMode: new(k8sv1.PersistentVolumeFilesystem)},
 					},
 				},
 			}
