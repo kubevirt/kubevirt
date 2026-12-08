@@ -22,6 +22,7 @@ package main
 import (
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -54,21 +55,25 @@ func main() {
 }
 
 func run() error {
+	var env envReader
 	if os.Getenv("OFFLINE_BACKUP_TYPE_PROBE") == "true" {
 		log.Log.Info("Probing offline backup volume types")
 		paths := export.CreateServerPaths(export.EnvironToMap())
-		return exportServer.RunOfflineVolumeTypeProbe(paths, getBackupStatePath(), os.Getenv("BACKUP_BASE_CHECKPOINT"))
+		statePath := env.required("BACKUP_STATE_PATH")
+		if err := errors.Join(env.errs...); err != nil {
+			return err
+		}
+		return exportServer.RunOfflineVolumeTypeProbe(paths, statePath, os.Getenv("BACKUP_BASE_CHECKPOINT"))
 	}
 
 	log.Log.Info("Starting export server")
 
-	certFile, keyFile := getCert()
 	config := exportServer.ExportServerConfig{
-		CertFile:            certFile,
-		KeyFile:             keyFile,
-		Deadline:            getDeadline(),
+		CertFile:            env.required("CERT_FILE"),
+		KeyFile:             env.required("KEY_FILE"),
+		Deadline:            env.deadline(),
 		ListenAddr:          getListenAddr(),
-		TokenFile:           getTokenFile(),
+		TokenFile:           env.required("TOKEN_FILE"),
 		Paths:               export.CreateServerPaths(export.EnvironToMap()),
 		TLSMinVersion:       getTLSMinVersion(),
 		TLSCipherSuites:     getTLSCipherSuites(),
@@ -78,19 +83,22 @@ func run() error {
 		config.BackupCheckpoint = getBackupCheckpoint()
 		if os.Getenv("OFFLINE_BACKUP") == "true" {
 			config.OfflineBackup = true
-			config.BackupStatePath = getBackupStatePath()
-			config.SocketDir = getSocketDir()
+			config.BackupStatePath = env.required("BACKUP_STATE_PATH")
+			config.SocketDir = env.required("SOCKET_DIR")
 			config.BackupBaseCheckpoint = os.Getenv("BACKUP_BASE_CHECKPOINT")
 			config.BackupTracked = os.Getenv("BACKUP_TRACKED") == "true"
 			config.BackupKeepCheckpoints = getBackupKeepCheckpoints()
 			config.BackupMode = os.Getenv("BACKUP_MODE")
 			if config.BackupMode == string(backupv1.PushMode) {
-				config.BackupTargetDir = getBackupTargetDir()
-				config.BackupName = getBackupName()
+				config.BackupTargetDir = env.required("BACKUP_TARGET_DIR")
+				config.BackupName = env.required("BACKUP_NAME")
 			}
 		} else {
-			config.NBDSocket = getNBDSocket()
+			config.NBDSocket = env.required("BACKUP_NBD_SOCKET")
 		}
+	}
+	if err := errors.Join(env.errs...); err != nil {
+		return err
 	}
 	server, err := exportServer.NewExportServer(config)
 	if err != nil {
@@ -100,21 +108,28 @@ func run() error {
 	return nil
 }
 
-func getTokenFile() string {
-	tokenFile := os.Getenv("TOKEN_FILE")
-	if tokenFile == "" {
-		panic("no token file set")
-	}
-	return tokenFile
+type envReader struct {
+	errs []error
 }
 
-func getCert() (certFile, keyFile string) {
-	certFile = os.Getenv("CERT_FILE")
-	keyFile = os.Getenv("KEY_FILE")
-	if certFile == "" || keyFile == "" {
-		panic("TLS config incomplete")
+func (e *envReader) required(name string) string {
+	value := os.Getenv(name)
+	if value == "" {
+		e.errs = append(e.errs, fmt.Errorf("%s is not set", name))
 	}
-	return certFile, keyFile
+	return value
+}
+
+func (e *envReader) deadline() time.Time {
+	value := os.Getenv("DEADLINE")
+	if value == "" {
+		return time.Time{}
+	}
+	deadline, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		e.errs = append(e.errs, fmt.Errorf("invalid DEADLINE: %w", err))
+	}
+	return deadline
 }
 
 func getListenAddr() string {
@@ -123,26 +138,6 @@ func getListenAddr() string {
 		return addr
 	}
 	return defaultListenAddr
-}
-
-func getDeadline() (result time.Time) {
-	dl := os.Getenv("DEADLINE")
-	if dl != "" {
-		var err error
-		result, err = time.Parse(time.RFC3339, dl)
-		if err != nil {
-			panic("Invalid Deadline")
-		}
-	}
-	return result
-}
-
-func getNBDSocket() string {
-	socket := os.Getenv("BACKUP_NBD_SOCKET")
-	if socket == "" {
-		panic("backup export but no NBD socket provided")
-	}
-	return socket
 }
 
 func getBackupCheckpoint() string {
@@ -156,38 +151,6 @@ func getBackupKeepCheckpoints() []string {
 		return nil
 	}
 	return strings.Split(raw, ",")
-}
-
-func getBackupStatePath() string {
-	path := os.Getenv("BACKUP_STATE_PATH")
-	if path == "" {
-		panic("offline backup but no backup state path provided")
-	}
-	return path
-}
-
-func getSocketDir() string {
-	dir := os.Getenv("SOCKET_DIR")
-	if dir == "" {
-		panic("offline backup but no socket dir provided")
-	}
-	return dir
-}
-
-func getBackupTargetDir() string {
-	dir := os.Getenv("BACKUP_TARGET_DIR")
-	if dir == "" {
-		panic("offline push backup but no backup target dir provided")
-	}
-	return dir
-}
-
-func getBackupName() string {
-	name := os.Getenv("BACKUP_NAME")
-	if name == "" {
-		panic("offline push backup but no backup name provided")
-	}
-	return name
 }
 
 func getTLSMinVersion() uint16 {
