@@ -20,13 +20,16 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -45,7 +48,10 @@ var defaultListenAddr = fmt.Sprintf(":%d", export.ExportServerPort)
 func main() {
 	log.InitializeLogging("virt-exportserver-" + os.Getenv("POD_NAME"))
 
-	if err := run(); err != nil {
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	err := run(ctx)
+	cancel()
+	if err != nil {
 		log.Log.Reason(err).Error("virt-exportserver failed")
 		if werr := os.WriteFile(corev1.TerminationMessagePathDefault, []byte(err.Error()), terminationMessagePerm); werr != nil {
 			log.Log.Reason(werr).Warning("failed to write termination log")
@@ -54,7 +60,7 @@ func main() {
 	}
 }
 
-func run() error {
+func run(ctx context.Context) error {
 	var env envReader
 	if os.Getenv("OFFLINE_BACKUP_TYPE_PROBE") == "true" {
 		log.Log.Info("Probing offline backup volume types")
@@ -63,7 +69,7 @@ func run() error {
 		if err := errors.Join(env.errs...); err != nil {
 			return err
 		}
-		return exportServer.RunOfflineVolumeTypeProbe(paths, statePath, os.Getenv("BACKUP_BASE_CHECKPOINT"))
+		return exportServer.RunOfflineVolumeTypeProbe(ctx, paths, statePath, os.Getenv("BACKUP_BASE_CHECKPOINT"))
 	}
 
 	log.Log.Info("Starting export server")
@@ -104,7 +110,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	return server.Run()
+	return server.Run(ctx)
 }
 
 type envReader struct {

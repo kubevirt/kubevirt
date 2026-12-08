@@ -52,7 +52,11 @@ var socketWaitTimeout = 30 * time.Second
 type commandRunner func(ctx context.Context, name string, args ...string) ([]byte, error)
 
 func runCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, name, args...).CombinedOutput()
+	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	if err != nil && ctx.Err() != nil {
+		err = fmt.Errorf("%w: %w", context.Cause(ctx), err)
+	}
+	return out, err
 }
 
 type offlineVolume struct {
@@ -131,11 +135,11 @@ const maxProbePayloadBytes = 3584
 
 // RunOfflineVolumeTypeProbe writes the probe result to the container's termination message, which the
 // backup controller reads off the pod status (no in-pod API access needed).
-func RunOfflineVolumeTypeProbe(paths *export.ServerPaths, statePath, baseCheckpoint string) error {
+func RunOfflineVolumeTypeProbe(ctx context.Context, paths *export.ServerPaths, statePath, baseCheckpoint string) error {
 	if paths == nil {
 		return fmt.Errorf("offline backup type probe requested but no backup volumes configured")
 	}
-	fallbacks, err := probeOfflineVolumeTypes(context.Background(), runCommand, paths.Backups, statePath, baseCheckpoint)
+	fallbacks, err := probeOfflineVolumeTypes(ctx, runCommand, paths.Backups, statePath, baseCheckpoint)
 	if err != nil {
 		return err
 	}
@@ -340,7 +344,7 @@ func (dp *offlineDataPlane) startQemuNBD(ctx context.Context, vol *offlineVolume
 	}
 	vol.cmd = cmd
 
-	if err := waitForSocket(vol.socketPath); err != nil {
+	if err := waitForSocket(ctx, vol.socketPath); err != nil {
 		stopVolumeNBD(vol)
 		return fmt.Errorf("qemu-nbd socket for volume %s not ready: %w", vol.name, err)
 	}
@@ -556,13 +560,17 @@ func addCheckpointBitmap(ctx context.Context, runner commandRunner, vol *offline
 	return nil
 }
 
-func waitForSocket(socketPath string) error {
-	deadline := time.Now().Add(socketWaitTimeout)
-	for time.Now().Before(deadline) {
+func waitForSocket(ctx context.Context, socketPath string) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, socketWaitTimeout, fmt.Errorf("timed out waiting for socket %s", socketPath))
+	defer cancel()
+	for ctx.Err() == nil {
 		if _, err := os.Stat(socketPath); err == nil {
 			return nil
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
-	return fmt.Errorf("timed out waiting for socket %s", socketPath)
+	return context.Cause(ctx)
 }
