@@ -68,10 +68,6 @@ const (
 	pciHole64AlignmentBytes = uint64(1) << 30 // 1 GiB
 )
 
-// passthroughPCIDevicesPath is overridable in tests, mirroring
-// graceRuntimeInfo's injectable sysfs path in grace.go.
-var passthroughPCIDevicesPath = hardware.PciBasePath
-
 // passthroughPCIHole64KiB returns the 64-bit PCI MMIO hole size, in KiB,
 // needed for the VMI's assigned GPUs and host devices to have their PCI BARs
 // mapped, or 0 if QEMU's q35 default hole is already sufficient.
@@ -90,14 +86,15 @@ func passthroughPCIHole64KiB(vmi *v1.VirtualMachineInstance, hostDeviceLists ...
 			}
 
 			bdf := hardware.PCIAddressToString(hostDevice.Source.Address)
-			barBytes, err := hardware.PCI64BitPrefetchableBARBytes(passthroughPCIDevicesPath, bdf)
+			barBytes, err := hardware.PCI64BitPrefetchableBARBytes(hardware.PciBasePath, bdf)
 			if err != nil {
 				// Skip the override for the whole VMI rather than just this
 				// device: a hole sized from only the readable devices could
 				// be too small for the one that failed, which is worse than
 				// falling back to today's default hole.
 				log.Log.Reason(err).Warningf(
-					"Failed to read PCI BARs for passthrough device %s, skipping pcihole64 sizing", bdf)
+					"Failed to read PCI BARs for passthrough device %s, skipping pcihole64 sizing", bdf,
+				)
 				return 0
 			}
 
@@ -121,7 +118,8 @@ func passthroughPCIHole64KiB(vmi *v1.VirtualMachineInstance, hostDeviceLists ...
 	if fits, effectivePhysBits := fitsGuestPhysAddressSpace(vmi, pciHoleKiB); !fits {
 		log.Log.Warningf(
 			"Skipping pcihole64 expansion: VMI needs a %d KiB PCI hole for its passthrough devices, "+
-				"but that does not fit under the configured CPU model's %d-bit guest physical address width", pciHoleKiB, effectivePhysBits)
+				"but that does not fit under the configured CPU model's %d-bit guest physical address width", pciHoleKiB, effectivePhysBits,
+		)
 		return 0
 	}
 
@@ -133,8 +131,8 @@ func passthroughPCIHole64KiB(vmi *v1.VirtualMachineInstance, hostDeviceLists ...
 // never sets an explicit <maxphysaddr>, so a named or host-model CPU gets
 // QEMU's default phys-bits (maxSafePhysBits); only host-passthrough reliably
 // exposes the host's real, typically much larger, physical address width.
-func fitsGuestPhysAddressSpace(vmi *v1.VirtualMachineInstance, pciHoleKiB uint64) (bool, uint64) {
-	effectivePhysBits := maxSafePhysBits
+func fitsGuestPhysAddressSpace(vmi *v1.VirtualMachineInstance, pciHoleKiB uint64) (fits bool, effectivePhysBits uint64) {
+	effectivePhysBits = maxSafePhysBits
 	// Conservative default: without reading the host CPU we cannot tell
 	// whether a named or host-model CPU is emulating AMD, so assume the
 	// AMD HyperTransport reserved range could apply. That only ever makes

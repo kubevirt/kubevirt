@@ -17,7 +17,7 @@
  *
  */
 
-package converter
+package converter_test
 
 import (
 	"fmt"
@@ -33,6 +33,9 @@ import (
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/util/hardware"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/arch"
+	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 )
 
 // pciHoleTestBARStart is a non-zero placeholder start address: a sysfs
@@ -47,7 +50,7 @@ const pciHoleTestBARFlags = uint64(0x0000020c)
 func writeCPUInfo(vendorID string, physBits uint64) {
 	cpuinfo := fmt.Sprintf("processor\t: 0\nvendor_id\t: %s\naddress sizes\t: %d bits physical, 48 bits virtual\n", vendorID, physBits)
 	path := filepath.Join(GinkgoT().TempDir(), "cpuinfo")
-	Expect(os.WriteFile(path, []byte(cpuinfo), 0644)).To(Succeed())
+	Expect(os.WriteFile(path, []byte(cpuinfo), 0o600)).To(Succeed())
 	hardware.CPUInfoPath = path
 }
 
@@ -56,10 +59,10 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 
 	BeforeEach(func() {
 		devicesPath = GinkgoT().TempDir()
-		previousPath := passthroughPCIDevicesPath
-		passthroughPCIDevicesPath = devicesPath
+		previousPath := hardware.PciBasePath
+		hardware.PciBasePath = devicesPath
 		DeferCleanup(func() {
-			passthroughPCIDevicesPath = previousPath
+			hardware.PciBasePath = previousPath
 		})
 
 		previousCPUInfoPath := hardware.CPUInfoPath
@@ -73,10 +76,10 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 
 	writeBAR := func(bdf string, barBytes uint64) {
 		devicePath := filepath.Join(devicesPath, bdf)
-		Expect(os.MkdirAll(devicePath, 0755)).To(Succeed())
+		Expect(os.MkdirAll(devicePath, 0o700)).To(Succeed())
 		end := pciHoleTestBARStart + barBytes - 1
 		resource := fmt.Sprintf("0x%016x 0x%016x 0x%08x\n", pciHoleTestBARStart, end, pciHoleTestBARFlags)
-		Expect(os.WriteFile(filepath.Join(devicePath, "resource"), []byte(resource), 0644)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(devicePath, "resource"), []byte(resource), 0o600)).To(Succeed())
 	}
 
 	// pciHostDevice builds an api.HostDevice whose Source.Address renders
@@ -98,10 +101,30 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		}
 	}
 
+	convert := func(vmi *v1.VirtualMachineInstance, context *convertertypes.ConverterContext) uint {
+		v1.SetObjectDefaults_VirtualMachineInstance(vmi)
+		context.HypervisorDeviceAvailable = true
+		domain := &api.Domain{}
+		Expect(converter.Convert_v1_VirtualMachineInstance_To_api_Domain(vmi, domain, context)).To(Succeed())
+		for _, controller := range domain.Spec.Devices.Controllers {
+			if controller.Type == "pci" && controller.Model == "pcie-root" {
+				Expect(controller.PCIHole64).NotTo(BeNil())
+				Expect(controller.PCIHole64.Unit).To(Equal("KiB"))
+				Expect(controller.PCIHole64.Value).To(BeNumerically(">", 0))
+				return controller.PCIHole64.Value
+			}
+		}
+		return 0
+	}
+
+	newContext := func() *convertertypes.ConverterContext {
+		return &convertertypes.ConverterContext{Architecture: arch.NewConverter("amd64")}
+	}
+
 	It("returns 0 when there are no passthrough devices", func() {
 		vmi := libvmi.New()
 
-		Expect(passthroughPCIHole64KiB(vmi)).To(Equal(uint(0)))
+		Expect(convert(vmi, newContext())).To(Equal(uint(0)))
 	})
 
 	It("returns 0 when the required hole fits in QEMU's default", func() {
@@ -109,16 +132,25 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		vmi := libvmi.New()
 		hostDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(0)))
+		context := newContext()
+		context.GPUHostDevices = hostDevices
+		Expect(convert(vmi, context)).To(Equal(uint(0)))
 	})
 
-	It("sizes the hole from a single device's BARs on a host-passthrough CPU", func() {
-		writeBAR("0000:81:00.0", 256<<30) // 256 GiB
+	DescribeTable("configures the aperture only on supported architectures", func(architecture string, expectedKiB uint) {
+		const bdf = "0000:81:00.0"
+		writeBAR(bdf, 256<<30)
 		vmi := libvmi.New(libvmi.WithCPUModel(v1.CPUModeHostPassthrough))
-		hostDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
-
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(512) << 20)) // 512 GiB in KiB
-	})
+		context := &convertertypes.ConverterContext{
+			Architecture:   arch.NewConverter(architecture),
+			GPUHostDevices: []api.HostDevice{pciHostDevice(bdf)},
+		}
+		Expect(convert(vmi, context)).To(Equal(expectedKiB))
+	},
+		Entry("amd64", "amd64", uint(512)<<20),
+		Entry("arm64", "arm64", uint(0)),
+		Entry("s390x", "s390x", uint(0)),
+	)
 
 	It("sums BARs across GPU and generic host device lists on a host-passthrough CPU", func() {
 		writeBAR("0000:81:00.0", 256<<30)
@@ -127,7 +159,10 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		gpuDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
 		genericDevices := []api.HostDevice{pciHostDevice("0000:82:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, gpuDevices, genericDevices)).To(Equal(uint(1) << 30)) // 1 TiB in KiB
+		context := newContext()
+		context.GPUHostDevices = gpuDevices
+		context.GenericHostDevices = genericDevices
+		Expect(convert(vmi, context)).To(Equal(uint(1) << 30)) // 1 TiB in KiB
 	})
 
 	It("includes SR-IOV host device BARs in the sizing", func() {
@@ -137,7 +172,10 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		gpuDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
 		sriovDevices := []api.HostDevice{pciHostDevice("0000:83:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, gpuDevices, nil, sriovDevices)).To(Equal(uint(1) << 30)) // 1 TiB in KiB
+		context := newContext()
+		context.GPUHostDevices = gpuDevices
+		context.SRIOVDevices = sriovDevices
+		Expect(convert(vmi, context)).To(Equal(uint(1) << 30)) // 1 TiB in KiB
 	})
 
 	DescribeTable("Q35 aperture address space",
@@ -149,7 +187,9 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 			if maxGuest != "" {
 				libvmi.WithMaxGuest(maxGuest)(vmi)
 			}
-			Expect(passthroughPCIHole64KiB(vmi, []api.HostDevice{pciHostDevice(bdf)})).To(Equal(expectedKiB))
+			context := newContext()
+			context.GPUHostDevices = []api.HostDevice{pciHostDevice(bdf)}
+			Expect(convert(vmi, context)).To(Equal(expectedKiB))
 		},
 		Entry("rejects an aperture that triggers AMD relocation", "AuthenticAMD", uint64(41), "64Gi", "", uint64(512), uint(0)),
 		Entry("fits the same aperture without AMD relocation", "GenuineIntel", uint64(41), "64Gi", "", uint64(512), uint(1)<<30),
@@ -159,7 +199,7 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		Entry("fits exactly with 510 GiB of RAM", "GenuineIntel", uint64(40), "510Gi", "", uint64(256), uint(512)<<20),
 		Entry("fits at the AMD reserved range boundary", "AuthenticAMD", uint64(40), "498Gi", "", uint64(256), uint(512)<<20),
 		Entry("relocates once the aperture reaches the AMD reserved range", "AuthenticAMD", uint64(40), "499Gi", "", uint64(256), uint(0)),
-		Entry("fits with a hotplug reservation below the Q35 RAM split", "GenuineIntel", uint64(40), "2814Mi", "510Gi", uint64(256), uint(512)<<20),
+		Entry("fits with hotplug below the Q35 RAM split", "GenuineIntel", uint64(40), "2814Mi", "510Gi", uint64(256), uint(512)<<20),
 		Entry("rejects a hotplug reservation at the Q35 RAM split", "GenuineIntel", uint64(40), "2816Mi", "510Gi", uint64(256), uint(0)),
 	)
 
@@ -170,7 +210,10 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		gpuDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
 		genericDevices := []api.HostDevice{pciHostDevice("0000:82:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, gpuDevices, genericDevices)).To(Equal(uint(0)))
+		context := newContext()
+		context.GPUHostDevices = gpuDevices
+		context.GenericHostDevices = genericDevices
+		Expect(convert(vmi, context)).To(Equal(uint(0)))
 	})
 
 	// With 2098 GiB of high RAM and a 1 TiB hole, the aperture ends at
@@ -182,7 +225,9 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		vmi := libvmi.New(libvmi.WithCPUModel(v1.CPUModeHostPassthrough), libvmi.WithGuestMemory("2100Gi"))
 		hostDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(0)))
+		context := newContext()
+		context.GPUHostDevices = hostDevices
+		Expect(convert(vmi, context)).To(Equal(uint(0)))
 	})
 
 	It("does not apply the AMD reserved-range relocation on a host-passthrough Intel CPU", func() {
@@ -191,7 +236,9 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 		vmi := libvmi.New(libvmi.WithCPUModel(v1.CPUModeHostPassthrough), libvmi.WithGuestMemory("2100Gi"))
 		hostDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(1) << 30)) // 1 TiB in KiB
+		context := newContext()
+		context.GPUHostDevices = hostDevices
+		Expect(convert(vmi, context)).To(Equal(uint(1) << 30)) // 1 TiB in KiB
 	})
 
 	It("falls back to the default phys-bits when the host CPU cannot be read", func() {
@@ -202,21 +249,30 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 
 		// Even before relocation, high RAM ends at 66 GiB. The 1 TiB
 		// hole exceeds the fallback 40-bit limit.
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(0)))
+		context := newContext()
+		context.GPUHostDevices = hostDevices
+		Expect(convert(vmi, context)).To(Equal(uint(0)))
 	})
 
-	It("ignores non-PCI (e.g. mdev) host devices", func() {
+	It("ignores mediated devices when sizing the aperture for PCI devices", func() {
+		const bdf = "0000:81:00.0"
+		writeBAR(bdf, 256<<30)
 		vmi := libvmi.New(libvmi.WithCPUModel(v1.CPUModeHostPassthrough))
-		hostDevices := []api.HostDevice{{Type: "mdev"}}
+		context := newContext()
+		context.GPUHostDevices = []api.HostDevice{pciHostDevice(bdf)}
+		context.GenericHostDevices = []api.HostDevice{{Type: api.HostDeviceMDev}}
 
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(0)))
+		Expect(convert(vmi, context)).To(Equal(uint(512) << 20))
 	})
 
-	It("returns 0 without panicking when a device's BARs cannot be read", func() {
+	It("skips the aperture override when any PCI device's BARs cannot be read", func() {
+		const bdf = "0000:81:00.0"
+		writeBAR(bdf, 256<<30)
 		vmi := libvmi.New(libvmi.WithCPUModel(v1.CPUModeHostPassthrough))
-		hostDevices := []api.HostDevice{pciHostDevice("0000:81:00.0")} // no resource file written
+		context := newContext()
+		context.GPUHostDevices = []api.HostDevice{pciHostDevice(bdf), pciHostDevice("0000:82:00.0")}
 
-		Expect(passthroughPCIHole64KiB(vmi, hostDevices)).To(Equal(uint(0)))
+		Expect(convert(vmi, context)).To(Equal(uint(0)))
 	})
 
 	It("does not report a fit when converting the hole to bytes would overflow uint64", func() {
@@ -224,13 +280,14 @@ var _ = Describe("passthrough PCI 64-bit hole sizing", func() {
 
 		// pciHoleKiB<<10 overflows a uint64 here; a naive comparison would
 		// wrap around to a small value and incorrectly report a fit.
-		fits, _ := fitsGuestPhysAddressSpace(vmi, uint64(1)<<60)
+		fits, _ := converter.FitsGuestPhysAddressSpace(vmi, uint64(1)<<60)
 
 		Expect(fits).To(BeFalse())
 	})
 
 	It("does not report a fit for a hole whose end could overflow uint64", func() {
-		fits, _ := fitsGuestPhysAddressSpace(libvmi.New(), uint64(1)<<53)
+		// The byte size fits, but adding even the 4 GiB start would wrap.
+		fits, _ := converter.FitsGuestPhysAddressSpace(libvmi.New(), (uint64(1)<<54)-1)
 
 		Expect(fits).To(BeFalse())
 	})
