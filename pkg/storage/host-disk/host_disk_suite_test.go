@@ -17,7 +17,7 @@
  *
  */
 
-package hostdisk
+package hostdisk_test
 
 import (
 	"testing"

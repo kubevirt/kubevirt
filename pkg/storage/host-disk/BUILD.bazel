@@ -18,9 +18,9 @@ go_test(
         "host-disk_test.go",
         "host_disk_suite_test.go",
     ],
-    embed = [":go_default_library"],
     race = "on",
     deps = [
+        ":go_default_library",
         "//pkg/libvmi:go_default_library",
         "//pkg/storage/diskimg:go_default_library",
         "//staging/src/kubevirt.io/api/core/v1:go_default_library",

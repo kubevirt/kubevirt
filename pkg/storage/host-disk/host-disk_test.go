@@ -17,7 +17,7 @@
  *
  */
 
-package hostdisk
+package hostdisk_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -26,6 +26,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/storage/diskimg"
+	hostdisk "kubevirt.io/kubevirt/pkg/storage/host-disk"
 )
 
 var _ = Describe("HostDisk", func() {
@@ -38,8 +39,8 @@ var _ = Describe("HostDisk", func() {
 				libvmi.WithPersistentVolumeClaim("pvc", "claim"),
 			)
 
-			Expect(Images(vmi)).To(Equal([]diskimg.Image{{
-				Dir:  GetMountedHostDiskDir("create"),
+			Expect(hostdisk.Images(vmi)).To(Equal([]diskimg.Image{{
+				Dir:  hostdisk.GetMountedHostDiskDir("create"),
 				Name: "my.img",
 				Size: 64 << 20,
 			}}))
