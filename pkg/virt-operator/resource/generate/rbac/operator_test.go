@@ -43,43 +43,43 @@ var _ = Describe("RBAC", func() {
 		})
 
 		It("has service account", func() {
-			serviceAccount := getFirstItemOfType(forOperator, reflect.TypeOf(&v1.ServiceAccount{})).(*v1.ServiceAccount)
+			serviceAccount := getFirstItemOfType(forOperator, reflect.TypeFor[*v1.ServiceAccount]()).(*v1.ServiceAccount)
 			Expect(serviceAccount.Namespace).To(BeEquivalentTo(expectedNamespace))
 		})
 
 		It("has rbac role", func() {
-			role := getFirstItemOfType(forOperator, reflect.TypeOf(&rbacv1.Role{})).(*rbacv1.Role)
+			role := getFirstItemOfType(forOperator, reflect.TypeFor[*rbacv1.Role]()).(*rbacv1.Role)
 			Expect(role.Namespace).To(BeEquivalentTo(expectedNamespace))
 		})
 
 		It("has rbac role binding", func() {
-			roleBinding := getFirstItemOfType(forOperator, reflect.TypeOf(&rbacv1.RoleBinding{})).(*rbacv1.RoleBinding)
+			roleBinding := getFirstItemOfType(forOperator, reflect.TypeFor[*rbacv1.RoleBinding]()).(*rbacv1.RoleBinding)
 			Expect(roleBinding.Namespace).To(BeEquivalentTo(expectedNamespace))
 		})
 
 		It("has cluster role", func() {
-			clusterRole := getFirstItemOfType(forOperator, reflect.TypeOf(&rbacv1.ClusterRole{})).(*rbacv1.ClusterRole)
+			clusterRole := getFirstItemOfType(forOperator, reflect.TypeFor[*rbacv1.ClusterRole]()).(*rbacv1.ClusterRole)
 			Expect(clusterRole).ToNot(BeNil())
 		})
 
 		It("has cluster role binding", func() {
-			clusterRoleBinding := getFirstItemOfType(forOperator, reflect.TypeOf(&rbacv1.ClusterRoleBinding{})).(*rbacv1.ClusterRoleBinding)
+			clusterRoleBinding := getFirstItemOfType(forOperator, reflect.TypeFor[*rbacv1.ClusterRoleBinding]()).(*rbacv1.ClusterRoleBinding)
 			Expect(clusterRoleBinding.Subjects[0].Namespace).To(BeEquivalentTo(expectedNamespace))
 		})
 
 		It("doesn't have critical cluster-wide permissions", func() {
-			clusterRole := getFirstItemOfType(forOperator, reflect.TypeOf(&rbacv1.ClusterRole{})).(*rbacv1.ClusterRole)
+			clusterRole := getFirstItemOfType(forOperator, reflect.TypeFor[*rbacv1.ClusterRole]()).(*rbacv1.ClusterRole)
 			Expect(clusterRole).ToNot(BeNil())
 			expectExactRuleDoesntExists(clusterRole.Rules, "", "secrets", "get", "list", "watch")
 		})
 
 		It("holds every permission granted by the monitoring role", func() {
-			clusterRole := getFirstItemOfType(forOperator, reflect.TypeOf(&rbacv1.ClusterRole{})).(*rbacv1.ClusterRole)
+			clusterRole := getFirstItemOfType(forOperator, reflect.TypeFor[*rbacv1.ClusterRole]()).(*rbacv1.ClusterRole)
 			Expect(clusterRole).ToNot(BeNil())
 
 			monitorRole := getObject(
 				GetAllServiceMonitor(expectedNamespace, "monitoring", "prometheus-k8s"),
-				reflect.TypeOf(&rbacv1.Role{}), MONITOR_SERVICEACCOUNT_NAME,
+				reflect.TypeFor[*rbacv1.Role](), MONITOR_SERVICEACCOUNT_NAME,
 			).(*rbacv1.Role)
 			Expect(monitorRole).ToNot(BeNil())
 
@@ -111,7 +111,7 @@ var _ = Describe("RBAC", func() {
 
 })
 
-func getFirstItemOfType(items []interface{}, tp reflect.Type) interface{} {
+func getFirstItemOfType(items []any, tp reflect.Type) any {
 	for _, item := range items {
 		typeOf := reflect.TypeOf(item)
 		if typeOf == tp {

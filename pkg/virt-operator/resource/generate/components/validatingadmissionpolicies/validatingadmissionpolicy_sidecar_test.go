@@ -33,10 +33,10 @@ import (
 	vap "kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components/validatingadmissionpolicies"
 )
 
-func podToUnstructured(pod *corev1.Pod) map[string]interface{} {
+func podToUnstructured(pod *corev1.Pod) map[string]any {
 	data, err := json.Marshal(pod)
 	ExpectWithOffset(1, err).ToNot(HaveOccurred())
-	var obj map[string]interface{}
+	var obj map[string]any
 	ExpectWithOffset(1, json.Unmarshal(data, &obj)).ToNot(HaveOccurred())
 	return obj
 }

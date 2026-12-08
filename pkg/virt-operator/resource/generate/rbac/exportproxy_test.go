@@ -38,7 +38,7 @@ var _ = Describe("Export proxy SA Cluster role", func() {
 		})
 
 		DescribeTable("cluster role should contain rule to", func(apiGroup, resource string, verbs ...string) {
-			clusterRole, ok := getObject(allObjects, reflect.TypeOf(&rbacv1.ClusterRole{}), ExportProxyServiceAccountName).(*rbacv1.ClusterRole)
+			clusterRole, ok := getObject(allObjects, reflect.TypeFor[*rbacv1.ClusterRole](), ExportProxyServiceAccountName).(*rbacv1.ClusterRole)
 			Expect(ok).To(BeTrue())
 			Expect(clusterRole).ToNot(BeNil())
 			expectExactRuleExists(clusterRole.Rules, apiGroup, resource, verbs...)

@@ -37,8 +37,8 @@ const (
 )
 
 // Used for manifest generation only, not by the operator itself
-func GetAllOperator(namespace string) []interface{} {
-	return []interface{}{
+func GetAllOperator(namespace string) []any {
+	return []any{
 		newOperatorServiceAccount(namespace),
 		NewOperatorRole(namespace),
 		newOperatorRoleBinding(namespace),

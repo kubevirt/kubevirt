@@ -739,9 +739,9 @@ func LoadInstallStrategyFromCache(stores operatorutil.Stores, config *operatorut
 
 func loadInstallStrategyFromBytes(data string) (*Strategy, error) {
 	strategy := &Strategy{}
-	entries := strings.Split(data, "---")
+	entries := strings.SplitSeq(data, "---")
 
-	for _, entry := range entries {
+	for entry := range entries {
 		entry := strings.TrimSpace(entry)
 		if entry == "" {
 			continue
