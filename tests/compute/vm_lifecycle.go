@@ -33,7 +33,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
@@ -219,7 +218,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 			vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(
 				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				withStartStrategy(pointer.P(v1.StartStrategyPaused))),
+				withStartStrategy(new(v1.StartStrategyPaused))),
 				libvmi.WithRunStrategy(v1.RunStrategyAlways),
 			)
 			vm, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
@@ -245,7 +244,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 			vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(
 				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				withStartStrategy(pointer.P(v1.StartStrategyPaused))),
+				withStartStrategy(new(v1.StartStrategyPaused))),
 				libvmi.WithRunStrategy(v1.RunStrategyAlways),
 			)
 			vm, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
@@ -348,7 +347,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 			Expect(actualVMI.Status.Phase).To(BeEquivalentTo(originalVMI.Status.Phase))
 		},
 			Entry("[test_id:7529]with no other flags", nil),
-			Entry("[test_id:7604]with grace period", pointer.P[int64](10)),
+			Entry("[test_id:7604]with grace period", new(int64(10))),
 		)
 
 		It("[test_id:7528]when restarting a VM", func() {
