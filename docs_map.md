@@ -76,6 +76,7 @@ Index of all documentation files under docs/, grouped by directory.
 
 ## docs/observability
 
+- [observability/cluster-profiler.md](docs/observability/cluster-profiler.md)
 - [observability/export-proxy-hpa.md](docs/observability/export-proxy-hpa.md)
 - [observability/metrics.md](docs/observability/metrics.md)
 - [observability/monitoring-guidelines.md](docs/observability/monitoring-guidelines.md)
