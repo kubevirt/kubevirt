@@ -60,7 +60,13 @@ func successHandler(w http.ResponseWriter, req *http.Request) {
 	w.Write([]byte("OK"))
 }
 
-func newTestServer(token string) *exportServer {
+type testComponent []Route
+
+func (c testComponent) Routes() []Route {
+	return c
+}
+
+func newTestServer(token string, components ...Component) *exportServer {
 	config := ExportServerConfig{
 		ArchiveHandler: func(string) http.Handler {
 			return http.HandlerFunc(successHandler)
@@ -87,7 +93,7 @@ func newTestServer(token string) *exportServer {
 			return true
 		},
 	}
-	s, err := NewExportServer(config)
+	s, err := NewExportServer(config, components...)
 	Expect(err).ToNot(HaveOccurred())
 	return s
 }
@@ -132,6 +138,24 @@ func (f *fakeNBDSource) Read(_ context.Context, exportName string, offset, lengt
 }
 
 var _ = Describe("exportserver", func() {
+	DescribeTable("should serve a component's route only to callers holding the token", func(target, header string, expected int) {
+		es := newTestServer("foo", testComponent{{Pattern: "/component", Handler: http.HandlerFunc(successHandler)}})
+		es.Paths = &export.ServerPaths{}
+		es.initHandler()
+
+		req := httptest.NewRequest(http.MethodGet, target, http.NoBody)
+		req.Header.Set("x-kubevirt-export-token", header)
+		rec := httptest.NewRecorder()
+		es.handler.ServeHTTP(rec, req)
+
+		Expect(rec.Code).To(Equal(expected))
+	},
+		Entry("token in the header", "/component", "foo", http.StatusOK),
+		Entry("token in the query", "/component?x-kubevirt-export-token=foo", "", http.StatusOK),
+		Entry("wrong token in the header", "/component", "bar", http.StatusUnauthorized),
+		Entry("wrong token in the query", "/component?x-kubevirt-export-token=bar", "", http.StatusUnauthorized),
+	)
+
 	DescribeTable("should handle", func(vmURI string, vi *export.VolumeInfo, uri string) {
 		token := "foo"
 		es := newTestServer(token)

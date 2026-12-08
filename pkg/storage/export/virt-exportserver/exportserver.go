@@ -147,8 +147,18 @@ type nbdSource interface {
 	Read(ctx context.Context, exportName string, offset, length uint64, w io.Writer) error
 }
 
+type Route struct {
+	Pattern string
+	Handler http.Handler
+}
+
+type Component interface {
+	Routes() []Route
+}
+
 type exportServer struct {
 	ExportServerConfig
+	components     []Component
 	handler        http.Handler
 	readinessGates []readinessGate
 
@@ -315,6 +325,12 @@ func getTLSCurvePreferences() []tls.CurveID {
 
 func (s *exportServer) initHandler() {
 	mux := http.NewServeMux()
+	for _, component := range s.components {
+		for _, route := range component.Routes() {
+			log.Log.Infof("Handling path %s\n", route.Pattern)
+			mux.Handle(route.Pattern, tokenChecker(s.TokenGetter, route.Handler))
+		}
+	}
 	for _, vi := range s.Paths.Volumes {
 		if hasPermissions := s.PermissionChecker(vi.Path); !hasPermissions {
 			golog.Fatalf("unable to manipulate %s's contents, exiting", vi.Path)
@@ -469,9 +485,10 @@ func (s *exportServer) buildServer(ctx context.Context) *http.Server {
 	}
 }
 
-func NewExportServer(config ExportServerConfig) (*exportServer, error) {
+func NewExportServer(config ExportServerConfig, components ...Component) (*exportServer, error) {
 	es := &exportServer{
 		ExportServerConfig: config,
+		components:         components,
 	}
 
 	if es.NBDSocket != "" {
