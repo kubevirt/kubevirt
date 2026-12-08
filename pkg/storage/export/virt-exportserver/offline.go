@@ -145,7 +145,6 @@ func RunOfflineVolumeTypeProbe(paths *export.ServerPaths, statePath, baseCheckpo
 	}
 	// A truncated payload would parse as invalid JSON and be silently skipped, so fail loud instead.
 	if len(payload) > maxProbePayloadBytes {
-		_ = os.WriteFile(corev1.TerminationMessagePathDefault, []byte("offline backup volume type report exceeds the termination-message budget"), 0o644)
 		return fmt.Errorf("offline backup volume type report is %d bytes, over the %d-byte termination-message budget", len(payload), maxProbePayloadBytes)
 	}
 	return os.WriteFile(corev1.TerminationMessagePathDefault, payload, 0o644)
