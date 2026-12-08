@@ -147,7 +147,7 @@ func RunOfflineVolumeTypeProbe(paths *export.ServerPaths, statePath, baseCheckpo
 	if len(payload) > maxProbePayloadBytes {
 		return fmt.Errorf("offline backup volume type report is %d bytes, over the %d-byte termination-message budget", len(payload), maxProbePayloadBytes)
 	}
-	return os.WriteFile(corev1.TerminationMessagePathDefault, payload, 0o644)
+	return os.WriteFile(corev1.TerminationMessagePathDefault, payload, 0o600)
 }
 
 func (s *exportServer) startOfflineDataPlane(ctx context.Context) error {
