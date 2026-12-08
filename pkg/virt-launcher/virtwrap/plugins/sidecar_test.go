@@ -28,6 +28,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 )
 
 var _ = Describe("Sidecar hooks", func() {
@@ -54,6 +56,51 @@ var _ = Describe("Sidecar hooks", func() {
 			err := validateSocketPath(link, "my-plugin", socketBaseDir)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("symlink"))
+		})
+
+		DescribeTable("should reject paths outside the plugin directory",
+			func(buildPath func(socketBaseDir string) string) {
+				socketBaseDir := GinkgoT().TempDir()
+				err := validateSocketPath(buildPath(socketBaseDir), "my-plugin", socketBaseDir)
+				Expect(err).To(MatchError(ContainSubstring("outside")))
+			},
+			Entry("in another plugin's directory", func(base string) string {
+				return filepath.Join(base, "other-plugin", "hook.sock")
+			}),
+			Entry("traversing out via parent segments", func(base string) string {
+				return filepath.Join(base, "my-plugin", "..", "other-plugin", "hook.sock")
+			}),
+			Entry("in an unrelated directory", func(string) string {
+				return filepath.Join(string(filepath.Separator), "tmp", "hook.sock")
+			}),
+		)
+	})
+
+	Context("dialSidecar", func() {
+		It("fails fast without polling when the socket path is outside the plugin directory", func() {
+			socketBaseDir := GinkgoT().TempDir()
+			probes := 0
+			hook := resolvedHook{
+				pluginName: "my-plugin",
+				hook: pluginv1alpha1.LauncherHook{
+					Sidecar: &pluginv1alpha1.SidecarLauncherHook{
+						SocketPath: filepath.Join(socketBaseDir, "other-plugin", "hook.sock"),
+					},
+				},
+			}
+			opts := sidecarCallOptions{
+				socketBaseDir: socketBaseDir,
+				readiness:     readinessBudget{deadline: time.Now().Add(time.Minute), total: time.Minute},
+				socketReady: func(string) (bool, error) {
+					probes++
+					return false, nil
+				},
+			}
+
+			conn, err := dialSidecar(context.Background(), hook, opts)
+			Expect(conn).To(BeNil())
+			Expect(err).To(MatchError(ContainSubstring("invalid socket path")))
+			Expect(probes).To(Equal(0), "dialSidecar must validate socket path containment before polling readiness")
 		})
 	})
 

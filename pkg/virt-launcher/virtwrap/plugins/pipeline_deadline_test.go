@@ -87,7 +87,7 @@ var _ = Describe("Sidecar readiness deadline", func() {
 	// budget check after one probe and skips polling. A per-hook deadline would poll, accept
 	// /dev/null as ready, and fail later while dialing it.
 	It("should be shared by all sidecar hooks rather than recomputed per hook", func() {
-		missingSocket := filepath.Join(pluginSocketBaseDir, "a", "hook.sock")
+		missingSocket := filepath.Join("/", "a", "hook.sock")
 		readySocket := "/dev/null"
 		readySocketProbes := 0
 		socketReady := func(path string) (bool, error) {
