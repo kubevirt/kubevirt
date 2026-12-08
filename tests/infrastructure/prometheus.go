@@ -237,7 +237,7 @@ var _ = Describe(SIGSerial("[rfe_id:3187][crit:medium][vendor:cnv-qe@redhat.com]
 
 		By("checking if the IPs in the endpoint slice match the KubeVirt system Pod count")
 		const minVirtPods = 3
-		Expect(len(pods.Items)).To(BeNumerically(">=", minVirtPods), "At least one api, controller and handler need to be present")
+		Expect(pods.Items).To(HaveLen(BeNumerically(">=", minVirtPods)), "At least one api, controller and handler need to be present")
 		Expect(epSlice.Endpoints).To(HaveLen(len(pods.Items)))
 
 		ips := map[string]string{}

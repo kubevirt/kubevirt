@@ -179,7 +179,7 @@ var _ = Describe("[sig-compute]Guest console log", decorators.SigCompute, decora
 
 				By("Checking that log lines are sequential with no gaps")
 				outputLines := strings.Split(logs, "\n")
-				Expect(len(outputLines)).To(BeNumerically(">", 1000))
+				Expect(outputLines).To(HaveLen(BeNumerically(">", 1000)))
 				matchingLines := 0
 				prevSeqn := -1
 				prevLine := ""

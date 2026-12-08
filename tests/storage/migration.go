@@ -703,8 +703,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			Expect(err).ShouldNot(HaveOccurred())
 			// It should have create some migrations, but the time between the migration creations should incrementally
 			// increasing. Therefore, after 2 minutes we don't expect more then 6 mgration objects.
-			Expect(len(migList.Items)).Should(BeNumerically(">", 1))
-			Expect(len(migList.Items)).Should(BeNumerically("<", 56))
+			Expect(migList.Items).Should(HaveLen(BeNumerically(">", 1)))
+			Expect(migList.Items).Should(HaveLen(BeNumerically("<", 56)))
 		})
 
 		It("should set the restart condition since the second volume is RWO and not part of the migration", func() {
