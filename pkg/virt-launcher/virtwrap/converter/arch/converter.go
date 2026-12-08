@@ -32,6 +32,8 @@ type Converter interface {
 	GetArchitecture() string
 	SCSIControllerModel(virtioModel string) string
 	DefaultVideoModel() string
+	// WatchdogModel returns an empty string when watchdogs are unsupported.
+	WatchdogModel() string
 	IsUSBNeeded(vmi *v1.VirtualMachineInstance) bool
 	SupportCPUHotplug() bool
 	IsSMBiosNeeded() bool

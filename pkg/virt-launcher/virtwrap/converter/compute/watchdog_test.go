@@ -31,25 +31,25 @@ import (
 )
 
 var _ = Describe("Watchdog Domain Configurator", func() {
-	DescribeTable("Should not configure watchdog when watchdog is unspecified", func(architecture string) {
+	DescribeTable("Should not configure watchdog when watchdog is unspecified", func(model string) {
 		vmi := libvmi.New()
 		var domain api.Domain
 
-		configurator := compute.NewWatchdogDomainConfigurator(architecture)
+		configurator := compute.NewWatchdogDomainConfigurator(model)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 		Expect(domain).To(Equal(api.Domain{}))
 	},
-		Entry("amd64", "amd64"),
-		Entry("arm64", "arm64"),
-		Entry("s390x", "s390x"),
+		Entry("with i6300esb", "i6300esb"),
+		Entry("when unsupported", ""),
+		Entry("with diag288", "diag288"),
 	)
 
-	DescribeTable("should successfully convert watchdog for supported architectures",
-		func(architecture string, input v1.Watchdog, expectedDevice api.Watchdog) {
+	DescribeTable("should convert the supported watchdog models",
+		func(model string, input v1.Watchdog, expectedDevice api.Watchdog) {
 			vmi := libvmi.New(withWatchdog(input))
 			var domain api.Domain
 
-			configurator := compute.NewWatchdogDomainConfigurator(architecture)
+			configurator := compute.NewWatchdogDomainConfigurator(model)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			expectedDomain := api.Domain{
@@ -63,8 +63,8 @@ var _ = Describe("Watchdog Domain Configurator", func() {
 			}
 			Expect(domain).To(Equal(expectedDomain))
 		},
-		Entry("amd64 with I6300ESB",
-			"amd64",
+		Entry("i6300esb",
+			"i6300esb",
 			v1.Watchdog{
 				Name: "mywatchdog",
 				WatchdogDevice: v1.WatchdogDevice{
@@ -79,8 +79,8 @@ var _ = Describe("Watchdog Domain Configurator", func() {
 				Action: "poweroff",
 			},
 		),
-		Entry("s390x with Diag288",
-			"s390x",
+		Entry("diag288",
+			"diag288",
 			v1.Watchdog{
 				Name: "diagwatchdog",
 				WatchdogDevice: v1.WatchdogDevice{
@@ -97,30 +97,29 @@ var _ = Describe("Watchdog Domain Configurator", func() {
 		),
 	)
 
-	DescribeTable("should fail to convert watchdog for unsupported or invalid architectures",
-		func(architecture string, input v1.Watchdog, expectedErrMsg string) {
+	DescribeTable("should fail to convert an unsupported or invalid watchdog",
+		func(model string, input v1.Watchdog, expectedErrMsg string) {
 			vmi := libvmi.New(withWatchdog(input))
 			var domain api.Domain
 
-			configurator := compute.NewWatchdogDomainConfigurator(architecture)
+			configurator := compute.NewWatchdogDomainConfigurator(model)
 			err := configurator.Configure(vmi, &domain)
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring(expectedErrMsg))
+			Expect(err).To(MatchError(expectedErrMsg))
 		},
-		Entry("arm64 not supported",
-			"arm64",
+		Entry("model not supported",
+			"",
 			v1.Watchdog{Name: "unsupportedwatchdog"},
-			"not supported on architecture",
+			"watchdog is not supported on this architecture",
 		),
-		Entry("amd64 with no watchdog type",
-			"amd64",
+		Entry("missing I6300ESB watchdog type",
+			"i6300esb",
 			v1.Watchdog{Name: "emptywatchdog"},
-			"can't be mapped",
+			`watchdog "emptywatchdog" requires type "i6300esb"`,
 		),
-		Entry("s390x with nil Diag288",
-			"s390x",
+		Entry("missing Diag288 watchdog type",
+			"diag288",
 			v1.Watchdog{Name: "diagwatchdog"},
-			"can't be mapped",
+			`watchdog "diagwatchdog" requires type "diag288"`,
 		),
 	)
 })

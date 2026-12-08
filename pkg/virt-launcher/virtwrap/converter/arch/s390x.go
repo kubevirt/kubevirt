@@ -37,6 +37,10 @@ func (converterS390X) DefaultVideoModel() string {
 	return v1.VirtIO
 }
 
+func (converterS390X) WatchdogModel() string {
+	return "diag288"
+}
+
 func (converterS390X) IsUSBNeeded(_ *v1.VirtualMachineInstance) bool {
 	return false
 }
