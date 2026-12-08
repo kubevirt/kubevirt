@@ -20,7 +20,6 @@
 package virtexportserver
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
 	"crypto/tls"
@@ -33,14 +32,12 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
-	gzip "github.com/klauspost/pgzip"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -54,7 +51,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/storage/nbdclient"
 
-	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 	"kubevirt.io/kubevirt/pkg/storage/oci"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
@@ -81,9 +77,6 @@ const (
 )
 
 var (
-	excludeMap = map[string]struct{}{
-		"lost+found": {},
-	}
 	h2DummyAddr = &net.TCPAddr{}
 )
 
@@ -132,12 +125,6 @@ type ExportServerConfig struct {
 	TokenGetter TokenGetterFunc
 }
 
-type execReader struct {
-	cmd    *exec.Cmd
-	stdout io.ReadCloser
-	stderr io.ReadCloser
-}
-
 type readinessGate func() (string, bool)
 
 // nbdSource is the part of the NBD client the backup endpoints use.
@@ -166,22 +153,6 @@ type exportServer struct {
 	ociBuilder *oci.Builder
 
 	offline *offlineDataPlane
-}
-
-func (er *execReader) Read(p []byte) (int, error) {
-	n, err := er.stdout.Read(p)
-	if err == io.EOF {
-		if err2 := er.cmd.Wait(); err2 != nil {
-			errBytes, _ := io.ReadAll(er.stderr)
-			log.Log.Reason(err2).Errorf("Subprocess did not execute successfully, result is: %d\n%s", er.cmd.ProcessState.ExitCode(), string(errBytes))
-			return n, err2
-		}
-	}
-	return n, err
-}
-
-func (er *execReader) Close() error {
-	return er.stdout.Close()
 }
 
 var defaultListenAddr = fmt.Sprintf(":%d", export.ExportServerPort)
@@ -684,51 +655,6 @@ var getDataVolumes = func(vm *virtv1.VirtualMachine) ([]*cdiv1.DataVolume, error
 	return res, nil
 }
 
-func newTarReader(mountPoint string) (io.ReadCloser, error) {
-	var excludeArgs []string
-	for name := range excludeMap {
-		excludeArgs = append(excludeArgs, "--exclude="+name)
-	}
-
-	args := []string{"Scv"}
-	args = append(args, excludeArgs...)
-	args = append(args, ".")
-
-	cmd := exec.Command("/usr/bin/tar", args...)
-	cmd.Dir = mountPoint
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err = cmd.Start(); err != nil {
-		return nil, err
-	}
-	return &execReader{cmd: cmd, stdout: stdout, stderr: io.NopCloser(&stderr)}, nil
-}
-
-func pipeToGzip(reader io.ReadCloser) io.ReadCloser {
-	pr, pw := io.Pipe()
-	zw := gzip.NewWriter(pw)
-
-	go func() {
-		n, err := io.Copy(zw, reader)
-		if err != nil {
-			log.Log.Reason(err).Error("error piping to gzip")
-		}
-		if err = zw.Close(); err != nil {
-			log.Log.Reason(err).Error("error closing gzip writer")
-		}
-		if err = pw.Close(); err != nil {
-			log.Log.Reason(err).Error("error closing pipe writer")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
-	}()
-
-	return pr
-}
-
 func getTokenQueryParam(r *http.Request) (token string) {
 	q := r.URL.Query()
 	if keys, ok := q[authHeader]; ok {
@@ -761,106 +687,6 @@ func tokenChecker(tokenGetter TokenGetterFunc, nextHandler http.Handler) http.Ha
 			}
 		}
 		w.WriteHeader(http.StatusUnauthorized)
-	})
-}
-
-func archiveHandler(mountPoint string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if hasPermissions := checkDirectoryPermissions(mountPoint); !hasPermissions {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-
-		tarReader, err := newTarReader(mountPoint)
-		if err != nil {
-			log.Log.Reason(err).Error("error creating tar reader")
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		defer tarReader.Close()
-		gzipReader := pipeToGzip(tarReader)
-		defer gzipReader.Close()
-		n, err := io.Copy(w, gzipReader)
-		if err != nil {
-			log.Log.Reason(err).Error("error writing response body")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
-	})
-}
-
-func checkDirectoryPermissions(filePath string) bool {
-	dir, err := os.Open(filePath)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", filePath)
-		return false
-	}
-	defer dir.Close()
-
-	// Read all filenames
-	contents, err := dir.Readdirnames(-1)
-	if err != nil {
-		log.Log.Reason(err).Errorf("failed to read directory contents: %v", err)
-		return false
-	}
-
-	for _, item := range contents {
-		if _, ok := excludeMap[item]; ok {
-			continue
-		}
-		itemPath := filepath.Join(filePath, item)
-		// Check if export server has permissions to manipulate the file
-		file, err := os.Open(itemPath)
-		if err != nil {
-			log.Log.Reason(err).Errorf("%s may lack read permissions", itemPath)
-			return false
-		}
-		file.Close()
-	}
-	return true
-}
-
-func checkVolumePermissions(path string) bool {
-	fi, err := os.Stat(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error statting %s", path)
-		return false
-	}
-	if fi.IsDir() {
-		return checkDirectoryPermissions(path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", path)
-		return false
-	}
-	f.Close()
-	return true
-}
-
-func gzipHandler(filePath string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		f, err := os.Open(filePath)
-		if err != nil {
-			log.Log.Reason(err).Errorf("error opening %s", filePath)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		defer f.Close()
-		gzipReader := pipeToGzip(f)
-		defer gzipReader.Close()
-		n, err := io.Copy(w, gzipReader)
-		if err != nil {
-			log.Log.Reason(err).Error("error writing response body")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
 	})
 }
 
@@ -1017,52 +843,6 @@ func resourceToBytesYaml(resources []runtime.Object) ([]byte, error) {
 		data = append(data, []byte("---\n")...)
 	}
 	return data, nil
-}
-
-// symlinkSafeDir is an http.FileSystem that prevents symlink traversal outside root.
-// Unlike http.Dir, it resolves symlinks via safepath and rejects any that escape the
-// root boundary, preventing attackers from reading files outside the exported PVC.
-type symlinkSafeDir struct {
-	root string
-}
-
-func (d symlinkSafeDir) Open(name string) (http.File, error) {
-	cleanName := path.Clean("/" + name)
-	if cleanName == "/" {
-		cleanName = "."
-	} else {
-		cleanName = cleanName[1:]
-	}
-
-	resolved, err := safepath.JoinAndResolveWithRelativeRoot(d.root, cleanName)
-	if err != nil {
-		return nil, err
-	}
-
-	fd, err := safepath.OpenAtNoFollow(resolved)
-	if err != nil {
-		return nil, err
-	}
-	defer fd.Close()
-
-	return os.Open(fd.SafePath())
-}
-
-func dirHandler(uri, mountPoint string) http.Handler {
-	return http.StripPrefix(uri, http.FileServer(symlinkSafeDir{root: mountPoint}))
-}
-
-func fileHandler(file string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f, err := os.Open(file)
-		if err != nil {
-			log.Log.Reason(err).Errorf("error opening %s", file)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		defer f.Close()
-		http.ServeContent(w, r, "disk.img", time.Time{}, f)
-	})
 }
 
 func getToken(tokenFile string) (string, error) {
