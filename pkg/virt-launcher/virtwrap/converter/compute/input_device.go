@@ -28,12 +28,14 @@ import (
 )
 
 type InputDeviceDomainConfigurator struct {
-	architecture string
+	defaultTabletBus   v1.InputBus
+	defaultKeyboardBus v1.InputBus
 }
 
-func NewInputDeviceDomainConfigurator(architecture string) InputDeviceDomainConfigurator {
+func NewInputDeviceDomainConfigurator(defaultTabletBus, defaultKeyboardBus v1.InputBus) InputDeviceDomainConfigurator {
 	return InputDeviceDomainConfigurator{
-		architecture: architecture,
+		defaultTabletBus:   defaultTabletBus,
+		defaultKeyboardBus: defaultKeyboardBus,
 	}
 }
 
@@ -50,10 +52,21 @@ func (i InputDeviceDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance,
 		domain.Spec.Devices.Inputs = inputDevices
 	}
 
-	if vmi.Spec.Domain.Devices.AutoattachGraphicsDevice == nil || *vmi.Spec.Domain.Devices.AutoattachGraphicsDevice {
-		if err := i.addArchitectureSpecificInputDevices(vmi, domain); err != nil {
-			return err
-		}
+	if vmi.Spec.Domain.Devices.AutoattachGraphicsDevice != nil && !*vmi.Spec.Domain.Devices.AutoattachGraphicsDevice {
+		return nil
+	}
+
+	if i.defaultTabletBus != "" && !hasTabletDevice(vmi) {
+		domain.Spec.Devices.Inputs = append(domain.Spec.Devices.Inputs, api.Input{
+			Bus:  i.defaultTabletBus,
+			Type: v1.InputTypeTablet,
+		})
+	}
+	if i.defaultKeyboardBus != "" {
+		domain.Spec.Devices.Inputs = append(domain.Spec.Devices.Inputs, api.Input{
+			Bus:  i.defaultKeyboardBus,
+			Type: v1.InputTypeKeyboard,
+		})
 	}
 
 	return nil
@@ -86,36 +99,6 @@ func apiInputDeviceFromV1InputDevice(input v1.Input) (api.Input, error) {
 	}
 
 	return inputDevice, nil
-}
-
-func (i InputDeviceDomainConfigurator) addArchitectureSpecificInputDevices(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
-	switch i.architecture {
-	case "amd64":
-		// No architecture-specific input devices required
-	case "arm64":
-		if !hasTabletDevice(vmi) {
-			domain.Spec.Devices.Inputs = append(domain.Spec.Devices.Inputs,
-				api.Input{
-					Bus:  "usb",
-					Type: "tablet",
-				},
-			)
-		}
-		domain.Spec.Devices.Inputs = append(domain.Spec.Devices.Inputs,
-			api.Input{
-				Bus:  "usb",
-				Type: "keyboard",
-			},
-		)
-	case "s390x":
-		domain.Spec.Devices.Inputs = append(domain.Spec.Devices.Inputs,
-			api.Input{
-				Bus:  "virtio",
-				Type: "keyboard",
-			},
-		)
-	}
-	return nil
 }
 
 func hasTabletDevice(vmi *v1.VirtualMachineInstance) bool {
