@@ -113,7 +113,8 @@ func archiveHandler(mountPoint string) http.Handler {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if hasPermissions := checkDirectoryPermissions(mountPoint); !hasPermissions {
+		if err := checkDirectoryPermissions(mountPoint); err != nil {
+			log.Log.Reason(err).Errorf("error reading %s", mountPoint)
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
@@ -204,35 +205,37 @@ func fileHandler(file string) http.Handler {
 	})
 }
 
-func checkDirectoryPermissions(filePath string) bool {
+func checkReadable(filePath string) error {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return err
+	}
+	return file.Close()
+}
+
+func checkDirectoryPermissions(filePath string) error {
 	dir, err := os.Open(filePath)
 	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", filePath)
-		return false
+		return err
 	}
 	defer dir.Close()
 
 	// Read all filenames
 	contents, err := dir.Readdirnames(-1)
 	if err != nil {
-		log.Log.Reason(err).Errorf("failed to read directory contents: %v", err)
-		return false
+		return err
 	}
 
 	for _, item := range contents {
 		if _, ok := excludeMap[item]; ok {
 			continue
 		}
-		itemPath := filepath.Join(filePath, item)
 		// Check if export server has permissions to manipulate the file
-		file, err := os.Open(itemPath)
-		if err != nil {
-			log.Log.Reason(err).Errorf("%s may lack read permissions", itemPath)
-			return false
+		if err := checkReadable(filepath.Join(filePath, item)); err != nil {
+			return err
 		}
-		file.Close()
 	}
-	return true
+	return nil
 }
 
 func checkVolumePermissions(path string) bool {
@@ -242,7 +245,11 @@ func checkVolumePermissions(path string) bool {
 		return false
 	}
 	if fi.IsDir() {
-		return checkDirectoryPermissions(path)
+		if err := checkDirectoryPermissions(path); err != nil {
+			log.Log.Reason(err).Errorf("error reading %s", path)
+			return false
+		}
+		return true
 	}
 	f, err := os.Open(path)
 	if err != nil {
