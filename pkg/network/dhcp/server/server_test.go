@@ -33,6 +33,11 @@ import (
 )
 
 var _ = Describe("DHCP Server", func() {
+	var config DHCPHandlerConfig
+
+	BeforeEach(func() {
+		config = baseConfig()
+	})
 
 	Context("check routes", func() {
 		It("verify should form correctly", func() {
@@ -55,71 +60,74 @@ var _ = Describe("DHCP Server", func() {
 					Gw:  net.IPv4(192, 168, 2, 1),
 				},
 			}
-
-			dhcpRoutes := formClasslessRoutes(&routes)
-			Expect(dhcpRoutes).To(Equal(expected))
+			config.Routes = &routes
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			Expect(options[dhcp4.OptionClasslessRouteFormat]).To(Equal(expected))
 		})
 
 		It("should not panic", func() {
-			dhcpRoutes := formClasslessRoutes(nil)
-			Expect(dhcpRoutes).To(Equal([]byte{}))
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			_, found := options[dhcp4.OptionClasslessRouteFormat]
+			Expect(found).To(BeFalse())
 		})
 
 		It("should build OpenShift routes correctly", func() {
 			expected := []byte{14, 10, 128, 0, 0, 0, 0, 4, 224, 0, 0, 0, 0, 0, 10, 129, 0, 1}
-			gatewayRoute := netlink.Route{Gw: net.IPv4(10, 129, 0, 1)}
-			staticRoute1 := netlink.Route{
-				Dst: &net.IPNet{
-					IP:   net.IPv4(10, 128, 0, 0),
-					Mask: net.CIDRMask(14, 32),
+			routes := []netlink.Route{
+				{Gw: net.IPv4(10, 129, 0, 1)},
+				{
+					Dst: &net.IPNet{
+						IP:   net.IPv4(10, 128, 0, 0),
+						Mask: net.CIDRMask(14, 32),
+					},
+				},
+				{
+					Dst: &net.IPNet{
+						IP:   net.IPv4(224, 0, 0, 0),
+						Mask: net.CIDRMask(4, 32),
+					},
 				},
 			}
-			staticRoute2 := netlink.Route{
-				Dst: &net.IPNet{
-					IP:   net.IPv4(224, 0, 0, 0),
-					Mask: net.CIDRMask(4, 32),
-				},
-			}
-			routes := []netlink.Route{gatewayRoute, staticRoute1, staticRoute2}
-			routeBytes := formClasslessRoutes(&routes)
-			Expect(routeBytes).To(Equal(expected))
+			config.Routes = &routes
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			Expect(options[dhcp4.OptionClasslessRouteFormat]).To(Equal(expected))
 		})
 
 		It("should build Calico routes correctly", func() {
 			expected := []byte{32, 169, 254, 1, 1, 0, 0, 0, 0, 0, 169, 254, 1, 1}
-			gatewayRoute := netlink.Route{Gw: net.IPv4(169, 254, 1, 1)}
-			staticRoute1 := netlink.Route{
-				Dst: &net.IPNet{
-					IP:   net.IPv4(169, 254, 1, 1),
-					Mask: net.CIDRMask(32, 32),
+			routes := []netlink.Route{
+				{Gw: net.IPv4(169, 254, 1, 1)},
+				{
+					Dst: &net.IPNet{
+						IP:   net.IPv4(169, 254, 1, 1),
+						Mask: net.CIDRMask(32, 32),
+					},
 				},
 			}
-
-			routes := []netlink.Route{gatewayRoute, staticRoute1}
-			routeBytes := formClasslessRoutes(&routes)
-			Expect(routeBytes).To(Equal(expected))
+			config.Routes = &routes
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			Expect(options[dhcp4.OptionClasslessRouteFormat]).To(Equal(expected))
 		})
 	})
 
 	Context("function convertSearchDomainsToBytes(searchDomainStrings []string) ([]byte, error)", func() {
 		It("should return RFC3397 compatible DNS search data", func() {
-			searchDomains := []string{"foo.com", "foo.local"}
-			expected := []byte{3, 'f', 'o', 'o', 3, 'c', 'o', 'm', 0, 3, 'f', 'o', 'o', 5, 'l', 'o', 'c', 'a', 'l', 0}
-			result, err := convertSearchDomainsToBytes(searchDomains)
-			Expect(result).To(Equal(expected))
-			Expect(err).ToNot(HaveOccurred())
+			config.SearchDomains = []string{"foo.com", "foo.local"}
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
+			Expect(options[dhcp4.OptionDomainSearch]).To(Equal([]byte{
+				3, 'f', 'o', 'o', 3, 'c', 'o', 'm', 0,
+				3, 'f', 'o', 'o', 5, 'l', 'o', 'c', 'a', 'l', 0,
+			}))
 		})
 
 		It("should reject invalid domains", func() {
-			searchDomains := []string{"foo,com"}
-			_, err := convertSearchDomainsToBytes(searchDomains)
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(HavePrefix(errorSearchDomainNotValid))
+			config.SearchDomains = []string{"foo,com"}
+			_, err := NewDHCPHandler(config)
+			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainNotValid)))
 		})
 
 		It("should reject search domains that exceed max length", func() {
-			// should result in 256 byte slice
-			searchDomains := []string{
+			config.SearchDomains = []string{
 				"pix3ob5ymm5jbsjessf0o4e84uvij588rz23iz0o.com",
 				"3wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
 				"38rfuqbyvkjg4z1f3aogul55wtgxrd9dlwzewqo0.com",
@@ -127,10 +135,8 @@ var _ = Describe("DHCP Server", func() {
 				"m130lhs7a8yjgpn6almqggkqc222otedms6vslcd.com",
 				"t4lanpt7z4ix58nvxl4d.com",
 			}
-
-			_, err := convertSearchDomainsToBytes(searchDomains)
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(HavePrefix(errorSearchDomainTooLong))
+			_, err := NewDHCPHandler(config)
+			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainTooLong)))
 		})
 	})
 
@@ -143,8 +149,10 @@ var _ = Describe("DHCP Server", func() {
 			return b
 		}
 
-		DescribeTable("should *REJECT* domains", func(domaintToTest string) {
-			Expect(isValidSearchDomain(domaintToTest)).To(BeFalse())
+		DescribeTable("should *REJECT* domains", func(domainToTest string) {
+			config.SearchDomains = []string{domainToTest}
+			_, err := NewDHCPHandler(config)
+			Expect(err).To(MatchError(ContainSubstring(errorSearchDomainNotValid)))
 		},
 			Entry("that start with '-'", "-foo.com"),
 			Entry("that end with '-'", "foo.com-"),
@@ -153,8 +161,10 @@ var _ = Describe("DHCP Server", func() {
 			Entry("with invalid characters", "foo\n.com"),
 		)
 
-		DescribeTable("should *ACCEPT* domains", func(domaintToTest string) {
-			Expect(isValidSearchDomain(domaintToTest)).To(BeTrue())
+		DescribeTable("should *ACCEPT* domains", func(domainToTest string) {
+			config.SearchDomains = []string{domainToTest}
+			_, err := NewDHCPHandler(config)
+			Expect(err).ToNot(HaveOccurred())
 		},
 			Entry("that have 63 character labels", string(append(createBytes(63), []byte(".com")...))),
 			Entry("with a valid domain name", "example.default.svc.cluster.local"),
@@ -166,30 +176,19 @@ var _ = Describe("DHCP Server", func() {
 
 	Context("Options returned by prepareDHCPOptions", func() {
 		It("should contain the domain name option", func() {
-			searchDomains := []string{
+			config.SearchDomains = []string{
 				"pix3ob5ymm5jbsjessf0o4e84uvij588rz23iz0o.com",
 				"3wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
 				"t4lanpt7z4ix58nvxl4d.com",
 				"14wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
 				"4wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
 			}
-			ip := net.ParseIP("192.168.2.1")
-			options, err := prepareDHCPOptions(ip.DefaultMask(), ip, nil, nil, searchDomains, 1500, "myhost", nil)
-			Expect(err).ToNot(HaveOccurred())
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
 			Expect(options[dhcp4.OptionDomainName]).To(Equal([]byte("14wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com")))
 		})
 
 		It("should contain custom options", func() {
-			searchDomains := []string{
-				"pix3ob5ymm5jbsjessf0o4e84uvij588rz23iz0o.com",
-				"3wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
-				"t4lanpt7z4ix58nvxl4d.com",
-				"14wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
-				"4wg5xngig6vzfqjww4kocnky3c9dqjpwkewzlwpf.com",
-			}
-			ip := net.ParseIP("192.168.2.1")
-
-			dhcpOptions := &v1.DHCPOptions{
+			config.CustomDHCPOptions = &v1.DHCPOptions{
 				BootFileName:   "config",
 				TFTPServerName: "tftp.kubevirt.io",
 				NTPServers: []string{
@@ -197,10 +196,8 @@ var _ = Describe("DHCP Server", func() {
 				},
 				PrivateOptions: []v1.DHCPPrivateOptions{{Option: 240, Value: "private.options.kubevirt.io"}},
 			}
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
 
-			options, err := prepareDHCPOptions(ip.DefaultMask(), ip, nil, nil, searchDomains, 1500, "myhost", dhcpOptions)
-
-			Expect(err).ToNot(HaveOccurred())
 			Expect(options[dhcp4.OptionBootFileName]).To(Equal([]byte("config")))
 			Expect(options[dhcp4.OptionTFTPServerName]).To(Equal([]byte("tftp.kubevirt.io")))
 			Expect(options[dhcp4.OptionNetworkTimeProtocolServers]).To(Equal([]byte{
@@ -210,45 +207,74 @@ var _ = Describe("DHCP Server", func() {
 		})
 
 		It("expects the gateway as an IPv4 addresses", func() {
-			gw := net.ParseIP("192.168.2.1")
-			options, err := prepareDHCPOptions(gw.DefaultMask(), gw, nil, nil, nil, 1500, "myhost", nil)
-			Expect(err).NotTo(HaveOccurred())
+			config.RouterIP = net.ParseIP("192.168.2.1")
+			options := replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
 			Expect(options[dhcp4.OptionRouter]).To(Equal([]byte{192, 168, 2, 1}))
 		})
 
 		Context("Options set to invalid value", func() {
-			var (
-				err           error
-				clientMask    []byte
-				routerIP      net.IP
-				dnsIPs        [][]byte
-				routes        *[]netlink.Route
-				hostname      string
-				searchDomains []string
-				dhcpOptions   *v1.DHCPOptions
-				options       dhcp4.Options
-			)
+			var options dhcp4.Options
+
 			BeforeEach(func() {
-				options, err = prepareDHCPOptions(clientMask, routerIP, dnsIPs, routes, searchDomains, 1500, hostname, dhcpOptions)
-				Expect(err).ToNot(HaveOccurred())
+				config.ClientMask = nil
+				config.RouterIP = nil
+				config.Routes = nil
+				config.SearchDomains = nil
+				config.CustomDHCPOptions = nil
+				options = replyOptions(newHandler(config), dhcp4.Discover, config.ClientMAC)
 			})
+
 			It("should omit RouterIP Option", func() {
-				_, ok := options[dhcp4.OptionRouter]
-				Expect(ok).To(BeFalse())
+				_, found := options[dhcp4.OptionRouter]
+				Expect(found).To(BeFalse())
 			})
 			It("should omit Classless Static Route Option", func() {
-				_, ok := options[dhcp4.OptionClasslessRouteFormat]
-				Expect(ok).To(BeFalse())
+				_, found := options[dhcp4.OptionClasslessRouteFormat]
+				Expect(found).To(BeFalse())
 			})
 			It("should omit Subnet Mask Option", func() {
-				_, ok := options[dhcp4.OptionSubnetMask]
-				Expect(ok).To(BeFalse())
+				_, found := options[dhcp4.OptionSubnetMask]
+				Expect(found).To(BeFalse())
 			})
 		})
 	})
 })
 
 const maxSearchDomainLen = 253
+
+func baseConfig() DHCPHandlerConfig {
+	return DHCPHandlerConfig{
+		ClientMAC:  mustMAC("12:34:56:78:9a:bc"),
+		ClientIP:   net.ParseIP("192.168.2.2"),
+		ClientMask: net.ParseIP("192.168.2.1").DefaultMask(),
+		ServerIP:   net.ParseIP("192.168.2.1"),
+		RouterIP:   net.ParseIP("192.168.2.1"),
+		MTU:        1500,
+		Hostname:   "myhost",
+	}
+}
+
+func newHandler(config DHCPHandlerConfig) *DHCPHandler {
+	handler, err := NewDHCPHandler(config)
+	Expect(err).ToNot(HaveOccurred())
+	return handler
+}
+
+func request(messageType dhcp4.MessageType, clientMAC net.HardwareAddr) dhcp4.Packet {
+	return dhcp4.RequestPacket(messageType, clientMAC, nil, []byte{1, 2, 3, 4}, false, nil)
+}
+
+func replyOptions(handler *DHCPHandler, messageType dhcp4.MessageType, clientMAC net.HardwareAddr) dhcp4.Options {
+	reply := handler.ServeDHCP(request(messageType, clientMAC), messageType, nil)
+	Expect(reply).ToNot(BeNil())
+	return reply.ParseOptions()
+}
+
+func mustMAC(value string) net.HardwareAddr {
+	mac, err := net.ParseMAC(value)
+	Expect(err).ToNot(HaveOccurred())
+	return mac
+}
 
 // createDomain returns a domain of the given total length, built from short
 // valid labels so that only the total length limit is exercised.
