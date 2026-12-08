@@ -91,6 +91,7 @@ pkg/virt-operator/resource/apply/fake
 pkg/virt-operator/resource/placement
 pkg/virtctl
 pkg/vsock
+tests/compute
 tests/integration
 tests/libnet
 tests/network

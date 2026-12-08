@@ -60,7 +60,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Force restarting the VM with grace period of 0")
-		err = virtClient.VirtualMachine(vm.Namespace).Restart(context.Background(), vm.Name, &v1.RestartOptions{GracePeriodSeconds: pointer.P(int64(0))})
+		err = virtClient.VirtualMachine(vm.Namespace).Restart(context.Background(), vm.Name, &v1.RestartOptions{GracePeriodSeconds: new(int64(0))})
 		Expect(err).ToNot(HaveOccurred())
 
 		// Checks if the old VMI Pod still exists after the force restart
@@ -107,7 +107,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 		go terminationGracePeriodUpdated(done, lw.ResultChan(), updated)
 
 		By("Stopping the VM")
-		err = virtClient.VirtualMachine(vm.Namespace).Stop(context.Background(), vm.Name, &v1.StopOptions{GracePeriod: pointer.P(int64(0))})
+		err = virtClient.VirtualMachine(vm.Namespace).Stop(context.Background(), vm.Name, &v1.StopOptions{GracePeriod: new(int64(0))})
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Ensuring the VirtualMachineInstance is removed")

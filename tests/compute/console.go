@@ -66,7 +66,7 @@ var _ = Describe(SIG("[rfe_id:127][posneg:negative][crit:medium][vendor:cnv-qe@r
 			})
 
 			It("[test_id:1590]should be able to reconnect to console multiple times", func() {
-				for i := 0; i < 5; i++ {
+				for range 5 {
 					expectConsoleOutput(vmi, "login")
 				}
 			})

@@ -113,7 +113,7 @@ func largeSmapsRegions(content string, minSizeKiB int64) []smapsRegion {
 	var regions []smapsRegion
 	var current smapsRegion
 
-	for _, line := range strings.Split(content, "\n") {
+	for line := range strings.SplitSeq(content, "\n") {
 		switch {
 		case strings.HasPrefix(line, "Size:"):
 			fields := strings.Fields(line)
