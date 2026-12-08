@@ -270,7 +270,7 @@ func (s *exportServer) handleOfflineError(err error) {
 	os.Exit(1)
 }
 
-func (s *exportServer) Run() {
+func (s *exportServer) Run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	if !s.Deadline.IsZero() {
 		log.Log.Infof("Deadline set to %s", s.Deadline)
@@ -284,7 +284,7 @@ func (s *exportServer) Run() {
 				s.handleOfflineError(err)
 			}
 			log.Log.Info("Offline push backup completed")
-			return
+			return nil
 		}
 		if err := s.startOfflineDataPlane(ctx); err != nil {
 			s.handleOfflineError(err)
@@ -313,10 +313,10 @@ func (s *exportServer) Run() {
 
 	select {
 	case err := <-ch:
-		panic(err)
+		return err
 	case <-ctx.Done():
 		log.Log.Info("Deadline exceeded, shutting down")
-		srv.Shutdown(context.Background())
+		return srv.Shutdown(context.Background())
 	}
 }
 
