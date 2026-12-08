@@ -96,7 +96,7 @@ func deliver[T any](client *client, events chan<- Invoke[T], event T) error {
 		select {
 		case events <- Invoke[T]{Event: event, ErrorCh: errorCh}:
 		case <-ctx.Done():
-			log.Log.Error("No consumer took the notify event")
+			log.Log.Error("No consumer took the notify event, giving up")
 			return false, ctx.Err()
 		case <-sendCtx.Done():
 			log.Log.Reason(sendCtx.Err()).Warning("No consumer took the notify event")
@@ -118,7 +118,7 @@ func deliver[T any](client *client, events chan<- Invoke[T], event T) error {
 			log.Log.Warning("Timed out waiting for notify event delivery, retrying")
 			return false, nil
 		case <-ctx.Done():
-			log.Log.Error("Timed out waiting for notify event delivery")
+			log.Log.Error("Timed out waiting for notify event delivery, giving up")
 			return false, ctx.Err()
 		}
 	})
