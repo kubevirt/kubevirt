@@ -193,7 +193,6 @@ linters:
       - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
-      - tests/network/vmi_subdomain\.go$
 formatters:
   enable:
     - gofmt
@@ -219,4 +218,3 @@ formatters:
       - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
-      - tests/network/vmi_subdomain\.go$
