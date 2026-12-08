@@ -24,7 +24,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
 	"os/exec"
 	"path"
 	"strconv"
@@ -34,7 +33,6 @@ import (
 
 	"kubevirt.io/client-go/log"
 
-	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
@@ -76,7 +74,7 @@ func (v *Volume) Routes() []Route {
 		routes = append(routes, Route{Pattern: v.info.ArchiveURI, Handler: archiveHandler(v.fsys, v.info.Path)})
 	}
 	if v.info.DirURI != "" {
-		routes = append(routes, Route{Pattern: v.info.DirURI, Handler: dirHandler(v.info.DirURI, v.info.Path)})
+		routes = append(routes, Route{Pattern: v.info.DirURI, Handler: dirHandler(v.info.DirURI, v.fsys)})
 	}
 	if v.info.RawURI != "" {
 		routes = append(routes, Route{Pattern: v.info.RawURI, Handler: fileHandler(v.fsys, v.disk)})
@@ -221,37 +219,8 @@ func fileSize(f io.Seeker) (int64, error) {
 	return size, err
 }
 
-// symlinkSafeDir is an http.FileSystem that prevents symlink traversal outside root.
-// Unlike http.Dir, it resolves symlinks via safepath and rejects any that escape the
-// root boundary, preventing attackers from reading files outside the exported PVC.
-type symlinkSafeDir struct {
-	root string
-}
-
-func (d symlinkSafeDir) Open(name string) (http.File, error) {
-	cleanName := path.Clean("/" + name)
-	if cleanName == "/" {
-		cleanName = "."
-	} else {
-		cleanName = cleanName[1:]
-	}
-
-	resolved, err := safepath.JoinAndResolveWithRelativeRoot(d.root, cleanName)
-	if err != nil {
-		return nil, err
-	}
-
-	fd, err := safepath.OpenAtNoFollow(resolved)
-	if err != nil {
-		return nil, err
-	}
-	defer fd.Close()
-
-	return os.Open(fd.SafePath())
-}
-
-func dirHandler(uri, mountPoint string) http.Handler {
-	return http.StripPrefix(uri, http.FileServer(symlinkSafeDir{root: mountPoint}))
+func dirHandler(uri string, fsys fs.FS) http.Handler {
+	return http.StripPrefix(uri, http.FileServerFS(fsys))
 }
 
 func fileHandler(fsys fs.FS, name string) http.Handler {
