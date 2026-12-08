@@ -35,9 +35,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
-var excludeMap = map[string]struct{}{
-	"lost+found": {},
-}
+const lostAndFound = "lost+found"
 
 type Volume struct {
 	info export.VolumeInfo
@@ -107,16 +105,7 @@ func (er *execReader) Close() error {
 }
 
 func newTarReader(mountPoint string) (io.ReadCloser, error) {
-	var excludeArgs []string
-	for name := range excludeMap {
-		excludeArgs = append(excludeArgs, "--exclude="+name)
-	}
-
-	args := []string{"Sc"}
-	args = append(args, excludeArgs...)
-	args = append(args, ".")
-
-	cmd := exec.Command("/usr/bin/tar", args...)
+	cmd := exec.Command("/usr/bin/tar", "Sc", "--exclude="+lostAndFound, ".")
 	cmd.Dir = mountPoint
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -234,7 +223,7 @@ func checkDirectoryPermissions(fsys fs.FS, dir string) error {
 		return err
 	}
 	for _, entry := range entries {
-		if _, excluded := excludeMap[entry.Name()]; excluded || entry.Type()&fs.ModeSymlink != 0 {
+		if entry.Name() == lostAndFound || entry.Type()&fs.ModeSymlink != 0 {
 			continue
 		}
 		if err := checkReadable(fsys, path.Join(dir, entry.Name())); err != nil {
