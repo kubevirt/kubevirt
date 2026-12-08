@@ -163,7 +163,7 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 				Expect(err).ToNot(HaveOccurred())
 
 				By("checking the MAC address of eth0 is inline with vmi status")
-				if vmi.Spec.Domain.Devices.Interfaces != nil &&
+				if len(vmi.Spec.Domain.Devices.Interfaces) > 0 &&
 					vmi.Spec.Domain.Devices.Interfaces[0].MacAddress != "" {
 					Expect(vmi.Status.Interfaces).NotTo(BeEmpty())
 					Expect(vmi.Status.Interfaces[0].MAC).To(Equal(vmi.Spec.Domain.Devices.Interfaces[0].MacAddress))
@@ -791,12 +791,12 @@ func newFedoraMasqueradeIPv6VMI(ipv6NetworkCIDR string, ifaceOpts ...libvmi.Inte
 		return nil, err
 	}
 
-	net := v1.DefaultPodNetwork()
-	net.Pod.VMIPv6NetworkCIDR = ipv6NetworkCIDR
+	podNetwork := v1.DefaultPodNetwork()
+	podNetwork.Pod.VMIPv6NetworkCIDR = ipv6NetworkCIDR
 	opts := append([]libvmi.InterfaceOption{libvmi.WithMasqueradeBinding()}, ifaceOpts...)
 	vmi := libvmifact.NewFedora(
 		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, opts...)),
-		libvmi.WithNetwork(net),
+		libvmi.WithNetwork(podNetwork),
 		libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 	)
 
