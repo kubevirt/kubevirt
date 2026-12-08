@@ -90,6 +90,7 @@ pkg/virt-launcher/virtwrap/testing
 pkg/virt-operator/resource/apply
 pkg/virt-operator/resource/generate
 pkg/virt-operator/resource/placement
+pkg/virt-operator/util
 pkg/virtctl
 pkg/vsock
 tests/integration
