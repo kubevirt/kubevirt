@@ -18,6 +18,10 @@ HEADERS = {
 GRAPHQL_API_URL = "https://api.github.com/graphql"
 _TRACKED_STATUSES = ("Tracked", "At risk")
 _MAX_RETRIES = 3
+# (connect, read) timeout in seconds. Without one, a stalled connection never
+# surfaces an error, so urllib3 cannot retry it and the run - and its
+# concurrency group - can hang indefinitely.
+_REQUEST_TIMEOUT = (10, 30)
 
 
 def _create_session():
@@ -100,7 +104,7 @@ _TRACKED_ISSUES_QUERY = """
 def get_pr_details():
     """Fetch the kubevirt/kubevirt PR body."""
     url = f"https://api.github.com/repos/{KUBEVIRT_REPO}/pulls/{PR_NUMBER}"
-    response = SESSION.get(url, headers=HEADERS)
+    response = SESSION.get(url, headers=HEADERS, timeout=_REQUEST_TIMEOUT)
     response.raise_for_status()
     return response.json()["body"]
 
@@ -128,13 +132,13 @@ def add_label_to_pr():
         f"{PR_NUMBER}/labels"
     )
     payload = {"labels": ["approved-vep"]}
-    response = SESSION.post(url, headers=HEADERS, json=payload)
+    response = SESSION.post(url, headers=HEADERS, json=payload, timeout=_REQUEST_TIMEOUT)
     response.raise_for_status()
 
 def remove_label_from_pr():
     """Remove the 'approved-vep' label from the kubevirt PR."""
     url = f"https://api.github.com/repos/{KUBEVIRT_REPO}/issues/{PR_NUMBER}/labels/approved-vep"
-    response = SESSION.delete(url, headers=HEADERS)
+    response = SESSION.delete(url, headers=HEADERS, timeout=_REQUEST_TIMEOUT)
     if response.status_code not in (
         http.HTTPStatus.NO_CONTENT,
         http.HTTPStatus.NOT_FOUND,
@@ -165,6 +169,7 @@ def execute_graphql_query(query, variables):
             GRAPHQL_API_URL,
             headers=HEADERS,
             json={"query": query, "variables": variables},
+            timeout=_REQUEST_TIMEOUT,
         )
         response.raise_for_status()
         return response.json()
