@@ -21,11 +21,13 @@ package virtexportserver
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
 	"os/exec"
 	"path"
+	"sync"
 	"time"
 
 	gzip "github.com/klauspost/pgzip"
@@ -85,23 +87,22 @@ func (v *Volume) Routes() []Route {
 type execReader struct {
 	cmd    *exec.Cmd
 	stdout io.ReadCloser
-	stderr io.ReadCloser
+	wait   func() error
 }
 
 func (er *execReader) Read(p []byte) (int, error) {
 	n, err := er.stdout.Read(p)
 	if err == io.EOF {
-		if err2 := er.cmd.Wait(); err2 != nil {
-			errBytes, _ := io.ReadAll(er.stderr)
-			log.Log.Reason(err2).Errorf("Subprocess did not execute successfully, result is: %d\n%s", er.cmd.ProcessState.ExitCode(), string(errBytes))
-			return n, err2
+		if waitErr := er.wait(); waitErr != nil {
+			return n, waitErr
 		}
 	}
 	return n, err
 }
 
 func (er *execReader) Close() error {
-	return er.stdout.Close()
+	er.cmd.Process.Kill()
+	return er.wait()
 }
 
 func newTarReader(mountPoint string) (io.ReadCloser, error) {
@@ -116,7 +117,13 @@ func newTarReader(mountPoint string) (io.ReadCloser, error) {
 	if err = cmd.Start(); err != nil {
 		return nil, err
 	}
-	return &execReader{cmd: cmd, stdout: stdout, stderr: io.NopCloser(&stderr)}, nil
+	wait := sync.OnceValue(func() error {
+		if waitErr := cmd.Wait(); waitErr != nil {
+			return fmt.Errorf("tar: %w, stderr: %q", waitErr, bytes.TrimSpace(stderr.Bytes()))
+		}
+		return nil
+	})
+	return &execReader{cmd: cmd, stdout: stdout, wait: wait}, nil
 }
 
 func pipeToGzip(reader io.ReadCloser) io.ReadCloser {
