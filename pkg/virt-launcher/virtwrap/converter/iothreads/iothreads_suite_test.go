@@ -17,7 +17,7 @@
  *
  */
 
-package iothreads
+package iothreads_test
 
 import (
 	"testing"

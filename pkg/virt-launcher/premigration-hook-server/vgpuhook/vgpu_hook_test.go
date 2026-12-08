@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  */
 
-package vgpuhook
+package vgpuhook_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -27,6 +27,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/virt-launcher/premigration-hook-server/vgpuhook"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 )
@@ -77,7 +78,7 @@ var _ = Describe("Premigration Hook Server", func() {
 				},
 			}
 
-			Expect(MDevVGPULiveMigration(c, vmi, &domain)).NotTo(HaveOccurred(), "failed to modify domain")
+			Expect(vgpuhook.MDevVGPULiveMigration(c, vmi, &domain)).NotTo(HaveOccurred(), "failed to modify domain")
 
 			expectedDomain := libvirtxml.Domain{
 				Type: "kvm",
@@ -145,7 +146,7 @@ var _ = Describe("Premigration Hook Server", func() {
 				},
 			}
 
-			Expect(MDevVGPULiveMigration(c, vmi, &domain)).To(MatchError("the migrating vmi should only have one vGPU"))
+			Expect(vgpuhook.MDevVGPULiveMigration(c, vmi, &domain)).To(MatchError("the migrating vmi should only have one vGPU"))
 		})
 
 		It("should fail if GPU is not an mdev vGPU", func() {
@@ -186,7 +187,7 @@ var _ = Describe("Premigration Hook Server", func() {
 				},
 			}
 
-			Expect(MDevVGPULiveMigration(c, vmi, &domain)).To(MatchError("unsupporting gpu type for migration: " + api.AddressPCI))
+			Expect(vgpuhook.MDevVGPULiveMigration(c, vmi, &domain)).To(MatchError("unsupporting gpu type for migration: " + api.AddressPCI))
 		})
 	})
 })
