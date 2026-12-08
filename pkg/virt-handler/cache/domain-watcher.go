@@ -34,6 +34,7 @@ import (
 
 	"kubevirt.io/client-go/log"
 
+	virthandler "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
@@ -175,6 +176,7 @@ func (d *domainWatcher) handleResync(ctx context.Context) {
 		if err != nil {
 			// this resync is best effort only.
 			log.Log.Reason(err).Errorf("unable to retrieve domain at socket %s during resync", socket)
+			virthandler.IncDomainListErrors()
 			continue
 		} else if !exists {
 			// nothing to sync if it doesn't exist
