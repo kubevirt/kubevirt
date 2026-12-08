@@ -17,7 +17,7 @@
  *
  */
 
-package domainspec
+package domainspec_test
 
 import (
 	"net"
@@ -33,6 +33,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	dutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
+	"kubevirt.io/kubevirt/pkg/network/domainspec"
 	netdriver "kubevirt.io/kubevirt/pkg/network/driver"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
@@ -67,12 +68,12 @@ var _ = Describe("Pod Network", func() {
 
 			var (
 				domain        *api.Domain
-				specGenerator *TapLibvirtSpecGenerator
+				specGenerator *domainspec.TapLibvirtSpecGenerator
 				tapInterface  netlink.Link
 				vmi           *v1.VirtualMachineInstance
 			)
 			BeforeEach(func() {
-				domain = NewDomainInterface("default")
+				domain = newDomainInterface("default")
 				api.NewDefaulter(runtime.GOARCH).SetObjectDefaults_Domain(domain)
 				vmi = newVMIMasqueradeInterface("testnamespace", "testVmName")
 				vmi.Spec.Domain.Devices.Interfaces[0].MacAddress = specMAC
@@ -80,7 +81,7 @@ var _ = Describe("Pod Network", func() {
 				iface := &netlink.GenericLink{LinkAttrs: netlink.LinkAttrs{Name: primaryPodIfaceName, MTU: mtuVal, HardwareAddr: fakeMac}}
 				tapInterface = &netlink.GenericLink{LinkAttrs: netlink.LinkAttrs{Name: tapName}}
 				mockNetwork.EXPECT().LinkByName(primaryPodIfaceName).Return(iface, nil)
-				specGenerator = NewTapLibvirtSpecGenerator(
+				specGenerator = domainspec.NewTapLibvirtSpecGenerator(
 					&vmi.Spec.Domain.Devices.Interfaces[0],
 					vmi.Spec.Networks[0],
 					domain,

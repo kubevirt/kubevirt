@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  */
 
-package domainspec
+package domainspec_test
 
 import (
 	"testing"
@@ -41,7 +41,7 @@ func newVMIMasqueradeInterface(namespace, vmiName string) *v1.VirtualMachineInst
 	)
 }
 
-func NewDomainInterface(name string) *api.Domain {
+func newDomainInterface(name string) *api.Domain {
 	domain := &api.Domain{}
 	domain.Spec.Devices.Interfaces = []api.Interface{{
 		Alias: api.NewUserDefinedAlias(name),

@@ -157,10 +157,6 @@ linters:
       - linters: [testpackage]
         path: 'pkg/monitoring/rules/alerts/[^/]+_test[.]go$'
       - linters: [testpackage]
-        path: 'pkg/network/dns/[^/]+_test[.]go$'
-      - linters: [testpackage]
-        path: 'pkg/network/domainspec/[^/]+_test[.]go$'
-      - linters: [testpackage]
         path: 'pkg/storage/host-disk/[^/]+_test[.]go$'
       - linters: [testpackage]
         path: 'pkg/storage/oci/[^/]+_test[.]go$'
