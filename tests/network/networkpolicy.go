@@ -230,8 +230,8 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			var policy *networkv1.NetworkPolicy
 
 			BeforeEach(func() {
-				port80 := intstr.FromInt(httpPort80)
-				port81 := intstr.FromInt(httpPort81)
+				port80 := intstr.FromInt32(httpPort80)
+				port81 := intstr.FromInt32(httpPort81)
 				tcp := corev1.ProtocolTCP
 				policy = createNetworkPolicy(serverVMI.Namespace, "allow-all-http-ports", metav1.LabelSelector{},
 					[]networkv1.NetworkPolicyIngressRule{
@@ -261,7 +261,7 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			var policy *networkv1.NetworkPolicy
 
 			BeforeEach(func() {
-				port80 := intstr.FromInt(httpPort80)
+				port80 := intstr.FromInt32(httpPort80)
 				tcp := corev1.ProtocolTCP
 				policy = createNetworkPolicy(serverVMI.Namespace, "allow-http80-ports", metav1.LabelSelector{},
 					[]networkv1.NetworkPolicyIngressRule{

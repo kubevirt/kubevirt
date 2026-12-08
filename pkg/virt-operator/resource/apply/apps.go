@@ -30,7 +30,7 @@ const (
 )
 
 var (
-	daemonSetDefaultMaxUnavailable = intstr.FromInt(1)
+	daemonSetDefaultMaxUnavailable = intstr.FromInt32(1)
 	daemonSetFastMaxUnavailable    = intstr.FromString("10%")
 )
 
@@ -424,7 +424,7 @@ func (r *Reconciler) syncExportProxyPodDisruptionBudget(deployment *appsv1.Deplo
 	pdb := components.NewExportProxyPodDisruptionBudget(deployment)
 	// Single-replica clusters do not need disruption protection; HPA-managed clusters use a fixed minAvailable.
 	if desiredReplicas <= 1 {
-		minAvailable := intstr.FromInt(0)
+		minAvailable := intstr.FromInt32(0)
 		pdb.Spec.MinAvailable = &minAvailable
 	}
 	return r.syncPodDisruptionBudget(deployment.Namespace, pdb)

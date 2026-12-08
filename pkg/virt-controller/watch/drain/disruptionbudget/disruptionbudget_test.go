@@ -289,8 +289,8 @@ func migratableVirtualMachine() *v1.VirtualMachineInstance {
 	return vmi
 }
 
-func newPodDisruptionBudget(vmi *v1.VirtualMachineInstance, pods int) *policyv1.PodDisruptionBudget {
-	minAvailable := intstr.FromInt(pods)
+func newPodDisruptionBudget(vmi *v1.VirtualMachineInstance, pods int32) *policyv1.PodDisruptionBudget {
+	minAvailable := intstr.FromInt32(pods)
 	return &policyv1.PodDisruptionBudget{
 		ObjectMeta: metav1.ObjectMeta{
 			OwnerReferences: []metav1.OwnerReference{
