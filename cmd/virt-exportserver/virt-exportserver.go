@@ -104,8 +104,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	server.Run()
-	return nil
+	return server.Run()
 }
 
 type envReader struct {
