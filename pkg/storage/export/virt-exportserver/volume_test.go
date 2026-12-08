@@ -20,16 +20,83 @@
 package virtexportserver
 
 import (
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"testing/fstest"
 
+	gzip "github.com/klauspost/pgzip"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
 var _ = Describe("volume", func() {
+	get := func(volume *Volume, target string) *httptest.ResponseRecorder {
+		mux := http.NewServeMux()
+		for _, route := range volume.Routes() {
+			mux.Handle(route.Pattern, route.Handler)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, http.NoBody))
+		return rec
+	}
+
+	It("should serve the disk.img of a directory volume on the raw URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawURI: "/volume/v1/disk.img"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(Equal("disk"))
+	})
+
+	It("should serve a file volume on the raw URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/dev/export-volumes/vol", RawURI: "/volume/v1/disk.img"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(Equal("disk"))
+	})
+
+	It("should serve the gzipped disk on the raw gz URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img.gz")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		reader, err := gzip.NewReader(rec.Body)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(io.ReadAll(reader)).To(BeEquivalentTo("disk"))
+	})
+
+	It("should export a directory volume holding a broken symlink", func() {
+		_, err := NewVolume(
+			fstest.MapFS{"vol/link": {Data: []byte("missing"), Mode: fs.ModeSymlink}},
+			export.VolumeInfo{Path: "/export-volumes/vol"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	It("should not export a missing volume", func() {
+		_, err := NewVolume(fstest.MapFS{}, export.VolumeInfo{Path: "/export-volumes/vol"})
+		Expect(err).To(MatchError(fs.ErrNotExist))
+	})
+
 	Context("dirHandler symlink safety", func() {
 		It("should serve files within the mount root", func() {
 			root := GinkgoT().TempDir()

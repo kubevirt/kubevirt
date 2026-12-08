@@ -198,7 +198,11 @@ func Run(ctx context.Context) error {
 	}
 	var components []Component
 	for _, info := range config.Paths.Volumes {
-		volume, err := NewVolume(info)
+		root, err := os.OpenRoot(filepath.Dir(info.Path))
+		if err != nil {
+			return err
+		}
+		volume, err := NewVolume(root.FS(), info)
 		if err != nil {
 			return fmt.Errorf("volume %s: %w", info.Path, err)
 		}
