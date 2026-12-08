@@ -260,8 +260,8 @@ func (s *exportServer) getHandlerMap(vi export.VolumeInfo) map[string]http.Handl
 	return result
 }
 
-func (s *exportServer) Run() error {
-	ctx, cancel := context.WithCancel(context.Background())
+func (s *exportServer) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
 	if !s.Deadline.IsZero() {
 		log.Log.Infof("Deadline set to %s", s.Deadline)
 		ctx, cancel = context.WithDeadline(ctx, s.Deadline)
@@ -305,7 +305,7 @@ func (s *exportServer) Run() error {
 	case err := <-ch:
 		return err
 	case <-ctx.Done():
-		log.Log.Info("Deadline exceeded, shutting down")
+		log.Log.Reason(ctx.Err()).Info("Shutting down")
 		return srv.Shutdown(context.Background())
 	}
 }
