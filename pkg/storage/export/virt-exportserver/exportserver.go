@@ -40,7 +40,6 @@ import (
 	"time"
 
 	gzip "github.com/klauspost/pgzip"
-	flag "github.com/spf13/pflag"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -54,7 +53,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/nbdclient"
 
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/service"
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 	"kubevirt.io/kubevirt/pkg/storage/oci"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
@@ -342,11 +340,7 @@ func (s *exportServer) buildServer(ctx context.Context) *http.Server {
 	}
 }
 
-func (s *exportServer) AddFlags() {
-	flag.CommandLine.AddGoFlag(log.VerbosityFlag())
-}
-
-func NewExportServer(config ExportServerConfig) (service.Service, error) {
+func NewExportServer(config ExportServerConfig) (*exportServer, error) {
 	es := &exportServer{
 		ExportServerConfig: config,
 	}
