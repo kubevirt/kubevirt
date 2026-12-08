@@ -31,6 +31,8 @@ import (
 	"slices"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
+
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	"kubevirt.io/client-go/log"
 
@@ -143,10 +145,10 @@ func RunOfflineVolumeTypeProbe(paths *export.ServerPaths, statePath, baseCheckpo
 	}
 	// A truncated payload would parse as invalid JSON and be silently skipped, so fail loud instead.
 	if len(payload) > maxProbePayloadBytes {
-		_ = os.WriteFile(offlineTerminationLogPath, []byte("offline backup volume type report exceeds the termination-message budget"), 0o644)
+		_ = os.WriteFile(corev1.TerminationMessagePathDefault, []byte("offline backup volume type report exceeds the termination-message budget"), 0o644)
 		return fmt.Errorf("offline backup volume type report is %d bytes, over the %d-byte termination-message budget", len(payload), maxProbePayloadBytes)
 	}
-	return os.WriteFile(offlineTerminationLogPath, payload, 0o644)
+	return os.WriteFile(corev1.TerminationMessagePathDefault, payload, 0o644)
 }
 
 func (s *exportServer) startOfflineDataPlane(ctx context.Context) error {

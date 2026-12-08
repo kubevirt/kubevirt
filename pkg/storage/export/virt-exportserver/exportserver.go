@@ -260,13 +260,11 @@ func (s *exportServer) getHandlerMap(vi export.VolumeInfo) map[string]http.Handl
 	return result
 }
 
-const offlineTerminationLogPath = "/dev/termination-log"
-
 func (s *exportServer) handleOfflineError(err error) {
 	// Surface the reason in the pod's termination message so the controller reports a real cause
 	// instead of a bare panic stack.
 	log.Log.Reason(err).Error("offline backup failed")
-	if werr := os.WriteFile(offlineTerminationLogPath, []byte(err.Error()), 0o644); werr != nil {
+	if werr := os.WriteFile(corev1.TerminationMessagePathDefault, []byte(err.Error()), 0o644); werr != nil {
 		log.Log.Reason(werr).Warning("failed to write termination log")
 	}
 	os.Exit(1)
