@@ -30,7 +30,7 @@ type netStackData struct {
 	arpIgnoreMode   procsys.ArpReplyMode
 	ipv4Forwarding  bool
 	ipv6Forwarding  bool
-	pingGroupRange  [2]int
+	pingGroupRange  procsys.PingGroupRange
 	unprivPortStart int
 }
 
@@ -60,13 +60,12 @@ func (p *ProcSys) IPv6EnableForwarding() error {
 	return nil
 }
 
-func (p *ProcSys) IPv4GetPingGroupRange() (int, int, error) {
-	r := p.linuxStackData.pingGroupRange
-	return r[0], r[1], nil
+func (p *ProcSys) IPv4GetPingGroupRange() (procsys.PingGroupRange, error) {
+	return p.linuxStackData.pingGroupRange, nil
 }
 
-func (p *ProcSys) IPv4SetPingGroupRange(from int, to int) error {
-	p.linuxStackData.pingGroupRange = [2]int{from, to}
+func (p *ProcSys) IPv4SetPingGroupRange(from, to int) error {
+	p.linuxStackData.pingGroupRange = procsys.PingGroupRange{LowGID: from, HighGID: to}
 	return nil
 }
 

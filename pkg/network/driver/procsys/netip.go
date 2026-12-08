@@ -80,14 +80,14 @@ func (p ProcSys) IPv4SetPingGroupRange(from, to int) error {
 	return sysCtl.SetSysctl(sysctl.PingGroupRange, fmt.Sprintf("%d %d", from, to))
 }
 
-func (p ProcSys) IPv4GetPingGroupRange() (int, int, error) {
+func (p ProcSys) IPv4GetPingGroupRange() (PingGroupRange, error) {
 	val, err := sysCtl.GetSysctl(sysctl.PingGroupRange)
 	if err != nil {
-		return 0, 0, err
+		return PingGroupRange{}, err
 	}
-	var from, to int
-	_, err = fmt.Sscanf(val, "%d %d", &from, &to)
-	return from, to, err
+	var groupRange PingGroupRange
+	_, err = fmt.Sscanf(val, "%d %d", &groupRange.LowGID, &groupRange.HighGID)
+	return groupRange, err
 }
 
 func (p ProcSys) IPv4EnableRouteLocalNet(linkName string) error {

@@ -19,6 +19,10 @@
 
 package procsys
 
+type PingGroupRange struct {
+	LowGID, HighGID int
+}
+
 type ArpReplyMode int
 
 // arp_ignore - INTEGER
