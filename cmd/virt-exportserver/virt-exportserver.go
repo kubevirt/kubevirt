@@ -28,6 +28,8 @@ import (
 	"strings"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
+
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	"kubevirt.io/client-go/log"
 
@@ -35,19 +37,27 @@ import (
 	exportServer "kubevirt.io/kubevirt/pkg/storage/export/virt-exportserver"
 )
 
+const terminationMessagePerm = 0o600
+
 var defaultListenAddr = fmt.Sprintf(":%d", export.ExportServerPort)
 
 func main() {
 	log.InitializeLogging("virt-exportserver-" + os.Getenv("POD_NAME"))
 
+	if err := run(); err != nil {
+		log.Log.Reason(err).Error("virt-exportserver failed")
+		if werr := os.WriteFile(corev1.TerminationMessagePathDefault, []byte(err.Error()), terminationMessagePerm); werr != nil {
+			log.Log.Reason(werr).Warning("failed to write termination log")
+		}
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	if os.Getenv("OFFLINE_BACKUP_TYPE_PROBE") == "true" {
 		log.Log.Info("Probing offline backup volume types")
 		paths := export.CreateServerPaths(export.EnvironToMap())
-		if err := exportServer.RunOfflineVolumeTypeProbe(paths, getBackupStatePath(), os.Getenv("BACKUP_BASE_CHECKPOINT")); err != nil {
-			log.Log.Reason(err).Error("offline backup volume type probe failed")
-			os.Exit(1)
-		}
-		return
+		return exportServer.RunOfflineVolumeTypeProbe(paths, getBackupStatePath(), os.Getenv("BACKUP_BASE_CHECKPOINT"))
 	}
 
 	log.Log.Info("Starting export server")
@@ -84,9 +94,10 @@ func main() {
 	}
 	server, err := exportServer.NewExportServer(config)
 	if err != nil {
-		panic(err)
+		return err
 	}
 	server.Run()
+	return nil
 }
 
 func getTokenFile() string {
