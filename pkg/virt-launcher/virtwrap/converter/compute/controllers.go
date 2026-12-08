@@ -31,15 +31,15 @@ import (
 )
 
 type ControllersDomainConfigurator struct {
-	isUSBNeeded               bool
-	scsiModel                 string
-	totalThreads              uint
-	useLaunchSecuritySEV      bool
-	useLaunchSecurityPV       bool
-	supportPCIHole64Disabling bool
-	passthroughPCIHole64KiB   uint
-	virtioSerialModel         string
-	scsiMultiIOThreadEnabled  bool
+	isUSBNeeded                    bool
+	scsiModel                      string
+	totalThreads                   uint
+	useLaunchSecuritySEV           bool
+	useLaunchSecurityPV            bool
+	supportsPCIHole64Configuration bool
+	passthroughPCIHole64KiB        uint
+	virtioSerialModel              string
+	scsiMultiIOThreadEnabled       bool
 }
 
 type controllersOption func(*ControllersDomainConfigurator)
@@ -69,7 +69,7 @@ func (c ControllersDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance,
 		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newSCSIController(c.scsiModel, scsiControllerDriver))
 	}
 
-	if c.supportPCIHole64Disabling && shouldDisablePCIHole64(vmi) {
+	if c.supportsPCIHole64Configuration && shouldDisablePCIHole64(vmi) {
 		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newPCIeRootControllerWithHole64(0))
 		domain.Spec.SysInfo = append(domain.Spec.SysInfo, newSeaBIOSFWCfgWithPCI64Disabled())
 	} else if c.passthroughPCIHole64KiB > 0 {
@@ -122,9 +122,9 @@ func ControllersWithUseLaunchSecurityPV(useLaunchSecurityPV bool) controllersOpt
 	}
 }
 
-func ControllersWithSupportPCIHole64Disabling(support bool) controllersOption {
+func ControllersWithPCIHole64ConfigurationSupport(support bool) controllersOption {
 	return func(c *ControllersDomainConfigurator) {
-		c.supportPCIHole64Disabling = support
+		c.supportsPCIHole64Configuration = support
 	}
 }
 

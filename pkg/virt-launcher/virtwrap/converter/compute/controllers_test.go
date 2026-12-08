@@ -34,8 +34,8 @@ import (
 
 var _ = Describe("Controllers Domain Configurator", func() {
 	const (
-		usbNeeded                   = true
-		pciHole64DisablingSupported = true
+		usbNeeded                       = true
+		pciHole64ConfigurationSupported = true
 	)
 
 	DescribeTable("should configure USB and SCSI controllers", func(
@@ -237,7 +237,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 
 	DescribeTable("should configure PCI controller based on arch support and annotation", func(
 		vmi *v1.VirtualMachineInstance,
-		supportPCIHole64Disabling bool,
+		supportsPCIHole64Configuration bool,
 		expectedControllers []api.Controller,
 		expectedSysInfo []api.SysInfo,
 	) {
@@ -249,7 +249,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 			compute.ControllersWithSCSIIOThreads(0),
 			compute.ControllersWithUseLaunchSecuritySEV(false),
 			compute.ControllersWithUseLaunchSecurityPV(false),
-			compute.ControllersWithSupportPCIHole64Disabling(supportPCIHole64Disabling),
+			compute.ControllersWithPCIHole64ConfigurationSupport(supportsPCIHole64Configuration),
 			compute.ControllersWithVirtioSerialModel("virtio-test-model"),
 		)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
@@ -260,7 +260,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 	},
 		Entry("when arch does not support PCIHole64 disabling, annotation not set",
 			libvmi.New(),
-			!pciHole64DisablingSupported,
+			!pciHole64ConfigurationSupported,
 			[]api.Controller{
 				{Type: "usb", Index: "0", Model: "none"},
 				{Type: "scsi", Index: "0", Model: "test-model"},
@@ -269,7 +269,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 			nil),
 		Entry("when arch does not support PCIHole64 disabling, annotation set",
 			libvmi.New(libvmi.WithAnnotation(v1.DisablePCIHole64, "true")),
-			!pciHole64DisablingSupported,
+			!pciHole64ConfigurationSupported,
 			[]api.Controller{
 				{Type: "usb", Index: "0", Model: "none"},
 				{Type: "scsi", Index: "0", Model: "test-model"},
@@ -278,7 +278,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 			nil),
 		Entry("when arch supports PCIHole64 disabling, annotation not set",
 			libvmi.New(),
-			pciHole64DisablingSupported,
+			pciHole64ConfigurationSupported,
 			[]api.Controller{
 				{Type: "usb", Index: "0", Model: "none"},
 				{Type: "scsi", Index: "0", Model: "test-model"},
@@ -287,7 +287,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 			nil),
 		Entry("when arch supports PCIHole64 disabling, annotation set to false",
 			libvmi.New(libvmi.WithAnnotation(v1.DisablePCIHole64, "false")),
-			pciHole64DisablingSupported,
+			pciHole64ConfigurationSupported,
 			[]api.Controller{
 				{Type: "usb", Index: "0", Model: "none"},
 				{Type: "scsi", Index: "0", Model: "test-model"},
@@ -296,7 +296,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 			nil),
 		Entry("when arch supports PCIHole64 disabling and annotation is true",
 			libvmi.New(libvmi.WithAnnotation(v1.DisablePCIHole64, "true")),
-			pciHole64DisablingSupported,
+			pciHole64ConfigurationSupported,
 			[]api.Controller{
 				{Type: "usb", Index: "0", Model: "none"},
 				{Type: "scsi", Index: "0", Model: "test-model"},
@@ -309,7 +309,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 		var domain api.Domain
 
 		configurator := compute.NewControllersDomainConfigurator(
-			compute.ControllersWithSupportPCIHole64Disabling(pciHole64DisablingSupported),
+			compute.ControllersWithPCIHole64ConfigurationSupport(pciHole64ConfigurationSupported),
 		)
 		vmi := libvmi.New(libvmi.WithAnnotation(v1.DisablePCIHole64, "true"))
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
@@ -336,7 +336,7 @@ var _ = Describe("Controllers Domain Configurator", func() {
 			compute.ControllersWithSCSIIOThreads(0),
 			compute.ControllersWithUseLaunchSecuritySEV(false),
 			compute.ControllersWithUseLaunchSecurityPV(false),
-			compute.ControllersWithSupportPCIHole64Disabling(pciHole64DisablingSupported),
+			compute.ControllersWithPCIHole64ConfigurationSupport(pciHole64ConfigurationSupported),
 			compute.ControllersWithPassthroughPCIHole64KiB(passthroughPCIHole64KiB),
 			compute.ControllersWithVirtioSerialModel("virtio-test-model"),
 		)

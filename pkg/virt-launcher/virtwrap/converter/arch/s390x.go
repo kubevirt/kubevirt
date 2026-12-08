@@ -73,7 +73,7 @@ func (converterS390X) HasVMPort() bool {
 	return false
 }
 
-func (converterS390X) SupportPCIHole64Disabling() bool {
+func (converterS390X) SupportsPCIHole64Configuration() bool {
 	return false
 }
 
