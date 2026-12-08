@@ -260,16 +260,6 @@ func (s *exportServer) getHandlerMap(vi export.VolumeInfo) map[string]http.Handl
 	return result
 }
 
-func (s *exportServer) handleOfflineError(err error) {
-	// Surface the reason in the pod's termination message so the controller reports a real cause
-	// instead of a bare panic stack.
-	log.Log.Reason(err).Error("offline backup failed")
-	if werr := os.WriteFile(corev1.TerminationMessagePathDefault, []byte(err.Error()), 0o644); werr != nil {
-		log.Log.Reason(werr).Warning("failed to write termination log")
-	}
-	os.Exit(1)
-}
-
 func (s *exportServer) Run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	if !s.Deadline.IsZero() {
@@ -281,13 +271,13 @@ func (s *exportServer) Run() error {
 	if s.OfflineBackup {
 		if s.isOfflinePush() {
 			if err := s.runOfflinePush(ctx); err != nil {
-				s.handleOfflineError(err)
+				return err
 			}
 			log.Log.Info("Offline push backup completed")
 			return nil
 		}
 		if err := s.startOfflineDataPlane(ctx); err != nil {
-			s.handleOfflineError(err)
+			return err
 		}
 		defer s.offline.stop()
 	}
