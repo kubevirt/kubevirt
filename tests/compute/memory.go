@@ -22,6 +22,7 @@ package compute
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -132,10 +133,5 @@ func largeSmapsRegions(content string, minSizeKiB int64) []smapsRegion {
 }
 
 func smapsRegionMergeable(vmFlags string) bool {
-	for _, flag := range strings.Fields(vmFlags) {
-		if flag == "mg" { // MADV_MERGEABLE
-			return true
-		}
-	}
-	return false
+	return slices.Contains(strings.Fields(vmFlags), "mg") // "mg" == MADV_MERGEABLE
 }
