@@ -20,17 +20,128 @@
 package virtexportserver
 
 import (
-	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"testing/fstest"
 
+	gzip "github.com/klauspost/pgzip"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
 var _ = Describe("volume", func() {
+	serve := func(volume *Volume, method, target string) *httptest.ResponseRecorder {
+		mux := http.NewServeMux()
+		for _, route := range volume.Routes() {
+			mux.Handle(route.Pattern, route.Handler)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, target, http.NoBody))
+		return rec
+	}
+	get := func(volume *Volume, target string) *httptest.ResponseRecorder {
+		return serve(volume, http.MethodGet, target)
+	}
+
+	It("should serve the disk.img of a directory volume on the raw URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawURI: "/volume/v1/disk.img"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(Equal("disk"))
+	})
+
+	It("should serve a file volume on the raw URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/dev/export-volumes/vol", RawURI: "/volume/v1/disk.img"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(Equal("disk"))
+	})
+
+	It("should serve the gzipped disk on the raw gz URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img.gz")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		reader, err := gzip.NewReader(rec.Body)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(io.ReadAll(reader)).To(BeEquivalentTo("disk"))
+	})
+
+	It("should set X-Decompressed-Content-Length on the raw gz URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img.gz")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Header().Get("X-Decompressed-Content-Length")).To(Equal("4"))
+	})
+
+	It("should reject a POST on the raw gz URI", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := serve(volume, http.MethodPost, "/volume/v1/disk.img.gz")
+		Expect(rec.Code).To(Equal(http.StatusBadRequest))
+	})
+
+	It("should fail the raw gz URI of a directory volume without a disk.img", func() {
+		volume, err := NewVolume(
+			fstest.MapFS{"vol": {Mode: fs.ModeDir}},
+			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := get(volume, "/volume/v1/disk.img.gz")
+		Expect(rec.Code).To(Equal(http.StatusInternalServerError))
+	})
+
+	It("should export a directory volume holding a broken symlink", func() {
+		_, err := NewVolume(
+			fstest.MapFS{"vol/link": {Data: []byte("missing"), Mode: fs.ModeSymlink}},
+			export.VolumeInfo{Path: "/export-volumes/vol"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	It("should export a directory volume holding a file whose name is not valid UTF-8", func() {
+		_, err := NewVolume(
+			fstest.MapFS{"vol/caf\xe9.txt": {Data: []byte("file")}},
+			export.VolumeInfo{Path: "/export-volumes/vol"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	It("should not export a missing volume", func() {
+		_, err := NewVolume(fstest.MapFS{}, export.VolumeInfo{Path: "/export-volumes/vol"})
+		Expect(err).To(MatchError(fs.ErrNotExist))
+	})
+
 	Context("dirHandler symlink safety", func() {
 		It("should serve files within the mount root", func() {
 			root := GinkgoT().TempDir()
@@ -105,43 +216,6 @@ var _ = Describe("volume", func() {
 
 			Expect(rec.Code).To(Equal(http.StatusOK))
 			Expect(rec.Body.String()).To(ContainSubstring("file.txt"))
-		})
-	})
-
-	Context("gzipHandler", func() {
-		It("should set X-Decompressed-Content-Length header", func() {
-			f, err := os.CreateTemp(GinkgoT().TempDir(), "disk*.img")
-			Expect(err).ToNot(HaveOccurred())
-			data := []byte("decompressed content for testing")
-			_, err = f.Write(data)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(f.Close()).To(Succeed())
-
-			handler := gzipHandler(f.Name())
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/disk.img.gz", http.NoBody)
-			handler.ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusOK))
-			Expect(rec.Header().Get("X-Decompressed-Content-Length")).To(Equal(fmt.Sprintf("%d", len(data))))
-		})
-
-		It("should reject non-GET requests", func() {
-			handler := gzipHandler("/nonexistent")
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/disk.img.gz", http.NoBody)
-			handler.ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusBadRequest))
-		})
-
-		It("should return 500 for nonexistent file", func() {
-			handler := gzipHandler("/nonexistent/disk.img")
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/disk.img.gz", http.NoBody)
-			handler.ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusInternalServerError))
 		})
 	})
 })
