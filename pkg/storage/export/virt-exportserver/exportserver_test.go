@@ -65,18 +65,6 @@ func (c testComponent) Routes() []Route {
 
 func newTestServer(token string, components ...Component) *exportServer {
 	config := ExportServerConfig{
-		ArchiveHandler: func(string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
-		DirHandler: func(string, string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
-		FileHandler: func(string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
-		GzipHandler: func(string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
 		VmHandler: func([]export.VolumeInfo, func() (string, error), func() (*v1.ConfigMap, error)) http.Handler {
 			return http.HandlerFunc(successHandler)
 		},
@@ -85,9 +73,6 @@ func newTestServer(token string, components ...Component) *exportServer {
 		},
 		TokenGetter: func() (string, error) {
 			return token, nil
-		},
-		PermissionChecker: func(string) bool {
-			return true
 		},
 	}
 	s, err := NewExportServer(config, components...)
@@ -153,13 +138,10 @@ var _ = Describe("exportserver", func() {
 		Entry("wrong token in the query", "/component?x-kubevirt-export-token=bar", "", http.StatusUnauthorized),
 	)
 
-	DescribeTable("should handle", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should handle", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -177,45 +159,20 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(string(out)).To(Equal("OK"))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/internal/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/internal/manifest/secret",
 		),
 	)
 
-	DescribeTable("should handle (query param version)", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should handle (query param version)", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -232,45 +189,20 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(string(out)).To(Equal("OK"))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/internal/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/internal/manifest/secret",
 		),
 	)
 
-	DescribeTable("should fail bad token", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should fail bad token", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -284,45 +216,20 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.StatusCode).To(Equal(http.StatusUnauthorized))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/external/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/external/manifest/secret",
 		),
 	)
 
-	DescribeTable("should fail bad token (query param version)", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should fail bad token (query param version)", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -335,34 +242,12 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.StatusCode).To(Equal(http.StatusUnauthorized))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/external/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/internal/manifest/secret",
 		),
 	)

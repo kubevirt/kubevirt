@@ -35,10 +35,50 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/safepath"
+	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
 var excludeMap = map[string]struct{}{
 	"lost+found": {},
+}
+
+type Volume struct {
+	info     export.VolumeInfo
+	diskPath string
+}
+
+func NewVolume(info export.VolumeInfo) (*Volume, error) {
+	fi, err := os.Stat(info.Path)
+	if err != nil {
+		return nil, err
+	}
+	if fi.IsDir() {
+		if err := checkDirectoryPermissions(info.Path); err != nil {
+			return nil, err
+		}
+		return &Volume{info: info, diskPath: filepath.Join(info.Path, "disk.img")}, nil
+	}
+	if err := checkReadable(info.Path); err != nil {
+		return nil, err
+	}
+	return &Volume{info: info, diskPath: info.Path}, nil
+}
+
+func (v *Volume) Routes() []Route {
+	var routes []Route
+	if v.info.ArchiveURI != "" {
+		routes = append(routes, Route{Pattern: v.info.ArchiveURI, Handler: archiveHandler(v.info.Path)})
+	}
+	if v.info.DirURI != "" {
+		routes = append(routes, Route{Pattern: v.info.DirURI, Handler: dirHandler(v.info.DirURI, v.info.Path)})
+	}
+	if v.info.RawURI != "" {
+		routes = append(routes, Route{Pattern: v.info.RawURI, Handler: fileHandler(v.diskPath)})
+	}
+	if v.info.RawGzURI != "" {
+		routes = append(routes, Route{Pattern: v.info.RawGzURI, Handler: gzipHandler(v.diskPath)})
+	}
+	return routes
 }
 
 type execReader struct {
@@ -114,7 +154,8 @@ func archiveHandler(mountPoint string) http.Handler {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if hasPermissions := checkDirectoryPermissions(mountPoint); !hasPermissions {
+		if err := checkDirectoryPermissions(mountPoint); err != nil {
+			log.Log.Reason(err).Errorf("error reading %s", mountPoint)
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
@@ -220,51 +261,35 @@ func fileHandler(file string) http.Handler {
 	})
 }
 
-func checkDirectoryPermissions(filePath string) bool {
+func checkReadable(filePath string) error {
+	file, err := os.Open(filePath)
+	if err != nil {
+		return err
+	}
+	return file.Close()
+}
+
+func checkDirectoryPermissions(filePath string) error {
 	dir, err := os.Open(filePath)
 	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", filePath)
-		return false
+		return err
 	}
 	defer dir.Close()
 
 	// Read all filenames
 	contents, err := dir.Readdirnames(-1)
 	if err != nil {
-		log.Log.Reason(err).Errorf("failed to read directory contents: %v", err)
-		return false
+		return err
 	}
 
 	for _, item := range contents {
 		if _, ok := excludeMap[item]; ok {
 			continue
 		}
-		itemPath := filepath.Join(filePath, item)
 		// Check if export server has permissions to manipulate the file
-		file, err := os.Open(itemPath)
-		if err != nil {
-			log.Log.Reason(err).Errorf("%s may lack read permissions", itemPath)
-			return false
+		if err := checkReadable(filepath.Join(filePath, item)); err != nil {
+			return err
 		}
-		file.Close()
 	}
-	return true
-}
-
-func checkVolumePermissions(path string) bool {
-	fi, err := os.Stat(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error statting %s", path)
-		return false
-	}
-	if fi.IsDir() {
-		return checkDirectoryPermissions(path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", path)
-		return false
-	}
-	f.Close()
-	return true
+	return nil
 }
