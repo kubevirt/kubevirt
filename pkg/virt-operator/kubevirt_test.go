@@ -74,7 +74,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/certificates/triple/cert"
 	kubecontroller "kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/monitoring/rules"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/apply"
@@ -235,7 +234,7 @@ func (k *KubeVirtTestData) BeforeTest() {
 	informers.HorizontalPodAutoscaler, _ = testutils.NewFakeInformerFor(&autoscalingv2.HorizontalPodAutoscaler{})
 	informers.Namespace, _ = testutils.NewFakeInformerWithIndexersFor(
 		&k8sv1.Namespace{}, cache.Indexers{
-			"namespace_name": func(obj interface{}) ([]string, error) {
+			"namespace_name": func(obj any) ([]string, error) {
 				return []string{obj.(*k8sv1.Namespace).GetName()}, nil
 			},
 		})
@@ -498,7 +497,7 @@ func (k *KubeVirtTestData) shouldExpectDeletions() {
 	k.secClient.Fake.PrependReactor("delete", "securitycontextconstraints", genericDeleteFunc)
 	k.promClient.Fake.PrependReactor("delete", "servicemonitors", genericDeleteFunc)
 	k.promClient.Fake.PrependReactor("delete", "prometheusrules", genericDeleteFunc)
-	k.apiServiceClient.EXPECT().Delete(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(ctx context.Context, name string, options interface{}) {
+	k.apiServiceClient.EXPECT().Delete(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(ctx context.Context, name string, options any) {
 		genericDeleteFunc(&testing.DeleteActionImpl{ActionImpl: testing.ActionImpl{Resource: schema.GroupVersionResource{Resource: "apiservices"}}, Name: name})
 	})
 	k.routeClient.Fake.PrependReactor("delete", "routes", genericDeleteFunc)
@@ -1644,7 +1643,7 @@ func (k *KubeVirtTestData) shouldExpectInstallStrategyDeletion() {
 }
 
 func (k *KubeVirtTestData) makeDeploymentsReady(config *util.KubeVirtDeploymentConfig, kv *v1.KubeVirt) {
-	makeDeploymentReady := func(item interface{}) {
+	makeDeploymentReady := func(item any) {
 		depl, _ := item.(*appsv1.Deployment)
 		deplNew := depl.DeepCopy()
 		if deplNew.Annotations == nil {
@@ -1687,7 +1686,7 @@ func (k *KubeVirtTestData) makeDeploymentsReady(config *util.KubeVirtDeploymentC
 
 	for _, name := range deployments {
 		exists := false
-		var obj interface{}
+		var obj any
 		// we need to wait until the deployment exists
 		for !exists {
 			obj, exists, _ = k.controller.stores.DeploymentCache.GetByKey(NAMESPACE + name)
@@ -1717,7 +1716,7 @@ func (k *KubeVirtTestData) makePodDisruptionBudgetsReady(kv *v1.KubeVirt) {
 
 func (k *KubeVirtTestData) makeHandlerReady() {
 	exists := false
-	var obj interface{}
+	var obj any
 	// we need to wait until the daemonset exists
 	for !exists {
 		obj, exists, _ = k.controller.stores.DaemonSetCache.GetByKey(NAMESPACE + "/virt-handler")
@@ -1983,7 +1982,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: components.VirtSynchronizationControllerName, Namespace: NAMESPACE, ResourceVersion: "1",
 				},
-				Spec: coordinationv1.LeaseSpec{HolderIdentity: pointer.P("leader")},
+				Spec: coordinationv1.LeaseSpec{HolderIdentity: new("leader")},
 			}
 			expecter := kvTestData.controller.kubeVirtExpectations.ServiceAccount
 			expecter.ExpectDeletions(kubeVirtKey, []string{NAMESPACE + "/" + lease.Name})
@@ -2002,7 +2001,7 @@ var _ = Describe("KubeVirt Operator", func() {
 		DescribeTable("synchronization lease lifecycle events", func(name, event string, expected int) {
 			lease.Name = name
 			if event != Added {
-				var obj interface{} = lease
+				var obj any = lease
 				if event == "tombstone" {
 					obj = cache.DeletedFinalStateUnknown{Key: NAMESPACE + "/" + name, Obj: lease}
 				}
@@ -2031,25 +2030,25 @@ var _ = Describe("KubeVirt Operator", func() {
 			Expect(queued).To(Equal(expected))
 		},
 			Entry("lease renewed", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
-				l.Spec.RenewTime = pointer.P(metav1.NewMicroTime(time.Now()))
+				l.Spec.RenewTime = new(metav1.NewMicroTime(time.Now()))
 			}, false),
 			Entry("metadata changed", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
 				l.Annotations = map[string]string{"test": "value"}
 			}, false),
 			Entry("leader changed", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
-				l.Spec.HolderIdentity = pointer.P("new-leader")
+				l.Spec.HolderIdentity = new("new-leader")
 			}, true),
 			Entry("leader cleared", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
 				l.Spec.HolderIdentity = nil
 			}, true),
 			Entry("leader released", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
-				l.Spec.HolderIdentity = pointer.P("")
+				l.Spec.HolderIdentity = new("")
 			}, true),
 			Entry("lease marked for deletion", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
-				l.DeletionTimestamp = pointer.P(metav1.Now())
+				l.DeletionTimestamp = new(metav1.Now())
 			}, true),
 			Entry("unrelated leader changed", "virt-controller", func(l *coordinationv1.Lease) {
-				l.Spec.HolderIdentity = pointer.P("new-leader")
+				l.Spec.HolderIdentity = new("new-leader")
 			}, false),
 			Entry("informer resync", components.VirtSynchronizationControllerName, func(l *coordinationv1.Lease) {
 				l.ResourceVersion = "1"
@@ -2060,7 +2059,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			lease.Spec.HolderIdentity = nil
 			updated := lease.DeepCopy()
 			updated.ResourceVersion = "2"
-			updated.Spec.HolderIdentity = pointer.P("leader")
+			updated.Spec.HolderIdentity = new("leader")
 			kvTestData.leaseInformer.handler.OnUpdate(lease, updated)
 			Expect(kvTestData.controller.queue.Len()).To(Equal(1))
 		})
@@ -2096,7 +2095,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				},
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeleted,
-					ObservedGeneration: pointer.P(int64(1)),
+					ObservedGeneration: new(int64(1)),
 				},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
@@ -2167,7 +2166,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
-					ObservedGeneration: pointer.P(int64(1)),
+					ObservedGeneration: new(int64(1)),
 				},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
@@ -2210,7 +2209,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
-					ObservedGeneration: pointer.P(int64(1)),
+					ObservedGeneration: new(int64(1)),
 				},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
@@ -2369,17 +2368,17 @@ var _ = Describe("KubeVirt Operator", func() {
 					Configuration: v1.KubeVirtConfiguration{
 						// Disable to avoid instancetype create/update noise across both Execute cycles.
 						CommonInstancetypesDeployment: &v1.CommonInstancetypesDeployment{
-							Enabled: pointer.P(false),
+							Enabled: new(false),
 						},
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-							Enabled: pointer.P(false),
+							Enabled: new(false),
 						},
 					},
 				},
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
-					ObservedGeneration: pointer.P(int64(1)),
+					ObservedGeneration: new(int64(1)),
 				},
 			}
 			oldConfig := util.GetTargetConfigFromKVWithEnvVarManager(kv, kvTestData.mockEnvVarManager)
@@ -2393,7 +2392,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			kvNoTemplate := kv.DeepCopy()
 
 			// Enable virt-template - changes TargetDeploymentID but not version/registry.
-			kv.Spec.Configuration.VirtTemplateDeployment.Enabled = pointer.P(true)
+			kv.Spec.Configuration.VirtTemplateDeployment.Enabled = new(true)
 			initialObservedID := kv.Status.ObservedDeploymentID
 			newConfig := util.GetTargetConfigFromKVWithEnvVarManager(kv, kvTestData.mockEnvVarManager)
 
@@ -2457,7 +2456,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
-					ObservedGeneration: pointer.P(int64(1)),
+					ObservedGeneration: new(int64(1)),
 				},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
@@ -2520,7 +2519,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				Status: v1.KubeVirtStatus{
 					Phase:              v1.KubeVirtPhaseDeployed,
 					OperatorVersion:    version.Get().String(),
-					ObservedGeneration: pointer.P(int64(1)),
+					ObservedGeneration: new(int64(1)),
 				},
 			}
 			enableContainerPathVolumesFeatureGate(kv)
@@ -3389,14 +3388,14 @@ var _ = Describe("KubeVirt Operator", func() {
 					Expect(patchAction.GetName()).To(Equal(components.VirtAPIName))
 					Expect(patchAction.GetPatchType()).To(Equal(types.JSONPatchType))
 
-					var patches []map[string]interface{}
+					var patches []map[string]any
 					err = json.Unmarshal(patchAction.GetPatch(), &patches)
 					Expect(err).ToNot(HaveOccurred())
 
 					var replicas int32
 					for _, patch := range patches {
 						if patch["op"] == "replace" && patch["path"] == "/spec" {
-							specData, ok := patch["value"].(map[string]interface{})
+							specData, ok := patch["value"].(map[string]any)
 							Expect(ok).To(BeTrue(), "Expected /spec patch value to be a map")
 
 							replicasValue, exists := specData["replicas"]
@@ -3408,7 +3407,7 @@ var _ = Describe("KubeVirt Operator", func() {
 					}
 
 					patchedDeployment := apiDeployment.DeepCopy()
-					patchedDeployment.Spec.Replicas = pointer.P(replicas)
+					patchedDeployment.Spec.Replicas = new(replicas)
 
 					Expect(*patchedDeployment.Spec.Replicas).To(Equal(CustomizedReplicas))
 					return true, patchedDeployment, nil
@@ -3455,14 +3454,14 @@ var _ = Describe("KubeVirt Operator", func() {
 					Expect(patchAction.GetName()).To(Equal(components.VirtAPIName))
 					Expect(patchAction.GetPatchType()).To(Equal(types.JSONPatchType))
 
-					var patches []map[string]interface{}
+					var patches []map[string]any
 					err = json.Unmarshal(patchAction.GetPatch(), &patches)
 					Expect(err).ToNot(HaveOccurred())
 
 					var replicas int32
 					for _, patch := range patches {
 						if patch["op"] == "replace" && patch["path"] == "/spec" {
-							specData, ok := patch["value"].(map[string]interface{})
+							specData, ok := patch["value"].(map[string]any)
 							Expect(ok).To(BeTrue(), "Expected /spec patch value to be a map")
 
 							replicasValue, exists := specData["replicas"]
@@ -3660,7 +3659,7 @@ var _ = Describe("KubeVirt Operator", func() {
 						ProductComponent: productComponent,
 						Configuration: v1.KubeVirtConfiguration{
 							PersistentReservationConfiguration: &v1.PersistentReservationConfiguration{
-								Enabled: pointer.P(false),
+								Enabled: new(false),
 							},
 						},
 					},
@@ -4123,7 +4122,7 @@ var _ = Describe("KubeVirt Operator", func() {
 							DisabledFeatureGates: []string{featuregate.Template},
 						},
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-							Enabled: pointer.P(true),
+							Enabled: new(true),
 						},
 					},
 				},
@@ -4139,7 +4138,7 @@ var _ = Describe("KubeVirt Operator", func() {
 							FeatureGates: []string{featuregate.ContainerPathVolumesGate},
 						},
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-							Enabled: pointer.P(false),
+							Enabled: new(false),
 						},
 					},
 				},
@@ -4157,7 +4156,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-							Enabled: pointer.P(true),
+							Enabled: new(true),
 						},
 					},
 				},
@@ -4169,7 +4168,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			newKv := kv.DeepCopy()
 			newKv.ObjectMeta.Generation = 2
 			newKv.Spec.Configuration.VirtTemplateDeployment = &v1.VirtTemplateDeployment{
-				Enabled: pointer.P(false),
+				Enabled: new(false),
 			}
 			newConfig := util.GetTargetConfigFromKVWithEnvVarManager(newKv, kvTestData.mockEnvVarManager)
 
@@ -4213,7 +4212,7 @@ var _ = Describe("KubeVirt Operator", func() {
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-							Enabled: pointer.P(false),
+							Enabled: new(false),
 						},
 					},
 				},
@@ -4225,7 +4224,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			newKv := kv.DeepCopy()
 			newKv.ObjectMeta.Generation = 2
 			newKv.Spec.Configuration.VirtTemplateDeployment = &v1.VirtTemplateDeployment{
-				Enabled: pointer.P(true),
+				Enabled: new(true),
 			}
 			newConfig := util.GetTargetConfigFromKVWithEnvVarManager(newKv, kvTestData.mockEnvVarManager)
 

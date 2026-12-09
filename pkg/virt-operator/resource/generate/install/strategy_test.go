@@ -117,9 +117,9 @@ var _ = Describe("Install Strategy", func() {
 
 			data := string(dumpInstallStrategyToBytes(strategy))
 
-			entries := strings.Split(data, "---")
+			entries := strings.SplitSeq(data, "---")
 
-			for _, entry := range entries {
+			for entry := range entries {
 				entry := strings.TrimSpace(entry)
 				if entry == "" {
 					continue

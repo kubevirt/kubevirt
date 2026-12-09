@@ -30,7 +30,6 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
 	handlerimage "kubevirt.io/kubevirt/pkg/util"
 )
 
@@ -735,7 +734,7 @@ var _ = Describe("Operator Config", func() {
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						MigrationConfiguration: &v1.MigrationConfiguration{
-							Network: pointer.P("mynet"),
+							Network: new("mynet"),
 						},
 					},
 				},
@@ -747,7 +746,7 @@ var _ = Describe("Operator Config", func() {
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						MigrationConfiguration: &v1.MigrationConfiguration{
-							Network:                       pointer.P("mynet"),
+							Network:                       new("mynet"),
 							AllowMigrationNetworkFallback: allowFallback,
 						},
 					},
@@ -759,8 +758,8 @@ var _ = Describe("Operator Config", func() {
 			Expect(recorded).To(Equal(expectRecorded))
 		},
 			Entry("when unset", nil, false),
-			Entry("when false", pointer.P(false), false),
-			Entry("when true", pointer.P(true), true),
+			Entry("when false", new(false), false),
+			Entry("when true", new(true), true),
 		)
 
 		It("should change the deployment ID when allowMigrationNetworkFallback is flipped, so virt-handler rolls", func() {
@@ -769,7 +768,7 @@ var _ = Describe("Operator Config", func() {
 					Spec: v1.KubeVirtSpec{
 						Configuration: v1.KubeVirtConfiguration{
 							MigrationConfiguration: &v1.MigrationConfiguration{
-								Network:                       pointer.P("mynet"),
+								Network:                       new("mynet"),
 								AllowMigrationNetworkFallback: allowFallback,
 							},
 						},
@@ -778,8 +777,8 @@ var _ = Describe("Operator Config", func() {
 			}
 
 			disabledID := GetTargetConfigFromKV(newKv(nil)).GetDeploymentID()
-			Expect(GetTargetConfigFromKV(newKv(pointer.P(false))).GetDeploymentID()).To(Equal(disabledID))
-			Expect(GetTargetConfigFromKV(newKv(pointer.P(true))).GetDeploymentID()).ToNot(Equal(disabledID))
+			Expect(GetTargetConfigFromKV(newKv(new(false))).GetDeploymentID()).To(Equal(disabledID))
+			Expect(GetTargetConfigFromKV(newKv(new(true))).GetDeploymentID()).ToNot(Equal(disabledID))
 		})
 	})
 })

@@ -62,7 +62,7 @@ func (r *Reconciler) syncRoute(route *routev1.Route, caBundle []byte) error {
 	}
 
 	cachedRoute = obj.(*routev1.Route).DeepCopy()
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	resourcemerge.EnsureObjectMeta(modified, &cachedRoute.ObjectMeta, route.ObjectMeta)
 	kindSame := equality.Semantic.DeepEqual(cachedRoute.Spec.To.Kind, route.Spec.To.Kind)
 	nameSame := equality.Semantic.DeepEqual(cachedRoute.Spec.To.Name, route.Spec.To.Name)

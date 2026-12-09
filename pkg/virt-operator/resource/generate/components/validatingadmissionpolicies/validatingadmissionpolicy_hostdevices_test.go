@@ -46,12 +46,12 @@ const (
 	kvmResource    = "devices.kubevirt.io/kvm"
 )
 
-func kubeVirtParams(cfg v1.KubeVirtConfiguration) map[string]interface{} {
+func kubeVirtParams(cfg v1.KubeVirtConfiguration) map[string]any {
 	data, err := json.Marshal(&v1.KubeVirt{
 		Spec: v1.KubeVirtSpec{Configuration: cfg},
 	})
 	Expect(err).NotTo(HaveOccurred())
-	var obj map[string]interface{}
+	var obj map[string]any
 	Expect(json.Unmarshal(data, &obj)).To(Succeed())
 	return obj
 }
@@ -81,9 +81,9 @@ func admitHostDevice(pod *corev1.Pod, cfg v1.KubeVirtConfiguration, username str
 	in := admissionInput{
 		object: podToUnstructured(pod),
 		params: kubeVirtParams(cfg),
-		request: map[string]interface{}{
+		request: map[string]any{
 			"operation": "CREATE",
-			"userInfo": map[string]interface{}{
+			"userInfo": map[string]any{
 				"username": username,
 			},
 		},
@@ -125,11 +125,11 @@ var _ = Describe("Host device ValidatingAdmissionPolicy", func() {
 		Expect(policy.Spec.Validations[0].Message).NotTo(ContainSubstring("\n"))
 		Expect(policy.Spec.MatchConstraints.ResourceRules[0].Resources).To(Equal([]string{"pods"}))
 
-		var joined string
+		var joined strings.Builder
 		for _, variable := range policy.Spec.Variables {
-			joined += variable.Expression
+			joined.WriteString(variable.Expression)
 		}
-		Expect(joined).To(ContainSubstring(controllerUser))
+		Expect(joined.String()).To(ContainSubstring(controllerUser))
 
 		Expect(binding.Name).To(Equal(vap.HostDevicesRestrictionBindingName))
 		Expect(binding.Spec.PolicyName).To(Equal(policy.Name))
@@ -215,10 +215,9 @@ var _ = Describe("Host device ValidatingAdmissionPolicy", func() {
 		}
 		Expect(expr).NotTo(BeEmpty())
 
-		deviceType := reflect.TypeOf(v1.PermittedHostDevices{})
+		deviceType := reflect.TypeFor[v1.PermittedHostDevices]()
 		Expect(deviceType.NumField()).To(BeNumerically(">", 0))
-		for i := 0; i < deviceType.NumField(); i++ {
-			field := deviceType.Field(i)
+		for field := range deviceType.Fields() {
 			jsonName := strings.Split(field.Tag.Get("json"), ",")[0]
 			Expect(jsonName).NotTo(BeEmpty(), "PermittedHostDevices.%s needs a JSON name", field.Name)
 			Expect(expr).To(ContainSubstring("permittedHostDevices.?"+jsonName),

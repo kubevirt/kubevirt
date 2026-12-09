@@ -362,8 +362,8 @@ var _ = Describe("Apply Apps", func() {
 			daemonSet.Status.DesiredNumberScheduled = 1
 			daemonSet.Status.NumberReady = 1
 			pod := createDaemonSetPod(kv, daemonSet, corev1.PodRunning, true)
-			mockPodCacheStore.ListFunc = func() []interface{} {
-				return []interface{}{pod}
+			mockPodCacheStore.ListFunc = func() []any {
+				return []any{pod}
 			}
 		}
 
@@ -376,8 +376,8 @@ var _ = Describe("Apply Apps", func() {
 			daemonSet.Status.DesiredNumberScheduled = 1
 			daemonSet.Status.NumberReady = 0
 			pod := createCrashedCanaryPod(kv, daemonSet)
-			mockPodCacheStore.ListFunc = func() []interface{} {
-				return []interface{}{pod}
+			mockPodCacheStore.ListFunc = func() []any {
+				return []any{pod}
 			}
 		}
 
@@ -385,8 +385,8 @@ var _ = Describe("Apply Apps", func() {
 			daemonSet.Status.DesiredNumberScheduled = 2
 			daemonSet.Status.NumberReady = 1
 			pod := createDaemonSetPod(kv, daemonSet, corev1.PodRunning, true)
-			mockPodCacheStore.ListFunc = func() []interface{} {
-				return []interface{}{pod}
+			mockPodCacheStore.ListFunc = func() []any {
+				return []any{pod}
 			}
 		}
 

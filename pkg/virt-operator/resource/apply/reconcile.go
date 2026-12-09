@@ -119,7 +119,7 @@ func createLabelsAndAnnotationsPatch(objectMeta *metav1.ObjectMeta) []patch.Patc
 		patch.WithAdd("/metadata/ownerReferences", objectMeta.OwnerReferences)}
 }
 
-func getPatchWithObjectMetaAndSpec(ops []patch.PatchOption, meta *metav1.ObjectMeta, spec interface{}) []patch.PatchOption {
+func getPatchWithObjectMetaAndSpec(ops []patch.PatchOption, meta *metav1.ObjectMeta, spec any) []patch.PatchOption {
 	// Add Labels and Annotations Patches
 	ops = append(ops, createLabelsAndAnnotationsPatch(meta)...)
 	// and spec replacement to patch

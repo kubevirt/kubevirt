@@ -34,7 +34,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
@@ -113,7 +112,7 @@ func (r *Reconciler) syncHorizontalPodAutoscaler(namespace string, horizontalPod
 	}
 
 	cachedHorizontalPodAutoscaler := obj.(*autoscalingv2.HorizontalPodAutoscaler)
-	modified := pointer.P(false)
+	modified := new(false)
 	existingCopy := cachedHorizontalPodAutoscaler.DeepCopy()
 	expectedGeneration := GetExpectedGeneration(horizontalPodAutoscaler, kv.Status.Generations)
 

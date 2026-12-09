@@ -37,7 +37,7 @@ var _ = Describe("Synchronization controller SA Cluster role and cluster role bi
 		})
 
 		DescribeTable("cluster role should contain rule to", func(apiGroup, resource string, verbs ...string) {
-			clusterRole, ok := getObject(allObjects, reflect.TypeOf(&rbacv1.ClusterRole{}), SynchronizationControllerServiceAccountName).(*rbacv1.ClusterRole)
+			clusterRole, ok := getObject(allObjects, reflect.TypeFor[*rbacv1.ClusterRole](), SynchronizationControllerServiceAccountName).(*rbacv1.ClusterRole)
 			if ok {
 				Expect(clusterRole).ToNot(BeNil())
 				expectExactRuleExists(clusterRole.Rules, apiGroup, resource, verbs...)
@@ -51,7 +51,7 @@ var _ = Describe("Synchronization controller SA Cluster role and cluster role bi
 		)
 
 		DescribeTable("cluster role should contain rule to", func(apiGroup, resource string, verbs ...string) {
-			role, ok := getObject(allObjects, reflect.TypeOf(&rbacv1.Role{}), SynchronizationControllerServiceAccountName).(*rbacv1.Role)
+			role, ok := getObject(allObjects, reflect.TypeFor[*rbacv1.Role](), SynchronizationControllerServiceAccountName).(*rbacv1.Role)
 			if ok {
 				Expect(role).ToNot(BeNil())
 				expectExactRuleExists(role.Rules, apiGroup, resource, verbs...)

@@ -70,7 +70,7 @@ var _ = Describe("DaemonsetIsReady", func() {
 		}
 	})
 
-	storeWith := func(obj interface{}) cache.Store {
+	storeWith := func(obj any) cache.Store {
 		s := cache.NewStore(cache.MetaNamespaceKeyFunc)
 		if obj != nil {
 			Expect(s.Add(obj)).To(Succeed())
@@ -171,7 +171,7 @@ var _ = Describe("DeploymentIsReady", func() {
 		}
 	})
 
-	storeWith := func(obj interface{}) cache.Store {
+	storeWith := func(obj any) cache.Store {
 		s := cache.NewStore(cache.MetaNamespaceKeyFunc)
 		if obj != nil {
 			Expect(s.Add(obj)).To(Succeed())

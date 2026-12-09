@@ -60,7 +60,7 @@ func RenderPrHelperContainer(image string, pullPolicy corev1.PullPolicy) corev1.
 		},
 		SecurityContext: &corev1.SecurityContext{
 			RunAsUser:  pointer.P(int64(util.RootUser)),
-			Privileged: pointer.P(true),
+			Privileged: new(true),
 		},
 		TerminationMessagePolicy: corev1.TerminationMessageFallbackToLogsOnError,
 	}
@@ -160,8 +160,8 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 				},
 			},
 			SecurityContext: &corev1.SecurityContext{
-				Privileged: pointer.P(true),
-				RunAsUser:  pointer.P(int64(0)),
+				Privileged: new(true),
+				RunAsUser:  new(int64(0)),
 			},
 			VolumeMounts: []corev1.VolumeMount{
 				{
@@ -251,7 +251,7 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 		},
 	}
 	container.SecurityContext = &corev1.SecurityContext{
-		Privileged: pointer.P(true),
+		Privileged: new(true),
 		SELinuxOptions: &corev1.SELinuxOptions{
 			Level: "s0",
 		},

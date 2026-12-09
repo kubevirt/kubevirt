@@ -61,7 +61,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 						DisabledFeatureGates: []string{featuregate.Template},
 					},
 					VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-						Enabled: pointer.P(true),
+						Enabled: new(true),
 					},
 				},
 			},
@@ -74,7 +74,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 						FeatureGates: []string{featuregate.Template},
 					},
 					VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-						Enabled: pointer.P(true),
+						Enabled: new(true),
 					},
 				},
 			},
@@ -100,7 +100,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 			v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					VirtTemplateDeployment: &v1.VirtTemplateDeployment{
-						Enabled: pointer.P(false),
+						Enabled: new(false),
 					},
 				},
 			},
@@ -177,14 +177,14 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 		Entry("should reject when MaxDowntimeMs is newly set without feature gate",
 			&v1.KubeVirtConfiguration{},
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(900))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(900))},
 			},
 			true,
 		),
 		Entry("should allow when MaxDowntimeMs is set with MigrationStallDetection gate",
 			&v1.KubeVirtConfiguration{},
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(900))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(900))},
 				DeveloperConfiguration: &v1.DeveloperConfiguration{
 					FeatureGates: []string{featuregate.MigrationStallDetection},
 				},
@@ -194,7 +194,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 		Entry("should allow when MaxDowntimeMs is set with MigrationDowntimeTuning gate",
 			&v1.KubeVirtConfiguration{},
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(900))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(900))},
 				DeveloperConfiguration: &v1.DeveloperConfiguration{
 					FeatureGates: []string{featuregate.MigrationDowntimeTuning},
 				},
@@ -203,19 +203,19 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 		),
 		Entry("should allow unrelated update when MaxDowntimeMs is unchanged and feature gate is disabled",
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(900))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(900))},
 			},
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(900))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(900))},
 			},
 			false,
 		),
 		Entry("should reject changing MaxDowntimeMs when feature gate is disabled",
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(500))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(500))},
 			},
 			&v1.KubeVirtConfiguration{
-				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: pointer.P(uint64(900))},
+				MigrationConfiguration: &v1.MigrationConfiguration{MaxDowntimeMs: new(uint64(900))},
 			},
 			true,
 		),
@@ -236,7 +236,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 				Configuration: v1.KubeVirtConfiguration{
 					MigrationConfiguration: &v1.MigrationConfiguration{
 						DecentralizedLiveMigrationDatapath: pointer.P(v1.DecentralizedLiveMigrationDatapathProxy),
-						CrossClusterNetwork:                pointer.P("cross-cluster-nad"),
+						CrossClusterNetwork:                new("cross-cluster-nad"),
 					},
 				},
 			},
@@ -250,7 +250,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 					},
 					MigrationConfiguration: &v1.MigrationConfiguration{
 						DecentralizedLiveMigrationDatapath: pointer.P(v1.DecentralizedLiveMigrationDatapathDirect),
-						CrossClusterNetwork:                pointer.P("cross-cluster-nad"),
+						CrossClusterNetwork:                new("cross-cluster-nad"),
 					},
 				},
 			},
@@ -263,7 +263,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 						FeatureGates: []string{featuregate.CrossClusterMigrationProxy},
 					},
 					MigrationConfiguration: &v1.MigrationConfiguration{
-						CrossClusterNetwork: pointer.P("cross-cluster-nad"),
+						CrossClusterNetwork: new("cross-cluster-nad"),
 					},
 				},
 			},
@@ -277,7 +277,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 					},
 					MigrationConfiguration: &v1.MigrationConfiguration{
 						DecentralizedLiveMigrationDatapath: pointer.P(v1.DecentralizedLiveMigrationDatapathProxy),
-						CrossClusterNetwork:                pointer.P("cross-cluster-nad"),
+						CrossClusterNetwork:                new("cross-cluster-nad"),
 					},
 				},
 			},
@@ -452,7 +452,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 			v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					MigrationConfiguration: &v1.MigrationConfiguration{
-						Network: pointer.P("migration-nad"),
+						Network: new("migration-nad"),
 					},
 				},
 			},
@@ -466,7 +466,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 					},
 					MigrationConfiguration: &v1.MigrationConfiguration{
 						DecentralizedLiveMigrationDatapath: pointer.P(v1.DecentralizedLiveMigrationDatapathProxy),
-						Network:                            pointer.P("migration-nad"),
+						Network:                            new("migration-nad"),
 					},
 				},
 			},
@@ -491,7 +491,7 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 			VirtualMachineInstanceProfile: &v1.VirtualMachineInstanceProfile{
 				CustomProfile: &v1.CustomProfile{
 					RuntimeDefaultProfile: true,
-					LocalhostProfile:      pointer.P("somethingNotImportant"),
+					LocalhostProfile:      new("somethingNotImportant"),
 				},
 			},
 		}, []string{vmProfileField.Child("customProfile", "runtimeDefaultProfile").String(), vmProfileField.Child("customProfile", "localhostProfile").String()}),

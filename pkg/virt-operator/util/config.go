@@ -329,8 +329,8 @@ func getTag(parsedImage [][]string, kubeVirtVersion string) string {
 	version := parsedImage[0][3]
 	if version == "" {
 		return "latest"
-	} else if strings.HasPrefix(version, ":") {
-		return strings.TrimPrefix(version, ":")
+	} else if after, ok := strings.CutPrefix(version, ":"); ok {
+		return after
 	} else {
 		// we have a shasum... chances are high that we get the shasums for the other images as well from env vars,
 		// but as a fallback use latest tag
@@ -781,10 +781,10 @@ func getStringFromFields(c KubeVirtDeploymentConfig) string {
 }
 
 func fieldsToString(v reflect.Value) string {
-	result := ""
+	var result strings.Builder
 	for i := 0; i < v.NumField(); i++ {
 		fieldName := v.Type().Field(i).Name
-		result += fieldName
+		result.WriteString(fieldName)
 		field := v.Field(i)
 		switch field.Type().Kind() {
 		case reflect.Map:
@@ -803,14 +803,14 @@ func fieldsToString(v reflect.Value) string {
 			for _, name := range names {
 				key := nameKeys[name]
 				val := field.MapIndex(key).String()
-				result += name
-				result += val
+				result.WriteString(name)
+				result.WriteString(val)
 			}
 		case reflect.Struct:
-			result += fieldsToString(field)
+			result.WriteString(fieldsToString(field))
 		case reflect.String:
-			result += field.String()
-		case reflect.Ptr:
+			result.WriteString(field.String())
+		case reflect.Pointer:
 			// Complex nested types (e.g. ComponentConfig → NodePlacement with
 			// maps/slices) are not all handled by this switch; marshal instead.
 			if !field.IsNil() {
@@ -818,19 +818,19 @@ func fieldsToString(v reflect.Value) string {
 				if err != nil {
 					panic(fmt.Sprintf("fieldsToString unable to marshal field %s: %v", fieldName, err))
 				}
-				result += string(b)
+				result.WriteString(string(b))
 			}
 		case reflect.Slice, reflect.Array:
 			b, err := json.Marshal(field.Interface())
 			if err != nil {
 				panic(fmt.Sprintf("fieldsToString unable to marshal field %s: %v", fieldName, err))
 			}
-			result += string(b)
+			result.WriteString(string(b))
 		default:
 			panic(fmt.Sprintf("fieldsToString unable to handle field %s", fieldName))
 		}
 	}
-	return result
+	return result.String()
 }
 
 func (c *KubeVirtDeploymentConfig) GetDeploymentID() string {

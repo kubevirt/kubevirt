@@ -42,7 +42,7 @@ var _ = Describe("RBAC", func() {
 		forController := GetAllController(expectedNamespace)
 
 		DescribeTable("has finalizer rbac for installs with OwnerReferencesPermissionEnforcement", func(apiGroup, resource string) {
-			clusterRole := getObject(forController, reflect.TypeOf(&rbacv1.ClusterRole{}), components.ControllerServiceAccountName).(*rbacv1.ClusterRole)
+			clusterRole := getObject(forController, reflect.TypeFor[*rbacv1.ClusterRole](), components.ControllerServiceAccountName).(*rbacv1.ClusterRole)
 			Expect(clusterRole).ToNot(BeNil())
 			Expect(clusterRole.Rules).To(
 				ContainElement(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
@@ -62,7 +62,7 @@ var _ = Describe("RBAC", func() {
 		)
 
 		DescribeTable("has rbac to update", func(resource string) {
-			clusterRole := getObject(forController, reflect.TypeOf(&rbacv1.ClusterRole{}), components.ControllerServiceAccountName).(*rbacv1.ClusterRole)
+			clusterRole := getObject(forController, reflect.TypeFor[*rbacv1.ClusterRole](), components.ControllerServiceAccountName).(*rbacv1.ClusterRole)
 			Expect(clusterRole).ToNot(BeNil())
 			expectExactRuleExists(clusterRole.Rules, virtv1.SubresourceGroupName, resource, "update")
 		},

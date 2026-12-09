@@ -34,13 +34,13 @@ import (
 // Nil oldObject and params are exposed as CEL null, matching CREATE requests and
 // bindings that did not resolve a parameter object.
 type admissionInput struct {
-	object    map[string]interface{}
-	oldObject interface{}
-	params    interface{}
-	request   interface{}
+	object    map[string]any
+	oldObject any
+	params    any
+	request   any
 }
 
-func (in admissionInput) activation(vars map[string]interface{}) map[string]interface{} {
+func (in admissionInput) activation(vars map[string]any) map[string]any {
 	oldObject := in.oldObject
 	if oldObject == nil {
 		oldObject = types.NullValue
@@ -51,9 +51,9 @@ func (in admissionInput) activation(vars map[string]interface{}) map[string]inte
 	}
 	request := in.request
 	if request == nil {
-		request = map[string]interface{}{}
+		request = map[string]any{}
 	}
-	return map[string]interface{}{
+	return map[string]any{
 		"object":    in.object,
 		"oldObject": oldObject,
 		"params":    params,
@@ -62,7 +62,7 @@ func (in admissionInput) activation(vars map[string]interface{}) map[string]inte
 	}
 }
 
-func evalCELValue(expression string, in admissionInput, vars map[string]interface{}) interface{} {
+func evalCELValue(expression string, in admissionInput, vars map[string]any) any {
 	env, err := cel.NewEnv(
 		cel.OptionalTypes(),
 		cel.Variable("object", cel.DynType),
@@ -85,12 +85,12 @@ func evalCELValue(expression string, in admissionInput, vars map[string]interfac
 	return out.Value()
 }
 
-func evaluatePolicy(policy *admissionregistrationv1.ValidatingAdmissionPolicy, obj map[string]interface{}) error {
+func evaluatePolicy(policy *admissionregistrationv1.ValidatingAdmissionPolicy, obj map[string]any) error {
 	return evaluatePolicyInput(policy, admissionInput{object: obj})
 }
 
 func evaluatePolicyInput(policy *admissionregistrationv1.ValidatingAdmissionPolicy, in admissionInput) error {
-	vars := map[string]interface{}{}
+	vars := map[string]any{}
 	for _, v := range policy.Spec.Variables {
 		vars[v.Name] = evalCELValue(v.Expression, in, vars)
 	}
@@ -112,7 +112,7 @@ func evaluatePolicyInput(policy *admissionregistrationv1.ValidatingAdmissionPoli
 // match conditions.
 func policyApplies(policy *admissionregistrationv1.ValidatingAdmissionPolicy, in admissionInput) bool {
 	for _, condition := range policy.Spec.MatchConditions {
-		if !evalCELValue(condition.Expression, in, map[string]interface{}{}).(bool) {
+		if !evalCELValue(condition.Expression, in, map[string]any{}).(bool) {
 			return false
 		}
 	}

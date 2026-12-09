@@ -57,7 +57,7 @@ func (r *Reconciler) createOrUpdateServiceMonitor(serviceMonitor *promv1.Service
 		return err
 	}
 
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	resourcemerge.EnsureObjectMeta(modified, &cachedServiceMonitor.ObjectMeta, serviceMonitor.ObjectMeta)
 
 	// there was no change to metadata and the spec fields are equal
@@ -129,7 +129,7 @@ func (r *Reconciler) createOrUpdatePrometheusRule(prometheusRule *promv1.Prometh
 	}
 
 	cachedPrometheusRule := obj.(*promv1.PrometheusRule)
-	modified := resourcemerge.BoolPtr(false)
+	modified := new(false)
 	existingCopy := cachedPrometheusRule.DeepCopy()
 
 	resourcemerge.EnsureObjectMeta(modified, &existingCopy.ObjectMeta, prometheusRule.ObjectMeta)

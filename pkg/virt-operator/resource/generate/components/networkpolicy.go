@@ -113,11 +113,11 @@ func newIngressToMetricsNP(namespace string) *networkv1.NetworkPolicy {
 				{
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8443)),
+							Port:     new(intstr.FromInt32(8443)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 						{
-							Port:     pointer.P(intstr.FromInt32(8187)),
+							Port:     new(intstr.FromInt32(8187)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -140,7 +140,7 @@ func newVirtApiWebhookNP(namespace string) *networkv1.NetworkPolicy {
 				{
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8443)),
+							Port:     new(intstr.FromInt32(8443)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -181,7 +181,7 @@ func newVirtApiToComponentsNP(namespace string) *networkv1.NetworkPolicy {
 					},
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8443)),
+							Port:     new(intstr.FromInt32(8443)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -287,7 +287,7 @@ func newVirtOperatorWebhookNP(namespace string) *networkv1.NetworkPolicy {
 				{
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8444)),
+							Port:     new(intstr.FromInt32(8444)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -310,7 +310,7 @@ func newExportProxyNP(namespace string) *networkv1.NetworkPolicy {
 				{
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8443)),
+							Port:     new(intstr.FromInt32(8443)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -333,7 +333,7 @@ func newExportProxyNP(namespace string) *networkv1.NetworkPolicy {
 					},
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8443)),
+							Port:     new(intstr.FromInt32(8443)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -391,7 +391,7 @@ func newHandlerToPrometheusNP(namespace string) *networkv1.NetworkPolicy {
 				{
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8443)),
+							Port:     new(intstr.FromInt32(8443)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -421,7 +421,7 @@ func newObservabilityToHandlersNP(namespace string) *networkv1.NetworkPolicy {
 					},
 					Ports: []networkv1.NetworkPolicyPort{
 						{
-							Port:     pointer.P(intstr.FromInt32(8187)),
+							Port:     new(intstr.FromInt32(8187)),
 							Protocol: pointer.P(k8sv1.ProtocolTCP),
 						},
 					},
@@ -434,8 +434,8 @@ func newObservabilityToHandlersNP(namespace string) *networkv1.NetworkPolicy {
 func ephemeralMigrationProxyTCPPort() networkv1.NetworkPolicyPort {
 	return networkv1.NetworkPolicyPort{
 		Protocol: pointer.P(k8sv1.ProtocolTCP),
-		Port:     pointer.P(intstr.FromInt32(ephemeralMigrationProxyPortMin)),
-		EndPort:  pointer.P(ephemeralMigrationProxyPortMax),
+		Port:     new(intstr.FromInt32(ephemeralMigrationProxyPortMin)),
+		EndPort:  new(ephemeralMigrationProxyPortMax),
 	}
 }
 
@@ -484,7 +484,7 @@ func newEphemeralMigrationProxyNP(namespace, name, componentLabel, peerComponent
 func newSyncControllerPeerNP(namespace string) *networkv1.NetworkPolicy {
 	peerPort := networkv1.NetworkPolicyPort{
 		Protocol: pointer.P(k8sv1.ProtocolTCP),
-		Port:     pointer.P(intstr.FromInt32(synchronizationPeerPort)),
+		Port:     new(intstr.FromInt32(synchronizationPeerPort)),
 	}
 
 	return newNetworkPolicy(

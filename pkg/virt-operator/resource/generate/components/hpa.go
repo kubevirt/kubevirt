@@ -41,7 +41,6 @@ import (
 	virtv1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/exportproxy/admission"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 const (
@@ -122,7 +121,7 @@ func NewExportProxyHorizontalPodAutoscaler(namespace string, profile ExportProxy
 				Kind:       "Deployment",
 				Name:       VirtExportProxyName,
 			},
-			MinReplicas: pointer.P(exportProxyHPAMinReplicas),
+			MinReplicas: new(exportProxyHPAMinReplicas),
 			MaxReplicas: exportProxyHPAMaxReplicas,
 			Metrics:     exportProxyHPAMetrics(profile, namespace),
 			Behavior:    exportProxyHPABehavior(),
@@ -136,7 +135,7 @@ func exportProxyHPABehavior() *autoscalingv2.HorizontalPodAutoscalerBehavior {
 	selectPolicy := autoscalingv2.MaxChangePolicySelect
 	return &autoscalingv2.HorizontalPodAutoscalerBehavior{
 		ScaleDown: &autoscalingv2.HPAScalingRules{
-			StabilizationWindowSeconds: pointer.P(exportProxyHPAScaleDownStabilizationSeconds),
+			StabilizationWindowSeconds: new(exportProxyHPAScaleDownStabilizationSeconds),
 			SelectPolicy:               &selectPolicy,
 			Policies: []autoscalingv2.HPAScalingPolicy{
 				{
@@ -172,7 +171,7 @@ func exportProxyResourceMetrics() []autoscalingv2.MetricSpec {
 				Name: corev1.ResourceCPU,
 				Target: autoscalingv2.MetricTarget{
 					Type:               autoscalingv2.UtilizationMetricType,
-					AverageUtilization: pointer.P(exportProxyHPATargetCPUUtilization),
+					AverageUtilization: new(exportProxyHPATargetCPUUtilization),
 				},
 			},
 		},
