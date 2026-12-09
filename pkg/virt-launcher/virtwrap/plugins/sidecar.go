@@ -71,10 +71,13 @@ func defaultSidecarCallOptions() sidecarCallOptions {
 	}
 }
 
-// dialSidecar waits for hook's socket to become ready and connects to it. The caller closes
-// the returned connection.
+// dialSidecar validates hook's socket path, waits for the socket to become ready, and
+// connects to it. The caller closes the returned connection.
 func dialSidecar(parentCtx context.Context, hook resolvedHook, opts sidecarCallOptions) (*grpc.ClientConn, error) {
 	socketPath := hook.hook.Sidecar.SocketPath
+	if err := validateSocketPathLocation(socketPath, hook.pluginName, opts.socketBaseDir); err != nil {
+		return nil, fmt.Errorf("invalid socket path: %w", err)
+	}
 	if err := waitForSidecarSocket(parentCtx, socketPath, opts.readiness, opts.socketReady); err != nil {
 		return nil, err
 	}
@@ -97,18 +100,25 @@ func sidecarRPCError(err error) error {
 	return err
 }
 
-func validateSocketPath(socketPath, pluginName, socketBaseDir string) error {
+func validateSocketPathLocation(socketPath, pluginName, socketBaseDir string) error {
 	pluginDir := filepath.Join(socketBaseDir, pluginName) + string(os.PathSeparator)
+	cleaned := filepath.Clean(socketPath)
+	if !strings.HasPrefix(cleaned, pluginDir) {
+		return fmt.Errorf("socket path %q is outside %s", socketPath, pluginDir)
+	}
+	return nil
+}
+
+func validateSocketPath(socketPath, pluginName, socketBaseDir string) error {
+	if err := validateSocketPathLocation(socketPath, pluginName, socketBaseDir); err != nil {
+		return err
+	}
 	info, err := os.Lstat(socketPath)
 	if err != nil {
 		return fmt.Errorf("stat socket path %q: %w", socketPath, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("socket path %q is a symlink, which is not allowed", socketPath)
-	}
-	cleaned := filepath.Clean(socketPath)
-	if !strings.HasPrefix(cleaned, pluginDir) {
-		return fmt.Errorf("socket path %q is outside %s", socketPath, pluginDir)
 	}
 	return nil
 }
