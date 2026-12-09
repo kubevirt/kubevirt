@@ -108,8 +108,9 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		})
 
 		It("should have kubevirt_vmi_phase_transition_time_from_creation_seconds_sum populated", func() {
+			labels := map[string]string{"phase": "Running"}
 			libmonitoring.WaitForMetricValueWithLabelsToBe(
-				virtClient, "kubevirt_vmi_phase_transition_time_from_creation_seconds_sum", nil, 0, ">", 0,
+				virtClient, "kubevirt_vmi_phase_transition_time_from_creation_seconds_sum", labels, 0, ">", 0,
 			)
 		})
 
