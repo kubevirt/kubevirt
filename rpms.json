@@ -1653,7 +1653,6 @@
 			"name": "edk2-ovmf-0__20260221-6.el10.noarch",
 			"integrity": "sha256-1UGBoC5v7+Jld1jhQEOKchYVHn8T4oe8P6wds3xZ7KE=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/edk2-ovmf-20260221-6.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/d54181a02e6fefe2657758e140438a7216151e7f13e287bc3fac1db37c59eca1"
 			]
 		},
@@ -2753,14 +2752,16 @@
 			"name": "glibc-langpack-gu-0__2.39-148.el10.s390x",
 			"integrity": "sha256-oVFi4XOgH82RlVaNTLes5zB0+cZCuyH3A9E9mFBSfrw=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-langpack-gu-2.39-148.el10.s390x.rpm"
+				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-langpack-gu-2.39-148.el10.s390x.rpm",
+				"https://storage.googleapis.com/builddeps/a15162e173a01fcd9195568d4cb7ace73074f9c642bb21f703d13d9850527ebc"
 			]
 		},
 		{
 			"name": "glibc-langpack-ha-0__2.39-148.el10.x86_64",
 			"integrity": "sha256-jkZSMwwWLKm4YYKq9UhPV6ZUz400m5qWQlUSNAuU4aA=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-langpack-ha-2.39-148.el10.x86_64.rpm"
+				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-langpack-ha-2.39-148.el10.x86_64.rpm",
+				"https://storage.googleapis.com/builddeps/8e4652330c162ca9b86182aaf5484f57a654cf8d349b9a96425512340b94e1a0"
 			]
 		},
 		{
@@ -2775,7 +2776,8 @@
 			"name": "glibc-langpack-ka-0__2.39-148.el10.aarch64",
 			"integrity": "sha256-te9JbI251okSvkHY2Lk4gdfTXHVqG7RAKrvNycZn00E=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-langpack-ka-2.39-148.el10.aarch64.rpm"
+				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-langpack-ka-2.39-148.el10.aarch64.rpm",
+				"https://storage.googleapis.com/builddeps/b5ef496c8db9d68912be41d8d8b93881d7d35c756a1bb4402abbcdc9c667d341"
 			]
 		},
 		{
