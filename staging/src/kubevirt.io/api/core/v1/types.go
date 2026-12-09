@@ -3605,11 +3605,18 @@ type VirtualMachineOptions struct {
 	// If not set, serial console logs will be written to a file and then streamed from a container named `guest-console-log`.
 	// The value can be individually overridden for each VM, not relevant if AutoattachSerialConsole is disabled.
 	DisableSerialConsoleLog *DisableSerialConsoleLog `json:"disableSerialConsoleLog,omitempty"`
+
+	// DisableVmcoreinfo disables the vmcoreinfo device for all VMs, even those
+	// requesting it explicitly. When not set, the device is enabled by default
+	// for newly created VMIs.
+	DisableVmcoreinfo *DisableVmcoreinfo `json:"disableVmcoreinfo,omitempty"`
 }
 
 type DisableFreePageReporting struct{}
 
 type DisableSerialConsoleLog struct{}
+
+type DisableVmcoreinfo struct{}
 
 // TLSConfiguration holds TLS options
 // +kubebuilder:validation:XValidation:rule="!has(self.groups) || size(self.groups) == 0 || (has(self.minTLSVersion) && self.minTLSVersion == 'VersionTLS13') || !self.groups.exists(g, g in ['X25519MLKEM768','SecP256r1MLKEM768','SecP384r1MLKEM1024']) || self.groups.exists(g, g in ['X25519','secp256r1','secp384r1','secp521r1'])",message="a classical group (X25519, secp256r1, secp384r1 or secp521r1) is required in groups when minTLSVersion is below VersionTLS13 and a TLS 1.3-only group such as X25519MLKEM768 is configured"

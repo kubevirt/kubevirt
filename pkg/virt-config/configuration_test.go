@@ -310,6 +310,34 @@ var _ = Describe("test configuration", func() {
 		),
 	)
 
+	DescribeTable("when virtualMachineOptions with disableVmcoreinfo", func(virtualMachineOptions *v1.VirtualMachineOptions, expected bool) {
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKV(&v1.KubeVirt{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "kubevirt",
+				Namespace: "kubevirt",
+			},
+			Spec: v1.KubeVirtSpec{
+				Configuration: v1.KubeVirtConfiguration{
+					VirtualMachineOptions: virtualMachineOptions,
+				},
+			},
+			Status: v1.KubeVirtStatus{
+				Phase: "Deployed",
+			},
+		})
+		Expect(clusterConfig.IsVMCoreInfoDisabled()).To(Equal(expected))
+	},
+		Entry("is nil, IsVMCoreInfoDisabled should return false",
+			nil, false,
+		),
+		Entry("is an empty struct, IsVMCoreInfoDisabled should return false",
+			&v1.VirtualMachineOptions{}, false,
+		),
+		Entry("contains disableVmcoreinfo, IsVMCoreInfoDisabled should return true",
+			&v1.VirtualMachineOptions{DisableVmcoreinfo: &v1.DisableVmcoreinfo{}}, true,
+		),
+	)
+
 	DescribeTable("when vmRolloutStrategy", func(vmRolloutStrategy *v1.VMRolloutStrategy, expected bool) {
 		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKV(&v1.KubeVirt{
 			ObjectMeta: metav1.ObjectMeta{

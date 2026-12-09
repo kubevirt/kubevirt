@@ -432,7 +432,7 @@ var _ = Describe("Manager", func() {
 			PermanentVolumes:  permanentVolumes,
 			FreePageReporting: isFreePageReportingEnabled(freePageReportingDisabled, vmi),
 			SerialConsoleLog:  isSerialConsoleLogEnabled(serialConsoleLogDisabled, vmi),
-			VMCoreInfoEnabled: isVMCoreInfoEnabled(vmi),
+			VMCoreInfoEnabled: isVMCoreInfoEnabled(clusterConfig.IsVMCoreInfoDisabled(), vmi),
 			CPUSet:            []int{0, 1, 2, 3, 4, 5},
 			Topology:          topology,
 		}
@@ -1778,7 +1778,7 @@ var _ = Describe("Manager", func() {
 					PermanentVolumes:  permanentVolumes,
 					FreePageReporting: isFreePageReportingEnabled(freePageReportingDisabled, vmi),
 					SerialConsoleLog:  isSerialConsoleLogEnabled(serialConsoleLogDisabled, vmi),
-					VMCoreInfoEnabled: isVMCoreInfoEnabled(vmi),
+					VMCoreInfoEnabled: isVMCoreInfoEnabled(clusterConfig.IsVMCoreInfoDisabled(), vmi),
 					CPUSet:            []int{0, 1, 2, 3, 4, 5},
 					Topology:          topology,
 					IOMMUFDEnabled:    true,
@@ -3606,6 +3606,52 @@ var _ = Describe("Manager", func() {
 		})
 	})
 
+	Context("VMCoreInfo cluster opt-out", func() {
+		var vmi *v1.VirtualMachineInstance
+		var manager DomainManager
+
+		BeforeEach(func() {
+			vmi = newVMI(testNamespace, testVmName)
+			var err error
+			manager, err = newLibvirtDomainManagerDefault()
+			Expect(err).ToNot(HaveOccurred())
+		})
+
+		DescribeTable("should honour the cluster opt-out", func(clusterDisabled bool, enabled *bool, expected bool) {
+			vmi.Spec.Domain.Features = &v1.Features{
+				Vmcoreinfo: &v1.FeatureState{Enabled: enabled},
+			}
+			options := &cmdv1.VirtualMachineOptions{
+				VirtualMachineSMBios: &cmdv1.SMBios{},
+				ClusterConfig:        &cmdv1.ClusterConfig{VMCoreInfoDisabled: clusterDisabled},
+			}
+
+			libvirtManager := manager.(*LibvirtDomainManager)
+			converterContext, err := libvirtManager.generateConverterContext(vmi, true, options, false)
+
+			Expect(err).ToNot(HaveOccurred())
+			Expect(converterContext.VMCoreInfoEnabled).To(Equal(expected))
+		},
+			Entry("when enabled in the VMI and the cluster", false, virtpointer.P(true), true),
+			Entry("when enabled in the VMI and disabled cluster-wide", true, virtpointer.P(true), false),
+			Entry("when disabled in the VMI and enabled cluster-wide", false, virtpointer.P(false), false),
+			Entry("when present without an explicit state", false, nil, true),
+		)
+
+		It("should use the VMI setting when the cluster config is absent", func() {
+			vmi.Spec.Domain.Features = &v1.Features{
+				Vmcoreinfo: &v1.FeatureState{Enabled: virtpointer.P(true)},
+			}
+			options := &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}}
+
+			libvirtManager := manager.(*LibvirtDomainManager)
+			converterContext, err := libvirtManager.generateConverterContext(vmi, true, options, false)
+
+			Expect(err).ToNot(HaveOccurred())
+			Expect(converterContext.VMCoreInfoEnabled).To(BeTrue())
+		})
+	})
+
 	Context("on GuestPing", func() {
 		const pingCmd = `{"execute":"guest-ping"}`
 
@@ -4701,19 +4747,22 @@ var _ = Describe("Manager helper functions", func() {
 	})
 
 	Context("isVMCoreInfoEnabled", func() {
-		DescribeTable("should only enable VMCoreInfo when requested by the VMI", func(enabled *bool, expected bool) {
+		DescribeTable("should only enable VMCoreInfo when requested by the VMI", func(clusterDisabled bool, vmcoreinfo *v1.FeatureState, expected bool) {
 			vmi := libvmi.New()
-			if enabled != nil {
+			if vmcoreinfo != nil {
 				vmi.Spec.Domain.Features = &v1.Features{
-					Vmcoreinfo: &v1.FeatureState{Enabled: enabled},
+					Vmcoreinfo: vmcoreinfo,
 				}
 			}
 
-			Expect(isVMCoreInfoEnabled(vmi)).To(Equal(expected))
+			Expect(isVMCoreInfoEnabled(clusterDisabled, vmi)).To(Equal(expected))
 		},
-			Entry("when not set in the VMI", nil, false),
-			Entry("when explicitly enabled in the VMI", virtpointer.P(true), true),
-			Entry("when explicitly disabled in the VMI", virtpointer.P(false), false),
+			Entry("when not set in the VMI", false, nil, false),
+			Entry("when the cluster disables it", true, nil, false),
+			Entry("when the cluster disables it and the VMI enables it", true, &v1.FeatureState{Enabled: virtpointer.P(true)}, false),
+			Entry("when set without an explicit state", false, &v1.FeatureState{}, true),
+			Entry("when explicitly enabled in the VMI", false, &v1.FeatureState{Enabled: virtpointer.P(true)}, true),
+			Entry("when explicitly disabled in the VMI", false, &v1.FeatureState{Enabled: virtpointer.P(false)}, false),
 		)
 	})
 

@@ -1686,7 +1686,7 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 		EphemeraldiskCreator:      l.ephemeralDiskCreator,
 		FreePageReporting:         isFreePageReportingEnabled(false, vmi),
 		SerialConsoleLog:          isSerialConsoleLogEnabled(false, vmi),
-		VMCoreInfoEnabled:         isVMCoreInfoEnabled(vmi),
+		VMCoreInfoEnabled:         isVMCoreInfoEnabled(false, vmi),
 		HypervisorName:            l.hypervisorName,
 	}
 
@@ -1711,6 +1711,7 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 			vGPULiveMigrationEnabled = options.GetClusterConfig().GetMDevVGPULiveMigrationEnabled()
 			c.SCSIMultiIOThreadEnabled = options.GetClusterConfig().GetSCSIMultiIOThreadEnabled()
 			c.MultiIOThreadAutoPolicyEnabled = options.GetClusterConfig().GetMultiIOThreadAutoPolicy()
+			c.VMCoreInfoEnabled = isVMCoreInfoEnabled(options.GetClusterConfig().GetVMCoreInfoDisabled(), vmi)
 		}
 
 		c.GraceHostDeviceAliases = options.GetGraceHostDeviceAliases()
@@ -1793,7 +1794,11 @@ func isSerialConsoleLogEnabled(clusterSerialConsoleLogDisabled bool, vmi *v1.Vir
 	return (vmi.Spec.Domain.Devices.LogSerialConsole != nil && *vmi.Spec.Domain.Devices.LogSerialConsole) || (vmi.Spec.Domain.Devices.LogSerialConsole == nil && !clusterSerialConsoleLogDisabled)
 }
 
-func isVMCoreInfoEnabled(vmi *v1.VirtualMachineInstance) bool {
+func isVMCoreInfoEnabled(clusterVMCoreInfoDisabled bool, vmi *v1.VirtualMachineInstance) bool {
+	if clusterVMCoreInfoDisabled {
+		return false
+	}
+
 	features := vmi.Spec.Domain.Features
 	if features == nil || features.Vmcoreinfo == nil {
 		return false
