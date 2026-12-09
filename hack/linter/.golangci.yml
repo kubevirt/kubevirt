@@ -93,6 +93,8 @@ linters:
         - condition
         - return
       ignored-functions:
+        - ^Consistently$
+        - ^ConsistentlyWithOffset$
         - ^Eventually$
         - ^EventuallyWithOffset$
         - ^ExpectWithOffset$
@@ -187,7 +189,6 @@ linters:
       - examples$
       - (^|/)vendor/
       - tests/network/hotplug_bridge\.go$
-      - tests/network/networkpolicy\.go$
       - tests/network/port_forward\.go$
       - tests/network/sriov\.go$
       - tests/network/vmi_istio\.go$
@@ -212,7 +213,6 @@ formatters:
       - examples$
       - (^|/)vendor/
       - tests/network/hotplug_bridge\.go$
-      - tests/network/networkpolicy\.go$
       - tests/network/port_forward\.go$
       - tests/network/sriov\.go$
       - tests/network/vmi_istio\.go$
