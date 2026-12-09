@@ -28,7 +28,6 @@ import (
 	"github.com/emicklei/go-restful/v3"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/client-go/tools/cache"
-	netutils "k8s.io/utils/net"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
@@ -97,10 +96,7 @@ func (n netDial) DialUnderlying(vmi *v1.VirtualMachineInstance) (net.Conn, *k8se
 		return nil, k8serrors.NewBadRequest(fmt.Sprintf("unsupported protocol %q", protocol))
 	}
 
-	addr := fmt.Sprintf("%s:%s", targetIP, port)
-	if netutils.IsIPv6String(targetIP) {
-		addr = fmt.Sprintf("[%s]:%s", targetIP, port)
-	}
+	addr := net.JoinHostPort(targetIP, port)
 	conn, err := net.Dial(protocol, addr)
 	if err != nil {
 		logger.Reason(err).Errorf("Can't dial %s %s", protocol, addr)

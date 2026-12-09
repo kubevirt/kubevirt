@@ -38,7 +38,6 @@ import (
 
 	"kubevirt.io/client-go/kubecli"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
@@ -101,7 +100,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 		),
 
 		Entry("negative CompletionTimeoutPerGiB",
-			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: pointer.P(int64(-1))},
+			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: new(int64(-1))},
 		),
 
 		Entry("negative precopyPossibleFactor",
@@ -118,7 +117,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: pointer.P(resource.MustParse("0")),
+						EwmaAlpha: new(resource.MustParse("0")),
 					},
 				},
 			},
@@ -128,7 +127,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: pointer.P(resource.MustParse("1.1")),
+						EwmaAlpha: new(resource.MustParse("1.1")),
 					},
 				},
 			},
@@ -138,7 +137,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: pointer.P(resource.MustParse("0.123456")),
+						EwmaAlpha: new(resource.MustParse("0.123456")),
 					},
 				},
 			},
@@ -148,7 +147,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						PrecopyPossibleFactor: pointer.P(resource.MustParse("0.5")),
+						PrecopyPossibleFactor: new(resource.MustParse("0.5")),
 					},
 				},
 			},
@@ -158,7 +157,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						PatienceWindowDecayFactor: pointer.P(resource.MustParse("1.5")),
+						PatienceWindowDecayFactor: new(resource.MustParse("1.5")),
 					},
 				},
 			},
@@ -187,15 +186,15 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 		),
 
 		Entry("greater than zero CompletionTimeoutPerGiB",
-			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: pointer.P(int64(1))},
+			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: new(int64(1))},
 		),
 
 		Entry("zero CompletionTimeoutPerGiB",
-			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: pointer.P(int64(0))},
+			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: new(int64(0))},
 		),
 
 		Entry("valid MaxDowntimeMs",
-			migrationsv1.MigrationPolicySpec{MaxDowntimeMs: pointer.P(uint64(900))},
+			migrationsv1.MigrationPolicySpec{MaxDowntimeMs: new(uint64(900))},
 		),
 
 		Entry("zero BandwidthPerMigration",
@@ -210,7 +209,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						CompletionTimeoutFactor: pointer.P(resource.MustParse("3")),
+						CompletionTimeoutFactor: new(resource.MustParse("3")),
 					},
 				},
 			},
@@ -220,7 +219,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						PrecopyPossibleFactor: pointer.P(resource.MustParse("2")),
+						PrecopyPossibleFactor: new(resource.MustParse("2")),
 					},
 				},
 			},
@@ -230,7 +229,7 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: pointer.P(resource.MustParse("500m")),
+						EwmaAlpha: new(resource.MustParse("500m")),
 					},
 				},
 			},
@@ -253,14 +252,14 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			oldPolicy := kubecli.NewMinimalMigrationPolicy(policyName)
 			oldPolicy.Spec.MaxDowntimeMs = oldMs
 			if expectAllowed {
-				newPolicy.Spec.AllowAutoConverge = pointer.P(true)
+				newPolicy.Spec.AllowAutoConverge = new(true)
 			}
 			admitter.admitUpdateAndExpect(oldPolicy, newPolicy, expectAllowed)
 		},
-		Entry("reject on create without gate", "", false, nil, pointer.P(uint64(900)), false),
-		Entry("allow unchanged update without gate", "", true, pointer.P(uint64(900)), pointer.P(uint64(900)), true),
-		Entry("reject changing value without gate", "", true, pointer.P(uint64(500)), pointer.P(uint64(900)), false),
-		Entry("allow on create with MigrationDowntimeTuning", featuregate.MigrationDowntimeTuning, false, nil, pointer.P(uint64(900)), true),
+		Entry("reject on create without gate", "", false, nil, new(uint64(900)), false),
+		Entry("allow unchanged update without gate", "", true, new(uint64(900)), new(uint64(900)), true),
+		Entry("reject changing value without gate", "", true, new(uint64(500)), new(uint64(900)), false),
+		Entry("allow on create with MigrationDowntimeTuning", featuregate.MigrationDowntimeTuning, false, nil, new(uint64(900)), true),
 	)
 
 	DescribeTable("experimental.downtimeTuning feature gate validation when feature gate is disabled",
@@ -283,21 +282,21 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 				}
 			}
 			if expectAllowed {
-				newPolicy.Spec.AllowAutoConverge = pointer.P(true)
+				newPolicy.Spec.AllowAutoConverge = new(true)
 			}
 			admitter.admitUpdateAndExpect(oldPolicy, newPolicy, expectAllowed)
 		},
 		Entry("reject on create", false, nil, &v1.DowntimeTuningOptions{
-			InitialMs: pointer.P(int64(10)),
+			InitialMs: new(int64(10)),
 		}, false),
 		Entry("allow unchanged update", true,
-			&v1.DowntimeTuningOptions{InitialMs: pointer.P(int64(10))},
-			&v1.DowntimeTuningOptions{InitialMs: pointer.P(int64(10))},
+			&v1.DowntimeTuningOptions{InitialMs: new(int64(10))},
+			&v1.DowntimeTuningOptions{InitialMs: new(int64(10))},
 			true,
 		),
 		Entry("reject changing value on update", true,
-			&v1.DowntimeTuningOptions{InitialMs: pointer.P(int64(10))},
-			&v1.DowntimeTuningOptions{InitialMs: pointer.P(int64(20))},
+			&v1.DowntimeTuningOptions{InitialMs: new(int64(10))},
+			&v1.DowntimeTuningOptions{InitialMs: new(int64(20))},
 			false,
 		),
 	)
@@ -322,21 +321,21 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 				}
 			}
 			if expectAllowed {
-				newPolicy.Spec.AllowAutoConverge = pointer.P(true)
+				newPolicy.Spec.AllowAutoConverge = new(true)
 			}
 			admitter.admitUpdateAndExpect(oldPolicy, newPolicy, expectAllowed)
 		},
 		Entry("reject on create", false, nil, &v1.StallDetectorOptions{
-			StallMargin: pointer.P(int64(4)),
+			StallMargin: new(int64(4)),
 		}, false),
 		Entry("allow unchanged update", true,
-			&v1.StallDetectorOptions{StallMargin: pointer.P(int64(4))},
-			&v1.StallDetectorOptions{StallMargin: pointer.P(int64(4))},
+			&v1.StallDetectorOptions{StallMargin: new(int64(4))},
+			&v1.StallDetectorOptions{StallMargin: new(int64(4))},
 			true,
 		),
 		Entry("reject changing value on update", true,
-			&v1.StallDetectorOptions{StallMargin: pointer.P(int64(4))},
-			&v1.StallDetectorOptions{StallMargin: pointer.P(int64(8))},
+			&v1.StallDetectorOptions{StallMargin: new(int64(4))},
+			&v1.StallDetectorOptions{StallMargin: new(int64(8))},
 			false,
 		),
 	)

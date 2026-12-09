@@ -33,7 +33,6 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
 )
@@ -43,7 +42,7 @@ var _ = Describe("Validating VMIRS Admitter", func() {
 	vmirsAdmitter := &VMIRSAdmitter{ClusterConfig: config}
 
 	DescribeTable("should reject documents containing unknown or missing fields for", func(data string, validationResult string, gvr metav1.GroupVersionResource, review func(ctx context.Context, ar *admissionv1.AdmissionReview) *admissionv1.AdmissionResponse) {
-		input := map[string]interface{}{}
+		input := map[string]any{}
 		json.Unmarshal([]byte(data), &input)
 
 		ar := &admissionv1.AdmissionReview{
@@ -155,8 +154,8 @@ var _ = Describe("Validating VMIRS Admitter", func() {
 			WithLabel("match", "me").
 			BuildTemplate()
 		template.Spec.Domain.Devices.GPUs = []v1.GPU{
-			{Name: "gpu0", DeviceName: "vendor.com/gpu0", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}}}},
-			{Name: "gpu1", DeviceName: "vendor.com/gpu1", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: pointer.P(true), RamFB: &v1.FeatureState{}}}},
+			{Name: "gpu0", DeviceName: "vendor.com/gpu0", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}}}},
+			{Name: "gpu1", DeviceName: "vendor.com/gpu1", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{Enabled: new(true), RamFB: &v1.FeatureState{}}}},
 		}
 		vmirs := &v1.VirtualMachineInstanceReplicaSet{
 			Spec: v1.VirtualMachineInstanceReplicaSetSpec{

@@ -186,7 +186,7 @@ func (app *SubresourceAPIApp) putRequestHandlerWithErrorPostProcessing(request *
 	}
 }
 
-func (app *SubresourceAPIApp) httpGetRequestHandler(request *restful.Request, response *restful.Response, validate validation, getURL URLResolver, v interface{}) {
+func (app *SubresourceAPIApp) httpGetRequestHandler(request *restful.Request, response *restful.Response, validate validation, getURL URLResolver, v any) {
 	_, url, conn, err := app.prepareConnection(request, validate, getURL)
 	if err != nil {
 		log.Log.Errorf(prepConnectionErrFmt, err.Error())
@@ -358,7 +358,7 @@ func (app *SubresourceAPIApp) FilesystemList(request *restful.Request, response 
 	app.httpGetRequestHandler(request, response, validate, getURL, v1.VirtualMachineInstanceFileSystemList{})
 }
 
-func decodeBody(request *restful.Request, bodyStruct interface{}) *errors.StatusError {
+func decodeBody(request *restful.Request, bodyStruct any) *errors.StatusError {
 	err := yaml.NewYAMLOrJSONDecoder(request.Request.Body, 1024).Decode(&bodyStruct)
 	switch err {
 	case io.EOF, nil:

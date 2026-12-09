@@ -65,6 +65,7 @@ pkg/util/nodes
 pkg/util/ratelimiter
 pkg/util/trace
 pkg/util/webhooks/validating-webhooks
+pkg/virt-api
 pkg/virt-config/featuregate
 pkg/virt-controller
 pkg/virt-handler

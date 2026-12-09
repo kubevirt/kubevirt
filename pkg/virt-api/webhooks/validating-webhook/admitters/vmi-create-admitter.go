@@ -554,12 +554,7 @@ func validateIOThreadsPolicy(field *k8sfield.Path, spec *v1.VirtualMachineInstan
 		return causes
 	}
 	isValidPolicy := func(policy v1.IOThreadsPolicy) bool {
-		for _, p := range validIOThreadsPolicies {
-			if policy == p {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(validIOThreadsPolicies, policy)
 	}
 	if !isValidPolicy(*spec.Domain.IOThreadsPolicy) {
 		causes = append(causes, metav1.StatusCause{

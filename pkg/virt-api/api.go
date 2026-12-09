@@ -1369,7 +1369,7 @@ func (app *virtAPIApp) GetGsInfo() func(_ *restful.Request, response *restful.Re
 }
 
 func error_guestfs(err error, response *restful.Response) {
-	res := map[string]interface{}{}
-	res["guestfs"] = map[string]interface{}{"status": "failed", "error": fmt.Sprintf("%v", err)}
+	res := map[string]any{}
+	res["guestfs"] = map[string]any{"status": "failed", "error": fmt.Sprintf("%v", err)}
 	response.WriteHeaderAndJson(http.StatusInternalServerError, res, restful.MIME_JSON)
 }

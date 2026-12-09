@@ -55,7 +55,7 @@ var _ = Describe("Clone mutating webhook", func() {
 
 		expectedVirtualMachineCloneSpec := vmClone.Spec.DeepCopy()
 		expectedVirtualMachineCloneSpec.Target = &k8sv1.TypedLocalObjectReference{
-			APIGroup: pointer.P(virtualMachineAPIGroup),
+			APIGroup: new(virtualMachineAPIGroup),
 			Kind:     virtualMachineKind,
 			Name:     fmt.Sprintf("clone-%s-%s", expectedVirtualMachineCloneSpec.Source.Name, expectedTargetSuffix),
 		}
@@ -144,7 +144,7 @@ const (
 func withVirtualMachineSource(virtualMachineName string) option {
 	return func(vmClone *clone.VirtualMachineClone) {
 		vmClone.Spec.Source = &k8sv1.TypedLocalObjectReference{
-			APIGroup: pointer.P(virtualMachineAPIGroup),
+			APIGroup: new(virtualMachineAPIGroup),
 			Kind:     virtualMachineKind,
 			Name:     virtualMachineName,
 		}
@@ -154,7 +154,7 @@ func withVirtualMachineSource(virtualMachineName string) option {
 func withVirtualMachineSnapshotSource(virtualMachineSnapshotName string) option {
 	return func(vmClone *clone.VirtualMachineClone) {
 		vmClone.Spec.Source = &k8sv1.TypedLocalObjectReference{
-			APIGroup: pointer.P(virtualMachineSnapshotAPIGroup),
+			APIGroup: new(virtualMachineSnapshotAPIGroup),
 			Kind:     virtualMachineSnapshotKind,
 			Name:     virtualMachineSnapshotName,
 		}
@@ -164,7 +164,7 @@ func withVirtualMachineSnapshotSource(virtualMachineSnapshotName string) option 
 func withVirtualMachineTarget(virtualMachineName string) option {
 	return func(vmClone *clone.VirtualMachineClone) {
 		vmClone.Spec.Target = &k8sv1.TypedLocalObjectReference{
-			APIGroup: pointer.P(virtualMachineAPIGroup),
+			APIGroup: new(virtualMachineAPIGroup),
 			Kind:     virtualMachineKind,
 			Name:     virtualMachineName,
 		}

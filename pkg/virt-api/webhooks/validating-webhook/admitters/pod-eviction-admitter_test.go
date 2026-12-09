@@ -568,7 +568,7 @@ func newHotplugPod(virtLauncherPod *k8sv1.Pod) *k8sv1.Pod {
 			Name:       virtLauncherPod.Name,
 			Kind:       "Pod",
 			APIVersion: "v1",
-			Controller: pointer.P(true),
+			Controller: new(true),
 			UID:        virtLauncherPod.UID,
 		},
 	})
@@ -606,7 +606,7 @@ func newAdmissionReview(evictedPodNamespace, evictedPodName string, requestOpts 
 		Request: &admissionv1.AdmissionRequest{
 			Namespace: evictedPodNamespace,
 			Name:      evictedPodName,
-			DryRun:    pointer.P(requestOpts.dryRunInRequest),
+			DryRun:    new(requestOpts.dryRunInRequest),
 			Kind: metav1.GroupVersionKind{
 				Group:   "policy",
 				Version: "v1",
