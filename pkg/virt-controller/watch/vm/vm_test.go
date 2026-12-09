@@ -107,6 +107,8 @@ var _ = Describe("VirtualMachine", func() {
 			dataSourceInformer, _ := testutils.NewFakeInformerFor(&cdiv1.DataSource{})
 			kvInformer, _ := testutils.NewFakeInformerFor(&v1.KubeVirt{})
 			vmiInformer, _ := testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachineInstance{}, virtcontroller.GetVMIInformerIndexers())
+			migrationInformer, _ := testutils.NewFakeInformerWithIndexersFor(
+				&v1.VirtualMachineInstanceMigration{}, virtcontroller.GetVirtualMachineInstanceMigrationInformerIndexers())
 			vmInformer, _ := testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachine{}, virtcontroller.GetVirtualMachineInformerIndexers())
 			pvcInformer, _ := testutils.NewFakeInformerFor(&k8sv1.PersistentVolumeClaim{})
 			namespaceInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Namespace{})
@@ -144,6 +146,7 @@ var _ = Describe("VirtualMachine", func() {
 			mockQueue = testutils.NewMockWorkQueue(testutils.NewFrozenClockRateLimitingQueue("virt-controller-vm"))
 			controller, _ = NewController(mockQueue,
 				vmiInformer,
+				migrationInformer,
 				vmInformer,
 				dataVolumeInformer,
 				dataSourceInformer,
@@ -8033,6 +8036,8 @@ var _ = Describe("VirtualMachine", func() {
 
 			// Create a minimal controller for testing
 			vmiInformer, _ := testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachineInstance{}, virtcontroller.GetVMIInformerIndexers())
+			migrationInformer, _ := testutils.NewFakeInformerWithIndexersFor(
+				&v1.VirtualMachineInstanceMigration{}, virtcontroller.GetVirtualMachineInstanceMigrationInformerIndexers())
 			vmInformer, _ := testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachine{}, virtcontroller.GetVirtualMachineInformerIndexers())
 			dataVolumeInformer, _ := testutils.NewFakeInformerFor(&cdiv1.DataVolume{})
 			dataSourceInformer, _ := testutils.NewFakeInformerFor(&cdiv1.DataSource{})
@@ -8047,6 +8052,7 @@ var _ = Describe("VirtualMachine", func() {
 					workqueue.TypedRateLimitingQueueConfig[string]{Name: "virt-controller-vm"},
 				),
 				vmiInformer,
+				migrationInformer,
 				vmInformer,
 				dataVolumeInformer,
 				dataSourceInformer,

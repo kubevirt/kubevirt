@@ -36,9 +36,11 @@ import (
 	kvcorev1 "kubevirt.io/client-go/kubevirt/typed/core/v1"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 	virtvsock "kubevirt.io/kubevirt/pkg/virt-handler/vsock"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
@@ -49,6 +51,7 @@ type ConsoleHandler struct {
 	serialLock           *sync.Mutex
 	vncLock              *sync.Mutex
 	vmiStore             cache.Store
+	domainStore          cache.Store
 	usbredir             map[types.UID]UsbredirHandlerVMI
 	usbredirLock         *sync.Mutex
 	vsockDialer          *virtvsock.Dialer
@@ -58,7 +61,7 @@ type UsbredirHandlerVMI struct {
 	stopChans map[int]chan struct{}
 }
 
-func NewConsoleHandler(podIsolationDetector isolation.PodIsolationDetector, vmiStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
+func NewConsoleHandler(podIsolationDetector isolation.PodIsolationDetector, vmiStore cache.Store, domainStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
 	return &ConsoleHandler{
 		podIsolationDetector: podIsolationDetector,
 		serialStopChans:      make(map[types.UID]chan struct{}),
@@ -67,6 +70,7 @@ func NewConsoleHandler(podIsolationDetector isolation.PodIsolationDetector, vmiS
 		vncLock:              &sync.Mutex{},
 		usbredirLock:         &sync.Mutex{},
 		vmiStore:             vmiStore,
+		domainStore:          domainStore,
 		usbredir:             make(map[types.UID]UsbredirHandlerVMI),
 		vsockDialer:          vsockDialer,
 	}
@@ -206,10 +210,8 @@ func (t *ConsoleHandler) VSOCKHandler(request *restful.Request, response *restfu
 		return
 	}
 	if vmi.Status.VSOCKCID == nil {
-		// This should not happen.
-		err := errors.New("VSOCK CID is nil")
-		log.Log.Object(vmi).Error(err.Error())
-		response.WriteError(http.StatusInternalServerError, err)
+		// The CID is allocated once the live-enablement migration completed.
+		writeVSOCKPendingResponse(vmi, response)
 		return
 	}
 	portParam := request.QueryParameter("port")
@@ -229,9 +231,40 @@ func (t *ConsoleHandler) VSOCKHandler(request *restful.Request, response *restfu
 		response.WriteError(http.StatusBadRequest, err)
 		return
 	}
+
+	if !t.domainHasObservedVSOCKDevice(vmi) {
+		writeVSOCKPendingResponse(vmi, response)
+		return
+	}
 	t.stream(vmi, request, response, func() (net.Conn, error) {
 		return t.vsockDialer.Dial(vmi, uint32(port), useTLS)
 	}, make(chan struct{})) // It is legitimate and up to the guest-application to accept multiple connections.
+}
+
+func (t *ConsoleHandler) domainHasObservedVSOCKDevice(vmi *v1.VirtualMachineInstance) bool {
+	obj, exists, err := t.domainStore.GetByKey(controller.VirtualMachineInstanceKey(vmi))
+	if err != nil {
+		log.Log.Object(vmi).Reason(err).Error("Failed to look up the VMI domain")
+		return false
+	}
+	if !exists {
+		return false
+	}
+	domain, ok := obj.(*api.Domain)
+	if !ok || domain.Spec.Metadata.KubeVirt.UID != vmi.UID || domain.DeletionTimestamp != nil {
+		return false
+	}
+	switch domain.Status.Status {
+	case api.Running, api.Blocked, api.Paused, api.PMSuspended:
+		return domain.Spec.Devices.VSOCK != nil
+	default:
+		return false
+	}
+}
+
+func writeVSOCKPendingResponse(vmi *v1.VirtualMachineInstance, response *restful.Response) {
+	log.Log.Object(vmi).Reason(errors.New("VSOCK device is not attached yet")).V(2).Info("Can't establish Vsock connection.")
+	response.WriteError(http.StatusConflict, errors.New("VSOCK device is not attached yet"))
 }
 
 func newStopChan(uid types.UID, lock *sync.Mutex, stopChans map[types.UID]chan struct{}) chan struct{} {

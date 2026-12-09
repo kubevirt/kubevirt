@@ -3347,6 +3347,13 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 				Expect(causes).To(BeEmpty())
 			})
+
+			It("should accept boot-time VSOCK when VSOCKHotplug is disabled", func() {
+				withDisabledFeatureGates(featuregate.VSOCKHotplugGate)
+				vmi.Spec.Domain.Devices.AutoattachVSOCK = new(true)
+				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+				Expect(causes).To(BeEmpty())
+			})
 		})
 
 		Context("feature gate disabled", func() {

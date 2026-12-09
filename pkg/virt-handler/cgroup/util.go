@@ -192,9 +192,10 @@ func generateDeviceRulesForVMI(vmi *v1.VirtualMachineInstance, mountRoot *safepa
 	if vmitrait.IsAutoAttachVSOCK(vmi) {
 		rule, err := newAllowedDeviceRule(mountRoot, "/dev/vhost-vsock", getDeviceRwmPermissions())
 		if err != nil {
-			return nil, err
-		}
-		if rule != nil {
+			if !errors.Is(err, os.ErrNotExist) || !vmi.IsRunning() || vmi.Status.VSOCKCID != nil {
+				return nil, err
+			}
+		} else if rule != nil {
 			log.Log.V(loggingVerbosity).Infof("device rule for volume vsock: %v", rule)
 			vmiDeviceRules = append(vmiDeviceRules, rule)
 		}

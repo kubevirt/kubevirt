@@ -126,6 +126,10 @@ func (config *ClusterConfig) VSOCKEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.VSOCKGate)
 }
 
+func (config *ClusterConfig) VSOCKHotplugEnabled() bool {
+	return config.IsFeatureGateEnabled(featuregate.VSOCKHotplugGate)
+}
+
 func (config *ClusterConfig) MultiArchitectureEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.MultiArchitecture)
 }

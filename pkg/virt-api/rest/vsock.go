@@ -54,5 +54,12 @@ func validateVMIForVSOCK(vmi *v1.VirtualMachineInstance) *errors.StatusError {
 		log.Log.Object(vmi).Reason(err).Error("Can't establish Vsock connection.")
 		return errors.NewBadRequest(err.Error())
 	}
+	if vmi.Status.VSOCKCID == nil {
+		// The device is requested but not attached to the running VMI yet,
+		// for example while a live enablement is in flight.
+		err := fmt.Errorf("VSOCK device is not attached yet")
+		log.Log.Object(vmi).Reason(err).V(2).Info("Can't establish Vsock connection.")
+		return errors.NewConflict(v1.Resource("virtualmachineinstances"), vmi.Name, err)
+	}
 	return nil
 }

@@ -65,6 +65,21 @@ var _ = Describe("test configuration", func() {
 		Entry("is enabled with both gates", []string{"IncrementalBackup", "OfflineIncrementalBackup"}, nil, true),
 	)
 
+	DescribeTable("when VSOCKHotplug feature gate", func(gates, disabledGates []string, enabled bool) {
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+			DeveloperConfiguration: &v1.DeveloperConfiguration{
+				FeatureGates:         gates,
+				DisabledFeatureGates: disabledGates,
+			},
+		})
+		Expect(clusterConfig.VSOCKHotplugEnabled()).To(Equal(enabled))
+		Expect(clusterConfig.VSOCKEnabled()).To(BeTrue())
+	},
+		Entry("defaults to disabled without changing boot-time VSOCK", nil, nil, false),
+		Entry("can be enabled independently", []string{featuregate.VSOCKHotplugGate}, nil, true),
+		Entry("can be disabled without changing boot-time VSOCK", nil, []string{featuregate.VSOCKHotplugGate}, false),
+	)
+
 	trueValue := true
 	falseValue := false
 

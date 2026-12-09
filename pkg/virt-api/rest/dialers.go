@@ -22,6 +22,7 @@ package rest
 import (
 	"fmt"
 	"net"
+	"net/http"
 
 	"github.com/gorilla/websocket"
 
@@ -55,7 +56,11 @@ func (h handlerDial) Dial(vmi *v1.VirtualMachineInstance) (*websocket.Conn, *k8s
 	}
 	conn, resp, err := kvcorev1.Dial(url, h.app.handlerTLSConfiguration)
 	if err != nil {
-		return nil, k8serrors.NewInternalError(kvcorev1.EnrichError(err, resp))
+		err = kvcorev1.EnrichError(err, resp)
+		if resp != nil && resp.StatusCode == http.StatusConflict {
+			return nil, k8serrors.NewConflict(v1.Resource("virtualmachineinstances"), vmi.Name, err)
+		}
+		return nil, k8serrors.NewInternalError(err)
 	}
 	return conn, nil
 }

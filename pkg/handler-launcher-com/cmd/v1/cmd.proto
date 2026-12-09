@@ -154,6 +154,7 @@ message EmptyRequest {}
 message Response {
   bool success = 1;
   string message = 2;
+  string error_reason = 3;
 }
 
 message DomainResponse {

@@ -31,6 +31,13 @@ import (
 )
 
 var _ = Describe("Feature Gate", func() {
+	It("should register VSOCKHotplug as Alpha independently of VSOCK", func() {
+		Expect(featuregate.FeatureGateInfo(featuregate.VSOCKHotplugGate)).To(Equal(&featuregate.FeatureGate{
+			Name: featuregate.VSOCKHotplugGate, State: featuregate.Alpha,
+		}))
+		Expect(featuregate.FeatureGateInfo(featuregate.VSOCKGate).State).To(Equal(featuregate.Beta))
+	})
+
 	It("register a simple FG, expect default warning", func() {
 		fg := featuregate.FeatureGate{Name: "my-fg", State: featuregate.GA}
 

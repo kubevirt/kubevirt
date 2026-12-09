@@ -40,6 +40,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	k8serrors "k8s.io/apimachinery/pkg/util/errors"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"k8s.io/client-go/kubernetes/fake"
@@ -51,12 +52,14 @@ import (
 	clientgoapi "kubevirt.io/client-go/api"
 	"kubevirt.io/client-go/kubecli"
 	kubevirtfake "kubevirt.io/client-go/kubevirt/fake"
+	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/certificates"
 	"kubevirt.io/kubevirt/pkg/checkpoint"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
+	com "kubevirt.io/kubevirt/pkg/handler-launcher-com"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -4487,3 +4490,59 @@ func withDiskVolume(vmi *v1.VirtualMachineInstance, volumeStatus *v1.VolumeStatu
 		},
 	})
 }
+
+var _ = Describe("handleSyncError", func() {
+	var controller *VirtualMachineController
+
+	BeforeEach(func() {
+		controller = &VirtualMachineController{BaseController: &BaseController{logger: log.Log}}
+	})
+
+	synchronizedCondition := func(vmi *v1.VirtualMachineInstance) *v1.VirtualMachineInstanceCondition {
+		return virtcontroller.NewVirtualMachineInstanceConditionManager().
+			GetCondition(vmi, v1.VirtualMachineInstanceSynchronized)
+	}
+
+	DescribeTable("should set the Synchronized condition reason",
+		func(syncErr error, expectedReason string) {
+			vmi := clientgoapi.NewMinimalVMI("testvmi")
+
+			controller.handleSyncError(vmi, virtcontroller.NewVirtualMachineInstanceConditionManager(), syncErr)
+
+			cond := synchronizedCondition(vmi)
+			Expect(cond).NotTo(BeNil())
+			Expect(cond.Status).To(Equal(k8sv1.ConditionFalse))
+			Expect(cond.Reason).To(Equal(expectedReason))
+		},
+		Entry("for a VSOCK live attachment failure",
+			fmt.Errorf("%w: no more PCI slots", com.ErrVSOCKHotplugFailed),
+			com.VSOCKHotplugFailedReason,
+		),
+		Entry("for a generic synchronization failure",
+			fmt.Errorf("boom"),
+			"Synchronizing with the Domain failed.",
+		),
+	)
+
+	It("should match the sentinel through the tolerated-features aggregate", func() {
+		vmi := clientgoapi.NewMinimalVMI("testvmi")
+		syncErr := k8serrors.NewAggregate([]error{
+			fmt.Errorf("%w: no more PCI slots", com.ErrVSOCKHotplugFailed),
+		})
+
+		controller.handleSyncError(vmi, virtcontroller.NewVirtualMachineInstanceConditionManager(), syncErr)
+
+		Expect(synchronizedCondition(vmi).Reason).To(Equal(com.VSOCKHotplugFailedReason))
+	})
+
+	It("should remove the condition when the sync succeeds", func() {
+		vmi := clientgoapi.NewMinimalVMI("testvmi")
+		vmi.Status.Conditions = []v1.VirtualMachineInstanceCondition{
+			{Type: v1.VirtualMachineInstanceSynchronized, Status: k8sv1.ConditionFalse, Reason: com.VSOCKHotplugFailedReason},
+		}
+
+		controller.handleSyncError(vmi, virtcontroller.NewVirtualMachineInstanceConditionManager(), nil)
+
+		Expect(synchronizedCondition(vmi)).To(BeNil())
+	})
+})

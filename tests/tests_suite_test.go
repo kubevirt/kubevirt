@@ -25,9 +25,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	ginkgo_reporters "github.com/onsi/ginkgo/v2/reporters"
+	. "github.com/onsi/gomega"
 	"k8s.io/apimachinery/pkg/api/equality"
 
 	"kubevirt.io/kubevirt/tests/decorators"
@@ -229,9 +231,9 @@ func testCleanup() {
 	GinkgoWriter.Println("Global test cleanup ended.")
 }
 
-// resetToDefaultConfig resets the config to the state found when the test suite started. It will wait for the config to
-// be propagated to all components before it returns. It will only update the configuration and wait for it to be
-// propagated if the current config in use does not match the original one.
+// resetToDefaultConfig resets the config and the workload update strategy to the state found when the test suite
+// started. It will wait for the config to be propagated to all components before it returns. It will only update the
+// configuration and wait for it to be propagated if the current config in use does not match the original one.
 func resetToDefaultConfig() {
 	if !CurrentSpecReport().IsSerial {
 		// Tests which alter the global kubevirt config must be run serial, therefore, if we run in parallel
@@ -239,8 +241,26 @@ func resetToDefaultConfig() {
 		return
 	}
 	current := libkubevirt.GetCurrentKv(kubevirt.Client())
-	if equality.Semantic.DeepEqual(current.Spec.Configuration, testsuite.KubeVirtDefaultConfig) {
+	if equality.Semantic.DeepEqual(current.Spec.Configuration, testsuite.KubeVirtDefaultConfig) &&
+		equality.Semantic.DeepEqual(current.Spec.WorkloadUpdateStrategy, testsuite.KubeVirtDefaultWorkloadUpdateStrategy) {
 		return
 	}
 	config.UpdateKubeVirtConfigValueAndWait(testsuite.KubeVirtDefaultConfig)
+	if !equality.Semantic.DeepEqual(current.Spec.WorkloadUpdateStrategy, testsuite.KubeVirtDefaultWorkloadUpdateStrategy) {
+		restoreDefaultWorkloadUpdateStrategy()
+	}
+}
+
+func restoreDefaultWorkloadUpdateStrategy() {
+	err := config.RegisterKubevirtConfigChange(
+		config.WithWorkloadUpdateStrategy(&testsuite.KubeVirtDefaultWorkloadUpdateStrategy),
+	)
+	Expect(err).ToNot(HaveOccurred())
+
+	currentKv := libkubevirt.GetCurrentKv(kubevirt.Client())
+	config.WaitForConfigToBePropagatedToComponent(
+		"kubevirt.io=virt-controller",
+		currentKv.ResourceVersion,
+		config.ExpectResourceVersionToBeLessEqualThanConfigVersion,
+		time.Minute)
 }
