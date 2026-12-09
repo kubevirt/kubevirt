@@ -33,8 +33,8 @@ var gpuRecordingRules = []operatorrules.RecordingRule{
 		MetricType: operatormetrics.GaugeType,
 		Expr: intstr.FromString(
 			"sum by(namespace, name, node, uuid, resource) (" +
-				"label_replace(max by (UUID) (DCGM_FI_DEV_MEM_COPY_UTIL), 'uuid', '$1', 'UUID', '(.*)') * " +
-				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info) / 100"),
+				"label_replace(max by (UUID) (DCGM_FI_DEV_MEMORY_UTIL_RATIO), 'uuid', '$1', 'UUID', '(.*)') * " +
+				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info)"),
 	},
 	{
 		MetricsOpts: operatormetrics.MetricOpts{
@@ -44,8 +44,8 @@ var gpuRecordingRules = []operatorrules.RecordingRule{
 		MetricType: operatormetrics.GaugeType,
 		Expr: intstr.FromString(
 			"sum by(namespace, name, node, uuid, resource) (" +
-				"label_replace(max by (UUID) (DCGM_FI_DEV_GPU_UTIL), 'uuid', '$1', 'UUID', '(.*)') * " +
-				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info) / 100"),
+				"label_replace(max by (UUID) (DCGM_FI_DEV_GPU_UTIL_RATIO), 'uuid', '$1', 'UUID', '(.*)') * " +
+				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info)"),
 	},
 	{
 		MetricsOpts: operatormetrics.MetricOpts{
@@ -66,8 +66,8 @@ var gpuRecordingRules = []operatorrules.RecordingRule{
 		MetricType: operatormetrics.GaugeType,
 		Expr: intstr.FromString(
 			"sum by(namespace, name, node, uuid, resource) (" +
-				"label_replace(max by (UUID) (DCGM_FI_DEV_FB_FREE), 'uuid', '$1', 'UUID', '(.*)') * " +
-				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info) * 1024 * 1024"),
+				"label_replace(max by (UUID) (DCGM_FI_DEV_FB_FREE_BYTES), 'uuid', '$1', 'UUID', '(.*)') * " +
+				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info)"),
 	},
 	{
 		MetricsOpts: operatormetrics.MetricOpts{
@@ -77,7 +77,7 @@ var gpuRecordingRules = []operatorrules.RecordingRule{
 		MetricType: operatormetrics.GaugeType,
 		Expr: intstr.FromString(
 			"sum by(namespace, name, node, uuid, resource) (" +
-				"label_replace(max by (UUID) (DCGM_FI_DEV_FB_USED), 'uuid', '$1', 'UUID', '(.*)') * " +
-				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info) * 1024 * 1024"),
+				"label_replace(max by (UUID) (DCGM_FI_DEV_FB_USED_BYTES), 'uuid', '$1', 'UUID', '(.*)') * " +
+				"on(uuid) group_left(namespace, name, node, resource) kubevirt_vmi_gpu_info)"),
 	},
 }
