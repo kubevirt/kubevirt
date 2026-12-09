@@ -432,6 +432,7 @@ var _ = Describe("Manager", func() {
 			PermanentVolumes:  permanentVolumes,
 			FreePageReporting: isFreePageReportingEnabled(freePageReportingDisabled, vmi),
 			SerialConsoleLog:  isSerialConsoleLogEnabled(serialConsoleLogDisabled, vmi),
+			VMCoreInfoEnabled: isVMCoreInfoEnabled(vmi),
 			CPUSet:            []int{0, 1, 2, 3, 4, 5},
 			Topology:          topology,
 		}
@@ -1777,6 +1778,7 @@ var _ = Describe("Manager", func() {
 					PermanentVolumes:  permanentVolumes,
 					FreePageReporting: isFreePageReportingEnabled(freePageReportingDisabled, vmi),
 					SerialConsoleLog:  isSerialConsoleLogEnabled(serialConsoleLogDisabled, vmi),
+					VMCoreInfoEnabled: isVMCoreInfoEnabled(vmi),
 					CPUSet:            []int{0, 1, 2, 3, 4, 5},
 					Topology:          topology,
 					IOMMUFDEnabled:    true,
@@ -4696,6 +4698,23 @@ var _ = Describe("Manager helper functions", func() {
 			expectZeroQuantity(tmpDir)
 		})
 
+	})
+
+	Context("isVMCoreInfoEnabled", func() {
+		DescribeTable("should only enable VMCoreInfo when requested by the VMI", func(enabled *bool, expected bool) {
+			vmi := libvmi.New()
+			if enabled != nil {
+				vmi.Spec.Domain.Features = &v1.Features{
+					Vmcoreinfo: &v1.FeatureState{Enabled: enabled},
+				}
+			}
+
+			Expect(isVMCoreInfoEnabled(vmi)).To(Equal(expected))
+		},
+			Entry("when not set in the VMI", nil, false),
+			Entry("when explicitly enabled in the VMI", virtpointer.P(true), true),
+			Entry("when explicitly disabled in the VMI", virtpointer.P(false), false),
+		)
 	})
 
 	Context("isPVCBacked", func() {

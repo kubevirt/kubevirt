@@ -71,4 +71,5 @@ type ConverterContext struct {
 	VSOCKProcPath                   string
 	SCSIMultiIOThreadEnabled        bool
 	MultiIOThreadAutoPolicyEnabled  bool
+	VMCoreInfoEnabled               bool
 }
