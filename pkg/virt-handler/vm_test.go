@@ -3747,11 +3747,13 @@ var _ = Describe("VirtualMachineInstance", func() {
 	})
 
 	Context("decentralized live migration source ghost-record cleanup", func() {
-		// A decentralized source stays IsMigrationSource()==true forever (TargetState is
-		// never cleared), so the source ghost record must be cleaned once the VMI is final -
-		// for BOTH terminal phases (Succeeded and Failed), since MigrationSourceController
-		// never deletes it. Otherwise a same-name/new-UID receiver fails to register with
-		// "differing UID".
+		// On success, a decentralized source keeps TargetState (Halted runstrategy still
+		// needs IsDecentralizedMigration), so IsMigrationSource() stays true. On failure the
+		// MigrationSourceController clears SourceState/TargetState, but the VM controller may
+		// still see a final VMI before that clear lands. Either way the source ghost record
+		// must be cleaned once the VMI is final for BOTH terminal phases, since
+		// MigrationSourceController never deletes it. Otherwise a same-name/new-UID receiver
+		// fails to register with "differing UID".
 		DescribeTable("cleans up the source ghost record so a same-name receiver can start", func(finalPhase v1.VirtualMachineInstancePhase) {
 			const (
 				vmiName  = "testvmi"
@@ -3767,8 +3769,9 @@ var _ = Describe("VirtualMachineInstance", func() {
 			targetNodeAddr := "10.0.0.2"
 			migrationUID := types.UID("mig-uid-1234")
 
-			// TargetState's Sync/Node addresses keep IsMigrationSource() true forever; an
-			// EndTimestamp flips the migration from "in progress" to "completed".
+			// TargetState's Sync/Node addresses keep IsMigrationSource() true until the
+			// source controller clears them after failure (success leaves them for Halted).
+			// An EndTimestamp flips the migration from "in progress" to "completed".
 			// An ended migration is always a terminal one: failPostMigration and the
 			// target's finalization set EndTimestamp together with Completed/Failed.
 			decentralizedMigrationState := func(end *metav1.Time) *v1.VirtualMachineInstanceMigrationState {
@@ -3837,7 +3840,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			vmi.Status.Phase = finalPhase
 			vmi.Status.MigrationState = decentralizedMigrationState(&end)
 			Expect(vmi.IsFinal()).To(BeTrue(), "sanity: source VMI must be in a final phase")
-			Expect(vmi.IsMigrationSource()).To(BeTrue(), "sanity: a decentralized source stays IsMigrationSource forever")
+			Expect(vmi.IsMigrationSource()).To(BeTrue(), "sanity: TargetState still present so IsMigrationSource is true for this VM-controller path")
 			Expect(controller.vmiStore.Update(vmi)).To(Succeed())
 			_, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(vmiNs).Update(context.TODO(), vmi, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())

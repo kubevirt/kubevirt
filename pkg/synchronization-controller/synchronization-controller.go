@@ -1111,6 +1111,12 @@ func (s *SynchronizationController) handleSourceState(ctx context.Context, vmi *
 		}
 	}
 	if outboundConnection == nil {
+		// No peer to notify. Once the source VMIM is gone or final and the VMI
+		// already records a finished failure, drop ephemeral sync state locally.
+		if isFailedDecentralizedMigrationDone(vmi.Status.MigrationState) &&
+			(migration == nil || migration.IsFinal()) {
+			return s.clearEphemeralMigrationStatesAfterFailedSync(ctx, origVMI, vmi)
+		}
 		if !syncAddressChanged {
 			log.Log.Object(vmi).V(4).Info("no synchronization connection found for source, doing nothing")
 			return nil
@@ -1153,7 +1159,14 @@ func (s *SynchronizationController) handleSourceState(ctx context.Context, vmi *
 		return err
 	}
 
-	if syncAddressChanged {
+	// After a successful peer push of a finished failure, drop SourceState/TargetState
+	// locally. virt-handler only releases IsMigrationSource (NodeAddress); this controller
+	// owns teardown of the sync coordinates once the peer has been notified.
+	if isFailedDecentralizedMigrationDone(vmi.Status.MigrationState) {
+		if err := s.clearEphemeralMigrationStatesAfterFailedSync(ctx, origVMI, vmi); err != nil {
+			return err
+		}
+	} else if syncAddressChanged {
 		if err := s.patchVMI(ctx, origVMI, vmi); err != nil {
 			return fmt.Errorf("failed to patch VMI with source sync address: %v", err)
 		}
@@ -1921,6 +1934,48 @@ func patchMigrationStateField[T any](patchSet *patch.PatchSet, field string, ori
 			patch.WithReplace(path, new),
 		)
 	}
+}
+
+func isFailedDecentralizedMigrationDone(ms *virtv1.VirtualMachineInstanceMigrationState) bool {
+	return ms != nil && ms.Failed && ms.EndTimestamp != nil
+}
+
+// clearEphemeralMigrationStatesAfterFailedSync removes SourceState/TargetState
+// after a failed decentralized migration has been pushed to the peer (or when
+// there is no peer left to notify). Uses a dedicated remove patch so it still
+// works when MigrationState.Completed is already true (patchVMI would no-op).
+func (s *SynchronizationController) clearEphemeralMigrationStatesAfterFailedSync(ctx context.Context, origVMI, vmi *virtv1.VirtualMachineInstance) error {
+	ms := origVMI.Status.MigrationState
+	if ms == nil || (ms.SourceState == nil && ms.TargetState == nil) {
+		return nil
+	}
+
+	// Build an explicit remove patch. Replacing pointer fields with null is
+	// ambiguous for omitempty CRD fields; remove matches teardown intent.
+	patchSet := patch.New()
+	if ms.SourceState != nil {
+		patchSet.AddOption(
+			patch.WithTest("/status/migrationState/sourceState", ms.SourceState),
+			patch.WithRemove("/status/migrationState/sourceState"),
+		)
+	}
+	if ms.TargetState != nil {
+		patchSet.AddOption(
+			patch.WithTest("/status/migrationState/targetState", ms.TargetState),
+			patch.WithRemove("/status/migrationState/targetState"),
+		)
+	}
+	patchBytes, err := patchSet.GeneratePayload()
+	if err != nil {
+		return err
+	}
+	log.Log.Object(vmi).V(2).Info("clearing ephemeral SourceState/TargetState after failed decentralized migration sync")
+	if _, err := s.client.VirtualMachineInstance(origVMI.Namespace).Patch(ctx, origVMI.Name, types.JSONPatchType, patchBytes, metav1.PatchOptions{}); err != nil {
+		return fmt.Errorf("failed to clear ephemeral migration state after failed sync: %w", err)
+	}
+	vmi.Status.MigrationState.SourceState = nil
+	vmi.Status.MigrationState.TargetState = nil
+	return nil
 }
 
 func indexByActiveVmiName(obj interface{}) ([]string, error) {

@@ -750,7 +750,10 @@ func (v *VirtualMachineInstance) IsTargetPreparing(migration *VirtualMachineInst
 // XOR becomes false and callers incorrectly treat a still-decentralized VMI as
 // local (for example skipping the source Succeeded transition after handoff).
 // Presence of either SyncAddress is the durable signal for the full lifetime
-// until SourceState/TargetState are cleared on the target after success.
+// until SourceState/TargetState are cleared: on the target after any finished
+// migration, and on the source after failure (virt-handler clears NodeAddress
+// to leave IsMigrationSource; the synchronization controller clears the rest
+// after pushing status to the peer).
 func (v *VirtualMachineInstance) IsDecentralizedMigration() bool {
 	return v.Status.MigrationState != nil &&
 		v.Status.MigrationState.TargetState != nil &&
