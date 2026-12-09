@@ -506,12 +506,21 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 			log.Log.Errorf("failed to update the interface status: %v", err)
 		}
 
+		// Remove a hotplug condition once the spec matches what the guest is running.
+		// A condition left behind can still start a migration.
+		vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
 		if c.requireCPUHotplug(vmiCopy) {
 			syncHotplugCondition(vmiCopy, virtv1.VirtualMachineInstanceVCPUChange)
+		} else if vmiConditions.HasCondition(vmiCopy, virtv1.VirtualMachineInstanceVCPUChange) {
+			vmiConditions.RemoveCondition(vmiCopy, virtv1.VirtualMachineInstanceVCPUChange)
+			log.Log.Object(vmiCopy).V(4).Infof("removing hotplug condition %s", virtv1.VirtualMachineInstanceVCPUChange)
 		}
 
 		if c.requireMemoryHotplug(vmiCopy) {
 			c.syncMemoryHotplug(vmiCopy)
+		} else if vmiConditions.HasCondition(vmiCopy, virtv1.VirtualMachineInstanceMemoryChange) {
+			vmiConditions.RemoveCondition(vmiCopy, virtv1.VirtualMachineInstanceMemoryChange)
+			log.Log.Object(vmiCopy).V(4).Infof("removing hotplug condition %s", virtv1.VirtualMachineInstanceMemoryChange)
 		}
 
 		if c.requireVolumesUpdate(vmiCopy) {

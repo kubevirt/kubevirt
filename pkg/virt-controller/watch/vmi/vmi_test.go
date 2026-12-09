@@ -3091,6 +3091,60 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 
 				Expect(vmi.Status.Memory).To(BeNil(), "Memory status should remain nil")
 			})
+
+			It("should remove MemoryChange when guest memory matches the requested memory", func() {
+				guestMemory := resource.MustParse("128Mi")
+				vmi := newPendingVirtualMachine("testvmi")
+				vmi.Status.Phase = virtv1.Running
+				vmi.Status.Memory = &virtv1.MemoryStatus{
+					GuestAtBoot:    &guestMemory,
+					GuestCurrent:   &guestMemory,
+					GuestRequested: &guestMemory,
+				}
+				vmi.Spec.Domain.Memory = &virtv1.Memory{
+					Guest:    &guestMemory,
+					MaxGuest: &guestMemory,
+				}
+				kvcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
+					Type:   virtv1.VirtualMachineInstanceMemoryChange,
+					Status: k8sv1.ConditionTrue,
+				})
+
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+				addActivePods(vmi, pod.UID, "")
+				addVirtualMachine(vmi)
+				addPod(pod)
+
+				sanityExecute()
+				expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, Not(ContainElement(MatchFields(IgnoreExtras,
+					Fields{
+						"Type": BeEquivalentTo(virtv1.VirtualMachineInstanceMemoryChange),
+					})),
+				))
+			})
+		})
+
+		It("should remove HotVCPUChange when the CPU spec matches the running topology", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Running
+			vmi.Spec.Domain.CPU = &virtv1.CPU{Sockets: 1, Cores: 1, Threads: 1, MaxSockets: 4}
+			vmi.Status.CurrentCPUTopology = &virtv1.CPUTopology{Sockets: 1, Cores: 1, Threads: 1}
+			kvcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
+				Type:   virtv1.VirtualMachineInstanceVCPUChange,
+				Status: k8sv1.ConditionTrue,
+			})
+
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+			addActivePods(vmi, pod.UID, "")
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+			expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, Not(ContainElement(MatchFields(IgnoreExtras,
+				Fields{
+					"Type": BeEquivalentTo(virtv1.VirtualMachineInstanceVCPUChange),
+				})),
+			))
 		})
 	})
 

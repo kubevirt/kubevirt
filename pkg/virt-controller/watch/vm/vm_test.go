@@ -169,6 +169,9 @@ var _ = Describe("VirtualMachine", func() {
 			virtClient.EXPECT().VirtualMachine(metav1.NamespaceDefault).Return(
 				virtFakeClient.KubevirtV1().VirtualMachines(metav1.NamespaceDefault),
 			).AnyTimes()
+			virtClient.EXPECT().VirtualMachineInstanceMigration(metav1.NamespaceDefault).Return(
+				virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(metav1.NamespaceDefault),
+			).AnyTimes()
 			// TODO Remove GeneratedKubeVirtClient
 			virtClient.EXPECT().GeneratedKubeVirtClient().Return(virtFakeClient).AnyTimes()
 
@@ -5632,6 +5635,289 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(err).NotTo(HaveOccurred())
 					Expect(vm).To(matcher.HaveConditionTrue(v1.VirtualMachineRestartRequired))
 				})
+
+				It("should cancel an unlanded CPU hotplug when sockets return to the running count", func() {
+					resources := v1.ResourceRequirements{
+						Requests: k8sv1.ResourceList{
+							k8sv1.ResourceCPU: resource.MustParse("100m"),
+						},
+						Limits: k8sv1.ResourceList{
+							k8sv1.ResourceCPU: resource.MustParse("200m"),
+						},
+					}
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.Resources = resources
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					vmi.Spec.Domain.Resources = v1.ResourceRequirements{
+						Requests: k8sv1.ResourceList{
+							k8sv1.ResourceCPU: resource.MustParse("200m"),
+						},
+						Limits: k8sv1.ResourceList{
+							k8sv1.ResourceCPU: resource.MustParse("300m"),
+						},
+					}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1, Cores: 1, Threads: 1}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-pending", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					userMigration := workloadUpdateMigration(vm.Namespace, "user-migration", vmi.Name, v1.MigrationScheduling)
+					delete(userMigration.Annotations, v1.WorkloadUpdateMigrationAnnotation)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), userMigration, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					finished := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-done", vmi.Name, v1.MigrationSucceeded)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), finished, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(1)))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Cpu().String()).To(Equal("100m"))
+					Expect(updatedVMI.Spec.Domain.Resources.Limits.Cpu().String()).To(Equal("200m"))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeFalse())
+
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), userMigration.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), finished.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should keep the workload migration when the CPU spec patch fails", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1, Cores: 1, Threads: 1}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-pending", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					virtFakeClient.PrependReactor("patch", "virtualmachineinstances", func(testing.Action) (bool, runtime.Object, error) {
+						return true, nil, fmt.Errorf("conflict")
+					})
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(MatchError(ContainSubstring("conflict")))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeTrue())
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should not delete a workload migration whose target domain is already ready", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1}
+					ready := metav1.Now()
+					vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+						TargetNodeDomainReadyTimestamp: &ready,
+					}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-handed-off", vmi.Name, v1.MigrationScheduled)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(Succeed())
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(1)))
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should set RestartRequired when sockets drop below a hotplug that already landed", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 2, Cores: 1, Threads: 1}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(Succeed())
+					cond := virtcontroller.NewVirtualMachineConditionManager().GetCondition(vm, v1.VirtualMachineRestartRequired)
+					Expect(cond).NotTo(BeNil())
+					Expect(cond.Status).To(Equal(k8sv1.ConditionTrue))
+					Expect(cond.Message).To(Equal("Reduction of CPU socket count requires a restart"))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeTrue())
+				})
+
+				It("should cancel an unlanded CPU hotplug when the VM controller syncs", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					// Store the started spec. A socket change is live-updatable, so sync
+					// must reach the hotplug handler without setting RestartRequired.
+					Expect(controller.crIndexer.Add(createVMRevision(vm))).To(Succeed())
+
+					vmi := SetupVMIFromVM(vm)
+					watchtesting.MarkAsReady(vmi)
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1, Cores: 1, Threads: 1}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(controller.vmiIndexer.Add(vmi)).To(Succeed())
+
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-sync", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					vm.Spec.Template.Spec.Domain.CPU.Sockets = 1
+					vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					addVirtualMachine(vm)
+
+					sanityExecute(vm)
+
+					updatedVM, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVM).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+					Expect(updatedVM).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineFailure))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(1)))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeFalse())
+
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				})
+
+				It("should reject a further CPU increase while a hotplug has not landed", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 3, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+
+					err := controller.handleCPUChangeRequest(vm, vmi)
+					Expect(err).To(MatchError(ContainSubstring("another CPU hotplug is in progress")))
+					Expect(vmi.Spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+				})
+
+				It("should lower an unlanded CPU hotplug to a count between the running topology and the spec", func() {
+					resources := v1.ResourceRequirements{
+						Requests: k8sv1.ResourceList{
+							k8sv1.ResourceCPU: resource.MustParse("100m"),
+						},
+					}
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.Resources = resources
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 4, MaxSockets: 4}
+					vmi.Spec.Domain.Resources = v1.ResourceRequirements{
+						Requests: k8sv1.ResourceList{
+							k8sv1.ResourceCPU: resource.MustParse("400m"),
+						},
+					}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-pending", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(Succeed())
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Cpu().String()).To(Equal("200m"))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeTrue())
+
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				})
+
+				It("should set RestartRequired when sockets drop below the running topology during an unlanded hotplug", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, MaxSockets: 4}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 4, MaxSockets: 4}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 2}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionTrue(v1.VirtualMachineRestartRequired))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeFalse())
+				})
 			})
 
 			Context("Memory", func() {
@@ -5724,7 +6010,7 @@ var _ = Describe("VirtualMachine", func() {
 					}),
 				)
 
-				It("should not patch VMI if memory hotplug is already in progress", func() {
+				It("should set RestartRequired when memory drops below boot memory while a hotplug condition is set", func() {
 					vm, _ := watchtesting.DefaultVirtualMachine(true)
 					newMemory := resource.MustParse("128Mi")
 					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &newMemory}
@@ -5751,13 +6037,279 @@ var _ = Describe("VirtualMachine", func() {
 						Status: k8sv1.ConditionTrue,
 					})
 
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionTrue(v1.VirtualMachineRestartRequired))
+					Expect(vmi.Spec.Domain.Memory.Guest.Cmp(guestMemory)).To(Equal(0))
+				})
+
+				It("should cancel an unlanded memory hotplug when guest memory returns to the running size", func() {
+					runningMemory := resource.MustParse("1Gi")
+					admittedMemory := resource.MustParse("2Gi")
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Architecture = "amd64"
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &runningMemory}
+					vm.Spec.Template.Spec.Domain.Resources.Limits = k8sv1.ResourceList{
+						k8sv1.ResourceMemory: resource.MustParse("4Gi"),
+					}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Architecture = "amd64"
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &admittedMemory, MaxGuest: &maxGuestFromSpec}
+					vmi.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
+						k8sv1.ResourceMemory: admittedMemory,
+					}
+					vmi.Spec.Domain.Resources.Limits = k8sv1.ResourceList{
+						k8sv1.ResourceMemory: resource.MustParse("5Gi"),
+					}
+					vmi.Status.Memory = &v1.MemoryStatus{
+						GuestAtBoot:    &runningMemory,
+						GuestCurrent:   &runningMemory,
+						GuestRequested: &runningMemory,
+					}
+					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceIsMigratable,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceMemoryChange,
+						Status: k8sv1.ConditionTrue,
+					})
+
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-mem", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.Memory.Guest.Cmp(runningMemory)).To(Equal(0))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Memory().Cmp(runningMemory)).To(Equal(0))
+					Expect(updatedVMI.Spec.Domain.Resources.Limits.Memory().Cmp(resource.MustParse("4Gi"))).To(Equal(0))
+					Expect(vmiCondManager.HasCondition(updatedVMI, v1.VirtualMachineInstanceMemoryChange)).To(BeFalse())
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				})
+
+				It("should keep the workload migration when the memory spec patch fails", func() {
+					runningMemory := resource.MustParse("1Gi")
+					admittedMemory := resource.MustParse("2Gi")
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Architecture = "amd64"
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &runningMemory}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Architecture = "amd64"
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &admittedMemory, MaxGuest: &maxGuestFromSpec}
+					vmi.Status.Memory = &v1.MemoryStatus{
+						GuestAtBoot:    &runningMemory,
+						GuestCurrent:   &runningMemory,
+						GuestRequested: &runningMemory,
+					}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceMemoryChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-mem", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					virtFakeClient.PrependReactor("patch", "virtualmachineinstances", func(testing.Action) (bool, runtime.Object, error) {
+						return true, nil, fmt.Errorf("conflict")
+					})
+
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(MatchError(ContainSubstring("conflict")))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.Memory.Guest.Cmp(admittedMemory)).To(Equal(0))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceMemoryChange)).To(BeTrue())
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+				})
+
+				It("should lower an unlanded memory hotplug below the running guest when it stays above boot memory", func() {
+					bootMemory := resource.MustParse("1Gi")
+					runningMemory := resource.MustParse("2Gi")
+					admittedMemory := resource.MustParse("4Gi")
+					requestedMemory := resource.MustParse("1536Mi")
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Architecture = "amd64"
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &requestedMemory}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Architecture = "amd64"
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &admittedMemory, MaxGuest: &maxGuestFromSpec}
+					vmi.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
+						k8sv1.ResourceMemory: admittedMemory,
+					}
+					vmi.Status.Memory = &v1.MemoryStatus{
+						GuestAtBoot:    &bootMemory,
+						GuestCurrent:   &runningMemory,
+						GuestRequested: &runningMemory,
+					}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceIsMigratable,
+						Status: k8sv1.ConditionTrue,
+					})
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceMemoryChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-mem-shrink", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.Memory.Guest.Cmp(requestedMemory)).To(Equal(0))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Memory().Cmp(requestedMemory)).To(Equal(0))
+					Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().HasCondition(updatedVMI, v1.VirtualMachineInstanceMemoryChange)).To(BeTrue())
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				})
+
+				It("should reject a further memory increase while a hotplug has not landed", func() {
+					runningMemory := resource.MustParse("1Gi")
+					admittedMemory := resource.MustParse("2Gi")
+					largerMemory := resource.MustParse("3Gi")
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Architecture = "amd64"
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &largerMemory}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Spec.Architecture = "amd64"
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &admittedMemory, MaxGuest: &maxGuestFromSpec}
+					vmi.Status.Memory = &v1.MemoryStatus{
+						GuestAtBoot:    &runningMemory,
+						GuestCurrent:   &runningMemory,
+						GuestRequested: &runningMemory,
+					}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceIsMigratable,
+						Status: k8sv1.ConditionTrue,
+					})
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceMemoryChange,
+						Status: k8sv1.ConditionTrue,
+					})
+
 					err := controller.handleMemoryHotplugRequest(vm, vmi)
-					Expect(err).To(HaveOccurred())
+					Expect(err).To(MatchError(ContainSubstring("another memory hotplug is in progress")))
+					Expect(vmi.Spec.Domain.Memory.Guest.Cmp(admittedMemory)).To(Equal(0))
+				})
+
+				It("should cancel an unlanded CPU hotplug and an unlanded memory hotplug in one sync", func() {
+					runningMemory := resource.MustParse("1Gi")
+					admittedMemory := resource.MustParse("2Gi")
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Architecture = "amd64"
+					vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, MaxSockets: 4}
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &runningMemory}
+					vm.Spec.Template.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
+						k8sv1.ResourceCPU: resource.MustParse("100m"),
+					}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Architecture = "amd64"
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &admittedMemory, MaxGuest: &maxGuestFromSpec}
+					vmi.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
+						k8sv1.ResourceCPU:    resource.MustParse("200m"),
+						k8sv1.ResourceMemory: admittedMemory,
+					}
+					vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1}
+					vmi.Status.Memory = &v1.MemoryStatus{
+						GuestAtBoot:    &runningMemory,
+						GuestCurrent:   &runningMemory,
+						GuestRequested: &runningMemory,
+					}
+					conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					conditionManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceVCPUChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					conditionManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceMemoryChange,
+						Status: k8sv1.ConditionTrue,
+					})
+
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					pending := workloadUpdateMigration(vm.Namespace, "kubevirt-workload-update-both", vmi.Name, v1.MigrationScheduling)
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Create(context.Background(), pending, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleCPUChangeRequest(vm, vmi)).To(Succeed())
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.CPU.Sockets).To(Equal(uint32(1)))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Cpu().String()).To(Equal("100m"))
+					Expect(updatedVMI.Spec.Domain.Memory.Guest.Cmp(runningMemory)).To(Equal(0))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Memory().Cmp(runningMemory)).To(Equal(0))
+					Expect(conditionManager.HasCondition(updatedVMI, v1.VirtualMachineInstanceVCPUChange)).To(BeFalse())
+					Expect(conditionManager.HasCondition(updatedVMI, v1.VirtualMachineInstanceMemoryChange)).To(BeFalse())
+					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstanceMigrations(vm.Namespace).Get(context.Background(), pending.Name, metav1.GetOptions{})
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				})
+
+				It("should roll an unlanded memory hotplug back when the request drops below boot memory", func() {
+					bootMemory := resource.MustParse("1Gi")
+					admittedMemory := resource.MustParse("2Gi")
+					smallerMemory := resource.MustParse("512Mi")
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					vm.Spec.Template.Spec.Architecture = "amd64"
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &smallerMemory}
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					vmi.Namespace = vm.Namespace
+					vmi.Spec.Architecture = "amd64"
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &admittedMemory, MaxGuest: &maxGuestFromSpec}
+					vmi.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
+						k8sv1.ResourceMemory: admittedMemory,
+					}
+					vmi.Status.Memory = &v1.MemoryStatus{
+						GuestAtBoot:    &bootMemory,
+						GuestCurrent:   &bootMemory,
+						GuestRequested: &bootMemory,
+					}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type:   v1.VirtualMachineInstanceMemoryChange,
+						Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(Succeed())
+					Expect(vm).To(matcher.HaveConditionTrue(v1.VirtualMachineRestartRequired))
+
+					updatedVMI, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					Expect(updatedVMI.Spec.Domain.Memory.Guest.Cmp(bootMemory)).To(Equal(0))
+					Expect(updatedVMI.Spec.Domain.Resources.Requests.Memory().Cmp(bootMemory)).To(Equal(0))
 				})
 
 				It("should not patch VMI if a migration is in progress", func() {
 					vm, _ := watchtesting.DefaultVirtualMachine(true)
-					newMemory := resource.MustParse("128Mi")
+					newMemory := resource.MustParse("2Gi")
 					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &newMemory}
 					vm.Spec.Template.Spec.Architecture = "amd64"
 
@@ -8190,6 +8742,24 @@ var _ = Describe("VirtualMachine", func() {
 		})
 	})
 })
+
+func workloadUpdateMigration(namespace, name, vmiName string, phase v1.VirtualMachineInstanceMigrationPhase) *v1.VirtualMachineInstanceMigration {
+	return &v1.VirtualMachineInstanceMigration{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+			Annotations: map[string]string{
+				v1.WorkloadUpdateMigrationAnnotation: "",
+			},
+		},
+		Spec: v1.VirtualMachineInstanceMigrationSpec{
+			VMIName: vmiName,
+		},
+		Status: v1.VirtualMachineInstanceMigrationStatus{
+			Phase: phase,
+		},
+	}
+}
 
 func failVMSpecUpdate(virtFakeClient *fake.Clientset) {
 	virtFakeClient.PrependReactor("update", "virtualmachines", func(action testing.Action) (handled bool, ret runtime.Object, err error) {
