@@ -34,10 +34,50 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/safepath"
+	"kubevirt.io/kubevirt/pkg/storage/export/export"
 )
 
 var excludeMap = map[string]struct{}{
 	"lost+found": {},
+}
+
+type Volume struct {
+	info     export.VolumeInfo
+	diskPath string
+}
+
+func NewVolume(info export.VolumeInfo) (*Volume, error) {
+	fi, err := os.Stat(info.Path)
+	if err != nil {
+		return nil, err
+	}
+	if fi.IsDir() {
+		if err := checkDirectoryPermissions(info.Path); err != nil {
+			return nil, err
+		}
+		return &Volume{info: info, diskPath: filepath.Join(info.Path, "disk.img")}, nil
+	}
+	if err := checkReadable(info.Path); err != nil {
+		return nil, err
+	}
+	return &Volume{info: info, diskPath: info.Path}, nil
+}
+
+func (v *Volume) Routes() []Route {
+	var routes []Route
+	if v.info.ArchiveURI != "" {
+		routes = append(routes, Route{Pattern: v.info.ArchiveURI, Handler: archiveHandler(v.info.Path)})
+	}
+	if v.info.DirURI != "" {
+		routes = append(routes, Route{Pattern: v.info.DirURI, Handler: dirHandler(v.info.DirURI, v.info.Path)})
+	}
+	if v.info.RawURI != "" {
+		routes = append(routes, Route{Pattern: v.info.RawURI, Handler: fileHandler(v.diskPath)})
+	}
+	if v.info.RawGzURI != "" {
+		routes = append(routes, Route{Pattern: v.info.RawGzURI, Handler: gzipHandler(v.diskPath)})
+	}
+	return routes
 }
 
 type execReader struct {
@@ -236,26 +276,4 @@ func checkDirectoryPermissions(filePath string) error {
 		}
 	}
 	return nil
-}
-
-func checkVolumePermissions(path string) bool {
-	fi, err := os.Stat(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error statting %s", path)
-		return false
-	}
-	if fi.IsDir() {
-		if err := checkDirectoryPermissions(path); err != nil {
-			log.Log.Reason(err).Errorf("error reading %s", path)
-			return false
-		}
-		return true
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", path)
-		return false
-	}
-	f.Close()
-	return true
 }

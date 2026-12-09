@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"io"
 	"iter"
-	golog "log"
 	"net"
 	"net/http"
 	"os"
@@ -111,16 +110,10 @@ type ExportServerConfig struct {
 	Paths *export.ServerPaths
 
 	// unit testing helpers
-	ArchiveHandler     func(string) http.Handler
-	DirHandler         func(string, string) http.Handler
-	FileHandler        func(string) http.Handler
-	GzipHandler        func(string) http.Handler
 	VmHandler          func([]export.VolumeInfo, func() (string, error), func() (*corev1.ConfigMap, error)) http.Handler
 	TokenSecretHandler func(TokenGetterFunc) http.Handler
 	OCIHandler         func(*oci.Builder) http.Handler
 	CommandRunner      commandRunner
-
-	PermissionChecker func(string) bool
 
 	TokenGetter TokenGetterFunc
 }
@@ -203,7 +196,15 @@ func Run(ctx context.Context) error {
 	if err := errors.Join(env.errs...); err != nil {
 		return err
 	}
-	server, err := NewExportServer(config)
+	var components []Component
+	for _, info := range config.Paths.Volumes {
+		volume, err := NewVolume(info)
+		if err != nil {
+			return fmt.Errorf("volume %s: %w", info.Path, err)
+		}
+		components = append(components, volume)
+	}
+	server, err := NewExportServer(config, components...)
 	if err != nil {
 		return err
 	}
@@ -302,15 +303,6 @@ func (s *exportServer) initHandler() {
 			mux.Handle(route.Pattern, tokenChecker(s.TokenGetter, route.Handler))
 		}
 	}
-	for _, vi := range s.Paths.Volumes {
-		if hasPermissions := s.PermissionChecker(vi.Path); !hasPermissions {
-			golog.Fatalf("unable to manipulate %s's contents, exiting", vi.Path)
-		}
-		for path, handler := range s.getHandlerMap(vi) {
-			log.Log.Infof("Handling path %s\n", path)
-			mux.Handle(path, tokenChecker(s.TokenGetter, handler))
-		}
-	}
 	for _, bi := range s.Paths.Backups {
 		log.Log.Infof("Handling backup path %s (Map) and %s (Data)\n", bi.MapURI, bi.DataURI)
 		mux.Handle(bi.MapURI, tokenChecker(s.TokenGetter, s.backupMapHandler(bi)))
@@ -353,39 +345,6 @@ func getInternalCAConfigMap() (*corev1.ConfigMap, error) {
 
 func getExternalCAConfigMap() (*corev1.ConfigMap, error) {
 	return getCAConfigMap(externalCaConfigMapPath)
-}
-
-func (s *exportServer) getHandlerMap(vi export.VolumeInfo) map[string]http.Handler {
-	fi, err := os.Stat(vi.Path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error statting %s", vi.Path)
-		return nil
-	}
-
-	var result = make(map[string]http.Handler)
-
-	if vi.ArchiveURI != "" {
-		result[vi.ArchiveURI] = s.ArchiveHandler(vi.Path)
-	}
-
-	if vi.DirURI != "" {
-		result[vi.DirURI] = s.DirHandler(vi.DirURI, vi.Path)
-	}
-
-	p := vi.Path
-	if fi.IsDir() {
-		p = path.Join(p, "disk.img")
-	}
-
-	if vi.RawURI != "" {
-		result[vi.RawURI] = s.FileHandler(p)
-	}
-
-	if vi.RawGzURI != "" {
-		result[vi.RawGzURI] = s.GzipHandler(p)
-	}
-
-	return result
 }
 
 func (s *exportServer) Run(ctx context.Context) error {
@@ -466,22 +425,6 @@ func NewExportServer(config ExportServerConfig, components ...Component) (*expor
 		es.nbdSource = nbdclient.NewNBDClient(es.NBDSocket)
 	}
 
-	if es.ArchiveHandler == nil {
-		es.ArchiveHandler = archiveHandler
-	}
-
-	if es.DirHandler == nil {
-		es.DirHandler = dirHandler
-	}
-
-	if es.FileHandler == nil {
-		es.FileHandler = fileHandler
-	}
-
-	if es.GzipHandler == nil {
-		es.GzipHandler = gzipHandler
-	}
-
 	if es.VmHandler == nil {
 		es.VmHandler = vmHandler
 	}
@@ -498,10 +441,6 @@ func NewExportServer(config ExportServerConfig, components ...Component) (*expor
 		es.TokenGetter = func() (string, error) {
 			return getToken(es.TokenFile)
 		}
-	}
-
-	if es.PermissionChecker == nil {
-		es.PermissionChecker = checkVolumePermissions
 	}
 
 	if es.OCIHandler == nil {
