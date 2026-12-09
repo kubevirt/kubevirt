@@ -20,7 +20,6 @@
 package virtexportserver
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
 	"crypto/tls"
@@ -29,32 +28,28 @@ import (
 	"fmt"
 	"io"
 	"iter"
-	golog "log"
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
-	gzip "github.com/klauspost/pgzip"
-	flag "github.com/spf13/pflag"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/yaml"
 
+	backupv1 "kubevirt.io/api/backup/v1beta1"
 	virtv1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/storage/nbdclient"
 
-	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/service"
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 	"kubevirt.io/kubevirt/pkg/storage/oci"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
@@ -81,9 +76,6 @@ const (
 )
 
 var (
-	excludeMap = map[string]struct{}{
-		"lost+found": {},
-	}
 	h2DummyAddr = &net.TCPAddr{}
 )
 
@@ -118,24 +110,12 @@ type ExportServerConfig struct {
 	Paths *export.ServerPaths
 
 	// unit testing helpers
-	ArchiveHandler     func(string) http.Handler
-	DirHandler         func(string, string) http.Handler
-	FileHandler        func(string) http.Handler
-	GzipHandler        func(string) http.Handler
 	VmHandler          func([]export.VolumeInfo, func() (string, error), func() (*corev1.ConfigMap, error)) http.Handler
 	TokenSecretHandler func(TokenGetterFunc) http.Handler
 	OCIHandler         func(*oci.Builder) http.Handler
 	CommandRunner      commandRunner
 
-	PermissionChecker func(string) bool
-
 	TokenGetter TokenGetterFunc
-}
-
-type execReader struct {
-	cmd    *exec.Cmd
-	stdout io.ReadCloser
-	stderr io.ReadCloser
 }
 
 type readinessGate func() (string, bool)
@@ -147,8 +127,18 @@ type nbdSource interface {
 	Read(ctx context.Context, exportName string, offset, length uint64, w io.Writer) error
 }
 
+type Route struct {
+	Pattern string
+	Handler http.Handler
+}
+
+type Component interface {
+	Routes() []Route
+}
+
 type exportServer struct {
 	ExportServerConfig
+	components     []Component
 	handler        http.Handler
 	readinessGates []readinessGate
 
@@ -158,31 +148,163 @@ type exportServer struct {
 	offline *offlineDataPlane
 }
 
-func (er *execReader) Read(p []byte) (int, error) {
-	n, err := er.stdout.Read(p)
-	if err == io.EOF {
-		if err2 := er.cmd.Wait(); err2 != nil {
-			errBytes, _ := io.ReadAll(er.stderr)
-			log.Log.Reason(err2).Errorf("Subprocess did not execute successfully, result is: %d\n%s", er.cmd.ProcessState.ExitCode(), string(errBytes))
-			return n, err2
+var defaultListenAddr = fmt.Sprintf(":%d", export.ExportServerPort)
+
+func Run(ctx context.Context) error {
+	var env envReader
+	if os.Getenv("OFFLINE_BACKUP_TYPE_PROBE") == "true" {
+		log.Log.Info("Probing offline backup volume types")
+		paths := export.CreateServerPaths(export.EnvironToMap())
+		statePath := env.required("BACKUP_STATE_PATH")
+		if err := errors.Join(env.errs...); err != nil {
+			return err
+		}
+		return RunOfflineVolumeTypeProbe(paths, statePath, os.Getenv("BACKUP_BASE_CHECKPOINT"))
+	}
+
+	log.Log.Info("Starting export server")
+
+	config := ExportServerConfig{
+		CertFile:            env.required("CERT_FILE"),
+		KeyFile:             env.required("KEY_FILE"),
+		Deadline:            env.deadline(),
+		ListenAddr:          getListenAddr(),
+		TokenFile:           env.required("TOKEN_FILE"),
+		Paths:               export.CreateServerPaths(export.EnvironToMap()),
+		TLSMinVersion:       getTLSMinVersion(),
+		TLSCipherSuites:     getTLSCipherSuites(),
+		TLSCurvePreferences: getTLSCurvePreferences(),
+	}
+	if len(config.Paths.Backups) > 0 {
+		config.BackupCheckpoint = getBackupCheckpoint()
+		if os.Getenv("OFFLINE_BACKUP") == "true" {
+			config.OfflineBackup = true
+			config.BackupStatePath = env.required("BACKUP_STATE_PATH")
+			config.SocketDir = env.required("SOCKET_DIR")
+			config.BackupBaseCheckpoint = os.Getenv("BACKUP_BASE_CHECKPOINT")
+			config.BackupTracked = os.Getenv("BACKUP_TRACKED") == "true"
+			config.BackupKeepCheckpoints = getBackupKeepCheckpoints()
+			config.BackupMode = os.Getenv("BACKUP_MODE")
+			if config.BackupMode == string(backupv1.PushMode) {
+				config.BackupTargetDir = env.required("BACKUP_TARGET_DIR")
+				config.BackupName = env.required("BACKUP_NAME")
+			}
+		} else {
+			config.NBDSocket = env.required("BACKUP_NBD_SOCKET")
 		}
 	}
-	return n, err
+	if err := errors.Join(env.errs...); err != nil {
+		return err
+	}
+	var components []Component
+	for _, info := range config.Paths.Volumes {
+		root, err := os.OpenRoot(filepath.Dir(info.Path))
+		if err != nil {
+			return err
+		}
+		volume, err := NewVolume(root.FS(), info)
+		if err != nil {
+			return fmt.Errorf("volume %s: %w", info.Path, err)
+		}
+		components = append(components, volume)
+	}
+	server, err := NewExportServer(config, components...)
+	if err != nil {
+		return err
+	}
+	return server.Run(ctx)
 }
 
-func (er *execReader) Close() error {
-	return er.stdout.Close()
+type envReader struct {
+	errs []error
+}
+
+func (e *envReader) required(name string) string {
+	value := os.Getenv(name)
+	if value == "" {
+		e.errs = append(e.errs, fmt.Errorf("%s is not set", name))
+	}
+	return value
+}
+
+func (e *envReader) deadline() time.Time {
+	value := os.Getenv("DEADLINE")
+	if value == "" {
+		return time.Time{}
+	}
+	deadline, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		e.errs = append(e.errs, fmt.Errorf("invalid DEADLINE: %w", err))
+	}
+	return deadline
+}
+
+func getListenAddr() string {
+	addr := os.Getenv("LISTEN_ADDR")
+	if addr != "" {
+		return addr
+	}
+	return defaultListenAddr
+}
+
+func getBackupCheckpoint() string {
+	checkpointName := os.Getenv("BACKUP_CHECKPOINT")
+	return checkpointName
+}
+
+func getBackupKeepCheckpoints() []string {
+	raw := os.Getenv("BACKUP_KEEP_CHECKPOINTS")
+	if raw == "" {
+		return nil
+	}
+	return strings.Split(raw, ",")
+}
+
+func getTLSMinVersion() uint16 {
+	env := os.Getenv("TLS_MIN_VERSION")
+	if env == "" {
+		return tls.VersionTLS12
+	}
+	v, err := strconv.ParseUint(env, 10, 16)
+	if err != nil {
+		log.Log.Warningf("Failed to parse TLS_MIN_VERSION %q: %v", env, err)
+		return tls.VersionTLS12
+	}
+	return uint16(v)
+}
+
+func getTLSCipherSuites() []uint16 {
+	env := os.Getenv("TLS_CIPHER_SUITES")
+	if env == "" {
+		return nil
+	}
+	var ids []uint16
+	if err := json.Unmarshal([]byte(env), &ids); err != nil {
+		log.Log.Warningf("Failed to parse TLS_CIPHER_SUITES: %v", err)
+		return nil
+	}
+	return ids
+}
+
+func getTLSCurvePreferences() []tls.CurveID {
+	env := os.Getenv("TLS_CURVE_PREFERENCES")
+	if env == "" {
+		return nil
+	}
+	var ids []tls.CurveID
+	if err := json.Unmarshal([]byte(env), &ids); err != nil {
+		log.Log.Warningf("Failed to parse TLS_CURVE_PREFERENCES: %v", err)
+		return nil
+	}
+	return ids
 }
 
 func (s *exportServer) initHandler() {
 	mux := http.NewServeMux()
-	for _, vi := range s.Paths.Volumes {
-		if hasPermissions := s.PermissionChecker(vi.Path); !hasPermissions {
-			golog.Fatalf("unable to manipulate %s's contents, exiting", vi.Path)
-		}
-		for path, handler := range s.getHandlerMap(vi) {
-			log.Log.Infof("Handling path %s\n", path)
-			mux.Handle(path, tokenChecker(s.TokenGetter, handler))
+	for _, component := range s.components {
+		for _, route := range component.Routes() {
+			log.Log.Infof("Handling path %s\n", route.Pattern)
+			mux.Handle(route.Pattern, tokenChecker(s.TokenGetter, route.Handler))
 		}
 	}
 	for _, bi := range s.Paths.Backups {
@@ -229,53 +351,8 @@ func getExternalCAConfigMap() (*corev1.ConfigMap, error) {
 	return getCAConfigMap(externalCaConfigMapPath)
 }
 
-func (s *exportServer) getHandlerMap(vi export.VolumeInfo) map[string]http.Handler {
-	fi, err := os.Stat(vi.Path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error statting %s", vi.Path)
-		return nil
-	}
-
-	var result = make(map[string]http.Handler)
-
-	if vi.ArchiveURI != "" {
-		result[vi.ArchiveURI] = s.ArchiveHandler(vi.Path)
-	}
-
-	if vi.DirURI != "" {
-		result[vi.DirURI] = s.DirHandler(vi.DirURI, vi.Path)
-	}
-
-	p := vi.Path
-	if fi.IsDir() {
-		p = path.Join(p, "disk.img")
-	}
-
-	if vi.RawURI != "" {
-		result[vi.RawURI] = s.FileHandler(p)
-	}
-
-	if vi.RawGzURI != "" {
-		result[vi.RawGzURI] = s.GzipHandler(p)
-	}
-
-	return result
-}
-
-const offlineTerminationLogPath = "/dev/termination-log"
-
-func (s *exportServer) handleOfflineError(err error) {
-	// Surface the reason in the pod's termination message so the controller reports a real cause
-	// instead of a bare panic stack.
-	log.Log.Reason(err).Error("offline backup failed")
-	if werr := os.WriteFile(offlineTerminationLogPath, []byte(err.Error()), 0o644); werr != nil {
-		log.Log.Reason(werr).Warning("failed to write termination log")
-	}
-	os.Exit(1)
-}
-
-func (s *exportServer) Run() {
-	ctx, cancel := context.WithCancel(context.Background())
+func (s *exportServer) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
 	if !s.Deadline.IsZero() {
 		log.Log.Infof("Deadline set to %s", s.Deadline)
 		ctx, cancel = context.WithDeadline(ctx, s.Deadline)
@@ -285,13 +362,13 @@ func (s *exportServer) Run() {
 	if s.OfflineBackup {
 		if s.isOfflinePush() {
 			if err := s.runOfflinePush(ctx); err != nil {
-				s.handleOfflineError(err)
+				return err
 			}
 			log.Log.Info("Offline push backup completed")
-			return
+			return nil
 		}
 		if err := s.startOfflineDataPlane(ctx); err != nil {
-			s.handleOfflineError(err)
+			return err
 		}
 		defer s.offline.stop()
 	}
@@ -317,10 +394,10 @@ func (s *exportServer) Run() {
 
 	select {
 	case err := <-ch:
-		panic(err)
+		return err
 	case <-ctx.Done():
-		log.Log.Info("Deadline exceeded, shutting down")
-		srv.Shutdown(context.Background())
+		log.Log.Reason(ctx.Err()).Info("Shutting down")
+		return srv.Shutdown(context.Background())
 	}
 }
 
@@ -342,33 +419,14 @@ func (s *exportServer) buildServer(ctx context.Context) *http.Server {
 	}
 }
 
-func (s *exportServer) AddFlags() {
-	flag.CommandLine.AddGoFlag(log.VerbosityFlag())
-}
-
-func NewExportServer(config ExportServerConfig) (service.Service, error) {
+func NewExportServer(config ExportServerConfig, components ...Component) (*exportServer, error) {
 	es := &exportServer{
 		ExportServerConfig: config,
+		components:         components,
 	}
 
 	if es.NBDSocket != "" {
 		es.nbdSource = nbdclient.NewNBDClient(es.NBDSocket)
-	}
-
-	if es.ArchiveHandler == nil {
-		es.ArchiveHandler = archiveHandler
-	}
-
-	if es.DirHandler == nil {
-		es.DirHandler = dirHandler
-	}
-
-	if es.FileHandler == nil {
-		es.FileHandler = fileHandler
-	}
-
-	if es.GzipHandler == nil {
-		es.GzipHandler = gzipHandler
 	}
 
 	if es.VmHandler == nil {
@@ -387,10 +445,6 @@ func NewExportServer(config ExportServerConfig) (service.Service, error) {
 		es.TokenGetter = func() (string, error) {
 			return getToken(es.TokenFile)
 		}
-	}
-
-	if es.PermissionChecker == nil {
-		es.PermissionChecker = checkVolumePermissions
 	}
 
 	if es.OCIHandler == nil {
@@ -544,51 +598,6 @@ var getDataVolumes = func(vm *virtv1.VirtualMachine) ([]*cdiv1.DataVolume, error
 	return res, nil
 }
 
-func newTarReader(mountPoint string) (io.ReadCloser, error) {
-	var excludeArgs []string
-	for name := range excludeMap {
-		excludeArgs = append(excludeArgs, "--exclude="+name)
-	}
-
-	args := []string{"Scv"}
-	args = append(args, excludeArgs...)
-	args = append(args, ".")
-
-	cmd := exec.Command("/usr/bin/tar", args...)
-	cmd.Dir = mountPoint
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err = cmd.Start(); err != nil {
-		return nil, err
-	}
-	return &execReader{cmd: cmd, stdout: stdout, stderr: io.NopCloser(&stderr)}, nil
-}
-
-func pipeToGzip(reader io.ReadCloser) io.ReadCloser {
-	pr, pw := io.Pipe()
-	zw := gzip.NewWriter(pw)
-
-	go func() {
-		n, err := io.Copy(zw, reader)
-		if err != nil {
-			log.Log.Reason(err).Error("error piping to gzip")
-		}
-		if err = zw.Close(); err != nil {
-			log.Log.Reason(err).Error("error closing gzip writer")
-		}
-		if err = pw.Close(); err != nil {
-			log.Log.Reason(err).Error("error closing pipe writer")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
-	}()
-
-	return pr
-}
-
 func getTokenQueryParam(r *http.Request) (token string) {
 	q := r.URL.Query()
 	if keys, ok := q[authHeader]; ok {
@@ -621,106 +630,6 @@ func tokenChecker(tokenGetter TokenGetterFunc, nextHandler http.Handler) http.Ha
 			}
 		}
 		w.WriteHeader(http.StatusUnauthorized)
-	})
-}
-
-func archiveHandler(mountPoint string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if hasPermissions := checkDirectoryPermissions(mountPoint); !hasPermissions {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-
-		tarReader, err := newTarReader(mountPoint)
-		if err != nil {
-			log.Log.Reason(err).Error("error creating tar reader")
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		defer tarReader.Close()
-		gzipReader := pipeToGzip(tarReader)
-		defer gzipReader.Close()
-		n, err := io.Copy(w, gzipReader)
-		if err != nil {
-			log.Log.Reason(err).Error("error writing response body")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
-	})
-}
-
-func checkDirectoryPermissions(filePath string) bool {
-	dir, err := os.Open(filePath)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", filePath)
-		return false
-	}
-	defer dir.Close()
-
-	// Read all filenames
-	contents, err := dir.Readdirnames(-1)
-	if err != nil {
-		log.Log.Reason(err).Errorf("failed to read directory contents: %v", err)
-		return false
-	}
-
-	for _, item := range contents {
-		if _, ok := excludeMap[item]; ok {
-			continue
-		}
-		itemPath := filepath.Join(filePath, item)
-		// Check if export server has permissions to manipulate the file
-		file, err := os.Open(itemPath)
-		if err != nil {
-			log.Log.Reason(err).Errorf("%s may lack read permissions", itemPath)
-			return false
-		}
-		file.Close()
-	}
-	return true
-}
-
-func checkVolumePermissions(path string) bool {
-	fi, err := os.Stat(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error statting %s", path)
-		return false
-	}
-	if fi.IsDir() {
-		return checkDirectoryPermissions(path)
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		log.Log.Reason(err).Errorf("error opening %s", path)
-		return false
-	}
-	f.Close()
-	return true
-}
-
-func gzipHandler(filePath string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		f, err := os.Open(filePath)
-		if err != nil {
-			log.Log.Reason(err).Errorf("error opening %s", filePath)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		defer f.Close()
-		gzipReader := pipeToGzip(f)
-		defer gzipReader.Close()
-		n, err := io.Copy(w, gzipReader)
-		if err != nil {
-			log.Log.Reason(err).Error("error writing response body")
-		}
-		log.Log.Infof("Wrote %d bytes\n", n)
 	})
 }
 
@@ -877,52 +786,6 @@ func resourceToBytesYaml(resources []runtime.Object) ([]byte, error) {
 		data = append(data, []byte("---\n")...)
 	}
 	return data, nil
-}
-
-// symlinkSafeDir is an http.FileSystem that prevents symlink traversal outside root.
-// Unlike http.Dir, it resolves symlinks via safepath and rejects any that escape the
-// root boundary, preventing attackers from reading files outside the exported PVC.
-type symlinkSafeDir struct {
-	root string
-}
-
-func (d symlinkSafeDir) Open(name string) (http.File, error) {
-	cleanName := path.Clean("/" + name)
-	if cleanName == "/" {
-		cleanName = "."
-	} else {
-		cleanName = cleanName[1:]
-	}
-
-	resolved, err := safepath.JoinAndResolveWithRelativeRoot(d.root, cleanName)
-	if err != nil {
-		return nil, err
-	}
-
-	fd, err := safepath.OpenAtNoFollow(resolved)
-	if err != nil {
-		return nil, err
-	}
-	defer fd.Close()
-
-	return os.Open(fd.SafePath())
-}
-
-func dirHandler(uri, mountPoint string) http.Handler {
-	return http.StripPrefix(uri, http.FileServer(symlinkSafeDir{root: mountPoint}))
-}
-
-func fileHandler(file string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f, err := os.Open(file)
-		if err != nil {
-			log.Log.Reason(err).Errorf("error opening %s", file)
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		defer f.Close()
-		http.ServeContent(w, r, "disk.img", time.Time{}, f)
-	})
 }
 
 func getToken(tokenFile string) (string, error) {
