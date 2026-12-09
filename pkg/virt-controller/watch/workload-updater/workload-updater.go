@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"strconv"
 	"sync"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	k8sv1 "k8s.io/api/core/v1"
 	policy "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	k8svalidation "k8s.io/apimachinery/pkg/util/validation"
@@ -203,7 +205,7 @@ func (c *WorkloadUpdateController) updateMigration(_, _ any) {
 	c.queue.AddAfter(key, defaultThrottleInterval)
 }
 
-func (c *WorkloadUpdateController) updateVmi(oldObj, obj any) {
+func (c *WorkloadUpdateController) updateVmi(oldObj, obj interface{}) {
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 	if !ok {
 		return
@@ -218,8 +220,18 @@ func (c *WorkloadUpdateController) updateVmi(oldObj, obj any) {
 		return
 	}
 
-	// A volume cancellation needs reconciliation even while the migration is running.
+	// The filter below only enqueues while a change is still in progress, so
+	// it misses the one transition that matters here: a pending hotplug
+	// being cancelled, reported by isHotplugInProgress going from true to
+	// false. Nothing else about a cancellation touches the migration
+	// object, so this transition is caught explicitly instead.
 	oldVMI, _ := oldObj.(*virtv1.VirtualMachineInstance)
+	if isHotplugInProgress(oldVMI) && !isHotplugInProgress(vmi) {
+		c.queue.AddAfter(key, defaultThrottleInterval)
+		return
+	}
+
+	// A volume cancellation needs reconciliation even while the migration is running.
 	if isVolumesUpdateCancelled(vmi) && !isVolumesUpdateCancelled(oldVMI) {
 		c.queue.AddAfter(key, defaultThrottleInterval)
 		return
@@ -336,6 +348,58 @@ func isVolumesUpdateInProgress(vmi *virtv1.VirtualMachineInstance) bool {
 		virtv1.VirtualMachineInstanceVolumesChange, k8sv1.ConditionTrue)
 }
 
+// hotplugSizeAnnotations returns the annotations recording the CPU/memory
+// size a new workload-update migration is being created to deliver, one key
+// per dimension actually driving this migration. A later VMI spec change
+// past that size is detected as stale against these (see isHotplugSizeStale).
+func hotplugSizeAnnotations(vmi *virtv1.VirtualMachineInstance) map[string]string {
+	annotations := map[string]string{}
+	condManager := controller.NewVirtualMachineInstanceConditionManager()
+	if condManager.HasCondition(vmi, virtv1.VirtualMachineInstanceVCPUChange) && vmi.Spec.Domain.CPU != nil {
+		annotations[virtv1.WorkloadUpdateMigrationCPUSocketsAnnotation] = strconv.FormatUint(uint64(vmi.Spec.Domain.CPU.Sockets), 10)
+	}
+	if condManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMemoryChange, k8sv1.ConditionTrue) &&
+		vmi.Spec.Domain.Memory != nil && vmi.Spec.Domain.Memory.Guest != nil {
+		annotations[virtv1.WorkloadUpdateMigrationGuestMemoryAnnotation] = vmi.Spec.Domain.Memory.Guest.String()
+	}
+	return annotations
+}
+
+// isHotplugSizeStale reports whether any of the given workload-update
+// migrations recorded a CPU or memory size that no longer matches vmi's
+// current spec. A migration with no recorded size for a dimension is
+// treated as not stale for that dimension; this covers migrations created
+// before the size annotations existed, which carry no recorded size to
+// compare against.
+func isHotplugSizeStale(migrations []virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) bool {
+	for _, migration := range migrations {
+		if cpuSocketsAnnotationStale(migration, vmi) || guestMemoryAnnotationStale(migration, vmi) {
+			return true
+		}
+	}
+	return false
+}
+
+func cpuSocketsAnnotationStale(migration virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) bool {
+	recorded, ok := migration.Annotations[virtv1.WorkloadUpdateMigrationCPUSocketsAnnotation]
+	if !ok || vmi.Spec.Domain.CPU == nil {
+		return false
+	}
+	return recorded != strconv.FormatUint(uint64(vmi.Spec.Domain.CPU.Sockets), 10)
+}
+
+func guestMemoryAnnotationStale(migration virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) bool {
+	recorded, ok := migration.Annotations[virtv1.WorkloadUpdateMigrationGuestMemoryAnnotation]
+	if !ok || vmi.Spec.Domain.Memory == nil || vmi.Spec.Domain.Memory.Guest == nil {
+		return false
+	}
+	recordedQuantity, err := resource.ParseQuantity(recorded)
+	if err != nil {
+		return false
+	}
+	return !recordedQuantity.Equal(*vmi.Spec.Domain.Memory.Guest)
+}
+
 func isVolumesUpdateCancelled(vmi *virtv1.VirtualMachineInstance) bool {
 	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
 		virtv1.VirtualMachineInstanceVolumesChange, k8sv1.ConditionFalse, virtv1.VirtualMachineInstanceReasonVolumesChangeCancellation)
@@ -359,20 +423,28 @@ func (c *WorkloadUpdateController) doesRequireMigration(vmi *virtv1.VirtualMachi
 }
 
 func (c *WorkloadUpdateController) shouldAbortMigration(vmi *virtv1.VirtualMachineInstance) bool {
-	numMig := len(migrationutils.ListWorkloadUpdateMigrations(c.migrationIndexer, vmi.Name, vmi.Namespace))
+	migrations := migrationutils.ListWorkloadUpdateMigrations(c.migrationIndexer, vmi.Name, vmi.Namespace)
 	if metav1.HasAnnotation(vmi.ObjectMeta, virtv1.WorkloadUpdateMigrationAbortionAnnotation) {
-		return numMig > 0
-	}
-	if isHotplugInProgress(vmi) {
-		return false
-	}
-	if isVolumesUpdateInProgress(vmi) {
-		return false
+		return len(migrations) > 0
 	}
 	if vmi.Status.MigrationState != nil && vmi.Status.MigrationState.TargetNodeDomainReadyTimestamp != nil {
 		return false
 	}
-	return numMig > 0
+	// A migration is normally left alone while the hotplug or volume update
+	// it was created for is still in progress, but one created for a
+	// CPU/memory size the VMI spec has since moved past is stale: it no
+	// longer delivers what's wanted, so it's aborted like any other outdated
+	// migration and workload-updater creates a fresh one for the current
+	// spec. Staleness is checked for both vetoes below, since a single
+	// migration can be serving a hotplug and a volume update at once.
+	sizeStale := isHotplugSizeStale(migrations, vmi)
+	if isHotplugInProgress(vmi) && !sizeStale {
+		return false
+	}
+	if isVolumesUpdateInProgress(vmi) && !sizeStale {
+		return false
+	}
+	return len(migrations) > 0
 }
 
 func (c *WorkloadUpdateController) getUpdateData(kv *virtv1.KubeVirt) *updateData {
@@ -576,10 +648,10 @@ func (c *WorkloadUpdateController) sync(kv *virtv1.KubeVirt) error {
 				}
 			}
 			defer wg.Done()
+			annotations := hotplugSizeAnnotations(vmi)
+			annotations[virtv1.WorkloadUpdateMigrationAnnotation] = ""
 			wuMigration := &virtv1.VirtualMachineInstanceMigration{
-				Annotations: map[string]string{
-					virtv1.WorkloadUpdateMigrationAnnotation: "",
-				},
+				Annotations:  annotations,
 				Labels:       labels,
 				GenerateName: "kubevirt-workload-update-",
 				Spec: virtv1.VirtualMachineInstanceMigrationSpec{

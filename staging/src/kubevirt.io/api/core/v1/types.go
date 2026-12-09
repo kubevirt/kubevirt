@@ -1296,6 +1296,14 @@ const (
 	// This annotation indicates to abort any migration due to an automated
 	// workload update. It should only be used for testing purposes.
 	WorkloadUpdateMigrationAbortionAnnotation string = "kubevirt.io/testWorkloadUpdateMigrationAbortion"
+	// This annotation records the CPU socket count a workload update migration
+	// was created to deliver, so a later VMI spec change can be detected as
+	// stale against it.
+	WorkloadUpdateMigrationCPUSocketsAnnotation string = "kubevirt.io/workloadUpdateMigrationCPUSockets"
+	// This annotation records the guest memory size a workload update migration
+	// was created to deliver, so a later VMI spec change can be detected as
+	// stale against it.
+	WorkloadUpdateMigrationGuestMemoryAnnotation string = "kubevirt.io/workloadUpdateMigrationGuestMemory"
 	// This label declares whether a particular node is available for
 	// scheduling virtual machine instances on it. Used on Node.
 	NodeSchedulable string = "kubevirt.io/schedulable"
