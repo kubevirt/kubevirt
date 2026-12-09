@@ -308,12 +308,14 @@ var _ = Describe("Virt remote commands", func() {
 						Response:          &cmdv1.Response{Success: true},
 						GuestAgentVersion: &cmdv1.Response{Success: true, Message: "5.2"},
 						GuestGetLoad:      &cmdv1.Response{Success: true, Message: "load-data"},
+						GuestGetBootTime:  &cmdv1.Response{Success: true, Message: `{"return": 1765102848}`},
 					}, nil,
 				)
-				vmStats, err := client.GetVMStats(&cmdv1.VMStatsRequest{GuestGetLoad: &cmdv1.AgentLoadRequest{}})
+				vmStats, err := client.GetVMStats(&cmdv1.VMStatsRequest{GuestGetLoad: &cmdv1.AgentLoadRequest{}, GuestGetBootTime: &cmdv1.AgentBootTimeRequest{}})
 				Expect(err).ToNot(HaveOccurred())
 				Expect(vmStats.GuestAgentVersion).To(Equal("5.2"))
 				Expect(vmStats.GuestGetLoad).To(Equal("load-data"))
+				Expect(vmStats.GuestGetBootTime).To(Equal(`{"return": 1765102848}`))
 				Expect(vmStats.Errors).To(BeEmpty())
 			})
 

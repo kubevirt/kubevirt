@@ -229,6 +229,20 @@ var _ = Describe("GetVMStats", func() {
 			Expect(response.GuestGetDevices.Success).To(BeTrue())
 			Expect(response.GuestGetDevices.Message).To(BeEmpty())
 		})
+
+		It("should return guest boot time data when guest-get-boot-time is requested", func() {
+			const bootTimeData = `{"return": 1765102848}`
+			domainManager.EXPECT().GetGuestAgentVersion().Return("5.2")
+			domainManager.EXPECT().GetAgentData("guest-get-boot-time").Return(bootTimeData, nil)
+
+			request := &cmdv1.VMStatsRequest{GuestGetBootTime: &cmdv1.AgentBootTimeRequest{}}
+			response, err := server.GetVMStats(context.TODO(), request)
+
+			Expect(err).ToNot(HaveOccurred())
+			Expect(response.Response.Success).To(BeTrue())
+			Expect(response.GuestGetBootTime.Success).To(BeTrue())
+			Expect(response.GuestGetBootTime.Message).To(Equal(bootTimeData))
+		})
 	})
 
 	Context("combined request", func() {

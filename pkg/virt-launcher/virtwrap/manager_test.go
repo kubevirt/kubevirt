@@ -30,6 +30,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -3815,7 +3816,18 @@ var _ = Describe("Manager", func() {
 	Context("on GetAgentData", func() {
 		const devicesCmd = `{"execute":"guest-get-devices"}`
 
+		const guestExecCmd = `{"execute": "guest-exec", "arguments": { "path": "cat", "arg": [ "/proc/stat" ], "capture-output":true } }`
+		const guestExecStatusCmd = `{"execute": "guest-exec-status", "arguments": { "pid": 1 } }`
+
 		var rebootCallback libvirt.DomainEventGenericCallback
+
+		// expectGuestCatProcStat mocks the guest-exec command pair used to
+		// read /proc/stat in the guest, returning the given btime value.
+		expectGuestCatProcStat := func(btime int64) {
+			procStat := base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("cpu  100 0 0\nbtime %d\n", btime)))
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecCmd, testDomainName).Return(`{"return":{"pid":1}}`, nil).Times(1)
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecStatusCmd, testDomainName).Return(`{"return":{"exited":true,"exitcode":0,"out-data":"`+procStat+`"}}`, nil).Times(1)
+		}
 
 		newVMStatsCollectorManager := func() DomainManager {
 			mockLibvirt.ConnectionEXPECT().DomainEventRebootRegister(gomock.Any()).DoAndReturn(
@@ -3852,6 +3864,132 @@ var _ = Describe("Manager", func() {
 			Expect(data).To(BeEmpty())
 		})
 
+		It("should return the guest boot time read from /proc/stat through guest-exec", func() {
+			const btime = int64(1765102848)
+			manager := newVMStatsCollectorManager()
+			expectGuestCatProcStat(btime)
+
+			// The lookup runs in the background, so the first request only
+			// starts it and the result is served once it completes.
+			Eventually(func(g Gomega) {
+				data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(data).To(Equal(`{"return": 1765102848}`))
+			}).Should(Succeed())
+
+			// The result is cached, so the guest is not queried again within the TTL.
+			data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(data).To(Equal(`{"return": 1765102848}`))
+		})
+
+		It("should cache an empty successful result when the guest agent does not support guest-exec", func() {
+			manager := newVMStatsCollectorManager()
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecCmd, testDomainName).Return("", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}).Times(1)
+
+			Eventually(func(g Gomega) {
+				data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(data).To(BeEmpty())
+			}).Should(Succeed())
+
+			// The empty result is cached, so the unsupported command is not re-issued within the TTL.
+			data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(data).To(BeEmpty())
+		})
+
+		It("should keep the boot time unavailable and retry when guest-exec is disabled in the guest agent configuration", func() {
+			manager := newVMStatsCollectorManager()
+			lookups := int32(0)
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecCmd, testDomainName).DoAndReturn(func(_, _ string) (string, error) {
+				atomic.AddInt32(&lookups, 1)
+				return "", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}
+			}).AnyTimes()
+
+			// The failure is transient in general, for example while the
+			// guest agent restarts, so the result is not cached and the
+			// command keeps being re-issued.
+			Consistently(func(g Gomega) {
+				data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+				g.Expect(err).To(HaveOccurred())
+				g.Expect(data).To(BeEmpty())
+			}).Should(Succeed())
+			Expect(atomic.LoadInt32(&lookups)).To(BeNumerically(">=", 2))
+		})
+
+		It("should not block the stats collection while the boot time is being looked up", func() {
+			const btime = int64(1765102848)
+			manager := newVMStatsCollectorManager()
+			release := make(chan struct{})
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecCmd, testDomainName).DoAndReturn(func(_, _ string) (string, error) {
+				// Simulate a slow guest that stalls the lookup, longer
+				// than the GetVMStats deadline on virt-handler's side.
+				<-release
+				return `{"return":{"pid":1}}`, nil
+			}).Times(1)
+			procStat := base64.StdEncoding.EncodeToString([]byte(fmt.Sprintf("cpu  100 0 0\nbtime %d\n", btime)))
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecStatusCmd, testDomainName).Return(`{"return":{"exited":true,"exitcode":0,"out-data":"`+procStat+`"}}`, nil).Times(1)
+
+			// While the lookup is stuck, the request returns immediately
+			// instead of blocking until the stats deadline expires.
+			done := make(chan struct{})
+			var data string
+			var err error
+			go func() {
+				data, err = manager.GetAgentData(stats.GuestGetBootTimeKey)
+				close(done)
+			}()
+			Eventually(done, 2*time.Second).Should(BeClosed())
+			Expect(err).To(MatchError(ContainSubstring("failed to get agent data for guest-get-boot-time")))
+			Expect(data).To(BeEmpty())
+
+			close(release)
+			Eventually(func(g Gomega) {
+				data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(data).To(Equal(`{"return": 1765102848}`))
+			}).Should(Succeed())
+		})
+
+		It("should keep the boot time unavailable and retry when guest-exec fails reading /proc/stat", func() {
+			manager := newVMStatsCollectorManager()
+			lookups := int32(0)
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecCmd, testDomainName).DoAndReturn(func(_, _ string) (string, error) {
+				atomic.AddInt32(&lookups, 1)
+				return `{"return":{"pid":1}}`, nil
+			}).AnyTimes()
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecStatusCmd, testDomainName).Return(`{"return":{"exited":true,"exitcode":1,"out-data":""}}`, nil).AnyTimes()
+
+			// The failure is only logged in the background and the result is
+			// not cached, so the boot time stays unavailable and the command
+			// keeps being re-issued.
+			Consistently(func(g Gomega) {
+				data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+				g.Expect(err).To(HaveOccurred())
+				g.Expect(data).To(BeEmpty())
+			}).Should(Succeed())
+			Expect(atomic.LoadInt32(&lookups)).To(BeNumerically(">=", 2))
+		})
+
+		It("should keep the boot time unavailable and retry when btime is missing from /proc/stat", func() {
+			manager := newVMStatsCollectorManager()
+			procStat := base64.StdEncoding.EncodeToString([]byte("cpu  100 0 0\n"))
+			lookups := int32(0)
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecCmd, testDomainName).DoAndReturn(func(_, _ string) (string, error) {
+				atomic.AddInt32(&lookups, 1)
+				return `{"return":{"pid":1}}`, nil
+			}).AnyTimes()
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(guestExecStatusCmd, testDomainName).Return(`{"return":{"exited":true,"exitcode":0,"out-data":"`+procStat+`"}}`, nil).AnyTimes()
+
+			Consistently(func(g Gomega) {
+				data, err := manager.GetAgentData(stats.GuestGetBootTimeKey)
+				g.Expect(err).To(HaveOccurred())
+				g.Expect(data).To(BeEmpty())
+			}).Should(Succeed())
+			Expect(atomic.LoadInt32(&lookups)).To(BeNumerically(">=", 2))
+		})
+
 		It("should surface unexpected libvirt errors", func() {
 			manager := newVMStatsCollectorManager()
 			connErr := libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}
@@ -3874,28 +4012,47 @@ var _ = Describe("Manager", func() {
 			)
 			manager := newVMStatsCollectorManager()
 
-			expectAgentCommand := func(cmd, data string) {
-				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(`{"execute":"`+cmd+`"}`, testDomainName).Return(data, nil).Times(1)
-			}
 			expectAgentData := func(cmd, data string) {
-				actual, err := manager.GetAgentData(cmd)
-				ExpectWithOffset(1, err).ToNot(HaveOccurred())
-				ExpectWithOffset(1, actual).To(Equal(data))
+				// The boot-time lookup runs in the background, so its
+				// result may not be available on the first request.
+				EventuallyWithOffset(1, func(g Gomega) {
+					actual, err := manager.GetAgentData(cmd)
+					g.Expect(err).ToNot(HaveOccurred())
+					g.Expect(actual).To(Equal(data))
+				}).Should(Succeed())
+			}
+			// Sets up the expectations for a fresh recalculation of cmd and
+			// returns the data the cache should hold afterwards.
+			expectFreshData := func(cmd, suffix string) string {
+				if cmd == stats.GuestGetBootTimeKey {
+					// The boot time is not a single agent command: it is read
+					// from /proc/stat through the guest-exec command pair.
+					var btime int64 = 1765102848
+					if suffix == after {
+						btime = 1765102999
+					}
+					expectGuestCatProcStat(btime)
+					return fmt.Sprintf(`{"return": %d}`, btime)
+				}
+
+				data := cmd + suffix
+				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(`{"execute":"`+cmd+`"}`, testDomainName).Return(data, nil).Times(1)
+				return data
 			}
 
 			for cmd := range agentDataCommandTTLs {
-				expectAgentCommand(cmd, cmd+before)
-				expectAgentData(cmd, cmd+before)
+				data := expectFreshData(cmd, before)
+				expectAgentData(cmd, data)
 				// No new expectation, so issuing the agent command again within the TTL fails the test.
-				expectAgentData(cmd, cmd+before)
+				expectAgentData(cmd, data)
 			}
 
 			Expect(rebootCallback).ToNot(BeNil())
 			rebootCallback(nil, nil)
 
 			for cmd := range agentDataCommandTTLs {
-				expectAgentCommand(cmd, cmd+after)
-				expectAgentData(cmd, cmd+after)
+				data := expectFreshData(cmd, after)
+				expectAgentData(cmd, data)
 			}
 		})
 
@@ -3915,6 +4072,7 @@ var _ = Describe("Manager", func() {
 		Entry("unsupported operation", libvirt.Error{Code: libvirt.ERR_OPERATION_UNSUPPORTED}, true),
 		Entry("no support", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}, true),
 		Entry("wrapped no support", fmt.Errorf("agent command failed: %w", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}), true),
+		Entry("agent command failed", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}, false),
 		Entry("unrelated libvirt error", libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}, false),
 		Entry("non-libvirt error", fmt.Errorf("boom"), false),
 	)
