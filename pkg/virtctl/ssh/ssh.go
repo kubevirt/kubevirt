@@ -219,15 +219,17 @@ func DefaultUsername() string {
 }
 
 // ParseTarget parse the SSH target argument supporting the form of [username@]type/name[/namespace]
+// The username can contain '@', e.g. user@example.com@vmi/testvmi.
 func ParseTarget(arg string) (kind, namespace, name, username string, err error) {
 	username = ""
-	usernameAndTarget := strings.Split(arg, "@")
-	if len(usernameAndTarget) > 1 {
-		username = usernameAndTarget[0]
+	// Split at the last '@', like ssh does: the username can contain '@', e.g. user@example.com
+	// for domain users, but the type, name and namespace of a valid target can't.
+	if i := strings.LastIndex(arg, "@"); i >= 0 {
+		username = arg[:i]
 		if username == "" {
 			return "", "", "", "", errors.New("expected username before '@'")
 		}
-		arg = usernameAndTarget[1]
+		arg = arg[i+1:]
 	}
 
 	if arg == "" {
