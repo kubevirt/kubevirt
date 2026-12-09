@@ -556,16 +556,118 @@ var _ = Describe("Node controller with", func() {
 			sanityExecute()
 		})
 
-		It("should requeue an unparsable annotation without marking the node when the lease is stale", func() {
+		It("should mark the node unschedulable when the annotation is unparsable and the lease is stale", func() {
 			enableGate()
 			node := NewHealthyNode("testnode")
 			node.Annotations[v1.VirtHandlerHeartbeat] = "not-a-timestamp"
 			old := time.Now().Add(-10 * time.Minute)
 			addLease(node.Name, &old)
 			addNode(node)
+			expectUnschedulablePatch()
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+		})
+
+		It("should mark the node unschedulable when the annotation is unparsable and the lease is absent", func() {
+			enableGate()
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = "not-a-timestamp"
+			addNode(node)
+			expectUnschedulablePatch()
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+		})
+
+		It("should requeue an unparsable annotation without marking the node when leases are not in use", func() {
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = "not-a-timestamp"
+			addNode(node)
 
 			sanityExecute()
 			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeNumerically(">", 0))
+		})
+
+		It("should keep a fresh lease in use when storing the suppression deadline fails", func() {
+			enableGate()
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
+			now := time.Now()
+			addLease(node.Name, &now)
+			addNode(node)
+			kubeClient.Fake.PrependReactor("patch", "leases", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, fmt.Errorf("injected lease write failure")
+			})
+			kubeClient.Fake.PrependReactor("create", "leases", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, fmt.Errorf("injected lease write failure")
+			})
+
+			cfg := &v1.KubeVirtConfiguration{
+				DeveloperConfiguration: &v1.DeveloperConfiguration{},
+			}
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			controller.clusterConfig = clusterConfig
+			controller.onConfigChange()
+
+			Expect(controller.useLeaseSignals()).To(BeTrue())
+			sanityExecute()
+		})
+
+		It("should not store a suppression deadline when the only heartbeat lease is stale", func() {
+			old := time.Now().Add(-10 * time.Minute)
+			addLease("testnode", &old)
+			cfg := &v1.KubeVirtConfiguration{
+				DeveloperConfiguration: &v1.DeveloperConfiguration{},
+			}
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			controller.clusterConfig = clusterConfig
+			controller.leaseGate = false
+			controller.leaseSynced = func() bool { return false }
+			controller.onConfigChange()
+			_, err := kubeClient.CoordinationV1().Leases("kubevirt").Get(
+				context.Background(), heartbeatlease.SuppressionLeaseName, metav1.GetOptions{})
+			Expect(err).To(HaveOccurred())
+
+			controller.leaseSynced = func() bool { return true }
+			controller.onConfigChange()
+
+			Expect(controller.suppressed()).To(BeFalse())
+			_, err = kubeClient.CoordinationV1().Leases("kubevirt").Get(
+				context.Background(), heartbeatlease.SuppressionLeaseName, metav1.GetOptions{})
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("should store a suppression deadline when a fresh heartbeat lease exists and the gate is already off", func() {
+			nodeName := "testnode"
+			now := time.Now()
+			addLease(nodeName, &now)
+			cfg := &v1.KubeVirtConfiguration{
+				DeveloperConfiguration: &v1.DeveloperConfiguration{},
+			}
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			controller.clusterConfig = clusterConfig
+			controller.leaseGate = false
+			// The first look often happens before the informer has synced.
+			// That look must not decide the cache is empty.
+			controller.leaseSynced = func() bool { return false }
+			controller.onConfigChange()
+			_, err := kubeClient.CoordinationV1().Leases("kubevirt").Get(
+				context.Background(), heartbeatlease.SuppressionLeaseName, metav1.GetOptions{})
+			Expect(err).To(HaveOccurred())
+			Expect(controller.leaseGate).To(BeFalse())
+
+			controller.leaseSynced = func() bool { return true }
+			controller.onConfigChange()
+
+			Expect(controller.useLeaseSignals()).To(BeFalse())
+			Expect(controller.suppressed()).To(BeTrue())
+			lease, err := kubeClient.CoordinationV1().Leases("kubevirt").Get(
+				context.Background(), heartbeatlease.SuppressionLeaseName, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			deadline, err := time.Parse(time.RFC3339Nano, lease.Annotations[heartbeatlease.SuppressUntilAnnotation])
+			Expect(err).ToNot(HaveOccurred())
+			Expect(deadline).To(BeTemporally(">", time.Now()))
 		})
 
 		It("should not enqueue the node when a lease changes", func() {
@@ -693,6 +795,9 @@ var _ = Describe("Node controller with", func() {
 	})
 
 	AfterEach(func() {
+		if controller != nil {
+			controller.stopSuppressionRetry()
+		}
 		close(stop)
 		// Ensure that we add checks for expected events to every test
 		Expect(recorder.Events).To(BeEmpty())

@@ -42,6 +42,12 @@ const (
 	// HeartbeatLeaseErr is returned when virt-handler writes a Lease that is not
 	// its own heartbeat object.
 	HeartbeatLeaseErr = "virt-handler may only write a heartbeat Lease"
+	// HeartbeatLeaseNodeErr is returned when the Lease is not bound to the
+	// authenticated node. The object name may be a hash, so the node name lives
+	// in an annotation.
+	HeartbeatLeaseNodeErr = "virt-handler may only write the heartbeat Lease for its own node"
+
+	nodeNameExtraKey = "authentication.kubernetes.io/node-name"
 )
 
 // heartbeatLeaseAllowedExpr accepts a Lease whose name starts with the heartbeat
@@ -49,11 +55,60 @@ const (
 // admitted as UPDATE, so both CREATE and UPDATE use this expression.
 func heartbeatLeaseAllowedExpr() string {
 	return fmt.Sprintf(
-		`has(object.metadata.name) && object.metadata.name.startsWith(%q) && has(object.metadata.labels) && %q in object.metadata.labels && object.metadata.labels[%q] == %q`,
+		`has(object.metadata.name) && object.metadata.name.startsWith(%q) && `+
+			`has(object.metadata.labels) && %q in object.metadata.labels && `+
+			`object.metadata.labels[%q] == %q`,
 		heartbeatlease.NamePrefix,
 		heartbeatlease.ComponentLabel,
 		heartbeatlease.ComponentLabel,
 		heartbeatlease.ComponentValue,
+	)
+}
+
+// heartbeatLeaseNodeExpr binds the Lease to the authenticated node.
+// kubevirt.io/node must match authentication.kubernetes.io/node-name.
+// The object name must be that node name, or, when the raw name does not fit
+// in 253 characters, the hashed form. CEL cannot compute the hash.
+// A request with no node identity is denied.
+func heartbeatLeaseNodeExpr() string {
+	ann := heartbeatlease.NodeAnnotation
+	prefix := heartbeatlease.NamePrefix
+	hashedLen := len(prefix) + 64
+	return fmt.Sprintf(
+		`has(request.userInfo.extra) && %q in request.userInfo.extra && `+
+			`request.userInfo.extra[%q].size() > 0 && `+
+			`has(object.metadata.annotations) && %q in object.metadata.annotations && `+
+			`object.metadata.annotations[%q] == request.userInfo.extra[%q][0] && `+
+			`has(object.metadata.name) && (`+
+			`object.metadata.name == %q + request.userInfo.extra[%q][0] || `+
+			`(size(%q + request.userInfo.extra[%q][0]) > %d && `+
+			`object.metadata.name.startsWith(%q) && size(object.metadata.name) == %d))`,
+		nodeNameExtraKey,
+		nodeNameExtraKey,
+		ann,
+		ann,
+		nodeNameExtraKey,
+		prefix,
+		nodeNameExtraKey,
+		prefix,
+		nodeNameExtraKey,
+		253,
+		prefix,
+		hashedLen,
+	)
+}
+
+// heartbeatLeaseNodeStableExpr rejects an update that changes kubevirt.io/node.
+// oldObject is null on create.
+func heartbeatLeaseNodeStableExpr() string {
+	ann := heartbeatlease.NodeAnnotation
+	return fmt.Sprintf(
+		`oldObject == null || (has(oldObject.metadata.annotations) && `+
+			`%q in oldObject.metadata.annotations && `+
+			`oldObject.metadata.annotations[%q] == object.metadata.annotations[%q])`,
+		ann,
+		ann,
+		ann,
 	)
 }
 
@@ -103,6 +158,16 @@ func NewHeartbeatLeaseValidatingAdmissionPolicy(virtHandlerServiceAccount string
 				{
 					Expression: heartbeatLeaseAllowedExpr(),
 					Message:    HeartbeatLeaseErr,
+					Reason:     pointer.P(metav1.StatusReasonForbidden),
+				},
+				{
+					Expression: heartbeatLeaseNodeExpr(),
+					Message:    HeartbeatLeaseNodeErr,
+					Reason:     pointer.P(metav1.StatusReasonForbidden),
+				},
+				{
+					Expression: heartbeatLeaseNodeStableExpr(),
+					Message:    HeartbeatLeaseNodeErr,
 					Reason:     pointer.P(metav1.StatusReasonForbidden),
 				},
 			},

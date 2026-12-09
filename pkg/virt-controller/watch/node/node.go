@@ -62,9 +62,10 @@ type Controller struct {
 	hasSynced        func() bool
 	leaseSynced      func() bool
 
-	mu            sync.Mutex
-	leaseGate     bool
-	suppressUntil time.Time
+	mu               sync.Mutex
+	leaseGate        bool
+	suppressUntil    time.Time
+	suppressionRetry *time.Timer
 }
 
 // NewController creates a new instance of the NodeController struct.
@@ -172,6 +173,10 @@ func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {
 
 	// Wait for cache sync before we start the node controller
 	cache.WaitForCacheSync(stopCh, c.hasSynced)
+
+	// The config callback can run before this sync. Decide the suppression
+	// deadline from a synced Lease cache before any node is reconciled.
+	c.onConfigChange()
 
 	// Start the actual work
 	for i := 0; i < threadiness; i++ {
@@ -505,18 +510,96 @@ func (c *Controller) onConfigChange() {
 	if c.clusterConfig == nil {
 		return
 	}
-	enabled := c.clusterConfig.HeartbeatLeaseEnabled()
+	if c.clusterConfig.HeartbeatLeaseEnabled() {
+		c.setLeaseGate(true)
+		c.stopSuppressionRetry()
+		return
+	}
+	// The callback often runs before the Lease informer has synced. An
+	// unsynced cache is not an empty set of Leases. Look again, and do not
+	// decide yet. Run calls this again after sync, before workers start.
+	if c.leaseStore == nil || c.leaseSynced == nil || !c.leaseSynced() {
+		c.scheduleSuppressionRetry()
+		return
+	}
+	// The live config is already off. Keep using Leases until a deadline is
+	// stored, so a stale annotation cannot mark a node while the write is
+	// still failing. A new leader does not invent a deadline unless a
+	// heartbeat Lease is still fresh.
 	c.mu.Lock()
 	wasEnabled := c.leaseGate
+	c.mu.Unlock()
+	needsDeadline := wasEnabled || c.freshHeartbeatLeasePresent()
+	if !needsDeadline || c.suppressed() {
+		c.setLeaseGate(false)
+		c.stopSuppressionRetry()
+		return
+	}
+	if err := c.writeSuppressionLease(); err != nil {
+		log.Log.Reason(err).Error("Failed to store the heartbeat suppression deadline")
+		c.setLeaseGate(true)
+		c.scheduleSuppressionRetry()
+		return
+	}
+	c.setLeaseGate(false)
+	c.stopSuppressionRetry()
+}
+
+func (c *Controller) setLeaseGate(enabled bool) {
+	c.mu.Lock()
 	c.leaseGate = enabled
 	c.mu.Unlock()
-	// Registration fires this immediately. Only the on-to-off edge stores a
-	// deadline. A new leader that finds the gate already off does not invent one.
-	if wasEnabled && !enabled {
-		if err := c.writeSuppressionLease(); err != nil {
-			log.Log.Reason(err).Error("Failed to store the heartbeat suppression deadline")
+}
+
+func (c *Controller) scheduleSuppressionRetry() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.suppressionRetry != nil {
+		return
+	}
+	c.suppressionRetry = time.AfterFunc(time.Second, func() {
+		c.mu.Lock()
+		c.suppressionRetry = nil
+		c.mu.Unlock()
+		c.onConfigChange()
+	})
+}
+
+func (c *Controller) stopSuppressionRetry() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.suppressionRetry != nil {
+		c.suppressionRetry.Stop()
+		c.suppressionRetry = nil
+	}
+}
+
+// useLeaseSignals reports whether liveness still considers heartbeat Leases.
+// The config can flip off before the suppression deadline is stored. leaseGate
+// stays set through that gap, including the retry.
+func (c *Controller) useLeaseSignals() bool {
+	if c.heartbeatLeaseEnabled() {
+		return true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.leaseGate
+}
+
+func (c *Controller) freshHeartbeatLeasePresent() bool {
+	if c.leaseStore == nil || c.leaseSynced == nil || !c.leaseSynced() {
+		return false
+	}
+	for _, obj := range c.leaseStore.List() {
+		lease, ok := obj.(*coordinationv1.Lease)
+		if !ok || lease.Namespace != c.namespace || !strings.HasPrefix(lease.Name, heartbeatlease.NamePrefix) {
+			continue
+		}
+		if c.leaseObjectSignal(lease) == heartbeatFresh {
+			return true
 		}
 	}
+	return false
 }
 
 func (c *Controller) heartbeatLeaseEnabled() bool {
@@ -643,6 +726,10 @@ func (c *Controller) leaseSignal(nodeName string) heartbeatSignal {
 	if err != nil || !exists {
 		return heartbeatMissing
 	}
+	return c.leaseObjectSignal(lease)
+}
+
+func (c *Controller) leaseObjectSignal(lease *coordinationv1.Lease) heartbeatSignal {
 	if lease.Spec.RenewTime == nil || lease.Spec.RenewTime.Time.Before(time.Now().Add(-c.heartBeatTimeout)) {
 		return heartbeatStale
 	}
@@ -672,7 +759,7 @@ func (c *Controller) isNodeUnresponsive(node *v1.Node) (bool, error) {
 		return true, nil
 	}
 	annotation, annErr := annotationSignal(node, c.heartBeatTimeout)
-	if !c.heartbeatLeaseEnabled() {
+	if !c.useLeaseSignals() {
 		if c.suppressed() {
 			return false, nil
 		}
@@ -688,9 +775,8 @@ func (c *Controller) isNodeUnresponsive(node *v1.Node) (bool, error) {
 	if annotation == heartbeatFresh || lease == heartbeatFresh {
 		return false, nil
 	}
-	if annErr != nil {
-		return false, annErr
-	}
+	// A value that is not a timestamp is already heartbeatStale. Count it.
+	// The current flow, above, still returns the parse error and does not mark.
 	present := 0
 	stale := 0
 	if annotation != heartbeatMissing {
