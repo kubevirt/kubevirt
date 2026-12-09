@@ -317,7 +317,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 				},
 			}
 
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				_, xmlStr, err := plugins.ApplyGuestDefinitionHooks(
 					[]pluginv1alpha1.Plugin{pluginBeta, pluginAlpha}, vmi, spec, pluginv1alpha1.InvocationContextBoot)
 				Expect(err).NotTo(HaveOccurred())

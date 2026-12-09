@@ -292,7 +292,7 @@ var _ = Describe("Live migration source", func() {
 
 		It("cancelMigration should no-op when migration already has EndTimestamp", func() {
 			libvirtDomainManager.metadataCache.Migration.WithSafeBlock(func(m *api.MigrationMetadata, _ bool) {
-				m.EndTimestamp = pointer.P(metav1.Now())
+				m.EndTimestamp = new(metav1.Now())
 			})
 
 			libvirtDomainManager.cancelMigration(vmi)
@@ -638,8 +638,8 @@ var _ = Describe("Live migration source", func() {
 			shouldConfigure, _ := shouldConfigureParallelMigration(options)
 			Expect(shouldConfigure).To(BeTrue())
 		},
-			Entry("with non-nil migration threads and post-copy not allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: pointer.P(uint(3)), AllowPostCopy: false}),
-			Entry("with non-nil migration threads and post-copy allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: pointer.P(uint(3)), AllowPostCopy: true}),
+			Entry("with non-nil migration threads and post-copy not allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: new(uint(3)), AllowPostCopy: false}),
+			Entry("with non-nil migration threads and post-copy allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: new(uint(3)), AllowPostCopy: true}),
 		)
 	})
 
@@ -709,7 +709,7 @@ var _ = Describe("Live migration source", func() {
 
 				shouldConfigureParallel, parallelMigrationThreads := shouldConfigureParallelMigration(options)
 				if shouldConfigureParallel {
-					options.ParallelMigrationThreads = pointer.P(uint(parallelMigrationThreads))
+					options.ParallelMigrationThreads = new(uint(parallelMigrationThreads))
 				}
 
 				flags := generateMigrationFlags(isBlockMigration, isVmiPaused, options)
@@ -1834,7 +1834,7 @@ var _ = Describe("newDowntimeTuningConfig", func() {
 
 	It("applies defaults and clamps InitialMs to MaxDowntimeMs", func() {
 		cfg := newDowntimeTuningConfig(100, &v1.DowntimeTuningOptions{
-			InitialMs: pointer.P(int64(5000)),
+			InitialMs: new(int64(5000)),
 		})
 		Expect(cfg).ToNot(BeNil())
 		Expect(cfg.InitialMs).To(Equal(int64(100)), "InitialMs should be clamped to MaxDowntimeMs")
@@ -1894,7 +1894,7 @@ var _ = Describe("tuneDowntime", func() {
 
 		mockDomain.EXPECT().MigrateSetMaxDowntime(gomock.Any(), uint32(0)).Times(3).Return(nil)
 
-		for i := uint64(0); i < 5; i++ {
+		for i := range uint64(5) {
 			monitor.lastTunedAt = time.Now().Add(-time.Hour)
 			stats := &libvirt.DomainJobInfo{MemIterationSet: true, MemIteration: 5 + i}
 			monitor.tuneDowntime(mockDomain, stats, logger)

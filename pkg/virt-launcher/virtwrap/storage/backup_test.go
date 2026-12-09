@@ -82,7 +82,7 @@ var _ = Describe("Backup", func() {
 			BackupName:      backupName,
 			BackupStartTime: &now,
 			Mode:            backupv1.PushMode,
-			TargetPath:      pointer.P(tempDir),
+			TargetPath:      new(tempDir),
 			SkipQuiesce:     true,
 		}
 	})
@@ -99,7 +99,7 @@ var _ = Describe("Backup", func() {
 			It("should fail", func() {
 				// Set up migration in progress
 				migrationMetadata := api.MigrationMetadata{
-					StartTimestamp: pointer.P(metav1.Now()),
+					StartTimestamp: new(metav1.Now()),
 				}
 				metadataCache.Migration.Store(migrationMetadata)
 
@@ -249,7 +249,7 @@ var _ = Describe("Backup", func() {
 
 			BeforeEach(func() {
 				backupOptions.Incremental = pointer.P(baseCheckpoint)
-				backupOptions.IncrementalCreationTime = pointer.P(metav1.NewTime(time.Now().Add(-time.Hour)))
+				backupOptions.IncrementalCreationTime = new(metav1.NewTime(time.Now().Add(-time.Hour)))
 				redefinedDisks = nil
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(twoDiskDomainXML, nil)
@@ -585,7 +585,7 @@ var _ = Describe("Backup", func() {
 		})
 
 		It("should mark only the disks that lost their bitmap", func() {
-			backupOptions.Incremental = pointer.P("previous-checkpoint")
+			backupOptions.Incremental = new("previous-checkpoint")
 
 			disks := []api.Disk{
 				{
@@ -614,7 +614,7 @@ var _ = Describe("Backup", func() {
 		})
 
 		It("should omit the incremental base when no disk kept its bitmap", func() {
-			backupOptions.Incremental = pointer.P("previous-checkpoint")
+			backupOptions.Incremental = new("previous-checkpoint")
 
 			disks := []api.Disk{
 				{
@@ -657,8 +657,8 @@ var _ = Describe("Backup", func() {
 				Expect(isIncrementalBackup(backupOptions)).To(Equal(expected))
 			},
 			Entry("no base checkpoint", nil, false),
-			Entry("base checkpoint with no name", pointer.P(""), false),
-			Entry("base checkpoint named", pointer.P("previous-checkpoint"), true),
+			Entry("base checkpoint with no name", new(""), false),
+			Entry("base checkpoint named", new("previous-checkpoint"), true),
 		)
 
 		It("should return volumes info for multiple disks with DataStore", func() {
@@ -1076,7 +1076,7 @@ var _ = Describe("Backup", func() {
 					StartTimestamp: &timestamp,
 				}
 				metadataCache.Backup.Store(backupMetadata)
-				backupOptions.BackupStartTime = pointer.P(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local))
+				backupOptions.BackupStartTime = new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local))
 
 				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
 					MatchError(
@@ -1318,7 +1318,7 @@ var _ = Describe("Backup", func() {
 				// Use a path where a file exists as parent - mkdir will fail
 				// because you can't create a directory inside a file
 				invalidBackupOptions := backupOptions.DeepCopy()
-				invalidBackupOptions.TargetPath = pointer.P("/dev/null/subdir")
+				invalidBackupOptions.TargetPath = new("/dev/null/subdir")
 
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(`<domain/>`, nil)

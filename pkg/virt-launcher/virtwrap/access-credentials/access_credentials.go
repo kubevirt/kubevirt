@@ -668,7 +668,7 @@ func readKeysFromDirectory(dir string) ([]string, error) {
 			return nil, fmt.Errorf("error occurred while reading the access credential secret file [%s]: %w", filepath.Join(dir, file.Name()), err)
 		}
 
-		for _, pubKey := range strings.Split(string(pubKeyBytes), "\n") {
+		for pubKey := range strings.SplitSeq(string(pubKeyBytes), "\n") {
 			trimmedKey := strings.TrimSpace(pubKey)
 			if trimmedKey != "" {
 				authorizedKeys = append(authorizedKeys, trimmedKey)

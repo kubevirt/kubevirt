@@ -80,7 +80,6 @@ import (
 	netsetup "kubevirt.io/kubevirt/pkg/network/setup/launcher"
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
@@ -2218,7 +2217,7 @@ const maxPCIBusIndex = 31
 // The total is capped to avoid exceeding the bus 0 slot limit.
 func appendPCIeRootPortControllers(domainSpec *api.DomainSpec, count int) {
 	nextIndex := maxPCIControllerIndex(domainSpec) + 1
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if nextIndex+i > maxPCIBusIndex {
 			break
 		}
@@ -2569,7 +2568,7 @@ func (l *LibvirtDomainManager) SoftRebootVMI(vmi *v1.VirtualMachineInstance) err
 
 func (l *LibvirtDomainManager) MarkGracefulShutdownVMI() {
 	l.metadataCache.GracePeriod.WithSafeBlock(func(gracePeriodMetadata *api.GracePeriodMetadata, _ bool) {
-		gracePeriodMetadata.MarkedForGracefulShutdown = pointer.P(true)
+		gracePeriodMetadata.MarkedForGracefulShutdown = new(true)
 	})
 	log.Log.V(4).Infof("Marked for graceful shutdown in metadata: %s", l.metadataCache.GracePeriod.String())
 }
