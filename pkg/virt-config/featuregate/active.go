@@ -351,6 +351,15 @@ const (
 	// VMs already created with the field keep using the declarative path even if
 	// the gate is later disabled.
 	DeclarativeVMState = "DeclarativeVMState"
+
+	// Owner: sig-compute / @vladikr
+	// Alpha: v1.11.0
+	//
+	// HeartbeatLease records virt-handler liveness on a Lease in the install
+	// namespace instead of the Node heartbeat annotation. It stays off unless
+	// it is listed in featureGates. Leave it off on a cluster where the handler
+	// heartbeat ValidatingAdmissionPolicy is not installed.
+	HeartbeatLease = "HeartbeatLease"
 )
 
 func init() {
@@ -405,4 +414,5 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: DeclarativeVMState, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ExternalVMSnapshotGate, State: Alpha})
+	RegisterFeatureGate(FeatureGate{Name: HeartbeatLease, State: Alpha})
 }

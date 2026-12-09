@@ -262,6 +262,25 @@ var _ = Describe("Install Strategy", func() {
 			Expect(foundPolicy).To(BeTrue())
 			Expect(foundBinding).To(BeTrue())
 		})
+
+		It("should install the handler heartbeat Lease ValidatingAdmissionPolicy and its binding", func() {
+			strategy, err := GenerateCurrentInstallStrategy(config, "openshift-monitoring", namespace)
+			Expect(err).NotTo(HaveOccurred())
+
+			var foundPolicy, foundBinding bool
+			for _, policy := range strategy.ValidatingAdmissionPolicies() {
+				if policy.Name == vap.HeartbeatLeasePolicyName {
+					foundPolicy = true
+				}
+			}
+			for _, binding := range strategy.ValidatingAdmissionPolicyBindings() {
+				if binding.Name == vap.HeartbeatLeaseBindingName {
+					foundBinding = true
+				}
+			}
+			Expect(foundPolicy).To(BeTrue())
+			Expect(foundBinding).To(BeTrue())
+		})
 	})
 
 	Context("RoleAggregationStrategy", func() {

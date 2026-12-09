@@ -48,11 +48,18 @@ func SetupMetrics(
 		return err
 	}
 
-	metricsToRegister := [][]operatormetrics.Metric{componentMetrics, versionMetrics, machineTypeMetrics, guestPanicMetrics}
+	metricsToRegister := [][]operatormetrics.Metric{
+		componentMetrics,
+		versionMetrics,
+		machineTypeMetrics,
+		guestPanicMetrics,
+		heartbeatLeaseMetrics,
+	}
 
 	if err := operatormetrics.RegisterMetrics(metricsToRegister...); err != nil {
 		return err
 	}
+	initHeartbeatLeaseRenewalSeries()
 	SetVersionInfo()
 	ReportDeprecatedMachineTypes(machines, nodeName)
 

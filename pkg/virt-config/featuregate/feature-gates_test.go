@@ -71,6 +71,16 @@ var _ = Describe("Feature Gate", func() {
 		Expect(featuregate.FeatureGateInfo(fg2.Name)).To(Equal(&fg2))
 	})
 
+	It("registers HeartbeatLease as an alpha gate that is off by default", func() {
+		info := featuregate.FeatureGateInfo(featuregate.HeartbeatLease)
+		Expect(info).NotTo(BeNil())
+		Expect(info.State).To(Equal(featuregate.Alpha))
+		Expect(featuregate.IsEnabled(featuregate.HeartbeatLease, nil)).To(BeFalse())
+		Expect(featuregate.IsEnabled(featuregate.HeartbeatLease, &v1.DeveloperConfiguration{
+			FeatureGates: []string{featuregate.HeartbeatLease},
+		})).To(BeTrue())
+	})
+
 	Context("IsEnabled", func() {
 		const (
 			testGAGate         = "test-ga-gate"

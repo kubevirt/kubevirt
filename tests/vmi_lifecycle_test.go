@@ -33,6 +33,7 @@ import (
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
 
+	coordinationv1 "k8s.io/api/coordination/v1"
 	k8sv1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
@@ -49,6 +50,8 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/util/heartbeatlease"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	device_manager "kubevirt.io/kubevirt/pkg/virt-handler/device-manager"
 	"kubevirt.io/kubevirt/tests/console"
 	cd "kubevirt.io/kubevirt/tests/containerdisk"
@@ -56,6 +59,7 @@ import (
 	"kubevirt.io/kubevirt/tests/events"
 	"kubevirt.io/kubevirt/tests/exec"
 	"kubevirt.io/kubevirt/tests/flags"
+	"kubevirt.io/kubevirt/tests/framework/checks"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
 	"kubevirt.io/kubevirt/tests/libkubevirt"
@@ -510,6 +514,40 @@ var _ = Describe("[rfe_id:273][crit:high][vendor:cnv-qe@redhat.com][level:compon
 				}()).ShouldNot(Equal(timestamp), "Should not have old vmi heartbeat")
 			})
 
+			It("should move the heartbeat lease renewTime and let virt-handler restore schedulable", func() {
+				if !checks.HasFeature(featuregate.HeartbeatLease) {
+					Skip("HeartbeatLease is off; the default lane stays on the annotation")
+				}
+
+				nodes := libnode.GetAllSchedulableNodes(kubevirt.Client())
+				Expect(nodes.Items).ToNot(BeEmpty(), "There should be some compute node")
+				node := &nodes.Items[0]
+
+				baseline, err := heartbeatLeaseRenewTime(node.Name)
+				Expect(err).ToNot(HaveOccurred())
+
+				By("clearing kubevirt.io/schedulable")
+				_, err = kubevirt.Client().CoreV1().Nodes().Patch(context.Background(), node.Name, types.StrategicMergePatchType, []byte(fmt.Sprintf(`{"metadata": { "labels": {"%s": "false"}}}`, v1.NodeSchedulable)), metav1.PatchOptions{})
+				Expect(err).ToNot(HaveOccurred(), "Should patch node successfully")
+
+				// virt-handler is the only writer of kubevirt.io/schedulable=true.
+				// The node controller only clears the label.
+				By("waiting for virt-handler to mark the node schedulable again")
+				Eventually(func() string {
+					n, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), node.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred(), "Should get nodes successfully")
+					return n.Labels[v1.NodeSchedulable]
+				}, 5*time.Minute, 2*time.Second).Should(Equal("true"), "Nodes should be schedulable")
+
+				By("observing the heartbeat lease renewTime move")
+				Eventually(func(g Gomega) {
+					renewTime, err := heartbeatLeaseRenewTime(node.Name)
+					g.Expect(err).ToNot(HaveOccurred())
+					g.Expect(renewTime).ToNot(BeEmpty(), "node %s is missing a heartbeat lease renewTime", node.Name)
+					g.Expect(renewTime).ToNot(Equal(baseline), "node %s lease renewTime has not moved", node.Name)
+				}, 3*time.Minute, 2*time.Second).Should(Succeed())
+			})
+
 			It("[test_id:3198]device plugins should re-register if the kubelet restarts", decorators.WgS390x, func() {
 
 				By("starting a VMI on a node")
@@ -570,118 +608,184 @@ var _ = Describe("[rfe_id:273][crit:high][vendor:cnv-qe@redhat.com][level:compon
 
 		Context("when virt-handler is not responsive", Serial, func() {
 
-			var vmi *v1.VirtualMachineInstance
-			var nodeName string
-			var virtHandler *k8sv1.Pod
-			var virtHandlerAvailablePods int32
+			var ev virtHandlerEviction
 
 			BeforeEach(func() {
-				// Schedule a vmi and make sure that virt-handler gets evicted from the node where the vmi was started
-				// Note: we want VMI without any container
-				vmi = libvmifact.NewGuestless(libvmi.WithLogSerialConsole(false))
-				var err error
-				vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
-
-				// Ensure that the VMI is running. This is necessary to ensure that virt-handler is fully responsible for
-				// the VMI. Otherwise virt-controller may move the VMI to failed instead of the node controller.
-				nodeName = libwait.WaitForSuccessfulVMIStart(vmi,
-					libwait.WithFailOnWarnings(false),
-					libwait.WithTimeout(180),
-				).Status.NodeName
-
-				virtHandler, err = libnode.GetVirtHandlerPod(kubevirt.Client(), nodeName)
-				Expect(err).ToNot(HaveOccurred(), "Should get virthandler client")
-
-				ds, err := kubevirt.Client().AppsV1().DaemonSets(virtHandler.Namespace).Get(context.Background(), "virt-handler", metav1.GetOptions{})
-				Expect(err).ToNot(HaveOccurred(), "Should get virthandler daemonset")
-				// Save virt-handler number of desired pods
-				virtHandlerAvailablePods = ds.Status.DesiredNumberScheduled
-
-				kv := libkubevirt.GetCurrentKv(kubevirt.Client())
-				kv.Spec.Workloads = &v1.ComponentConfig{
-					NodePlacement: &v1.NodePlacement{
-						Affinity: &k8sv1.Affinity{
-							NodeAffinity: &k8sv1.NodeAffinity{
-								RequiredDuringSchedulingIgnoredDuringExecution: &k8sv1.NodeSelector{
-									NodeSelectorTerms: []k8sv1.NodeSelectorTerm{
-										{MatchExpressions: []k8sv1.NodeSelectorRequirement{
-											{Key: k8sv1.LabelHostname, Operator: "NotIn", Values: []string{nodeName}},
-										}},
-									},
-								},
-							},
-						},
-					},
-				}
-				_, err = kubevirt.Client().KubeVirt(kv.Namespace).Update(context.Background(), kv, metav1.UpdateOptions{}) //nolint:forbidigo
-				Expect(err).ToNot(HaveOccurred(), "Should update kubevirt infra placement")
-
-				Eventually(func() error {
-					_, err := kubevirt.Client().CoreV1().Pods(virtHandler.Namespace).Get(context.Background(), virtHandler.Name, metav1.GetOptions{})
-					return err
-				}, 120*time.Second, 1*time.Second).Should(MatchError(k8serrors.IsNotFound, "k8serrors.IsNotFound"), "The virt-handler pod should be gone")
+				evictVirtHandler(&ev)
 			})
 
 			It("[test_id:1634]the node controller should mark the node as unschedulable when the virt-handler heartbeat has timedout", func() {
-				// Update virt-handler heartbeat, to trigger a timeout
-				node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), nodeName, metav1.GetOptions{})
-				Expect(err).ToNot(HaveOccurred(), "Should get node successfully")
+				// A node patch enqueues the controller, so the annotation path is
+				// visible within one reconcile. A Lease write does not. The
+				// controller requeues once a minute, and the 10 second wait flakes
+				// once the only stale signal is the Lease.
+				leaseHeartbeat := checks.HasFeature(featuregate.HeartbeatLease)
+				unschedulableTimeout := 10 * time.Second
+				if leaseHeartbeat {
+					unschedulableTimeout = 2 * time.Minute
+				} else {
+					// Update virt-handler heartbeat, to trigger a timeout
+					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred(), "Should get node successfully")
 
-				Expect(node.Annotations).To(HaveKey(v1.VirtHandlerHeartbeat))
-				lastHeartBeat := node.Annotations[v1.VirtHandlerHeartbeat]
-				timestamp := &metav1.Time{}
-				Expect(json.Unmarshal([]byte(`"`+lastHeartBeat+`"`), &timestamp)).To(Succeed())
-				timeToSet := metav1.NewTime(timestamp.Add(-10 * time.Minute))
-				patchBytes, err := patch.New(
-					patch.WithReplace(fmt.Sprintf("/metadata/labels/%s", patch.EscapeJSONPointer(v1.NodeSchedulable)), "true"),
-					patch.WithReplace(fmt.Sprintf("/metadata/annotations/%s", patch.EscapeJSONPointer(v1.VirtHandlerHeartbeat)), timeToSet),
-				).GeneratePayload()
-				Expect(err).ToNot(HaveOccurred(), "Should generate patches")
+					Expect(node.Annotations).To(HaveKey(v1.VirtHandlerHeartbeat))
+					lastHeartBeat := node.Annotations[v1.VirtHandlerHeartbeat]
+					timestamp := &metav1.Time{}
+					Expect(json.Unmarshal([]byte(`"`+lastHeartBeat+`"`), &timestamp)).To(Succeed())
+					timeToSet := metav1.NewTime(timestamp.Add(-10 * time.Minute))
+					patchBytes, err := patch.New(
+						patch.WithReplace(fmt.Sprintf("/metadata/labels/%s", patch.EscapeJSONPointer(v1.NodeSchedulable)), "true"),
+						patch.WithReplace(fmt.Sprintf("/metadata/annotations/%s", patch.EscapeJSONPointer(v1.VirtHandlerHeartbeat)), timeToSet),
+					).GeneratePayload()
+					Expect(err).ToNot(HaveOccurred(), "Should generate patches")
 
-				_, err = kubevirt.Client().CoreV1().Nodes().Patch(context.Background(), nodeName, types.JSONPatchType, patchBytes, metav1.PatchOptions{})
-				Expect(err).ToNot(HaveOccurred(), "Should patch node successfully")
+					_, err = kubevirt.Client().CoreV1().Nodes().Patch(context.Background(), ev.nodeName, types.JSONPatchType, patchBytes, metav1.PatchOptions{})
+					Expect(err).ToNot(HaveOccurred(), "Should patch node successfully")
+				}
 
 				// Note we cannot remove the Pod as the vmi controller also moves the VMI to Failed if Pod disappears
 				// This leads to race condition, killing the process gives us exactly what we want
 				By("killing the virt-launcher")
-				vmiKiller, err := pkillAllLaunchers(kubevirt.Client(), nodeName)
+				vmiKiller, err := pkillAllLaunchers(kubevirt.Client(), ev.nodeName)
 				Expect(err).ToNot(HaveOccurred(), "Should create vmi-killer pod to kill virt-launcher successfully")
 				watcher.New(vmiKiller).SinceWatchedObjectResourceVersion().Timeout(20*time.Second).WaitFor(context.Background(), watcher.NormalEvent, v1.Started)
+
+				if leaseHeartbeat {
+					// Age the Lease only after virt-launcher has stopped. The reconcile
+					// that observes the stale Lease also fails the VMI, and a Lease
+					// write itself does not enqueue the node.
+					By("waiting until virt-launcher has stopped")
+					Eventually(func() (bool, error) {
+						return virtLauncherStopped(ev.vmi)
+					}, 90*time.Second, time.Second).Should(BeTrue())
+
+					By("removing the heartbeat annotation and aging the lease")
+					setStaleHeartbeatLease(ev.nodeName)
+					patchNodeSchedulable(ev.nodeName, "true", nil, true)
+				}
 
 				// it will take at least 45 seconds until the vmi is gone, check the schedulable state in the meantime
 				By("marking the node as not schedulable")
 				Eventually(func() map[string]string {
-					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), nodeName, metav1.GetOptions{})
+					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred(), "Should get node successfully")
 					return node.Labels
-				}, 10*time.Second, 1*time.Second).Should(HaveKeyWithValue(v1.NodeSchedulable, "false"), "The node should not be schedulable")
+				}, unschedulableTimeout, 1*time.Second).Should(HaveKeyWithValue(v1.NodeSchedulable, "false"), "The node should not be schedulable")
 
 				By("moving stuck vmis to failed state")
-				Eventually(matcher.ThisVMI(vmi), 30*time.Second, 1*time.Second).Should(matcher.BeInPhase(v1.Failed))
+				Eventually(matcher.ThisVMI(ev.vmi), 30*time.Second, 1*time.Second).Should(matcher.BeInPhase(v1.Failed))
 
-				failedVMI, err := kubevirt.Client().VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				failedVMI, err := kubevirt.Client().VirtualMachineInstance(ev.vmi.Namespace).Get(context.Background(), ev.vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred(), "Should get vmi successfully")
 				Expect(failedVMI.Status.Reason).To(Equal("NodeUnresponsive"))
 
-				err = kubevirt.Client().VirtualMachineInstance(vmi.Namespace).Delete(context.Background(), vmi.Name, metav1.DeleteOptions{})
+				err = kubevirt.Client().VirtualMachineInstance(ev.vmi.Namespace).Delete(context.Background(), ev.vmi.Name, metav1.DeleteOptions{})
 				Expect(err).ToNot(HaveOccurred())
 			})
 
 			AfterEach(func() {
-				testsuite.RestoreKubeVirtResource()
+				restoreEvictedVirtHandler(ev)
+			})
+		})
 
-				// Wait until virt-handler ds will have expected number of pods
-				Eventually(func() bool {
-					ds, err := kubevirt.Client().AppsV1().DaemonSets(virtHandler.Namespace).Get(context.Background(), "virt-handler", metav1.GetOptions{})
-					Expect(err).ToNot(HaveOccurred(), "Should get virthandler successfully")
+		Context("when the heartbeat annotation is absent", Serial, func() {
+			var ev virtHandlerEviction
 
-					return ds.Status.NumberAvailable == virtHandlerAvailablePods &&
-						ds.Status.CurrentNumberScheduled == virtHandlerAvailablePods &&
-						ds.Status.DesiredNumberScheduled == virtHandlerAvailablePods &&
-						ds.Status.NumberReady == virtHandlerAvailablePods &&
-						ds.Status.UpdatedNumberScheduled == virtHandlerAvailablePods
-				}, 180*time.Second, 1*time.Second).Should(BeTrue(), "Virthandler should be ready to work")
+			BeforeEach(func() {
+				if checks.HasFeature(featuregate.HeartbeatLease) {
+					Skip("heartbeat leases are enabled; this checks the current flow without them")
+				}
+				evictVirtHandler(&ev)
+			})
+
+			It("should leave the node schedulable", func() {
+				By("removing the heartbeat annotation")
+				patchNodeSchedulable(ev.nodeName, "true", nil, true)
+				node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(node.Annotations).NotTo(HaveKey(v1.VirtHandlerHeartbeat))
+				Expect(node.Labels[v1.NodeSchedulable]).To(Equal("true"))
+
+				// Removing the annotation enqueues the node controller immediately.
+				// Two minutes also covers its one-minute requeue.
+				By("staying schedulable for two minutes")
+				Consistently(func(g Gomega) {
+					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+					g.Expect(err).ToNot(HaveOccurred())
+					g.Expect(node.Annotations).NotTo(HaveKey(v1.VirtHandlerHeartbeat))
+					g.Expect(node.Labels[v1.NodeSchedulable]).To(Equal("true"))
+				}, 2*time.Minute, 5*time.Second).Should(Succeed())
+			})
+
+			AfterEach(func() {
+				restoreEvictedVirtHandler(ev)
+			})
+		})
+
+		Context("when the heartbeat annotation is fresh and the lease is absent", Serial, func() {
+			var ev virtHandlerEviction
+
+			BeforeEach(func() {
+				if !checks.HasFeature(featuregate.HeartbeatLease) {
+					Skip("HeartbeatLease is off; the default lane stays on the annotation")
+				}
+			})
+
+			BeforeEach(func() {
+				evictVirtHandler(&ev)
+			})
+
+			It("should keep the node schedulable", func() {
+				By("writing a fresh heartbeat annotation and deleting the lease")
+				now := metav1.Now()
+				patchNodeSchedulable(ev.nodeName, "true", &now, false)
+				Expect(deleteHeartbeatLease(ev.nodeName)).To(Succeed())
+
+				// An in-flight reconcile may have read the node before this
+				// annotation landed. virt-handler is gone, so only this test can
+				// put schedulable back. Correct that once, then require it to stay.
+				Eventually(func() error {
+					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+					if err != nil {
+						return err
+					}
+					if node.Labels[v1.NodeSchedulable] != "true" || !nodeHeartbeatFresh(node) {
+						now = metav1.Now()
+						patchNodeSchedulable(ev.nodeName, "true", &now, false)
+						return fmt.Errorf("node %s is not schedulable with a fresh annotation yet", ev.nodeName)
+					}
+					err = deleteHeartbeatLease(ev.nodeName)
+					if err != nil {
+						return err
+					}
+					_, err = kubevirt.Client().CoordinationV1().Leases(flags.KubeVirtInstallNamespace).Get(
+						context.Background(), heartbeatlease.Name(ev.nodeName), metav1.GetOptions{})
+					if k8serrors.IsNotFound(err) {
+						return nil
+					}
+					if err != nil {
+						return err
+					}
+					return fmt.Errorf("heartbeat lease %s still exists", heartbeatlease.Name(ev.nodeName))
+				}, 30*time.Second, time.Second).Should(Succeed())
+
+				By("staying schedulable for two minutes")
+				// Two minutes covers the controller's one minute requeue.
+				// Deleting the Lease does not enqueue the node.
+				Consistently(func(g Gomega) {
+					node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), ev.nodeName, metav1.GetOptions{})
+					g.Expect(err).ToNot(HaveOccurred())
+					g.Expect(node.Labels[v1.NodeSchedulable]).To(Equal("true"),
+						"a fresh annotation with no lease must stay schedulable")
+					g.Expect(nodeHeartbeatFresh(node)).To(BeTrue(), "the heartbeat annotation must stay fresh")
+					_, err = kubevirt.Client().CoordinationV1().Leases(flags.KubeVirtInstallNamespace).Get(
+						context.Background(), heartbeatlease.Name(ev.nodeName), metav1.GetOptions{})
+					g.Expect(err).To(MatchError(k8serrors.IsNotFound, "k8serrors.IsNotFound"))
+				}, 2*time.Minute, 5*time.Second).Should(Succeed())
+			})
+
+			AfterEach(func() {
+				restoreEvictedVirtHandler(ev)
 			})
 		})
 
@@ -1247,6 +1351,223 @@ func getVirtLauncherLogs(virtCli kubecli.KubevirtClient, vmi *v1.VirtualMachineI
 	Expect(err).ToNot(HaveOccurred(), "Should get virt-launcher pod logs")
 
 	return string(logsRaw)
+}
+
+type virtHandlerEviction struct {
+	vmi           *v1.VirtualMachineInstance
+	nodeName      string
+	virtHandler   *k8sv1.Pod
+	availablePods int32
+}
+
+// evictVirtHandler starts a guestless VMI and removes virt-handler from its node.
+// Fields are stored as they are learned so a later failure still restores placement.
+func evictVirtHandler(ev *virtHandlerEviction) {
+	// Schedule a vmi and make sure that virt-handler gets evicted from the node where the vmi was started
+	// Note: we want VMI without any container
+	vmi := libvmifact.NewGuestless(libvmi.WithLogSerialConsole(false))
+	var err error
+	vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
+	Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
+	ev.vmi = vmi
+
+	// Ensure that the VMI is running. This is necessary to ensure that virt-handler is fully responsible for
+	// the VMI. Otherwise virt-controller may move the VMI to failed instead of the node controller.
+	ev.nodeName = libwait.WaitForSuccessfulVMIStart(vmi,
+		libwait.WithFailOnWarnings(false),
+		libwait.WithTimeout(180),
+	).Status.NodeName
+
+	virtHandler, err := libnode.GetVirtHandlerPod(kubevirt.Client(), ev.nodeName)
+	Expect(err).ToNot(HaveOccurred(), "Should get virthandler client")
+	ev.virtHandler = virtHandler
+
+	ds, err := kubevirt.Client().AppsV1().DaemonSets(virtHandler.Namespace).Get(context.Background(), "virt-handler", metav1.GetOptions{})
+	Expect(err).ToNot(HaveOccurred(), "Should get virthandler daemonset")
+	// Save virt-handler number of desired pods
+	ev.availablePods = ds.Status.DesiredNumberScheduled
+
+	kv := libkubevirt.GetCurrentKv(kubevirt.Client())
+	kv.Spec.Workloads = &v1.ComponentConfig{
+		NodePlacement: &v1.NodePlacement{
+			Affinity: &k8sv1.Affinity{
+				NodeAffinity: &k8sv1.NodeAffinity{
+					RequiredDuringSchedulingIgnoredDuringExecution: &k8sv1.NodeSelector{
+						NodeSelectorTerms: []k8sv1.NodeSelectorTerm{
+							{MatchExpressions: []k8sv1.NodeSelectorRequirement{
+								{Key: k8sv1.LabelHostname, Operator: "NotIn", Values: []string{ev.nodeName}},
+							}},
+						},
+					},
+				},
+			},
+		},
+	}
+	_, err = kubevirt.Client().KubeVirt(kv.Namespace).Update(context.Background(), kv, metav1.UpdateOptions{}) //nolint:forbidigo
+	Expect(err).ToNot(HaveOccurred(), "Should update kubevirt infra placement")
+
+	Eventually(func() error {
+		_, err := kubevirt.Client().CoreV1().Pods(virtHandler.Namespace).Get(context.Background(), virtHandler.Name, metav1.GetOptions{})
+		return err
+	}, 120*time.Second, 1*time.Second).Should(MatchError(k8serrors.IsNotFound, "k8serrors.IsNotFound"), "The virt-handler pod should be gone")
+}
+
+func restoreEvictedVirtHandler(ev virtHandlerEviction) {
+	testsuite.RestoreKubeVirtResource()
+	if ev.virtHandler == nil {
+		return
+	}
+
+	// Wait until virt-handler ds will have expected number of pods
+	Eventually(func() bool {
+		ds, err := kubevirt.Client().AppsV1().DaemonSets(ev.virtHandler.Namespace).Get(context.Background(), "virt-handler", metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred(), "Should get virthandler successfully")
+
+		return ds.Status.NumberAvailable == ev.availablePods &&
+			ds.Status.CurrentNumberScheduled == ev.availablePods &&
+			ds.Status.DesiredNumberScheduled == ev.availablePods &&
+			ds.Status.NumberReady == ev.availablePods &&
+			ds.Status.UpdatedNumberScheduled == ev.availablePods
+	}, 180*time.Second, 1*time.Second).Should(BeTrue(), "Virthandler should be ready to work")
+}
+
+func patchNodeSchedulable(nodeName, schedulable string, annotation *metav1.Time, removeAnnotation bool) {
+	node, err := kubevirt.Client().CoreV1().Nodes().Get(context.Background(), nodeName, metav1.GetOptions{})
+	Expect(err).ToNot(HaveOccurred(), "Should get node successfully")
+
+	opts := []patch.PatchOption{
+		patch.WithReplace(fmt.Sprintf("/metadata/labels/%s", patch.EscapeJSONPointer(v1.NodeSchedulable)), schedulable),
+	}
+	annPath := fmt.Sprintf("/metadata/annotations/%s", patch.EscapeJSONPointer(v1.VirtHandlerHeartbeat))
+	_, hasAnnotation := node.Annotations[v1.VirtHandlerHeartbeat]
+	switch {
+	case removeAnnotation && hasAnnotation:
+		opts = append(opts, patch.WithRemove(annPath))
+	case annotation != nil && hasAnnotation:
+		opts = append(opts, patch.WithReplace(annPath, *annotation))
+	case annotation != nil && node.Annotations == nil:
+		opts = append(opts, patch.WithAdd("/metadata/annotations", map[string]string{
+			v1.VirtHandlerHeartbeat: annotation.UTC().Format(time.RFC3339),
+		}))
+	case annotation != nil:
+		opts = append(opts, patch.WithAdd(annPath, *annotation))
+	}
+
+	payload, err := patch.New(opts...).GeneratePayload()
+	Expect(err).ToNot(HaveOccurred(), "Should generate patches")
+	_, err = kubevirt.Client().CoreV1().Nodes().Patch(context.Background(), nodeName, types.JSONPatchType, payload, metav1.PatchOptions{})
+	Expect(err).ToNot(HaveOccurred(), "Should patch node successfully")
+}
+
+func setStaleHeartbeatLease(nodeName string) {
+	virtClient := kubevirt.Client()
+	namespace := flags.KubeVirtInstallNamespace
+	name := heartbeatlease.Name(nodeName)
+	stamp := metav1.NewMicroTime(time.Now().Add(-10 * time.Minute))
+	body, err := json.Marshal(map[string]any{
+		"spec": coordinationv1.LeaseSpec{RenewTime: &stamp},
+	})
+	Expect(err).ToNot(HaveOccurred())
+
+	_, err = virtClient.CoordinationV1().Leases(namespace).Patch(context.Background(), name, types.MergePatchType, body, metav1.PatchOptions{})
+	if k8serrors.IsNotFound(err) {
+		seconds := heartbeatlease.DurationSeconds
+		holder := nodeName
+		lease := &coordinationv1.Lease{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: namespace,
+				Labels: map[string]string{
+					heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+				},
+				Annotations: map[string]string{
+					heartbeatlease.NodeAnnotation: nodeName,
+				},
+			},
+			Spec: coordinationv1.LeaseSpec{
+				HolderIdentity:       &holder,
+				LeaseDurationSeconds: &seconds,
+				RenewTime:            &stamp,
+			},
+		}
+		_, err = virtClient.CoordinationV1().Leases(namespace).Create(context.Background(), lease, metav1.CreateOptions{})
+		if k8serrors.IsAlreadyExists(err) {
+			_, err = virtClient.CoordinationV1().Leases(namespace).Patch(context.Background(), name, types.MergePatchType, body, metav1.PatchOptions{})
+		}
+	}
+	Expect(err).ToNot(HaveOccurred(), "Should set a stale heartbeat lease renewTime")
+}
+
+func deleteHeartbeatLease(nodeName string) error {
+	err := kubevirt.Client().CoordinationV1().Leases(flags.KubeVirtInstallNamespace).Delete(
+		context.Background(), heartbeatlease.Name(nodeName), metav1.DeleteOptions{})
+	if k8serrors.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
+func heartbeatLeaseRenewTime(nodeName string) (string, error) {
+	lease, err := kubevirt.Client().CoordinationV1().Leases(flags.KubeVirtInstallNamespace).Get(
+		context.Background(), heartbeatlease.Name(nodeName), metav1.GetOptions{})
+	if k8serrors.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if lease.Spec.RenewTime == nil {
+		return "", nil
+	}
+	return lease.Spec.RenewTime.UTC().Format(time.RFC3339Nano), nil
+}
+
+// virtLauncherStopped reports whether every launcher pod for the VMI is gone
+// or no longer alive. The node controller uses the same terminated-container
+// rule when it fails an orphaned VMI.
+func virtLauncherStopped(vmi *v1.VirtualMachineInstance) (bool, error) {
+	pods, err := kubevirt.Client().CoreV1().Pods(vmi.Namespace).List(context.Background(), metav1.ListOptions{
+		LabelSelector: fmt.Sprintf("%s=%s", v1.CreatedByLabel, string(vmi.GetUID())),
+	})
+	if err != nil {
+		return false, err
+	}
+	for i := range pods.Items {
+		if launcherPodAlive(&pods.Items[i]) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func launcherPodAlive(pod *k8sv1.Pod) bool {
+	phase := pod.Status.Phase
+	if phase == k8sv1.PodFailed || phase == k8sv1.PodSucceeded {
+		return false
+	}
+	if len(pod.Status.ContainerStatuses) == 0 {
+		return true
+	}
+	for _, status := range pod.Status.ContainerStatuses {
+		if status.State.Terminated == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// nodeHeartbeatFresh reports whether kubevirt.io/heartbeat is present and inside
+// the node controller's five minute timeout.
+func nodeHeartbeatFresh(node *k8sv1.Node) bool {
+	raw, exists := node.Annotations[v1.VirtHandlerHeartbeat]
+	if !exists || raw == "" {
+		return false
+	}
+	timestamp := metav1.Time{}
+	if err := json.Unmarshal([]byte(`"`+raw+`"`), &timestamp); err != nil {
+		return false
+	}
+	return !timestamp.Time.Before(time.Now().Add(-5 * time.Minute))
 }
 
 func pkillHandler(virtCli kubecli.KubevirtClient, node string) error {
