@@ -20,6 +20,7 @@
 package domainstats
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
@@ -87,13 +88,9 @@ func (vmiReport *VirtualMachineInstanceReport) newCollectorResultWithLabels(
 		"name":      vmiReport.vmi.Name,
 	}
 
-	for k, v := range vmiReport.runtimeLabels {
-		vmiLabels[k] = v
-	}
+	maps.Copy(vmiLabels, vmiReport.runtimeLabels)
 
-	for k, v := range additionalLabels {
-		vmiLabels[k] = v
-	}
+	maps.Copy(vmiLabels, additionalLabels)
 
 	return operatormetrics.CollectorResult{
 		Metric:      metric,

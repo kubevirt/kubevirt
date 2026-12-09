@@ -87,7 +87,7 @@ var _ = Describe("TryRecordTransferStarted admission", func() {
 	})
 
 	It("rejects new transfers at the soft limit", func() {
-		for i := int64(0); i < admission.SoftTransferLimit; i++ {
+		for range admission.SoftTransferLimit {
 			transfer, ok := TryRecordTransferStarted()
 			Expect(ok).To(BeTrue())
 			heldTransfers = append(heldTransfers, transfer)
@@ -115,7 +115,7 @@ var _ = Describe("TryRecordTransferStarted admission", func() {
 	)
 
 	It("accepts transfers below the soft limit", func() {
-		for i := int64(0); i < admission.SoftTransferLimit-1; i++ {
+		for range admission.SoftTransferLimit - 1 {
 			transfer, ok := TryRecordTransferStarted()
 			Expect(ok).To(BeTrue())
 			heldTransfers = append(heldTransfers, transfer)
