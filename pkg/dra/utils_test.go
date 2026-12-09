@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  */
 
-package dra
+package dra_test
 
 import (
 	"fmt"
@@ -26,18 +26,57 @@ import (
 
 	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/dynamic-resource-allocation/api/metadata"
-	"k8s.io/dynamic-resource-allocation/devicemetadata"
 
 	v1 "kubevirt.io/api/core/v1"
+
+	"kubevirt.io/kubevirt/pkg/dra"
 )
 
+type claimRequest struct {
+	name    string
+	request string
+}
+
+// fakeMetadataReader serves metadata from memory, keyed by the claim name the
+// reader is asked for and the request name.
+type fakeMetadataReader struct {
+	claims    map[claimRequest]*metadata.DeviceMetadata
+	templates map[claimRequest]*metadata.DeviceMetadata
+}
+
+func (r fakeMetadataReader) ReadResourceClaimMetadata(claimName, requestName string) (*metadata.DeviceMetadata, error) {
+	return lookupMetadata(r.claims, claimName, requestName)
+}
+
+func (r fakeMetadataReader) ReadResourceClaimTemplateMetadata(podClaimName, requestName string) (*metadata.DeviceMetadata, error) {
+	return lookupMetadata(r.templates, podClaimName, requestName)
+}
+
+func lookupMetadata(mds map[claimRequest]*metadata.DeviceMetadata, name, requestName string) (*metadata.DeviceMetadata, error) {
+	md, ok := mds[claimRequest{name: name, request: requestName}]
+	if !ok {
+		return nil, fmt.Errorf("no metadata for claim %q request %q", name, requestName)
+	}
+	return md, nil
+}
+
 var _ = Describe("DRA device metadata", func() {
+	const pciAddress = "0000:03:00.0"
+
 	newMetadata := func(requestName string, devices ...metadata.Device) *metadata.DeviceMetadata {
 		return &metadata.DeviceMetadata{
 			Requests: []metadata.DeviceMetadataRequest{{
 				Name:    requestName,
 				Devices: devices,
 			}},
+		}
+	}
+
+	pciDevice := func(address string) metadata.Device {
+		return metadata.Device{
+			Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
+				dra.PCIBusIDAttribute: {StringValue: new(address)},
+			},
 		}
 	}
 
@@ -55,94 +94,74 @@ var _ = Describe("DRA device metadata", func() {
 		}}
 	}
 
-	BeforeEach(func() {
-		DeferCleanup(func() {
-			readResourceClaim = devicemetadata.ReadResourceClaimMetadata
-			readResourceClaimTemplate = devicemetadata.ReadResourceClaimTemplateMetadata
-		})
-	})
+	// directReader serves md for request "gpu" of ResourceClaim "claim".
+	directReader := func(md *metadata.DeviceMetadata) fakeMetadataReader {
+		return fakeMetadataReader{
+			claims: map[claimRequest]*metadata.DeviceMetadata{{name: "claim", request: "gpu"}: md},
+		}
+	}
 
 	Context("claim routing", func() {
 		It("reads a directly referenced claim by its ResourceClaim name", func() {
-			readResourceClaim = func(claimName, requestName string) (*metadata.DeviceMetadata, error) {
-				Expect(claimName).To(Equal("allocated-claim"))
-				Expect(requestName).To(Equal("gpu"))
-				return newMetadata("gpu"), nil
-			}
-			readResourceClaimTemplate = func(string, string) (*metadata.DeviceMetadata, error) {
-				return nil, fmt.Errorf("unexpected template reader call")
+			reader := fakeMetadataReader{
+				claims: map[claimRequest]*metadata.DeviceMetadata{
+					{name: "allocated-claim", request: "gpu"}: newMetadata("gpu", pciDevice(pciAddress)),
+				},
 			}
 
-			_, err := resolveClaimMetadata(directClaim("claim-ref", "allocated-claim"), "claim-ref", "gpu")
+			addr, err := dra.GetPCIAddressForClaim(reader, directClaim("claim-ref", "allocated-claim"), "claim-ref", "gpu")
 			Expect(err).ToNot(HaveOccurred())
+			Expect(addr).To(Equal(pciAddress))
 		})
 
 		It("reads a template claim by its pod-local claim name", func() {
-			readResourceClaim = func(string, string) (*metadata.DeviceMetadata, error) {
-				return nil, fmt.Errorf("unexpected direct reader call")
-			}
-			readResourceClaimTemplate = func(podClaimName, requestName string) (*metadata.DeviceMetadata, error) {
-				Expect(podClaimName).To(Equal("claim-ref"))
-				Expect(requestName).To(Equal("gpu"))
-				return newMetadata("gpu"), nil
+			reader := fakeMetadataReader{
+				templates: map[claimRequest]*metadata.DeviceMetadata{
+					{name: "claim-ref", request: "gpu"}: newMetadata("gpu", pciDevice(pciAddress)),
+				},
 			}
 
-			_, err := resolveClaimMetadata(templateClaim("claim-ref"), "claim-ref", "gpu")
+			addr, err := dra.GetPCIAddressForClaim(reader, templateClaim("claim-ref"), "claim-ref", "gpu")
 			Expect(err).ToNot(HaveOccurred())
+			Expect(addr).To(Equal(pciAddress))
 		})
 
 		It("returns an error when the claim reference is missing", func() {
-			_, err := resolveClaimMetadata(nil, "missing", "gpu")
+			_, err := dra.GetPCIAddressForClaim(fakeMetadataReader{}, nil, "missing", "gpu")
 			Expect(err).To(MatchError(`metadata not found for claim "missing"`))
+		})
+
+		It("returns the reader's error", func() {
+			_, err := dra.GetPCIAddressForClaim(fakeMetadataReader{}, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+			Expect(err).To(MatchError(`no metadata for claim "claim" request "gpu"`))
 		})
 	})
 
 	Context("attribute extraction", func() {
-		BeforeEach(func() {
-			readResourceClaim = func(_, _ string) (*metadata.DeviceMetadata, error) {
-				return nil, fmt.Errorf("unexpected call")
-			}
-			readResourceClaimTemplate = func(_, _ string) (*metadata.DeviceMetadata, error) {
-				return nil, fmt.Errorf("unexpected call")
-			}
-		})
-
-		setupReader := func(md *metadata.DeviceMetadata) {
-			readResourceClaim = func(_, _ string) (*metadata.DeviceMetadata, error) {
-				return md, nil
-			}
-		}
-
 		It("extracts a PCI address", func() {
-			pciAddress := "0000:03:00.0"
-			setupReader(newMetadata("gpu", metadata.Device{
-				Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-					PCIBusIDAttribute: {StringValue: new(pciAddress)},
-				},
-			}))
+			reader := directReader(newMetadata("gpu", pciDevice(pciAddress)))
 
-			addr, err := GetPCIAddressForClaim(directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+			addr, err := dra.GetPCIAddressForClaim(reader, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(addr).To(Equal(pciAddress))
 		})
 
 		It("extracts an mdev UUID", func() {
 			uuid := "123e4567-e89b-12d3-a456-426614174000"
-			setupReader(newMetadata("gpu", metadata.Device{
+			reader := directReader(newMetadata("gpu", metadata.Device{
 				Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-					MDevUUIDAttribute: {StringValue: new(uuid)},
+					dra.MDevUUIDAttribute: {StringValue: new(uuid)},
 				},
 			}))
 
-			result, err := GetMDevUUIDForClaim(directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+			result, err := dra.GetMDevUUIDForClaim(reader, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(result).To(Equal(uuid))
 		})
 
 		DescribeTable("rejects unsupported metadata",
 			func(md *metadata.DeviceMetadata, expectedError string) {
-				setupReader(md)
-				_, err := GetPCIAddressForClaim(directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+				_, err := dra.GetPCIAddressForClaim(directReader(md), directClaim("claim-ref", "claim"), "claim-ref", "gpu")
 				Expect(err).To(MatchError(ContainSubstring(expectedError)))
 			},
 			Entry("missing request", newMetadata("other"), `request "gpu" not found in metadata for claim "claim-ref"`),
@@ -152,8 +171,8 @@ var _ = Describe("DRA device metadata", func() {
 		)
 
 		It("returns error when mdevUUID attribute is missing", func() {
-			setupReader(newMetadata("gpu", metadata.Device{}))
-			_, err := GetMDevUUIDForClaim(directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+			reader := directReader(newMetadata("gpu", metadata.Device{}))
+			_, err := dra.GetMDevUUIDForClaim(reader, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
 			Expect(err).To(MatchError(ContainSubstring("mdevUUID not found")))
 		})
 	})

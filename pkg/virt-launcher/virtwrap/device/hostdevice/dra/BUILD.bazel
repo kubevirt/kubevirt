@@ -21,6 +21,7 @@ go_test(
     name = "go_default_test",
     srcs = [
         "dra_suite_test.go",
+        "fake_metadata_reader_test.go",
         "generic_hostdev_test.go",
         "gpu_hostdev_test.go",
     ],
@@ -33,6 +34,8 @@ go_test(
         "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
         "//vendor/github.com/onsi/ginkgo/v2:go_default_library",
         "//vendor/github.com/onsi/gomega:go_default_library",
+        "//vendor/k8s.io/api/resource/v1:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/apis/meta/v1:go_default_library",
+        "//vendor/k8s.io/dynamic-resource-allocation/api/metadata:go_default_library",
     ],
 )

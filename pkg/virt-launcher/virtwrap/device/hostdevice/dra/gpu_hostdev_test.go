@@ -8,8 +8,6 @@ libvirt domain.
 */
 
 import (
-	"fmt"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -17,18 +15,10 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	drautil "kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
 var _ = Describe("CreateDRAGPUHostDevices", func() {
-	BeforeEach(func() {
-		DeferCleanup(func() {
-			getMDevUUID = drautil.GetMDevUUIDForClaim
-			getPCIAddress = drautil.GetPCIAddressForClaim
-		})
-	})
-
 	Context("when the VMI has no GPUs with DRA", func() {
 		It("should return an empty slice without error", func() {
 			vmi := &v1.VirtualMachineInstance{
@@ -41,7 +31,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, fakeMetadataReader{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(BeEmpty())
 		})
@@ -50,12 +40,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("when the VMI has a physical GPU (PCI) allocated through DRA", func() {
 		It("should create exactly one PCI host device", func() {
 			pciAddr := "0000:02:00.0"
-			getMDevUUID = func(_ []v1.VirtualMachineInstanceResourceClaim, _, _ string) (string, error) {
-				return "", fmt.Errorf("no mdev")
-			}
-			getPCIAddress = func(_ []v1.VirtualMachineInstanceResourceClaim, _, _ string) (string, error) {
-				return pciAddr, nil
-			}
+			reader := fakeMetadataReader{"claim1/req1": pciDevice(pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
 				ObjectMeta: metav1.ObjectMeta{
@@ -81,7 +66,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -99,9 +84,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("when the VMI has a virtual GPU (mdev) allocated through DRA", func() {
 		It("should create exactly one mdev host device with display enabled", func() {
 			uuid := "123e4567-e89b-12d3-a456-426614174000"
-			getMDevUUID = func(_ []v1.VirtualMachineInstanceResourceClaim, _, _ string) (string, error) {
-				return uuid, nil
-			}
+			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
 				ObjectMeta: metav1.ObjectMeta{
@@ -127,7 +110,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -145,12 +128,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 		It("should prefer mdevUUID and create an mdev host device", func() {
 			pciAddr := "0000:01:01.0"
 			mdevUUID := "abcd1234-e89b-12d3-a456-426614174000"
-			getMDevUUID = func(_ []v1.VirtualMachineInstanceResourceClaim, _, _ string) (string, error) {
-				return mdevUUID, nil
-			}
-			getPCIAddress = func(_ []v1.VirtualMachineInstanceResourceClaim, _, _ string) (string, error) {
-				return pciAddr, nil
-			}
+			reader := fakeMetadataReader{"claim1/req1": mdevDeviceWithParent(mdevUUID, pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
 				ObjectMeta: metav1.ObjectMeta{
@@ -176,7 +154,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -194,20 +172,9 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			pciAddr := "0000:00:01.0"
 			vgpuPCIAddr := "0000:01:01.0"
 			mdevUUID := "deadbeef-e89b-12d3-a456-426614174000"
-			getMDevUUID = func(_ []v1.VirtualMachineInstanceResourceClaim, claimRefName, _ string) (string, error) {
-				if claimRefName == "vgpu" {
-					return mdevUUID, nil
-				}
-				return "", fmt.Errorf("no mdev for %q", claimRefName)
-			}
-			getPCIAddress = func(_ []v1.VirtualMachineInstanceResourceClaim, claimRefName, _ string) (string, error) {
-				switch claimRefName {
-				case "pgpu":
-					return pciAddr, nil
-				case "vgpu":
-					return vgpuPCIAddr, nil
-				}
-				return "", fmt.Errorf("no pci for %q", claimRefName)
+			reader := fakeMetadataReader{
+				"pgpu-claim/gpu":  pciDevice(pciAddr),
+				"vgpu-claim/vgpu": mdevDeviceWithParent(mdevUUID, vgpuPCIAddr),
 			}
 
 			vmi := &v1.VirtualMachineInstance{
@@ -243,7 +210,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(2))
 
@@ -272,15 +239,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("validation errors", func() {
 		It("should return an error when metadata is missing for a DRA GPU", func() {
 			pciAddr := "0000:02:00.0"
-			getMDevUUID = func(_ []v1.VirtualMachineInstanceResourceClaim, _, _ string) (string, error) {
-				return "", fmt.Errorf("no mdev")
-			}
-			getPCIAddress = func(_ []v1.VirtualMachineInstanceResourceClaim, claimRefName, _ string) (string, error) {
-				if claimRefName == "claim1" {
-					return pciAddr, nil
-				}
-				return "", fmt.Errorf("attribute not found")
-			}
+			reader := fakeMetadataReader{"claim1/req1": pciDevice(pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
 				ObjectMeta: metav1.ObjectMeta{
@@ -315,7 +274,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).To(HaveOccurred())
 			Expect(hostDevices).To(BeNil())
 		})

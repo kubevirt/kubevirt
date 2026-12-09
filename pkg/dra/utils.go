@@ -29,12 +29,28 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 )
 
-// Readers for the KEP-5304 device metadata files under metadata.ContainerDir.
-// Unit tests replace them to avoid touching the filesystem.
-var (
-	readResourceClaim         = devicemetadata.ReadResourceClaimMetadata
-	readResourceClaimTemplate = devicemetadata.ReadResourceClaimTemplateMetadata
-)
+// MetadataReader reads the KEP-5304 device metadata of one request of a
+// ResourceClaim.
+type MetadataReader interface {
+	// ReadResourceClaimMetadata reads the metadata of a directly referenced
+	// ResourceClaim, by its name.
+	ReadResourceClaimMetadata(claimName, requestName string) (*metadata.DeviceMetadata, error)
+	// ReadResourceClaimTemplateMetadata reads the metadata of a claim created
+	// from a ResourceClaimTemplate, by its pod-local claim name.
+	ReadResourceClaimTemplateMetadata(podClaimName, requestName string) (*metadata.DeviceMetadata, error)
+}
+
+// ContainerMetadataReader reads the metadata files that the kubelet mounts
+// into the container under metadata.ContainerDir.
+type ContainerMetadataReader struct{}
+
+func (ContainerMetadataReader) ReadResourceClaimMetadata(claimName, requestName string) (*metadata.DeviceMetadata, error) {
+	return devicemetadata.ReadResourceClaimMetadata(claimName, requestName)
+}
+
+func (ContainerMetadataReader) ReadResourceClaimTemplateMetadata(podClaimName, requestName string) (*metadata.DeviceMetadata, error) {
+	return devicemetadata.ReadResourceClaimTemplateMetadata(podClaimName, requestName)
+}
 
 // IsGPUDRA returns true if the GPU is a DRA GPU
 func IsGPUDRA(gpu v1.GPU) bool {
@@ -58,11 +74,12 @@ const (
 // GetPCIAddressForClaim returns the PCI address for a device in the given claim and request.
 // It lazily reads the KEP-5304 metadata file at lookup time.
 func GetPCIAddressForClaim(
+	reader MetadataReader,
 	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
 	claimRefName,
 	requestName string,
 ) (string, error) {
-	device, err := resolveDevice(resourceClaims, claimRefName, requestName)
+	device, err := resolveDevice(reader, resourceClaims, claimRefName, requestName)
 	if err != nil {
 		return "", err
 	}
@@ -78,11 +95,12 @@ func GetPCIAddressForClaim(
 // GetMDevUUIDForClaim returns the mdev UUID for a device in the given claim and request.
 // It lazily reads the KEP-5304 metadata file at lookup time.
 func GetMDevUUIDForClaim(
+	reader MetadataReader,
 	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
 	claimRefName,
 	requestName string,
 ) (string, error) {
-	device, err := resolveDevice(resourceClaims, claimRefName, requestName)
+	device, err := resolveDevice(reader, resourceClaims, claimRefName, requestName)
 	if err != nil {
 		return "", err
 	}
@@ -98,11 +116,12 @@ func GetMDevUUIDForClaim(
 // resolveDevice finds and reads the metadata file for a specific claim ref and
 // request, returning the single device from that request.
 func resolveDevice(
+	reader MetadataReader,
 	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
 	claimRefName,
 	requestName string,
 ) (*metadata.Device, error) {
-	md, err := resolveClaimMetadata(resourceClaims, claimRefName, requestName)
+	md, err := resolveClaimMetadata(reader, resourceClaims, claimRefName, requestName)
 	if err != nil {
 		return nil, err
 	}
@@ -135,6 +154,7 @@ func resolveDevice(
 // pod-local claim name. The reader merges the files of every driver that
 // serves the request.
 func resolveClaimMetadata(
+	reader MetadataReader,
 	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
 	claimRefName,
 	requestName string,
@@ -144,9 +164,9 @@ func resolveClaimMetadata(
 			continue
 		}
 		if rc.ResourceClaimName != nil {
-			return readResourceClaim(*rc.ResourceClaimName, requestName)
+			return reader.ReadResourceClaimMetadata(*rc.ResourceClaimName, requestName)
 		}
-		return readResourceClaimTemplate(rc.Name, requestName)
+		return reader.ReadResourceClaimTemplateMetadata(rc.Name, requestName)
 	}
 	return nil, fmt.Errorf("metadata not found for claim %q", claimRefName)
 }
