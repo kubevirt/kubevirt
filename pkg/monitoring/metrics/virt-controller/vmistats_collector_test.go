@@ -970,8 +970,3 @@ func vmiWithNonControllerVMOwner(vmiName, vmName string) *k6tv1.VirtualMachineIn
 		Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 	}
 }
-
-//go:fix inline
-func panicModel(m k6tv1.PanicDeviceModel) *k6tv1.PanicDeviceModel {
-	return new(m)
-}
