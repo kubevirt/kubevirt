@@ -55,6 +55,7 @@ func SetupMetrics(
 	}
 	SetVersionInfo()
 	ReportDeprecatedMachineTypes(machines, nodeName)
+	reportMachineTypeInfo(machines, nodeName)
 
 	domainstats.SetupDomainStatsCollector(maxRequestsInFlight, sourceVMIInformer)
 	gpuinfo.Setup(nodeName, sourceVMIInformer)
