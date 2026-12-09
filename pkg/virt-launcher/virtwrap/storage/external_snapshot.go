@@ -48,6 +48,8 @@ import (
 const (
 	overlayFilePrefix = "ovl-"
 	overlayFileSuffix = ".qcow2"
+	// appended to the name of an overlay for its pivot, so crash recovery ignores it
+	retiredOverlaySuffix = ".retired"
 
 	snapshotDiskExternal = "external"
 	snapshotDiskSkipped  = "no"
@@ -256,7 +258,7 @@ func (m *StorageManager) commitDisk(vmi *v1.VirtualMachineInstance, dom cli.VirD
 	target := disk.Target.Device
 	if !onOverlay(disk, overlayDir) {
 		log.Log.Object(vmi).V(3).Infof("Disk %s is already on its base image, nothing to commit", target)
-		return removeOverlay(overlayDir, disk.Alias.GetName())
+		return removeOverlay(overlayPath(overlayDir, disk.Alias.GetName()))
 	}
 
 	running, err := blockCommitRunning(dom, target)
@@ -278,37 +280,29 @@ func (m *StorageManager) commitDisk(vmi *v1.VirtualMachineInstance, dom cli.VirD
 	if err := m.waitForCommitReady(vmi, dom, target, events, &paused); err != nil {
 		return err
 	}
-	// Held until the overlay is durably gone, so a leftover overlay never
-	// predates writes that went to its base
-	if err := paused.pause(vmi, dom, "to pivot disk "+target); err != nil {
-		return err
-	}
-	if err := pivotDisk(vmi, dom, target, overlayDir, commitStart); err != nil {
-		return err
-	}
-
-	// Unlink at the pivot, not at the end of the commit: a pivoted-away overlay
-	// is stale, and a crash would leave it indistinguishable from a live one.
-	// It is confirmed against the domain first, since the pivot returning is not proof.
-	onBase, err := diskOnBase(dom, target, overlayDir)
-	if err != nil {
-		return err
-	}
-	if !onBase {
-		return fmt.Errorf("disk %s is not on its base image after the pivot", target)
-	}
-	return removeOverlay(overlayDir, disk.Alias.GetName())
+	return pivotDisk(vmi, dom, disk, overlayDir, commitStart)
 }
 
-// removeOverlay deletes the overlay of one disk, which may already be gone. The
-// removal is synced, since a crash must not bring back an overlay older than its base.
-func removeOverlay(overlayDir, volumeName string) error {
-	path := overlayPath(overlayDir, volumeName)
+// removeOverlay deletes an overlay, which may already be gone. Synced, since a
+// crash must not bring back an overlay older than its base.
+func removeOverlay(path string) error {
 	if err := removeOverlayFile(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("failed to remove the overlay %s: %w", path, err)
 	}
-	if err := syncOverlayDir(overlayDir); err != nil {
+	if err := syncOverlayDir(filepath.Dir(path)); err != nil {
 		return fmt.Errorf("failed to persist the removal of the overlay %s: %w", path, err)
+	}
+	return nil
+}
+
+// renameOverlay retires an overlay or gives it its name back. Synced, since
+// crash recovery goes by the name.
+func renameOverlay(from, to string) error {
+	if err := renameOverlayFile(from, to); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to rename the overlay %s: %w", from, err)
+	}
+	if err := syncOverlayDir(filepath.Dir(to)); err != nil {
+		return fmt.Errorf("failed to persist the rename of the overlay %s: %w", from, err)
 	}
 	return nil
 }
@@ -399,10 +393,6 @@ type guestPause struct {
 }
 
 func (p *guestPause) pause(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, reason string) error {
-	if p.paused {
-		return nil
-	}
-
 	state, _, err := dom.GetState()
 	if err != nil {
 		return fmt.Errorf("failed to get the state of the domain: %w", err)
@@ -457,23 +447,40 @@ func (m *StorageManager) reportLongPause(reason string) (stopReport func()) {
 	}
 }
 
-// pivotDisk ends the block job and switches the domain back to its base image
-func pivotDisk(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, target, overlayDir string, commitStart time.Time) error {
-	if err := dom.BlockJobAbort(target, libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT); err != nil {
-		// The job can pivot itself before this call, so check the domain rather
-		// than parse the error
-		if onBase, baseErr := diskOnBase(dom, target, overlayDir); baseErr == nil && onBase {
-			log.Log.Object(vmi).Infof("Disk %s is already on its base image, the block commit had pivoted itself", target)
-			return nil
+// pivotDisk switches a disk back to its base image with the guest running. The
+// overlay is retired first, so a crash cannot restart the disk on a stale overlay.
+func pivotDisk(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, disk api.Disk, overlayDir string, commitStart time.Time) error {
+	target := disk.Target.Device
+	overlay := overlayPath(overlayDir, disk.Alias.GetName())
+	retired := overlay + retiredOverlaySuffix
+	if err := renameOverlay(overlay, retired); err != nil {
+		return err
+	}
+
+	// The domain says whether the disk moved, the call returning is not proof
+	pivotErr := dom.BlockJobAbort(target, libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT)
+	onBase, err := diskOnBase(dom, target, overlayDir)
+	if err != nil {
+		return err
+	}
+	if !onBase {
+		if err := renameOverlay(retired, overlay); err != nil {
+			return err
 		}
-		return fmt.Errorf("failed to pivot disk %s onto its base image: %w", target, err)
+		if pivotErr == nil {
+			return fmt.Errorf("disk %s is not on its base image after the pivot", target)
+		}
+		return fmt.Errorf("failed to pivot disk %s onto its base image: %w", target, pivotErr)
 	}
 
 	log.Log.Object(vmi).Infof("Disk %s pivoted onto its base image after %s", target, time.Since(commitStart).Round(time.Millisecond))
-	return nil
+	return removeOverlay(retired)
 }
 
-var removeOverlayFile = os.Remove
+var (
+	removeOverlayFile = os.Remove
+	renameOverlayFile = os.Rename
+)
 
 func (m *StorageManager) failCommitSnapshot(vmi *v1.VirtualMachineInstance, cause error) {
 	log.Log.Object(vmi).Reason(cause).Error("Snapshot overlay commit failed, reporting CommitFailed")
@@ -838,9 +845,8 @@ func snapshottableDisks(volumes []string, disks []api.Disk) []api.Disk {
 	return snapshottableDisks
 }
 
-// overlaidDisks returns the disks that still have an overlay on the scratch
-// volume. The overlays record what the snapshot redirected: each is removed only
-// once its disk is back on its base image.
+// overlaidDisks returns the disks that are on an overlay, or back on their base
+// image with the overlay still to remove from the scratch volume
 func overlaidDisks(dom cli.VirDomain, overlayDir string) ([]api.Disk, error) {
 	disks, err := util.GetAllDomainDisks(dom)
 	if err != nil {
@@ -851,13 +857,15 @@ func overlaidDisks(dom cli.VirDomain, overlayDir string) ([]api.Disk, error) {
 		if disk.Alias == nil || disk.Target.Device == "" {
 			continue
 		}
-		path := overlayPath(overlayDir, disk.Alias.GetName())
-		_, err := statOverlayFile(path)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("failed to stat the overlay %s: %w", path, err)
+		if !onOverlay(disk, overlayDir) {
+			path := overlayPath(overlayDir, disk.Alias.GetName())
+			_, err := statOverlayFile(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, fmt.Errorf("failed to stat the overlay %s: %w", path, err)
+			}
 		}
 		overlaid = append(overlaid, disk)
 	}
