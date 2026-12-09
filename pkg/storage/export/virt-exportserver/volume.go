@@ -143,6 +143,8 @@ func writeGzip(w http.ResponseWriter, req *http.Request, reader io.Reader) {
 		err = closeErr
 	}
 	if err != nil {
+		// Close leaves pgzip's writer goroutine behind after a failed write.
+		zw.Reset(io.Discard)
 		log.Log.Reason(err).Errorf("error compressing %s", req.URL.Path)
 		panic(http.ErrAbortHandler)
 	}
