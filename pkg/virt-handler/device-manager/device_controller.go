@@ -182,7 +182,7 @@ func NewDeviceController(
 		mdevRefreshWG:     &sync.WaitGroup{},
 		mdevBurstInterval: 15 * time.Second,
 		mdevBurstDuration: 2 * time.Minute,
-		mdevSlowInterval:  10 * time.Minute,
+		mdevSlowInterval:  time.Minute,
 	}
 
 	if _, err := nodeInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
@@ -596,8 +596,9 @@ func (c *DeviceController) runMediatedDeviceRefreshLoop(stop <-chan struct{}) {
 		}
 		timer.Reset(c.mdevBurstInterval)
 	}
-	// Each wait is 10 to 22 minutes. sliding is false so a slow scan does not
-	// stretch the period. JitterUntil also runs once as it starts.
+	// Each wait is 1 minute to 2 minutes 12 seconds, the same period as the
+	// heartbeat. sliding is false so a slow scan does not stretch the period.
+	// JitterUntil also runs once as it starts.
 	wait.JitterUntil(c.refreshConfiguredMediatedDevices, c.mdevSlowInterval, 1.2, false, stop)
 }
 
