@@ -64,7 +64,7 @@ func (m *StorageManager) RecoverOverlays(vmi *v1.VirtualMachineInstance, domain 
 }
 
 // recoverOverlayDisks validates every remaining overlay before changing any
-// disk. A missing overlay was committed: removal is synced at the pivot.
+// disk. A missing overlay was committed, or retired for its pivot.
 func recoverOverlayDisks(domain *api.Domain, overlayDir string) error {
 	var disks []api.Disk
 	for _, disk := range domain.Spec.Devices.Disks {
