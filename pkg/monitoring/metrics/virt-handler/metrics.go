@@ -48,7 +48,13 @@ func SetupMetrics(
 		return err
 	}
 
-	metricsToRegister := [][]operatormetrics.Metric{componentMetrics, versionMetrics, machineTypeMetrics, guestPanicMetrics}
+	metricsToRegister := [][]operatormetrics.Metric{
+		componentMetrics,
+		versionMetrics,
+		machineTypeMetrics,
+		guestPanicMetrics,
+		heartbeatMetrics,
+	}
 
 	if err := operatormetrics.RegisterMetrics(metricsToRegister...); err != nil {
 		return err

@@ -12,8 +12,10 @@
 | kubevirt_exportproxy_active_transfers | Metric | Gauge | Number of admitted export transfers currently being proxied. |
 | kubevirt_exportproxy_transferred_bytes_total | Metric | Counter | Total number of bytes transferred by the export proxy since startup. |
 | kubevirt_exportproxy_transfers_total | Metric | Counter | Total admitted export transfers since startup. Excludes unauthorized and forbidden responses. |
+| kubevirt_heartbeat_node_patches_total | Metric | Counter | Total number of successful Node patches sent by the virt-handler heartbeat, including shutdown. |
 | kubevirt_info | Metric | Gauge | Version information. |
 | kubevirt_node_deprecated_machine_types | Metric | Gauge | List of deprecated machine types based on the capabilities of individual nodes, as detected by virt-handler. |
+| kubevirt_node_unresponsive_total | Metric | Counter | Total number of times a node became unresponsive. Incremented once per transition into the unresponsive state. |
 | kubevirt_portforward_active_tunnels | Metric | Gauge | Amount of active portforward tunnels, broken down by namespace and vmi name. |
 | kubevirt_rest_client_rate_limiter_duration_seconds | Metric | Histogram | Client side rate limiter latency in seconds. Broken down by verb and URL. |
 | kubevirt_rest_client_request_latency_seconds | Metric | Histogram | Request latency in seconds. Broken down by verb and URL. |

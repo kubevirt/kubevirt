@@ -38,6 +38,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	virtutil "kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	device_manager "kubevirt.io/kubevirt/pkg/virt-handler/device-manager"
@@ -125,6 +126,7 @@ func (h *HeartBeat) labelNodeUnschedulable() {
 			log.DefaultLogger().Reason(err).Errorf("Can't patch node %s", h.host)
 			return err
 		}
+		metrics.IncHeartbeatNodePatch()
 		return nil
 	})
 
@@ -180,6 +182,7 @@ func (h *HeartBeat) do() {
 		log.DefaultLogger().Reason(err).Errorf("Can't patch node %s", h.host)
 		return
 	}
+	metrics.IncHeartbeatNodePatch()
 
 	// A configuration of mediated devices types on this node depends on the existing node labels
 	// and a MediatedDevicesConfiguration in KubeVirt CR.

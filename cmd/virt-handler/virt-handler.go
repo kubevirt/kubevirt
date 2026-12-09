@@ -206,7 +206,9 @@ func (app *virtHandlerApp) markNodeAsUnschedulable(logger *log.FilteredLogger) {
 	_, err := app.k8sClient.CoreV1().Nodes().Patch(context.Background(), app.HostOverride, types.StrategicMergePatchType, data, metav1.PatchOptions{})
 	if err != nil {
 		logger.Reason(err).Error("Unable to mark node as unschedulable")
+		return
 	}
+	metrics.IncHeartbeatNodePatch()
 }
 
 func (app *virtHandlerApp) Run() {

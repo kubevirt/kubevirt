@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	v1 "k8s.io/api/core/v1"
@@ -22,6 +23,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
+	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-controller"
 	"kubevirt.io/kubevirt/pkg/util/lookup"
 )
 
@@ -41,6 +43,9 @@ type Controller struct {
 	heartBeatTimeout time.Duration
 	recheckInterval  time.Duration
 	hasSynced        func() bool
+	// unresponsiveNodes records nodes already counted for the current stale period.
+	unresponsiveNodes map[string]struct{}
+	unresponsiveMu    sync.Mutex
 }
 
 // NewController creates a new instance of the NodeController struct.
@@ -51,11 +56,12 @@ func NewController(clientset kubecli.KubevirtClient, nodeInformer cache.SharedIn
 			workqueue.DefaultTypedControllerRateLimiter[string](),
 			workqueue.TypedRateLimitingQueueConfig[string]{Name: "virt-controller-node"},
 		),
-		nodeStore:        nodeInformer.GetStore(),
-		vmiStore:         vmiInformer.GetStore(),
-		recorder:         recorder,
-		heartBeatTimeout: 5 * time.Minute,
-		recheckInterval:  1 * time.Minute,
+		nodeStore:         nodeInformer.GetStore(),
+		vmiStore:          vmiInformer.GetStore(),
+		recorder:          recorder,
+		heartBeatTimeout:  5 * time.Minute,
+		recheckInterval:   1 * time.Minute,
+		unresponsiveNodes: map[string]struct{}{},
 	}
 
 	c.hasSynced = func() bool {
@@ -208,11 +214,36 @@ func (c *Controller) execute(key string) error {
 		if err != nil {
 			return err
 		}
+		// A missing node is unresponsive, and its VMIs are still checked above.
+		// Do not count that as a transition: the node object is already gone.
+		if node != nil {
+			c.noteUnresponsive(key)
+		} else {
+			c.forgetUnresponsive(key)
+		}
+	} else {
+		c.forgetUnresponsive(key)
 	}
 
 	c.requeueIfExists(key, node)
 
 	return nil
+}
+
+func (c *Controller) noteUnresponsive(key string) {
+	c.unresponsiveMu.Lock()
+	defer c.unresponsiveMu.Unlock()
+	if _, seen := c.unresponsiveNodes[key]; seen {
+		return
+	}
+	c.unresponsiveNodes[key] = struct{}{}
+	metrics.IncNodeUnresponsive()
+}
+
+func (c *Controller) forgetUnresponsive(key string) {
+	c.unresponsiveMu.Lock()
+	defer c.unresponsiveMu.Unlock()
+	delete(c.unresponsiveNodes, key)
 }
 
 func nodeIsSchedulable(node *v1.Node) bool {
