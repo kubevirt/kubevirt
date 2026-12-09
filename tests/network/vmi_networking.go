@@ -128,7 +128,8 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 					mtu, err = strconv.Atoi(output)
 					Expect(err).ToNot(HaveOccurred())
 
-					Expect(mtu).To(BeNumerically(">", 1000))
+					const minExpectedMTU = 1000
+					Expect(mtu).To(BeNumerically(">", minExpectedMTU))
 
 					payloadSize = mtu - ipHeaderSize
 				}
@@ -198,8 +199,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 			remoteNodeTCPJob, err = virtClient.BatchV1().Jobs(inboundVMI.ObjectMeta.Namespace).Create(context.Background(), remoteNodeTCPJob, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
-			Expect(job.WaitForJobToSucceed(localNodeTCPJob, 90*time.Second)).To(Succeed(), "should be able to reach VM workload from a pod on the same node")
-			Expect(job.WaitForJobToSucceed(remoteNodeTCPJob, 90*time.Second)).To(Succeed(), "should be able to reach VM workload from a pod on different node")
+			const jobTimeout = 90 * time.Second
+			Expect(job.WaitForJobToSucceed(localNodeTCPJob, jobTimeout)).To(Succeed(), "should be able to reach VM workload from a pod on the same node")
+			Expect(job.WaitForJobToSucceed(remoteNodeTCPJob, jobTimeout)).To(Succeed(), "should be able to reach VM workload from a pod on different node")
 		})
 	})
 
@@ -417,6 +419,7 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 			// The leading zero is intentional.
 			// For more details please see: https://github.com/kubevirt/kubevirt/issues/6498
 			const cidrWithLeadingZeros = "10.10.010.0/24"
+			const httpPort = 8080
 
 			verifyClientServerConnectivity := func(clientVMI, serverVMI *v1.VirtualMachineInstance, tcpPort int, ipFamily k8sv1.IPFamily) error {
 				serverIP := libnet.GetVmiPrimaryIPByFamily(serverVMI, ipFamily)
@@ -475,13 +478,13 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 				Expect(verifyClientServerConnectivity(clientVMI, serverVMI, tcpPort, k8sv1.IPv4Protocol)).To(Succeed())
 			},
 				Entry("basic connectivity [IPv4]",
-					conformanceVMI(), conformanceVMI(), 8080, ""),
+					conformanceVMI(), conformanceVMI(), httpPort, ""),
 				Entry("with a specific port number [IPv4]", decorators.InterfacePorts,
-					masqueradeVMI([]v1.Port{}, ""), masqueradeVMI([]v1.Port{{Name: "http", Port: 8080}}, ""), 8080, link.DefaultVMCIDR),
+					masqueradeVMI([]v1.Port{}, ""), masqueradeVMI([]v1.Port{{Name: "http", Port: httpPort}}, ""), httpPort, link.DefaultVMCIDR),
 				Entry("with a specific port used by live migration", decorators.InterfacePorts,
 					masqueradeVMI([]v1.Port{}, ""), masqueradeVMI(portsUsedByLiveMigration(), ""), LibvirtDirectMigrationPort, link.DefaultVMCIDR),
 				Entry("with custom CIDR [IPv4] containing leading zeros", decorators.NetworkCIDR,
-					masqueradeVMI([]v1.Port{}, cidrWithLeadingZeros), masqueradeVMI([]v1.Port{}, cidrWithLeadingZeros), 8080, cidrWithLeadingZeros),
+					masqueradeVMI([]v1.Port{}, cidrWithLeadingZeros), masqueradeVMI([]v1.Port{}, cidrWithLeadingZeros), httpPort, cidrWithLeadingZeros),
 			)
 
 			DescribeTable("IPv6", decorators.IPv6, func(ports []v1.Port, tcpPort int, networkCIDR string) {
@@ -509,10 +512,10 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				Expect(verifyClientServerConnectivity(clientVMI, serverVMI, tcpPort, k8sv1.IPv6Protocol)).To(Succeed())
 			},
-				Entry("with a specific port number [IPv6]", []v1.Port{{Name: "http", Port: 8080}}, 8080, cloudinit.DefaultIPv6CIDR),
+				Entry("with a specific port number [IPv6]", []v1.Port{{Name: "http", Port: httpPort}}, httpPort, cloudinit.DefaultIPv6CIDR),
 				Entry("with a specific port used by live migration", portsUsedByLiveMigration(), LibvirtDirectMigrationPort, cloudinit.DefaultIPv6CIDR),
-				Entry("without a specific port number [IPv6]", []v1.Port{}, 8080, cloudinit.DefaultIPv6CIDR),
-				Entry("with custom CIDR [IPv6]", []v1.Port{}, 8080, "fd10:10:10::2/120"),
+				Entry("without a specific port number [IPv6]", []v1.Port{}, httpPort, cloudinit.DefaultIPv6CIDR),
+				Entry("with custom CIDR [IPv6]", []v1.Port{}, httpPort, "fd10:10:10::2/120"),
 			)
 		})
 
