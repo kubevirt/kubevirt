@@ -22293,6 +22293,12 @@ func schema_kubevirtio_api_core_v1_Features(ref common.ReferenceCallback) common
 							Ref:         ref(corev1.FeatureState{}.OpenAPIModelName()),
 						},
 					},
+					"vmcoreinfo": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its vmcoreinfo data through it, which improves the analysis of memory dumps taken by the hypervisor. Not supported on s390x.",
+							Ref:         ref(corev1.FeatureState{}.OpenAPIModelName()),
+						},
+					},
 				},
 			},
 		},

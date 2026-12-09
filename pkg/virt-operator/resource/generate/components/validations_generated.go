@@ -8690,6 +8690,19 @@ var CRDsValidation map[string]string = map[string]string{
                                 Defaults to true.
                               type: boolean
                           type: object
+                        vmcoreinfo:
+                          description: |-
+                            Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                            vmcoreinfo data through it, which improves the analysis of memory dumps
+                            taken by the hypervisor.
+                            Not supported on s390x.
+                          properties:
+                            enabled:
+                              description: |-
+                                Enabled determines if the feature should be enabled or disabled on the guest.
+                                Defaults to true.
+                              type: boolean
+                          type: object
                       type: object
                     firmware:
                       description: Firmware.
@@ -15351,6 +15364,19 @@ var CRDsValidation map[string]string = map[string]string{
                         Defaults to true.
                       type: boolean
                   type: object
+                vmcoreinfo:
+                  description: |-
+                    Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                    vmcoreinfo data through it, which improves the analysis of memory dumps
+                    taken by the hypervisor.
+                    Not supported on s390x.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled determines if the feature should be enabled or disabled on the guest.
+                        Defaults to true.
+                      type: boolean
+                  type: object
               type: object
             firmware:
               description: Firmware.
@@ -19969,6 +19995,19 @@ var CRDsValidation map[string]string = map[string]string{
                         Defaults to true.
                       type: boolean
                   type: object
+                vmcoreinfo:
+                  description: |-
+                    Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                    vmcoreinfo data through it, which improves the analysis of memory dumps
+                    taken by the hypervisor.
+                    Not supported on s390x.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled determines if the feature should be enabled or disabled on the guest.
+                        Defaults to true.
+                      type: boolean
+                  type: object
               type: object
             firmware:
               description: Firmware.
@@ -22571,6 +22610,19 @@ var CRDsValidation map[string]string = map[string]string{
                           description: |-
                             SMM enables/disables System Management Mode.
                             TSEG not yet implemented.
+                          properties:
+                            enabled:
+                              description: |-
+                                Enabled determines if the feature should be enabled or disabled on the guest.
+                                Defaults to true.
+                              type: boolean
+                          type: object
+                        vmcoreinfo:
+                          description: |-
+                            Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                            vmcoreinfo data through it, which improves the analysis of memory dumps
+                            taken by the hypervisor.
+                            Not supported on s390x.
                           properties:
                             enabled:
                               description: |-
@@ -28025,6 +28077,19 @@ var CRDsValidation map[string]string = map[string]string{
                                   description: |-
                                     SMM enables/disables System Management Mode.
                                     TSEG not yet implemented.
+                                  properties:
+                                    enabled:
+                                      description: |-
+                                        Enabled determines if the feature should be enabled or disabled on the guest.
+                                        Defaults to true.
+                                      type: boolean
+                                  type: object
+                                vmcoreinfo:
+                                  description: |-
+                                    Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                                    vmcoreinfo data through it, which improves the analysis of memory dumps
+                                    taken by the hypervisor.
+                                    Not supported on s390x.
                                   properties:
                                     enabled:
                                       description: |-
@@ -34004,6 +34069,19 @@ var CRDsValidation map[string]string = map[string]string{
                                       description: |-
                                         SMM enables/disables System Management Mode.
                                         TSEG not yet implemented.
+                                      properties:
+                                        enabled:
+                                          description: |-
+                                            Enabled determines if the feature should be enabled or disabled on the guest.
+                                            Defaults to true.
+                                          type: boolean
+                                      type: object
+                                    vmcoreinfo:
+                                      description: |-
+                                        Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                                        vmcoreinfo data through it, which improves the analysis of memory dumps
+                                        taken by the hypervisor.
+                                        Not supported on s390x.
                                       properties:
                                         enabled:
                                           description: |-

@@ -1933,6 +1933,11 @@ func (in *Features) DeepCopyInto(out *Features) {
 		*out = new(FeatureState)
 		(*in).DeepCopyInto(*out)
 	}
+	if in.Vmcoreinfo != nil {
+		in, out := &in.Vmcoreinfo, &out.Vmcoreinfo
+		*out = new(FeatureState)
+		(*in).DeepCopyInto(*out)
+	}
 	return
 }
 

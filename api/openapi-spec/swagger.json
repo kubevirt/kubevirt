@@ -15316,6 +15316,10 @@
      "smm": {
       "description": "SMM enables/disables System Management Mode. TSEG not yet implemented.",
       "$ref": "#/definitions/v1.FeatureState"
+     },
+     "vmcoreinfo": {
+      "description": "Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its vmcoreinfo data through it, which improves the analysis of memory dumps taken by the hypervisor. Not supported on s390x.",
+      "$ref": "#/definitions/v1.FeatureState"
      }
     }
    },
