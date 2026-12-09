@@ -357,7 +357,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 		DescribeTable("should migrate the source volume from a source DV to a destination DV", func(allowPostCopy bool) {
 			policyName := fmt.Sprintf("testpolicy-%s", rand.String(5))
 			migrationPolicy := kubecli.NewMinimalMigrationPolicy(policyName)
-			migrationPolicy.Spec.AllowPostCopy = pointer.P(allowPostCopy)
+			migrationPolicy.Spec.AllowPostCopy = new(allowPostCopy)
 
 			volName := "disk0"
 			srcDV := createDV()
@@ -756,12 +756,12 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			waitVMIToHaveVolumeChangeCond(vm.Name, ns)
 
 			By("Restarting the VM during the volume migration")
-			restartOptions := &virtv1.RestartOptions{GracePeriodSeconds: pointer.P(int64(0))}
+			restartOptions := &virtv1.RestartOptions{GracePeriodSeconds: new(int64(0))}
 			err := virtClient.VirtualMachine(vm.Namespace).Restart(context.Background(), vm.Name, restartOptions)
 			Expect(err).To(MatchError(ContainSubstring("VM recovery required")))
 
 			By("Stopping the VM during the volume migration")
-			stopOptions := &virtv1.StopOptions{GracePeriod: pointer.P(int64(0))}
+			stopOptions := &virtv1.StopOptions{GracePeriod: new(int64(0))}
 			err = virtClient.VirtualMachine(vm.Namespace).Stop(context.Background(), vm.Name, stopOptions)
 			Expect(err).ToNot(HaveOccurred())
 			checkVolumeMigrationOnVM(vm, volName, dv.Name, destPVC)
@@ -912,7 +912,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
 				Expect(err).NotTo(HaveOccurred())
 				err = virtClient.CoreV1().Pods(vmi.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{
-					GracePeriodSeconds: pointer.P(int64(0)),
+					GracePeriodSeconds: new(int64(0)),
 				})
 				Expect(err).NotTo(HaveOccurred())
 
@@ -1276,10 +1276,10 @@ func createSmallImageForDestinationMigration(vm *virtv1.VirtualMachine, name, si
 	smallerSize := q.AsApproximateFloat64()
 	Expect(smallerSize).Should(BeNumerically(">", 0))
 	securityContext := k8sv1.SecurityContext{
-		Privileged:               pointer.P(false),
+		Privileged:               new(false),
 		RunAsUser:                pointer.P(int64(util.NonRootUID)),
-		AllowPrivilegeEscalation: pointer.P(false),
-		RunAsNonRoot:             pointer.P(true),
+		AllowPrivilegeEscalation: new(false),
+		RunAsNonRoot:             new(true),
 		SeccompProfile: &k8sv1.SeccompProfile{
 			Type: k8sv1.SeccompProfileTypeRuntimeDefault,
 		},

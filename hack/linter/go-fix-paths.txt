@@ -94,3 +94,4 @@ pkg/vsock
 tests/integration
 tests/libnet
 tests/network
+tests/storage

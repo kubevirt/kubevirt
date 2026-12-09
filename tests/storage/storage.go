@@ -703,7 +703,7 @@ var _ = Describe(SIG("Storage", func() {
 				var node string
 
 				BeforeEach(func() {
-					for i := 0; i < 3; i++ {
+					for i := range 3 {
 						pvcs = append(pvcs, fmt.Sprintf("empty-pvc-%d-%s", i, rand.String(5)))
 					}
 					for _, pvc := range pvcs {

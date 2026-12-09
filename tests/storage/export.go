@@ -330,7 +330,7 @@ var _ = Describe(SIG("Export", func() {
 		Expect(md5sum).To(HaveLen(32))
 
 		err = virtClient.CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{
-			GracePeriodSeconds: virtpointer.P(int64(0)),
+			GracePeriodSeconds: new(int64(0)),
 		})
 		Expect(err).ToNot(HaveOccurred())
 		return pvc, md5sum
@@ -667,7 +667,7 @@ var _ = Describe(SIG("Export", func() {
 	It("should export a VM and verify swtpm directories in the gz archive", func() {
 		// Create a VM with a persistent TPM device
 		vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(), libvmi.WithRunStrategy(v1.RunStrategyAlways))
-		vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: virtpointer.P(true)}
+		vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 		vm, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -813,7 +813,7 @@ var _ = Describe(SIG("Export", func() {
 				Namespace: namespace,
 			},
 			Spec: exportv1.VirtualMachineExportSpec{
-				TokenSecretRef: virtpointer.P(token.Name),
+				TokenSecretRef: new(token.Name),
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &apiGroup,
 					Kind:     "VirtualMachineSnapshot",
@@ -857,7 +857,7 @@ var _ = Describe(SIG("Export", func() {
 				Namespace: namespace,
 			},
 			Spec: exportv1.VirtualMachineExportSpec{
-				TokenSecretRef: virtpointer.P(token.Name),
+				TokenSecretRef: new(token.Name),
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &apiGroup,
 					Kind:     "VirtualMachineTemplate",
@@ -1190,7 +1190,7 @@ var _ = Describe(SIG("Export", func() {
 					Namespace: flags.KubeVirtInstallNamespace,
 				},
 				Spec: networkingv1.IngressSpec{
-					IngressClassName: virtpointer.P("ingress-class-name"),
+					IngressClassName: new("ingress-class-name"),
 					DefaultBackend: &networkingv1.IngressBackend{
 						Service: &networkingv1.IngressServiceBackend{
 							Name: "virt-exportproxy",
@@ -1513,7 +1513,7 @@ var _ = Describe(SIG("Export", func() {
 			},
 			Spec: snapshotv1.VirtualMachineRestoreSpec{
 				Target: k8sv1.TypedLocalObjectReference{
-					APIGroup: virtpointer.P("kubevirt.io"),
+					APIGroup: new("kubevirt.io"),
 					Kind:     "VirtualMachine",
 					Name:     vm.Name,
 				},
@@ -2528,21 +2528,21 @@ var _ = Describe(SIG("Export", func() {
 	})
 }))
 
-func logToGinkgoWritter(format string, parameters ...interface{}) {
+func logToGinkgoWritter(format string, parameters ...any) {
 	_, _ = fmt.Fprintf(GinkgoWriter, format, parameters...)
 }
 
-func MatchConditionIgnoreTimeStamp(expected interface{}) gomegatypes.GomegaMatcher {
+func MatchConditionIgnoreTimeStamp(expected any) gomegatypes.GomegaMatcher {
 	return &ConditionNoTimeMatcher{
 		Cond: expected,
 	}
 }
 
 type ConditionNoTimeMatcher struct {
-	Cond interface{}
+	Cond any
 }
 
-func (matcher *ConditionNoTimeMatcher) Match(actual interface{}) (success bool, err error) {
+func (matcher *ConditionNoTimeMatcher) Match(actual any) (success bool, err error) {
 	cond, isCond := actual.(exportv1.Condition)
 	if !isCond {
 		return false, fmt.Errorf("ConditionNoTimeMatch expects an export condition")
@@ -2554,10 +2554,10 @@ func (matcher *ConditionNoTimeMatcher) Match(actual interface{}) (success bool, 
 	return cond.Type == expectedCond.Type && cond.Status == expectedCond.Status && cond.Reason == expectedCond.Reason && cond.Message == expectedCond.Message, nil
 }
 
-func (matcher *ConditionNoTimeMatcher) FailureMessage(actual interface{}) (message string) {
+func (matcher *ConditionNoTimeMatcher) FailureMessage(actual any) (message string) {
 	return format.Message(actual, "to match without time", matcher.Cond)
 }
 
-func (matcher *ConditionNoTimeMatcher) NegatedFailureMessage(actual interface{}) (message string) {
+func (matcher *ConditionNoTimeMatcher) NegatedFailureMessage(actual any) (message string) {
 	return format.Message(actual, "not to match without time", matcher.Cond)
 }

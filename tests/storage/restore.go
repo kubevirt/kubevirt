@@ -1110,7 +1110,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				By("Creating VM clone")
 				vmClone := kubecli.NewMinimalCloneWithNS("testclone", testsuite.GetTestNamespace(nil))
 				cloneSourceRef := &corev1.TypedLocalObjectReference{
-					APIGroup: virtpointer.P(groupName),
+					APIGroup: new(groupName),
 					Kind:     "VirtualMachine",
 					Name:     sourceVMName,
 				}
@@ -1140,7 +1140,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 				By(creatingSnapshot)
 				snapshot = createSnapshot(vm)
-				for i := 0; i < 2; i++ {
+				for i := range 2 {
 					By(fmt.Sprintf("Restoring VM iteration %d", i))
 					restore = createRestoreDefWithMacAddressPatch(vm, vm.Name, snapshot.Name)
 					restore, err = virtClient.VirtualMachineRestore(vm.Namespace).Create(context.Background(), restore, metav1.CreateOptions{})
@@ -1382,7 +1382,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 			DescribeTable("Should restore a vm with backend storage", func(onlineSnapshot bool) {
 				vm = createVMWithCloudInit(cd.ContainerDiskFedoraTestTooling, snapshotStorageClass, libvmi.WithMemoryRequest(libvmifact.FedoraMemory))
-				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 				vm, vmi = createAndStartVM(vm)
 				Eventually(ThisVM(vm)).WithTimeout(300 * time.Second).WithPolling(time.Second).Should(BeReady())
 

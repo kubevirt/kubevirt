@@ -1889,7 +1889,7 @@ func listDomainCheckpoints(vmi *v1.VirtualMachineInstance) []string {
 	}
 
 	var checkpoints []string
-	for _, line := range strings.Split(output, "\n") {
+	for line := range strings.SplitSeq(output, "\n") {
 		line = strings.TrimSpace(line)
 		if line != "" {
 			checkpoints = append(checkpoints, line)
@@ -2512,7 +2512,7 @@ func writeDataWhileRunning(virtClient kubecli.KubevirtClient, vm *v1.VirtualMach
 
 func createOfflineBackupWithTracker(virtClient kubecli.KubevirtClient, name, namespace, pvcName, trackerName string, mode backupv1.BackupMode, tokenSecretRef string) *backupv1.VirtualMachineBackup {
 	vmbackup := newBackupWithTracker(name, namespace, pvcName, trackerName)
-	vmbackup.Spec.Mode = pointer.P(mode)
+	vmbackup.Spec.Mode = new(mode)
 	if tokenSecretRef != "" {
 		vmbackup.Spec.TokenSecretRef = tokenSecretRef
 	}
