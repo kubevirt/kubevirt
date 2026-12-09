@@ -3487,9 +3487,12 @@ func isAgentCommandNotSupported(err error) bool {
 		return false
 	}
 
+	// libvirt reports the agent's CommandNotFound as a generic ERR_AGENT_COMMAND_FAILED,
+	// match the qemu message to not catch other agent errors, e.g. disabled commands
 	return libvirtErr.Code == libvirt.ERR_ARGUMENT_UNSUPPORTED ||
 		libvirtErr.Code == libvirt.ERR_OPERATION_UNSUPPORTED ||
-		libvirtErr.Code == libvirt.ERR_NO_SUPPORT
+		libvirtErr.Code == libvirt.ERR_NO_SUPPORT ||
+		(libvirtErr.Code == libvirt.ERR_AGENT_COMMAND_FAILED && strings.Contains(libvirtErr.Message, "has not been found"))
 }
 
 func selectEFIEnvironment(hostEFI *efi.EFIEnvironment, ovmfPath string, allowCrossArchEmulation bool, guestArch string) *efi.EFIEnvironment {
