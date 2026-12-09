@@ -46,12 +46,10 @@ import (
 	"kubevirt.io/client-go/log"
 	"kubevirt.io/client-go/precond"
 
-	drautil "kubevirt.io/kubevirt/pkg/dra"
-	"kubevirt.io/kubevirt/pkg/hypervisor"
-	"kubevirt.io/kubevirt/pkg/pointer"
-
 	"kubevirt.io/kubevirt/pkg/apimachinery"
+	drautil "kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/hooks"
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/network/downwardapi"
 	"kubevirt.io/kubevirt/pkg/network/istio"
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
@@ -416,7 +414,7 @@ func computePodSecurityContext(vmi *v1.VirtualMachineInstance, seccomp *k8sv1.Se
 
 	// virtiofs container will run unprivileged even if the pod runs as root,
 	// so we need to allow the NonRootUID for virtiofsd to be able to write into the PVC
-	psc.FSGroup = pointer.P(int64(util.NonRootUID))
+	psc.FSGroup = new(int64(util.NonRootUID))
 
 	if vmitrait.IsNonRoot(vmi) {
 		nonRootUser := int64(util.NonRootUID)

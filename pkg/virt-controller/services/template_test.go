@@ -48,12 +48,10 @@ import (
 	"kubevirt.io/client-go/api"
 	"kubevirt.io/client-go/kubecli"
 
-	"kubevirt.io/kubevirt/pkg/hypervisor"
-	"kubevirt.io/kubevirt/pkg/pointer"
-
 	k6tconfig "kubevirt.io/kubevirt/pkg/config"
 	"kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/hooks"
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/network/istio"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
@@ -497,7 +495,7 @@ var _ = Describe("Template", func() {
 				testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvConfig)
 
 				vmi := libvmi.New(libvmi.WithNamespace(testNamespace), libvmi.WithArchitecture("arm64"))
-				vmi.Spec.EmulationPolicy = pointer.P(v1.EmulationPolicySoftware)
+				vmi.Spec.EmulationPolicy = new(v1.EmulationPolicySoftware)
 				pod, err := svc.RenderLaunchManifest(vmi)
 				Expect(err).NotTo(HaveOccurred())
 
@@ -4839,7 +4837,7 @@ var _ = Describe("Template", func() {
 				return api.NewMinimalVMI("fake-vmi")
 			}, &k8sv1.PodSecurityContext{
 				RunAsUser: new(int64),
-				FSGroup:   pointer.P(int64(util.NonRootUID)),
+				FSGroup:   new(int64(util.NonRootUID)),
 			}),
 			Entry("on a non-root virt-launcher", func() *v1.VirtualMachineInstance {
 				vmi := api.NewMinimalVMI("fake-vmi")
@@ -5573,7 +5571,7 @@ var _ = Describe("Template", func() {
 						Namespace: metav1.NamespaceDefault,
 					},
 					Spec: k8sv1.PersistentVolumeClaimSpec{
-						VolumeMode:  pointer.P(k8sv1.PersistentVolumeFilesystem),
+						VolumeMode:  new(k8sv1.PersistentVolumeFilesystem),
 						AccessModes: []k8sv1.PersistentVolumeAccessMode{accessMode},
 					},
 				}
@@ -6213,7 +6211,7 @@ var _ = Describe("Template", func() {
 			Expect(pod).ToNot(BeNil())
 			containGCL := ContainElement(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 				"Name":            Equal("guest-console-log"),
-				"RestartPolicy":   Equal(pointer.P(k8sv1.ContainerRestartPolicyAlways)),
+				"RestartPolicy":   Equal(new(k8sv1.ContainerRestartPolicyAlways)),
 				"ImagePullPolicy": Equal(config.GetImagePullPolicy()),
 			}))
 			if expected {

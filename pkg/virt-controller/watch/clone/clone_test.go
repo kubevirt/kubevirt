@@ -48,7 +48,6 @@ import (
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
 
@@ -1007,7 +1006,7 @@ var _ = Describe("Clone", func() {
 			})
 
 			It("if serial is defined in clone spec - should use the one in clone spec", func() {
-				vmClone.Spec.NewSMBiosSerial = pointer.P(manuallySetSerial)
+				vmClone.Spec.NewSMBiosSerial = new(manuallySetSerial)
 				addClone(vmClone)
 				sanityExecute()
 				expectSMbiosSerial(manuallySetSerial)

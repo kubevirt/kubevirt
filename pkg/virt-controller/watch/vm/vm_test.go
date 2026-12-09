@@ -47,7 +47,6 @@ import (
 	instancetypecontroller "kubevirt.io/kubevirt/pkg/instancetype/controller/vm"
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/libdv"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	"kubevirt.io/kubevirt/pkg/storage/snapshotoverlay"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -4209,9 +4208,9 @@ var _ = Describe("VirtualMachine", func() {
 
 				DescribeTable("Should set a appropriate status when DataVolume exists but not bound", func(running bool, phase cdiv1.DataVolumePhase, status v1.VirtualMachinePrintableStatus) {
 					if running {
-						vm.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+						vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 					} else {
-						vm.Spec.RunStrategy = pointer.P(v1.RunStrategyHalted)
+						vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
 					}
 
 					vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -4465,7 +4464,7 @@ var _ = Describe("VirtualMachine", func() {
 
 					vm, _ = watchtesting.DefaultVirtualMachine(true)
 					vm.Spec.Running = nil
-					vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+					vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 					vm.Status.RunStrategy = v1.RunStrategyRerunOnFailure
 					vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 						Name: "test1",
@@ -4941,7 +4940,7 @@ var _ = Describe("VirtualMachine", func() {
 					Name: preference.Name,
 					Kind: instancetypeapi.SingularPreferenceResourceName,
 				}
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyHalted)
+				vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
 
 				var err error
 				vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -4958,7 +4957,7 @@ var _ = Describe("VirtualMachine", func() {
 
 				vm.Spec.Instancetype = nil
 				vm.Spec.Preference = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+				vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 
 				vm, err = virtClient.VirtualMachine(vm.Namespace).Update(context.TODO(), vm, metav1.UpdateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -5483,7 +5482,7 @@ var _ = Describe("VirtualMachine", func() {
 						Spec: v1.KubeVirtSpec{
 							Configuration: v1.KubeVirtConfiguration{
 								LiveUpdateConfiguration: &v1.LiveUpdateConfiguration{
-									MaxCpuSockets: pointer.P(maxSocketsFromConfig),
+									MaxCpuSockets: new(maxSocketsFromConfig),
 								},
 								VMRolloutStrategy: &liveUpdate,
 							},
@@ -6181,7 +6180,7 @@ var _ = Describe("VirtualMachine", func() {
 								PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "updated-vol3"}},
 						},
 					})
-					vm.Spec.UpdateVolumesStrategy = pointer.P(v1.UpdateVolumesStrategyMigration)
+					vm.Spec.UpdateVolumesStrategy = new(v1.UpdateVolumesStrategyMigration)
 					vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems,
 						v1.Filesystem{
 							Name:     "vol3",
@@ -6802,8 +6801,8 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
 				},
 					Entry("with no rollout strategy", nil),
-					Entry("with Stage rollout strategy", pointer.P(v1.VMRolloutStrategyStage)),
-					Entry("with LiveUpdate rollout strategy", pointer.P(v1.VMRolloutStrategyLiveUpdate)),
+					Entry("with Stage rollout strategy", new(v1.VMRolloutStrategyStage)),
+					Entry("with LiveUpdate rollout strategy", new(v1.VMRolloutStrategyLiveUpdate)),
 				)
 
 				DescribeTable("should NOT appear for hotpluggable PVC regardless of rollout strategy", func(strategy *v1.VMRolloutStrategy) {
@@ -6850,8 +6849,8 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(vm).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineRestartRequired))
 				},
 					Entry("with no rollout strategy", nil),
-					Entry("with Stage rollout strategy", pointer.P(v1.VMRolloutStrategyStage)),
-					Entry("with LiveUpdate rollout strategy", pointer.P(v1.VMRolloutStrategyLiveUpdate)),
+					Entry("with Stage rollout strategy", new(v1.VMRolloutStrategyStage)),
+					Entry("with LiveUpdate rollout strategy", new(v1.VMRolloutStrategyLiveUpdate)),
 				)
 
 				DescribeTable("should appear for non-hotpluggable volumes regardless of rollout strategy", func(strategy *v1.VMRolloutStrategy) {
@@ -6896,8 +6895,8 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(vm).To(matcher.HaveConditionTrue(v1.VirtualMachineRestartRequired))
 				},
 					Entry("with no rollout strategy", nil),
-					Entry("with Stage rollout strategy", pointer.P(v1.VMRolloutStrategyStage)),
-					Entry("with LiveUpdate rollout strategy", pointer.P(v1.VMRolloutStrategyLiveUpdate)),
+					Entry("with Stage rollout strategy", new(v1.VMRolloutStrategyStage)),
+					Entry("with LiveUpdate rollout strategy", new(v1.VMRolloutStrategyLiveUpdate)),
 				)
 
 				DescribeTable("should appear when mixing hotpluggable and non-hotpluggable volumes", func(strategy *v1.VMRolloutStrategy) {
@@ -6961,8 +6960,8 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(vm).To(matcher.HaveConditionTrue(v1.VirtualMachineRestartRequired))
 				},
 					Entry("with no rollout strategy", nil),
-					Entry("with Stage rollout strategy", pointer.P(v1.VMRolloutStrategyStage)),
-					Entry("with LiveUpdate rollout strategy", pointer.P(v1.VMRolloutStrategyLiveUpdate)),
+					Entry("with Stage rollout strategy", new(v1.VMRolloutStrategyStage)),
+					Entry("with LiveUpdate rollout strategy", new(v1.VMRolloutStrategyLiveUpdate)),
 				)
 			})
 
@@ -7004,7 +7003,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("when starting a VM with RerunOnFailure the VM should get started", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+				vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 
 				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -7020,7 +7019,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("when starting a VM with Manual and DVs are not ready the start request should not get trimmed", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyManual)
+				vm.Spec.RunStrategy = new(v1.RunStrategyManual)
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "test1",
 					VolumeSource: v1.VolumeSource{
@@ -7082,7 +7081,7 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
 
 				By("Change RunStrategy")
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+				vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 
 				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Update(context.TODO(), vm, metav1.UpdateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -7101,7 +7100,7 @@ var _ = Describe("VirtualMachine", func() {
 			DescribeTable("shouldStartRerunOnFailure should", func(stateChangeRequests []v1.VirtualMachineStateChangeRequest, statusRunStrategy v1.VirtualMachineRunStrategy, expected bool) {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+				vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 				vm.Status.StateChangeRequests = stateChangeRequests
 				vm.Status.RunStrategy = statusRunStrategy
 
@@ -7143,7 +7142,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("should not start a RerunOnFailure VM that was manually stopped", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+				vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 				vm.Status.RunStrategy = v1.RunStrategyRerunOnFailure
 
 				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -7159,7 +7158,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("The VM should get restarted when doing RerunOnFailure -> Halted -> RerunOnFailure", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+				vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 
 				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -7183,7 +7182,7 @@ var _ = Describe("VirtualMachine", func() {
 				clearExpectations(vm)
 
 				By("Change RunStrategy to Halted")
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyHalted)
+				vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
 
 				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Update(context.TODO(), vm, metav1.UpdateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -7207,7 +7206,7 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
 
 				By("Change RunStrategy back to RerunOnFailure")
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyRerunOnFailure)
+				vm.Spec.RunStrategy = new(v1.RunStrategyRerunOnFailure)
 
 				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Update(context.TODO(), vm, metav1.UpdateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -7224,7 +7223,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("when issuing a restart a VM with Always should get restarted", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
-				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+				vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 
 				key, err := virtcontroller.KeyFunc(vm)
 				Expect(err).To(Not(HaveOccurred()))
@@ -7320,7 +7319,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("should wait for the removal of a scratch volume the launcher was never asked to use", func() {
 				vm, vmi := watchtesting.DefaultVirtualMachine(false)
 				vmi.Status.Phase = v1.Failed
-				vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "scratch", Type: pointer.P(v1.SnapshotOverlay)}}
+				vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "scratch", Type: new(v1.SnapshotOverlay)}}
 				pending, err := snapshotoverlay.SyncUncommittedOverlays(vm, vmi)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(pending).To(BeTrue())
@@ -7330,7 +7329,7 @@ var _ = Describe("VirtualMachine", func() {
 				vm, vmi := watchtesting.DefaultVirtualMachine(false)
 				vmi.Status.Phase, vmi.Finalizers = v1.Failed, nil
 				vmi.Annotations = map[string]string{storagetypes.OverlaySnapshotReferenceAnnotation: `{"contentUID":"content-uid","scratchPVCUID":"scratch-uid"}`}
-				vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content-uid", Type: pointer.P(v1.SnapshotOverlay)}}
+				vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content-uid", Type: new(v1.SnapshotOverlay)}}
 				vmi.Status.Conditions = []v1.VirtualMachineInstanceCondition{{Type: v1.VirtualMachineInstanceOverlaySnapshotActive, Status: k8sv1.ConditionTrue, Reason: v1.VirtualMachineInstanceReasonOverlaysReady}}
 				pending, err := snapshotoverlay.SyncUncommittedOverlays(vm, vmi)
 				Expect(err).ToNot(HaveOccurred())
@@ -7344,7 +7343,7 @@ var _ = Describe("VirtualMachine", func() {
 				vmi.Annotations = map[string]string{}
 				if referenced {
 					vmi.Annotations[storagetypes.OverlaySnapshotReferenceAnnotation] = `{"contentUID":"content-uid","scratchPVCUID":"scratch-uid"}`
-					vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content-uid", Type: pointer.P(v1.SnapshotOverlay)}}
+					vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content-uid", Type: new(v1.SnapshotOverlay)}}
 				}
 				setGenerationAnnotationOnVmi(vm.Generation, vmi)
 				if reason != "" {
@@ -7455,7 +7454,7 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(err).ToNot(HaveOccurred())
 				Expect(reference).To(Equal(&storagetypes.SnapshotOverlayReference{ContentUID: contentUID, ScratchPVCUID: scratchUID}))
 				Expect(vmi.Spec.UtilityVolumes).To(ConsistOf(v1.UtilityVolume{
-					Name: scratchName, PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: scratchName}, Type: pointer.P(v1.SnapshotOverlay),
+					Name: scratchName, PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: scratchName}, Type: new(v1.SnapshotOverlay),
 				}))
 				stored, err := k8sClient.CoreV1().PersistentVolumeClaims(metav1.NamespaceDefault).Get(context.TODO(), scratchName, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -7658,7 +7657,7 @@ var _ = Describe("VirtualMachine", func() {
 			It("should not let a recovery error hold up a stop", func() {
 				stopped, running := watchtesting.DefaultVirtualMachine(true)
 				stopped.Spec.Running = nil
-				stopped.Spec.RunStrategy = pointer.P(v1.RunStrategyHalted)
+				stopped.Spec.RunStrategy = new(v1.RunStrategyHalted)
 				running.Status.Phase = v1.Running
 				running.Annotations = map[string]string{
 					storagetypes.PendingOverlayRecoveryAnnotation:   scratchName,
@@ -7716,7 +7715,7 @@ var _ = Describe("VirtualMachine", func() {
 				sanityExecute(vm)
 				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				Expect(vm.Spec.RunStrategy).To(Equal(pointer.P(v1.RunStrategyHalted)))
+				Expect(vm.Spec.RunStrategy).To(Equal(new(v1.RunStrategyHalted)))
 			})
 		})
 	})
@@ -7891,7 +7890,7 @@ var _ = Describe("VirtualMachine", func() {
 			}
 		}
 		DescribeTable("and UpdateVolumesStrategy set to Migration", func(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance, expectedVolumeMigrationState *v1.VolumeMigrationState, condMatcher gomegatypes.GomegaMatcher) {
-			vm.Spec.UpdateVolumesStrategy = pointer.P(v1.UpdateVolumesStrategyMigration)
+			vm.Spec.UpdateVolumesStrategy = new(v1.UpdateVolumesStrategyMigration)
 			syncVolumeMigration(vm, vmi)
 			Expect(vm.Status.VolumeUpdateState.VolumeMigrationState).To(Equal(expectedVolumeMigrationState))
 			Expect(vm).To(condMatcher)
@@ -7988,27 +7987,27 @@ var _ = Describe("VirtualMachine", func() {
 			}, false),
 			Entry("when RunStrategy is Always", &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					RunStrategy: pointer.P(v1.RunStrategyAlways),
+					RunStrategy: new(v1.RunStrategyAlways),
 				},
 			}, false),
 			Entry("when RunStrategy is RerunOnFailure", &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					RunStrategy: pointer.P(v1.RunStrategyRerunOnFailure),
+					RunStrategy: new(v1.RunStrategyRerunOnFailure),
 				},
 			}, false),
 			Entry("when RunStrategy is Manual", &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					RunStrategy: pointer.P(v1.RunStrategyManual),
+					RunStrategy: new(v1.RunStrategyManual),
 				},
 			}, false),
 			Entry("when RunStrategy is Halted", &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					RunStrategy: pointer.P(v1.RunStrategyHalted),
+					RunStrategy: new(v1.RunStrategyHalted),
 				},
 			}, false),
 			Entry("when RunStrategy is WaitAsReceiver", &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					RunStrategy: pointer.P(v1.RunStrategyWaitAsReceiver),
+					RunStrategy: new(v1.RunStrategyWaitAsReceiver),
 				},
 			}, true),
 		)
@@ -8069,7 +8068,7 @@ var _ = Describe("VirtualMachine", func() {
 			pvcStore.Add(&k8sv1.PersistentVolumeClaim{
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 				Spec: k8sv1.PersistentVolumeClaimSpec{
-					VolumeMode:  pointer.P(k8sv1.PersistentVolumeFilesystem),
+					VolumeMode:  new(k8sv1.PersistentVolumeFilesystem),
 					AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce},
 					Resources: k8sv1.VolumeResourceRequirements{
 						Requests: k8sv1.ResourceList{

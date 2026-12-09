@@ -35,7 +35,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/render"
 
 	netadmitter "kubevirt.io/kubevirt/pkg/network/admitter"
@@ -1009,7 +1008,7 @@ func (c *Controller) syncRunStrategy(vm *virtv1.VirtualMachine, vmi *virtv1.Virt
 						log.Log.Object(vm).Infof("decentralized migration completed, setting runStrategy to halted")
 						// decentralized migration completed, mark the VM as halted. In this case the VM is now in a different
 						// namespace/cluster and we need to stop the VM.
-						vm.Spec.RunStrategy = pointer.P(virtv1.RunStrategyHalted)
+						vm.Spec.RunStrategy = new(virtv1.RunStrategyHalted)
 						// return here and let the halted runstrategy stop the VMI.
 						return vm, nil
 					}
