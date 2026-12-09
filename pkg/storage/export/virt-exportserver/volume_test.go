@@ -17,7 +17,7 @@
  *
  */
 
-package virtexportserver
+package virtexportserver_test
 
 import (
 	"io"
@@ -31,10 +31,11 @@ import (
 	. "github.com/onsi/gomega"
 
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
+	virtexportserver "kubevirt.io/kubevirt/pkg/storage/export/virt-exportserver"
 )
 
 var _ = Describe("volume", func() {
-	serve := func(volume *Volume, method, target string) *httptest.ResponseRecorder {
+	serve := func(volume *virtexportserver.Volume, method, target string) *httptest.ResponseRecorder {
 		mux := http.NewServeMux()
 		for _, route := range volume.Routes() {
 			mux.Handle(route.Pattern, route.Handler)
@@ -43,12 +44,12 @@ var _ = Describe("volume", func() {
 		mux.ServeHTTP(rec, httptest.NewRequest(method, target, http.NoBody))
 		return rec
 	}
-	get := func(volume *Volume, target string) *httptest.ResponseRecorder {
+	get := func(volume *virtexportserver.Volume, target string) *httptest.ResponseRecorder {
 		return serve(volume, http.MethodGet, target)
 	}
 
 	It("should serve the disk.img of a directory volume on the raw URI", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
 			export.VolumeInfo{Path: "/export-volumes/vol", RawURI: "/volume/v1/disk.img"},
 		)
@@ -60,7 +61,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should serve a file volume on the raw URI", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol": {Data: []byte("disk")}},
 			export.VolumeInfo{Path: "/dev/export-volumes/vol", RawURI: "/volume/v1/disk.img"},
 		)
@@ -72,7 +73,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should serve the gzipped disk on the raw gz URI", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
 			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
 		)
@@ -86,7 +87,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should set X-Decompressed-Content-Length on the raw gz URI", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
 			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
 		)
@@ -98,7 +99,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should reject a POST on the raw gz URI", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
 			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
 		)
@@ -109,7 +110,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should fail the raw gz URI of a directory volume without a disk.img", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol": {Mode: fs.ModeDir}},
 			export.VolumeInfo{Path: "/export-volumes/vol", RawGzURI: "/volume/v1/disk.img.gz"},
 		)
@@ -120,7 +121,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should serve the files of a directory volume under the dir URI", func() {
-		volume, err := NewVolume(
+		volume, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/data/file.txt": {Data: []byte("file")}},
 			export.VolumeInfo{Path: "/export-volumes/vol", DirURI: "/volume/v1/dir/"},
 		)
@@ -132,7 +133,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should export a directory volume holding a broken symlink", func() {
-		_, err := NewVolume(
+		_, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/link": {Data: []byte("missing"), Mode: fs.ModeSymlink}},
 			export.VolumeInfo{Path: "/export-volumes/vol"},
 		)
@@ -140,7 +141,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should export a directory volume holding a file whose name is not valid UTF-8", func() {
-		_, err := NewVolume(
+		_, err := virtexportserver.NewVolume(
 			fstest.MapFS{"vol/caf\xe9.txt": {Data: []byte("file")}},
 			export.VolumeInfo{Path: "/export-volumes/vol"},
 		)
@@ -148,7 +149,7 @@ var _ = Describe("volume", func() {
 	})
 
 	It("should not export a missing volume", func() {
-		_, err := NewVolume(fstest.MapFS{}, export.VolumeInfo{Path: "/export-volumes/vol"})
+		_, err := virtexportserver.NewVolume(fstest.MapFS{}, export.VolumeInfo{Path: "/export-volumes/vol"})
 		Expect(err).To(MatchError(fs.ErrNotExist))
 	})
 })
