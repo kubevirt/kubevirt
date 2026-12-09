@@ -235,6 +235,13 @@ pull(
     repository = "busybox",
 )
 
+pull(
+    name = "fedora-kernel-boot",
+    # digest = "",
+    registry = "localhost:5000",
+    repository = "fedora-kernel-boot",
+)
+
 virt_template = use_extension("//images/virt-template:deps.bzl", "virt_template_ext")
 use_repo(
     virt_template,

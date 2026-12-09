@@ -53,15 +53,28 @@ var _ = Describe("[sig-compute]AMD Secure Encrypted Virtualization (SEV)", decor
 		diskSecret = "qwerty123"
 	)
 
-	newSEVFedora := func(withES, withSNP bool, opts ...libvmi.Option) *v1.VirtualMachineInstance {
+	sevOptions := func(withES, withSNP bool) []libvmi.Option {
 		const secureBoot = false
-		sevOptions := []libvmi.Option{
+		return []libvmi.Option{
 			libvmi.WithUefi(secureBoot),
 			libvmi.WithSEV(withES, withSNP),
 			libvmi.WithCPUModel("EPYC-v4"),
 		}
-		opts = append(sevOptions, opts...)
+	}
+
+	newSEVFedora := func(withES, withSNP bool, opts ...libvmi.Option) *v1.VirtualMachineInstance {
+		opts = append(sevOptions(withES, withSNP), opts...)
 		return libvmifact.NewFedora(opts...)
+	}
+
+	newSNPFedoraKernelBoot := func(opts ...libvmi.Option) *v1.VirtualMachineInstance {
+		const (
+			withES  = false
+			withSNP = true
+		)
+
+		opts = append(sevOptions(withES, withSNP), opts...)
+		return libvmifact.NewKernelBootFedora(opts...)
 	}
 
 	// As per section 6.5 LAUNCH_MEASURE of the AMD SEV specification the launch
@@ -433,6 +446,29 @@ var _ = Describe("[sig-compute]AMD Secure Encrypted Virtualization (SEV)", decor
 
 			By("Waiting for the VirtualMachineInstance to become ready")
 			libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
+		})
+
+		It("should boot a SEV-SNP guest from a measured direct kernel boot", decorators.SEVSNP, func() {
+			vmi := newSNPFedoraKernelBoot()
+			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsXHuge())
+			By("Verifying that the domain measures the direct kernel boot")
+			domainSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(domainSpec.OS.Kernel).ToNot(BeEmpty())
+			Expect(domainSpec.LaunchSecurity).ToNot(BeNil())
+			Expect(domainSpec.LaunchSecurity.KernelHashes).To(Equal("yes"))
+
+			By("Expecting the VirtualMachineInstance console")
+			Expect(console.LoginToFedora(vmi)).To(Succeed())
+
+			By("Verifying that the measured kernel booted with SEV-SNP active in the guest")
+			const consoleTimeout = 60 * time.Second
+			Expect(console.ExpectBatch(vmi, []expect.Batcher{
+				&expect.BSnd{S: "\n"},
+				&expect.BExp{R: console.PromptExpression},
+				&expect.BSnd{S: "dmesg | grep --color=never SEV\n"},
+				&expect.BExp{R: "Memory Encryption Features active: AMD SEV SEV-ES SEV-SNP"},
+			}, consoleTimeout)).To(Succeed())
 		})
 	})
 })
