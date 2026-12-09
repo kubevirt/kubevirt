@@ -51,7 +51,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
@@ -99,7 +98,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 		updateStrategy := &virtv1.KubeVirtWorkloadUpdateStrategy{
 			WorkloadUpdateMethods: []virtv1.WorkloadUpdateMethod{virtv1.WorkloadUpdateMethodLiveMigrate},
 		}
-		rolloutStrategy := pointer.P(virtv1.VMRolloutStrategyLiveUpdate)
+		rolloutStrategy := new(virtv1.VMRolloutStrategyLiveUpdate)
 		err := config.RegisterKubevirtConfigChange(
 			config.WithWorkloadUpdateStrategy(updateStrategy),
 			config.WithVMRolloutStrategy(rolloutStrategy),
@@ -256,13 +255,13 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 					"VolumeName": Equal(volName),
 					"SourcePVCInfo": gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 						"ClaimName":   Equal(src),
-						"VolumeMode":  Equal(pointer.P(k8sv1.PersistentVolumeFilesystem)),
+						"VolumeMode":  Equal(new(k8sv1.PersistentVolumeFilesystem)),
 						"AccessModes": Not(BeEmpty()),
 						"Requests":    HaveLen(1),
 					})),
 					"DestinationPVCInfo": gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 						"ClaimName":   Equal(dst),
-						"VolumeMode":  Equal(pointer.P(k8sv1.PersistentVolumeFilesystem)),
+						"VolumeMode":  Equal(new(k8sv1.PersistentVolumeFilesystem)),
 						"AccessModes": Not(BeEmpty()),
 						"Requests":    HaveLen(1),
 					})),
@@ -811,13 +810,13 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 					"VolumeName": Equal(volName),
 					"SourcePVCInfo": gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 						"ClaimName":   Equal(dv.Name),
-						"VolumeMode":  Equal(pointer.P(k8sv1.PersistentVolumeFilesystem)),
+						"VolumeMode":  Equal(new(k8sv1.PersistentVolumeFilesystem)),
 						"AccessModes": Not(BeEmpty()),
 						"Requests":    HaveLen(1),
 					})),
 					"DestinationPVCInfo": gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 						"ClaimName":   Equal(destPVC),
-						"VolumeMode":  Equal(pointer.P(k8sv1.PersistentVolumeFilesystem)),
+						"VolumeMode":  Equal(new(k8sv1.PersistentVolumeFilesystem)),
 						"AccessModes": Not(BeEmpty()),
 						"Requests":    HaveLen(1),
 					})),
@@ -1277,7 +1276,7 @@ func createSmallImageForDestinationMigration(vm *virtv1.VirtualMachine, name, si
 	Expect(smallerSize).Should(BeNumerically(">", 0))
 	securityContext := k8sv1.SecurityContext{
 		Privileged:               new(false),
-		RunAsUser:                pointer.P(int64(util.NonRootUID)),
+		RunAsUser:                new(int64(util.NonRootUID)),
 		AllowPrivilegeEscalation: new(false),
 		RunAsNonRoot:             new(true),
 		SeccompProfile: &k8sv1.SeccompProfile{
@@ -1313,7 +1312,7 @@ func createSmallImageForDestinationMigration(vm *virtv1.VirtualMachine, name, si
 		},
 	}
 	podSecurityContext := k8sv1.PodSecurityContext{
-		FSGroup: pointer.P(int64(util.NonRootUID)),
+		FSGroup: new(int64(util.NonRootUID)),
 	}
 	pod := k8sv1.Pod{
 		ObjectMeta: metav1.ObjectMeta{

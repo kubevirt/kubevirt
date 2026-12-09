@@ -42,7 +42,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -81,7 +80,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 
 	externalSnapshotOf := func(vmName, namespace string) *snapshotv1.VirtualMachineSnapshot {
 		s := libstorage.NewSnapshot(vmName, namespace)
-		s.Spec.SnapshotMode = pointer.P(snapshotv1.SnapshotModeExternal)
+		s.Spec.SnapshotMode = new(snapshotv1.SnapshotModeExternal)
 		return s
 	}
 
@@ -112,7 +111,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 
 		It("should reject overlayScratchSize on a Direct mode snapshot", func() {
 			s := libstorage.NewSnapshot("novm", namespace)
-			s.Spec.SnapshotMode = pointer.P(snapshotv1.SnapshotModeDirect)
+			s.Spec.SnapshotMode = new(snapshotv1.SnapshotModeDirect)
 			s.Spec.OverlayScratchSize = new(resource.MustParse("1Gi"))
 
 			Expect(create(s)).To(MatchError(ContainSubstring("overlayScratchSize")))
@@ -170,7 +169,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 			}
 
 			created := libvmi.NewVirtualMachine(libvmifact.NewFedora(append(vmiOpts, options...)...), vmOpts...)
-			created.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+			created.Spec.RunStrategy = new(v1.RunStrategyAlways)
 			for i := range created.Spec.Template.Spec.Domain.Devices.Disks {
 				disk := &created.Spec.Template.Spec.Domain.Devices.Disks[i]
 				if strings.HasPrefix(disk.Name, "data-disk-") {
