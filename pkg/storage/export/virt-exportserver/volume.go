@@ -1,0 +1,233 @@
+/*
+ * This file is part of the KubeVirt project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * Copyright The KubeVirt Authors.
+ *
+ */
+
+package virtexportserver
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"os/exec"
+	"path"
+	"sync"
+	"time"
+
+	gzip "github.com/klauspost/pgzip"
+
+	"kubevirt.io/client-go/log"
+
+	"kubevirt.io/kubevirt/pkg/storage/export/export"
+)
+
+const (
+	lostAndFound   = "lost+found"
+	readBufferSize = 32 * 1024
+)
+
+type Volume struct {
+	info export.VolumeInfo
+	fsys fs.FS
+	disk string
+}
+
+func NewVolume(parent fs.FS, info export.VolumeInfo) (*Volume, error) {
+	name := path.Base(info.Path)
+	fi, err := fs.Stat(parent, name)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.IsDir() {
+		if err := checkReadable(parent, name); err != nil {
+			return nil, err
+		}
+		return &Volume{info: info, fsys: parent, disk: name}, nil
+	}
+	if err := checkDirectoryPermissions(parent, name); err != nil {
+		return nil, err
+	}
+	fsys, err := fs.Sub(parent, name)
+	if err != nil {
+		return nil, err
+	}
+	return &Volume{info: info, fsys: fsys, disk: "disk.img"}, nil
+}
+
+func (v *Volume) Routes() []Route {
+	var routes []Route
+	if v.info.ArchiveURI != "" {
+		routes = append(routes, Route{Pattern: v.info.ArchiveURI, Handler: archiveHandler(v.fsys, v.info.Path)})
+	}
+	if v.info.DirURI != "" {
+		routes = append(routes, Route{Pattern: v.info.DirURI, Handler: dirHandler(v.info.DirURI, v.fsys)})
+	}
+	if v.info.RawURI != "" {
+		routes = append(routes, Route{Pattern: v.info.RawURI, Handler: fileHandler(v.fsys, v.disk)})
+	}
+	if v.info.RawGzURI != "" {
+		routes = append(routes, Route{Pattern: v.info.RawGzURI, Handler: gzipHandler(v.fsys, v.disk)})
+	}
+	return routes
+}
+
+type execReader struct {
+	cmd    *exec.Cmd
+	stdout io.ReadCloser
+	wait   func() error
+}
+
+func (er *execReader) Read(p []byte) (int, error) {
+	n, err := er.stdout.Read(p)
+	if err == io.EOF {
+		if waitErr := er.wait(); waitErr != nil {
+			return n, waitErr
+		}
+	}
+	return n, err
+}
+
+func (er *execReader) Close() error {
+	er.cmd.Process.Kill()
+	return er.wait()
+}
+
+func newTarReader(mountPoint string) (io.ReadCloser, error) {
+	cmd := exec.Command("/usr/bin/tar", "Sc", "--exclude="+lostAndFound, ".")
+	cmd.Dir = mountPoint
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err = cmd.Start(); err != nil {
+		return nil, err
+	}
+	wait := sync.OnceValue(func() error {
+		if waitErr := cmd.Wait(); waitErr != nil {
+			return fmt.Errorf("tar: %w, stderr: %q", waitErr, bytes.TrimSpace(stderr.Bytes()))
+		}
+		return nil
+	})
+	return &execReader{cmd: cmd, stdout: stdout, wait: wait}, nil
+}
+
+func writeGzip(w http.ResponseWriter, req *http.Request, reader io.Reader) {
+	buffered := bufio.NewReaderSize(reader, readBufferSize)
+	if _, err := buffered.Peek(1); err != nil && err != io.EOF {
+		log.Log.Reason(err).Errorf("error reading %s", req.URL.Path)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	zw := gzip.NewWriter(w)
+	n, err := io.Copy(zw, buffered)
+	if closeErr := zw.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		// Close leaves pgzip's writer goroutine behind after a failed write.
+		zw.Reset(io.Discard)
+		log.Log.Reason(err).Errorf("error compressing %s", req.URL.Path)
+		panic(http.ErrAbortHandler)
+	}
+	log.Log.Infof("Compressed %d bytes\n", n)
+}
+
+func archiveHandler(fsys fs.FS, mountPoint string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if err := checkDirectoryPermissions(fsys, "."); err != nil {
+			log.Log.Reason(err).Errorf("error reading %s", mountPoint)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+
+		tarReader, err := newTarReader(mountPoint)
+		if err != nil {
+			log.Log.Reason(err).Error("error creating tar reader")
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		defer tarReader.Close()
+		writeGzip(w, req, tarReader)
+	})
+}
+
+func gzipHandler(fsys fs.FS, name string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		f, err := fsys.Open(name)
+		if err != nil {
+			log.Log.Reason(err).Errorf("error opening the disk of %s", req.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		defer f.Close()
+		writeGzip(w, req, f)
+	})
+}
+
+func dirHandler(uri string, fsys fs.FS) http.Handler {
+	return http.StripPrefix(uri, http.FileServerFS(fsys))
+}
+
+func fileHandler(fsys fs.FS, name string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f, err := http.FS(fsys).Open(name)
+		if err != nil {
+			log.Log.Reason(err).Errorf("error opening the disk of %s", r.URL.Path)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		defer f.Close()
+		http.ServeContent(w, r, "disk.img", time.Time{}, f)
+	})
+}
+
+func checkReadable(fsys fs.FS, name string) error {
+	file, err := fsys.Open(name)
+	if err != nil {
+		return err
+	}
+	return file.Close()
+}
+
+func checkDirectoryPermissions(fsys fs.FS, dir string) error {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Name() == lostAndFound || entry.Type()&fs.ModeSymlink != 0 {
+			continue
+		}
+		if err := checkReadable(fsys, path.Join(dir, entry.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
