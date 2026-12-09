@@ -1630,7 +1630,6 @@
 			"name": "edk2-aarch64-0__20260221-6.el10.noarch",
 			"integrity": "sha256-MdVpw9m49lrfF8t64cKDjwE+VUsY1is1Gvqm5rNrCjc=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/edk2-aarch64-20260221-6.el10.noarch.rpm",
 				"https://storage.googleapis.com/builddeps/31d569c3d9b8f65adf17cb7ae1c2838f013e554b18d62b351afaa6e6b36b0a37"
 			]
 		},
@@ -11607,7 +11606,6 @@
 			"name": "sqlite-libs-0__3.34.1-7.el9.x86_64",
 			"integrity": "sha256-7dyVcP88L2cgNIiKV+rDceFmZx/ugwDDxJdjJNUCoA8=",
 			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/sqlite-libs-3.34.1-7.el9.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/eddc9570ff3c2f672034888a57eac371e166671fee8300c3c4976324d502a00f"
 			]
 		},
