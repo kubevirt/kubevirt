@@ -1574,7 +1574,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				},
 			}
 			vmi.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
-				{Name: "claim1", ResourceClaimName: pointer.P("claim1")},
+				{Name: "claim1", ResourceClaimName: new("claim1")},
 			}
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
