@@ -22,11 +22,9 @@ package containerdisk
 import (
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	kubev1 "k8s.io/api/core/v1"
@@ -212,127 +210,6 @@ func GetImage(root *safepath.Path, imagePath string) (*safepath.Path, error) {
 	}
 }
 
-func GenerateInitContainers(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName string, binVolumeName string) []kubev1.Container {
-	return generateContainersHelper(vmi, config, imageIDs, podVolumeName, binVolumeName, true)
-}
-
-func GenerateContainers(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName string, binVolumeName string) []kubev1.Container {
-	return generateContainersHelper(vmi, config, imageIDs, podVolumeName, binVolumeName, false)
-}
-
-func GenerateKernelBootContainer(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName string, binVolumeName string) *kubev1.Container {
-	return generateKernelBootContainerHelper(vmi, config, imageIDs, podVolumeName, binVolumeName, false)
-}
-
-func GenerateKernelBootInitContainer(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName string, binVolumeName string) *kubev1.Container {
-	return generateKernelBootContainerHelper(vmi, config, imageIDs, podVolumeName, binVolumeName, true)
-}
-
-func generateKernelBootContainerHelper(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName string, binVolumeName string, isInit bool) *kubev1.Container {
-	if !vmitrait.HasKernelBootContainerImage(vmi) {
-		return nil
-	}
-
-	kernelBootContainer := vmi.Spec.Domain.Firmware.KernelBoot.Container
-
-	kernelBootVolume := v1.Volume{
-		Name: KernelBootVolumeName,
-		VolumeSource: v1.VolumeSource{
-			ContainerDisk: &v1.ContainerDiskSource{
-				Image:           kernelBootContainer.Image,
-				ImagePullSecret: kernelBootContainer.ImagePullSecret,
-				Path:            "/",
-				ImagePullPolicy: kernelBootContainer.ImagePullPolicy,
-			},
-		},
-	}
-
-	const fakeVolumeIdx = 0 // volume index makes no difference for kernel-boot container
-	return generateContainerFromVolume(vmi, config, imageIDs, podVolumeName, binVolumeName, isInit, true, &kernelBootVolume, fakeVolumeIdx)
-}
-
-// The controller uses this function to generate the container
-// specs for hosting the container registry disks.
-func generateContainersHelper(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName string, binVolumeName string, isInit bool) []kubev1.Container {
-	var containers []kubev1.Container
-
-	// Make VirtualMachineInstance Image Wrapper Containers
-	for index, volume := range vmi.Spec.Volumes {
-		if volume.Name == KernelBootVolumeName {
-			continue
-		}
-		if container := generateContainerFromVolume(vmi, config, imageIDs, podVolumeName, binVolumeName, isInit, false, &volume, index); container != nil {
-			containers = append(containers, *container)
-		}
-	}
-	return containers
-}
-
-func generateContainerFromVolume(vmi *v1.VirtualMachineInstance, config containerDiskConfig, imageIDs map[string]string, podVolumeName, binVolumeName string, isInit, isKernelBoot bool, volume *v1.Volume, volumeIdx int) *kubev1.Container {
-	if volume.ContainerDisk == nil {
-		return nil
-	}
-
-	volumeMountDir := GetVolumeMountDirOnGuest(vmi)
-	diskContainerName := toContainerName(volume.Name)
-	diskContainerImage := volume.ContainerDisk.Image
-	if img, exists := imageIDs[volume.Name]; exists {
-		diskContainerImage = img
-	}
-
-	resources := getMinimalInitContainerDiskResources(vmi, config)
-
-	var mountedDiskName string
-	if isKernelBoot {
-		mountedDiskName = KernelBootName
-	} else {
-		mountedDiskName = "disk_" + strconv.Itoa(volumeIdx)
-	}
-	var args []string
-	var name string
-	if isInit {
-		name = diskContainerName + "-init"
-		args = []string{"--no-op"}
-	} else {
-		name = diskContainerName
-		copyPathArg := path.Join(volumeMountDir, mountedDiskName)
-		args = []string{"--copy-path", copyPathArg}
-	}
-
-	noPrivilegeEscalation := false
-	nonRoot := true
-	var userId int64 = util.NonRootUID
-
-	container := &kubev1.Container{
-		Name:            name,
-		Image:           diskContainerImage,
-		ImagePullPolicy: volume.ContainerDisk.ImagePullPolicy,
-		Command:         []string{"/usr/bin/container-disk"},
-		Args:            args,
-		VolumeMounts: []kubev1.VolumeMount{
-			{
-				Name:      podVolumeName,
-				MountPath: volumeMountDir,
-			},
-			{
-				Name:      binVolumeName,
-				MountPath: "/usr/bin",
-			},
-		},
-		Resources: resources,
-		SecurityContext: &kubev1.SecurityContext{
-			RunAsUser:                &userId,
-			RunAsNonRoot:             &nonRoot,
-			AllowPrivilegeEscalation: &noPrivilegeEscalation,
-			Capabilities: &kubev1.Capabilities{
-				Drop: []kubev1.Capability{"ALL"},
-			},
-		},
-	}
-
-	return container
-}
-
 func CreateEphemeralImages(
 	vmi *v1.VirtualMachineInstance,
 	diskCreator ephemeraldisk.EphemeralDiskCreatorInterface,
@@ -438,10 +315,6 @@ func toImageWithDigest(image string, imageID string) (string, error) {
 
 func isImageVolume(containerName string) bool {
 	return strings.HasPrefix(containerName, "volume")
-}
-
-func toContainerName(volumeName string) string {
-	return fmt.Sprintf("volume%s", volumeName)
 }
 
 func toVolumeName(containerName string) string {
