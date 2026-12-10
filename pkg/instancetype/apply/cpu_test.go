@@ -51,16 +51,16 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 		instancetypeSpec = &v1beta1.VirtualMachineInstancetypeSpec{
 			CPU: v1beta1.CPUInstancetype{
 				Guest:                 uint32(2),
-				Model:                 pointer.P("host-passthrough"),
-				DedicatedCPUPlacement: pointer.P(true),
-				IsolateEmulatorThread: pointer.P(true),
+				Model:                 new("host-passthrough"),
+				DedicatedCPUPlacement: new(true),
+				IsolateEmulatorThread: new(true),
 				NUMA: &virtv1.NUMA{
 					GuestMappingPassthrough: &virtv1.NUMAGuestMappingPassthrough{},
 				},
 				Realtime: &virtv1.Realtime{
 					Mask: "0-3,^1",
 				},
-				MaxSockets: pointer.P(uint32(6)),
+				MaxSockets: new(uint32(6)),
 			},
 		}
 
@@ -181,7 +181,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(3)),
+							Ratio: new(uint32(3)),
 						},
 					},
 				},
@@ -192,7 +192,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(3)),
+							Ratio: new(uint32(3)),
 						},
 					},
 				},
@@ -203,7 +203,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(3)),
+							Ratio: new(uint32(3)),
 						},
 					},
 				},
@@ -214,7 +214,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(3)),
+							Ratio: new(uint32(3)),
 						},
 					},
 				},
@@ -225,7 +225,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(4)),
+							Ratio: new(uint32(4)),
 						},
 					},
 				},
@@ -236,7 +236,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(4)),
+							Ratio: new(uint32(4)),
 						},
 					},
 				},
@@ -247,7 +247,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(4)),
+							Ratio: new(uint32(4)),
 						},
 					},
 				},
@@ -258,7 +258,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 				v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
-							Ratio: pointer.P(uint32(4)),
+							Ratio: new(uint32(4)),
 						},
 					},
 				},
@@ -314,7 +314,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(3)),
+							Ratio:  new(uint32(3)),
 						},
 					},
 				},
@@ -326,7 +326,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(3)),
+							Ratio:  new(uint32(3)),
 						},
 					},
 				},
@@ -338,7 +338,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(3)),
+							Ratio:  new(uint32(3)),
 						},
 					},
 				},
@@ -350,7 +350,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(3)),
+							Ratio:  new(uint32(3)),
 						},
 					},
 				},
@@ -362,7 +362,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(4)),
+							Ratio:  new(uint32(4)),
 						},
 					},
 				},
@@ -374,7 +374,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(4)),
+							Ratio:  new(uint32(4)),
 						},
 					},
 				},
@@ -386,7 +386,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(4)),
+							Ratio:  new(uint32(4)),
 						},
 					},
 				},
@@ -398,7 +398,7 @@ var _ = Describe("instancetype.spec.CPU and preference.spec.CPU", func() {
 					CPU: &v1beta1.CPUPreferences{
 						SpreadOptions: &v1beta1.SpreadOptions{
 							Across: pointer.P(v1beta1.SpreadAcrossSocketsCoresThreads),
-							Ratio:  pointer.P(uint32(4)),
+							Ratio:  new(uint32(4)),
 						},
 					},
 				},

@@ -52,7 +52,7 @@ func Compare(revisionA, revisionB *appsv1.ControllerRevision) (bool, error) {
 	return equality.Semantic.DeepEqual(revisionASpec, revisionBSpec), nil
 }
 
-func getSpec(obj runtime.Object) (interface{}, error) {
+func getSpec(obj runtime.Object) (any, error) {
 	switch o := obj.(type) {
 	case *v1beta1.VirtualMachineInstancetype:
 		return &o.Spec, nil

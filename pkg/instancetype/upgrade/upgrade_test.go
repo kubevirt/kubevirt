@@ -51,7 +51,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
 
-func deepCopyList(objects []interface{}) []interface{} {
+func deepCopyList(objects []any) []any {
 	for i := range objects {
 		objects[i] = objects[i].(runtime.Object).DeepCopyObject()
 	}
@@ -75,7 +75,7 @@ var _ = Describe("ControllerRevision upgrades", func() {
 
 	sanityUpgrade := func(vm *virtv1.VirtualMachine) error {
 		stores := []cache.Store{controllerrevisionInformerStore}
-		var listOfObjects [][]interface{}
+		var listOfObjects [][]any
 
 		for _, store := range stores {
 			listOfObjects = append(listOfObjects, deepCopyList(store.List()))

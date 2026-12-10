@@ -13,14 +13,7 @@ pkg/handler-launcher-com/cmd
 pkg/handler-launcher-com/notify
 pkg/hooks
 pkg/ignition
-pkg/instancetype/annotations
-pkg/instancetype/conflict
-pkg/instancetype/expand
-pkg/instancetype/find
-pkg/instancetype/infer
-pkg/instancetype/preference/annotations
-pkg/instancetype/preference/find
-pkg/instancetype/preference/validation
+pkg/instancetype
 pkg/libvmi
 pkg/liveupdate
 pkg/monitoring/metrics/common/client
