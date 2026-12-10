@@ -91,6 +91,7 @@ pkg/virt-launcher/virtwrap/testing
 pkg/virt-operator
 pkg/virtctl
 pkg/vsock
+tests/compute
 tests/integration
 tests/libnet
 tests/network

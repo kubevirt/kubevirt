@@ -39,7 +39,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/tests/decorators"
@@ -328,7 +327,7 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 				libvmi.WithCPUCount(cpuDRAGuestCores, 1, 1),
 				libvmi.WithIOThreadsPolicy(v1.IOThreadsPolicySupplementalPool),
 				libvmi.WithIOThreads(v1.DiskIOThreads{
-					SupplementalPoolThreadCount: pointer.P(uint32(cpuDRAIOThreadCount)),
+					SupplementalPoolThreadCount: new(uint32(cpuDRAIOThreadCount)),
 				})),
 		)
 
@@ -880,7 +879,7 @@ func domainVCPUPinnings(vmi *v1.VirtualMachineInstance) []int {
 func parseCPUSet(cpuSet string) ([]int, error) {
 	var cpus []int
 
-	for _, entry := range strings.Split(strings.TrimSpace(cpuSet), ",") {
+	for entry := range strings.SplitSeq(strings.TrimSpace(cpuSet), ",") {
 		if entry == "" {
 			continue
 		}
