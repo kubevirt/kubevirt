@@ -29,7 +29,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/instancetype/apply"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 var _ = Describe("Preference.PreferredTerminationGracePeriodSeconds", func() {
@@ -58,7 +57,7 @@ var _ = Describe("Preference.PreferredTerminationGracePeriodSeconds", func() {
 
 	It("should not overwrite user defined value", func() {
 		const userDefinedValue = int64(100)
-		vmi.Spec.TerminationGracePeriodSeconds = pointer.P(userDefinedValue)
+		vmi.Spec.TerminationGracePeriodSeconds = new(userDefinedValue)
 		preferenceSpec = &v1beta1.VirtualMachinePreferenceSpec{
 			PreferredTerminationGracePeriodSeconds: new(int64(180)),
 		}

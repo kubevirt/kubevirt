@@ -32,7 +32,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/instancetype/apply"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 var _ = Describe("Preference.Devices", func() {
@@ -139,7 +138,7 @@ var _ = Describe("Preference.Devices", func() {
 				PreferredSoundModel:          "ac97",
 				PreferredRng:                 &virtv1.Rng{},
 				PreferredInterfaceMasquerade: &virtv1.InterfaceMasquerade{},
-				PreferredPanicDeviceModel:    pointer.P(virtv1.Hyperv),
+				PreferredPanicDeviceModel:    new(virtv1.Hyperv),
 			},
 		}
 	})
@@ -300,21 +299,21 @@ var _ = Describe("Preference.Devices", func() {
 			},
 			Entry("not apply when preferredPanicDeviceModel is nil",
 				nil,
-				[]virtv1.PanicDevice{{Model: pointer.P(virtv1.Hyperv)}},
-				[]virtv1.PanicDevice{{Model: pointer.P(virtv1.Hyperv)}},
+				[]virtv1.PanicDevice{{Model: new(virtv1.Hyperv)}},
+				[]virtv1.PanicDevice{{Model: new(virtv1.Hyperv)}},
 			),
 			Entry("create a panic device when none are provided in the VMI spec",
-				pointer.P(virtv1.Hyperv),
+				new(virtv1.Hyperv),
 				[]virtv1.PanicDevice{},
-				[]virtv1.PanicDevice{{Model: pointer.P(virtv1.Hyperv)}},
+				[]virtv1.PanicDevice{{Model: new(virtv1.Hyperv)}},
 			),
 			Entry("only apply when  panic device model is nil for a panic device provided in the VMI spec",
-				pointer.P(virtv1.Isa),
-				[]virtv1.PanicDevice{{Model: pointer.P(virtv1.Hyperv)}, {}, {Model: pointer.P(virtv1.PanicDeviceModel(""))}},
+				new(virtv1.Isa),
+				[]virtv1.PanicDevice{{Model: new(virtv1.Hyperv)}, {}, {Model: new(virtv1.PanicDeviceModel(""))}},
 				[]virtv1.PanicDevice{
-					{Model: pointer.P(virtv1.Hyperv)},
-					{Model: pointer.P(virtv1.Isa)},
-					{Model: pointer.P(virtv1.PanicDeviceModel(""))},
+					{Model: new(virtv1.Hyperv)},
+					{Model: new(virtv1.Isa)},
+					{Model: new(virtv1.PanicDeviceModel(""))},
 				},
 			),
 		)
