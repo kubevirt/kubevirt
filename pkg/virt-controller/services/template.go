@@ -515,9 +515,6 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 		if nonRoot {
 			args = append(args, "--run-as-nonroot")
 		}
-		if t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume) {
-			args = append(args, "--image-volume")
-		}
 		if t.clusterConfig.IsFeatureGateEnabled(featuregate.MDevVGPULiveMigration) {
 			args = append(args, "--vgpu-dedicated-hook")
 		}

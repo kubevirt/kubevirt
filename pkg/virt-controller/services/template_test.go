@@ -4392,30 +4392,6 @@ var _ = Describe("Template", func() {
 				)
 			})
 
-			DescribeTable("should pass a flag to virt-launcher when using image volume", func(vmi *v1.VirtualMachineInstance) {
-				pod, err := svc.RenderLaunchManifest(vmi)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(pod).ToNot(BeNil())
-
-				containers := pod.Spec.Containers
-				initContainers := pod.Spec.InitContainers
-				for _, container := range append(containers, initContainers...) {
-					if container.Name == "compute" {
-						Expect(container.Args).To(ContainElement("--image-volume"))
-						break
-					}
-				}
-			},
-				Entry("with container disk", libvmi.New(
-					libvmi.WithNamespace("default"),
-					libvmi.WithContainerDisk("r0", "someImage"),
-				)),
-				Entry("with kernel boot", libvmi.New(
-					libvmi.WithNamespace("default"),
-					libvmi.WithKernelBootContainer("someImage"),
-				)),
-			)
-
 			DescribeTable("should create noop init containers for digest exposure", func(vmi *v1.VirtualMachineInstance, expectedInitContainerNames []string) {
 				pod, err := svc.RenderLaunchManifest(vmi)
 				Expect(err).ToNot(HaveOccurred())

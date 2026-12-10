@@ -100,7 +100,6 @@ var _ = Describe("Live migration source", func() {
 			nil, //stop chn
 			virtconfig.DefaultDiskVerificationMemoryLimitBytes,
 			fakeCpuSetGetter,
-			false, // image volume enabled
 			nil,
 			v1.KvmHypervisorName,
 			"", false,
@@ -242,7 +241,6 @@ var _ = Describe("Live migration source", func() {
 				nil, //stop chn
 				virtconfig.DefaultDiskVerificationMemoryLimitBytes,
 				fakeCpuSetGetter,
-				false, // image volume enabled
 				nil,
 				v1.KvmHypervisorName,
 				"", false,
