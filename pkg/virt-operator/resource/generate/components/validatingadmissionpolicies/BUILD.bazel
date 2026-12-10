@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "validatingadmissionpolicy_handler.go",
         "validatingadmissionpolicy_hostdevices.go",
+        "validatingadmissionpolicy_containerpath_readonly.go",
         "validatingadmissionpolicy_sidecar.go",
     ],
     importpath = "kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components/validatingadmissionpolicies",
@@ -24,6 +25,7 @@ go_test(
         "validatingadmissionpolicies_suite_test.go",
         "validatingadmissionpolicy_handler_test.go",
         "validatingadmissionpolicy_hostdevices_test.go",
+        "validatingadmissionpolicy_containerpath_readonly_test.go",
         "validatingadmissionpolicy_sidecar_test.go",
     ],
     race = "on",

@@ -614,6 +614,11 @@ func GenerateCurrentInstallStrategy(config *operatorutil.KubeVirtDeploymentConfi
 	controllerServiceAccount := components.ServiceAccountUsername(config.GetNamespace(), components.ControllerServiceAccountName)
 	strategy.validatingAdmissionPolicies = append(strategy.validatingAdmissionPolicies, vap.NewHostDevicesValidatingAdmissionPolicy(controllerServiceAccount))
 
+	// Relocate the default stack's existing CRD CEL restriction without changing
+	// the shared schema contract or splitting any admission webhooks.
+	strategy.validatingAdmissionPolicies = append(strategy.validatingAdmissionPolicies, vap.NewLibvirtValidatingAdmissionPolicies()...)
+	strategy.validatingAdmissionPolicyBindings = append(strategy.validatingAdmissionPolicyBindings, vap.NewLibvirtValidatingAdmissionPolicyBindings()...)
+
 	if config.PluginsEnabled() {
 		strategy.validatingAdmissionPolicyBindings = append(strategy.validatingAdmissionPolicyBindings, vap.NewSidecarSubPathValidatingAdmissionPolicyBinding())
 		strategy.validatingAdmissionPolicies = append(strategy.validatingAdmissionPolicies, vap.NewSidecarSubPathValidatingAdmissionPolicy())
