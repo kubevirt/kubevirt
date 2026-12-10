@@ -87,11 +87,12 @@ type Framework struct {
 	vmController  *vm.Controller
 	vmiController *vmi.Controller
 
-	podSimulator    *PodSimulator
-	kvConfig        *v1.KubeVirtConfiguration
-	webhooksEnabled bool
-	webhookServer   *http.Server
-	webhookDone     chan struct{}
+	podSimulator           *PodSimulator
+	kvConfig               *v1.KubeVirtConfiguration
+	webhooksEnabled        bool
+	libvirtPoliciesEnabled bool
+	webhookServer          *http.Server
+	webhookDone            chan struct{}
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -133,6 +134,9 @@ func (f *Framework) Start(ctx context.Context) {
 
 	f.initClients(cfg)
 	f.createSeedData()
+	if f.libvirtPoliciesEnabled {
+		f.installLibvirtValidatingAdmissionPolicies()
+	}
 
 	factory := controller.NewKubeInformerFactory(f.virtClient.RestClient(), f.virtClient, f.k8sClient, nil, testNamespace)
 

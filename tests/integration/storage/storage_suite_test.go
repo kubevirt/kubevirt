@@ -13,7 +13,7 @@ import (
 var f *framework.Framework
 
 var _ = BeforeSuite(func() {
-	f = framework.New()
+	f = framework.New(framework.WithLibvirtValidatingAdmissionPolicies())
 	f.Start(context.Background())
 })
 

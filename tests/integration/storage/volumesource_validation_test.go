@@ -11,11 +11,8 @@ import (
 	"kubevirt.io/kubevirt/pkg/libvmi"
 )
 
-// These specs exercise the +kubebuilder:validation:XValidation (CEL) rules on
-// ContainerPathVolumeSource (staging/src/kubevirt.io/api/core/v1/schema.go),
-// asserting them directly against the generated CRD schema via a real,
-// in-process API server. No KubeVirt webhook runs in this environment, so a
-// rejection here can only come from the CRD-embedded CEL rule itself.
+// These specs exercise ContainerPathVolumeSource admission through a real API
+// server, including shared CRD CEL rules and the default stack admission policies.
 var _ = Describe("ContainerPathVolumeSource CEL validation", func() {
 	var ns string
 
