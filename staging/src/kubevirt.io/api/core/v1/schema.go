@@ -149,7 +149,6 @@ type ContainerPathVolumeSource struct {
 	// Defaults to true. Write access is not currently supported.
 	// +optional
 	// +kubebuilder:default:=true
-	// +kubebuilder:validation:XValidation:rule="self == true",message="readOnly must be true, write access is not supported"
 	ReadOnly *bool `json:"readOnly,omitempty"`
 }
 

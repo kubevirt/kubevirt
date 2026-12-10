@@ -244,6 +244,17 @@ var _ = Describe("Install Strategy", func() {
 			}
 		})
 
+		It("should install the extracted CRD CEL policies and bindings", func() {
+			strategy, err := GenerateCurrentInstallStrategy(config, "openshift-monitoring", namespace)
+			Expect(err).NotTo(HaveOccurred())
+			for _, expected := range vap.NewLibvirtValidatingAdmissionPolicies() {
+				Expect(strategy.ValidatingAdmissionPolicies()).To(ContainElement(expected))
+			}
+			for _, expected := range vap.NewLibvirtValidatingAdmissionPolicyBindings() {
+				Expect(strategy.ValidatingAdmissionPolicyBindings()).To(ContainElement(expected))
+			}
+		})
+
 		It("should install the host-device ValidatingAdmissionPolicy and its binding", func() {
 			strategy, err := GenerateCurrentInstallStrategy(config, "openshift-monitoring", namespace)
 			Expect(err).NotTo(HaveOccurred())
