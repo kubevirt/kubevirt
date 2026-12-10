@@ -138,10 +138,6 @@ func (config *ClusterConfig) AlignCPUsEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.AlignCPUsGate)
 }
 
-func (config *ClusterConfig) ImageVolumeEnabled() bool {
-	return config.IsFeatureGateEnabled(featuregate.ImageVolume)
-}
-
 func (config *ClusterConfig) NodeRestrictionEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.NodeRestrictionGate)
 }
