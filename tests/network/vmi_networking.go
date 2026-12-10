@@ -179,7 +179,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 		})
 
 		It("clients should be able to reach VM workload, with propagated IP from a pod", func() {
-			inboundVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), libvmifact.NewAlpineWithTestTooling(), metav1.CreateOptions{})
+			inboundVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(), libvmifact.NewAlpineWithTestTooling(), metav1.CreateOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 			inboundVMI = libwait.WaitUntilVMIReady(inboundVMI, console.LoginToAlpine)
 			const testPort = 1500
@@ -189,19 +191,31 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 			By("start connectivity job on the same node as the VM")
 			localNodeTCPJob := job.NewHelloWorldJobTCP(ip, strconv.Itoa(testPort))
-			localNodeTCPJob.Spec.Template.Spec.Affinity = &k8sv1.Affinity{NodeAffinity: newNodeAffinity(k8sv1.NodeSelectorOpIn, inboundVMI.Status.NodeName)}
-			localNodeTCPJob, err = virtClient.BatchV1().Jobs(inboundVMI.ObjectMeta.Namespace).Create(context.Background(), localNodeTCPJob, metav1.CreateOptions{})
+			localNodeTCPJob.Spec.Template.Spec.Affinity = &k8sv1.Affinity{
+				NodeAffinity: newNodeAffinity(k8sv1.NodeSelectorOpIn, inboundVMI.Status.NodeName),
+			}
+			localNodeTCPJob, err = virtClient.BatchV1().Jobs(inboundVMI.ObjectMeta.Namespace).Create(
+				context.Background(), localNodeTCPJob, metav1.CreateOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 
 			By("start connectivity job on different node")
 			remoteNodeTCPJob := job.NewHelloWorldJobTCP(ip, strconv.Itoa(testPort))
-			remoteNodeTCPJob.Spec.Template.Spec.Affinity = &k8sv1.Affinity{NodeAffinity: newNodeAffinity(k8sv1.NodeSelectorOpNotIn, inboundVMI.Status.NodeName)}
-			remoteNodeTCPJob, err = virtClient.BatchV1().Jobs(inboundVMI.ObjectMeta.Namespace).Create(context.Background(), remoteNodeTCPJob, metav1.CreateOptions{})
+			remoteNodeTCPJob.Spec.Template.Spec.Affinity = &k8sv1.Affinity{
+				NodeAffinity: newNodeAffinity(k8sv1.NodeSelectorOpNotIn, inboundVMI.Status.NodeName),
+			}
+			remoteNodeTCPJob, err = virtClient.BatchV1().Jobs(inboundVMI.ObjectMeta.Namespace).Create(
+				context.Background(), remoteNodeTCPJob, metav1.CreateOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 
 			const jobTimeout = 90 * time.Second
-			Expect(job.WaitForJobToSucceed(localNodeTCPJob, jobTimeout)).To(Succeed(), "should be able to reach VM workload from a pod on the same node")
-			Expect(job.WaitForJobToSucceed(remoteNodeTCPJob, jobTimeout)).To(Succeed(), "should be able to reach VM workload from a pod on different node")
+			Expect(job.WaitForJobToSucceed(localNodeTCPJob, jobTimeout)).To(
+				Succeed(), "should be able to reach VM workload from a pod on the same node",
+			)
+			Expect(job.WaitForJobToSucceed(remoteNodeTCPJob, jobTimeout)).To(
+				Succeed(), "should be able to reach VM workload from a pod on different node",
+			)
 		})
 	})
 
@@ -260,25 +274,28 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 		})
 	})
 
-	It("[test_id:1774]should not configure any external interfaces when a VMI has no networks and auto attachment is disabled", decorators.WgS390x, func() {
-		vmi := libvmifact.NewAlpine(libvmi.WithAutoAttachPodInterface(false))
+	It("[test_id:1774]should not configure any external interfaces when a VMI has no networks and auto attachment is disabled",
+		decorators.WgS390x, func() {
+			vmi := libvmifact.NewAlpine(libvmi.WithAutoAttachPodInterface(false))
 
-		var err error
-		vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), vmi, metav1.CreateOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
+			var err error
+			vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(), vmi, metav1.CreateOptions{},
+			)
+			Expect(err).ToNot(HaveOccurred())
+			libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
 
-		Expect(vmi.Spec.Domain.Devices.Interfaces).To(BeEmpty())
+			Expect(vmi.Spec.Domain.Devices.Interfaces).To(BeEmpty())
 
-		By("checking that loopback is the only guest interface")
-		err = console.SafeExpectBatch(vmi, []expect.Batcher{
-			&expect.BSnd{S: "\n"},
-			&expect.BExp{R: ""},
-			&expect.BSnd{S: "ls /sys/class/net/ | wc -l\n"},
-			&expect.BExp{R: "1"},
-		}, 15)
-		Expect(err).ToNot(HaveOccurred())
-	})
+			By("checking that loopback is the only guest interface")
+			err = console.SafeExpectBatch(vmi, []expect.Batcher{
+				&expect.BSnd{S: "\n"},
+				&expect.BExp{R: ""},
+				&expect.BSnd{S: "ls /sys/class/net/ | wc -l\n"},
+				&expect.BExp{R: "1"},
+			}, 15)
+			Expect(err).ToNot(HaveOccurred())
+		})
 
 	It("VMI with an interface that has ACPI Index set", func() {
 		const acpiIndex = 101
@@ -291,7 +308,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 			libvmi.WithNetwork(v1.DefaultPodNetwork()),
 		)
 		var err error
-		testVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), testVMI, metav1.CreateOptions{})
+		testVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+			context.Background(), testVMI, metav1.CreateOptions{},
+		)
 		Expect(err).ToNot(HaveOccurred())
 
 		libwait.WaitUntilVMIReady(testVMI, console.LoginToAlpine)
@@ -323,16 +342,23 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 			PrivateOptions: []v1.DHCPPrivateOptions{{Option: 240, Value: "private.options.kubevirt.io"}},
 		}
 
-		dhcpVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(dhcpVMI)).Create(context.Background(), dhcpVMI, metav1.CreateOptions{})
+		dhcpVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(dhcpVMI)).Create(
+			context.Background(), dhcpVMI, metav1.CreateOptions{},
+		)
 		Expect(err).ToNot(HaveOccurred())
 		dhcpVMI = libwait.WaitUntilVMIReady(dhcpVMI, console.LoginToFedora)
+
+		const dhclientCmd = "dhclient -1 -sf /usr/bin/env --request-options " +
+			"subnet-mask,broadcast-address,time-offset,routers,domain-search,domain-name," +
+			"domain-name-servers,host-name,nis-domain,nis-servers,ntp-servers,interface-mtu," +
+			"tftp-server-name,bootfile-name eth0 | tee /dhcp-env\n"
 
 		err = console.SafeExpectBatch(dhcpVMI, []expect.Batcher{
 			&expect.BSnd{S: "\n"},
 			&expect.BExp{R: ""},
 			&expect.BSnd{S: "dhclient -1 -r -d eth0\n"},
 			&expect.BExp{R: ""},
-			&expect.BSnd{S: "dhclient -1 -sf /usr/bin/env --request-options subnet-mask,broadcast-address,time-offset,routers,domain-search,domain-name,domain-name-servers,host-name,nis-domain,nis-servers,ntp-servers,interface-mtu,tftp-server-name,bootfile-name eth0 | tee /dhcp-env\n"},
+			&expect.BSnd{S: dhclientCmd},
 			&expect.BExp{R: ""},
 			&expect.BSnd{S: "grep -q 'new_tftp_server_name=tftp.kubevirt.io' /dhcp-env; echo $?\n"},
 			&expect.BExp{R: console.RetValue("0")},
@@ -361,7 +387,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 			Nameservers: []string{"8.8.8.8", "4.2.2.1", DNSNameserverWithLeadingZeros},
 			Searches:    []string{"example.com"},
 		}
-		dnsVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(dnsVMI)).Create(context.Background(), dnsVMI, metav1.CreateOptions{})
+		dnsVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(dnsVMI)).Create(
+			context.Background(), dnsVMI, metav1.CreateOptions{},
+		)
 		Expect(err).ToNot(HaveOccurred())
 		dnsVMI = libwait.WaitUntilVMIReady(dnsVMI, console.LoginToAlpine)
 		const catResolvConf = "cat /etc/resolv.conf\n"
@@ -492,7 +520,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				clientVMI, err := newFedoraMasqueradeIPv6VMI(networkCIDR)
 				Expect(err).ToNot(HaveOccurred())
-				clientVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), clientVMI, metav1.CreateOptions{})
+				clientVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), clientVMI, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 				clientVMI = libwait.WaitUntilVMIReady(clientVMI, console.LoginToFedora)
 
@@ -500,7 +530,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 				Expect(err).ToNot(HaveOccurred())
 
 				serverVMI.Labels = map[string]string{"expose": "server"}
-				serverVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), serverVMI, metav1.CreateOptions{})
+				serverVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), serverVMI, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 				serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToFedora)
 
@@ -577,11 +609,15 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				By("Create ref VMI")
 				refVMI := conformanceVMI()
-				refVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), refVMI, metav1.CreateOptions{})
+				refVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), refVMI, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Create VMI")
-				vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), testVMI, metav1.CreateOptions{})
+				vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), testVMI, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				refVMI = libwait.WaitUntilVMIReady(refVMI, console.LoginToAlpine)
@@ -605,8 +641,12 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				// BusyBox udhcpc (Alpine): SIGUSR2 releases the lease, SIGUSR1 renews. Target the eth0
 				// client via pidfile (see /var/run/udhcpc.<iface>.pid). Renewal is asynchronous—poll ping.
-				Expect(console.RunCommand(vmi, "kill -USR2 $(cat /var/run/udhcpc.eth0.pid)\n", 15*time.Second)).To(Succeed(), "failed to release dhcp client")
-				Expect(console.RunCommand(vmi, "kill -USR1 $(cat /var/run/udhcpc.eth0.pid)\n", 15*time.Second)).To(Succeed(), "failed to renew dhcp client")
+				Expect(console.RunCommand(vmi, "kill -USR2 $(cat /var/run/udhcpc.eth0.pid)\n", 15*time.Second)).To(
+					Succeed(), "failed to release dhcp client",
+				)
+				Expect(console.RunCommand(vmi, "kill -USR1 $(cat /var/run/udhcpc.eth0.pid)\n", 15*time.Second)).To(
+					Succeed(), "failed to renew dhcp client",
+				)
 
 				Eventually(func() error {
 					return ping(refIP)
@@ -624,7 +664,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				By("Create client pod")
 				clientPod := libpod.RenderPod("test-conn", []string{"/bin/sh", "-c", "sleep 360"}, []string{})
-				clientPod, err = virtClient.CoreV1().Pods(testsuite.GetTestNamespace(nil)).Create(context.Background(), clientPod, metav1.CreateOptions{})
+				clientPod, err = virtClient.CoreV1().Pods(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), clientPod, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Create VMI")
@@ -717,7 +759,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				By("Create another VMI")
 				anotherVmi = libvmifact.NewAlpineWithTestTooling(libnet.WithMasqueradeNetworking())
-				anotherVmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), anotherVmi, metav1.CreateOptions{})
+				anotherVmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), anotherVmi, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Wait for VMIs to be ready")
