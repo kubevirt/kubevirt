@@ -31,6 +31,10 @@ var _ = Describe("SSH", func() {
 		Entry("kind vm with name and namespace", "vm/testvm/default", "default", "testvm", "vm", "", ""),
 		Entry("kind vm with name and username", "user@vm/testvm", "", "testvm", "vm", "user", ""),
 		Entry("kind vm with name and namespace and username", "user@vm/testvm/default", "default", "testvm", "vm", "user", ""),
+		Entry("kind vmi with name and username containing '@'",
+			"user@example.com@vmi/testvmi", "", "testvmi", "vmi", "user@example.com", ""),
+		Entry("kind vm with name and namespace and username containing '@'",
+			"user@example.com@vm/testvm/default", "default", "testvm", "vm", "user@example.com", ""),
 		Entry("name with dots and namespace", "vmi/testvmi.with.dots/default", "default", "testvmi.with.dots", "vmi", "", ""),
 		Entry("name with dots and namespace and username",
 			"user@vmi/testvmi.with.dots/default", "default", "testvmi.with.dots", "vmi", "user", ""),
@@ -60,6 +64,7 @@ var _ = Describe("SSH", func() {
 		Entry("only separators", "/.", "", "", "", "", "unsupported resource type ''"),
 		Entry("only separators and at", "@/.", "", "", "", "", "expected username before '@'"),
 		Entry("only username", "user@", "", "", "", "", "expected target after '@'"),
+		Entry("only username containing '@'", "user@example.com@", "", "", "", "", "expected target after '@'"),
 		Entry("only at", "@", "", "", "", "", "expected username before '@'"),
 		Entry("only at and target", "@vmi/testvmi", "", "", "", "", "expected username before '@'"),
 		// Before 1.7 these syntaxes resulted in the last part after a dot being parsed as the namespace.
