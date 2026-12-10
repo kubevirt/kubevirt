@@ -19,4 +19,4 @@
 
 package featuregate
 
-const VirtioFsFeatureGateDiscontinueMessage = "Virtiofs ExperimentalVirtiofsSupport feature gate is discontinued since v1.7. Please use EnableVirtioFsConfigVolumes or EnableVirtioFsPVC feature gates instead"
+const VirtioFsFeatureGateDiscontinueMessage = "Virtiofs ExperimentalVirtiofsSupport feature gate is discontinued since v1.7. Please use the EnableVirtioFsStorageVolumes feature gate for PVCs and DataVolumes instead; virtiofs for config volumes is GA and needs no feature gate"
