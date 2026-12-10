@@ -28,7 +28,6 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
@@ -106,7 +105,7 @@ var _ = Describe("VMI traits", func() {
 		Entry("MemLock is not Required",
 			&v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{
 				Memory: &v1.Memory{ReservedOverhead: &v1.ReservedOverhead{
-					MemLock: pointer.P(v1.MemLockRequirement(v1.MemLockNotRequired)),
+					MemLock: new(v1.MemLockRequirement(v1.MemLockNotRequired)),
 				}},
 			}}},
 			false,
@@ -114,7 +113,7 @@ var _ = Describe("VMI traits", func() {
 		Entry("MemLock is Required",
 			&v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{
 				Memory: &v1.Memory{ReservedOverhead: &v1.ReservedOverhead{
-					MemLock: pointer.P(v1.MemLockRequirement(v1.MemLockRequired)),
+					MemLock: new(v1.MemLockRequirement(v1.MemLockRequired)),
 				}},
 			}}},
 			true,
