@@ -453,7 +453,10 @@ func processJobCompletedEvent(domain *api.Domain, d cli.VirDomain, jobCompletedE
 		}
 		return false
 	case libvirt.DOMAIN_JOB_OPERATION_BACKUP:
-		storage.HandleBackupJobCompletedEvent(d, jobCompletedEvent, metadataCache)
+		if d == nil {
+			return false
+		}
+		storage.SyncEndedBackupResult(d, metadataCache)
 		if value, exists := metadataCache.Backup.Load(); exists {
 			domain.Spec.Metadata.KubeVirt.Backup = &value
 		}
