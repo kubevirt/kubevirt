@@ -10112,10 +10112,6 @@ var CRDsValidation map[string]string = map[string]string{
                               ReadOnly controls whether the volume is exposed as read-only to the VM.
                               Defaults to true. Write access is not currently supported.
                             type: boolean
-                            x-kubernetes-validations:
-                            - message: readOnly must be true, write access is not
-                                supported
-                              rule: self == true
                         required:
                         - path
                         type: object
@@ -16758,9 +16754,6 @@ var CRDsValidation map[string]string = map[string]string{
                       ReadOnly controls whether the volume is exposed as read-only to the VM.
                       Defaults to true. Write access is not currently supported.
                     type: boolean
-                    x-kubernetes-validations:
-                    - message: readOnly must be true, write access is not supported
-                      rule: self == true
                 required:
                 - path
                 type: object
@@ -24000,10 +23993,6 @@ var CRDsValidation map[string]string = map[string]string{
                               ReadOnly controls whether the volume is exposed as read-only to the VM.
                               Defaults to true. Write access is not currently supported.
                             type: boolean
-                            x-kubernetes-validations:
-                            - message: readOnly must be true, write access is not
-                                supported
-                              rule: self == true
                         required:
                         - path
                         type: object
@@ -29469,10 +29458,6 @@ var CRDsValidation map[string]string = map[string]string{
                                       ReadOnly controls whether the volume is exposed as read-only to the VM.
                                       Defaults to true. Write access is not currently supported.
                                     type: boolean
-                                    x-kubernetes-validations:
-                                    - message: readOnly must be true, write access
-                                        is not supported
-                                      rule: self == true
                                 required:
                                 - path
                                 type: object
@@ -35460,10 +35445,6 @@ var CRDsValidation map[string]string = map[string]string{
                                           ReadOnly controls whether the volume is exposed as read-only to the VM.
                                           Defaults to true. Write access is not currently supported.
                                         type: boolean
-                                        x-kubernetes-validations:
-                                        - message: readOnly must be true, write access
-                                            is not supported
-                                          rule: self == true
                                     required:
                                     - path
                                     type: object
