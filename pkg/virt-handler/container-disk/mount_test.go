@@ -30,7 +30,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/checkpoint"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/testutils"
-	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -56,14 +55,11 @@ var _ = Describe("ContainerDisk", func() {
 		Expect(err).ToNot(HaveOccurred())
 		vmi = api.NewMinimalVMI("fake-vmi")
 		vmi.UID = "1234"
-		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
-
 		m = &mounter{
 			mountRecords:           make(map[types.UID]*vmiMountTargetRecord),
 			checkpointManager:      checkpoint.NewSimpleCheckpointManager(tmpDir, GinkgoT().TempDir()),
 			suppressWarningTimeout: 1 * time.Minute,
 			socketPathGetter:       containerdisk.NewSocketPathGetter(""),
-			clusterConfig:          config,
 		}
 	})
 
@@ -95,11 +91,10 @@ var _ = Describe("ContainerDisk", func() {
 	Context("checking if containerDisks are ready", func() {
 
 		BeforeEach(func() {
-			m.clusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-				DeveloperConfiguration: &v1.DeveloperConfiguration{
-					DisabledFeatureGates: []string{featuregate.ImageVolume},
-				},
-			})
+			// An old virt-launcher pod, created without ImageVolume, needs a bind mount.
+			m.needsBindMountFunc = func(vmi *v1.VirtualMachineInstance) (bool, error) {
+				return true, nil
+			}
 		})
 
 		DescribeTable("should", func(
@@ -242,15 +237,6 @@ var _ = Describe("ContainerDisk", func() {
 		})
 
 		Context("with ImageVolume", func() {
-			BeforeEach(func() {
-				m.clusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(
-					&v1.KubeVirtConfiguration{
-						DeveloperConfiguration: &v1.DeveloperConfiguration{
-							FeatureGates: []string{"ImageVolume"},
-						},
-					})
-			})
-
 			It("should always be ready", func() {
 				m.needsBindMountFunc = func(vmi *v1.VirtualMachineInstance) (bool, error) {
 					return false, nil

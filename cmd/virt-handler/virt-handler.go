@@ -449,7 +449,6 @@ func (app *virtHandlerApp) Run() {
 
 	cdMounter := hcontainerdisk.NewMounter(podIsolationDetector,
 		checkpoint.NewSimpleCheckpointManager(containerDiskState, containerDiskStateTmp),
-		app.clusterConfig,
 	)
 
 	hotplugState := filepath.Join(app.VirtPrivateDir, "hotplug-volume-mount-state")
