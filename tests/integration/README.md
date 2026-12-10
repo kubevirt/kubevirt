@@ -9,7 +9,7 @@ and Bazel test target.
 | `compute/` | VM and VMI lifecycle, controllers, and compute admission |
 | `storage/` | Volumes, storage configuration, and storage admission |
 | `network/` | Network configuration and network admission |
-| `control-plane/` | Operator behavior, cluster configuration, and admission policies |
+| `controlplane/` | Operator behavior, cluster configuration, and admission policies |
 | `framework/` | Shared integration framework and tests of the framework itself |
 
 Place tests with their owning SIG, including schema and admission tests. Shared
