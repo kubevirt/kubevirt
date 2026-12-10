@@ -53,7 +53,10 @@ import (
 
 //go:generate mockgen -source $GOFILE -package=$GOPACKAGE -destination=generated_mock_$GOFILE
 
-var ErrWaitingForHotplugMount = errors.New("waiting for hotplug mount")
+var (
+	ErrWaitingForHotplugMount = errors.New("waiting for hotplug mount")
+	ErrDiskImageNotFound      = errors.New("volume has no disk image (disk.img)")
+)
 
 // VolumeMountError is returned for a hotplug volume that failed to mount, so callers know which volume failed.
 type VolumeMountError struct {
@@ -594,8 +597,8 @@ func (m *volumeMounter) mountFileSystemHotplugVolume(vmi *v1.VirtualMachineInsta
 		if !mountDirectory {
 			sourcePath, err = sourcePath.AppendAndResolveWithRelativeRoot("disk.img")
 			if errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("volume has no disk image (disk.img); a Filesystem-mode PVC hotplugged as a disk must contain one, "+
-					"for example created by a CDI DataVolume: %w", err)
+				return fmt.Errorf("%w; a Filesystem-mode PVC hotplugged as a disk must contain one, "+
+					"for example created by a CDI DataVolume: %w", ErrDiskImageNotFound, err)
 			}
 			if err != nil {
 				return err
