@@ -21,6 +21,7 @@ package scp
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -136,7 +137,7 @@ func prepareCommand(
 ) (*LocalArgument, *RemoteArgument, bool, error) {
 	opts.IdentityFilePathProvided = cmd.Flags().Changed(ssh.IdentityFilePathFlag)
 
-	local, remote, toRemote, err := ParseTarget(args[0], args[1])
+	local, remote, toRemote, err := ParseTarget(args[0], args[1], runtime.GOOS)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -169,15 +170,20 @@ func usage() string {
   {{ProgramName}} scp jdoe@vmi/testvmi:myfile.bin ~/myfile.bin`
 }
 
-func ParseTarget(source, destination string) (*LocalArgument, *RemoteArgument, bool, error) {
-	if strings.Contains(source, ":") && strings.Contains(destination, ":") {
+// ParseTarget splits the scp arguments into the local and the remote location.
+// goos is the operating system virtctl runs on, used to recognize local Windows paths.
+func ParseTarget(source, destination, goos string) (*LocalArgument, *RemoteArgument, bool, error) {
+	sourceIsRemote := isRemoteLocation(source, goos)
+	destinationIsRemote := isRemoteLocation(destination, goos)
+
+	if sourceIsRemote && destinationIsRemote {
 		return nil, nil, false, fmt.Errorf(
 			"copying from a remote location to another remote location is not supported: %q to %q",
 			source, destination,
 		)
 	}
 
-	if !strings.Contains(source, ":") && !strings.Contains(destination, ":") {
+	if !sourceIsRemote && !destinationIsRemote {
 		return nil, nil, false, fmt.Errorf(
 			"none of the two provided locations seems to be a remote location: %q to %q",
 			source, destination,
@@ -185,7 +191,7 @@ func ParseTarget(source, destination string) (*LocalArgument, *RemoteArgument, b
 	}
 
 	toRemote := false
-	if strings.Contains(destination, ":") {
+	if destinationIsRemote {
 		source, destination = destination, source
 		toRemote = true
 	}
@@ -209,4 +215,24 @@ func ParseTarget(source, destination string) (*LocalArgument, *RemoteArgument, b
 	}
 
 	return local, remote, toRemote, nil
+}
+
+// isRemoteLocation reports whether location refers to a VM or VMI, which is
+// written as [username@]type/name[/namespace]:path. On Windows, local paths
+// such as C:\file, C:/file or C:file also contain a colon after the drive letter.
+func isRemoteLocation(location, goos string) bool {
+	if goos == "windows" && hasWindowsDriveLetter(location) {
+		return false
+	}
+	return strings.Contains(location, ":")
+}
+
+// hasWindowsDriveLetter reports whether path starts with a drive letter such as
+// C:. A remote location can't start this way, because its target must be type/name.
+func hasWindowsDriveLetter(path string) bool {
+	if len(path) < 2 || path[1] != ':' {
+		return false
+	}
+	letter := path[0]
+	return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z')
 }
