@@ -370,7 +370,7 @@ func getContainerDiskSocketBasePath(baseDir, podUID string) string {
 
 // ExtractImageIDsFromSourcePod takes the VMI and its source pod to determine the exact image used by containerdisks and boot container images,
 // which is recorded in the status section of a started pod
-func ExtractImageIDsFromSourcePod(vmi *v1.VirtualMachineInstance, sourcePod *kubev1.Pod, imageVolumeEnabled bool) (imageIDs map[string]string, err error) {
+func ExtractImageIDsFromSourcePod(vmi *v1.VirtualMachineInstance, sourcePod *kubev1.Pod) (imageIDs map[string]string, err error) {
 	imageIDs = map[string]string{}
 	for _, volume := range vmi.Spec.Volumes {
 		if volume.ContainerDisk == nil {
@@ -383,26 +383,24 @@ func ExtractImageIDsFromSourcePod(vmi *v1.VirtualMachineInstance, sourcePod *kub
 		imageIDs[KernelBootVolumeName] = vmi.Spec.Domain.Firmware.KernelBoot.Container.Image
 	}
 
+	// The source pod can be in one of three states:
+	// 1. Old pod without ImageVolume: the digest is in the status of the containerDisk sidecar containers.
+	// 2. First migration with ImageVolume: the Pod was created before the digest was known, so the volumes
+	//    do not include it. The digest is in the status of the no-op init containers.
+	// 3. Later migrations with ImageVolume: the digest is already in the Pod volumes. The init containers
+	//    no longer exist at this point; we take the full image including the digest directly from the volumes.
+	//
+	// TODO: Once the KEP https://github.com/kubernetes/enhancements/issues/5365 is fully implemented and stable
+	// in all Kubernetes versions supported by KubeVirt, this entire init containers logic should be removed,
+	// and the digest can be fetched directly from the Pod volume status.
 	containersToCheck := slices.Clone(sourcePod.Status.ContainerStatuses)
-	if imageVolumeEnabled {
-		// When imageVolume is Enabled, there are two cases:
-		// 1. First migration: the Pod was created before the digest was known, so the volumes do not include it.
-		//    We include the initContainerStatuses in containersToCheck so that the loop below can extract the digest
-		//    from the statuses and update imageIDs (similar to how we handle standard containerDisk sidecars When imageVolume is disabled).
-		// 2. Subsequent migrations: the digest is already available in the Pod volumes.
-		//    The init containers no longer exist at this point and are not needed; we take the full image including the digest directly from the volumes.
-		//
-		// TODO: Once the KEP https://github.com/kubernetes/enhancements/issues/5365 is fully implemented and stable
-		// in all Kubernetes versions supported by KubeVirt, this entire init containers logic should be removed,
-		// and the digest can be fetched directly from the Pod volume status.
-		containersToCheck = append(containersToCheck, sourcePod.Status.InitContainerStatuses...)
-		for _, vol := range sourcePod.Spec.Volumes {
-			_, isContainerDiskVolume := imageIDs[vol.Name]
-			if vol.Image == nil || !strings.Contains(vol.Image.Reference, "@sha256:") || !isContainerDiskVolume {
-				continue
-			}
-			imageIDs[vol.Name] = vol.Image.Reference
+	containersToCheck = append(containersToCheck, sourcePod.Status.InitContainerStatuses...)
+	for _, vol := range sourcePod.Spec.Volumes {
+		_, isContainerDiskVolume := imageIDs[vol.Name]
+		if vol.Image == nil || !strings.Contains(vol.Image.Reference, "@sha256:") || !isContainerDiskVolume {
+			continue
 		}
+		imageIDs[vol.Name] = vol.Image.Reference
 	}
 
 	for _, status := range containersToCheck {
