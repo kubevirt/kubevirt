@@ -31,7 +31,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/network/driver/nmstate"
 	"kubevirt.io/kubevirt/pkg/network/driver/procsys"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 var runIntegrationTests bool
@@ -372,10 +371,10 @@ var _ = Describe("NMState", integrationLabel, func() {
 			},
 			LinuxStack: nmstate.LinuxStack{
 				IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore:             pointer.P(procsys.ARPReplyMode1),
+					ArpIgnore:             new(procsys.ARPReplyMode1),
 					Forwarding:            new(true),
 					PingGroupRange:        []int{pingGroupRangeFrom, pingGroupRangeTo},
-					UnprivilegedPortStart: pointer.P(unprivilegedPortStart),
+					UnprivilegedPortStart: new(unprivilegedPortStart),
 				},
 				IPv6: nmstate.LinuxStackIP6{Forwarding: new(true)},
 			},
@@ -406,10 +405,10 @@ var _ = Describe("NMState", integrationLabel, func() {
 		}))
 		Expect(status.LinuxStack).To(Equal(nmstate.LinuxStack{
 			IPv4: nmstate.LinuxStackIP4{
-				ArpIgnore:             pointer.P(procsys.ARPReplyMode1),
+				ArpIgnore:             new(procsys.ARPReplyMode1),
 				Forwarding:            new(true),
 				PingGroupRange:        []int{pingGroupRangeFrom, pingGroupRangeTo},
-				UnprivilegedPortStart: pointer.P(unprivilegedPortStart),
+				UnprivilegedPortStart: new(unprivilegedPortStart),
 			},
 			IPv6: nmstate.LinuxStackIP6{Forwarding: new(true)},
 		}))
