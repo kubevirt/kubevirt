@@ -79,7 +79,7 @@ var _ = Describe("VMI traits", func() {
 		Entry("AddedOverhead has a value",
 			&v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{
 				Memory: &v1.Memory{ReservedOverhead: &v1.ReservedOverhead{
-					AddedOverhead: pointer.P(resource.MustParse("1Gi")),
+					AddedOverhead: new(resource.MustParse("1Gi")),
 				}},
 			}}},
 			true,
