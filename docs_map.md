@@ -62,6 +62,7 @@ Index of all documentation files under docs/, grouped by directory.
 ## docs/devel
 
 - [devel/host-devices-and-device-plugins.md](docs/devel/host-devices-and-device-plugins.md)
+- [devel/integration-tests.md](docs/devel/integration-tests.md)
 - [devel/migration-premigration-hooks.md](docs/devel/migration-premigration-hooks.md)
 - [devel/olm-integration.md](docs/devel/olm-integration.md)
 - [devel/virtual-machine.md](docs/devel/virtual-machine.md)
