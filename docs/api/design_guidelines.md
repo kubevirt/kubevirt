@@ -445,29 +445,54 @@ including:
 #### 4.2.1 Prefer CEL over Webhooks
 
 Cross-field validation — where the validity of one configuration parameter
-depends directly on the state of another — must prioritize high-performance
-**CEL (Common Expression Language)** rules via the
-`+kubebuilder:validation:XValidation`
-[marker](https://book.kubebuilder.io/reference/markers/crd-validation), which
-instructs Kubebuilder to generate the corresponding CEL [validation
-rules](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#validation-rules)
-in the CRD schema. Writing or extending imperative validating admission webhooks
-should be treated as a secondary fallback, reserved for validation logic CEL
-genuinely cannot express. It is worth warning that validating admission
-webhooks that base their decisions on external state are subject to a
-potential TOCTOU (time-of-check to time-of-use) race, and special attention is
-needed when using them.
+depends directly on the state of another — must prioritize **CEL (Common
+Expression Language)** rules evaluated by the API server. Choose where to
+install the rule according to who owns the constraint:
+
+- **Shared API invariants:** Use the
+  `+kubebuilder:validation:XValidation`
+  [marker](https://book.kubebuilder.io/reference/markers/crd-validation) to
+  generate [validation rules](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/#validation-rules)
+  in the CRD schema. These rules must hold for every supported virtualization
+  stack.
+- **Virtualization stack restrictions:** For now, express checks of a particular
+  stack's supported configurations as separately deployable
+  [ValidatingAdmissionPolicies (VAPs)](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
+  and bindings when CEL can express them. Do not embed these restrictions in
+  shared CRD CEL. For example, a restriction on supported device models or
+  writable filesystem sharing belongs to the stack that imposes it.
+
+CRD CEL and VAP CEL both execute inside the API server without an external
+webhook call. VAP matching and object traversal add work; this guidance does
+not claim that their performance is identical.
+
+Separating stack-specific policies prepares KubeVirt to support pluggable
+virtualization stacks: deployment can eventually select the required policies
+and bindings for the active stack while retaining shared CRD invariants.
+Replacement admission cannot override a rejection by CRD CEL. This separation
+does not itself implement stack selection or authorize disabling admission:
+the default stack's policies must remain enforced until replacement protection
+is ready. Define safe installation, upgrade and rollback ordering, including
+API availability and policy enforcement before removing a CRD restriction.
+
+Writing or extending imperative validating admission webhooks should be treated
+as a secondary fallback for validation logic CEL cannot express. Keep shared
+checks separate from stack-specific checks there as well. Webhooks that base
+their decisions on external state are subject to a potential TOCTOU
+(time-of-check to time-of-use) race and require special attention.
 
 > **Note:** KubeVirt's existing validation logic lives predominantly in
-> imperative admission webhooks, which predate CEL and this requirement. These must not
-> be treated as a model for new validation work; new cross-field constraints
-> must use CEL. Search for `+kubebuilder:validation:XValidation` in
-> `staging/src/kubevirt.io/api/` to identify existing CEL adoption.
+> imperative admission webhooks, which predate CEL and this requirement. These
+> must not be treated as a model for new validation work. When migrating an
+> existing check, first classify it as a shared invariant or a stack restriction,
+> then choose CRD CEL or VAP CEL accordingly. The upgrade-safety requirements in
+> §4.2.3 apply to either placement.
 
 #### 4.2.2 CEL Examples
 
 CEL rules allow immediate server-side rejection at the API boundary before etcd
-persistence:
+persistence. The examples below illustrate the expressions; choose CRD or VAP
+placement according to the ownership distinction in §4.2.1:
 
 - **Exactly One:** Ensuring that a virtual disk drive slot does not
   simultaneously define conflicting storage backends (illustrative — the real
