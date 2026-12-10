@@ -1273,6 +1273,43 @@ var _ = Describe("exportserver", func() {
 		})
 	})
 
+	Context("gzipHandler", func() {
+		It("should set X-Decompressed-Content-Length header", func() {
+			f, err := os.CreateTemp(GinkgoT().TempDir(), "disk*.img")
+			Expect(err).ToNot(HaveOccurred())
+			data := []byte("decompressed content for testing")
+			_, err = f.Write(data)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(f.Close()).To(Succeed())
+
+			handler := gzipHandler(f.Name())
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/disk.img.gz", http.NoBody)
+			handler.ServeHTTP(rec, req)
+
+			Expect(rec.Code).To(Equal(http.StatusOK))
+			Expect(rec.Header().Get("X-Decompressed-Content-Length")).To(Equal(fmt.Sprintf("%d", len(data))))
+		})
+
+		It("should reject non-GET requests", func() {
+			handler := gzipHandler("/nonexistent")
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/disk.img.gz", http.NoBody)
+			handler.ServeHTTP(rec, req)
+
+			Expect(rec.Code).To(Equal(http.StatusBadRequest))
+		})
+
+		It("should return 500 for nonexistent file", func() {
+			handler := gzipHandler("/nonexistent/disk.img")
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/disk.img.gz", http.NoBody)
+			handler.ServeHTTP(rec, req)
+
+			Expect(rec.Code).To(Equal(http.StatusInternalServerError))
+		})
+	})
+
 	Context("readiness with backup paths", func() {
 		It("should return 503 when backup paths exist but the NBD server is not serving", func() {
 			es := newTestServer("token")
