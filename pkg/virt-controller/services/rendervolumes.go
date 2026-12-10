@@ -31,9 +31,7 @@ import (
 type VolumeRendererOption func(renderer *VolumeRenderer) error
 
 type VolumeRenderer struct {
-	useImageVolumes       bool
 	imageIDs              map[string]string
-	containerDiskDir      string
 	ephemeralDiskDir      string
 	virtShareDir          string
 	namespace             string
@@ -43,11 +41,9 @@ type VolumeRenderer struct {
 	volumeDevices         []k8sv1.VolumeDevice
 }
 
-func NewVolumeRenderer(imageVolumeFeatureGateEnabled bool, imageIDs map[string]string, namespace string, ephemeralDisk string, containerDiskDir string, virtShareDir string, volumeOptions ...VolumeRendererOption) (*VolumeRenderer, error) {
+func NewVolumeRenderer(imageIDs map[string]string, namespace string, ephemeralDisk string, virtShareDir string, volumeOptions ...VolumeRendererOption) (*VolumeRenderer, error) {
 	volumeRenderer := &VolumeRenderer{
-		useImageVolumes:  imageVolumeFeatureGateEnabled,
 		imageIDs:         imageIDs,
-		containerDiskDir: containerDiskDir,
 		ephemeralDiskDir: ephemeralDisk,
 		namespace:        namespace,
 		virtShareDir:     virtShareDir,
@@ -68,9 +64,6 @@ func (vr *VolumeRenderer) Mounts() []k8sv1.VolumeMount {
 		mountPath("libvirt-runtime", "/var/run/libvirt"),
 		mountPath("sockets", filepath.Join(vr.virtShareDir, "sockets")),
 	}
-	if !vr.useImageVolumes {
-		volumeMounts = append(volumeMounts, mountPathWithPropagation(containerDisks, vr.containerDiskDir, k8sv1.MountPropagationHostToContainer))
-	}
 	return append(volumeMounts, vr.podVolumeMounts...)
 }
 
@@ -82,9 +75,6 @@ func (vr *VolumeRenderer) Volumes() []k8sv1.Volume {
 		emptyDirVolume(virtBinDir),
 		emptyDirVolume("libvirt-runtime"),
 		emptyDirVolume("ephemeral-disks"),
-	}
-	if !vr.useImageVolumes {
-		volumes = append(volumes, emptyDirVolume(containerDisks))
 	}
 	return append(volumes, vr.podVolumes...)
 }
@@ -101,14 +91,6 @@ func mountPath(name string, path string) k8sv1.VolumeMount {
 	return k8sv1.VolumeMount{
 		Name:      name,
 		MountPath: path,
-	}
-}
-
-func mountPathWithPropagation(name string, path string, propagation k8sv1.MountPropagationMode) k8sv1.VolumeMount {
-	return k8sv1.VolumeMount{
-		Name:             name,
-		MountPath:        path,
-		MountPropagation: &propagation,
 	}
 }
 
