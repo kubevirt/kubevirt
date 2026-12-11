@@ -172,7 +172,6 @@ var istioTests = func(vmType VMType) {
 	// Use the same context name to preserve the full names of the per-spec tests.
 	Context("Virtual Machine with istio supported interface", func() {
 		var (
-			err        error
 			vmi        *v1.VirtualMachineInstance
 			namespace  string
 			virtClient kubecli.KubevirtClient
@@ -186,6 +185,7 @@ var istioTests = func(vmType VMType) {
 			Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
 		})
 		JustBeforeEach(func() {
+			var err error
 			vmi, err = startIstioVMI(virtClient, namespace, vmType, vmiPorts)
 			Expect(err).ToNot(HaveOccurred())
 		})
@@ -242,6 +242,7 @@ var istioTests = func(vmType VMType) {
 						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				)
 
+				var err error
 				bastionVMI, err = virtClient.VirtualMachineInstance(namespace).Create(context.Background(), bastionVMI, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				bastionVMI = libwait.WaitUntilVMIReady(bastionVMI, console.LoginToAlpine)
@@ -252,6 +253,7 @@ var istioTests = func(vmType VMType) {
 				})
 				It("should ssh to VMI with Istio proxy", func() {
 					By("Getting the VMI IP")
+					var err error
 					vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 					Expect(err).ShouldNot(HaveOccurred())
 					vmiIP := libnet.GetVmiPrimaryIPByFamily(vmi, k8sv1.IPv4Protocol)
@@ -267,6 +269,7 @@ var istioTests = func(vmType VMType) {
 				})
 				It("should ssh to VMI with Istio proxy", func() {
 					By("Getting the VMI IP")
+					var err error
 					vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 					Expect(err).ShouldNot(HaveOccurred())
 					vmiIP := libnet.GetVmiPrimaryIPByFamily(vmi, k8sv1.IPv4Protocol)
@@ -282,7 +285,7 @@ var istioTests = func(vmType VMType) {
 				BeforeEach(func() {
 					peerAuthenticationRes := schema.GroupVersionResource{Group: "security.istio.io", Version: istioAPIVersion, Resource: "peerauthentications"}
 					peerAuthentication := generateStrictPeerAuthentication()
-					_, err = virtClient.DynamicClient().Resource(peerAuthenticationRes).Namespace(namespace).Create(context.Background(), peerAuthentication, metav1.CreateOptions{})
+					_, err := virtClient.DynamicClient().Resource(peerAuthenticationRes).Namespace(namespace).Create(context.Background(), peerAuthentication, metav1.CreateOptions{})
 					Expect(err).ShouldNot(HaveOccurred())
 				})
 				Context("With VMI having explicit ports specified", func() {
@@ -352,7 +355,7 @@ var istioTests = func(vmType VMType) {
 				serverVMI = libvmops.RunVMIAndExpectLaunch(serverVMI, flags.StartupTimeoutSecondsHuge())
 
 				serverVMIService := netservice.BuildSpec("vmi-server", vmiServerTestPort, vmiServerTestPort, vmiAppSelectorKey, vmiServerAppSelectorValue)
-				_, err = virtClient.CoreV1().Services(namespace).Create(context.Background(), serverVMIService, metav1.CreateOptions{})
+				_, err := virtClient.CoreV1().Services(namespace).Create(context.Background(), serverVMIService, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Starting HTTP Server")
@@ -424,7 +427,7 @@ var istioTests = func(vmType VMType) {
 				BeforeEach(func() {
 					sidecarRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "sidecars"}
 					registryOnlySidecar := generateRegistryOnlySidecar()
-					_, err = virtClient.DynamicClient().Resource(sidecarRes).Namespace(namespace).Create(context.TODO(), registryOnlySidecar, metav1.CreateOptions{})
+					_, err := virtClient.DynamicClient().Resource(sidecarRes).Namespace(namespace).Create(context.TODO(), registryOnlySidecar, metav1.CreateOptions{})
 					Expect(err).ToNot(HaveOccurred())
 				})
 
@@ -483,7 +486,8 @@ func prepareIstioNetwork(virtClient kubecli.KubevirtClient, namespace string) er
 
 func startIstioVMI(virtClient kubecli.KubevirtClient, namespace string, vmType VMType, ports []v1.Port) (vmi *v1.VirtualMachineInstance, err error) {
 	// Enable sidecar injection only while creating the VMI and its launcher.
-	if err := libnamespace.AddLabelToNamespace(virtClient, namespace, istioInjectNamespaceLabel, "enabled"); err != nil {
+	err = libnamespace.AddLabelToNamespace(virtClient, namespace, istioInjectNamespaceLabel, "enabled")
+	if err != nil {
 		return nil, err
 	}
 	defer func() {
