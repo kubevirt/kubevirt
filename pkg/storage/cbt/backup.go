@@ -502,7 +502,7 @@ func getBackupStatus(vmi *v1.VirtualMachineInstance) *v1.VirtualMachineInstanceB
 	if vmi == nil || vmi.Status.ChangedBlockTracking == nil || vmi.Status.ChangedBlockTracking.BackupStatus == nil {
 		return nil
 	}
-	return vmi.Status.ChangedBlockTracking.BackupStatus
+	return vmi.Status.ChangedBlockTracking.BackupStatus.DeepCopy()
 }
 
 func (ctrl *VMBackupController) reconcileStart(backup *backupv1.VirtualMachineBackup, vmi *v1.VirtualMachineInstance, vmiExists bool, backupTracker *backupv1.VirtualMachineBackupTracker, backupDeleting bool, sourceName string) error {
@@ -618,11 +618,10 @@ func (ctrl *VMBackupController) reconcileActive(backup *backupv1.VirtualMachineB
 	}
 
 	if backupDeleting {
-		if err := ctrl.handleAbort(backup, vmi); err != nil {
-			return err
-		}
-		ctrl.setAborting(backup, backupAborting)
-	} else if isPullMode(backup) {
+		return ctrl.abort(backup, vmi)
+	}
+
+	if isPullMode(backup) {
 		if err := ctrl.handlePullMode(backup, vmi); err != nil {
 			return err
 		}
@@ -641,6 +640,9 @@ func (ctrl *VMBackupController) reconcileActive(backup *backupv1.VirtualMachineB
 }
 
 func (ctrl *VMBackupController) reconcileCompleted(backup *backupv1.VirtualMachineBackup, vmi *v1.VirtualMachineInstance, backupTracker *backupv1.VirtualMachineBackupTracker, backupStatus *v1.VirtualMachineInstanceBackupStatus) error {
+	if isPullMode(backup) {
+		setPullCompletionStatus(backup, backupStatus)
+	}
 	if backupTracker != nil && backupStatus.CheckpointName != nil && !backupStatus.Failed {
 		if err := ctrl.updateBackupTracker(backup.Namespace, backupTracker, backupStatus); err != nil {
 			log.Log.Object(backup).Reason(err).Error("Failed to update BackupTracker")
@@ -659,7 +661,9 @@ func (ctrl *VMBackupController) reconcileCompleted(backup *backupv1.VirtualMachi
 
 	ctrl.resolveCompletion(backup, backupStatus)
 
-	if backupTracker != nil && !backupStatus.Failed {
+	if backupStatus.Failed {
+		backup.Status.CheckpointName = nil
+	} else if backupTracker != nil {
 		backup.Status.CheckpointName = backupStatus.CheckpointName
 	}
 	backup.Status.IncludedVolumes = toBackupVolumeInfo(backupStatus.Volumes)
@@ -735,16 +739,16 @@ func (ctrl *VMBackupController) startBackup(backup *backupv1.VirtualMachineBacku
 	return nil
 }
 
-func (ctrl *VMBackupController) handleAbort(backup *backupv1.VirtualMachineBackup, vmi *v1.VirtualMachineInstance) error {
+func (ctrl *VMBackupController) abort(backup *backupv1.VirtualMachineBackup, vmi *v1.VirtualMachineInstance) error {
 	backupOptions := &backupv1.BackupOptions{
 		BackupName:      backup.Name,
 		Cmd:             backupv1.Abort,
 		BackupStartTime: &backup.CreationTimestamp,
 	}
-
 	if err := ctrl.client.VirtualMachineInstance(vmi.Namespace).Backup(context.Background(), vmi.Name, backupOptions); err != nil {
 		return err
 	}
+	ctrl.setAborting(backup)
 	return nil
 }
 
@@ -1141,18 +1145,14 @@ func setProgressing(backup *backupv1.VirtualMachineBackup) {
 	})
 }
 
-func (ctrl *VMBackupController) setAborting(backup *backupv1.VirtualMachineBackup, message string) {
+func (ctrl *VMBackupController) setAborting(backup *backupv1.VirtualMachineBackup) {
 	cond := meta.FindStatusCondition(backup.Status.Conditions, string(backupv1.ConditionProgressing))
 	if cond == nil || cond.Reason != backupv1.ReasonAborting {
-		eventSev := corev1.EventTypeNormal
-		if backup.IsPushMode() {
-			eventSev = corev1.EventTypeWarning
-		}
-		ctrl.recorder.Event(backup, eventSev, backupAbortingEvent, message)
+		ctrl.recorder.Event(backup, corev1.EventTypeNormal, backupAbortingEvent, backupAborting)
 	}
 	meta.SetStatusCondition(&backup.Status.Conditions, metav1.Condition{
 		Type: string(backupv1.ConditionProgressing), Status: metav1.ConditionTrue,
-		Reason: backupv1.ReasonAborting, Message: message,
+		Reason: backupv1.ReasonAborting, Message: backupAborting,
 	})
 }
 
