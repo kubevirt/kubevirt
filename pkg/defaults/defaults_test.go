@@ -41,6 +41,37 @@ var _ = Describe("Defaults", func() {
 		Entry("explicit false remains false", new(false), new(false)),
 	)
 
+	Context("vmcoreinfo", func() {
+		DescribeTable("should be enabled for new VMIs unless disabled by the cluster",
+			func(kvConfig *v1.KubeVirtConfiguration, arch string, expected *v1.FeatureState) {
+				clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(kvConfig)
+				vmi := libvmi.New()
+				vmi.Spec.Architecture = arch
+
+				Expect(defaults.SetDefaultVirtualMachineInstance(clusterConfig, vmi)).To(Succeed())
+				Expect(vmi.Spec.Domain.Features).ToNot(BeNil())
+				Expect(vmi.Spec.Domain.Features.Vmcoreinfo).To(Equal(expected))
+			},
+			Entry("by default", &v1.KubeVirtConfiguration{}, "amd64", &v1.FeatureState{Enabled: pointer.P(true)}),
+			Entry("on arm64", &v1.KubeVirtConfiguration{}, "arm64", &v1.FeatureState{Enabled: pointer.P(true)}),
+			Entry("when disabled cluster-wide", &v1.KubeVirtConfiguration{
+				VirtualMachineOptions: &v1.VirtualMachineOptions{DisableVmcoreinfo: &v1.DisableVmcoreinfo{}},
+			}, "amd64", nil),
+			Entry("on s390x", &v1.KubeVirtConfiguration{}, "s390x", nil),
+		)
+
+		It("should preserve an explicit VMI setting", func() {
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+			vmi := libvmi.New()
+			vmi.Spec.Domain.Features = &v1.Features{
+				Vmcoreinfo: &v1.FeatureState{Enabled: pointer.P(false)},
+			}
+
+			Expect(defaults.SetDefaultVirtualMachineInstance(clusterConfig, vmi)).To(Succeed())
+			Expect(vmi.Spec.Domain.Features.Vmcoreinfo).To(Equal(&v1.FeatureState{Enabled: pointer.P(false)}))
+		})
+	})
+
 	Context("Architecture", func() {
 		Context("VirtualMachine", func() {
 			var (

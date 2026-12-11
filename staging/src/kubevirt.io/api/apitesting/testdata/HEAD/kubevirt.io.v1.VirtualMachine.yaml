@@ -597,6 +597,8 @@ spec:
             enabled: true
           smm:
             enabled: true
+          vmcoreinfo:
+            enabled: true
         firmware:
           acpi:
             msdmNameRef: msdmNameRefValue

@@ -50,6 +50,23 @@ var _ = Describe("Parsing VMI Options", func() {
 				},
 			}),
 		)
+		DescribeTable("should propagate the cluster-wide VMCoreInfo opt-out", func(disabled bool) {
+			kvConfig := &v1.KubeVirtConfiguration{}
+			if disabled {
+				kvConfig.VirtualMachineOptions = &v1.VirtualMachineOptions{
+					DisableVmcoreinfo: &v1.DisableVmcoreinfo{},
+				}
+			}
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(kvConfig)
+
+			options := virtualMachineOptions(&v1.VirtualMachineInstance{}, nil, 0, nil, nil, clusterConfig)
+
+			Expect(options.ClusterConfig.GetVMCoreInfoDisabled()).To(Equal(disabled))
+		},
+			Entry("disabled", true),
+			Entry("not disabled", false),
+		)
+
 		DescribeTable("should pass Grace feature gates and admitted host device aliases", func(resourceName, selector string) {
 			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{

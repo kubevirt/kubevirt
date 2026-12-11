@@ -111,6 +111,7 @@ message ClusterConfig{
   bool GraceIOVirtualizationEnabled = 7;
   bool SCSIMultiIOThreadEnabled = 8;
   bool MultiIOThreadAutoPolicy = 9;
+  bool VMCoreInfoDisabled = 10;
 }
 
 message InterfaceBindingMigration{

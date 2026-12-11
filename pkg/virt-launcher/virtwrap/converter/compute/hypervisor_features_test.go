@@ -35,7 +35,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		vmi := libvmi.New()
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{})))
@@ -47,7 +47,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(expectedFeatures)))
@@ -63,7 +63,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(expectedFeatures)))
@@ -79,7 +79,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(expectedFeatures)))
@@ -95,7 +95,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(expectedFeatures)))
@@ -116,7 +116,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(expectedFeatures)))
@@ -135,6 +135,41 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		}),
 	)
 
+	It("should enable VMCoreInfo when requested", func() {
+		vmi := libvmi.New(withFeatures(v1.Features{}))
+		var domain api.Domain
+
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, true, false)
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
+			ACPI:       &api.FeatureEnabled{},
+			VMCoreInfo: &api.FeatureState{State: "on"},
+		})))
+	})
+
+	It("should not set VMCoreInfo when not requested", func() {
+		vmi := libvmi.New(withFeatures(v1.Features{}))
+		var domain api.Domain
+
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{ACPI: &api.FeatureEnabled{}})))
+	})
+
+	It("should enable VMCoreInfo when the VMI has no features", func() {
+		vmi := libvmi.New()
+		var domain api.Domain
+
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, true, false)
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
+			VMCoreInfo: &api.FeatureState{State: "on"},
+		})))
+	})
+
 	Context("HypervPassthrough", func() {
 		It("should configure hyperv passthrough mode", func() {
 			vmi := libvmi.New(withFeatures(v1.Features{
@@ -142,7 +177,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -157,7 +192,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{ACPI: &api.FeatureEnabled{}})))
@@ -200,7 +235,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -242,7 +277,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -265,7 +300,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -283,7 +318,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -301,7 +336,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 			}))
 			var domain api.Domain
 
-			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false)
+			configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, false)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -317,7 +352,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		vmi := libvmi.New(withFeatures(v1.Features{}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(true, false)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(true, false, false)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{
@@ -330,7 +365,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 		vmi := libvmi.New(withFeatures(v1.Features{}))
 		var domain api.Domain
 
-		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, true)
+		configurator := compute.NewHypervisorFeaturesDomainConfigurator(false, false, true)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain).To(Equal(newDomainWithFeatures(&api.Features{

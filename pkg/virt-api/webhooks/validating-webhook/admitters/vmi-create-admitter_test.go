@@ -1308,6 +1308,27 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			Entry("arm64 with ACPI explicitly disabled", "arm64", new(false), false),
 		)
 
+		DescribeTable("should warn when vmcoreinfo is requested on s390x", func(arch string, vmcoreinfo *v1.FeatureState, expectWarning bool) {
+			vmi.Spec.Architecture = arch
+			vmi.Spec.Domain.Features = &v1.Features{Vmcoreinfo: vmcoreinfo}
+
+			ar, err := newAdmissionReviewForVMICreation(vmi)
+			Expect(err).NotTo(HaveOccurred())
+
+			resp := vmiCreateAdmitter.Admit(context.Background(), ar)
+			Expect(resp.Allowed).To(BeTrue())
+			if expectWarning {
+				Expect(resp.Warnings).To(ContainElement(ContainSubstring("vmcoreinfo device is not supported on s390x")))
+			} else {
+				Expect(resp.Warnings).NotTo(ContainElement(ContainSubstring("vmcoreinfo device is not supported on s390x")))
+			}
+		},
+			Entry("s390x with vmcoreinfo explicitly enabled", "s390x", &v1.FeatureState{Enabled: new(true)}, true),
+			Entry("s390x with vmcoreinfo enabled by default", "s390x", &v1.FeatureState{}, true),
+			Entry("s390x with vmcoreinfo explicitly disabled", "s390x", &v1.FeatureState{Enabled: new(false)}, false),
+			Entry("amd64 with vmcoreinfo explicitly enabled", "amd64", &v1.FeatureState{Enabled: new(true)}, false),
+		)
+
 		DescribeTable("should only warn about disabling ACPI on amd64 for BIOS boot guests", func(firmware *v1.Firmware, expectWarning bool) {
 			spec := &v1.VirtualMachineInstanceSpec{
 				Architecture: "amd64",

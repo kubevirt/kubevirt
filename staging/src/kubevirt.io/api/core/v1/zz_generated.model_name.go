@@ -289,6 +289,11 @@ func (in DisableSerialConsoleLog) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in DisableVmcoreinfo) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.DisableVmcoreinfo"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in Disk) OpenAPIModelName() string {
 	return "io.kubevirt.api.core.v1.Disk"
 }

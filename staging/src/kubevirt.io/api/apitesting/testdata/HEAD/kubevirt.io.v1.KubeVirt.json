@@ -341,7 +341,8 @@
       "vmStateStorageClass": "vmStateStorageClassValue",
       "virtualMachineOptions": {
         "disableFreePageReporting": {},
-        "disableSerialConsoleLog": {}
+        "disableSerialConsoleLog": {},
+        "disableVmcoreinfo": {}
       },
       "ksmConfiguration": {
         "nodeLabelSelector": {

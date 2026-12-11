@@ -437,6 +437,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		corev1.Diag288Watchdog{}.OpenAPIModelName():                                                       schema_kubevirtio_api_core_v1_Diag288Watchdog(ref),
 		corev1.DisableFreePageReporting{}.OpenAPIModelName():                                              schema_kubevirtio_api_core_v1_DisableFreePageReporting(ref),
 		corev1.DisableSerialConsoleLog{}.OpenAPIModelName():                                               schema_kubevirtio_api_core_v1_DisableSerialConsoleLog(ref),
+		corev1.DisableVmcoreinfo{}.OpenAPIModelName():                                                     schema_kubevirtio_api_core_v1_DisableVmcoreinfo(ref),
 		corev1.Disk{}.OpenAPIModelName():                                                                  schema_kubevirtio_api_core_v1_Disk(ref),
 		corev1.DiskDevice{}.OpenAPIModelName():                                                            schema_kubevirtio_api_core_v1_DiskDevice(ref),
 		corev1.DiskIOThreads{}.OpenAPIModelName():                                                         schema_kubevirtio_api_core_v1_DiskIOThreads(ref),
@@ -21419,6 +21420,16 @@ func schema_kubevirtio_api_core_v1_DisableSerialConsoleLog(ref common.ReferenceC
 	}
 }
 
+func schema_kubevirtio_api_core_v1_DisableVmcoreinfo(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Type: []string{"object"},
+			},
+		},
+	}
+}
+
 func schema_kubevirtio_api_core_v1_Disk(ref common.ReferenceCallback) common.OpenAPIDefinition {
 	return common.OpenAPIDefinition{
 		Schema: spec.Schema{
@@ -22290,6 +22301,12 @@ func schema_kubevirtio_api_core_v1_Features(ref common.ReferenceCallback) common
 					"pvspinlock": {
 						SchemaProps: spec.SchemaProps{
 							Description: "Notify the guest that the host supports paravirtual spinlocks. For older kernels this feature should be explicitly disabled.",
+							Ref:         ref(corev1.FeatureState{}.OpenAPIModelName()),
+						},
+					},
+					"vmcoreinfo": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its vmcoreinfo data through it, which improves the analysis of memory dumps taken by the hypervisor. Not supported on s390x.",
 							Ref:         ref(corev1.FeatureState{}.OpenAPIModelName()),
 						},
 					},
@@ -31041,11 +31058,17 @@ func schema_kubevirtio_api_core_v1_VirtualMachineOptions(ref common.ReferenceCal
 							Ref:         ref(corev1.DisableSerialConsoleLog{}.OpenAPIModelName()),
 						},
 					},
+					"disableVmcoreinfo": {
+						SchemaProps: spec.SchemaProps{
+							Description: "DisableVmcoreinfo disables the vmcoreinfo device for all VMs, even those requesting it explicitly. When not set, the device is enabled by default for newly created VMIs.",
+							Ref:         ref(corev1.DisableVmcoreinfo{}.OpenAPIModelName()),
+						},
+					},
 				},
 			},
 		},
 		Dependencies: []string{
-			corev1.DisableFreePageReporting{}.OpenAPIModelName(), corev1.DisableSerialConsoleLog{}.OpenAPIModelName()},
+			corev1.DisableFreePageReporting{}.OpenAPIModelName(), corev1.DisableSerialConsoleLog{}.OpenAPIModelName(), corev1.DisableVmcoreinfo{}.OpenAPIModelName()},
 	}
 }
 

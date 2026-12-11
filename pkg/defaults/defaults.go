@@ -33,6 +33,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
+	"kubevirt.io/kubevirt/pkg/pointer"
 	storagevmispec "kubevirt.io/kubevirt/pkg/storage/vmispec"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
@@ -51,6 +52,7 @@ type ClusterConfigProvider interface {
 	GetDefaultNetworkInterface() string
 	IsBridgeInterfaceOnPodNetworkEnabled() bool
 	GetEvictionStrategy() *v1.EvictionStrategy
+	IsVMCoreInfoDisabled() bool
 }
 
 var _ ClusterConfigProvider = (*virtconfig.ClusterConfig)(nil)
@@ -84,7 +86,7 @@ func SetDefaultVirtualMachineInstance(clusterConfig ClusterConfigProvider, vmi *
 	if err := SetDefaultVirtualMachineInstanceSpec(clusterConfig, &vmi.Spec); err != nil {
 		return err
 	}
-	setDefaultFeatures(&vmi.Spec)
+	setDefaultFeatures(clusterConfig, &vmi.Spec)
 	v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 	setDefaultHypervFeatureDependencies(&vmi.Spec)
 	setDefaultCPUArch(clusterConfig, &vmi.Spec)
@@ -173,9 +175,22 @@ func setGuestMemoryStatus(vmi *v1.VirtualMachineInstance) {
 	}
 }
 
-func setDefaultFeatures(spec *v1.VirtualMachineInstanceSpec) {
+func setDefaultFeatures(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {
 	if IsS390X(spec) {
 		setS390xDefaultFeatures(spec)
+		return
+	}
+
+	if clusterConfig.IsVMCoreInfoDisabled() {
+		return
+	}
+
+	if spec.Domain.Features == nil {
+		spec.Domain.Features = &v1.Features{}
+	}
+
+	if spec.Domain.Features.Vmcoreinfo == nil {
+		spec.Domain.Features.Vmcoreinfo = &v1.FeatureState{Enabled: pointer.P(true)}
 	}
 }
 

@@ -72,6 +72,7 @@ func virtualMachineOptions(
 			GraceIOVirtualizationEnabled: clusterConfig.GraceIOVirtualizationEnabled(),
 			SCSIMultiIOThreadEnabled:     clusterConfig.SCSIMultiIOThreadEnabled(),
 			MultiIOThreadAutoPolicy:      clusterConfig.MultiIOThreadAutoPolicyEnabled(),
+			VMCoreInfoDisabled:           clusterConfig.IsVMCoreInfoDisabled(),
 		}
 		options.GraceHostDeviceAliases = graceHostDeviceAliases(vmi, clusterConfig)
 	}

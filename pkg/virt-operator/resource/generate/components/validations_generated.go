@@ -1941,6 +1941,12 @@ var CRDsValidation map[string]string = map[string]string{
                     If not set, serial console logs will be written to a file and then streamed from a container named 'guest-console-log'.
                     The value can be individually overridden for each VM, not relevant if AutoattachSerialConsole is disabled.
                   type: object
+                disableVmcoreinfo:
+                  description: |-
+                    DisableVmcoreinfo disables the vmcoreinfo device for all VMs, even those
+                    requesting it explicitly. When not set, the device is enabled by default
+                    for newly created VMIs.
+                  type: object
               type: object
             vmRolloutStrategy:
               description: |-
@@ -8690,6 +8696,19 @@ var CRDsValidation map[string]string = map[string]string{
                                 Defaults to true.
                               type: boolean
                           type: object
+                        vmcoreinfo:
+                          description: |-
+                            Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                            vmcoreinfo data through it, which improves the analysis of memory dumps
+                            taken by the hypervisor.
+                            Not supported on s390x.
+                          properties:
+                            enabled:
+                              description: |-
+                                Enabled determines if the feature should be enabled or disabled on the guest.
+                                Defaults to true.
+                              type: boolean
+                          type: object
                       type: object
                     firmware:
                       description: Firmware.
@@ -15351,6 +15370,19 @@ var CRDsValidation map[string]string = map[string]string{
                         Defaults to true.
                       type: boolean
                   type: object
+                vmcoreinfo:
+                  description: |-
+                    Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                    vmcoreinfo data through it, which improves the analysis of memory dumps
+                    taken by the hypervisor.
+                    Not supported on s390x.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled determines if the feature should be enabled or disabled on the guest.
+                        Defaults to true.
+                      type: boolean
+                  type: object
               type: object
             firmware:
               description: Firmware.
@@ -19969,6 +20001,19 @@ var CRDsValidation map[string]string = map[string]string{
                         Defaults to true.
                       type: boolean
                   type: object
+                vmcoreinfo:
+                  description: |-
+                    Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                    vmcoreinfo data through it, which improves the analysis of memory dumps
+                    taken by the hypervisor.
+                    Not supported on s390x.
+                  properties:
+                    enabled:
+                      description: |-
+                        Enabled determines if the feature should be enabled or disabled on the guest.
+                        Defaults to true.
+                      type: boolean
+                  type: object
               type: object
             firmware:
               description: Firmware.
@@ -22571,6 +22616,19 @@ var CRDsValidation map[string]string = map[string]string{
                           description: |-
                             SMM enables/disables System Management Mode.
                             TSEG not yet implemented.
+                          properties:
+                            enabled:
+                              description: |-
+                                Enabled determines if the feature should be enabled or disabled on the guest.
+                                Defaults to true.
+                              type: boolean
+                          type: object
+                        vmcoreinfo:
+                          description: |-
+                            Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                            vmcoreinfo data through it, which improves the analysis of memory dumps
+                            taken by the hypervisor.
+                            Not supported on s390x.
                           properties:
                             enabled:
                               description: |-
@@ -28025,6 +28083,19 @@ var CRDsValidation map[string]string = map[string]string{
                                   description: |-
                                     SMM enables/disables System Management Mode.
                                     TSEG not yet implemented.
+                                  properties:
+                                    enabled:
+                                      description: |-
+                                        Enabled determines if the feature should be enabled or disabled on the guest.
+                                        Defaults to true.
+                                      type: boolean
+                                  type: object
+                                vmcoreinfo:
+                                  description: |-
+                                    Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                                    vmcoreinfo data through it, which improves the analysis of memory dumps
+                                    taken by the hypervisor.
+                                    Not supported on s390x.
                                   properties:
                                     enabled:
                                       description: |-
@@ -34004,6 +34075,19 @@ var CRDsValidation map[string]string = map[string]string{
                                       description: |-
                                         SMM enables/disables System Management Mode.
                                         TSEG not yet implemented.
+                                      properties:
+                                        enabled:
+                                          description: |-
+                                            Enabled determines if the feature should be enabled or disabled on the guest.
+                                            Defaults to true.
+                                          type: boolean
+                                      type: object
+                                    vmcoreinfo:
+                                      description: |-
+                                        Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+                                        vmcoreinfo data through it, which improves the analysis of memory dumps
+                                        taken by the hypervisor.
+                                        Not supported on s390x.
                                       properties:
                                         enabled:
                                           description: |-

@@ -142,6 +142,7 @@ func (admitter *VMICreateAdmitter) Admit(_ context.Context, ar *admissionv1.Admi
 
 	warnings := warnDeprecatedAPIs(&vmi.Spec, admitter.ClusterConfig)
 	warnings = append(warnings, warnDisabledACPIAmd64(&vmi.Spec, admitter.ClusterConfig)...)
+	warnings = append(warnings, warnVMCoreInfoS390x(&vmi.Spec, admitter.ClusterConfig)...)
 	warnings = append(warnings, storageadmitters.WarnDeprecatedMemoryDumpVolumes(k8sfield.NewPath("spec"), &vmi.Spec)...)
 
 	return &admissionv1.AdmissionResponse{
@@ -195,6 +196,30 @@ func warnDisabledACPIAmd64(spec *v1.VirtualMachineInstanceSpec, config *virtconf
 		"Explicitly disabling ACPI (spec.domain.features.acpi.enabled=false) on amd64 is not recommended: " +
 			"BIOS boot guests rely on QEMU injecting the ACPI tables and are expected to fail to boot " +
 			"or to shut down gracefully without them (UEFI boot is not affected).",
+	}
+}
+
+// warnVMCoreInfoS390x warns when the vmcoreinfo device is requested on s390x,
+// where it is silently dropped because the device depends on fw_cfg.
+func warnVMCoreInfoS390x(spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []string {
+	arch := spec.Architecture
+	if arch == "" {
+		arch = config.GetDefaultArchitecture()
+	}
+	if arch != "s390x" {
+		return nil
+	}
+
+	features := spec.Domain.Features
+	if features == nil || features.Vmcoreinfo == nil {
+		return nil
+	}
+	if features.Vmcoreinfo.Enabled != nil && !*features.Vmcoreinfo.Enabled {
+		return nil
+	}
+
+	return []string{
+		"The vmcoreinfo device is not supported on s390x and will be ignored.",
 	}
 }
 
