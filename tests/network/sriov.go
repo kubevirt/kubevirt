@@ -113,10 +113,12 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 					libvmi.WithCPUCount(cpuCores, 0, 0),
 					libvmi.WithDedicatedCPUPlacement(),
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+					)),
 					libvmi.WithNetwork(v1.DefaultPodNetwork()),
 					libvmi.WithInterface(libvmi.NewInterface(
-						sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithTag("specialNet"))),
+						sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithTag("specialNet"),
+					)),
 					libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
 				)
 				vmi, err := createVMIAndWait(vmi)
@@ -253,7 +255,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			networkInterface := vmispec.LookupInterfaceStatusByMac(vmi.Status.Interfaces, mac)
 			Expect(networkInterface).NotTo(BeNil(), "interface not found")
 			Expect(networkInterface.InfoSource).To(Equal(vmispec.NewInfoSource(
-				vmispec.InfoSourceDomain, vmispec.InfoSourceGuestAgent, vmispec.InfoSourceMultusStatus, vmispec.InfoSourcePodStatus)))
+				vmispec.InfoSourceDomain, vmispec.InfoSourceGuestAgent, vmispec.InfoSourceMultusStatus, vmispec.InfoSourcePodStatus,
+			)))
 		})
 
 		Context("migration", decorators.RequiresTwoSchedulableNodes, func() {
@@ -336,7 +339,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 					"kubevirt.io=virt-controller",
 					currentKv.ResourceVersion,
 					config.ExpectResourceVersionToBeLessEqualThanConfigVersion,
-					time.Minute)
+					time.Minute,
+				)
 			})
 
 			It("Should successfully reattach host-device", func() {
@@ -349,7 +353,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				vmi := libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithGuestMemory(initialGuestMemory),
 					libvmi.WithInterface(libvmi.NewInterface(
-						sriovNetworkLogicalName, libvmi.WithSRIOVBinding(), libvmi.WithMac(mac))),
+						sriovNetworkLogicalName, libvmi.WithSRIOVBinding(), libvmi.WithMac(mac),
+					)),
 					libvmi.WithNetwork(libvmi.MultusNetwork(sriovNetworkLogicalName, sriovnet1)),
 				)
 				vmi.Spec.Domain.Resources.Requests = nil
@@ -428,13 +433,16 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			vmi := libvmifact.NewFedora(
 				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(defaultCloudInitNetworkData())),
 				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+				)),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				libvmi.WithInterface(libvmi.NewInterface(
-					sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:06:00.0"))),
+					sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:06:00.0"),
+				)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
 				libvmi.WithInterface(libvmi.NewInterface(
-					sriovnet2, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:07:00.0"))),
+					sriovnet2, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:07:00.0"),
+				)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet2, sriovnet2)),
 			)
 
@@ -669,7 +677,8 @@ func findIfaceByMAC(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineIns
 func newSRIOVVmi(networks []string, opts ...libvmi.Option) *v1.VirtualMachineInstance {
 	options := []libvmi.Option{
 		libvmi.WithInterface(libvmi.NewInterface(
-			v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+		)),
 		libvmi.WithNetwork(v1.DefaultPodNetwork()),
 	}
 
