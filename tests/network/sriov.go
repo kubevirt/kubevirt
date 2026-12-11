@@ -543,43 +543,13 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				Expect(err).NotTo(HaveOccurred(), shouldCreateNetwork)
 			})
 
-			It("should be able to ping between two VMIs with the same VLAN over SRIOV network", func() {
-				vlanedVMI1, err := createSRIOVVmi(sriovnetVlanned, cidrVlaned1,
-					libvmi.WithLabel(sriovPeerLabel, ""),
-				)
-				Expect(err).ToNot(HaveOccurred())
-				DeferCleanup(deleteVMI, vlanedVMI1)
-				vlanedVMI2, err := createSRIOVVmi(sriovnetVlanned, "192.168.0.2/24",
-					libvmi.WithRequiredPodAffinity(k8sv1.PodAffinityTerm{
-						LabelSelector: &metav1.LabelSelector{
-							MatchExpressions: []metav1.LabelSelectorRequirement{
-								{Key: sriovPeerLabel, Operator: metav1.LabelSelectorOpExists},
-							},
-						},
-						TopologyKey: k8sv1.LabelHostname,
-					}),
-				)
-				Expect(err).ToNot(HaveOccurred())
-				DeferCleanup(deleteVMI, vlanedVMI2)
-
-				_, err = waitVMI(vlanedVMI1)
-				Expect(err).NotTo(HaveOccurred())
-				vlanedVMI2, err = waitVMI(vlanedVMI2)
-				Expect(err).NotTo(HaveOccurred())
-
-				By("pinging from vlanedVMI2 and the anonymous vmi over vlan")
-				Eventually(func() error {
-					return libnet.PingFromVMConsole(vlanedVMI2, ipVlaned1)
-				}, 15*time.Second, time.Second).ShouldNot(HaveOccurred())
-			})
-
-			It("should NOT be able to ping between Vlaned VMI and a non Vlaned VMI", func() {
+			DescribeTable("connectivity", func(clientNetwork, clientCIDR string, expectSuccess bool) {
 				vlanedVMI, err := createSRIOVVmi(sriovnetVlanned, cidrVlaned1,
 					libvmi.WithLabel(sriovPeerLabel, ""),
 				)
 				Expect(err).ToNot(HaveOccurred())
 				DeferCleanup(deleteVMI, vlanedVMI)
-				nonVlanedVMI, err := createSRIOVVmi(sriovnetLinkEnabled, "192.168.0.3/24",
+				clientVMI, err := createSRIOVVmi(clientNetwork, clientCIDR,
 					libvmi.WithRequiredPodAffinity(k8sv1.PodAffinityTerm{
 						LabelSelector: &metav1.LabelSelector{
 							MatchExpressions: []metav1.LabelSelectorRequirement{
@@ -590,18 +560,27 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 					}),
 				)
 				Expect(err).ToNot(HaveOccurred())
-				DeferCleanup(deleteVMI, nonVlanedVMI)
+				DeferCleanup(deleteVMI, clientVMI)
 
 				_, err = waitVMI(vlanedVMI)
 				Expect(err).NotTo(HaveOccurred())
-				nonVlanedVMI, err = waitVMI(nonVlanedVMI)
+				clientVMI, err = waitVMI(clientVMI)
 				Expect(err).NotTo(HaveOccurred())
 
-				By("pinging between nonVlanedVMIand the anonymous vmi")
+				By("pinging from client VMI to the VLAN VMI")
+				pingMatcher := HaveOccurred()
+				if expectSuccess {
+					pingMatcher = Succeed()
+				}
 				Eventually(func() error {
-					return libnet.PingFromVMConsole(nonVlanedVMI, ipVlaned1)
-				}, 15*time.Second, time.Second).Should(HaveOccurred())
-			})
+					return libnet.PingFromVMConsole(clientVMI, ipVlaned1)
+				}, 15*time.Second, time.Second).Should(pingMatcher)
+			},
+				Entry("should be able to ping between two VMIs with the same VLAN over SRIOV network",
+					sriovnetVlanned, "192.168.0.2/24", true),
+				Entry("should NOT be able to ping between Vlaned VMI and a non Vlaned VMI",
+					sriovnetLinkEnabled, "192.168.0.3/24", false),
+			)
 		})
 	})
 }))
