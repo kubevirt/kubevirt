@@ -312,7 +312,7 @@ func (c *EvacuationController) execute(key string) error {
 
 	node := obj.(*k8sv1.Node)
 
-	vmis, err := c.listVMIsOnNode(node.Name)
+	vmis, err := controller.VMIsOnNode(c.vmiIndexer, node.Name)
 	if err != nil {
 		return fmt.Errorf("failed to list VMIs on node: %v", err)
 	}
@@ -420,18 +420,6 @@ func vmisToMigrate(node *k8sv1.Node, vmisOnNode []*virtv1.VirtualMachineInstance
 		vmisToMigrate = evictedVMIs
 	}
 	return vmisToMigrate
-}
-
-func (c *EvacuationController) listVMIsOnNode(nodeName string) ([]*virtv1.VirtualMachineInstance, error) {
-	objs, err := c.vmiIndexer.ByIndex("node", nodeName)
-	if err != nil {
-		return nil, err
-	}
-	vmis := []*virtv1.VirtualMachineInstance{}
-	for _, obj := range objs {
-		vmis = append(vmis, obj.(*virtv1.VirtualMachineInstance))
-	}
-	return vmis, nil
 }
 
 func (c *EvacuationController) filterRunningNonMigratingVMIs(vmis []*virtv1.VirtualMachineInstance, migrations []*virtv1.VirtualMachineInstanceMigration) (migrateable []*virtv1.VirtualMachineInstance, nonMigrateable []*virtv1.VirtualMachineInstance) {
