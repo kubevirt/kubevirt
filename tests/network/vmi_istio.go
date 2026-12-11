@@ -217,7 +217,7 @@ var istioTests = func(vmType VMType) {
 				const containerCompletionWaitTime = 60
 				Eventually(func() error {
 					return allContainersCompleted(sourcePodName)
-				}, containerCompletionWaitTime, time.Second).Should(Succeed(), fmt.Sprintf("all containers should complete in source virt-launcher pod"))
+				}, containerCompletionWaitTime, time.Second).Should(Succeed(), "all containers should complete in source virt-launcher pod")
 			})
 		})
 		Describe("SSH traffic", func() {
@@ -284,9 +284,15 @@ var istioTests = func(vmType VMType) {
 		Describe("Inbound traffic", func() {
 			Context("With PeerAuthentication enforcing mTLS", func() {
 				BeforeEach(func() {
-					peerAuthenticationRes := schema.GroupVersionResource{Group: "security.istio.io", Version: istioAPIVersion, Resource: "peerauthentications"}
+					peerAuthenticationRes := schema.GroupVersionResource{
+						Group:    "security.istio.io",
+						Version:  istioAPIVersion,
+						Resource: "peerauthentications",
+					}
 					peerAuthentication := generateStrictPeerAuthentication()
-					_, err := virtClient.DynamicClient().Resource(peerAuthenticationRes).Namespace(namespace).Create(context.Background(), peerAuthentication, metav1.CreateOptions{})
+					_, err := virtClient.DynamicClient().Resource(peerAuthenticationRes).Namespace(namespace).Create(
+						context.Background(), peerAuthentication, metav1.CreateOptions{},
+					)
 					Expect(err).ShouldNot(HaveOccurred())
 				})
 				Context("With VMI having explicit ports specified", func() {
@@ -355,7 +361,9 @@ var istioTests = func(vmType VMType) {
 				By("Starting VirtualMachineInstance")
 				serverVMI = libvmops.RunVMIAndExpectLaunch(serverVMI, flags.StartupTimeoutSecondsHuge())
 
-				serverVMIService := netservice.BuildSpec("vmi-server", vmiServerTestPort, vmiServerTestPort, vmiAppSelectorKey, vmiServerAppSelectorValue)
+				serverVMIService := netservice.BuildSpec(
+					"vmi-server", vmiServerTestPort, vmiServerTestPort, vmiAppSelectorKey, vmiServerAppSelectorValue,
+				)
 				_, err := virtClient.CoreV1().Services(namespace).Create(context.Background(), serverVMIService, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 
@@ -366,13 +374,17 @@ var istioTests = func(vmType VMType) {
 				By("Creating Istio VirtualService")
 				virtualServicesRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "virtualservices"}
 				virtualService := generateVirtualService()
-				_, err = virtClient.DynamicClient().Resource(virtualServicesRes).Namespace(namespace).Create(context.TODO(), virtualService, metav1.CreateOptions{})
+				_, err = virtClient.DynamicClient().Resource(virtualServicesRes).Namespace(namespace).Create(
+					context.TODO(), virtualService, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Creating Istio DestinationRule")
 				destinationRulesRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "destinationrules"}
 				destinationRule := generateDestinationRule()
-				_, err = virtClient.DynamicClient().Resource(destinationRulesRes).Namespace(namespace).Create(context.TODO(), destinationRule, metav1.CreateOptions{})
+				_, err = virtClient.DynamicClient().Resource(destinationRulesRes).Namespace(namespace).Create(
+					context.TODO(), destinationRule, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Creating Istio Gateway")
@@ -382,7 +394,9 @@ var istioTests = func(vmType VMType) {
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Getting Istio ingressgateway IP")
-				ingressGatewayService, err := virtClient.CoreV1().Services(istioNamespace).Get(context.TODO(), "istio-ingressgateway", metav1.GetOptions{})
+				ingressGatewayService, err := virtClient.CoreV1().Services(istioNamespace).Get(
+					context.TODO(), "istio-ingressgateway", metav1.GetOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 				ingressGatewayServiceIP = ingressGatewayService.Spec.ClusterIP
 			})
@@ -428,7 +442,9 @@ var istioTests = func(vmType VMType) {
 				BeforeEach(func() {
 					sidecarRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "sidecars"}
 					registryOnlySidecar := generateRegistryOnlySidecar()
-					_, err := virtClient.DynamicClient().Resource(sidecarRes).Namespace(namespace).Create(context.TODO(), registryOnlySidecar, metav1.CreateOptions{})
+					_, err := virtClient.DynamicClient().Resource(sidecarRes).Namespace(namespace).Create(
+						context.TODO(), registryOnlySidecar, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 				})
 
@@ -485,7 +501,12 @@ func prepareIstioNetwork(virtClient kubecli.KubevirtClient, namespace string) er
 	return err
 }
 
-func startIstioVMI(virtClient kubecli.KubevirtClient, namespace string, vmType VMType, ports []v1.Port) (vmi *v1.VirtualMachineInstance, err error) {
+func startIstioVMI(
+	virtClient kubecli.KubevirtClient,
+	namespace string,
+	vmType VMType,
+	ports []v1.Port,
+) (vmi *v1.VirtualMachineInstance, err error) {
 	// Enable sidecar injection only while creating the VMI and its launcher.
 	err = libnamespace.AddLabelToNamespace(virtClient, namespace, istioInjectNamespaceLabel, "enabled")
 	if err != nil {
