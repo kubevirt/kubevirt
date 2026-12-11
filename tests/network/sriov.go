@@ -284,12 +284,12 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				// the guest-agent.
 				var sriovIfaceName string
 				Eventually(func() error {
-					vmi, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					updatedVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 					if err != nil {
 						return err
 					}
 
-					ifaceStatus := vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, sriovnet1)
+					ifaceStatus := vmispec.LookupInterfaceStatusByName(updatedVMI.Status.Interfaces, sriovnet1)
 					if ifaceStatus == nil {
 						return fmt.Errorf("interface status for %q was not found", sriovnet1)
 					}
@@ -314,7 +314,6 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 
 		Context("memory hotplug", Serial, decorators.RequiresTwoSchedulableNodes, func() {
 			BeforeEach(func() {
-				virtClient := kubevirt.Client()
 				updateStrategy := &v1.KubeVirtWorkloadUpdateStrategy{
 					WorkloadUpdateMethods: []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate},
 				}
@@ -654,12 +653,12 @@ func defaultCloudInitNetworkData() string {
 func findIfaceByMAC(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineInstance, mac string, timeout time.Duration) (string, error) {
 	var ifaceName string
 	err := virtwait.PollImmediately(5*time.Second, timeout, func(ctx context.Context) (done bool, err error) {
-		vmi, err := virtClient.VirtualMachineInstance(vmi.GetNamespace()).Get(ctx, vmi.GetName(), metav1.GetOptions{})
+		updatedVMI, err := virtClient.VirtualMachineInstance(vmi.GetNamespace()).Get(ctx, vmi.GetName(), metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
 
-		ifaceName, err = getInterfaceNameByMAC(vmi, mac)
+		ifaceName, err = getInterfaceNameByMAC(updatedVMI, mac)
 		if err != nil {
 			return false, nil
 		}
