@@ -2204,7 +2204,19 @@ func (c *Controller) updateResourceQuota(_, cur any) {
 // When a resourceQuota is deleted, figure out if there are pending migration in the namespace
 // if there are we should push them into the queue to accelerate the target creation process
 func (c *Controller) deleteResourceQuota(obj any) {
-	resourceQuota := obj.(*k8sv1.ResourceQuota)
+	resourceQuota, ok := obj.(*k8sv1.ResourceQuota)
+	if !ok {
+		tombstone, ok := obj.(cache.DeletedFinalStateUnknown)
+		if !ok {
+			log.Log.Reason(fmt.Errorf("couldn't get object from tombstone %+v", obj)).Error(failedToProcessDeleteNotificationErrMsg)
+			return
+		}
+		resourceQuota, ok = tombstone.Obj.(*k8sv1.ResourceQuota)
+		if !ok {
+			log.Log.Reason(fmt.Errorf("tombstone contained object that is not a resource quota %#v", obj)).Error(failedToProcessDeleteNotificationErrMsg)
+			return
+		}
+	}
 	log.Log.V(4).Object(resourceQuota).Infof("ResourceQuota deleted")
 	objs, _ := c.migrationIndexer.ByIndex(cache.NamespaceIndex, resourceQuota.Namespace)
 	for _, obj := range objs {
