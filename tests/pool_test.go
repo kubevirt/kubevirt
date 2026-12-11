@@ -49,6 +49,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/pointer"
 	cd "kubevirt.io/kubevirt/tests/containerdisk"
 	"kubevirt.io/kubevirt/tests/decorators"
+	"kubevirt.io/kubevirt/tests/framework/checks"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
 	"kubevirt.io/kubevirt/tests/libstorage"
@@ -117,11 +118,14 @@ var _ = Describe("[sig-compute]VirtualMachinePool", decorators.SigCompute, func(
 			return pool.Status.Replicas
 		}, 90*time.Second, time.Second).Should(Equal(int32(scale)))
 
-		vms, err := virtClient.VirtualMachine(testsuite.NamespaceTestDefault).List(context.Background(), metav1.ListOptions{
-			LabelSelector: labelSelectorToString(pool.Spec.Selector),
-		})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(filterNotDeletedVMsOwnedByPool(pool.Name, vms)).To(HaveLen(int(scale)))
+		By("Checking the number of VirtualMachines")
+		Eventually(func() int {
+			vms, err := virtClient.VirtualMachine(testsuite.NamespaceTestDefault).List(context.Background(), metav1.ListOptions{
+				LabelSelector: labelSelectorToString(pool.Spec.Selector),
+			})
+			Expect(err).ToNot(HaveOccurred())
+			return len(filterNotDeletedVMsOwnedByPool(pool.Name, vms))
+		}, 90*time.Second, time.Second).Should(Equal(int(scale)))
 	}
 	createVirtualMachinePool := func(pool *poolv1.VirtualMachinePool) *poolv1.VirtualMachinePool {
 		pool, err = virtClient.VirtualMachinePool(testsuite.NamespaceTestDefault).Create(context.Background(), pool, metav1.CreateOptions{})
@@ -142,10 +146,15 @@ var _ = Describe("[sig-compute]VirtualMachinePool", decorators.SigCompute, func(
 			libdv.WithStorage(libdv.StorageWithStorageClass(sc)),
 		)
 
+		memory := "128Mi"
+		if checks.IsARM64(testsuite.Arch) {
+			memory = "256Mi"
+		}
+
 		vm := libvmi.NewVirtualMachine(
 			libvmi.New(
 				libvmi.WithDataVolume("disk0", dataVolume.Name),
-				libvmi.WithMemoryRequest("100M"),
+				libvmi.WithMemoryRequest(memory),
 			),
 			libvmi.WithDataVolumeTemplate(dataVolume),
 		)
