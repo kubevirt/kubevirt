@@ -35,7 +35,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/safepath"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	"kubevirt.io/kubevirt/pkg/unsafepath"
-	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 	virt_chroot "kubevirt.io/kubevirt/pkg/virt-handler/virt-chroot"
@@ -68,7 +67,6 @@ type mounter struct {
 	needsBindMountFunc         needsBindMountFunc
 	socketPathGetter           containerdisk.SocketPathGetter
 	kernelBootSocketPathGetter containerdisk.KernelBootSocketPathGetter
-	clusterConfig              *virtconfig.ClusterConfig
 	nodeIsolationResult        isolation.IsolationResult
 }
 
@@ -93,7 +91,7 @@ type kernelArtifacts struct {
 	initrd *safepath.Path
 }
 
-func NewMounter(isoDetector isolation.PodIsolationDetector, checkpointManager checkpoint.CheckpointManager, clusterConfig *virtconfig.ClusterConfig) Mounter {
+func NewMounter(isoDetector isolation.PodIsolationDetector, checkpointManager checkpoint.CheckpointManager) Mounter {
 	return &mounter{
 		mountRecords:               make(map[types.UID]*vmiMountTargetRecord),
 		podIsolationDetector:       isoDetector,
@@ -102,7 +100,6 @@ func NewMounter(isoDetector isolation.PodIsolationDetector, checkpointManager ch
 		needsBindMountFunc:         newNeedsBindMountFunc(""),
 		socketPathGetter:           containerdisk.NewSocketPathGetter(""),
 		kernelBootSocketPathGetter: containerdisk.NewKernelBootSocketPathGetter(""),
-		clusterConfig:              clusterConfig,
 		nodeIsolationResult:        isolation.NodeIsolationResult(),
 	}
 }
@@ -227,14 +224,13 @@ func (m *mounter) setAddMountTargetRecordHelper(vmi *v1.VirtualMachineInstance, 
 // Mount takes a vmi and mounts all container disks of the VMI, so that they are visible for the qemu process.
 // Additionally qcow2 images are validated if "verify" is true. The validation happens with rlimits set, to avoid DOS.
 func (m *mounter) MountAndVerify(vmi *v1.VirtualMachineInstance) error {
-	if m.clusterConfig.ImageVolumeEnabled() {
-		bindMountNeeded, err := m.needsBindMountFunc(vmi)
-		if err != nil {
-			return fmt.Errorf("fail to detect if bind mount needed for vmi: %s in namespace: %v. err: %v", vmi.Name, vmi.Namespace, err)
-		}
-		if !bindMountNeeded {
-			return nil
-		}
+	// Only old virt-launcher pods, created before ImageVolume was GA, need a bind mount.
+	bindMountNeeded, err := m.needsBindMountFunc(vmi)
+	if err != nil {
+		return fmt.Errorf("fail to detect if bind mount needed for vmi: %s in namespace: %v. err: %v", vmi.Name, vmi.Namespace, err)
+	}
+	if !bindMountNeeded {
+		return nil
 	}
 
 	record := vmiMountTargetRecord{}
@@ -304,7 +300,7 @@ func (m *mounter) MountAndVerify(vmi *v1.VirtualMachineInstance) error {
 			}
 		}
 	}
-	err := m.mountKernelArtifacts(vmi, true)
+	err = m.mountKernelArtifacts(vmi, true)
 	if err != nil {
 		return fmt.Errorf("error mounting kernel artifacts: %v", err)
 	}
@@ -364,14 +360,13 @@ func (m *mounter) Unmount(vmi *v1.VirtualMachineInstance) error {
 }
 
 func (m *mounter) ContainerDisksReady(vmi *v1.VirtualMachineInstance, notInitializedSince time.Time) (bool, error) {
-	if m.clusterConfig.ImageVolumeEnabled() {
-		bindMountNeeded, err := m.needsBindMountFunc(vmi)
-		if err != nil {
-			return false, fmt.Errorf("fail to detect if bind mount needed for vmi: %s in namespace: %v. err: %v", vmi.Name, vmi.Namespace, err)
-		}
-		if !bindMountNeeded {
-			return true, nil
-		}
+	// Only old virt-launcher pods, created before ImageVolume was GA, need a bind mount.
+	bindMountNeeded, err := m.needsBindMountFunc(vmi)
+	if err != nil {
+		return false, fmt.Errorf("fail to detect if bind mount needed for vmi: %s in namespace: %v. err: %v", vmi.Name, vmi.Namespace, err)
+	}
+	if !bindMountNeeded {
+		return true, nil
 	}
 	for i, volume := range vmi.Spec.Volumes {
 		if volume.ContainerDisk != nil {

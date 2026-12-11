@@ -69,15 +69,6 @@ const (
 	// in Kubernetes 1.30 as Beta and was graduated in 1.32.
 	NodeRestrictionGate = "NodeRestriction"
 
-	// Owner: @Barakmor1
-	// Alpha: v1.6.0
-	// Beta: v1.7.0
-	//
-	// ImageVolume The ImageVolume FG in KubeVirt uses Kubernetes ImageVolume FG to eliminate
-	// the need for an extra container for containerDisk, improving security by avoiding
-	// bind mounts in virt-handler.
-	ImageVolume = "ImageVolume"
-
 	// Owner: sig-storage / @ShellyKa13
 	// Alpha: v1.6.0
 	// Beta: v1.10.0
@@ -354,7 +345,6 @@ const (
 )
 
 func init() {
-	RegisterFeatureGate(FeatureGate{Name: ImageVolume, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: CPUManager, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: IgnitionGate, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: HypervStrictCheckGate, State: Alpha})

@@ -172,7 +172,7 @@ var _ = Describe("ContainerDisk", func() {
 					libvmi.WithMemoryLimit("64M"),
 				)
 
-				containers := GenerateContainers(vmi, clusterConfig, nil, "libvirt-runtime", "/var/run/libvirt")
+				containers := []k8sv1.Container{CreateImageVolumeInitContainer(vmi, clusterConfig, "r0", someImage, "")}
 
 				Expect(containers[0].Resources.Requests).To(ContainElements(*expectedReq.Cpu(), *expectedReq.Memory(), *expectedReq.StorageEphemeral()))
 				Expect(containers[0].Resources.Limits).To(BeEquivalentTo(expectedLimit))
@@ -218,7 +218,7 @@ var _ = Describe("ContainerDisk", func() {
 					libvmi.WithContainerDisk("r0", someImage),
 				)
 
-				containers := GenerateContainers(vmi, clusterConfig, nil, "libvirt-runtime", "/var/run/libvirt")
+				containers := []k8sv1.Container{CreateImageVolumeInitContainer(vmi, clusterConfig, "r0", someImage, "")}
 
 				Expect(containers[0].Resources.Requests).To(ContainElements(*expectedReq.Cpu(), *expectedReq.Memory(), *expectedReq.StorageEphemeral()))
 				Expect(containers[0].Resources.Limits).To(BeEquivalentTo(expectedLimit))
@@ -256,7 +256,7 @@ var _ = Describe("ContainerDisk", func() {
 					libvmi.WithContainerDisk("r0", someImage),
 				)
 
-				containers := GenerateContainers(vmi, clusterConfig, nil, "libvirt-runtime", "/var/run/libvirt")
+				containers := []k8sv1.Container{CreateImageVolumeInitContainer(vmi, clusterConfig, "r0", someImage, "")}
 
 				expectedEphemeralStorageRequest := resource.MustParse(ephemeralStorageOverheadSize)
 
@@ -270,23 +270,6 @@ var _ = Describe("ContainerDisk", func() {
 				}
 			})
 
-			It("by verifying container generation", func() {
-				clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-					SupportContainerResources: []v1.SupportContainerResources{},
-				})
-
-				By("Creating a new VMI with multiple container disks")
-				vmi := libvmi.New(
-					libvmi.WithContainerDiskAndPullPolicy("r1", someImage, "Always"),
-					libvmi.WithContainerDiskAndPullPolicy("r0", someImage, "Always"),
-				)
-
-				By("Generating containers with the given VMI and cluster configuration")
-				containers := GenerateContainers(vmi, clusterConfig, nil, "libvirt-runtime", "bin-volume")
-				Expect(containers).To(HaveLen(2))
-				Expect(containers[0].ImagePullPolicy).To(Equal(k8sv1.PullAlways))
-				Expect(containers[1].ImagePullPolicy).To(Equal(k8sv1.PullAlways))
-			})
 			Context("which checks socket paths", func() {
 
 				var vmi *v1.VirtualMachineInstance
@@ -339,10 +322,6 @@ var _ = Describe("ContainerDisk", func() {
 
 		Context("should use the right containerID", func() {
 			It("for a new migration pod with two containerDisks", func() {
-				clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-					SupportContainerResources: []v1.SupportContainerResources{},
-				})
-
 				By("Creating a new VMI with container and non-container disks")
 				vmi := libvmi.New(
 					libvmi.WithContainerDisk("disk1", someImage),
@@ -352,21 +331,13 @@ var _ = Describe("ContainerDisk", func() {
 
 				pod := createMigrationSourcePod(vmi)
 
-				imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod, false)
+				imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(imageIDs).To(HaveKeyWithValue("disk1", "someimage@sha256:0"))
 				Expect(imageIDs).To(HaveKeyWithValue("disk2", "someimage@sha256:1"))
 				Expect(imageIDs).To(HaveLen(2))
-
-				newContainers := GenerateContainers(vmi, clusterConfig, imageIDs, "a-name", "something")
-				Expect(newContainers[0].Image).To(Equal("someimage@sha256:0"))
-				Expect(newContainers[1].Image).To(Equal("someimage@sha256:1"))
 			})
 			It("for a new migration pod with a containerDisk and a kernel image", func() {
-				clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-					SupportContainerResources: []v1.SupportContainerResources{},
-				})
-
 				By("Creating a new VMI with a container disk and a kernel boot image")
 				vmi := libvmi.New(
 					libvmi.WithKernelBootContainer(someImage),
@@ -377,17 +348,11 @@ var _ = Describe("ContainerDisk", func() {
 				pod := createMigrationSourcePod(vmi)
 
 				By("Extracting image IDs from the source pod")
-				imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod, false)
+				imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(imageIDs).To(HaveKeyWithValue("disk1", "someimage@sha256:0"))
 				Expect(imageIDs).To(HaveKeyWithValue("kernel-boot-volume", "someimage@sha256:bootcontainer"))
 				Expect(imageIDs).To(HaveLen(2))
-
-				newContainers := GenerateContainers(vmi, clusterConfig, imageIDs, "a-name", "something")
-				newBootContainer := GenerateKernelBootContainer(vmi, clusterConfig, imageIDs, "a-name", "something")
-				newContainers = append(newContainers, *newBootContainer)
-				Expect(newContainers[0].Image).To(Equal("someimage@sha256:0"))
-				Expect(newContainers[1].Image).To(Equal("someimage@sha256:bootcontainer"))
 			})
 
 			It("should fail if it can't detect a reproducible imageID", func() {
@@ -400,12 +365,12 @@ var _ = Describe("ContainerDisk", func() {
 				pod := createMigrationSourcePod(vmi)
 				pod.Status.ContainerStatuses[0].ImageID = "rubbish"
 
-				_, err := ExtractImageIDsFromSourcePod(vmi, pod, false)
+				_, err := ExtractImageIDsFromSourcePod(vmi, pod)
 				Expect(err).To(HaveOccurred())
 				Expect(err.Error()).To(Equal(`failed to identify image digest for container "someimage:v1.2.3.4" with id "rubbish"`))
 			})
 
-			Context("with imageVolumeEnabled", func() {
+			Context("from a source pod with ImageVolumes", func() {
 				var expectedDigests map[string]string
 
 				BeforeEach(func() {
@@ -418,7 +383,7 @@ var _ = Describe("ContainerDisk", func() {
 				DescribeTable("should extract image IDs",
 					func(vmi *v1.VirtualMachineInstance, podBuilder func(*v1.VirtualMachineInstance) *k8sv1.Pod, expectedImageIDs map[string]string) {
 						pod := podBuilder(vmi)
-						imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod, true)
+						imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod)
 						Expect(err).ToNot(HaveOccurred())
 						Expect(imageIDs).To(Equal(expectedImageIDs))
 					},
@@ -523,13 +488,9 @@ var _ = Describe("ContainerDisk", func() {
 					libvmi.WithContainerDisk("disk1", someImage),
 				)
 
-				pod := createMigrationSourcePod(vmi)
-				imageIDs, err := ExtractImageIDsFromSourcePod(vmi, pod, false)
-				Expect(err).ToNot(HaveOccurred())
+				newContainer := CreateImageVolumeInitContainer(vmi, clusterConfig, "disk1", someImage, "")
 
-				newContainers := GenerateContainers(vmi, clusterConfig, imageIDs, "a-name", "something")
-
-				testFunc(&newContainers[0])
+				testFunc(&newContainer)
 			},
 				Entry("AllowPrivilegeEscalation should be false", func(c *k8sv1.Container) {
 					Expect(*c.SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
@@ -542,29 +503,30 @@ var _ = Describe("ContainerDisk", func() {
 	})
 })
 
+// createMigrationSourcePod creates an old style source pod, where every
+// containerDisk and the kernel boot image run as a sidecar container.
 func createMigrationSourcePod(vmi *v1.VirtualMachineInstance) *k8sv1.Pod {
-	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-		SupportContainerResources: []v1.SupportContainerResources{},
-	})
 	pod := &k8sv1.Pod{Status: k8sv1.PodStatus{}}
-	containers := GenerateContainers(vmi, clusterConfig, nil, "a-name", "something")
 
-	for idx, container := range containers {
-		status := k8sv1.ContainerStatus{
-			Name:    container.Name,
-			Image:   container.Image,
+	idx := 0
+	for _, volume := range vmi.Spec.Volumes {
+		if volume.ContainerDisk == nil {
+			continue
+		}
+		pod.Status.ContainerStatuses = append(pod.Status.ContainerStatuses, k8sv1.ContainerStatus{
+			Name:    "volume" + volume.Name,
+			Image:   volume.ContainerDisk.Image,
 			ImageID: fmt.Sprintf("finalimg@sha256:%v", idx),
-		}
-		pod.Status.ContainerStatuses = append(pod.Status.ContainerStatuses, status)
+		})
+		idx++
 	}
-	bootContainer := GenerateKernelBootContainer(vmi, clusterConfig, nil, "a-name", "something")
-	if bootContainer != nil {
-		status := k8sv1.ContainerStatus{
-			Name:    bootContainer.Name,
-			Image:   bootContainer.Image,
+	if vmi.Spec.Domain.Firmware != nil && vmi.Spec.Domain.Firmware.KernelBoot != nil &&
+		vmi.Spec.Domain.Firmware.KernelBoot.Container != nil {
+		pod.Status.ContainerStatuses = append(pod.Status.ContainerStatuses, k8sv1.ContainerStatus{
+			Name:    "volume" + KernelBootVolumeName,
+			Image:   vmi.Spec.Domain.Firmware.KernelBoot.Container.Image,
 			ImageID: fmt.Sprintf("finalimg@sha256:%v", "bootcontainer"),
-		}
-		pod.Status.ContainerStatuses = append(pod.Status.ContainerStatuses, status)
+		})
 	}
 
 	return pod

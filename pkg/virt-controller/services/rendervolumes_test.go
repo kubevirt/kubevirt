@@ -21,7 +21,6 @@ var _ = Describe("Container spec renderer", func() {
 	var vsr *VolumeRenderer
 
 	const (
-		containerDisk     = "cdisk1"
 		ephemeralDisk     = "disk1"
 		namespace         = "ns1"
 		virtShareDir      = "dir1"
@@ -31,7 +30,7 @@ var _ = Describe("Container spec renderer", func() {
 	Context("without any options", func() {
 		BeforeEach(func() {
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir)
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir)
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -43,7 +42,7 @@ var _ = Describe("Container spec renderer", func() {
 			Expect(vsr.Mounts()).To(ConsistOf(defaultVolumeMounts()))
 		})
 
-		It("to feature the private, public, sockets, virt-bin-share-dir, libvirt-runtime, ephemeral, and container disk volumes", func() {
+		It("to feature the private, public, sockets, virt-bin-share-dir, libvirt-runtime, and ephemeral volumes", func() {
 			Expect(vsr.Volumes()).To(ConsistOf(defaultVolumes()))
 		})
 	})
@@ -69,7 +68,7 @@ var _ = Describe("Container spec renderer", func() {
 			}
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{ephemeralVolumeOption}, nil))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{ephemeralVolumeOption}, nil))
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -128,7 +127,7 @@ var _ = Describe("Container spec renderer", func() {
 			}
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{hostDisk}, nil))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{hostDisk}, nil))
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -185,7 +184,7 @@ var _ = Describe("Container spec renderer", func() {
 			}
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{cloudInitConfig}, nil))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{cloudInitConfig}, nil))
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -260,7 +259,7 @@ var _ = Describe("Container spec renderer", func() {
 			}
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{dataVolume}, nil))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withVMIVolumes(pvcStore, []v1.Volume{dataVolume}, nil))
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -308,7 +307,7 @@ var _ = Describe("Container spec renderer", func() {
 			disk := v1.Disk{Name: downwardAPIVolumeName}
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withVMIConfigVolumes([]v1.Disk{disk}, []v1.Volume{downwardAPIVolume}))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withVMIConfigVolumes([]v1.Disk{disk}, []v1.Volume{downwardAPIVolume}))
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -344,7 +343,7 @@ var _ = Describe("Container spec renderer", func() {
 			vmi := &v1.VirtualMachineInstance{}
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withBackendStorage(vmi, backendStoragePVC))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withBackendStorage(vmi, backendStoragePVC))
 			Expect(err).NotTo(HaveOccurred())
 
 			expectedMount := k8sv1.VolumeMount{
@@ -366,7 +365,7 @@ var _ = Describe("Container spec renderer", func() {
 			)
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withBackendStorage(vmi, backendStoragePVC))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withBackendStorage(vmi, backendStoragePVC))
 			Expect(err).NotTo(HaveOccurred())
 
 			expectedVolume := k8sv1.Volume{
@@ -403,7 +402,7 @@ var _ = Describe("Container spec renderer", func() {
 			vmi := libvmi.New(libvmi.WithTPM(true))
 
 			var err error
-			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withBackendStorage(vmi, backendStoragePVC))
+			vsr, err = NewVolumeRenderer(make(map[string]string), namespace, ephemeralDisk, virtShareDir, withBackendStorage(vmi, backendStoragePVC))
 			Expect(err).NotTo(HaveOccurred())
 
 			expectedMount := k8sv1.VolumeMount{
@@ -443,21 +442,15 @@ func defaultVolumes() []k8sv1.Volume {
 		}, {
 			Name:         "ephemeral-disks",
 			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
-		}, {
-			Name:         "container-disks",
-			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		},
 	}
 }
 
 func defaultVolumeMounts() []k8sv1.VolumeMount {
-	hostToContainerPropagation := k8sv1.MountPropagationHostToContainer
-
 	return []k8sv1.VolumeMount{
 		{Name: "private", MountPath: "/var/run/kubevirt-private"},
 		{Name: "public", MountPath: "/var/run/kubevirt"},
 		{Name: "ephemeral-disks", MountPath: "disk1"},
-		{Name: "container-disks", MountPath: "cdisk1", MountPropagation: &hostToContainerPropagation},
 		{Name: "libvirt-runtime", MountPath: "/var/run/libvirt"},
 		{Name: "sockets", MountPath: "dir1/sockets"},
 	}

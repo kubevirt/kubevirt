@@ -99,7 +99,6 @@ type clusterConfigProvider interface {
 var _ clusterConfigProvider = (*virtconfig.ClusterConfig)(nil)
 
 const (
-	containerDisks          = "container-disks"
 	hotplugDisks            = "hotplug-disks"
 	hookSidecarSocks        = "hook-sidecar-sockets"
 	pluginSocketsVolumeName = "kubevirt-plugin-sockets"
@@ -369,7 +368,7 @@ func (t *TemplateService) RenderMigrationManifest(vmi *v1.VirtualMachineInstance
 		return nil, ErrCPUsFromDRANotMigratable
 	}
 
-	reproducibleImageIDs, err := containerdisk.ExtractImageIDsFromSourcePod(vmi, sourcePod, t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume))
+	reproducibleImageIDs, err := containerdisk.ExtractImageIDsFromSourcePod(vmi, sourcePod)
 	if err != nil {
 		return nil, fmt.Errorf("can not proceed with the migration when no reproducible image digest can be detected: %v", err)
 	}
@@ -513,9 +512,6 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 		if nonRoot {
 			args = append(args, "--run-as-nonroot")
 		}
-		if t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume) {
-			args = append(args, "--image-volume")
-		}
 		if t.clusterConfig.IsFeatureGateEnabled(featuregate.MDevVGPULiveMigration) {
 			args = append(args, "--vgpu-dedicated-hook")
 		}
@@ -595,16 +591,6 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 	// Make sure the compute container is always the first since the mutating webhook shipped with the sriov operator
 	// for adding the requested resources to the pod will add them to the first container of the list
 	containers := []k8sv1.Container{compute}
-	if !t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume) {
-		containersDisks := containerdisk.GenerateContainers(vmi, t.clusterConfig, imageIDs, containerDisks, virtBinDir)
-		containers = append(containers, containersDisks...)
-
-		kernelBootContainer := containerdisk.GenerateKernelBootContainer(vmi, t.clusterConfig, imageIDs, containerDisks, virtBinDir)
-		if kernelBootContainer != nil {
-			log.Log.Object(vmi).Infof("kernel boot container generated")
-			containers = append(containers, *kernelBootContainer)
-		}
-	}
 
 	virtiofsContainers := generateVirtioFSContainers(vmi, t.launcherImage, t.clusterConfig)
 	if virtiofsContainers != nil {
@@ -686,20 +672,7 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 		cpBinaryOpts = append(cpBinaryOpts, WithNonRoot(userId))
 	}
 
-	if !t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume) && (HaveContainerDiskVolume(vmi.Spec.Volumes) || vmitrait.HasKernelBootContainerImage(vmi)) {
-		initContainers = append(
-			initContainers,
-			NewContainerSpecRenderer("container-disk-binary", t.launcherImage, t.clusterConfig.GetImagePullPolicy(), cpBinaryOpts...).Render())
-
-		// this causes containerDisks to be pre-pulled before virt-launcher starts.
-		initContainers = append(initContainers, containerdisk.GenerateInitContainers(vmi, t.clusterConfig, imageIDs, containerDisks, virtBinDir)...)
-
-		kernelBootInitContainer := containerdisk.GenerateKernelBootInitContainer(vmi, t.clusterConfig, imageIDs, containerDisks, virtBinDir)
-		if kernelBootInitContainer != nil {
-			initContainers = append(initContainers, *kernelBootInitContainer)
-		}
-	} else if t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume) && vmi.Annotations[v1.ImageVolumeSkipDigestResolutionAnnotation] != "true" &&
-		shouldAddLauncherBinaryVolume(vmi, imageIDs) {
+	if vmi.Annotations[v1.ImageVolumeSkipDigestResolutionAnnotation] != "true" && shouldAddLauncherBinaryVolume(vmi, imageIDs) {
 		// Copy the container-disk binary to the shared EmptyDir.
 		// Uses a distinct name from "container-disk-binary" to avoid triggering the
 		// old bind-mount path detection in virt-handler.
@@ -1003,15 +976,12 @@ func (t *TemplateService) newContainerSpecRenderer(vmi *v1.VirtualMachineInstanc
 }
 
 func (t *TemplateService) newVolumeRenderer(vmi *v1.VirtualMachineInstance, imageIDs map[string]string, namespace string, requestedHookSidecarList hooks.HookSidecarList, backendStoragePVCName string) (*VolumeRenderer, error) {
-	imageVolumeFeatureGateEnabled := t.clusterConfig.IsFeatureGateEnabled(featuregate.ImageVolume)
 	volumeOpts := []VolumeRendererOption{
 		withVMIConfigVolumes(vmi.Spec.Domain.Devices.Disks, vmi.Spec.Volumes),
 		withVMIVolumes(t.persistentVolumeClaimStore, vmi.Spec.Volumes, vmi.Status.VolumeStatus),
 		withAccessCredentials(vmi.Spec.AccessCredentials),
 		withBackendStorage(vmi, backendStoragePVCName),
-	}
-	if imageVolumeFeatureGateEnabled {
-		volumeOpts = append(volumeOpts, withImageVolumes(vmi))
+		withImageVolumes(vmi),
 	}
 	if len(requestedHookSidecarList) != 0 {
 		volumeOpts = append(volumeOpts, withSidecarVolumes(requestedHookSidecarList))
@@ -1042,11 +1012,9 @@ func (t *TemplateService) newVolumeRenderer(vmi *v1.VirtualMachineInstance, imag
 	}
 
 	volumeRenderer, err := NewVolumeRenderer(
-		imageVolumeFeatureGateEnabled,
 		imageIDs,
 		namespace,
 		t.ephemeralDiskDir,
-		t.containerDiskDir,
 		t.virtShareDir,
 		volumeOpts...)
 
@@ -1427,15 +1395,6 @@ func appendUniqueImagePullSecret(secrets []k8sv1.LocalObjectReference, newsecret
 		return secrets
 	}
 	return append(secrets, newsecret)
-}
-
-func HaveContainerDiskVolume(volumes []v1.Volume) bool {
-	for _, volume := range volumes {
-		if volume.ContainerDisk != nil {
-			return true
-		}
-	}
-	return false
 }
 
 type templateServiceOption func(*TemplateService)

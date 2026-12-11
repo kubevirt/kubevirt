@@ -28,7 +28,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coreos/go-semver/semver"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -43,7 +42,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/tests/flags"
-	"kubevirt.io/kubevirt/tests/framework/checks"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/libkubevirt"
 	"kubevirt.io/kubevirt/tests/libnode"
@@ -130,16 +128,6 @@ func AdjustKubeVirtResource() {
 		}
 	}
 
-	// ImageVolume is enabled by default for k8s 1.35+ (image volume feature gate in kubelet).
-	// Disable it on older clusters to avoid CI failures.
-	k8sVersion, err := checks.GetKubernetesVersion()
-	ExpectWithOffset(1, err).ToNot(HaveOccurred())
-	if semver.New(k8sVersion).LessThan(*semver.New("1.35.0")) {
-		kv.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates = append(
-			kv.Spec.Configuration.DeveloperConfiguration.DisabledFeatureGates,
-			featuregate.ImageVolume,
-		)
-	}
 	kv.Spec.Configuration.ChangedBlockTrackingLabelSelectors = &v1.ChangedBlockTrackingSelectors{
 		VirtualMachineLabelSelector: &metav1.LabelSelector{
 			MatchLabels: cbt.CBTLabel,

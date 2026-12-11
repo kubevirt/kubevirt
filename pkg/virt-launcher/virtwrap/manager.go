@@ -258,10 +258,9 @@ type LibvirtDomainManager struct {
 	devAliasMap  map[string]string
 	devAliasLock sync.RWMutex
 
-	cpuSetGetter                  func() ([]int, error)
-	imageVolumeFeatureGateEnabled bool
-	firmwareAutoSelectionEnabled  bool
-	arm64SecureBootEnabled        bool
+	cpuSetGetter                 func() ([]int, error)
+	firmwareAutoSelectionEnabled bool
+	arm64SecureBootEnabled       bool
 
 	// Premigration hook server for VMI updates during migration
 	hookServer *premigrationhookserver.PreMigrationHookServer
@@ -319,7 +318,6 @@ func NewLibvirtDomainManager(
 	stopChan chan struct{},
 	diskMemoryLimitBytes int64,
 	cpuSetGetter func() ([]int, error),
-	imageVolumeEnabled bool,
 	hookServer *premigrationhookserver.PreMigrationHookServer,
 	hypervisorName string,
 	domainName string,
@@ -340,7 +338,6 @@ func NewLibvirtDomainManager(
 		stopChan,
 		diskMemoryLimitBytes,
 		cpuSetGetter,
-		imageVolumeEnabled,
 		hookServer,
 		hypervisorName,
 		domainName,
@@ -362,7 +359,6 @@ func newLibvirtDomainManager(
 	stopChan chan struct{},
 	diskMemoryLimitBytes int64,
 	cpuSetGetter func() ([]int, error),
-	imageVolumeEnabled bool,
 	hookServer *premigrationhookserver.PreMigrationHookServer,
 	hypervisorName string,
 	domainName string,
@@ -401,16 +397,15 @@ func newLibvirtDomainManager(
 		guestDiskSizes:       map[string]int64{},
 		domainInfoStats:      &stats.DomainJobInfo{},
 
-		metadataCache:                 metadataCache,
-		cpuSetGetter:                  cpuSetGetter,
-		imageVolumeFeatureGateEnabled: imageVolumeEnabled,
-		firmwareAutoSelectionEnabled:  firmwareAutoSelectionEnabled,
-		arm64SecureBootEnabled:        arm64SecureBootEnabled,
-		hookServer:                    hookServer,
-		hypervisorName:                hypervisorName,
-		hypervisorDeviceAvailable:     hypervisorDeviceAvailable,
-		iommuFD:                       -1,
-		allowCrossArchEmulation:       allowCrossArchEmulation,
+		metadataCache:                metadataCache,
+		cpuSetGetter:                 cpuSetGetter,
+		firmwareAutoSelectionEnabled: firmwareAutoSelectionEnabled,
+		arm64SecureBootEnabled:       arm64SecureBootEnabled,
+		hookServer:                   hookServer,
+		hypervisorName:               hypervisorName,
+		hypervisorDeviceAvailable:    hypervisorDeviceAvailable,
+		iommuFD:                      -1,
+		allowCrossArchEmulation:      allowCrossArchEmulation,
 	}
 
 	manager.hotplugHostDevicesInProgress = make(chan struct{}, maxConcurrentHotplugHostDevices)
@@ -1800,12 +1795,9 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 
 	domain := &api.Domain{}
 
-	if l.imageVolumeFeatureGateEnabled {
-		err := l.linkImageVolumeFilePaths(vmi)
-		if err != nil {
-			logger.Reason(err).Error("failed link ImageVolumeFilePaths")
-			return nil, err
-		}
+	if err := l.linkImageVolumeFilePaths(vmi); err != nil {
+		logger.Reason(err).Error("failed link ImageVolumeFilePaths")
+		return nil, err
 	}
 
 	c, err := l.generateConverterContext(vmi, allowEmulation, options, false)

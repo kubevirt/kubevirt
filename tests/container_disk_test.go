@@ -37,7 +37,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 
 	"kubevirt.io/kubevirt/tests/console"
 	cd "kubevirt.io/kubevirt/tests/containerdisk"
@@ -170,12 +169,7 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 
 	Describe("[rfe_id:4052][crit:high][vendor:cnv-qe@redhat.com][level:component]VMI disk permissions", decorators.WgS390x, decorators.WgArm64, func() {
 		Context("with ephemeral registry disk", func() {
-			It("[test_id:4299]should not have world write permissions", Serial, func() {
-				if checks.HasFeature(featuregate.ImageVolume) {
-					config.DisableFeatureGate(featuregate.ImageVolume)
-					DeferCleanup(config.EnableFeatureGate, featuregate.ImageVolume)
-				}
-
+			It("[test_id:4299]should not have world write permissions", func() {
 				vmi := libvmops.RunVMIAndExpectLaunch(libvmifact.NewAlpine(), flags.StartupTimeoutSecondsSmall())
 
 				By("Ensuring VMI is running by logging in")
@@ -200,7 +194,8 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 				readonlyImageOctalMode, err := exec.ExecuteCommandOnPod(
 					pod,
 					"compute",
-					[]string{"/usr/bin/bash", "-c", "stat -c %a /var/run/kubevirt/container-disks/disk_0.img"},
+					// disk_0.img is a symlink to the file in the image volume, so follow it with -L.
+					[]string{"/usr/bin/bash", "-c", "stat -L -c %a /var/run/kubevirt/container-disks/disk_0.img"},
 				)
 				Expect(err).ToNot(HaveOccurred())
 
@@ -214,15 +209,12 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 	// TODO: Once all containerDisk images are migrated to ORAS (see VEP 392),
 	// these dedicated ORAS tests can be dropped since the existing containerDisk
 	// tests would implicitly cover ORAS artifact support.
-	Describe("Starting a VMI from a raw ORAS artifact", decorators.ImageVolume, func() {
+	Describe("Starting a VMI from a raw ORAS artifact", func() {
 		BeforeEach(func() {
 			v, err := checks.GetKubernetesVersion()
 			Expect(err).ToNot(HaveOccurred())
 			if v < "1.35" {
 				Fail("this test requires Kubernetes version >= 1.35")
-			}
-			if !checks.HasFeature(featuregate.ImageVolume) {
-				Fail("ImageVolume feature gate is not enabled")
 			}
 		})
 
@@ -251,28 +243,14 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 		})
 	})
 
-	Describe("Simulate an upgrade from a version where ImageVolume was disabled to a version where it is enabled", Serial, decorators.ImageVolume, decorators.NoFlakeCheck, func() {
-		BeforeEach(func() {
-			v, err := checks.GetKubernetesVersion()
-			Expect(err).ToNot(HaveOccurred())
-			if v < "1.35" {
-				// Fail the test if the Kubernetes version is lower than 1.33
-				// ImageVolume won't work for versions < 1.33 because of this bug:
-				// https://github.com/kubernetes/kubernetes/pull/130394
-				// Additionally there is currently no way to enable k8s ImageVolume FG
-				// through kubevirtci. It is enabled by default since 1.35.
-				Fail("this test requires Kubernetes version >= 1.35")
-			}
-		})
-
-		DescribeTable("Migration from a source launcher with the bind mount workaround to a target launcher without the bind mount workaround should succeed when", func(vmi *v1.VirtualMachineInstance, loginTo console.LoginToFunction) {
-			config.DisableFeatureGate(featuregate.ImageVolume)
+	Describe("Live migration of a VMI with ImageVolume", func() {
+		DescribeTable("should succeed", func(vmi *v1.VirtualMachineInstance, loginTo console.LoginToFunction) {
 			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
-			By("Fetching virt-launcher pod without ImageVolume")
+			By("Fetching the source virt-launcher pod")
 			sourcePod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
-			Expect(sourcePod.Spec.InitContainers).To(ContainElement(HaveField("Name", "container-disk-binary")),
-				"without ImageVolume should include container-disk-binary init container to copy the container-disk binary")
-			config.EnableFeatureGate(featuregate.ImageVolume)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(sourcePod.Spec.InitContainers).ToNot(ContainElement(HaveField("Name", "container-disk-binary")),
+				"with ImageVolume should not include container-disk-binary init container")
 			By("Starting new migration and waiting for it to succeed")
 			migration := libmigration.New(vmi.Name, vmi.Namespace)
 			migration = libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(virtClient, migration)
@@ -280,7 +258,7 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 			By("Verifying Migration Succeeeds")
 			libmigration.ConfirmVMIPostMigration(virtClient, vmi, migration)
 
-			By("Fetching virt-launcher pod with ImageVolume")
+			By("Fetching the target virt-launcher pod")
 			vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			targetPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)

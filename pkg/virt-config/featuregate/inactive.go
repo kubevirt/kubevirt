@@ -228,6 +228,16 @@ const (
 	// KubevirtSeccompProfile installs a custom seccomp profile on each node and
 	// allows virt-launcher pods to reference it, enabling post-copy migration under PSA.
 	KubevirtSeccompProfile = "KubevirtSeccompProfile"
+
+	// Owner: @Barakmor1
+	// Alpha: v1.6.0
+	// Beta: v1.7.0
+	// GA: v1.11.0
+	//
+	// ImageVolume uses the Kubernetes ImageVolume feature to mount containerDisks and
+	// kernel boot images into virt-launcher. It removes the extra containers per disk
+	// and the bind mounts in virt-handler. Requires Kubernetes 1.35 or newer.
+	ImageVolume = "ImageVolume"
 )
 
 func init() {
@@ -277,4 +287,5 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: PodSecondaryInterfaceNamingUpgrade, State: GA})
 	RegisterFeatureGate(FeatureGate{Name: ExternalNetResourceInjection, State: GA})
 	RegisterFeatureGate(FeatureGate{Name: KubevirtSeccompProfile, State: GA})
+	RegisterFeatureGate(FeatureGate{Name: ImageVolume, State: GA})
 }

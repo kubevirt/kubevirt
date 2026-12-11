@@ -26,7 +26,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/testutils"
-	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -42,13 +41,6 @@ var _ = Describe("Container disk", func() {
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "kubevirt",
 					Namespace: "kubevirt",
-				},
-				Spec: v1.KubeVirtSpec{
-					Configuration: v1.KubeVirtConfiguration{
-						DeveloperConfiguration: &v1.DeveloperConfiguration{
-							DisabledFeatureGates: []string{featuregate.ImageVolume},
-						},
-					},
 				},
 			}, "amd64")
 			svc := NewTemplateService("kubevirt/virt-launcher",
@@ -91,8 +83,7 @@ var _ = Describe("Container disk", func() {
 
 			pod, err := svc.RenderLaunchManifest(vmi)
 			Expect(err).ToNot(HaveOccurred())
-			container := pod.Spec.Containers[1]
-			Expect(container.ImagePullPolicy).To(Equal(policy))
+			Expect(pod.Spec.Volumes).To(ContainElement(HaveField("Image", HaveField("PullPolicy", policy))))
 		},
 			Entry("pass through Never to the pod", "test@sha256:9c2b78e11c25b3fd0b24b0ed684a112052dff03eee4ca4bdcc4f3168f9a14396", k8sv1.PullNever),
 			Entry("pass through IfNotPresent to the pod", "test:latest", k8sv1.PullIfNotPresent),
