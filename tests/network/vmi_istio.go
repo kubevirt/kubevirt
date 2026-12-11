@@ -222,7 +222,7 @@ var istioTests = func(vmType VmType) {
 		Describe("SSH traffic", func() {
 			var bastionVMI *v1.VirtualMachineInstance
 			sshCommand := func(user, ipAddress string) string {
-				return fmt.Sprintf("ssh -y %s@%s\n", user, ipAddress)
+				return fmt.Sprintf("ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null %s@%s\n", user, ipAddress)
 			}
 			checkSSHConnection := func(vmi *v1.VirtualMachineInstance, vmiAddress string) error {
 				user := "doesntmatter"
@@ -236,7 +236,7 @@ var istioTests = func(vmType VmType) {
 			}
 
 			BeforeEach(func() {
-				bastionVMI = libvmifact.NewCirros(
+				bastionVMI = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithNetwork(v1.DefaultPodNetwork()),
 					libvmi.WithInterface(libvmi.NewInterface(
 						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
@@ -244,7 +244,7 @@ var istioTests = func(vmType VmType) {
 
 				bastionVMI, err = virtClient.VirtualMachineInstance(namespace).Create(context.Background(), bastionVMI, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				bastionVMI = libwait.WaitUntilVMIReady(bastionVMI, console.LoginToCirros)
+				bastionVMI = libwait.WaitUntilVMIReady(bastionVMI, console.LoginToAlpine)
 			})
 			Context("With VMI having explicit ports specified", func() {
 				BeforeEach(func() {
