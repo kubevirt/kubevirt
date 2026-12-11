@@ -101,6 +101,7 @@ linters:
         - ^console\.ExpectBatch$
         - ^console\.RunCommand$
         - ^console\.SafeExpectBatch$
+        - ^console\.SafeExpectBatchWithResponse$
         - ^libnet\.VerifyDynamicInterfaceChange$
     nolintlint:
       require-explanation: false # don't require an explanation for nolint directives
