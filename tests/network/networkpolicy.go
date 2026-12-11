@@ -24,7 +24,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
-	libvmi "kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmici "kubevirt.io/kubevirt/pkg/libvmi/cloudinit"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -103,17 +103,11 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			BeforeEach(func() {
 				// allow-same-namespace networkpolicy will only allow the traffic inside the namespace
 				By("Create allow-same-namespace networkpolicy")
-				policy = createNetworkPolicy(serverVMI.Namespace, "allow-same-namespace", metav1.LabelSelector{},
-					[]networkv1.NetworkPolicyIngressRule{
-						{
-							From: []networkv1.NetworkPolicyPeer{
-								{
-									PodSelector: &metav1.LabelSelector{},
-								},
-							},
-						},
-					},
-				)
+				policy = createNetworkPolicy(
+					serverVMI.Namespace,
+					"allow-same-namespace",
+					metav1.LabelSelector{},
+					ingressFromSameNamespace())
 			})
 
 			AfterEach(func() {
@@ -155,18 +149,6 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			BeforeEach(func() {
 				// deny-by-label networkpolicy will deny the traffic for the vm which have the same label
 				By("Create deny-by-label networkpolicy")
-				policy = &networkv1.NetworkPolicy{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: serverVMI.Namespace,
-						Name:      "deny-by-label",
-					},
-					Spec: networkv1.NetworkPolicySpec{
-						PodSelector: metav1.LabelSelector{
-							MatchLabels: serverVMILabels,
-						},
-						Ingress: []networkv1.NetworkPolicyIngressRule{},
-					},
-				}
 				policy = createNetworkPolicy(
 					serverVMI.Namespace,
 					"deny-by-label",
@@ -230,18 +212,11 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			var policy *networkv1.NetworkPolicy
 
 			BeforeEach(func() {
-				port80 := intstr.FromInt(httpPort80)
-				port81 := intstr.FromInt(httpPort81)
-				tcp := corev1.ProtocolTCP
-				policy = createNetworkPolicy(serverVMI.Namespace, "allow-all-http-ports", metav1.LabelSelector{},
-					[]networkv1.NetworkPolicyIngressRule{
-						{
-							Ports: []networkv1.NetworkPolicyPort{
-								{Port: &port80, Protocol: &tcp},
-								{Port: &port81, Protocol: &tcp},
-							},
-						},
-					},
+				policy = createNetworkPolicy(
+					serverVMI.Namespace,
+					"allow-all-http-ports",
+					metav1.LabelSelector{},
+					ingressAllowTCPPorts(httpPort80, httpPort81),
 				)
 
 				var err error
@@ -261,16 +236,11 @@ var _ = Describe(SIG("[rfe_id:150][crit:high][vendor:cnv-qe@redhat.com][level:co
 			var policy *networkv1.NetworkPolicy
 
 			BeforeEach(func() {
-				port80 := intstr.FromInt(httpPort80)
-				tcp := corev1.ProtocolTCP
-				policy = createNetworkPolicy(serverVMI.Namespace, "allow-http80-ports", metav1.LabelSelector{},
-					[]networkv1.NetworkPolicyIngressRule{
-						{
-							Ports: []networkv1.NetworkPolicyPort{
-								{Port: &port80, Protocol: &tcp},
-							},
-						},
-					},
+				policy = createNetworkPolicy(
+					serverVMI.Namespace,
+					"allow-http80-ports",
+					metav1.LabelSelector{},
+					ingressAllowTCPPorts(httpPort80),
 				)
 
 				var err error
@@ -333,6 +303,32 @@ func assertPingFail(fromVmi, toVmi *v1.VirtualMachineInstance) {
 		}
 		return err
 	}, 5*time.Second, 1*time.Second).ShouldNot(Succeed())
+}
+
+func ingressFromSameNamespace() []networkv1.NetworkPolicyIngressRule {
+	return []networkv1.NetworkPolicyIngressRule{
+		{
+			From: []networkv1.NetworkPolicyPeer{
+				// empty PodSelector = all pods
+				// no NamespaceSelector = policy's own namespace
+				{PodSelector: &metav1.LabelSelector{}},
+			},
+		},
+	}
+}
+
+func ingressAllowTCPPorts(ports ...int32) []networkv1.NetworkPolicyIngressRule {
+	var policyPorts []networkv1.NetworkPolicyPort
+	for _, port := range ports {
+		portIntStr := intstr.FromInt32(port)
+		policyPorts = append(policyPorts, networkv1.NetworkPolicyPort{
+			Port:     &portIntStr,
+			Protocol: new(corev1.ProtocolTCP),
+		})
+	}
+	return []networkv1.NetworkPolicyIngressRule{
+		{Ports: policyPorts},
+	}
 }
 
 func createNetworkPolicy(
