@@ -1680,7 +1680,7 @@ chpasswd:
 			scanner := bufio.NewScanner(strings.NewReader(stdout))
 			for scanner.Scan() {
 				fields := strings.Fields(scanner.Text())
-				Expect(len(fields)).To(BeNumerically(">=", 2))
+				Expect(fields).To(HaveLen(BeNumerically(">=", 2)))
 				rss := fields[0]
 				command := filepath.Base(fields[1])
 				// Handle the qemu binary: e.g. qemu-kvm or qemu-system-x86_64
