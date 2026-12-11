@@ -22,7 +22,6 @@ go_test(
     race = "on",
     deps = [
         ":go_default_library",
-        "//pkg/pointer:go_default_library",
         "//staging/src/kubevirt.io/api/instancetype/v1beta1:go_default_library",
         "//staging/src/kubevirt.io/api/snapshot/v1beta1:go_default_library",
         "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
