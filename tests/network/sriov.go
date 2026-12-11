@@ -105,75 +105,76 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			Expect(err).NotTo(HaveOccurred(), shouldCreateNetwork)
 		})
 
-		It("should have cloud-init meta_data with tagged interface and aligned cpus to sriov interface numa node for VMIs with dedicatedCPUs", decorators.RequiresNodeWithCPUManager, func() {
-			const cpuCores = 2
-			vmi := libvmifact.NewFedora(
-				libvmi.WithCloudInitConfigDrive(libvmici.WithConfigDriveNetworkData(defaultCloudInitNetworkData())),
-				libvmi.WithCPUCount(cpuCores, 0, 0),
-				libvmi.WithDedicatedCPUPlacement(),
-				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				libvmi.WithInterface(libvmi.NewInterface(
-					sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithTag("specialNet"))),
-				libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
-			)
-			vmi, err := createVMIAndWait(vmi)
-			Expect(err).ToNot(HaveOccurred())
-			DeferCleanup(deleteVMI, vmi)
+		It("should have cloud-init meta_data with tagged interface and aligned cpus to sriov interface numa node for VMIs with dedicatedCPUs",
+			decorators.RequiresNodeWithCPUManager, func() {
+				const cpuCores = 2
+				vmi := libvmifact.NewFedora(
+					libvmi.WithCloudInitConfigDrive(libvmici.WithConfigDriveNetworkData(defaultCloudInitNetworkData())),
+					libvmi.WithCPUCount(cpuCores, 0, 0),
+					libvmi.WithDedicatedCPUPlacement(),
+					libvmi.WithInterface(libvmi.NewInterface(
+						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface(
+						sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithTag("specialNet"))),
+					libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
+				)
+				vmi, err := createVMIAndWait(vmi)
+				Expect(err).ToNot(HaveOccurred())
+				DeferCleanup(deleteVMI, vmi)
 
-			domSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
-			Expect(err).ToNot(HaveOccurred())
+				domSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
+				Expect(err).ToNot(HaveOccurred())
 
-			nic := domSpec.Devices.HostDevices[0]
-			// find the SRIOV interface
-			for _, iface := range domSpec.Devices.HostDevices {
-				if iface.Alias.GetName() == sriovnet1 {
-					nic = iface
+				nic := domSpec.Devices.HostDevices[0]
+				// find the SRIOV interface
+				for _, iface := range domSpec.Devices.HostDevices {
+					if iface.Alias.GetName() == sriovnet1 {
+						nic = iface
+					}
 				}
-			}
-			address := nic.Address
-			pciAddrStr := fmt.Sprintf("%s:%s:%s.%s", address.Domain[2:], address.Bus[2:], address.Slot[2:], address.Function[2:])
-			srcAddr := nic.Source.Address
-			sourcePCIAddress := fmt.Sprintf("%s:%s:%s.%s", srcAddr.Domain[2:], srcAddr.Bus[2:], srcAddr.Slot[2:], srcAddr.Function[2:])
-			vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
-			Expect(err).ToNot(HaveOccurred())
-			alignedCPUsInt := lookupDeviceVCPUAffinityOnPod(vmiPod, sourcePCIAddress, domSpec)
-			Expect(alignedCPUsInt).ToNot(BeEmpty(), "expected aligned CPUs for SR-IOV device")
-			deviceData := []cloudinit.DeviceData{
-				{
-					Type:        cloudinit.NICMetadataType,
-					Bus:         nic.Address.Type,
-					Address:     pciAddrStr,
-					Tags:        []string{"specialNet"},
-					AlignedCPUs: alignedCPUsInt,
-				},
-			}
-			vmi, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Get(context.Background(), vmi.Name, metav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
+				address := nic.Address
+				pciAddrStr := fmt.Sprintf("%s:%s:%s.%s", address.Domain[2:], address.Bus[2:], address.Slot[2:], address.Function[2:])
+				srcAddr := nic.Source.Address
+				sourcePCIAddress := fmt.Sprintf("%s:%s:%s.%s", srcAddr.Domain[2:], srcAddr.Bus[2:], srcAddr.Slot[2:], srcAddr.Function[2:])
+				vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+				Expect(err).ToNot(HaveOccurred())
+				alignedCPUsInt := lookupDeviceVCPUAffinityOnPod(vmiPod, sourcePCIAddress, domSpec)
+				Expect(alignedCPUsInt).ToNot(BeEmpty(), "expected aligned CPUs for SR-IOV device")
+				deviceData := []cloudinit.DeviceData{
+					{
+						Type:        cloudinit.NICMetadataType,
+						Bus:         nic.Address.Type,
+						Address:     pciAddrStr,
+						Tags:        []string{"specialNet"},
+						AlignedCPUs: alignedCPUsInt,
+					},
+				}
+				vmi, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
 
-			metadataStruct := cloudinit.ConfigDriveMetadata{
-				InstanceID: fmt.Sprintf("%s.%s", vmi.Name, vmi.Namespace),
-				Hostname:   dns.SanitizeHostname(vmi),
-				UUID:       string(vmi.Spec.Domain.Firmware.UUID),
-				Devices:    &deviceData,
-			}
+				metadataStruct := cloudinit.ConfigDriveMetadata{
+					InstanceID: fmt.Sprintf("%s.%s", vmi.Name, vmi.Namespace),
+					Hostname:   dns.SanitizeHostname(vmi),
+					UUID:       string(vmi.Spec.Domain.Firmware.UUID),
+					Devices:    &deviceData,
+				}
 
-			buf, err := json.Marshal(metadataStruct)
-			Expect(err).ToNot(HaveOccurred())
-			By("mouting cloudinit iso")
-			Expect(mountGuestDevice(vmi, "config-2")).To(Succeed())
+				buf, err := json.Marshal(metadataStruct)
+				Expect(err).ToNot(HaveOccurred())
+				By("mouting cloudinit iso")
+				Expect(mountGuestDevice(vmi, "config-2")).To(Succeed())
 
-			By("checking cloudinit meta-data")
-			const consoleCmd = `cat /mnt/openstack/latest/meta_data.json; printf "@@"`
-			res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
-				&expect.BSnd{S: consoleCmd + console.CRLF},
-				&expect.BExp{R: `(.*)@@`},
-			}, 15)
-			Expect(err).ToNot(HaveOccurred())
-			rawOutput := res[len(res)-1].Output
-			Expect(trimRawString2JSON(rawOutput)).To(MatchJSON(buf))
-		})
+				By("checking cloudinit meta-data")
+				const consoleCmd = `cat /mnt/openstack/latest/meta_data.json; printf "@@"`
+				res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
+					&expect.BSnd{S: consoleCmd + console.CRLF},
+					&expect.BExp{R: `(.*)@@`},
+				}, 15)
+				Expect(err).ToNot(HaveOccurred())
+				rawOutput := res[len(res)-1].Output
+				Expect(trimRawString2JSON(rawOutput)).To(MatchJSON(buf))
+			})
 
 		It("[test_id:1754]should create a virtual machine with sriov interface", func() {
 			vmi := newSRIOVVmi([]string{sriovnet1}, libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(defaultCloudInitNetworkData())))
@@ -312,7 +313,9 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 
 				updatedVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
-				Expect(libnet.CheckMacAddress(updatedVMI, sriovIfaceName, mac)).To(Succeed(), "SR-IOV VF is expected to exist in the guest after migration")
+				Expect(libnet.CheckMacAddress(updatedVMI, sriovIfaceName, mac)).To(
+					Succeed(), "SR-IOV VF is expected to exist in the guest after migration",
+				)
 			})
 		})
 
@@ -356,8 +359,11 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(nil)).Create(context.Background(), vm, metav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 
-				Eventually(matcher.ThisVM(vm)).WithTimeout(6 * time.Minute).WithPolling(3 * time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
-				vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vm.Name, metav1.GetOptions{})
+				Eventually(matcher.ThisVM(vm)).
+					WithTimeout(6 * time.Minute).
+					WithPolling(3 * time.Second).
+					Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+				vmi, err = kubevirt.Client().VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				Expect(console.LoginToAlpine(vmi)).To(Succeed())
 
@@ -369,7 +375,9 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				)
 				Expect(err).NotTo(HaveOccurred())
 
-				_, err = virtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
+				_, err = virtClient.VirtualMachine(vm.Namespace).Patch(
+					context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Ensuring the VMI has more available guest memory")
@@ -753,7 +761,8 @@ func waitVMI(vmi *v1.VirtualMachineInstance) (*v1.VirtualMachineInstance, error)
 		// downward API mount not become ready on time.
 		// Kubevirt re-enqueues such requests and eventually reconcile this state.
 		// Tacking issue: https://github.com/kubevirt/kubevirt/issues/12691
-		"failed to create SR-IOV hostdevices: failed to create PCI address pool with network status from file: context deadline exceeded: file is not populated with network-info",
+		"failed to create SR-IOV hostdevices: failed to create PCI address pool with network status from file: " +
+			"context deadline exceeded: file is not populated with network-info",
 	}
 
 	Eventually(matcher.ThisVMI(vmi), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
