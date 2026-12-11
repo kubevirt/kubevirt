@@ -79,17 +79,17 @@ const (
 const (
 	networkingIstioIO = "networking.istio.io"
 	securityIstioIO   = "security.istio.io"
-	istioApiVersion   = "v1beta1"
+	istioAPIVersion   = "v1beta1"
 )
 
-type VmType int
+type VMType int
 
 const (
-	Passt VmType = iota
+	Passt VMType = iota
 	Masquerade
 )
 
-var istioTests = func(vmType VmType) {
+var istioTests = func(vmType VMType) {
 	// Istio Envoy treats traffic differently for ports declared and undeclared in an associated k8s service.
 	// Having both, declared and undeclared ports specified for VMIs with explicit ports allows to test both cases.
 	explicitPorts := []v1.Port{
@@ -280,7 +280,7 @@ var istioTests = func(vmType VmType) {
 		Describe("Inbound traffic", func() {
 			Context("With PeerAuthentication enforcing mTLS", func() {
 				BeforeEach(func() {
-					peerAuthenticationRes := schema.GroupVersionResource{Group: "security.istio.io", Version: istioApiVersion, Resource: "peerauthentications"}
+					peerAuthenticationRes := schema.GroupVersionResource{Group: "security.istio.io", Version: istioAPIVersion, Resource: "peerauthentications"}
 					peerAuthentication := generateStrictPeerAuthentication()
 					_, err = virtClient.DynamicClient().Resource(peerAuthenticationRes).Namespace(namespace).Create(context.Background(), peerAuthentication, metav1.CreateOptions{})
 					Expect(err).ShouldNot(HaveOccurred())
@@ -360,19 +360,19 @@ var istioTests = func(vmType VmType) {
 				vmnetserver.StartPythonHTTPServer(serverVMI, vmiServerTestPort)
 
 				By("Creating Istio VirtualService")
-				virtualServicesRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioApiVersion, Resource: "virtualservices"}
+				virtualServicesRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "virtualservices"}
 				virtualService := generateVirtualService()
 				_, err = virtClient.DynamicClient().Resource(virtualServicesRes).Namespace(namespace).Create(context.TODO(), virtualService, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Creating Istio DestinationRule")
-				destinationRulesRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioApiVersion, Resource: "destinationrules"}
+				destinationRulesRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "destinationrules"}
 				destinationRule := generateDestinationRule()
 				_, err = virtClient.DynamicClient().Resource(destinationRulesRes).Namespace(namespace).Create(context.TODO(), destinationRule, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Creating Istio Gateway")
-				gatewaysRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioApiVersion, Resource: "gateways"}
+				gatewaysRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "gateways"}
 				gateway := generateGateway()
 				_, err = virtClient.DynamicClient().Resource(gatewaysRes).Namespace(namespace).Create(context.TODO(), gateway, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -422,7 +422,7 @@ var istioTests = func(vmType VmType) {
 				// to sync with the change, first request may still get through, hence the Eventually used for assertions.
 
 				BeforeEach(func() {
-					sidecarRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioApiVersion, Resource: "sidecars"}
+					sidecarRes := schema.GroupVersionResource{Group: networkingIstioIO, Version: istioAPIVersion, Resource: "sidecars"}
 					registryOnlySidecar := generateRegistryOnlySidecar()
 					_, err = virtClient.DynamicClient().Resource(sidecarRes).Namespace(namespace).Create(context.TODO(), registryOnlySidecar, metav1.CreateOptions{})
 					Expect(err).ToNot(HaveOccurred())
@@ -481,7 +481,7 @@ func prepareIstioNetwork(virtClient kubecli.KubevirtClient, namespace string) er
 	return err
 }
 
-func startIstioVMI(virtClient kubecli.KubevirtClient, namespace string, vmType VmType, ports []v1.Port) (vmi *v1.VirtualMachineInstance, err error) {
+func startIstioVMI(virtClient kubecli.KubevirtClient, namespace string, vmType VMType, ports []v1.Port) (vmi *v1.VirtualMachineInstance, err error) {
 	// Enable sidecar injection only while creating the VMI and its launcher.
 	if err := libnamespace.AddLabelToNamespace(virtClient, namespace, istioInjectNamespaceLabel, "enabled"); err != nil {
 		return nil, err
@@ -520,19 +520,19 @@ func createIstioReachabilityJob(virtClient kubecli.KubevirtClient, vmi *v1.Virtu
 	)
 }
 
-func newVMIWithIstioSidecar(ports []v1.Port, vmType VmType) (*v1.VirtualMachineInstance, error) {
+func newVMIWithIstioSidecar(ports []v1.Port, vmType VMType) (*v1.VirtualMachineInstance, error) {
 	if vmType == Masquerade {
-		return createMasqueradeVm(ports), nil
+		return createMasqueradeVM(ports), nil
 	}
 	if vmType == Passt {
-		return createPasstVm(ports), nil
+		return createPasstVM(ports), nil
 	}
 	return nil, nil
 }
 
 const enablePasswordAuth = "#cloud-config\nssh_pwauth: true\n"
 
-func createMasqueradeVm(ports []v1.Port) *v1.VirtualMachineInstance {
+func createMasqueradeVM(ports []v1.Port) *v1.VirtualMachineInstance {
 	networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 	vmi := libvmifact.NewAlpineWithTestTooling(
 		libvmi.WithNetwork(v1.DefaultPodNetwork()),
@@ -551,7 +551,7 @@ func createMasqueradeVm(ports []v1.Port) *v1.VirtualMachineInstance {
 	return vmi
 }
 
-func createPasstVm(ports []v1.Port) *v1.VirtualMachineInstance {
+func createPasstVM(ports []v1.Port) *v1.VirtualMachineInstance {
 	passtIface := libvmi.NewInterface(
 		v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(ports...))
 	vmi := libvmifact.NewAlpineWithTestTooling(
@@ -567,7 +567,7 @@ func createPasstVm(ports []v1.Port) *v1.VirtualMachineInstance {
 func generateStrictPeerAuthentication() *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": fmt.Sprintf("%s/%s", securityIstioIO, istioApiVersion),
+			"apiVersion": fmt.Sprintf("%s/%s", securityIstioIO, istioAPIVersion),
 			"kind":       "PeerAuthentication",
 			"metadata": map[string]any{
 				"name": "strict-pa",
@@ -584,7 +584,7 @@ func generateStrictPeerAuthentication() *unstructured.Unstructured {
 func generateRegistryOnlySidecar() *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioApiVersion),
+			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioAPIVersion),
 			"kind":       "Sidecar",
 			"metadata": map[string]any{
 				"name": "registry-only-sidecar",
@@ -601,7 +601,7 @@ func generateRegistryOnlySidecar() *unstructured.Unstructured {
 func generateVirtualService() *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioApiVersion),
+			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioAPIVersion),
 			"kind":       "VirtualService",
 			"metadata": map[string]any{
 				"name": "vmi-server-vs",
@@ -643,7 +643,7 @@ func generateVirtualService() *unstructured.Unstructured {
 func generateDestinationRule() *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioApiVersion),
+			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioAPIVersion),
 			"kind":       "DestinationRule",
 			"metadata": map[string]any{
 				"name": "vmi-server-dr",
@@ -666,7 +666,7 @@ func generateDestinationRule() *unstructured.Unstructured {
 func generateGateway() *unstructured.Unstructured {
 	return &unstructured.Unstructured{
 		Object: map[string]any{
-			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioApiVersion),
+			"apiVersion": fmt.Sprintf("%s/%s", networkingIstioIO, istioAPIVersion),
 			"kind":       "Gateway",
 			"metadata": map[string]any{
 				"name": vmiServerGateway,
