@@ -164,7 +164,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 					)
 
 					detachedVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-						context.Background(), detachedVMI, metav1.CreateOptions{})
+						context.Background(), detachedVMI, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 					libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
 
@@ -176,14 +177,16 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 					const secondaryNetName = "ptp"
 					detachedVMI := libvmifact.NewAlpineWithTestTooling(
 						libvmi.WithInterface(libvmi.NewInterface(
-							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
 						libvmi.WithInterface(libvmi.NewInterface(secondaryNetName, libvmi.WithBridgeBinding())),
 						libvmi.WithNetwork(v1.DefaultPodNetwork()),
 						libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName, ptpConf1)),
 					)
 
 					detachedVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-						context.Background(), detachedVMI, metav1.CreateOptions{})
+						context.Background(), detachedVMI, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 					libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
 
@@ -229,7 +232,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 					)
 
 					detachedVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-						context.Background(), detachedVMI, metav1.CreateOptions{})
+						context.Background(), detachedVMI, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 					libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
 
@@ -272,10 +276,12 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 				DescribeTable("should be able to ping between two vms", func(vmiOpts []libvmi.Option, ifaceName string) {
 					ns := testsuite.GetTestNamespace(nil)
 					vmiOne, err := virtClient.VirtualMachineInstance(ns).Create(
-						context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{})
+						context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 					vmiTwo, err := virtClient.VirtualMachineInstance(ns).Create(
-						context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{})
+						context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 
 					libwait.WaitUntilVMIReady(vmiOne, console.LoginToAlpine)
@@ -372,7 +378,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 					vmiTwo := libvmifact.NewFedora(
 						libvmi.WithInterface(libvmi.NewInterface(
-							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
 						libvmi.WithNetwork(v1.DefaultPodNetwork()),
 						libvmi.WithInterface(linuxBridgeInterface),
 						libvmi.WithNetwork(&linuxBridgeNetwork),
@@ -380,7 +387,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 						withCoLocationAffinity("custom-mac"),
 					)
 					vmiTwo, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmiTwo)).Create(
-						context.Background(), vmiTwo, metav1.CreateOptions{})
+						context.Background(), vmiTwo, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 					libwait.WaitUntilVMIReady(vmiTwo, console.LoginToFedora)
 				})
@@ -388,7 +396,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 				It("[test_id:676]should configure valid custom MAC address on Linux bridge CNI interface.", decorators.WgS390x, func() {
 					By("Creating another VM with custom MAC address on its Linux bridge CNI interface.")
 					linuxBridgeInterfaceWithCustomMac := libvmi.NewInterface(
-						linuxBridgeIfaceName, libvmi.WithBridgeBinding(), libvmi.WithMac(customMacAddress))
+						linuxBridgeIfaceName, libvmi.WithBridgeBinding(), libvmi.WithMac(customMacAddress),
+					)
 
 					networkData, err := cloudinit.NewNetworkData(
 						cloudinit.WithEthernet("eth1",
@@ -400,7 +409,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 					vmi := libvmifact.NewFedora(
 						libvmi.WithInterface(libvmi.NewInterface(
-							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
 						libvmi.WithNetwork(v1.DefaultPodNetwork()),
 						libvmi.WithInterface(linuxBridgeInterfaceWithCustomMac),
 						libvmi.WithNetwork(&linuxBridgeNetwork),
@@ -413,7 +423,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 					vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
 					Eventually(matcher.ThisVMI(vmi), 12*time.Minute, 2*time.Second).Should(
-						matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+						matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected),
+					)
 
 					By("Verifying the desired custom MAC is the one that were actually configured on the interface.")
 					vmiIfaceStatusByName := indexInterfaceStatusByName(vmi)
@@ -449,7 +460,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 						libvmi.WithNetwork(&linuxBridgeNetwork),
 					)
 					vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(
-						context.Background(), vmi, metav1.CreateOptions{})
+						context.Background(), vmi, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 
 					libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
@@ -512,7 +524,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 					)
 
 					vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-						context.Background(), vmi, metav1.CreateOptions{})
+						context.Background(), vmi, metav1.CreateOptions{},
+					)
 					Expect(err).ToNot(HaveOccurred())
 
 					vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
@@ -549,7 +562,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 						By("Creating a VM with custom MAC address on its Linux bridge CNI interface.")
 						linuxBridgeInterfaceWithCustomMac := libvmi.NewInterface(
-							linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding(), libvmi.WithMac(initialMacAddressStr))
+							linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding(), libvmi.WithMac(initialMacAddressStr),
+						)
 
 						networkData, err := cloudinit.NewNetworkData(
 							cloudinit.WithEthernet(linuxBridgeInterfaceWithCustomMac.Name,
@@ -566,7 +580,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 							withCoLocationAffinity("mac-spoof-check"),
 						)
 						vmiUnderTest, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmiUnderTest)).Create(
-							context.Background(), vmiUnderTest, metav1.CreateOptions{})
+							context.Background(), vmiUnderTest, metav1.CreateOptions{},
+						)
 						ExpectWithOffset(1, err).ToNot(HaveOccurred())
 
 						By("Creating a target VM with Linux bridge CNI network interface and default MAC address.")
@@ -579,13 +594,15 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 						targetVmi := libvmifact.NewFedora(
 							libvmi.WithInterface(libvmi.NewInterface(
-								linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding())),
+								linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding(),
+							)),
 							libvmi.WithNetwork(libvmi.MultusNetwork(linuxBridgeWithMACSpoofCheckNetwork, linuxBridgeWithMACSpoofCheckNetwork)),
 							libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(targetNetworkData)),
 							withCoLocationAffinity("mac-spoof-check"),
 						)
 						targetVmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(targetVmi)).Create(
-							context.Background(), targetVmi, metav1.CreateOptions{})
+							context.Background(), targetVmi, metav1.CreateOptions{},
+						)
 						ExpectWithOffset(1, err).ToNot(HaveOccurred())
 
 						vmiUnderTest = libwait.WaitUntilVMIReady(vmiUnderTest, console.LoginToFedora)
@@ -598,10 +615,12 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 						Expect(changeInterfaceMACAddress(vmiUnderTest, linuxBridgeInterfaceWithCustomMac.Name, initialMacAddressStr)).To(Succeed())
 						Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).To(
-							Succeed(), "Ping target IP with restored original MAC should succeed")
+							Succeed(), "Ping target IP with restored original MAC should succeed",
+						)
 					})
 			})
-		})
+		},
+	)
 
 	Describe("[rfe_id:1758][crit:medium][vendor:cnv-qe@redhat.com][level:component]VirtualMachineInstance definition", func() {
 		Context("with qemu guest agent", func() {
@@ -636,13 +655,15 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 
 				By("Starting a VirtualMachineInstance")
 				agentVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-					context.Background(), agentVMI, metav1.CreateOptions{})
+					context.Background(), agentVMI, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
 				libwait.WaitForSuccessfulVMIStart(agentVMI)
 
 				// Need to wait for cloud init to finish and start the agent inside the vmi.
 				Eventually(matcher.ThisVMI(agentVMI), 12*time.Minute, 2*time.Second).Should(
-					matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+					matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected),
+				)
 
 				const expectedInterfaceCount = 4
 				getOptions := metav1.GetOptions{}
