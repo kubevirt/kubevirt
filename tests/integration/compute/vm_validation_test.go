@@ -56,7 +56,7 @@ var _ = Describe("VM schema validation", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		By("removing the required domain field")
-		var object map[string]interface{}
+		var object map[string]any
 		Expect(json.Unmarshal(jsonBytes, &object)).To(Succeed())
 		unstructured.RemoveNestedField(object, "spec", "template", "spec", "domain")
 		jsonBytes, err = json.Marshal(object)

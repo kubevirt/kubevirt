@@ -64,16 +64,14 @@ var _ = Describe("CEL node restrictions", Ordered, ContinueOnFailure, func() {
 	BeforeEach(func(ctx SpecContext) {
 		for _, name := range []string{ownedNodeName, otherNodeName} {
 			_, err := f.K8sClient().CoreV1().Nodes().Create(ctx, &k8sv1.Node{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: name,
-					Labels: map[string]string{
-						"other.io/notAllowedLabel": "value",
-						"kubevirt.io/allowedLabel": "value",
-					},
-					Annotations: map[string]string{
-						"other.io/notAllowedAnnotation": "value",
-						"kubevirt.io/allowedAnnotation": "value",
-					},
+				Name: name,
+				Labels: map[string]string{
+					"other.io/notAllowedLabel": "value",
+					"kubevirt.io/allowedLabel": "value",
+				},
+				Annotations: map[string]string{
+					"other.io/notAllowedAnnotation": "value",
+					"kubevirt.io/allowedAnnotation": "value",
 				},
 			}, metav1.CreateOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -166,7 +164,7 @@ var _ = Describe("CEL node restrictions", Ordered, ContinueOnFailure, func() {
 func newNodeRestrictionClient(ctx context.Context, f *framework.Framework) kubernetes.Interface {
 	GinkgoHelper()
 	role := &rbacv1.ClusterRole{
-		ObjectMeta: metav1.ObjectMeta{Name: "node-restriction-handler"},
+		Name: "node-restriction-handler",
 		Rules: []rbacv1.PolicyRule{{
 			APIGroups: []string{""},
 			Resources: []string{"nodes"},
@@ -176,7 +174,7 @@ func newNodeRestrictionClient(ctx context.Context, f *framework.Framework) kuber
 	_, err := f.K8sClient().RbacV1().ClusterRoles().Create(ctx, role, metav1.CreateOptions{})
 	Expect(err).NotTo(HaveOccurred())
 	_, err = f.K8sClient().RbacV1().ClusterRoleBindings().Create(ctx, &rbacv1.ClusterRoleBinding{
-		ObjectMeta: metav1.ObjectMeta{Name: role.Name},
+		Name: role.Name,
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: rbacv1.GroupName,
 			Kind:     "ClusterRole",

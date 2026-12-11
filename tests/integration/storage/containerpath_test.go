@@ -46,10 +46,8 @@ var _ = Describe("ContainerPath CEL validation", func() {
 			libvmi.New(libvmi.WithMemoryRequest("128Mi")),
 		)
 		vm.Spec.Template.Spec.Volumes = []virtv1.Volume{{
-			Name: "bad-vol",
-			VolumeSource: virtv1.VolumeSource{
-				ContainerPath: &virtv1.ContainerPathVolumeSource{Path: "relative/path"},
-			},
+			Name:          "bad-vol",
+			ContainerPath: &virtv1.ContainerPathVolumeSource{Path: "relative/path"},
 		}}
 
 		By("creating a VM with a relative containerPath")
