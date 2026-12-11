@@ -530,7 +530,7 @@ func newVMIWithIstioSidecar(ports []v1.Port, vmType VMType) (*v1.VirtualMachineI
 	return nil, nil
 }
 
-const enablePasswordAuth = "#cloud-config\nssh_pwauth: true\n"
+const cloudInitSSHUserData = "#cloud-config\nssh_pwauth: true\n"
 
 func createMasqueradeVM(ports []v1.Port) *v1.VirtualMachineInstance {
 	networkData := cloudinit.CreateDefaultCloudInitNetworkData()
@@ -545,7 +545,7 @@ func createMasqueradeVM(ports []v1.Port) *v1.VirtualMachineInstance {
 		libvmi.WithAnnotation(istio.InjectSidecarAnnotation, "true"),
 		libvmi.WithCloudInitNoCloud(
 			libvmici.WithNoCloudNetworkData(networkData),
-			libvmici.WithNoCloudEncodedUserData(enablePasswordAuth),
+			libvmici.WithNoCloudEncodedUserData(cloudInitSSHUserData),
 		),
 	)
 	return vmi
@@ -559,7 +559,7 @@ func createPasstVM(ports []v1.Port) *v1.VirtualMachineInstance {
 		libvmi.WithInterface(passtIface),
 		libvmi.WithLabel(vmiAppSelectorKey, vmiAppSelectorValue),
 		libvmi.WithAnnotation(istio.InjectSidecarAnnotation, "true"),
-		libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudEncodedUserData(enablePasswordAuth)),
+		libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudEncodedUserData(cloudInitSSHUserData)),
 	)
 	return vmi
 }
