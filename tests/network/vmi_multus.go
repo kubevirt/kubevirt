@@ -482,7 +482,7 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 					}, 15)
 					ExpectWithOffset(1, err).ToNot(HaveOccurred())
 
-					re := regexp.MustCompile("\r\n[0-9]+\r\n")
+					re := regexp.MustCompile("\r\n\\d+\r\n")
 					mtu := strings.TrimSpace(re.FindString(res[0].Match[0]))
 					return mtu
 				}
@@ -692,9 +692,9 @@ func activateDHCPOnVMInterfaces(vmi *v1.VirtualMachineInstance, ifacesNames ...s
 	interfacesConfig.WriteString("auto lo\\niface lo inet loopback\\n\\n")
 
 	for idx := range ifacesNames {
-		interfacesConfig.WriteString(fmt.Sprintf("auto %s\\niface %s inet dhcp\\nhostname localhost\\n\\n",
+		fmt.Fprintf(&interfacesConfig, "auto %s\\niface %s inet dhcp\\nhostname localhost\\n\\n",
 			ifacesNames[idx],
-			ifacesNames[idx]))
+			ifacesNames[idx])
 	}
 
 	return console.SafeExpectBatch(vmi, []expect.Batcher{
