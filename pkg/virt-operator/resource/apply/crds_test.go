@@ -11,7 +11,6 @@ import (
 	extv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 
 	extclientfake "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset/fake"
-	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/testing"
 	"k8s.io/client-go/tools/cache"
@@ -57,14 +56,10 @@ var _ = Describe("Apply CRDs", func() {
 
 	It("should not roll out subresources on existing CRDs before control-plane rollover", func() {
 		crd := &extv1.CustomResourceDefinition{
-			TypeMeta: v12.TypeMeta{
-				APIVersion: extv1.SchemeGroupVersion.String(),
-				Kind:       "CustomResourceDefinition",
-			},
-			ObjectMeta: v12.ObjectMeta{
-				Name:      "test",
-				Namespace: "test",
-			},
+			APIVersion: extv1.SchemeGroupVersion.String(),
+			Kind:       "CustomResourceDefinition",
+			Name:       "test",
+			Namespace:  "test",
 			Spec: extv1.CustomResourceDefinitionSpec{
 				Versions: []extv1.CustomResourceDefinitionVersion{
 					{
@@ -112,14 +107,10 @@ var _ = Describe("Apply CRDs", func() {
 
 	It("should not roll out subresources on existing CRDs after the control-plane rollover", func() {
 		crd := &extv1.CustomResourceDefinition{
-			TypeMeta: v12.TypeMeta{
-				APIVersion: extv1.SchemeGroupVersion.String(),
-				Kind:       "CustomResourceDefinition",
-			},
-			ObjectMeta: v12.ObjectMeta{
-				Name:      "test",
-				Namespace: "test",
-			},
+			APIVersion: extv1.SchemeGroupVersion.String(),
+			Kind:       "CustomResourceDefinition",
+			Name:       "test",
+			Namespace:  "test",
 			Spec: extv1.CustomResourceDefinitionSpec{
 				Versions: []extv1.CustomResourceDefinitionVersion{
 					{

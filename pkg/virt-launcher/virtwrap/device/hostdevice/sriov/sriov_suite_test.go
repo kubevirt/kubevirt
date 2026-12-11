@@ -32,7 +32,7 @@ func TestSRIOV(t *testing.T) {
 
 func newSRIOVInterface(name string) v1.Interface {
 	return v1.Interface{
-		Name:                   name,
-		InterfaceBindingMethod: v1.InterfaceBindingMethod{SRIOV: &v1.InterfaceSRIOV{}},
+		Name:  name,
+		SRIOV: &v1.InterfaceSRIOV{},
 	}
 }

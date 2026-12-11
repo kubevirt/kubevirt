@@ -360,9 +360,7 @@ var _ = Describe("RBAC test", func() {
 			reconciler.config = util.OperatorConfig{ServiceMonitorEnabled: false}
 
 			role := &rbacv1.Role{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: rbac.MONITOR_SERVICEACCOUNT_NAME,
-				},
+				Name: rbac.MONITOR_SERVICEACCOUNT_NAME,
 			}
 
 			err := reconciler.createOrUpdateRole(role, version, imageRegistry, id)
@@ -373,9 +371,7 @@ var _ = Describe("RBAC test", func() {
 			reconciler.config = util.OperatorConfig{ServiceMonitorEnabled: false}
 
 			roleBinding := &rbacv1.RoleBinding{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: rbac.MONITOR_SERVICEACCOUNT_NAME,
-				},
+				Name: rbac.MONITOR_SERVICEACCOUNT_NAME,
 			}
 
 			err := reconciler.createOrUpdateRoleBinding(roleBinding, version, imageRegistry, id)

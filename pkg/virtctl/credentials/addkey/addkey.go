@@ -114,7 +114,8 @@ func (a *addSSHKeyFlags) addSecretWithSSHKey(
 		if err == nil {
 			return fmt.Errorf(
 				"virtual machine %s is running. Use --force flag to update a running VM, it will take effect after restart",
-				vm.Name)
+				vm.Name,
+			)
 		}
 		if !errors.IsNotFound(err) {
 			return fmt.Errorf("error when getting virtual machine instance: %w", err)
@@ -204,7 +205,8 @@ func (a *addSSHKeyFlags) updateSecretWithSSHKey(
 		secretName,
 		types.JSONPatchType,
 		addKeyPatch,
-		metav1.PatchOptions{})
+		metav1.PatchOptions{},
+	)
 	if err != nil {
 		// If it fails, the /data may be nil. Try a patch that adds the /data field
 		fullPatch, err := patch.New(
@@ -240,17 +242,15 @@ func (a *addSSHKeyFlags) shouldCreateNewSecret(vm *v1.VirtualMachine) bool {
 
 func newSecretWithKey(vm *v1.VirtualMachine, sshKey string) *core.Secret {
 	return &core.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: vm.Name + "-ssh-key-",
-			Namespace:    vm.Namespace,
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-				Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-				Name:       vm.Name,
-				UID:        vm.UID,
-				Controller: new(true),
-			}},
-		},
+		GenerateName: vm.Name + "-ssh-key-",
+		Namespace:    vm.Namespace,
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+			Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+			Name:       vm.Name,
+			UID:        vm.UID,
+			Controller: new(true),
+		}},
 		Data: map[string][]byte{
 			common.RandomWithPrefix("ssh-key-"): []byte(sshKey),
 		},

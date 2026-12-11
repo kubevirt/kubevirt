@@ -70,11 +70,9 @@ var _ = Describe("Validating VMIPreset Admitter", func() {
 		Expect(json.Unmarshal(vmiDomainByte, &vmiPDomain)).To(Succeed())
 
 		vmiPDomain.Devices.Disks = append(vmiPDomain.Devices.Disks, v1.Disk{
-			Name: "testdisk",
-			DiskDevice: v1.DiskDevice{
-				Disk:  &v1.DiskTarget{},
-				CDRom: &v1.CDRomTarget{},
-			},
+			Name:  "testdisk",
+			Disk:  &v1.DiskTarget{},
+			CDRom: &v1.CDRomTarget{},
 		})
 		vmiPreset := &v1.VirtualMachineInstancePreset{
 			Spec: v1.VirtualMachineInstancePresetSpec{

@@ -206,7 +206,7 @@ func (f *Framework) CreateNamespace(ctx context.Context) string {
 	GinkgoHelper()
 	ns := fmt.Sprintf("test-%s", rand.String(namespaceSuffixLen))
 	_, err := f.virtClient.CoreV1().Namespaces().Create(ctx, &k8sv1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{Name: ns},
+		Name: ns,
 	}, metav1.CreateOptions{})
 	Expect(err).NotTo(HaveOccurred(), fmt.Sprintf("failed to create namespace %s", ns))
 	DeferCleanup(func(ctx SpecContext) {
@@ -432,7 +432,7 @@ func (f *Framework) createSeedData(ctx context.Context) {
 	GinkgoHelper()
 	for _, ns := range []string{"default", testNamespace} {
 		_, err := f.virtClient.CoreV1().Namespaces().Create(ctx, &k8sv1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{Name: ns},
+			Name: ns,
 		}, metav1.CreateOptions{})
 		if err != nil && !k8serrors.IsAlreadyExists(err) {
 			Expect(err).NotTo(HaveOccurred(), fmt.Sprintf("failed to create namespace %s", ns))
@@ -440,7 +440,7 @@ func (f *Framework) createSeedData(ctx context.Context) {
 	}
 
 	_, err := f.virtClient.CoreV1().Nodes().Create(ctx, &k8sv1.Node{
-		ObjectMeta: metav1.ObjectMeta{Name: testNodeName},
+		Name: testNodeName,
 		Status: k8sv1.NodeStatus{
 			Conditions: []k8sv1.NodeCondition{
 				{

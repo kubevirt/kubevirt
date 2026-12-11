@@ -49,10 +49,8 @@ var _ = Describe("Validating MigrationCreate Admitter", func() {
 	)
 
 	kv := &v1.KubeVirt{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
-		},
+		Name:      "kubevirt",
+		Namespace: "kubevirt",
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -82,10 +80,8 @@ var _ = Describe("Validating MigrationCreate Admitter", func() {
 	It("should reject Migration spec on create when another VMI migration is in-flight", func() {
 		vmi := libvmi.New(libvmi.WithNamespace(k8sv1.NamespaceDefault))
 		inFlightMigration := &v1.VirtualMachineInstanceMigration{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: vmi.Namespace,
-				Labels:    map[string]string{v1.MigrationSelectorLabel: vmi.Name},
-			},
+			Namespace: vmi.Namespace,
+			Labels:    map[string]string{v1.MigrationSelectorLabel: vmi.Name},
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName: vmi.Name,
 			},
@@ -330,10 +326,8 @@ func newAdmissionReviewForVMIMCreation(migration *v1.VirtualMachineInstanceMigra
 
 func createMigration(namespace, name, vmiRef string) *v1.VirtualMachineInstanceMigration {
 	return &v1.VirtualMachineInstanceMigration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
+		Name:      name,
+		Namespace: namespace,
 		Spec: v1.VirtualMachineInstanceMigrationSpec{
 			VMIName: vmiRef,
 		},

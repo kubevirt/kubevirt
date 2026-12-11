@@ -131,7 +131,8 @@ var _ = Describe(SIG("Services", func() {
 			It("[test_id:1549]should be able to reach the vmi via its unique fully qualified domain name", func() {
 				var err error
 				podFQDN := dns.PodFQDNForHostnameSubdomain(
-					inboundVMI.Spec.Hostname, inboundVMI.Spec.Subdomain, inboundVMI.Namespace)
+					inboundVMI.Spec.Hostname, inboundVMI.Spec.Subdomain, inboundVMI.Namespace,
+				)
 
 				tcpJob, err := createServiceConnectivityJob(podFQDN, inboundVMI.Namespace, servicePort, jobSuccessRetry)
 				Expect(err).NotTo(HaveOccurred())

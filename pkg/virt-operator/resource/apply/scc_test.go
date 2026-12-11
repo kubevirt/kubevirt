@@ -5,7 +5,6 @@ import (
 	. "github.com/onsi/gomega"
 	secv1 "github.com/openshift/api/security/v1"
 	"go.uber.org/mock/gomock"
-	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/testing"
 
@@ -35,9 +34,7 @@ var _ = Describe("Apply Security Context Constraints", func() {
 
 		generateSCC := func(sccName string, usersList []string) *secv1.SecurityContextConstraints {
 			return &secv1.SecurityContextConstraints{
-				ObjectMeta: v12.ObjectMeta{
-					Name: sccName,
-				},
+				Name:  sccName,
 				Users: usersList,
 			}
 		}

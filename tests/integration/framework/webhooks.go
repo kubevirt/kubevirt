@@ -134,8 +134,8 @@ func (f *Framework) waitForWebhookAdmission() {
 	vm := libvmi.NewVirtualMachine(libvmi.New(libvmi.WithMemoryRequest("128Mi")))
 	invalid := vm.DeepCopy()
 	invalid.Spec.Template.Spec.Domain.Devices.Disks = []v1.Disk{{
-		Name:       "missing-volume",
-		DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio}},
+		Name: "missing-volume",
+		Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 	}}
 	opts := metav1.CreateOptions{DryRun: []string{metav1.DryRunAll}}
 	Eventually(ctx, func(g Gomega) {

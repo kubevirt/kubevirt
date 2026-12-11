@@ -161,9 +161,7 @@ var _ = Describe("CRDs", func() {
 	},
 		Entry("for VirtualMachineInstance", NewVirtualMachineInstanceCrd,
 			v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					CreationTimestamp: createTime(),
-				},
+				CreationTimestamp: createTime(),
 				Status: v1.VirtualMachineInstanceStatus{
 					Phase: v1.Running,
 					Interfaces: []v1.VirtualMachineInstanceNetworkInterface{
@@ -192,9 +190,7 @@ var _ = Describe("CRDs", func() {
 		),
 		Entry("for VirtualMachine", NewVirtualMachineCrd,
 			v1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					CreationTimestamp: createTime(),
-				},
+				CreationTimestamp: createTime(),
 				Status: v1.VirtualMachineStatus{
 					PrintableStatus: v1.VirtualMachineStatusRunning,
 					Conditions: []v1.VirtualMachineCondition{
@@ -209,9 +205,7 @@ var _ = Describe("CRDs", func() {
 		),
 		Entry("for VirtualMachineInstanceReplicaSet", NewReplicaSetCrd,
 			v1.VirtualMachineInstanceReplicaSet{
-				ObjectMeta: metav1.ObjectMeta{
-					CreationTimestamp: createTime(),
-				},
+				CreationTimestamp: createTime(),
 				Spec: v1.VirtualMachineInstanceReplicaSetSpec{
 					Replicas: new(int32(2)),
 				},
@@ -235,9 +229,7 @@ var _ = Describe("CRDs", func() {
 		),
 		Entry("for KubeVirt", NewKubeVirtCrd,
 			v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					CreationTimestamp: createTime(),
-				},
+				CreationTimestamp: createTime(),
 				Status: v1.KubeVirtStatus{
 					Phase: v1.KubeVirtPhaseDeployed,
 				},
@@ -246,9 +238,7 @@ var _ = Describe("CRDs", func() {
 		),
 		Entry("for VirtualMachinePool", NewVirtualMachinePoolCrd,
 			poolv1.VirtualMachinePool{
-				ObjectMeta: metav1.ObjectMeta{
-					CreationTimestamp: createTime(),
-				},
+				CreationTimestamp: createTime(),
 				Spec: poolv1.VirtualMachinePoolSpec{
 					Replicas: new(int32(2)),
 				},

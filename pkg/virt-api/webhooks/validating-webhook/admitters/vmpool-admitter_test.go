@@ -56,10 +56,8 @@ var _ = Describe("Validating Pool Admitter", func() {
 				Name: "testdisk",
 			}).
 			WithVolume(v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: testutils.NewFakeContainerDiskSource(),
-				},
+				Name:          "testdisk",
+				ContainerDisk: testutils.NewFakeContainerDiskSource(),
 			})
 
 		return &poolv1.VirtualMachinePool{
@@ -151,10 +149,8 @@ var _ = Describe("Validating Pool Admitter", func() {
 								Name: "testdisk",
 							}).
 							WithVolume(v1.Volume{
-								Name: "testdisk",
-								VolumeSource: v1.VolumeSource{
-									ContainerDisk: testutils.NewFakeContainerDiskSource(),
-								},
+								Name:          "testdisk",
+								ContainerDisk: testutils.NewFakeContainerDiskSource(),
 							}).
 							BuildTemplate(),
 					},

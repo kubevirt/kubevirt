@@ -42,11 +42,9 @@ import (
 var _ = Describe("Validating MigrationUpdate Admitter", func() {
 	It("should reject Migration on update if spec changes", func() {
 		migration := &v1.VirtualMachineInstanceMigration{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "somemigrationthatchanged",
-				Namespace: "default",
-				UID:       "abc",
-			},
+			Name:      "somemigrationthatchanged",
+			Namespace: "default",
+			UID:       "abc",
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName: "testmigratevmiupdate",
 			},
@@ -83,11 +81,9 @@ var _ = Describe("Validating MigrationUpdate Admitter", func() {
 
 	It("should accept Migration on update if spec doesn't change", func() {
 		migration := &v1.VirtualMachineInstanceMigration{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "somemigration",
-				Namespace: "default",
-				UID:       "1234",
-			},
+			Name:      "somemigration",
+			Namespace: "default",
+			UID:       "1234",
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName: "testmigratevmiupdate-nochange",
 			},
@@ -107,14 +103,12 @@ var _ = Describe("Validating MigrationUpdate Admitter", func() {
 		vmi := libvmi.New(libvmi.WithName("testmigratevmiupdate-labelsremoved"))
 
 		migration := &v1.VirtualMachineInstanceMigration{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "somemigration",
-				Namespace: "default",
-				UID:       "1234",
-				Labels: map[string]string{
-					v1.MigrationSelectorLabel: vmi.Name,
-					"someOtherLabel":          vmi.Name,
-				},
+			Name:      "somemigration",
+			Namespace: "default",
+			UID:       "1234",
+			Labels: map[string]string{
+				v1.MigrationSelectorLabel: vmi.Name,
+				"someOtherLabel":          vmi.Name,
 			},
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName: vmi.Name,
@@ -154,14 +148,12 @@ var _ = Describe("Validating MigrationUpdate Admitter", func() {
 		vmi := libvmi.New(libvmi.WithName("testmigratevmiupdate-selectorremoved"))
 
 		migration := &v1.VirtualMachineInstanceMigration{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "somemigration",
-				Namespace: "default",
-				UID:       "1234",
-				Labels: map[string]string{
-					v1.MigrationSelectorLabel: vmi.Name,
-					"someOtherLabel":          vmi.Name,
-				},
+			Name:      "somemigration",
+			Namespace: "default",
+			UID:       "1234",
+			Labels: map[string]string{
+				v1.MigrationSelectorLabel: vmi.Name,
+				"someOtherLabel":          vmi.Name,
 			},
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName: vmi.Name,
@@ -201,14 +193,12 @@ var _ = Describe("Validating MigrationUpdate Admitter", func() {
 		vmi := libvmi.New(libvmi.WithName("testmigratevmiupdate-otherremoved"))
 
 		migration := &v1.VirtualMachineInstanceMigration{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "somemigration",
-				Namespace: "default",
-				UID:       "1234",
-				Labels: map[string]string{
-					v1.MigrationSelectorLabel: vmi.Name,
-					"someOtherLabel":          vmi.Name,
-				},
+			Name:      "somemigration",
+			Namespace: "default",
+			UID:       "1234",
+			Labels: map[string]string{
+				v1.MigrationSelectorLabel: vmi.Name,
+				"someOtherLabel":          vmi.Name,
 			},
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName: vmi.Name,

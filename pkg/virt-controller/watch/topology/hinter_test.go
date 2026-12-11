@@ -6,7 +6,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	g "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/client-go/tools/cache"
 
@@ -131,29 +130,23 @@ func NodeWithTSC(name string, frequency int64, scalable bool, schedulable ...int
 	}
 
 	return &v1.Node{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   name,
-			Labels: labels,
-		},
+		Name:   name,
+		Labels: labels,
 	}
 }
 
 func NodeWithInvalidTSC(name string) *v1.Node {
 	return &v1.Node{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: name,
-			Labels: map[string]string{
-				TSCFrequencyLabel: fmt.Sprintf("%v", "a"+rand.String(5)),
-				TSCScalableLabel:  fmt.Sprintf("%v", rand.String(10)),
-			},
+		Name: name,
+		Labels: map[string]string{
+			TSCFrequencyLabel: fmt.Sprintf("%v", "a"+rand.String(5)),
+			TSCScalableLabel:  fmt.Sprintf("%v", rand.String(10)),
 		},
 	}
 }
 func vmiWithoutTSCFrequency(vmiName string) *virtv1.VirtualMachineInstance {
 	return &virtv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: vmiName,
-		},
+		Name: vmiName,
 		Spec: virtv1.VirtualMachineInstanceSpec{
 			Domain: virtv1.DomainSpec{
 				CPU: &virtv1.CPU{
@@ -171,9 +164,7 @@ func vmiWithoutTSCFrequency(vmiName string) *virtv1.VirtualMachineInstance {
 
 func vmiWithTSCFrequencyOnNode(vmiName string, frequency int64, nodename string) *virtv1.VirtualMachineInstance {
 	return &virtv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: vmiName,
-		},
+		Name: vmiName,
 		Spec: virtv1.VirtualMachineInstanceSpec{
 			Domain: virtv1.DomainSpec{
 				CPU: &virtv1.CPU{

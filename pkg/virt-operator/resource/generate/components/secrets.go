@@ -297,30 +297,22 @@ func PopulateSecretWithCertificate(secret *k8sv1.Secret, caCert *tls.Certificate
 func NewCACertSecrets(operatorNamespace string) []*k8sv1.Secret {
 	return []*k8sv1.Secret{
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      KubeVirtCASecretName,
-				Namespace: operatorNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       KubeVirtCASecretName,
+			Namespace:  operatorNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      KubeVirtExportCASecretName,
-				Namespace: operatorNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       KubeVirtExportCASecretName,
+			Namespace:  operatorNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
@@ -330,42 +322,30 @@ func NewCACertSecrets(operatorNamespace string) []*k8sv1.Secret {
 func NewCAConfigMaps(operatorNamespace string) []*k8sv1.ConfigMap {
 	return []*k8sv1.ConfigMap{
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "ConfigMap",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      KubeVirtCASecretName,
-				Namespace: operatorNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "ConfigMap",
+			APIVersion: "v1",
+			Name:       KubeVirtCASecretName,
+			Namespace:  operatorNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "ConfigMap",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      KubeVirtExportCASecretName,
-				Namespace: operatorNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "ConfigMap",
+			APIVersion: "v1",
+			Name:       KubeVirtExportCASecretName,
+			Namespace:  operatorNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "ConfigMap",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      ExternalKubeVirtCAConfigMapName,
-				Namespace: operatorNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "ConfigMap",
+			APIVersion: "v1",
+			Name:       ExternalKubeVirtCAConfigMapName,
+			Namespace:  operatorNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 		},
 	}
@@ -375,156 +355,112 @@ func NewCertSecrets(installNamespace string, operatorNamespace string) []*k8sv1.
 	secrets := []*k8sv1.Secret{
 
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtApiCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtApiCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtControllerCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtControllerCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtExportProxyCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtExportProxyCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtHandlerServerCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtHandlerServerCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtHandlerMigrationClientCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtHandlerMigrationClientCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtHandlerVsockClientCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtHandlerVsockClientCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtHandlerMonitoringClientCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtHandlerMonitoringClientCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtHandlerCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtHandlerCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtSynchronizationControllerCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtSynchronizationControllerCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtSynchronizationControllerServerCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtSynchronizationControllerServerCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtOperatorCertSecretName,
-				Namespace: operatorNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtOperatorCertSecretName,
+			Namespace:  operatorNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
@@ -535,44 +471,32 @@ func NewCertSecrets(installNamespace string, operatorNamespace string) []*k8sv1.
 func NewVirtTemplateCertSecrets(installNamespace string) []*k8sv1.Secret {
 	return []*k8sv1.Secret{
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtTemplateApiCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtTemplateApiCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtTemplateWebhookCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtTemplateWebhookCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},
 		{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "Secret",
-				APIVersion: "v1",
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      VirtTemplateControllerMetricsCertSecretName,
-				Namespace: installNamespace,
-				Labels: map[string]string{
-					v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
-				},
+			Kind:       "Secret",
+			APIVersion: "v1",
+			Name:       VirtTemplateControllerMetricsCertSecretName,
+			Namespace:  installNamespace,
+			Labels: map[string]string{
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
 			},
 			Type: k8sv1.SecretTypeTLS,
 		},

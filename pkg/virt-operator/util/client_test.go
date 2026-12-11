@@ -35,12 +35,10 @@ var _ = Describe("Operator Client", func() {
 	Describe("Conditions and Finalizers", func() {
 		getKubeVirtWithCreatedConditionAndRandomFinalizer := func() *v1.KubeVirt {
 			return &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test",
-					Namespace: "ns",
-					Finalizers: []string{
-						"oldFinalizer",
-					},
+				Name:      "test",
+				Namespace: "ns",
+				Finalizers: []string{
+					"oldFinalizer",
 				},
 				Status: v1.KubeVirtStatus{
 					Phase: v1.KubeVirtPhaseDeploying,

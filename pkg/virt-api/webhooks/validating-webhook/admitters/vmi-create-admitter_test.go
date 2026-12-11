@@ -55,10 +55,8 @@ import (
 
 var _ = Describe("Validating VMICreate Admitter", func() {
 	kv := &v1.KubeVirt{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
-		},
+		Name:      "kubevirt",
+		Namespace: "kubevirt",
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -120,8 +118,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		}
 		vmi := newBaseVmi()
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-			Name:         "containerpath",
-			VolumeSource: v1.VolumeSource{ContainerPath: &v1.ContainerPathVolumeSource{Path: "/run/secrets/test"}},
+			Name:          "containerpath",
+			ContainerPath: &v1.ContainerPathVolumeSource{Path: "/run/secrets/test"},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
 			Name: "containerpath", Virtiofs: &v1.FilesystemVirtiofs{},
@@ -204,7 +202,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			It("should reject a volumeClaimTemplate with metadata.name set", func() {
 				causes := validate(&v1.VirtualMachineStateSpec{
 					VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{
-						ObjectMeta: metav1.ObjectMeta{Name: "myname"},
+						Name: "myname",
 					},
 				})
 				Expect(causes).To(HaveLen(1))
@@ -289,10 +287,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		const offsetSeconds = 5
 		vmi := newBaseVmi(libvmi.WithClock(
 			v1.Clock{
-				ClockOffset: v1.ClockOffset{
-					UTC: &v1.ClockOffsetUTC{
-						OffsetSeconds: pointer.P(offsetSeconds),
-					},
+				UTC: &v1.ClockOffsetUTC{
+					OffsetSeconds: pointer.P(offsetSeconds),
 				},
 			},
 		))
@@ -398,20 +394,16 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				withReadinessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
-					Handler: v1.Handler{
-						HTTPGet:        &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
-						TCPSocket:      &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
-						Exec:           &k8sv1.ExecAction{Command: []string{"uname", "-a"}},
-						GuestAgentPing: &v1.GuestAgentPing{},
-					},
+					HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
+					TCPSocket:           &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
+					Exec:                &k8sv1.ExecAction{Command: []string{"uname", "-a"}},
+					GuestAgentPing:      &v1.GuestAgentPing{},
 				}),
 				withLivenessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
-					Handler: v1.Handler{
-						HTTPGet:   &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
-						TCPSocket: &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
-						Exec:      &k8sv1.ExecAction{Command: []string{"uname", "-a"}},
-					},
+					HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
+					TCPSocket:           &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
+					Exec:                &k8sv1.ExecAction{Command: []string{"uname", "-a"}},
 				}),
 			)
 
@@ -428,15 +420,11 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				withReadinessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
-					Handler: v1.Handler{
-						TCPSocket: &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
-					},
+					TCPSocket:           &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
 				}),
 				withLivenessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
-					Handler: v1.Handler{
-						HTTPGet: &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
-					},
+					HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
 				}),
 			)
 
@@ -451,15 +439,11 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				libvmi.WithAutoAttachPodInterface(false),
 				withReadinessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
-					Handler: v1.Handler{
-						TCPSocket: &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
-					},
+					TCPSocket:           &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
 				}),
 				withLivenessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
-					Handler: v1.Handler{
-						HTTPGet: &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
-					},
+					HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
 				}),
 			)
 
@@ -699,10 +683,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should accept serviceAccountName matching serviceAccount volume", func() {
 			vmi.Spec.ServiceAccountName = "my-sa"
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "sa-vol",
-				VolumeSource: v1.VolumeSource{
-					ServiceAccount: &v1.ServiceAccountVolumeSource{ServiceAccountName: "my-sa"},
-				},
+				Name:           "sa-vol",
+				ServiceAccount: &v1.ServiceAccountVolumeSource{ServiceAccountName: "my-sa"},
 			})
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
@@ -712,10 +694,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject serviceAccountName conflicting with serviceAccount volume", func() {
 			vmi.Spec.ServiceAccountName = "sa-one"
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "sa-vol",
-				VolumeSource: v1.VolumeSource{
-					ServiceAccount: &v1.ServiceAccountVolumeSource{ServiceAccountName: "sa-two"},
-				},
+				Name:           "sa-vol",
+				ServiceAccount: &v1.ServiceAccountVolumeSource{ServiceAccountName: "sa-two"},
 			})
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
@@ -738,10 +718,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi := api.NewMinimalVMI("testvmi")
 
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				DiskDevice: v1.DiskDevice{
-					CDRom: &v1.CDRomTarget{
-						Bus: v1.DiskBusSATA,
-					},
+				CDRom: &v1.CDRomTarget{
+					Bus: v1.DiskBusSATA,
 				},
 				Name: "testdisk",
 			})
@@ -755,10 +733,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi := api.NewMinimalVMI("testvmi")
 
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				DiskDevice: v1.DiskDevice{
-					CDRom: &v1.CDRomTarget{
-						Bus: v1.DiskBusSATA,
-					},
+				CDRom: &v1.CDRomTarget{
+					Bus: v1.DiskBusSATA,
 				},
 				Name: "testdisk",
 			})
@@ -806,10 +782,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 		It("should reject volume with missing disk / file system", func() {
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testvolume",
-				VolumeSource: v1.VolumeSource{
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " "},
-				},
+				Name:             "testvolume",
+				CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " "},
 			})
 
 			causes := validateVirtualMachineInstanceSpecVolumeDisks(k8sfield.NewPath("fake"), &vmi.Spec)
@@ -827,10 +801,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: testutils.NewFakeContainerDiskSource(),
-				},
+				Name:          "testdisk",
+				ContainerDisk: testutils.NewFakeContainerDiskSource(),
 			})
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
@@ -840,11 +812,9 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should generate multiple causes", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-					LUN: &v1.LunTarget{
-						Bus: v1.DiskBusSCSI,
-					},
+				Disk: &v1.DiskTarget{},
+				LUN: &v1.LunTarget{
+					Bus: v1.DiskBusSCSI,
 				},
 			})
 
@@ -1212,9 +1182,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			func(volume *v1.Volume, expectedErrors int) {
 				vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 					Name: "testdisk",
-					DiskDevice: v1.DiskDevice{
-						LUN: &v1.LunTarget{},
-					},
+					LUN:  &v1.LunTarget{},
 				})
 				vmi.Spec.Volumes = append(vmi.Spec.Volumes, *volume)
 
@@ -1223,25 +1191,19 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			},
 			Entry("and reject non PVC sources",
 				&v1.Volume{
-					Name: "testdisk",
-					VolumeSource: v1.VolumeSource{
-						ContainerDisk: testutils.NewFakeContainerDiskSource(),
-					},
+					Name:          "testdisk",
+					ContainerDisk: testutils.NewFakeContainerDiskSource(),
 				}, 1),
 			Entry("and accept PVC sources",
 				&v1.Volume{
-					Name: "testdisk",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{},
-					},
+					Name:                  "testdisk",
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{},
 				}, 0),
 			Entry("and accept DataVolume sources",
 				&v1.Volume{
 					Name: "testdisk",
-					VolumeSource: v1.VolumeSource{
-						DataVolume: &v1.DataVolumeSource{
-							Name: "testDV",
-						},
+					DataVolume: &v1.DataVolumeSource{
+						Name: "testDV",
 					},
 				}, 0),
 		)
@@ -1249,16 +1211,16 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject disks with the same boot order", func() {
 			order := uint(1)
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, []v1.Disk{
-				{Name: "testvolume1", BootOrder: &order, DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{}}},
-				{Name: "testvolume2", BootOrder: &order, DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{}}}}...)
+				{Name: "testvolume1", BootOrder: &order,
+					Disk: &v1.DiskTarget{}},
+				{Name: "testvolume2", BootOrder: &order,
+					Disk: &v1.DiskTarget{}}}...)
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, []v1.Volume{
-				{Name: "testvolume1", VolumeSource: v1.VolumeSource{
-					ContainerDisk: testutils.NewFakeContainerDiskSource()}},
-				{Name: "testvolume2", VolumeSource: v1.VolumeSource{
-					ContainerDisk: testutils.NewFakeContainerDiskSource()}}}...)
+				{Name: "testvolume1",
+					ContainerDisk: testutils.NewFakeContainerDiskSource()},
+				{Name: "testvolume2",
+					ContainerDisk: testutils.NewFakeContainerDiskSource()}}...)
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
@@ -1569,11 +1531,9 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Networks = []v1.Network{
 				{
 					Name: "dra-net",
-					NetworkSource: v1.NetworkSource{
-						ResourceClaim: &v1.ClaimRequest{
-							ClaimName:   "claim1",
-							RequestName: "vf",
-						},
+					ResourceClaim: &v1.ClaimRequest{
+						ClaimName:   "claim1",
+						RequestName: "vf",
 					},
 				},
 			}
@@ -1605,11 +1565,9 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Networks = []v1.Network{
 				{
 					Name: "dra-net",
-					NetworkSource: v1.NetworkSource{
-						ResourceClaim: &v1.ClaimRequest{
-							ClaimName:   "claim1",
-							RequestName: "vf",
-						},
+					ResourceClaim: &v1.ClaimRequest{
+						ClaimName:   "claim1",
+						RequestName: "vf",
 					},
 				},
 			}
@@ -1776,9 +1734,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.StartStrategy = &strategy
 			vmi.Spec.LivenessProbe = &v1.Probe{
 				InitialDelaySeconds: 2,
-				Handler: v1.Handler{
-					HTTPGet: &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
-				},
+				HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
 			}
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
 			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
@@ -1894,10 +1850,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			}
 			spec.Domain.Devices.Disks = []v1.Disk{disk}
 			volume := v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: testutils.NewFakeContainerDiskSource(),
-				},
+				Name:          "testdisk",
+				ContainerDisk: testutils.NewFakeContainerDiskSource(),
 			}
 			volume.ContainerDisk.Path = "invalid"
 
@@ -2192,10 +2146,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{UserData: " "},
-				},
+				Name:                 "testdisk",
+				CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{UserData: " "},
 			})
 
 			vmi.Spec.AccessCredentials = []v1.AccessCredential{
@@ -2223,10 +2175,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " "},
-				},
+				Name:             "testdisk",
+				CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " "},
 			})
 
 			vmi.Spec.AccessCredentials = []v1.AccessCredential{
@@ -2253,10 +2203,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				Name: "testdisk",
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{UserData: " "},
-				},
+				Name:                 "testdisk",
+				CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{UserData: " "},
 			})
 
 			vmi.Spec.AccessCredentials = []v1.AccessCredential{
@@ -2311,10 +2259,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				Name: "testdisk",
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{UserData: " "},
-				},
+				Name:                 "testdisk",
+				CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{UserData: " "},
 			})
 
 			vmi.Spec.AccessCredentials = []v1.AccessCredential{
@@ -2423,10 +2369,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			enableFeatureGates(featuregate.DownwardMetricsFeatureGate)
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testDownwardMetrics",
-				VolumeSource: v1.VolumeSource{
-					DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
-				},
+				Name:            "testDownwardMetrics",
+				DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
 			})
 
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
@@ -2435,10 +2379,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 		It("should reject downwardMetrics volumes if the feature gate is not enabled", func() {
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testDownwardMetrics",
-				VolumeSource: v1.VolumeSource{
-					DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
-				},
+				Name:            "testDownwardMetrics",
+				DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
 			})
 
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
@@ -2451,16 +2393,12 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes,
 				v1.Volume{
-					Name: "testDownwardMetrics",
-					VolumeSource: v1.VolumeSource{
-						DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
-					},
+					Name:            "testDownwardMetrics",
+					DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
 				},
 				v1.Volume{
-					Name: "testDownwardMetrics1",
-					VolumeSource: v1.VolumeSource{
-						DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
-					},
+					Name:            "testDownwardMetrics1",
+					DownwardMetrics: &v1.DownwardMetricsVolumeSource{},
 				},
 			)
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
@@ -2471,11 +2409,9 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject hostDisk volumes if the feature gate is not enabled", func() {
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testHostDisk",
-				VolumeSource: v1.VolumeSource{
-					HostDisk: &v1.HostDisk{
-						Type: v1.HostDiskExistsOrCreate,
-						Path: "/hostdisktest.img",
-					},
+				HostDisk: &v1.HostDisk{
+					Type: v1.HostDiskExistsOrCreate,
+					Path: "/hostdisktest.img",
 				},
 			})
 
@@ -2489,11 +2425,9 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testHostDisk",
-				VolumeSource: v1.VolumeSource{
-					HostDisk: &v1.HostDisk{
-						Type: v1.HostDiskExistsOrCreate,
-						Path: "/hostdisktest.img",
-					},
+				HostDisk: &v1.HostDisk{
+					Type: v1.HostDiskExistsOrCreate,
+					Path: "/hostdisktest.img",
 				},
 			})
 
@@ -2504,10 +2438,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject VMI creation with utility volumes in spec", func() {
 			vmi.Spec.UtilityVolumes = []v1.UtilityVolume{
 				{
-					Name: "test-utility-volume",
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "test-pvc",
-					},
+					Name:      "test-utility-volume",
+					ClaimName: "test-pvc",
 				},
 			}
 
@@ -2523,11 +2455,9 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi := api.NewMinimalVMI("fake-vmi")
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "sysprep-configmap-volume",
-				VolumeSource: v1.VolumeSource{
-					Sysprep: &v1.SysprepSource{
-						ConfigMap: &k8sv1.LocalObjectReference{
-							Name: "test-config",
-						},
+				Sysprep: &v1.SysprepSource{
+					ConfigMap: &k8sv1.LocalObjectReference{
+						Name: "test-config",
 					},
 				},
 			})
@@ -2542,10 +2472,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{},
-				},
+				Name:             "testdisk",
+				CloudInitNoCloud: &v1.CloudInitNoCloudSource{},
 			})
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
 			Expect(causes).To(HaveLen(1))
@@ -2557,10 +2485,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " "},
-				},
+				Name:             "testdisk",
+				CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " "},
 			})
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
 			Expect(causes).To(BeEmpty())
@@ -2572,10 +2498,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{NetworkData: " "},
-				},
+				Name:             "testdisk",
+				CloudInitNoCloud: &v1.CloudInitNoCloudSource{NetworkData: " "},
 			})
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
 			Expect(causes).To(BeEmpty())
@@ -2587,10 +2511,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " ", NetworkData: " "},
-				},
+				Name:             "testdisk",
+				CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: " ", NetworkData: " "},
 			})
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
 			Expect(causes).To(BeEmpty())
@@ -2598,10 +2520,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 		It("should accept a single memoryDump volume without a matching disk", func() {
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testMemoryDump",
-				VolumeSource: v1.VolumeSource{
-					MemoryDump: testutils.NewFakeMemoryDumpSource("testMemoryDump"),
-				},
+				Name:       "testMemoryDump",
+				MemoryDump: testutils.NewFakeMemoryDumpSource("testMemoryDump"),
 			})
 
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
@@ -2611,16 +2531,12 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject memoryDump volumes if more than one exist", func() {
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes,
 				v1.Volume{
-					Name: "testMemoryDump",
-					VolumeSource: v1.VolumeSource{
-						MemoryDump: testutils.NewFakeMemoryDumpSource("testMemoryDump"),
-					},
+					Name:       "testMemoryDump",
+					MemoryDump: testutils.NewFakeMemoryDumpSource("testMemoryDump"),
 				},
 				v1.Volume{
-					Name: "testMemoryDump2",
-					VolumeSource: v1.VolumeSource{
-						MemoryDump: testutils.NewFakeMemoryDumpSource("testMemoryDump2"),
-					},
+					Name:       "testMemoryDump2",
+					MemoryDump: testutils.NewFakeMemoryDumpSource("testMemoryDump2"),
 				},
 			)
 			causes := validateVolumes(k8sfield.NewPath("fake"), vmi.Spec.Volumes, config)
@@ -2635,10 +2551,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testcontainerpath",
-				VolumeSource: v1.VolumeSource{
-					ContainerPath: &v1.ContainerPathVolumeSource{
-						Path: "/var/run/secrets/test",
-					},
+				ContainerPath: &v1.ContainerPathVolumeSource{
+					Path: "/var/run/secrets/test",
 				},
 			})
 
@@ -2652,10 +2566,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testcontainerpath",
-				VolumeSource: v1.VolumeSource{
-					ContainerPath: &v1.ContainerPathVolumeSource{
-						Path: "/var/run/secrets/test",
-					},
+				ContainerPath: &v1.ContainerPathVolumeSource{
+					Path: "/var/run/secrets/test",
 				},
 			})
 
@@ -2668,10 +2580,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		It("should reject containerPath volume without matching filesystem", func() {
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testcontainerpath",
-				VolumeSource: v1.VolumeSource{
-					ContainerPath: &v1.ContainerPathVolumeSource{
-						Path: "/var/run/secrets/test",
-					},
+				ContainerPath: &v1.ContainerPathVolumeSource{
+					Path: "/var/run/secrets/test",
 				},
 			})
 
@@ -2689,10 +2599,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				})
 				vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 					Name: "testcontainerpath",
-					VolumeSource: v1.VolumeSource{
-						ContainerPath: &v1.ContainerPathVolumeSource{
-							Path: path,
-						},
+					ContainerPath: &v1.ContainerPathVolumeSource{
+						Path: path,
 					},
 				})
 
@@ -2952,20 +2860,16 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				&v1.ACPI{SlicNameRef: "slic"},
 				[]v1.Volume{
 					{
-						Name: "slic",
-						VolumeSource: v1.VolumeSource{
-							Secret: &v1.SecretVolumeSource{SecretName: "secret-slic"},
-						},
+						Name:   "slic",
+						Secret: &v1.SecretVolumeSource{SecretName: "secret-slic"},
 					},
 				}, 0, ""),
 			Entry("ACPI MSDM with Volume match is ok",
 				&v1.ACPI{SlicNameRef: "msdm"},
 				[]v1.Volume{
 					{
-						Name: "msdm",
-						VolumeSource: v1.VolumeSource{
-							Secret: &v1.SecretVolumeSource{SecretName: "secret-msdm"},
-						},
+						Name:   "msdm",
+						Secret: &v1.SecretVolumeSource{SecretName: "secret-msdm"},
 					},
 				}, 0, ""),
 			Entry("ACPI SLIC without Volume match should fail",
@@ -2979,10 +2883,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				[]v1.Volume{
 					{
 						Name: "slic",
-						VolumeSource: v1.VolumeSource{
-							ConfigMap: &v1.ConfigMapVolumeSource{
-								LocalObjectReference: k8sv1.LocalObjectReference{Name: "configmap-slic"},
-							},
+						ConfigMap: &v1.ConfigMapVolumeSource{
+							Name: "configmap-slic",
 						},
 					},
 				}, 1, "Volume of unsupported type"),
@@ -2991,10 +2893,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				[]v1.Volume{
 					{
 						Name: "msdm",
-						VolumeSource: v1.VolumeSource{
-							ConfigMap: &v1.ConfigMapVolumeSource{
-								LocalObjectReference: k8sv1.LocalObjectReference{Name: "configmap-msdm"},
-							},
+						ConfigMap: &v1.ConfigMapVolumeSource{
+							Name: "configmap-msdm",
 						},
 					},
 				}, 1, "Volume of unsupported type"),
@@ -3124,7 +3024,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
 			bootOrder := uint(1)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				{Name: vmi.Spec.Networks[0].Name, BootOrder: &bootOrder, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}},
+				{Name: vmi.Spec.Networks[0].Name, BootOrder: &bootOrder, Masquerade: &v1.InterfaceMasquerade{}},
 			}
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(len(vmi.Spec.Domain.Devices.Interfaces)))
@@ -3302,7 +3202,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
 			bootOrder := uint(1)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				{Name: vmi.Spec.Networks[0].Name, BootOrder: &bootOrder, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}},
+				{Name: vmi.Spec.Networks[0].Name, BootOrder: &bootOrder, Masquerade: &v1.InterfaceMasquerade{}},
 			}
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(len(vmi.Spec.Domain.Devices.Interfaces)))
@@ -3986,19 +3886,15 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks,
 				v1.Disk{
 					Name: "testdisk",
-					DiskDevice: v1.DiskDevice{
-						LUN: &v1.LunTarget{
-							Bus:         v1.DiskBusSCSI,
-							Reservation: true,
-						},
+					LUN: &v1.LunTarget{
+						Bus:         v1.DiskBusSCSI,
+						Reservation: true,
 					},
 				},
 			)
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
-				},
+				Name:                  "testdisk",
+				PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
 			})
 		}
 
@@ -4130,17 +4026,13 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				}
 			},
 			Entry("I6300ESB is accepted", &v1.Watchdog{
-				Name: "w1",
-				WatchdogDevice: v1.WatchdogDevice{
-					I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff},
-				},
+				Name:     "w1",
+				I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff},
 			}, "", false),
 
 			Entry("Diag288 is rejected", &v1.Watchdog{
-				Name: "w2",
-				WatchdogDevice: v1.WatchdogDevice{
-					Diag288: &v1.Diag288Watchdog{Action: v1.WatchdogActionPoweroff},
-				},
+				Name:    "w2",
+				Diag288: &v1.Diag288Watchdog{Action: v1.WatchdogActionPoweroff},
 			}, "amd64 only supports I6300ESB watchdog device", true),
 
 			Entry("no watchdog configured", nil, "", false),
@@ -4160,17 +4052,13 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				}
 			},
 			Entry("Diag288 is accepted", &v1.Watchdog{
-				Name: "w3",
-				WatchdogDevice: v1.WatchdogDevice{
-					Diag288: &v1.Diag288Watchdog{Action: v1.WatchdogActionPoweroff},
-				},
+				Name:    "w3",
+				Diag288: &v1.Diag288Watchdog{Action: v1.WatchdogActionPoweroff},
 			}, "", false),
 
 			Entry("I6300ESB is rejected", &v1.Watchdog{
-				Name: "w4",
-				WatchdogDevice: v1.WatchdogDevice{
-					I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff},
-				},
+				Name:     "w4",
+				I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff},
 			}, "s390x only supports Diag288 watchdog device", true),
 
 			Entry("no watchdog configured", nil, "", false),
@@ -4190,17 +4078,13 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				}
 			},
 			Entry("I6300ESB is rejected", &v1.Watchdog{
-				Name: "w5",
-				WatchdogDevice: v1.WatchdogDevice{
-					I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff},
-				},
+				Name:     "w5",
+				I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff},
 			}, "Arm64 not support Watchdog device", true),
 
 			Entry("Diag288 is rejected", &v1.Watchdog{
-				Name: "w6",
-				WatchdogDevice: v1.WatchdogDevice{
-					Diag288: &v1.Diag288Watchdog{Action: v1.WatchdogActionPoweroff},
-				},
+				Name:    "w6",
+				Diag288: &v1.Diag288Watchdog{Action: v1.WatchdogActionPoweroff},
 			}, "Arm64 not support Watchdog device", true),
 
 			Entry("no watchdog configured", nil, "", false),
@@ -4521,13 +4405,11 @@ var _ = Describe("additional tests", func() {
 	It("should work when boot order is given to interfaces", func() {
 		spec := &v1.VirtualMachineInstanceSpec{}
 		net := v1.Network{
-			NetworkSource: v1.NetworkSource{
-				Pod: &v1.PodNetwork{},
-			},
+			Pod:  &v1.PodNetwork{},
 			Name: "testnet",
 		}
 		order := uint(1)
-		iface := v1.Interface{Name: net.Name, BootOrder: &order, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}}
+		iface := v1.Interface{Name: net.Name, BootOrder: &order, Masquerade: &v1.InterfaceMasquerade{}}
 		spec.Networks = []v1.Network{net}
 		spec.Domain.Devices.Interfaces = []v1.Interface{iface}
 		causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), spec, config)
@@ -4537,13 +4419,11 @@ var _ = Describe("additional tests", func() {
 	It("should fail when invalid boot order is given to interface", func() {
 		spec := &v1.VirtualMachineInstanceSpec{}
 		net := v1.Network{
-			NetworkSource: v1.NetworkSource{
-				Pod: &v1.PodNetwork{},
-			},
+			Pod:  &v1.PodNetwork{},
 			Name: "testnet",
 		}
 		order := uint(0)
-		iface := v1.Interface{Name: net.Name, BootOrder: &order, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}}
+		iface := v1.Interface{Name: net.Name, BootOrder: &order, Masquerade: &v1.InterfaceMasquerade{}}
 		spec.Networks = []v1.Network{net}
 		spec.Domain.Devices.Interfaces = []v1.Interface{iface}
 		causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), spec, config)
@@ -4554,13 +4434,11 @@ var _ = Describe("additional tests", func() {
 	It("should work when different boot orders are given to devices", func() {
 		spec := &v1.VirtualMachineInstanceSpec{}
 		net := v1.Network{
-			NetworkSource: v1.NetworkSource{
-				Pod: &v1.PodNetwork{},
-			},
+			Pod:  &v1.PodNetwork{},
 			Name: "testnet",
 		}
 		order1 := uint(7)
-		iface := v1.Interface{Name: net.Name, BootOrder: &order1, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}}
+		iface := v1.Interface{Name: net.Name, BootOrder: &order1, Masquerade: &v1.InterfaceMasquerade{}}
 		spec.Networks = []v1.Network{net}
 		spec.Domain.Devices.Interfaces = []v1.Interface{iface}
 		order2 := uint(77)
@@ -4568,16 +4446,12 @@ var _ = Describe("additional tests", func() {
 			Name:      "testdisk",
 			BootOrder: &order2,
 			Serial:    "SN-1_a",
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{},
-			},
+			Disk:      &v1.DiskTarget{},
 		}
 		spec.Domain.Devices.Disks = []v1.Disk{disk}
 		volume := v1.Volume{
-			Name: "testdisk",
-			VolumeSource: v1.VolumeSource{
-				ContainerDisk: testutils.NewFakeContainerDiskSource(),
-			},
+			Name:          "testdisk",
+			ContainerDisk: testutils.NewFakeContainerDiskSource(),
 		}
 
 		spec.Volumes = []v1.Volume{volume}
@@ -4589,29 +4463,23 @@ var _ = Describe("additional tests", func() {
 	It("should fail when same boot order is given to more than one device", func() {
 		spec := &v1.VirtualMachineInstanceSpec{}
 		net := v1.Network{
-			NetworkSource: v1.NetworkSource{
-				Pod: &v1.PodNetwork{},
-			},
+			Pod:  &v1.PodNetwork{},
 			Name: "testnet",
 		}
 		order := uint(7)
-		iface := v1.Interface{Name: net.Name, BootOrder: &order, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}}
+		iface := v1.Interface{Name: net.Name, BootOrder: &order, Masquerade: &v1.InterfaceMasquerade{}}
 		spec.Networks = []v1.Network{net}
 		spec.Domain.Devices.Interfaces = []v1.Interface{iface}
 		disk := v1.Disk{
 			Name:      "testdisk",
 			BootOrder: &order,
 			Serial:    "SN-1_a",
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{},
-			},
+			Disk:      &v1.DiskTarget{},
 		}
 		spec.Domain.Devices.Disks = []v1.Disk{disk}
 		volume := v1.Volume{
-			Name: "testdisk",
-			VolumeSource: v1.VolumeSource{
-				ContainerDisk: testutils.NewFakeContainerDiskSource(),
-			},
+			Name:          "testdisk",
+			ContainerDisk: testutils.NewFakeContainerDiskSource(),
 		}
 		spec.Volumes = []v1.Volume{volume}
 
@@ -4792,7 +4660,7 @@ var _ = Describe("additional tests", func() {
 					Enabled: new(true),
 				},
 				SyNICTimer: &v1.SyNICTimer{
-					FeatureState: v1.FeatureState{Enabled: new(true)},
+					Enabled: new(true),
 				},
 			},
 		}
@@ -4815,7 +4683,7 @@ var _ = Describe("additional tests", func() {
 					Enabled: new(true),
 				},
 				SyNICTimer: &v1.SyNICTimer{
-					FeatureState: v1.FeatureState{Enabled: new(true)},
+					Enabled: new(true),
 				},
 			},
 		}

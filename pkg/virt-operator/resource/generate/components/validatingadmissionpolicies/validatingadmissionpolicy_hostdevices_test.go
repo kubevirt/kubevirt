@@ -30,7 +30,6 @@ import (
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -58,7 +57,7 @@ func kubeVirtParams(cfg v1.KubeVirtConfiguration) map[string]any {
 
 func podWithResources(requests, limits corev1.ResourceList) *corev1.Pod {
 	return &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: "workload"},
+		Name: "workload",
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{{
 				Name:  "compute",
@@ -218,7 +217,7 @@ var _ = Describe("Host device ValidatingAdmissionPolicy", func() {
 		deviceType := reflect.TypeFor[v1.PermittedHostDevices]()
 		Expect(deviceType.NumField()).To(BeNumerically(">", 0))
 		for field := range deviceType.Fields() {
-			jsonName := strings.Split(field.Tag.Get("json"), ",")[0]
+			jsonName, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			Expect(jsonName).NotTo(BeEmpty(), "PermittedHostDevices.%s needs a JSON name", field.Name)
 			Expect(expr).To(ContainSubstring("permittedHostDevices.?"+jsonName),
 				"add %s to managedHostDeviceNamesExpr or this device category stays allocatable by any pod", field.Name)

@@ -59,17 +59,15 @@ var _ = Describe("Credentials set-password", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		secret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      secretName,
-				Namespace: metav1.NamespaceDefault,
-				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-					Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-					Name:       vm.Name,
-					UID:        vm.UID,
-					Controller: new(true),
-				}},
-			},
+			Name:      secretName,
+			Namespace: metav1.NamespaceDefault,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+				Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+				Name:       vm.Name,
+				UID:        vm.UID,
+				Controller: new(true),
+			}},
 		}
 		_, err = kubeClient.CoreV1().Secrets(metav1.NamespaceDefault).Create(context.Background(), secret, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
@@ -151,17 +149,15 @@ var _ = Describe("Credentials set-password", func() {
 	It("should patch the secret specified by parameter", func() {
 		const secondSecretName = "second-secret"
 		secondSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      secondSecretName,
-				Namespace: metav1.NamespaceDefault,
-				OwnerReferences: []metav1.OwnerReference{{
-					APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-					Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-					Name:       vm.Name,
-					UID:        vm.UID,
-					Controller: new(true),
-				}},
-			},
+			Name:      secondSecretName,
+			Namespace: metav1.NamespaceDefault,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+				Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+				Name:       vm.Name,
+				UID:        vm.UID,
+				Controller: new(true),
+			}},
 		}
 		_, err := kubeClient.CoreV1().Secrets(metav1.NamespaceDefault).Create(context.Background(), secondSecret, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())

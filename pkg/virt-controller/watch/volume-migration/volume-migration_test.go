@@ -73,18 +73,14 @@ var _ = Describe("Volume Migration", func() {
 			dvCSI = libdv.NewDataVolume(libdv.WithNamespace(ns), libdv.WithName(csiDVName), libdv.WithAnnotation(popAnn, "true"))
 			dvNoSCSI = libdv.NewDataVolume(libdv.WithNamespace(ns), libdv.WithName(noCSIDVName), libdv.WithAnnotation(popAnn, "true"))
 			pvcCSI := &k8sv1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      csiDVName,
-					Namespace: ns,
-				},
+				Name:      csiDVName,
+				Namespace: ns,
 				Spec: k8sv1.PersistentVolumeClaimSpec{
 					DataSourceRef: new(k8sv1.TypedObjectReference{}),
 				}}
 			pvcNOCSI := &k8sv1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      noCSIDVName,
-					Namespace: ns,
-				},
+				Name:      noCSIDVName,
+				Namespace: ns,
 			}
 
 			Expect(dataVolumeStore.Add(dvCSI)).To(Succeed())
@@ -93,10 +89,8 @@ var _ = Describe("Volume Migration", func() {
 			Expect(pvcStore.Add(pvcNOCSI)).To(Succeed())
 			for _, pvcName := range existingPVCs {
 				Expect(pvcStore.Add(&k8sv1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      pvcName,
-						Namespace: ns,
-					},
+					Name:      pvcName,
+					Namespace: ns,
 					Spec: k8sv1.PersistentVolumeClaimSpec{
 						VolumeMode: new(k8sv1.PersistentVolumeBlock),
 					},
@@ -186,10 +180,8 @@ var _ = Describe("Volume Migration", func() {
 			dv := libdv.NewDataVolume(libdv.WithNamespace(ns), libdv.WithName(dvName))
 			dv.Status.Phase = cdiv1.Succeeded
 			pvc := &k8sv1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      dvName,
-					Namespace: ns,
-				},
+				Name:      dvName,
+				Namespace: ns,
 				Spec: k8sv1.PersistentVolumeClaimSpec{
 					DataSourceRef: new(k8sv1.TypedObjectReference{}),
 				},
@@ -324,7 +316,7 @@ var _ = Describe("Volume Migration", func() {
 			alreadyAddedVols := make(map[string]bool)
 			for _, v := range vmiVols {
 				pvcStore.Add(&k8sv1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{Name: v, Namespace: ns},
+					Name: v, Namespace: ns,
 					Spec: k8sv1.PersistentVolumeClaimSpec{
 						VolumeMode: new(k8sv1.PersistentVolumeFilesystem),
 						Resources: k8sv1.VolumeResourceRequirements{
@@ -347,7 +339,7 @@ var _ = Describe("Volume Migration", func() {
 					continue
 				}
 				pvcStore.Add(&k8sv1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{Name: v, Namespace: ns},
+					Name: v, Namespace: ns,
 					Spec: k8sv1.PersistentVolumeClaimSpec{
 						VolumeMode: new(k8sv1.PersistentVolumeFilesystem),
 						Resources: k8sv1.VolumeResourceRequirements{
@@ -740,10 +732,8 @@ var _ = Describe("Volume Migration", func() {
 
 		createPVCAndAddToStore := func(name string, volumeMode *k8sv1.PersistentVolumeMode, accessModes []k8sv1.PersistentVolumeAccessMode, requests, capacity k8sv1.ResourceList) *k8sv1.PersistentVolumeClaim {
 			pvc := &k8sv1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      name,
-					Namespace: ns,
-				},
+				Name:      name,
+				Namespace: ns,
 				Spec: k8sv1.PersistentVolumeClaimSpec{
 					VolumeMode:  volumeMode,
 					AccessModes: accessModes,
@@ -1105,10 +1095,8 @@ var _ = Describe("Volume Migration", func() {
 func addPVC(vmi *v1.VirtualMachineInstance, diskName, claim string) {
 	vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 		Name: diskName,
-		VolumeSource: v1.VolumeSource{
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: claim}},
-		},
+		PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+			ClaimName: claim},
 	})
 }
 
@@ -1116,9 +1104,7 @@ func withShareableVolume(diskName, claim string) libvmi.Option {
 	return func(vmi *v1.VirtualMachineInstance) {
 		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks,
 			v1.Disk{Name: diskName,
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
-				},
+				Disk:      &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 				Shareable: new(true),
 			})
 		addPVC(vmi, diskName, claim)
@@ -1140,17 +1126,13 @@ func withHotpluggedVolume(diskName, claim string) libvmi.Option {
 	return func(vmi *v1.VirtualMachineInstance) {
 		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks,
 			v1.Disk{Name: diskName,
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
-				},
+				Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 			})
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: diskName,
-			VolumeSource: v1.VolumeSource{
-				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: claim},
-					Hotpluggable:                      true,
-				},
+			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+				ClaimName:    claim,
+				Hotpluggable: true,
 			},
 		})
 	}
@@ -1166,11 +1148,9 @@ func withContainerDisk(volName string, pullPolicy *k8sv1.PullPolicy) libvmi.Opti
 		}
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: volName,
-			VolumeSource: v1.VolumeSource{
-				ContainerDisk: &v1.ContainerDiskSource{
-					Image:           "image",
-					ImagePullPolicy: policy,
-				},
+			ContainerDisk: &v1.ContainerDiskSource{
+				Image:           "image",
+				ImagePullPolicy: policy,
 			},
 		})
 	}

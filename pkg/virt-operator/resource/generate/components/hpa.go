@@ -36,7 +36,6 @@ import (
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	virtv1 "kubevirt.io/api/core/v1"
 
@@ -105,15 +104,13 @@ func NewExportProxyHorizontalPodAutoscaler(namespace string, profile ExportProxy
 	}
 
 	hpa := &autoscalingv2.HorizontalPodAutoscaler{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      VirtExportProxyHPAName,
-			Labels: map[string]string{
-				virtv1.AppLabel: VirtExportProxyHPAName,
-			},
-			Annotations: map[string]string{
-				ExportProxyHPAMetricsProfileAnnotation: string(profile),
-			},
+		Namespace: namespace,
+		Name:      VirtExportProxyHPAName,
+		Labels: map[string]string{
+			virtv1.AppLabel: VirtExportProxyHPAName,
+		},
+		Annotations: map[string]string{
+			ExportProxyHPAMetricsProfileAnnotation: string(profile),
 		},
 		Spec: autoscalingv2.HorizontalPodAutoscalerSpec{
 			ScaleTargetRef: autoscalingv2.CrossVersionObjectReference{

@@ -73,15 +73,13 @@ func cpuDeviceRequest(name string, hostCPUs int64) resourcev1.DeviceRequest {
 
 func generateCPUResourceClaim(vmi *v1.VirtualMachineInstance, claimName string) *resourcev1.ResourceClaim {
 	return &resourcev1.ResourceClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      claimName,
-			Namespace: vmi.Namespace,
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind),
-			},
-			Labels: map[string]string{
-				v1.CreatedByLabel: string(vmi.UID),
-			},
+		Name:      claimName,
+		Namespace: vmi.Namespace,
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind),
+		},
+		Labels: map[string]string{
+			v1.CreatedByLabel: string(vmi.UID),
 		},
 		Spec: resourcev1.ResourceClaimSpec{
 			Devices: resourcev1.DeviceClaim{

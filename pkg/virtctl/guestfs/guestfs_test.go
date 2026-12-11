@@ -62,10 +62,8 @@ var _ = Describe("Guestfs shell", func() {
 	var libguestfsPod *v1.Pod
 	mode := v1.PersistentVolumeFilesystem
 	pvc := &v1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      pvcName,
-			Namespace: testNamespace,
-		},
+		Name:      pvcName,
+		Namespace: testNamespace,
 		Spec: v1.PersistentVolumeClaimSpec{
 			VolumeMode: &mode,
 		},
@@ -74,10 +72,8 @@ var _ = Describe("Guestfs shell", func() {
 		kubeClient = fake.NewSimpleClientset(pvc)
 		kubeClient.Fake.PrependReactor("get", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
 			podRunning := &v1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "libguestfs-tools",
-					Namespace: testNamespace,
-				},
+				Name:      "libguestfs-tools",
+				Namespace: testNamespace,
 				Status: v1.PodStatus{
 					Phase: v1.PodRunning,
 					ContainerStatuses: []v1.ContainerStatus{
@@ -98,18 +94,14 @@ var _ = Describe("Guestfs shell", func() {
 	}
 	fakeCreateClientPVCinUse := func(_ kubecli.KubevirtClient) (*guestfs.K8sClient, error) {
 		otherPod := &v1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-pod",
-				Namespace: testNamespace,
-			},
+			Name:      "test-pod",
+			Namespace: testNamespace,
 			Spec: v1.PodSpec{
 				Volumes: []v1.Volume{
 					{
 						Name: "volume-test",
-						VolumeSource: v1.VolumeSource{
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								ClaimName: pvcName,
-							},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							ClaimName: pvcName,
 						},
 					},
 				},

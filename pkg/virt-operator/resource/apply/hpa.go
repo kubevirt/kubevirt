@@ -54,10 +54,8 @@ func (r *Reconciler) deleteExportProxyHorizontalPodAutoscaler(deployment *appsv1
 	// Only Namespace/Name are needed for cache lookup and delete; avoid
 	// probing custom.metrics.k8s.io on single-node clusters.
 	lookupHPA := &autoscalingv2.HorizontalPodAutoscaler{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: deployment.Namespace,
-			Name:      components.VirtExportProxyHPAName,
-		},
+		Namespace: deployment.Namespace,
+		Name:      components.VirtExportProxyHPAName,
 	}
 	obj, exists, _ := r.stores.HorizontalPodAutoscalerCache.Get(lookupHPA)
 	if !exists {

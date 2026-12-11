@@ -98,7 +98,7 @@ var _ = Describe("Operator writes against a real API server", Label("integration
 			resource := setup(ctx, ns, f.K8sClient(), observerAggregator, stores)
 
 			kv := &v1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: ns},
+				Name: "kubevirt", Namespace: ns,
 				Spec: v1.KubeVirtSpec{Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{
 						// This minimal strategy does not deploy the admission webhook.

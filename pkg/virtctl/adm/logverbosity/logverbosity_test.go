@@ -104,7 +104,8 @@ var _ = Describe("Log Verbosity", func() {
 				err = json.Unmarshal(modifiedKvJSON, kv)
 				Expect(err).ToNot(HaveOccurred())
 				return kv, nil
-			}).AnyTimes()
+			},
+		).AnyTimes()
 	})
 
 	When("with erroneous running environment", func() {
@@ -125,7 +126,8 @@ var _ = Describe("Log Verbosity", func() {
 				kvInterface.EXPECT().List(context.Background(), gomock.Any()).DoAndReturn(
 					func(ctx context.Context, _ any) (*v1.KubeVirt, error) {
 						return nil, errors.New("List error")
-					}).AnyTimes()
+					},
+				).AnyTimes()
 			}
 
 			It("should fail", func() {
@@ -147,7 +149,8 @@ var _ = Describe("Log Verbosity", func() {
 					func(ctx context.Context, name string, _ any) (*v1.KubeVirt, error) {
 						Expect(name).To(Equal(kvs.Items[0].Name))
 						return nil, errors.New("Get error")
-					}).AnyTimes()
+					},
+				).AnyTimes()
 			}
 
 			It("should fail", func() {
@@ -174,7 +177,8 @@ var _ = Describe("Log Verbosity", func() {
 				func(ctx context.Context, name string, _ any) (*v1.KubeVirt, error) {
 					Expect(name).To(Equal(kvs.Items[0].Name))
 					return &kvs.Items[0], nil
-				}).AnyTimes()
+				},
+			).AnyTimes()
 		}
 
 		It("show: should succeed", func() {
@@ -375,14 +379,10 @@ func createOutputMessage(output []uint) *string {
 
 func NewKubeVirtWithoutDeveloperConfiguration(namespace, name string) *v1.KubeVirt {
 	return &v1.KubeVirt{
-		TypeMeta: k8smetav1.TypeMeta{
-			Kind:       "KubeVirt",
-			APIVersion: v1.GroupVersion.String(),
-		},
-		ObjectMeta: k8smetav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      name,
-		},
+		Kind:       "KubeVirt",
+		APIVersion: v1.GroupVersion.String(),
+		Namespace:  namespace,
+		Name:       name,
 		Spec: v1.KubeVirtSpec{
 			ImageTag:      "devel",
 			Configuration: v1.KubeVirtConfiguration{},

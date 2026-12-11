@@ -59,10 +59,8 @@ var _ = Describe("Cluster Profiler Subresources", func() {
 	var backendIP string
 
 	kv := &v1.KubeVirt{
-		ObjectMeta: k8smetav1.ObjectMeta{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
-		},
+		Name:      "kubevirt",
+		Namespace: "kubevirt",
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -252,10 +250,10 @@ var _ = Describe("Cluster Profiler Subresources", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			podList := k8sv1.PodList{
-				ListMeta: k8smetav1.ListMeta{Continue: "next-page"},
+				Continue: "next-page",
 				Items: []k8sv1.Pod{
 					{
-						ObjectMeta: k8smetav1.ObjectMeta{Name: "virt-api-8xxfgt"},
+						Name: "virt-api-8xxfgt",
 						Status: k8sv1.PodStatus{
 							Phase: k8sv1.PodRunning,
 							Conditions: []k8sv1.PodCondition{
@@ -311,10 +309,8 @@ var _ = Describe("Cluster Profiler Subresources", func() {
 
 	DescribeTable("podIsReady function should return", func(deletionTimestamp *k8smetav1.Time, phase k8sv1.PodPhase, isReady k8sv1.ConditionStatus, matcher types.GomegaMatcher) {
 		pod := &k8sv1.Pod{
-			ObjectMeta: k8smetav1.ObjectMeta{
-				Name:              "test-pod",
-				DeletionTimestamp: deletionTimestamp,
-			},
+			Name:              "test-pod",
+			DeletionTimestamp: deletionTimestamp,
 			Status: k8sv1.PodStatus{
 				Phase: phase,
 				Conditions: []k8sv1.PodCondition{

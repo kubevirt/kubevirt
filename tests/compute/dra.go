@@ -636,10 +636,8 @@ func exactDeviceRequest(name, deviceClassName, celExpression string) resourcev1.
 
 func resourceClaimTemplate(name string, requests ...resourcev1.DeviceRequest) *resourcev1.ResourceClaimTemplate {
 	return &resourcev1.ResourceClaimTemplate{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: testsuite.GetTestNamespace(nil),
-		},
+		Name:      name,
+		Namespace: testsuite.GetTestNamespace(nil),
 		Spec: resourcev1.ResourceClaimTemplateSpec{
 			Spec: resourcev1.ResourceClaimSpec{
 				Devices: resourcev1.DeviceClaim{
@@ -739,10 +737,8 @@ func waitForBoundResourceClaimsForVMIs(expectedCount int, vmiNames ...string) {
 
 func vfioGPUResourceClaim() *resourcev1.ResourceClaim {
 	return &resourcev1.ResourceClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: "dra-vfio-claim-",
-			Namespace:    testsuite.GetTestNamespace(nil),
-		},
+		GenerateName: "dra-vfio-claim-",
+		Namespace:    testsuite.GetTestNamespace(nil),
 		Spec: resourcev1.ResourceClaimSpec{
 			Devices: resourcev1.DeviceClaim{
 				Requests: []resourcev1.DeviceRequest{vfioGPUDeviceRequest(draVfioRequestName)},

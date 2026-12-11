@@ -24,7 +24,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	k8sv1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 )
@@ -69,7 +68,7 @@ var _ = Describe("ResourceClaims", func() {
 	Describe("PodResourceClaimsForVMI", func() {
 		It("should append generated CPU pod claim when enabled", func() {
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "testvmi", Namespace: "default"},
+				Name: "testvmi", Namespace: "default",
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{DedicatedCPUPlacement: true},
@@ -86,7 +85,7 @@ var _ = Describe("ResourceClaims", func() {
 
 		It("should merge user claims with generated CPU claim", func() {
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "testvmi"},
+				Name: "testvmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 						{Name: "net-claim", ResourceClaimName: new("net-rc")},
@@ -107,7 +106,7 @@ var _ = Describe("ResourceClaims", func() {
 
 		It("should not append CPU claim when generation is disabled", func() {
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "testvmi"},
+				Name: "testvmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{DedicatedCPUPlacement: true},
@@ -120,7 +119,7 @@ var _ = Describe("ResourceClaims", func() {
 
 	Describe("CPUsFromDRA", func() {
 		dedicatedCPUVMI := &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Name: "testvmi"},
+			Name: "testvmi",
 			Spec: v1.VirtualMachineInstanceSpec{
 				Domain: v1.DomainSpec{
 					CPU: &v1.CPU{DedicatedCPUPlacement: true},
@@ -137,13 +136,13 @@ var _ = Describe("ResourceClaims", func() {
 		})
 
 		It("should report false for a shared CPU VMI while the gate is enabled", func() {
-			vmi := &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "testvmi"}}
+			vmi := &v1.VirtualMachineInstance{Name: "testvmi"}
 			Expect(CPUsFromDRA(vmi, true)).To(BeFalse())
 		})
 
 		It("should report false for NUMA guest mapping passthrough while the gate is enabled", func() {
 			vmi := &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "testvmi"},
+				Name: "testvmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{

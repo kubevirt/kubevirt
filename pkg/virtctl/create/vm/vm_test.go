@@ -237,7 +237,8 @@ chpasswd: { expire: False }`
 			out, err := runCmd(
 				setFlag(VolumeImportFlag, "type:ds,src:my-ds-1,name:my-ds-1"),
 				setFlag(VolumeImportFlag, "type:ds,src:my-ds-2,name:my-ds-2"),
-				setFlag(InferInstancetypeFromFlag, "my-ds-2"))
+				setFlag(InferInstancetypeFromFlag, "my-ds-2"),
+			)
 			Expect(err).ToNot(HaveOccurred())
 			vm, err := decodeVM(out)
 			Expect(err).ToNot(HaveOccurred())
@@ -253,7 +254,8 @@ chpasswd: { expire: False }`
 		It("VM with volume and without inferred instancetype", func() {
 			out, err := runCmd(
 				setFlag(VolumeImportFlag, "type:ds,src:my-ds"),
-				setFlag(InferInstancetypeFlag, "false"))
+				setFlag(InferInstancetypeFlag, "false"),
+			)
 			Expect(err).ToNot(HaveOccurred())
 			vm, err := decodeVM(out)
 			Expect(err).ToNot(HaveOccurred())
@@ -267,7 +269,8 @@ chpasswd: { expire: False }`
 
 			out, err := runCmd(
 				setFlag(MemoryFlag, memory),
-				setFlag(VolumeImportFlag, "type:ds,src:my-ds,name:my-ds"))
+				setFlag(VolumeImportFlag, "type:ds,src:my-ds,name:my-ds"),
+			)
 			Expect(err).ToNot(HaveOccurred())
 			vm, err := decodeVM(out)
 			Expect(err).ToNot(HaveOccurred())
@@ -355,7 +358,8 @@ chpasswd: { expire: False }`
 			out, err := runCmd(
 				setFlag(VolumeImportFlag, "type:ds,src:my-ds-1,name:my-ds-1"),
 				setFlag(VolumeImportFlag, "type:ds,src:my-ds-2,name:my-ds-2"),
-				setFlag(InferPreferenceFromFlag, "my-ds-2"))
+				setFlag(InferPreferenceFromFlag, "my-ds-2"),
+			)
 			Expect(err).ToNot(HaveOccurred())
 			vm, err := decodeVM(out)
 			Expect(err).ToNot(HaveOccurred())
@@ -370,7 +374,8 @@ chpasswd: { expire: False }`
 		It("VM with volume and without inferred preference", func() {
 			out, err := runCmd(
 				setFlag(VolumeImportFlag, "type:ds,src:my-ds"),
-				setFlag(InferPreferenceFlag, "false"))
+				setFlag(InferPreferenceFlag, "false"),
+			)
 			Expect(err).ToNot(HaveOccurred())
 			vm, err := decodeVM(out)
 			Expect(err).ToNot(HaveOccurred())
@@ -391,10 +396,8 @@ chpasswd: { expire: False }`
 			}
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: volName,
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: cdSource,
-					},
+				ContainerDisk: &v1.ContainerDiskSource{
+					Image: cdSource,
 				},
 			}))
 
@@ -445,10 +448,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 
@@ -518,10 +519,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 
@@ -637,10 +636,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 
@@ -684,12 +681,8 @@ chpasswd: { expire: False }`
 			}
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: volName,
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: pvcName,
-						},
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName: pvcName,
 				},
 			}))
 
@@ -736,10 +729,8 @@ chpasswd: { expire: False }`
 
 			Expect(vm.Spec.Template.Spec.Volumes).To(ConsistOf(v1.Volume{
 				Name: vm.Spec.DataVolumeTemplates[0].Name,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: vm.Spec.DataVolumeTemplates[0].Name,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: vm.Spec.DataVolumeTemplates[0].Name,
 				},
 			}))
 

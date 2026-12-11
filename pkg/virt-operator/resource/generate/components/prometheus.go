@@ -14,18 +14,14 @@ const (
 
 func NewServiceMonitorCR(namespace string, monitorNamespace string, insecureSkipVerify bool) *promv1.ServiceMonitor {
 	return &promv1.ServiceMonitor{
-		TypeMeta: v12.TypeMeta{
-			APIVersion: monitoring.GroupName,
-			Kind:       "ServiceMonitor",
-		},
-		ObjectMeta: v12.ObjectMeta{
-			Namespace: monitorNamespace,
-			Name:      KUBEVIRT_PROMETHEUS_RULE_NAME,
-			Labels: map[string]string{
-				"openshift.io/cluster-monitoring": "",
-				prometheusLabelKey:                prometheusLabelValue,
-				"k8s-app":                         "kubevirt",
-			},
+		APIVersion: monitoring.GroupName,
+		Kind:       "ServiceMonitor",
+		Namespace:  monitorNamespace,
+		Name:       KUBEVIRT_PROMETHEUS_RULE_NAME,
+		Labels: map[string]string{
+			"openshift.io/cluster-monitoring": "",
+			prometheusLabelKey:                prometheusLabelValue,
+			"k8s-app":                         "kubevirt",
 		},
 		Spec: promv1.ServiceMonitorSpec{
 			Selector: v12.LabelSelector{
@@ -41,9 +37,7 @@ func NewServiceMonitorCR(namespace string, monitorNamespace string, insecureSkip
 					Port:   "metrics",
 					Scheme: "https",
 					TLSConfig: &promv1.TLSConfig{
-						SafeTLSConfig: promv1.SafeTLSConfig{
-							InsecureSkipVerify: &insecureSkipVerify,
-						},
+						InsecureSkipVerify: &insecureSkipVerify,
 					},
 					HonorLabels: true,
 				},

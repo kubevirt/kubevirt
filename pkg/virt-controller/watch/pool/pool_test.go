@@ -198,13 +198,11 @@ var _ = Describe("Pool", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			cr := &appsv1.ControllerRevision{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:            getRevisionName(pool),
-					Namespace:       pool.Namespace,
-					OwnerReferences: []metav1.OwnerReference{poolOwnerRef(pool)},
-				},
-				Data:     runtime.RawExtension{Raw: bytes},
-				Revision: pool.Generation,
+				Name:            getRevisionName(pool),
+				Namespace:       pool.Namespace,
+				OwnerReferences: []metav1.OwnerReference{poolOwnerRef(pool)},
+				Data:            runtime.RawExtension{Raw: bytes},
+				Revision:        pool.Generation,
 			}
 			return cr
 		}
@@ -1084,17 +1082,13 @@ var _ = Describe("Pool", func() {
 			pool.Spec.VirtualMachineTemplate.Spec.Template.Spec.Volumes = []v1.Volume{
 				{
 					Name: cmName,
-					VolumeSource: v1.VolumeSource{
-						ConfigMap: &v1.ConfigMapVolumeSource{
-							LocalObjectReference: k8sv1.LocalObjectReference{Name: cmName},
-						},
+					ConfigMap: &v1.ConfigMapVolumeSource{
+						Name: cmName,
 					},
 				},
 				{
-					Name: secretName,
-					VolumeSource: v1.VolumeSource{
-						Secret: &v1.SecretVolumeSource{SecretName: secretName},
-					},
+					Name:   secretName,
+					Secret: &v1.SecretVolumeSource{SecretName: secretName},
 				},
 			}
 			pool.Spec.NameGeneration = &poolv1.VirtualMachinePoolNameGeneration{
@@ -1146,14 +1140,12 @@ var _ = Describe("Pool", func() {
 			pool.Spec.VirtualMachineTemplate.Spec.Template.Spec.Volumes = []v1.Volume{
 				{
 					Name: "cloudinitdisk",
-					VolumeSource: v1.VolumeSource{
-						CloudInitNoCloud: &v1.CloudInitNoCloudSource{
-							UserDataSecretRef: &k8sv1.LocalObjectReference{
-								Name: userDataSecretName,
-							},
-							NetworkDataSecretRef: &k8sv1.LocalObjectReference{
-								Name: networkDataSecretName,
-							},
+					CloudInitNoCloud: &v1.CloudInitNoCloudSource{
+						UserDataSecretRef: &k8sv1.LocalObjectReference{
+							Name: userDataSecretName,
+						},
+						NetworkDataSecretRef: &k8sv1.LocalObjectReference{
+							Name: networkDataSecretName,
 						},
 					},
 				},
@@ -1210,14 +1202,12 @@ var _ = Describe("Pool", func() {
 			pool.Spec.VirtualMachineTemplate.Spec.Template.Spec.Volumes = []v1.Volume{
 				{
 					Name: "cloudinitdisk",
-					VolumeSource: v1.VolumeSource{
-						CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{
-							UserDataSecretRef: &k8sv1.LocalObjectReference{
-								Name: userDataSecretName,
-							},
-							NetworkDataSecretRef: &k8sv1.LocalObjectReference{
-								Name: networkDataSecretName,
-							},
+					CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{
+						UserDataSecretRef: &k8sv1.LocalObjectReference{
+							Name: userDataSecretName,
+						},
+						NetworkDataSecretRef: &k8sv1.LocalObjectReference{
+							Name: networkDataSecretName,
 						},
 					},
 				},
@@ -1542,7 +1532,7 @@ func PoolFromVM(name string, vm *v1.VirtualMachine, replicas int32) *poolv1.Virt
 	})
 	Expect(err).ToNot(HaveOccurred())
 	pool := &poolv1.VirtualMachinePool{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: vm.ObjectMeta.Namespace, ResourceVersion: "1"},
+		Name: name, Namespace: vm.ObjectMeta.Namespace, ResourceVersion: "1",
 		Spec: poolv1.VirtualMachinePoolSpec{
 			Replicas: &replicas,
 			Selector: &metav1.LabelSelector{
@@ -1583,9 +1573,7 @@ func DefaultPoolWithDataVolume(replicas int32) (*poolv1.VirtualMachinePool, *v1.
 
 	pool.Spec.VirtualMachineTemplate.Spec.DataVolumeTemplates = []v1.DataVolumeTemplateSpec{
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "alpine-dv",
-			},
+			Name: "alpine-dv",
 			Spec: cdiv1.DataVolumeSpec{
 				Source: &cdiv1.DataVolumeSource{
 					Registry: &cdiv1.DataVolumeSourceRegistry{
@@ -1609,20 +1597,16 @@ func DefaultPoolWithDataVolume(replicas int32) (*poolv1.VirtualMachinePool, *v1.
 	vm.Spec.Template.Spec.Volumes = []v1.Volume{
 		{
 			Name: "datavolumedisk1",
-			VolumeSource: v1.VolumeSource{
-				DataVolume: &v1.DataVolumeSource{
-					Name: "alpine-dv",
-				},
+			DataVolume: &v1.DataVolumeSource{
+				Name: "alpine-dv",
 			},
 		},
 		{
 			Name: "cloudinitdisk",
-			VolumeSource: v1.VolumeSource{
-				CloudInitNoCloud: &v1.CloudInitNoCloudSource{
-					UserData: `#!/bin/sh
+			CloudInitNoCloud: &v1.CloudInitNoCloudSource{
+				UserData: `#!/bin/sh
  
  echo 'printed from cloud-init userdata'`,
-				},
 			},
 		},
 	}
@@ -1631,18 +1615,14 @@ func DefaultPoolWithDataVolume(replicas int32) (*poolv1.VirtualMachinePool, *v1.
 	vm.Spec.Template.Spec.Domain.Devices.Disks = []v1.Disk{
 		{
 			Name: "datavolumedisk1",
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{
-					Bus: "virtio",
-				},
+			Disk: &v1.DiskTarget{
+				Bus: "virtio",
 			},
 		},
 		{
 			Name: "cloudinitdisk",
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{
-					Bus: "virtio",
-				},
+			Disk: &v1.DiskTarget{
+				Bus: "virtio",
 			},
 		},
 	}
@@ -1683,18 +1663,16 @@ func createReadyVMI(vm *v1.VirtualMachine, poolRevision *appsv1.ControllerRevisi
 
 func createDataVolume(name string, vm *v1.VirtualMachine) *cdiv1.DataVolume {
 	return &cdiv1.DataVolume{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: vm.Namespace,
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					APIVersion:         v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-					Kind:               v1.VirtualMachineGroupVersionKind.Kind,
-					Name:               vm.Name,
-					UID:                vm.UID,
-					Controller:         new(true),
-					BlockOwnerDeletion: new(true),
-				},
+		Name:      name,
+		Namespace: vm.Namespace,
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				APIVersion:         v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+				Kind:               v1.VirtualMachineGroupVersionKind.Kind,
+				Name:               vm.Name,
+				UID:                vm.UID,
+				Controller:         new(true),
+				BlockOwnerDeletion: new(true),
 			},
 		},
 		Spec: cdiv1.DataVolumeSpec{

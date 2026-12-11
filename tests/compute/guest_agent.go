@@ -233,7 +233,7 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 			// Low FailureThreshold so that without the fix the probe would
 			// kill the VMI within a few probe cycles.
 			livenessProbe := &v1.Probe{
-				Handler:             v1.Handler{GuestAgentPing: &v1.GuestAgentPing{}},
+				GuestAgentPing:      &v1.GuestAgentPing{},
 				InitialDelaySeconds: 120,
 				PeriodSeconds:       5,
 				FailureThreshold:    2,

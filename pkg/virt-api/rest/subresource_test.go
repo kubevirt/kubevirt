@@ -96,10 +96,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 	gracePeriodZero := new(int64(0))
 
 	kv := &v1.KubeVirt{
-		ObjectMeta: k8smetav1.ObjectMeta{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
-		},
+		Name:      "kubevirt",
+		Namespace: "kubevirt",
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -206,10 +204,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 		}
 
 		vmi := v1.VirtualMachineInstance{
-			ObjectMeta: k8smetav1.ObjectMeta{
-				Name:      testVMIName,
-				Namespace: k8smetav1.NamespaceDefault,
-			},
+			Name:      testVMIName,
+			Namespace: k8smetav1.NamespaceDefault,
 			Status: v1.VirtualMachineInstanceStatus{
 				Phase: phase,
 			},
@@ -323,10 +319,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 
 				vm := newVirtualMachineWithRunning(new(Running))
 				vmi := v1.VirtualMachineInstance{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Name:      testVMName,
-						Namespace: k8smetav1.NamespaceDefault,
-					},
+					Name:      testVMName,
+					Namespace: k8smetav1.NamespaceDefault,
 					Spec: v1.VirtualMachineInstanceSpec{
 						TerminationGracePeriodSeconds: terminationGracePeriod,
 					},
@@ -380,10 +374,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 				vm := newVirtualMachineWithRunning(new(Running))
 				var terminationGracePeriodSeconds int64 = 600
 				vmi := v1.VirtualMachineInstance{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Name:      testVMName,
-						Namespace: k8smetav1.NamespaceDefault,
-					},
+					Name:      testVMName,
+					Namespace: k8smetav1.NamespaceDefault,
 					Spec: v1.VirtualMachineInstanceSpec{
 						TerminationGracePeriodSeconds: &terminationGracePeriodSeconds,
 					},
@@ -410,10 +402,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 				vm := newVirtualMachineWithRunning(new(Running))
 				var terminationGracePeriodSeconds int64 = 600
 				vmi := v1.VirtualMachineInstance{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Name:      testVMName,
-						Namespace: k8smetav1.NamespaceDefault,
-					},
+					Name:      testVMName,
+					Namespace: k8smetav1.NamespaceDefault,
 					Spec: v1.VirtualMachineInstanceSpec{
 						TerminationGracePeriodSeconds: &terminationGracePeriodSeconds,
 					},
@@ -508,10 +498,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 				vm := newVirtualMachineWithRunning(new(Running))
 
 				vmi := v1.VirtualMachineInstance{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Name:      testVMName,
-						Namespace: k8smetav1.NamespaceDefault,
-					},
+					Name:      testVMName,
+					Namespace: k8smetav1.NamespaceDefault,
 					Spec: v1.VirtualMachineInstanceSpec{
 						TerminationGracePeriodSeconds: &terminationGracePeriodSeconds,
 					},
@@ -1401,7 +1389,7 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 		}
 		withGuestAgentPingLivenessProbe := func(vmi *v1.VirtualMachineInstance) {
 			vmi.Spec.LivenessProbe = &v1.Probe{
-				Handler:             v1.Handler{GuestAgentPing: &v1.GuestAgentPing{}},
+				GuestAgentPing:      &v1.GuestAgentPing{},
 				InitialDelaySeconds: 120,
 				TimeoutSeconds:      120,
 				PeriodSeconds:       120,
@@ -1533,10 +1521,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 			request.Request.Body = io.NopCloser(bytes.NewReader(bytesRepresentation))
 
 			vm := v1.VirtualMachine{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      testVMName,
-					Namespace: k8smetav1.NamespaceDefault,
-				},
+				Name:      testVMName,
+				Namespace: k8smetav1.NamespaceDefault,
 				Spec: v1.VirtualMachineSpec{
 					Running:  new(NotRunning),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{},
@@ -1597,10 +1583,8 @@ var _ = Describe("VirtualMachineInstance Subresources", func() {
 
 func newVirtualMachineWithRunStrategy(runStrategy v1.VirtualMachineRunStrategy) *v1.VirtualMachine {
 	return &v1.VirtualMachine{
-		ObjectMeta: k8smetav1.ObjectMeta{
-			Name:      testVMName,
-			Namespace: k8smetav1.NamespaceDefault,
-		},
+		Name:      testVMName,
+		Namespace: k8smetav1.NamespaceDefault,
 		Spec: v1.VirtualMachineSpec{
 			RunStrategy: &runStrategy,
 		},
@@ -1609,10 +1593,8 @@ func newVirtualMachineWithRunStrategy(runStrategy v1.VirtualMachineRunStrategy) 
 
 func newVirtualMachineWithRunning(running *bool) *v1.VirtualMachine {
 	return &v1.VirtualMachine{
-		ObjectMeta: k8smetav1.ObjectMeta{
-			Name:      testVMName,
-			Namespace: k8smetav1.NamespaceDefault,
-		},
+		Name:      testVMName,
+		Namespace: k8smetav1.NamespaceDefault,
 		Spec: v1.VirtualMachineSpec{
 			Running: running,
 		},
@@ -1629,7 +1611,7 @@ func newVirtualMachineInstanceInPhase(phase v1.VirtualMachineInstancePhase) *v1.
 }
 
 func newMinimalVM(name string) *v1.VirtualMachine {
-	return &v1.VirtualMachine{TypeMeta: k8smetav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "VirtualMachine"}, ObjectMeta: k8smetav1.ObjectMeta{Name: name}}
+	return &v1.VirtualMachine{APIVersion: v1.GroupVersion.String(), Kind: "VirtualMachine", Name: name}
 }
 
 func ExpectStatusErrorWithCode(recorder *httptest.ResponseRecorder, code int) *errors.StatusError {
