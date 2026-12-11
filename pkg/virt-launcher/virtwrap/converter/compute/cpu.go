@@ -124,18 +124,16 @@ func (c CPUDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, domain 
 func domainVCPUTopologyForHotplug(vmi *v1.VirtualMachineInstance, domain *api.Domain) {
 	cpuTopology := vcpu.GetCPUTopology(vmi)
 	cpuCount := vcpu.CalculateRequestedVCPUs(cpuTopology)
-	// Always allow to hotplug to minimum of 1 socket
-	minEnabledCpuCount := cpuTopology.Cores * cpuTopology.Threads
 	// Total vCPU count
 	enabledCpuCount := cpuCount
 	cpuTopology.Sockets = vmi.Spec.Domain.CPU.MaxSockets
 	cpuCount = vcpu.CalculateRequestedVCPUs(cpuTopology)
 	VCPUs := &api.VCPUs{}
+	// Enabled vCPUs are never hotpluggable: a VM cannot live-unplug below
+	// its boot CPU count.
 	for id := uint32(0); id < cpuCount; id++ {
-		// Enable all requestd vCPUs
 		isEnabled := id < enabledCpuCount
-		// There should not be fewer vCPU than cores and threads within a single socket
-		isHotpluggable := id >= minEnabledCpuCount
+		isHotpluggable := !isEnabled
 		vcpu := api.VCPUsVCPU{
 			ID:           id,
 			Enabled:      boolToYesNo(&isEnabled, true),
