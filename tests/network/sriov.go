@@ -106,9 +106,10 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 		})
 
 		It("should have cloud-init meta_data with tagged interface and aligned cpus to sriov interface numa node for VMIs with dedicatedCPUs", decorators.RequiresNodeWithCPUManager, func() {
+			const cpuCores = 2
 			vmi := libvmifact.NewFedora(
 				libvmi.WithCloudInitConfigDrive(libvmici.WithConfigDriveNetworkData(defaultCloudInitNetworkData())),
-				libvmi.WithCPUCount(2, 0, 0),
+				libvmi.WithCPUCount(cpuCores, 0, 0),
 				libvmi.WithDedicatedCPUPlacement(),
 				libvmi.WithInterface(libvmi.NewInterface(
 					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
@@ -213,9 +214,10 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 		It("[test_id:3959]should create a virtual machine with sriov interface and dedicatedCPUs", decorators.RequiresNodeWithCPUManager, func() {
 			// In addition to verifying that we can start a VMI with CPU pinning
 			// this also tests if we've correctly calculated the overhead for VFIO devices.
+			const cpuCores = 2
 			vmi := newSRIOVVmi([]string{sriovnet1},
 				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(defaultCloudInitNetworkData())),
-				libvmi.WithCPUCount(2, 0, 0),
+				libvmi.WithCPUCount(cpuCores, 0, 0),
 				libvmi.WithDedicatedCPUPlacement(),
 			)
 			vmi, err := createVMIAndWait(vmi)
@@ -237,7 +239,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			DeferCleanup(deleteVMI, vmi)
 
 			By("checking virtual machine instance has an interface with the requested MAC address")
-			ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, 140*time.Second)
+			const findIfaceTimeout = 140 * time.Second
+			ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, findIfaceTimeout)
 			Expect(err).NotTo(HaveOccurred())
 			vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -267,7 +270,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				Expect(err).ToNot(HaveOccurred())
 				DeferCleanup(deleteVMI, vmi)
 
-				ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, 30*time.Second)
+				const findIfaceTimeout = 30 * time.Second
+				ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, findIfaceTimeout)
 				Expect(err).NotTo(HaveOccurred())
 				vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
@@ -464,11 +468,12 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			vmi, err := createVMIAndWait(vmi)
 			Expect(err).ToNot(HaveOccurred())
 
+			const findIfaceTimeout = 30 * time.Second
 			for _, iface := range vmi.Spec.Domain.Devices.Interfaces {
 				if iface.SRIOV == nil {
 					continue
 				}
-				guestInterfaceName, err := findIfaceByMAC(virtClient, vmi, iface.MacAddress, 30*time.Second)
+				guestInterfaceName, err := findIfaceByMAC(virtClient, vmi, iface.MacAddress, findIfaceTimeout)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(pciAddressExistsInGuestInterface(vmi, iface.PciAddress, guestInterfaceName)).To(Succeed())
 			}
@@ -630,8 +635,9 @@ func defaultCloudInitNetworkData() string {
 }
 
 func findIfaceByMAC(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineInstance, mac string, timeout time.Duration) (string, error) {
+	const pollInterval = 5 * time.Second
 	var ifaceName string
-	err := virtwait.PollImmediately(5*time.Second, timeout, func(ctx context.Context) (done bool, err error) {
+	err := virtwait.PollImmediately(pollInterval, timeout, func(ctx context.Context) (done bool, err error) {
 		updatedVMI, err := virtClient.VirtualMachineInstance(vmi.GetNamespace()).Get(ctx, vmi.GetName(), metav1.GetOptions{})
 		if err != nil {
 			return false, err
@@ -705,7 +711,8 @@ func isInterfaceOnRootPCIComplex(vmi *v1.VirtualMachineInstance, iface string) (
 
 	ifacePathSlice := strings.Split(ifacePath, "/")
 	// expecting [0000:00:??.0 net eth?] or [0000:00:??.0 virtio0 net eth?]
-	if len(ifacePathSlice) < 3 {
+	const minPathSegments = 3
+	if len(ifacePathSlice) < minPathSegments {
 		return false, fmt.Errorf("interface path %s not as expected", ifacePath)
 	}
 	if !strings.HasPrefix(ifacePathSlice[0], "0000:00:") || !strings.HasSuffix(ifacePathSlice[0], ".0") {
