@@ -38,7 +38,7 @@ var _ = Describe("Preference.Architecture", func() {
 		preferenceSpec   *v1beta1.VirtualMachinePreferenceSpec
 
 		field      = k8sfield.NewPath("spec", "template", "spec")
-		vmiApplier = apply.NewVMIApplier()
+		vmiApplier = apply.NewVMI()
 	)
 
 	BeforeEach(func() {
@@ -50,7 +50,7 @@ var _ = Describe("Preference.Architecture", func() {
 			PreferredArchitecture: new("arm64"),
 		}
 
-		Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
+		Expect(vmiApplier.Apply(field, instancetypeSpec, preferenceSpec, vmi)).To(Succeed())
 		Expect(vmi.Spec.Architecture).To(Equal("arm64"))
 	})
 
@@ -60,12 +60,12 @@ var _ = Describe("Preference.Architecture", func() {
 			PreferredArchitecture: new("arm64"),
 		}
 
-		Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
+		Expect(vmiApplier.Apply(field, instancetypeSpec, preferenceSpec, vmi)).To(Succeed())
 		Expect(vmi.Spec.Architecture).To(Equal("amd64"))
 	})
 
 	DescribeTable("should not apply when", func(preferenceSpec *v1beta1.VirtualMachinePreferenceSpec) {
-		Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
+		Expect(vmiApplier.Apply(field, instancetypeSpec, preferenceSpec, vmi)).To(Succeed())
 		Expect(vmi.Spec.Architecture).To(BeEmpty())
 	},
 		Entry("PreferenceSpec is nil", nil),

@@ -38,7 +38,7 @@ var _ = Describe("Preference.PreferredSubdomain", func() {
 		preferenceSpec   *v1beta1.VirtualMachinePreferenceSpec
 
 		field      = k8sfield.NewPath("spec", "template", "spec")
-		vmiApplier = apply.NewVMIApplier()
+		vmiApplier = apply.NewVMI()
 	)
 
 	BeforeEach(func() {
@@ -49,7 +49,7 @@ var _ = Describe("Preference.PreferredSubdomain", func() {
 		preferenceSpec = &v1beta1.VirtualMachinePreferenceSpec{
 			PreferredSubdomain: new("kubevirt.io"),
 		}
-		Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
+		Expect(vmiApplier.Apply(field, instancetypeSpec, preferenceSpec, vmi)).To(Succeed())
 		Expect(vmi.Spec.Subdomain).To(Equal(*preferenceSpec.PreferredSubdomain))
 	})
 
@@ -59,7 +59,7 @@ var _ = Describe("Preference.PreferredSubdomain", func() {
 		preferenceSpec = &v1beta1.VirtualMachinePreferenceSpec{
 			PreferredSubdomain: new("kubevirt.io"),
 		}
-		Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
+		Expect(vmiApplier.Apply(field, instancetypeSpec, preferenceSpec, vmi)).To(Succeed())
 		Expect(vmi.Spec.Subdomain).To(Equal(userDefinedValue))
 	})
 })
