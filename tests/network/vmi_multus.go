@@ -443,7 +443,8 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 				updatedVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
 
-				Expect(updatedVmi.Status.Interfaces).To(HaveLen(2))
+				const expectedInterfaceCount = 2
+				Expect(updatedVmi.Status.Interfaces).To(HaveLen(expectedInterfaceCount))
 				interfacesByName := make(map[string]v1.VirtualMachineInstanceNetworkInterface)
 				for _, ifc := range updatedVmi.Status.Interfaces {
 					interfacesByName[ifc.Name] = ifc
@@ -619,6 +620,7 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 				// Need to wait for cloud init to finish and start the agent inside the vmi.
 				Eventually(matcher.ThisVMI(agentVMI), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
+				const expectedInterfaceCount = 4
 				getOptions := metav1.GetOptions{}
 				Eventually(func() []v1.VirtualMachineInstanceNetworkInterface {
 					updatedVmi, getErr := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Get(context.Background(), agentVMI.Name, getOptions)
@@ -626,12 +628,12 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 						return nil
 					}
 					return updatedVmi.Status.Interfaces
-				}, 420*time.Second, 4).Should(HaveLen(4), "Should have interfaces in vmi status")
+				}, 420*time.Second, 4).Should(HaveLen(expectedInterfaceCount), "Should have interfaces in vmi status")
 
 				updatedVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Get(context.Background(), agentVMI.Name, getOptions)
 				Expect(err).ToNot(HaveOccurred())
 
-				Expect(updatedVmi.Status.Interfaces).To(HaveLen(4))
+				Expect(updatedVmi.Status.Interfaces).To(HaveLen(expectedInterfaceCount))
 				interfaceByIfcName := make(map[string]v1.VirtualMachineInstanceNetworkInterface)
 				for _, ifc := range updatedVmi.Status.Interfaces {
 					interfaceByIfcName[ifc.InterfaceName] = ifc
@@ -718,10 +720,11 @@ func indexInterfaceStatusByName(vmi *v1.VirtualMachineInstance) map[string]v1.Vi
 }
 
 func createBridgeNetworkAttachmentDefinition(namespace, networkName, bridgeName string, vlan int, ipam map[string]string, macSpoofCheck bool) error {
+	const bridgeMTU = 1400
 	netAttachDef := libnet.NewBridgeNetAttachDef(
 		networkName,
 		bridgeName,
-		libnet.WithMTU(1400),
+		libnet.WithMTU(bridgeMTU),
 		libnet.WithVLAN(vlan),
 		libnet.WithIPAM(ipam),
 		libnet.WithMacSpoofChk(macSpoofCheck),
