@@ -292,7 +292,8 @@ var _ = Describe("Instancetype and Preferences revision handler", func() {
 					Cores: 1,
 				}
 				Expect(sanityStore(vm)).To(MatchError(
-					conflict.Conflicts{conflict.New("spec", "template", "spec", "domain", "cpu", "cores")}))
+					conflict.Conflicts{conflict.New("spec", "template", "spec", "domain", "cpu", "cores")},
+				))
 			})
 			It("store InferFromVolumeFailurePolicy when missing from InstancetypeRef", func() {
 				vm.Spec.Instancetype.InferFromVolumeFailurePolicy = new(virtv1.IgnoreInferFromVolumeFailure)
