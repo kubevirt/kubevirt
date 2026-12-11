@@ -240,7 +240,8 @@ var istioTests = func(vmType VMType) {
 				bastionVMI = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithNetwork(v1.DefaultPodNetwork()),
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+					)),
 				)
 
 				var err error
@@ -352,7 +353,8 @@ var istioTests = func(vmType VMType) {
 				serverVMI = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithNetwork(v1.DefaultPodNetwork()),
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+					)),
 					libvmi.WithLabel("version", "v1"),
 					libvmi.WithLabel(vmiAppSelectorKey, vmiServerAppSelectorValue),
 					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
@@ -579,7 +581,8 @@ func createMasqueradeVM(ports []v1.Port) *v1.VirtualMachineInstance {
 
 func createPasstVM(ports []v1.Port) *v1.VirtualMachineInstance {
 	passtIface := libvmi.NewInterface(
-		v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(ports...))
+		v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(ports...),
+	)
 	vmi := libvmifact.NewAlpineWithTestTooling(
 		libvmi.WithNetwork(v1.DefaultPodNetwork()),
 		libvmi.WithInterface(passtIface),
