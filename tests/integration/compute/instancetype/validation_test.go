@@ -35,13 +35,13 @@ func (s *instancetypeSuite) describeValidation() {
 	Context("Required fields", func() {
 		var object *unstructured.Unstructured
 		BeforeEach(func() {
-			object = &unstructured.Unstructured{Object: map[string]interface{}{
+			object = &unstructured.Unstructured{Object: map[string]any{
 				"apiVersion": instancetypev1beta1.SchemeGroupVersion.String(),
 				"kind":       "VirtualMachineInstancetype",
-				"metadata":   map[string]interface{}{"generateName": "invalid-instancetype-", "namespace": s.namespace},
-				"spec": map[string]interface{}{
-					"cpu":    map[string]interface{}{"guest": int64(1)},
-					"memory": map[string]interface{}{"guest": "128Mi"},
+				"metadata":   map[string]any{"generateName": "invalid-instancetype-", "namespace": s.namespace},
+				"spec": map[string]any{
+					"cpu":    map[string]any{"guest": int64(1)},
+					"memory": map[string]any{"guest": "128Mi"},
 				},
 			}}
 		})

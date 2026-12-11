@@ -53,10 +53,8 @@ func (s *instancetypeSuite) describeUpgrades() {
 
 		BeforeEach(func(ctx SpecContext) {
 			instancetype := &instancetypev1beta1.VirtualMachineInstancetype{
-				ObjectMeta: metav1.ObjectMeta{
-					GenerateName: "instancetype-",
-					Namespace:    s.namespace,
-				},
+				GenerateName: "instancetype-",
+				Namespace:    s.namespace,
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{Guest: 1},
 					Memory: instancetypev1beta1.MemoryInstancetype{
@@ -69,10 +67,8 @@ func (s *instancetypeSuite) describeUpgrades() {
 			Expect(err).ToNot(HaveOccurred())
 
 			preference := &instancetypev1beta1.VirtualMachinePreference{
-				ObjectMeta: metav1.ObjectMeta{
-					GenerateName: "preference-",
-					Namespace:    s.namespace,
-				},
+				GenerateName: "preference-",
+				Namespace:    s.namespace,
 			}
 			preference, err = s.f.VirtClient().VirtualMachinePreference(s.namespace).Create(ctx, preference, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -144,7 +140,7 @@ func (s *instancetypeSuite) describeUpgrades() {
 
 		createInstancetype := func(ctx context.Context) runtime.Object {
 			it := &instancetypev1beta1.VirtualMachineInstancetype{
-				ObjectMeta: metav1.ObjectMeta{GenerateName: "instancetype-", Namespace: s.namespace},
+				GenerateName: "instancetype-", Namespace: s.namespace,
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 1},
 					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("128Mi")},
@@ -157,7 +153,7 @@ func (s *instancetypeSuite) describeUpgrades() {
 
 		createClusterInstancetype := func(ctx context.Context) runtime.Object {
 			it := &instancetypev1beta1.VirtualMachineClusterInstancetype{
-				ObjectMeta: metav1.ObjectMeta{GenerateName: "clusterinstancetype-"},
+				GenerateName: "clusterinstancetype-",
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 1},
 					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("128Mi")},
@@ -173,7 +169,7 @@ func (s *instancetypeSuite) describeUpgrades() {
 
 		createPreference := func(ctx context.Context) runtime.Object {
 			pref := &instancetypev1beta1.VirtualMachinePreference{
-				ObjectMeta: metav1.ObjectMeta{GenerateName: "preference-", Namespace: s.namespace},
+				GenerateName: "preference-", Namespace: s.namespace,
 				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 					CPU: &instancetypev1beta1.CPUPreferences{PreferredCPUTopology: pointer.P(instancetypev1beta1.Sockets)},
 				},
@@ -185,7 +181,7 @@ func (s *instancetypeSuite) describeUpgrades() {
 
 		createClusterPreference := func(ctx context.Context) runtime.Object {
 			pref := &instancetypev1beta1.VirtualMachineClusterPreference{
-				ObjectMeta: metav1.ObjectMeta{GenerateName: "clusterpreference-"},
+				GenerateName: "clusterpreference-",
 				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 					CPU: &instancetypev1beta1.CPUPreferences{PreferredCPUTopology: pointer.P(instancetypev1beta1.Sockets)},
 				},

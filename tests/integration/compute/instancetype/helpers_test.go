@@ -37,7 +37,7 @@ import (
 
 func newInstancetype() *instancetypev1beta1.VirtualMachineInstancetype {
 	return &instancetypev1beta1.VirtualMachineInstancetype{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "instancetype-"},
+		GenerateName: "instancetype-",
 		Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 			CPU:    instancetypev1beta1.CPUInstancetype{Guest: 2},
 			Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("128Mi")},
@@ -47,7 +47,7 @@ func newInstancetype() *instancetypev1beta1.VirtualMachineInstancetype {
 
 func newPreference() *instancetypev1beta1.VirtualMachinePreference {
 	return &instancetypev1beta1.VirtualMachinePreference{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "preference-"},
+		GenerateName: "preference-",
 		Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 			CPU: &instancetypev1beta1.CPUPreferences{PreferredCPUTopology: pointer.P(instancetypev1beta1.Sockets)},
 		},

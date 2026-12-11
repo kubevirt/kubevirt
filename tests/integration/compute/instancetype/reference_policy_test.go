@@ -65,7 +65,7 @@ var _ = Describe("Instancetype expansion policies", func() {
 
 			BeforeAll(func() {
 				f = framework.New(framework.WithKubeVirtConfig(&virtv1.KubeVirtConfiguration{
-					Instancetype: &virtv1.InstancetypeConfiguration{ReferencePolicy: pointer.P(policy)},
+					Instancetype: &virtv1.InstancetypeConfiguration{ReferencePolicy: new(policy)},
 				}))
 				f.Start(context.Background())
 			})
@@ -82,7 +82,7 @@ var _ = Describe("Instancetype expansion policies", func() {
 				Expect(vm.Status.InstancetypeRef).To(BeNil())
 				Expect(vm.Status.PreferenceRef).To(BeNil())
 				Expect(vm.Spec.Template.Spec.Domain.CPU.Cores).To(Equal(uint32(2)))
-				Expect(vm.Spec.Template.Spec.Domain.Memory.Guest).To(Equal(pointer.P(resource.MustParse("128Mi"))))
+				Expect(vm.Spec.Template.Spec.Domain.Memory.Guest).To(Equal(new(resource.MustParse("128Mi"))))
 				Expect(vm.Spec.Template.Spec.Domain.Devices.Disks).To(HaveLen(1))
 				Expect(vm.Spec.Template.Spec.Domain.Devices.Disks[0].Disk.Bus).To(Equal(virtv1.DiskBusVirtio))
 				Expect(vmi.Spec.Domain.CPU.Cores).To(Equal(vm.Spec.Template.Spec.Domain.CPU.Cores))

@@ -43,11 +43,9 @@ func (s *instancetypeSuite) describeReferences() {
 		BeforeEach(func(ctx SpecContext) {
 			By("creating a VirtualMachinePreference")
 			pref := &instancetypev1beta1.VirtualMachinePreference{
-				ObjectMeta: metav1.ObjectMeta{
-					GenerateName: "test-preference-",
-					Namespace:    s.namespace,
-				},
-				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{},
+				GenerateName: "test-preference-",
+				Namespace:    s.namespace,
+				Spec:         instancetypev1beta1.VirtualMachinePreferenceSpec{},
 			}
 			pref, err := s.f.VirtClient().VirtualMachinePreference(s.namespace).Create(ctx, pref, metav1.CreateOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -128,11 +126,11 @@ func (s *instancetypeSuite) describeReferences() {
 				switch {
 				case cluster && preference:
 					createTestClusterPreference(ctx, s.f, &instancetypev1beta1.VirtualMachineClusterPreference{
-						ObjectMeta: metav1.ObjectMeta{Name: resourceName}, Spec: newPreference().Spec,
+						Name: resourceName, Spec: newPreference().Spec,
 					})
 				case cluster:
 					createTestClusterInstancetype(ctx, s.f, &instancetypev1beta1.VirtualMachineClusterInstancetype{
-						ObjectMeta: metav1.ObjectMeta{Name: resourceName}, Spec: newInstancetype().Spec,
+						Name: resourceName, Spec: newInstancetype().Spec,
 					})
 				case preference:
 					pref := newPreference()

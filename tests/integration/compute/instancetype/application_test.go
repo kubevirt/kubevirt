@@ -28,7 +28,6 @@ import (
 	instancetypev1beta1 "kubevirt.io/api/instancetype/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 func (s *instancetypeSuite) describeApplication() {
@@ -47,13 +46,13 @@ func (s *instancetypeSuite) describeApplication() {
 				}
 				pref.Spec.Features = &instancetypev1beta1.FeaturePreferences{
 					PreferredHyperv: &virtv1.FeatureHyperv{
-						VAPIC:   &virtv1.FeatureState{Enabled: pointer.P(true)},
-						Relaxed: &virtv1.FeatureState{Enabled: pointer.P(true)},
+						VAPIC:   &virtv1.FeatureState{Enabled: new(true)},
+						Relaxed: &virtv1.FeatureState{Enabled: new(true)},
 					},
 				}
-				pref.Spec.Firmware = &instancetypev1beta1.FirmwarePreferences{PreferredUseBios: pointer.P(true)}
-				pref.Spec.PreferredTerminationGracePeriodSeconds = pointer.P(int64(15))
-				pref.Spec.PreferredSubdomain = pointer.P("non-existent-subdomain")
+				pref.Spec.Firmware = &instancetypev1beta1.FirmwarePreferences{PreferredUseBios: new(true)}
+				pref.Spec.PreferredTerminationGracePeriodSeconds = new(int64(15))
+				pref.Spec.PreferredSubdomain = new("non-existent-subdomain")
 				pref.Spec.Annotations = map[string]string{
 					"preferred-annotation-1": "1", "preferred-annotation-2": "use-vm-value",
 					"required-annotation-1": "use-instancetype-value",
@@ -70,12 +69,12 @@ func (s *instancetypeSuite) describeApplication() {
 					options = []libvmi.VMOption{libvmi.WithInstancetype(it.Name), libvmi.WithPreference(pref.Name)}
 				} else {
 					clusterPref := createTestClusterPreference(ctx, s.f, &instancetypev1beta1.VirtualMachineClusterPreference{
-						ObjectMeta: metav1.ObjectMeta{GenerateName: "clusterpreference-"}, Spec: pref.Spec,
+						GenerateName: "clusterpreference-", Spec: pref.Spec,
 					})
 					options = []libvmi.VMOption{libvmi.WithClusterPreference(clusterPref.Name)}
 					if scenario == "cluster" {
 						clusterIT := createTestClusterInstancetype(ctx, s.f, &instancetypev1beta1.VirtualMachineClusterInstancetype{
-							ObjectMeta: metav1.ObjectMeta{GenerateName: "clusterinstancetype-"}, Spec: it.Spec,
+							GenerateName: "clusterinstancetype-", Spec: it.Spec,
 						})
 						options = append(options, libvmi.WithClusterInstancetype(clusterIT.Name))
 					}

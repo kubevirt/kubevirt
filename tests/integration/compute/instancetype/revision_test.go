@@ -36,7 +36,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
 	"kubevirt.io/kubevirt/tests/integration/framework"
 )
@@ -145,7 +144,7 @@ func (s *instancetypeSuite) describeRevisions() {
 	})
 }
 
-func expectRevisionSpec(ctx context.Context, f *framework.Framework, namespace, name string, spec interface{}) {
+func expectRevisionSpec(ctx context.Context, f *framework.Framework, namespace, name string, spec any) {
 	GinkgoHelper()
 	cr, err := f.VirtClient().AppsV1().ControllerRevisions(namespace).Get(ctx, name, metav1.GetOptions{})
 	Expect(err).NotTo(HaveOccurred())
@@ -180,6 +179,6 @@ func deleteLauncherPods(ctx context.Context, f *framework.Framework, vmi *virtv1
 	Expect(err).NotTo(HaveOccurred())
 	for i := range pods.Items {
 		Expect(f.K8sClient().CoreV1().Pods(vmi.Namespace).Delete(ctx, pods.Items[i].Name,
-			metav1.DeleteOptions{GracePeriodSeconds: pointer.P(int64(0))})).To(Succeed())
+			metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))})).To(Succeed())
 	}
 }
