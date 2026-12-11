@@ -1274,10 +1274,7 @@ func (c *Controller) syncMigrationRequiredCondition(vmi *virtv1.VirtualMachineIn
 	cm := controller.NewVirtualMachineInstanceConditionManager()
 	existingCondition := cm.GetCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
 
-	switch {
-	case result == k8sv1.ConditionUnknown && existingCondition == nil:
-		return
-	case result == k8sv1.ConditionUnknown && existingCondition != nil:
+	if result == k8sv1.ConditionUnknown {
 		cm.RemoveCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
 		return
 	}
