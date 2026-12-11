@@ -156,9 +156,10 @@ var istioTests = func(vmType VMType) {
 				)
 				It("Should not be able to reach service running on Istio restricted port", func() {
 					By("Checking that the HTTP server on the reserved port is reachable inside the guest")
+					const probeTimeout = 5 * time.Second
 					probe := fmt.Sprintf("curl --fail --silent --show-error --max-time 2 http://127.0.0.1:%d/ -o /dev/null", istioRestrictedPort)
 					Eventually(console.RunCommand).
-						WithArguments(vmi, probe, 5*time.Second).
+						WithArguments(vmi, probe, probeTimeout).
 						WithTimeout(15 * time.Second).
 						Should(Succeed())
 					httpJob, err := createIstioReachabilityJob(virtClient, vmi, istioRestrictedPort)
