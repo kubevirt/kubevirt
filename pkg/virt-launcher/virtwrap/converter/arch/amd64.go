@@ -39,6 +39,10 @@ func (converterAMD64) DefaultVideoModel() string {
 	return "vga"
 }
 
+func (converterAMD64) WatchdogModel() string {
+	return "i6300esb"
+}
+
 func (converterAMD64) IsUSBNeeded(vmi *v1.VirtualMachineInstance) bool {
 	for _, input := range vmi.Spec.Domain.Devices.Inputs {
 		if bus := input.Bus; bus == "usb" || bus == "" {

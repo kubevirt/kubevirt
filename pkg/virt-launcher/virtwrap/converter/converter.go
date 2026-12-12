@@ -119,7 +119,7 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 			c.GPUHostDevices,
 			c.SRIOVDevices,
 		),
-		compute.NewWatchdogDomainConfigurator(architecture),
+		compute.NewWatchdogDomainConfigurator(c.Architecture.WatchdogModel()),
 		compute.NewConsoleDomainConfigurator(c.SerialConsoleLog),
 		compute.PanicDevicesDomainConfigurator{},
 		compute.NewHypervisorFeaturesDomainConfigurator(c.Architecture.HasVMPort(), useLaunchSecurityTDX),
