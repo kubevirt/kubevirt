@@ -40,7 +40,10 @@ type Converter interface {
 	IsROMTuningSupported() bool
 	RequiresMPXCPUValidation() bool
 	ShouldVerboseLogsBeEnabled() bool
-	SupportPCIHole64Disabling() bool
+	// SupportsPCIHole64Configuration gates all pcie-root pcihole64 configuration on
+	// this architecture: both disabling it via the kubevirt.io/disablePCIHole64
+	// annotation and enlarging it for passthrough devices with large PCI BARs.
+	SupportsPCIHole64Configuration() bool
 	SupportPCIePlacement() bool
 	IsMemfdSupported() bool
 }
