@@ -32,12 +32,12 @@ import (
 )
 
 type LaunchSecurityDomainConfigurator struct {
-	architecture string
+	useLaunchSecurityDomainElement bool
 }
 
-func NewLaunchSecurityDomainConfigurator(architecture string) LaunchSecurityDomainConfigurator {
+func NewLaunchSecurityDomainConfigurator(useLaunchSecurityDomainElement bool) LaunchSecurityDomainConfigurator {
 	return LaunchSecurityDomainConfigurator{
-		architecture: architecture,
+		useLaunchSecurityDomainElement: useLaunchSecurityDomainElement,
 	}
 }
 
@@ -46,26 +46,21 @@ func (l LaunchSecurityDomainConfigurator) Configure(vmi *v1.VirtualMachineInstan
 		return nil
 	}
 
-	switch l.architecture {
-	case "amd64":
-		launchSecurity, err := amd64LaunchSecurity(vmi)
-		if err != nil {
-			return err
-		}
-		domain.Spec.LaunchSecurity = launchSecurity
-	case "arm64":
+	if !l.useLaunchSecurityDomainElement {
 		domain.Spec.LaunchSecurity = nil
-	case "s390x":
-		// We would want to set launchsecurity with type "s390-pv" here, but this does not work in privileged pod.
-		// Instead, virt-launcher will set iommu=on for all devices manually, which is the same action as what libvirt
-		// would do when the launchsecurity type is set.
-		domain.Spec.LaunchSecurity = nil
+		return nil
 	}
+
+	launchSecurity, err := launchSecurityFromVMI(vmi)
+	if err != nil {
+		return err
+	}
+	domain.Spec.LaunchSecurity = launchSecurity
 
 	return nil
 }
 
-func amd64LaunchSecurity(vmi *v1.VirtualMachineInstance) (*api.LaunchSecurity, error) {
+func launchSecurityFromVMI(vmi *v1.VirtualMachineInstance) (*api.LaunchSecurity, error) {
 	launchSec := vmi.Spec.Domain.LaunchSecurity
 
 	// Admission already guarantees the types are mutually exclusive, but re-check
