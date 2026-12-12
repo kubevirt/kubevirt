@@ -90,6 +90,9 @@ func MissingContainerPathContainers(vmi *v1.VirtualMachineInstance, pod *k8sv1.P
 	for _, container := range pod.Spec.Containers {
 		existingContainers[container.Name] = struct{}{}
 	}
+	for _, container := range pod.Spec.InitContainers {
+		existingContainers[container.Name] = struct{}{}
+	}
 
 	// Find missing containers
 	var missing []string

@@ -883,8 +883,17 @@ var _ = Describe("Template", func() {
 						},
 					},
 				}
+				libvmi.WithConfigMapFs("config", "config")(&vmi)
 				pod, err := svc.RenderLaunchManifest(&vmi)
 				Expect(err).ToNot(HaveOccurred())
+				var expectedSELinux *k8sv1.SELinuxOptions
+				if enableWorkaround {
+					expectedSELinux = &k8sv1.SELinuxOptions{Type: "spc_t", Level: "s0"}
+				}
+				Expect(pod.Spec.InitContainers).To(ContainElement(SatisfyAll(
+					HaveField("Name", "virtiofs-config"),
+					HaveField("SecurityContext.SELinuxOptions", Equal(expectedSELinux)),
+				)))
 				for _, c := range pod.Spec.Containers {
 					if c.Name != "compute" {
 						if enableWorkaround {
@@ -5887,6 +5896,27 @@ var _ = Describe("Template", func() {
 				})
 			})
 		})
+	})
+
+	It("should render virtiofs daemons as restartable init containers", func() {
+		vmi := libvmi.New(
+			libvmi.WithNamespace("default"),
+			libvmi.WithConfigMapFs("config", "config"),
+			libvmi.WithServiceAccountFs("default", "token"),
+		)
+
+		pod, err := svc.RenderLaunchManifest(vmi)
+		Expect(err).NotTo(HaveOccurred())
+		for _, volume := range []string{"config", "token"} {
+			name := "virtiofs-" + volume
+			socketPath := virtiofs.VirtioFSSocketPath(volume)
+			Expect(pod.Spec.Containers).NotTo(ContainElement(HaveField("Name", name)))
+			Expect(pod.Spec.InitContainers).To(ContainElement(SatisfyAll(
+				HaveField("Name", name),
+				HaveField("RestartPolicy", HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways))),
+				HaveField("Command", Equal(virtiofs.VirtiofsdCommand(socketPath))),
+			)))
+		}
 	})
 
 	Context("with serial console", func() {
