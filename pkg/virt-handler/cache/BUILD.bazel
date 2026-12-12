@@ -12,6 +12,7 @@ go_library(
     deps = [
         "//pkg/checkpoint:go_default_library",
         "//pkg/ephemeral-disk-utils:go_default_library",
+        "//pkg/monitoring/metrics/virt-handler:go_default_library",
         "//pkg/virt-handler/cmd-client:go_default_library",
         "//pkg/virt-handler/notify-server:go_default_library",
         "//pkg/virt-launcher/virtwrap/api:go_default_library",
