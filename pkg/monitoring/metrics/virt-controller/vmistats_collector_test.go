@@ -198,12 +198,12 @@ var _ = Describe("VMI Stats Collector", func() {
 		},
 			Entry("no panic devices", nil, "false"),
 			Entry("empty panic devices slice", []k6tv1.PanicDevice{}, "false"),
-			Entry("with ISA panic device", []k6tv1.PanicDevice{{Model: panicModel(k6tv1.Isa)}}, "true"),
-			Entry("with hyperv panic device", []k6tv1.PanicDevice{{Model: panicModel(k6tv1.Hyperv)}}, "true"),
-			Entry("with pvpanic device", []k6tv1.PanicDevice{{Model: panicModel(k6tv1.Pvpanic)}}, "true"),
+			Entry("with ISA panic device", []k6tv1.PanicDevice{{Model: new(k6tv1.Isa)}}, "true"),
+			Entry("with hyperv panic device", []k6tv1.PanicDevice{{Model: new(k6tv1.Hyperv)}}, "true"),
+			Entry("with pvpanic device", []k6tv1.PanicDevice{{Model: new(k6tv1.Pvpanic)}}, "true"),
 			Entry("with multiple panic devices", []k6tv1.PanicDevice{
-				{Model: panicModel(k6tv1.Isa)},
-				{Model: panicModel(k6tv1.Hyperv)},
+				{Model: new(k6tv1.Isa)},
+				{Model: new(k6tv1.Hyperv)},
 			}, "true"),
 		)
 
@@ -233,7 +233,7 @@ var _ = Describe("VMI Stats Collector", func() {
 			Expect(response.Code).To(Equal(http.StatusOK))
 			Expect(response.Body.String()).To(ContainSubstring(`vm="other-vm"`))
 			var sample string
-			for _, line := range strings.Split(response.Body.String(), "\n") {
+			for line := range strings.SplitSeq(response.Body.String(), "\n") {
 				if strings.HasPrefix(line, "kubevirt_vmi_info{") && strings.Contains(line, `name="`+vmi.Name+`"`) {
 					sample = line
 					break
@@ -969,8 +969,4 @@ func vmiWithNonControllerVMOwner(vmiName, vmName string) *k6tv1.VirtualMachineIn
 		},
 		Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 	}
-}
-
-func panicModel(m k6tv1.PanicDeviceModel) *k6tv1.PanicDeviceModel {
-	return &m
 }
