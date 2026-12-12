@@ -73,9 +73,7 @@ var (
 )
 
 var _ = Describe("VirtualMachine", func() {
-
 	Context("One valid VirtualMachine controller given", func() {
-
 		var controller *Controller
 		var recorder *record.FakeRecorder
 		var mockQueue *testutils.MockWorkQueue[string]
@@ -197,7 +195,6 @@ var _ = Describe("VirtualMachine", func() {
 				}
 				return false, nil, nil
 			})
-
 		}
 
 		shouldExpectDataVolumeCreationPriorityClass := func(uid types.UID, labels map[string]string, annotations map[string]string, priorityClassName string, idx *int) {
@@ -399,7 +396,6 @@ var _ = Describe("VirtualMachine", func() {
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 			Expect(vm.Status.PrintableStatus).To(Equal(v1.VirtualMachineStatusProvisioning))
-
 		})
 		It("should keep the mirrored VirtualMachineStateVolume when the VMI status hasn't populated it yet", func() {
 			vm, vmi := watchtesting.DefaultVirtualMachine(true)
@@ -448,7 +444,6 @@ var _ = Describe("VirtualMachine", func() {
 						Fail("unexpected action type on addvolume")
 						return false, nil, nil
 					}
-
 				})
 			}
 
@@ -470,7 +465,6 @@ var _ = Describe("VirtualMachine", func() {
 						Fail("unexpected action type on removevolume")
 						return false, nil, nil
 					}
-
 				})
 			}
 
@@ -499,12 +493,10 @@ var _ = Describe("VirtualMachine", func() {
 						Fail("unexpected action type on removevolume")
 						return false, nil, nil
 					}
-
 				})
 			}
 
 			DescribeTable("should hotplug a vm", func(isRunning bool) {
-
 				vm, vmi := watchtesting.DefaultVirtualMachine(isRunning)
 				vm.Status.Created = true
 				vm.Status.Ready = true
@@ -847,7 +839,8 @@ var _ = Describe("VirtualMachine", func() {
 				vm.Spec.Template.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 					Name: "vol1",
 					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testpvcdiskclaim"},
+						ClaimName: "testpvcdiskclaim",
+					},
 				})
 
 				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -896,7 +889,8 @@ var _ = Describe("VirtualMachine", func() {
 				vm.Spec.Template.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 					Name: "vol1",
 					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testpvcdiskclaim"},
+						ClaimName: "testpvcdiskclaim",
+					},
 				})
 
 				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -1162,7 +1156,6 @@ var _ = Describe("VirtualMachine", func() {
 		)
 
 		It("should start VMI once DataVolumes (not templates) are complete", func() {
-
 			vm, _ := watchtesting.DefaultVirtualMachine(true)
 			vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 				Name: "test1",
@@ -1406,7 +1399,6 @@ var _ = Describe("VirtualMachine", func() {
 		)
 
 		Context("crashloop backoff tests", func() {
-
 			It("should track start failures when VMIs fail without hitting running state", func() {
 				vm, vmi := watchtesting.DefaultVirtualMachine(true)
 				vmi.UID = "123"
@@ -1565,7 +1557,6 @@ var _ = Describe("VirtualMachine", func() {
 			)
 
 			DescribeTable("should calculated expected backoff delay", func(failCount, minExpectedDelay int, maxExpectedDelay int) {
-
 				for range 1000 {
 					delay := calculateStartBackoffTime(failCount, defaultMaxCrashLoopBackoffDelaySeconds)
 
@@ -1818,7 +1809,7 @@ var _ = Describe("VirtualMachine", func() {
 
 			sanityExecute(vm)
 
-			//TODO expect update status is called
+			// TODO expect update status is called
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 			Expect(vm.Status.Created).To(BeFalse())
@@ -1848,7 +1839,7 @@ var _ = Describe("VirtualMachine", func() {
 
 			sanityExecute(vm)
 
-			//TODO expect update status is called
+			// TODO expect update status is called
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 			Expect(vm.Status.Created).To(BeFalse())
@@ -1862,7 +1853,6 @@ var _ = Describe("VirtualMachine", func() {
 		})
 
 		Context("VM generation tests", func() {
-
 			DescribeTable("should add the generation annotation onto the VMI", func(startingAnnotations map[string]string, endAnnotations map[string]string) {
 				_, vmi := watchtesting.DefaultVirtualMachine(true)
 				vmi.ObjectMeta.Annotations = startingAnnotations
@@ -1889,7 +1879,7 @@ var _ = Describe("VirtualMachine", func() {
 
 				sanityExecute(vm)
 
-				//TODO expect update status is called
+				// TODO expect update status is called
 				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 				Expect(err).To(Succeed())
 				Expect(vm.Status.Created).To(BeFalse())
@@ -1954,7 +1944,6 @@ var _ = Describe("VirtualMachine", func() {
 			)
 
 			DescribeTable("should parse generation from vm controller revision name", func(name string, desiredGeneration *int64) {
-
 				gen := parseGeneration(name, log.DefaultLogger())
 				if desiredGeneration == nil {
 					Expect(gen).To(BeNil())
@@ -2012,7 +2001,6 @@ var _ = Describe("VirtualMachine", func() {
 					vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
 					Expect(err).ToNot(HaveOccurred())
 					Expect(vmi.Annotations).To(Equal(desiredAnnotations))
-
 				},
 					Entry(
 						"with generation and template staying the same",
@@ -2434,7 +2422,7 @@ var _ = Describe("VirtualMachine", func() {
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 
-			//TODO expect update status is called
+			// TODO expect update status is called
 			Expect(vm.Status.Created).To(BeFalse())
 			Expect(vm.Status.Ready).To(BeFalse())
 			if runStrategy == v1.RunStrategyRerunOnFailure || runStrategy == v1.RunStrategyAlways {
@@ -2466,7 +2454,7 @@ var _ = Describe("VirtualMachine", func() {
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 
-			//TODO expect update status is called
+			// TODO expect update status is called
 			Expect(vm.Status.Created).To(BeFalse())
 			Expect(vm.Status.Ready).To(BeFalse())
 
@@ -2490,7 +2478,7 @@ var _ = Describe("VirtualMachine", func() {
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 
-			//TODO expect update status is called
+			// TODO expect update status is called
 			Expect(vm.Status.Created).To(BeTrue())
 			Expect(vm.Status.Ready).To(BeFalse())
 		})
@@ -2509,7 +2497,7 @@ var _ = Describe("VirtualMachine", func() {
 			vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
 
-			//TODO expect update status is called
+			// TODO expect update status is called
 			Expect(vm.Status.Created).To(BeTrue())
 			Expect(vm.Status.Ready).To(BeTrue())
 		})
@@ -2558,7 +2546,7 @@ var _ = Describe("VirtualMachine", func() {
 		})
 
 		It("should add controller finalizer only once", func() {
-			//watchtesting.DefaultVirtualMachine already set finalizer
+			// watchtesting.DefaultVirtualMachine already set finalizer
 			vm, _ := watchtesting.DefaultVirtualMachine(false)
 			Expect(vm.Finalizers).To(HaveLen(1))
 			Expect(vm.Finalizers[0]).To(BeEquivalentTo(v1.VirtualMachineControllerFinalizer))
@@ -2567,7 +2555,7 @@ var _ = Describe("VirtualMachine", func() {
 			Expect(err).To(Succeed())
 			addVirtualMachine(vm)
 
-			//TODO Expect only update status, not Patch on vmInterface
+			// TODO Expect only update status, not Patch on vmInterface
 			sanityExecute(vm)
 		})
 
@@ -2592,7 +2580,7 @@ var _ = Describe("VirtualMachine", func() {
 		})
 
 		It("should remove controller finalizer once VirtualMachineInstance is gone", func() {
-			//watchtesting.DefaultVirtualMachine already set finalizer
+			// watchtesting.DefaultVirtualMachine already set finalizer
 			vm, _ := watchtesting.DefaultVirtualMachine(true)
 			vm.DeletionTimestamp = new(metav1.Now())
 
@@ -2623,7 +2611,6 @@ var _ = Describe("VirtualMachine", func() {
 			shouldExpectVMIFinalizerRemoval()
 
 			sanityExecute(vm)
-
 		},
 
 			Entry("with run strategy Once", v1.RunStrategyOnce),
@@ -2820,7 +2807,6 @@ var _ = Describe("VirtualMachine", func() {
 			Expect(*cond).To(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 				"Status": Equal(status),
 			}))
-
 		},
 			Entry("VMI Ready condition is True", watchtesting.MarkAsReady, k8sv1.ConditionTrue),
 			Entry("VMI Ready condition is False", watchtesting.MarkAsNonReady, k8sv1.ConditionFalse),
@@ -2954,7 +2940,6 @@ var _ = Describe("VirtualMachine", func() {
 
 			_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).To(Succeed())
-
 		})
 
 		It("should add paused condition", func() {
@@ -2983,7 +2968,6 @@ var _ = Describe("VirtualMachine", func() {
 			Expect(*cond).To(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 				"Status": Equal(k8sv1.ConditionTrue),
 			}))
-
 		})
 
 		It("should remove paused condition", func() {
@@ -3163,7 +3147,6 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(vmi.ObjectMeta.Annotations).To(Equal(expectedVMIAnnotations))
 
 				Expect(kvtesting.FilterActions(&virtFakeClient.Fake, "patch", "virtualmachineinstances")).To(HaveLen(numExpectedPatches))
-
 			},
 				Entry("should copy selected annotations from VM.spec.template.metadata.annotations to VMI",
 					[]string{},
@@ -3274,7 +3257,6 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(vmi.ObjectMeta.Labels).To(Equal(expectedVMILabels))
 
 				Expect(kvtesting.FilterActions(&virtFakeClient.Fake, "patch", "virtualmachineinstances")).To(HaveLen(numExpectedPatches))
-
 			},
 				Entry("should copy selected custom labels from VM.spec.template.metadata.labels to VMI",
 					[]string{customSyncLabel},
@@ -3350,7 +3332,6 @@ var _ = Describe("VirtualMachine", func() {
 					0,
 				),
 			)
-
 		})
 
 		Context("Backup in progress", func() {
@@ -3854,11 +3835,9 @@ var _ = Describe("VirtualMachine", func() {
 				vmi := SetupVMIFromVM(vm)
 				Expect(vmi.Spec.Volumes).To(BeEmpty())
 			})
-
 		})
 
 		Context("VM printableStatus", func() {
-
 			It("Should set a Stopped status when running=false and VMI doesn't exist", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(false)
 
@@ -3906,7 +3885,6 @@ var _ = Describe("VirtualMachine", func() {
 					_, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 					Expect(err).To(MatchError(ContainSubstring("not found")))
 				}
-
 			},
 
 				Entry("in Succeeded state", v1.Succeeded, nil),
@@ -4281,7 +4259,8 @@ var _ = Describe("VirtualMachine", func() {
 					vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 						Name: "test1",
 						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "pvc1"},
+							ClaimName: "pvc1",
+						},
 					})
 
 					vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -4304,7 +4283,6 @@ var _ = Describe("VirtualMachine", func() {
 					vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 					Expect(err).To(Succeed())
 					Expect(vm.Status.PrintableStatus).To(Equal(v1.VirtualMachineStatusWaitingForVolumeBinding))
-
 				},
 
 					Entry("PersistentVolumeClaim is in Pending phase", k8sv1.ClaimPending),
@@ -4322,7 +4300,8 @@ var _ = Describe("VirtualMachine", func() {
 					vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 						Name: "test1",
 						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "pvc1"},
+							ClaimName: "pvc1",
+						},
 					})
 
 					vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
@@ -4344,7 +4323,6 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(err).To(Succeed())
 					Expect(vm.Status.PrintableStatus).To(Equal(v1.VirtualMachineStatusStopped))
 				})
-
 			})
 
 			It("should set a Running status when VMI is running but not paused", func() {
@@ -4537,7 +4515,6 @@ var _ = Describe("VirtualMachine", func() {
 
 			DescribeTable("should set a failure status in accordance to VMI condition",
 				func(status v1.VirtualMachinePrintableStatus, cond v1.VirtualMachineInstanceCondition) {
-
 					vm, vmi := watchtesting.DefaultVirtualMachine(true)
 					vmi.Status.Phase = v1.Scheduling
 					vmi.Status.Conditions = append(vmi.Status.Conditions, cond)
@@ -4613,7 +4590,6 @@ var _ = Describe("VirtualMachine", func() {
 		})
 
 		Context("Instancetype and Preferences", func() {
-
 			const resourceUID types.UID = "9160e5de-2540-476a-86d9-af0081aee68a"
 			const resourceGeneration int64 = 1
 
@@ -4733,6 +4709,83 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(err).NotTo(HaveOccurred())
 			})
 
+			DescribeTable(
+				"should retry revision upgrades through a fresh controller reconcile after a failed status write", func(statusError error) {
+					vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
+					vm.Spec.Running = nil
+					vm.Spec.Instancetype = &v1.InstancetypeMatcher{Name: instancetypeObj.Name, Kind: instancetypeapi.SingularResourceName}
+					vm.Spec.Preference = &v1.PreferenceMatcher{Name: preference.Name, Kind: instancetypeapi.SingularPreferenceResourceName}
+
+					originalInstancetypeCR, err := revision.CreateControllerRevision(vm, instancetypeObj.DeepCopy())
+					Expect(err).ToNot(HaveOccurred())
+					originalPreferenceCR, err := revision.CreateControllerRevision(vm, preference.DeepCopy())
+					Expect(err).ToNot(HaveOccurred())
+					expectedInstancetypeName, expectedPreferenceName := originalInstancetypeCR.Name, originalPreferenceCR.Name
+					for _, cr := range []*appsv1.ControllerRevision{originalInstancetypeCR, originalPreferenceCR} {
+						cr.Name = "legacy-" + cr.Name
+						delete(cr.Labels, instancetypeapi.ControllerRevisionObjectVersionLabel)
+						_, err = virtClient.AppsV1().ControllerRevisions(vm.Namespace).Create(context.Background(), cr, metav1.CreateOptions{})
+						Expect(err).ToNot(HaveOccurred())
+						Expect(controllerrevisionInformerStore.Add(cr)).To(Succeed())
+					}
+					vm.Status.InstancetypeRef = &v1.InstancetypeStatusRef{
+						Name: instancetypeObj.Name, Kind: instancetypeapi.SingularResourceName,
+						ControllerRevisionRef: &v1.ControllerRevisionRef{Name: originalInstancetypeCR.Name},
+					}
+					vm.Status.PreferenceRef = &v1.InstancetypeStatusRef{
+						Name: preference.Name, Kind: instancetypeapi.SingularPreferenceResourceName,
+						ControllerRevisionRef: &v1.ControllerRevisionRef{Name: originalPreferenceCR.Name},
+					}
+					vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					Expect(controller.vmIndexer.Add(vm)).To(Succeed())
+
+					failStatusWrite := true
+					virtFakeClient.PrependReactor("update", "virtualmachines", func(action testing.Action) (bool, runtime.Object, error) {
+						if action.GetSubresource() == "status" && failStatusWrite {
+							return true, nil, statusError
+						}
+						return false, nil, nil
+					})
+					key := virtcontroller.VirtualMachineKey(vm)
+					Expect(controller.execute(key)).To(MatchError(statusError))
+
+					// Refresh both caches from the API, including deletion events. Failed
+					// persistence must leave the old snapshots available for checkResourcesExist.
+					vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					Expect(vm.Status.InstancetypeRef.ControllerRevisionRef.Name).To(Equal(originalInstancetypeCR.Name))
+					Expect(vm.Status.PreferenceRef.ControllerRevisionRef.Name).To(Equal(originalPreferenceCR.Name))
+					Expect(controller.vmIndexer.Update(vm)).To(Succeed())
+					crs, err := virtClient.AppsV1().ControllerRevisions(vm.Namespace).List(context.Background(), metav1.ListOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					Expect(crs.Items).To(HaveLen(4))
+					Expect(controllerrevisionInformerStore.Replace(nil, "")).To(Succeed())
+					for i := range crs.Items {
+						Expect(controllerrevisionInformerStore.Add(&crs.Items[i])).To(Succeed())
+					}
+
+					failStatusWrite = false
+					Expect(controller.execute(key)).To(Succeed())
+					vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					Expect(vm.Status.InstancetypeRef.ControllerRevisionRef.Name).To(Equal(expectedInstancetypeName))
+					Expect(vm.Status.PreferenceRef.ControllerRevisionRef.Name).To(Equal(expectedPreferenceName))
+					for _, cr := range []*appsv1.ControllerRevision{originalInstancetypeCR, originalPreferenceCR} {
+						_, err = virtClient.AppsV1().ControllerRevisions(vm.Namespace).Get(context.Background(), cr.Name, metav1.GetOptions{})
+						Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+						Expect(controllerrevisionInformerStore.Delete(cr)).To(Succeed())
+					}
+
+					Expect(controller.vmIndexer.Update(vm)).To(Succeed())
+					virtFakeClient.ClearActions()
+					Expect(controller.execute(key)).To(Succeed())
+					Expect(virtFakeClient.Actions()).To(BeEmpty(), "a converged reconcile should not write the VM")
+				},
+				Entry("ResourceVersion conflict", k8serrors.NewConflict(v1.Resource("virtualmachines"), "vm", fmt.Errorf("conflict"))),
+				Entry("transient API failure", fmt.Errorf("temporary status failure")),
+			)
+
 			It("should capture instance type and preference RevisionNames in VirtualMachine ControllerRevision", func() {
 				vm.Spec.Instancetype = &v1.InstancetypeMatcher{
 					Name: instancetypeObj.Name,
@@ -4805,12 +4858,11 @@ var _ = Describe("VirtualMachine", func() {
 				addVirtualMachine(vm)
 				sanityExecute(vm)
 
-				//FIXME(lyarwood): status.{InstancetypeRef,PreferenceRef} should also be removed
-				// vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
-				// Expect(err).ToNot(HaveOccurred())
-				//
-				// Expect(revision.HasControllerRevisionRef(vm.Status.InstancetypeRef)).To(BeFalse())
-				// Expect(revision.HasControllerRevisionRef(vm.Status.PreferenceRef)).To(BeFalse())
+				vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+
+				Expect(revision.HasControllerRevisionRef(vm.Status.InstancetypeRef)).To(BeFalse())
+				Expect(revision.HasControllerRevisionRef(vm.Status.PreferenceRef)).To(BeFalse())
 
 				vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -4828,9 +4880,7 @@ var _ = Describe("VirtualMachine", func() {
 			})
 
 			Context("preference", func() {
-				var (
-					clusterPreference *instancetypev1beta1.VirtualMachineClusterPreference
-				)
+				var clusterPreference *instancetypev1beta1.VirtualMachineClusterPreference
 
 				BeforeEach(func() {
 					clusterPreference = &instancetypev1beta1.VirtualMachineClusterPreference{
@@ -4859,7 +4909,6 @@ var _ = Describe("VirtualMachine", func() {
 				})
 
 				It("should apply preferences to default network interface", func() {
-
 					vm.Spec.Preference = &v1.PreferenceMatcher{
 						Name: preference.Name,
 						Kind: instancetypeapi.SingularPreferenceResourceName,
@@ -4888,7 +4937,6 @@ var _ = Describe("VirtualMachine", func() {
 				})
 
 				It("should apply preferredAutoattachPodInterface and skip adding default network interface", func() {
-
 					autoattachPodInterfacePreference := &instancetypev1beta1.VirtualMachinePreference{
 						Name:       "autoattachPodInterfacePreference",
 						Namespace:  vm.Namespace,
@@ -4933,7 +4981,6 @@ var _ = Describe("VirtualMachine", func() {
 				})
 
 				It("should apply preferences to default volume disk", func() {
-
 					vm.Spec.Preference = &v1.PreferenceMatcher{
 						Name: preference.Name,
 						Kind: instancetypeapi.SingularPreferenceResourceName,
@@ -4983,7 +5030,6 @@ var _ = Describe("VirtualMachine", func() {
 				})
 
 				It("should apply preferences to AutoattachInputDevice attached input device", func() {
-
 					vm.Spec.Preference = &v1.PreferenceMatcher{
 						Name: preference.Name,
 						Kind: instancetypeapi.SingularPreferenceResourceName,
@@ -5013,7 +5059,6 @@ var _ = Describe("VirtualMachine", func() {
 				})
 
 				It("should apply preferences to preferredAutoattachInputDevice attached input device", func() {
-
 					autoattachInputDevicePreference := &instancetypev1beta1.VirtualMachinePreference{
 						Name:       "autoattachInputDevicePreference",
 						Namespace:  vm.Namespace,
@@ -5057,7 +5102,6 @@ var _ = Describe("VirtualMachine", func() {
 				})
 
 				It("should apply preferredAutoattachInputDevice and skip adding default input device", func() {
-
 					autoattachInputDevicePreference := &instancetypev1beta1.VirtualMachinePreference{
 						Name:       "preferredAutoattachInputDevicePreference",
 						Namespace:  vm.Namespace,
@@ -5127,7 +5171,6 @@ var _ = Describe("VirtualMachine", func() {
 						"InterfaceBindingMethod": gstruct.MatchFields(gstruct.IgnoreExtras, field),
 					},
 				)))
-
 			},
 			Entry("as bridge", "bridge", gstruct.Fields{"Bridge": Not(BeNil())}),
 			Entry("as masquerade", "masquerade", gstruct.Fields{"Masquerade": Not(BeNil())}),
@@ -5176,6 +5219,119 @@ var _ = Describe("VirtualMachine", func() {
 			Entry("interfaces and networks are non-empty", []v1.Interface{{Name: "a"}}, []v1.Network{{Name: "b"}}),
 			Entry("interfaces is non-empty", []v1.Interface{{Name: "a"}}, []v1.Network{}),
 			Entry("networks is non-empty", []v1.Interface{}, []v1.Network{{Name: "b"}}),
+		)
+
+		DescribeTable(
+			"should clean up replaced snapshots only when no longer needed", func(change func(*v1.VirtualMachine), expectDelete bool) {
+				vm, _ := watchtesting.DefaultVirtualMachine(false)
+				oldCR := &appsv1.ControllerRevision{Name: "old-snapshot", Namespace: vm.Namespace}
+				_, err := virtClient.AppsV1().ControllerRevisions(vm.Namespace).Create(context.Background(), oldCR, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				vm.Status.InstancetypeRef = &v1.InstancetypeStatusRef{
+					Name: "source", ControllerRevisionRef: &v1.ControllerRevisionRef{Name: oldCR.Name},
+				}
+				vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(controller.vmIndexer.Add(vm)).To(Succeed())
+				controller.netSynchronizer = testSynchronizer{mutate: func(vm *v1.VirtualMachine) {
+					vm.Status.InstancetypeRef.ControllerRevisionRef.Name = "replacement"
+					change(vm)
+				}}
+				Expect(controller.execute(virtcontroller.VirtualMachineKey(vm))).To(Succeed())
+				_, err = virtClient.AppsV1().ControllerRevisions(vm.Namespace).Get(context.Background(), oldCR.Name, metav1.GetOptions{})
+				if expectDelete {
+					Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				} else {
+					Expect(err).ToNot(HaveOccurred())
+				}
+			},
+			Entry("an explicitly referenced instancetype snapshot", func(vm *v1.VirtualMachine) {
+				vm.Spec.Instancetype = &v1.InstancetypeMatcher{RevisionName: "old-snapshot"}
+			}, false),
+			Entry("an explicitly referenced preference snapshot", func(vm *v1.VirtualMachine) {
+				vm.Spec.Preference = &v1.PreferenceMatcher{RevisionName: "old-snapshot"}
+			}, false),
+			Entry("a changed matcher name", func(vm *v1.VirtualMachine) {
+				vm.Status.InstancetypeRef.Name = "another-source"
+			}, false),
+			Entry("a changed matcher kind", func(vm *v1.VirtualMachine) {
+				vm.Status.InstancetypeRef.Kind = instancetypeapi.SingularResourceName
+			}, false),
+			Entry("an unchanged matcher", func(_ *v1.VirtualMachine) {}, true),
+			Entry("a changed inference volume", func(vm *v1.VirtualMachine) {
+				vm.Status.InstancetypeRef.InferFromVolume = "volume"
+			}, true),
+			Entry("a changed inference failure policy", func(vm *v1.VirtualMachine) {
+				vm.Status.InstancetypeRef.InferFromVolumeFailurePolicy = new(v1.IgnoreInferFromVolumeFailure)
+			}, true),
+			Entry("a removed matcher with a cleared status reference", func(vm *v1.VirtualMachine) {
+				vm.Spec.Instancetype = nil
+				vm.Status.InstancetypeRef = nil
+			}, false),
+		)
+
+		DescribeTable("should persist synchronizer spec metadata and status changes and converge without writes",
+			func(earlySpec, lateSpec, persistEarly bool) {
+				vm, _ := watchtesting.DefaultVirtualMachine(false)
+				vm.ResourceVersion = "initial"
+				vm, err := virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(controller.vmIndexer.Add(vm)).To(Succeed())
+				controller.instancetypeController = testSynchronizer{
+					instancetypeHandler: controller.instancetypeController,
+					mutate: func(vm *v1.VirtualMachine) {
+						vm.Annotations["instancetype-sync"] = "done"
+						vm.Status.InstancetypeRef = &v1.InstancetypeStatusRef{Name: "instancetype-status"}
+						if earlySpec {
+							vm.Spec.Template.ObjectMeta.Labels = map[string]string{"synchronizer": "done"}
+						}
+						if persistEarly && vm.ResourceVersion == "initial" {
+							vm.ResourceVersion = "persisted"
+							status := vm.Status
+							persisted, updateErr := virtClient.VirtualMachine(vm.Namespace).Update(context.Background(), vm, metav1.UpdateOptions{})
+							Expect(updateErr).NotTo(HaveOccurred())
+							persisted.Status = status
+							persisted, updateErr = virtClient.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), persisted, metav1.UpdateOptions{})
+							Expect(updateErr).NotTo(HaveOccurred())
+							*vm = *persisted
+						}
+					},
+				}
+				controller.netSynchronizer = testSynchronizer{mutate: func(vm *v1.VirtualMachine) {
+					Expect(vm.Annotations).To(HaveKeyWithValue("instancetype-sync", "done"))
+					Expect(vm.Status.InstancetypeRef.Name).To(Equal("instancetype-status"))
+					if lateSpec {
+						vm.Spec.Template.ObjectMeta.Labels = map[string]string{"synchronizer": "done"}
+					}
+					vm.Status.PreferenceRef = &v1.InstancetypeStatusRef{Name: "network-status"}
+				}}
+				key := virtcontroller.VirtualMachineKey(vm)
+				Expect(controller.execute(key)).To(Succeed())
+				vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(vm.Annotations).To(HaveKeyWithValue("instancetype-sync", "done"))
+				if earlySpec || lateSpec {
+					Expect(vm.Spec.Template.ObjectMeta.Labels).To(HaveKeyWithValue("synchronizer", "done"))
+				}
+				Expect(vm.Status.InstancetypeRef.Name).To(Equal("instancetype-status"))
+				Expect(vm.Status.PreferenceRef.Name).To(Equal("network-status"))
+				updates := 0
+				for _, action := range virtFakeClient.Actions() {
+					if action.GetVerb() == "update" && action.GetSubresource() == "" {
+						updates++
+					}
+				}
+				Expect(updates).To(Equal(1), "already persisted changes must not cause another spec update")
+
+				Expect(controller.vmIndexer.Update(vm)).To(Succeed())
+				virtFakeClient.ClearActions()
+				Expect(controller.execute(key)).To(Succeed())
+				Expect(virtFakeClient.Actions()).To(BeEmpty())
+			},
+			Entry("when only instancetype changes spec and metadata", true, false, false),
+			Entry("when only instancetype changes metadata", false, false, false),
+			Entry("when later synchronizers also change spec", false, true, false),
+			Entry("when instancetype persists its own changes", true, false, true),
 		)
 
 		DescribeTable("call to synchronizer", func(syncer testSynchronizer, expectCond v1.VirtualMachineCondition, expectCondCount int) {
@@ -5255,7 +5411,6 @@ var _ = Describe("VirtualMachine", func() {
 				gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{"Name": Equal(presentVolumeName)}),
 				gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{"Name": Equal(missingVolumeName)}),
 			))
-
 		})
 
 		DescribeTable("AutoattachInputDevice should ", func(autoAttach *bool, existingInputDevices []v1.Input, matcher gomegatypes.GomegaMatcher) {
@@ -5272,7 +5427,6 @@ var _ = Describe("VirtualMachine", func() {
 			vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(vmi.Spec.Domain.Devices.Inputs).To(matcher)
-
 		},
 			Entry("add default input device when enabled in VirtualMachine", new(true), []v1.Input{},
 				ContainElement(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
@@ -5979,7 +6133,6 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(vmi.Spec.Affinity).To(Not(BeNil()))
 					Expect(*vmi.Spec.Affinity).To(Equal(affinity))
 				})
-
 			})
 
 			Context("Volumes", func() {
@@ -6000,11 +6153,13 @@ var _ = Describe("VirtualMachine", func() {
 					})
 					vm, vmi := watchtesting.DefaultVirtualMachine(true)
 					vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
-						Name: "vol1"})
+						Name: "vol1",
+					})
 					vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 						Name: "vol3",
 						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "updated-vol3"},
+							ClaimName: "updated-vol3",
+						},
 					})
 					vm.Spec.UpdateVolumesStrategy = new(v1.UpdateVolumesStrategyMigration)
 					vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems,
@@ -6017,7 +6172,8 @@ var _ = Describe("VirtualMachine", func() {
 						v1.Volume{
 							Name: "vol3",
 							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "vol3"},
+								ClaimName: "vol3",
+							},
 						},
 					)
 					controller.handleVolumeUpdateRequest(vm, vmi)
@@ -6370,7 +6526,6 @@ var _ = Describe("VirtualMachine", func() {
 				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 				Expect(err).To(Succeed())
 				Expect(vm.Status.Conditions).To(restartRequiredMatcher(k8sv1.ConditionTrue))
-
 			})
 
 			It("should appear when changing a non-live-updatable field", func() {
@@ -6423,7 +6578,7 @@ var _ = Describe("VirtualMachine", func() {
 			})
 
 			It("should appear when VM doesn't specify maxGuest and guest memory goes above cluster-wide maxGuest", func() {
-				var maxGuest = resource.MustParse("256Mi")
+				maxGuest := resource.MustParse("256Mi")
 
 				By("Creating a VM with guest memory set to the cluster maximum")
 				vm.Spec.Template.Spec.Domain.Memory.Guest = &maxGuest
@@ -6533,7 +6688,6 @@ var _ = Describe("VirtualMachine", func() {
 				BeforeEach(func() {
 					kv.Spec.Configuration.VMRolloutStrategy = new(stage)
 					testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kv)
-
 				})
 
 				addVolume := func() {
@@ -6545,7 +6699,8 @@ var _ = Describe("VirtualMachine", func() {
 					}
 					disk := v1.Disk{
 						Name: "hotplug",
-						Disk: &v1.DiskTarget{Bus: v1.DiskBusSCSI}}
+						Disk: &v1.DiskTarget{Bus: v1.DiskBusSCSI},
+					}
 					vm.Status.VolumeRequests = append(vm.Status.VolumeRequests, v1.VirtualMachineVolumeRequest{
 						AddVolumeOptions: &v1.AddVolumeOptions{
 							Name:         "hotplug",
@@ -6556,7 +6711,6 @@ var _ = Describe("VirtualMachine", func() {
 					vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
 					Expect(err).To(Succeed())
 					addVirtualMachine(vm)
-
 				}
 
 				It("shouldn't appear with the stage rollout strategy and when a volume is added with a hotplug volume request", func() {
@@ -6788,14 +6942,13 @@ var _ = Describe("VirtualMachine", func() {
 		})
 
 		clearExpectations := func(vm *v1.VirtualMachine) {
-			//Clear all expectations
+			// Clear all expectations
 			key, err := virtcontroller.KeyFunc(vm)
 			Expect(err).To(Not(HaveOccurred()))
 			controller.expectations.SetExpectations(key, 0, 0)
 		}
 
 		Context("RunStrategy", func() {
-
 			It("when starting a VM with RerunOnFailure the VM should get started", func() {
 				vm, _ := watchtesting.DefaultVirtualMachine(true)
 				vm.Spec.Running = nil
@@ -7578,7 +7731,8 @@ var _ = Describe("VirtualMachine", func() {
 				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
 					Hotpluggable: hotpluggable,
 					ClaimName:    claimName,
-				}}
+				},
+			}
 		}
 		createDisk := func(name string) v1.Disk {
 			return v1.Disk{
@@ -7607,8 +7761,10 @@ var _ = Describe("VirtualMachine", func() {
 			Entry("for a removed pvc", []v1.Volume{createPVCVol("vol1", "test1", false)}, []v1.Volume{}, false),
 			Entry("for an updated hotpluggable pvc", []v1.Volume{createPVCVol("vol1", "test1", true)}, []v1.Volume{createPVCVol("vol1", "test2", true)}, true),
 			Entry("for an added hotpluggable pvc", []v1.Volume{}, []v1.Volume{createPVCVol("vol1", "test1", true)}, true),
-			Entry("for an added hotpluggable pvc as first volume", []v1.Volume{createPVCVol("vol2", "test2", false)}, []v1.Volume{createPVCVol("vol1", "test1", true),
-				createPVCVol("vol2", "test2", false)}, true),
+			Entry("for an added hotpluggable pvc as first volume", []v1.Volume{createPVCVol("vol2", "test2", false)}, []v1.Volume{
+				createPVCVol("vol1", "test1", true),
+				createPVCVol("vol2", "test2", false),
+			}, true),
 			Entry("for a replaced hotpluggable pvc", []v1.Volume{createPVCVol("vol1", "test1", true)}, []v1.Volume{createPVCVol("vol1", "test2", true)}, true),
 			Entry("for a removed hotpluggable pvc", []v1.Volume{createPVCVol("vol1", "test1", true)}, []v1.Volume{}, true),
 		)
@@ -7636,8 +7792,10 @@ var _ = Describe("VirtualMachine", func() {
 				[]v1.Disk{createDisk("vol1")}, []v1.Disk{createDisk("vol1")}, true),
 			Entry("for an added hotpluggable pvc", []v1.Volume{}, []v1.Volume{createPVCVol("vol1", "test1", true)},
 				[]v1.Disk{}, []v1.Disk{createDisk("vol1")}, true),
-			Entry("for an added hotpluggable pvc as first volume", []v1.Volume{createPVCVol("vol2", "test2", false)}, []v1.Volume{createPVCVol("vol1", "test1", true),
-				createPVCVol("vol2", "test2", false)}, []v1.Disk{createDisk("vol2")}, []v1.Disk{createDisk("vol1"), createDisk("vol2")}, true),
+			Entry("for an added hotpluggable pvc as first volume", []v1.Volume{createPVCVol("vol2", "test2", false)}, []v1.Volume{
+				createPVCVol("vol1", "test1", true),
+				createPVCVol("vol2", "test2", false),
+			}, []v1.Disk{createDisk("vol2")}, []v1.Disk{createDisk("vol1"), createDisk("vol2")}, true),
 			Entry("for a removed hotpluggable pvc", []v1.Volume{createPVCVol("vol1", "test1", true)}, []v1.Volume{},
 				[]v1.Disk{createDisk("vol1")}, []v1.Disk{}, true),
 			Entry("cd-rom eject", []v1.Volume{createPVCVol("vol1", "test1", false), createPVCVol("vol2", "test2", true)}, []v1.Volume{createPVCVol("vol1", "test1", false)},
@@ -7657,7 +7815,8 @@ var _ = Describe("VirtualMachine", func() {
 					VolumeName:         volName,
 					SourcePVCInfo:      &v1.PersistentVolumeClaimInfo{ClaimName: src},
 					DestinationPVCInfo: &v1.PersistentVolumeClaimInfo{ClaimName: dst},
-				}}
+				},
+			}
 		}
 		withVMCondVolumeMigInProgress := func(inProgress k8sv1.ConditionStatus, reason string) v1.VirtualMachineCondition {
 			return v1.VirtualMachineCondition{
@@ -7682,7 +7841,8 @@ var _ = Describe("VirtualMachine", func() {
 			Entry("without any volume migration in progress", libvmi.NewVirtualMachine(libvmi.New(), libvmistatus.WithVMStatus(libvmistatus.NewVMStatus(libvmistatus.WithVMVolumeUpdateState(&v1.VolumeUpdateState{})))), libvmi.New(), nil, matcher.HaveConditionMissingOrFalse(v1.VirtualMachineManualRecoveryRequired)),
 			Entry("with volume migration in progress but no vmi", libvmi.NewVirtualMachine(libvmi.New(), libvmistatus.WithVMStatus(
 				libvmistatus.NewVMStatus(libvmistatus.WithVMVolumeUpdateState(&v1.VolumeUpdateState{VolumeMigrationState: &v1.VolumeMigrationState{
-					MigratedVolumes: withMigVols(volName, "dv0", "dv1")}},
+					MigratedVolumes: withMigVols(volName, "dv0", "dv1"),
+				}},
 				), libvmistatus.WithVMCondition(withVMCondVolumeMigInProgress(k8sv1.ConditionTrue, ""))),
 			)),
 				nil, nil, matcher.HaveConditionMissingOrFalse(v1.VirtualMachineManualRecoveryRequired)),
@@ -7989,9 +8149,15 @@ func failVMSpecUpdate(virtFakeClient *fake.Clientset) {
 }
 
 type testSynchronizer struct {
-	err error
+	instancetypeHandler
+	err    error
+	mutate func(*v1.VirtualMachine)
 }
 
 func (t testSynchronizer) Sync(vm *v1.VirtualMachine, _ *v1.VirtualMachineInstance) (*v1.VirtualMachine, error) {
+	if t.mutate != nil {
+		vm = vm.DeepCopy()
+		t.mutate(vm)
+	}
 	return vm, t.err
 }
