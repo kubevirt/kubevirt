@@ -687,7 +687,7 @@ var _ = Describe("Manager", func() {
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).MaxTimes(2).Return(mockLibvirt.VirtDomain, nil)
 			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil)
-			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(interface{}, interface{}, interface{}) {
+			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(any, any, any) {
 				isSetTimeCalled <- true
 			})
 			mockLibvirt.DomainEXPECT().Free()
@@ -727,7 +727,7 @@ var _ = Describe("Manager", func() {
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).AnyTimes().Return(mockLibvirt.VirtDomain, nil)
 			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil).Times(2)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil).Times(2)
-			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(interface{}, interface{}, interface{}) {
+			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(any, any, any) {
 				setTimeCalls <- true
 			})
 			mockLibvirt.DomainEXPECT().Free().AnyTimes().Do(func() { freeCalls <- true })
@@ -740,7 +740,7 @@ var _ = Describe("Manager", func() {
 			Expect(manager.UnpauseVMI(vmi)).To(Succeed())
 			Eventually(setTimeCalls, 20*time.Second, 1).Should(Receive(), "SetTime wasn't called on second unpause")
 
-			for i := 0; i < 4; i++ {
+			for range 4 {
 				Eventually(freeCalls, 20*time.Second, 1).Should(Receive())
 			}
 		})
@@ -753,7 +753,7 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).AnyTimes().Return(mockLibvirt.VirtDomain, nil)
-			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(interface{}, interface{}, interface{}) {
+			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(any, any, any) {
 				setTimeCalls <- true
 			})
 			mockLibvirt.DomainEXPECT().Free().AnyTimes().Do(func() { freeCalls <- true })
@@ -768,7 +768,7 @@ var _ = Describe("Manager", func() {
 			Expect(manager.UnpauseVMI(vmi)).To(Succeed())
 			Eventually(setTimeCalls, 20*time.Second, 1).Should(Receive(), "SetTime wasn't called on unpause after migration")
 
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				Eventually(freeCalls, 20*time.Second, 1).Should(Receive())
 			}
 		})
@@ -1730,7 +1730,7 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(string(domainSpecXML), nil)
 
 				// hotplug to MaxGuest
-				vmi.Spec.Domain.Memory.Guest = virtpointer.P(resource.MustParse("256Mi"))
+				vmi.Spec.Domain.Memory.Guest = new(resource.MustParse("256Mi"))
 
 				memoryDevice, err := memory.BuildMemoryDevice(vmi)
 				Expect(err).ToNot(HaveOccurred())
@@ -1988,7 +1988,7 @@ var _ = Describe("Manager", func() {
 			manager.MarkGracefulShutdownVMI()
 
 			gracePeriod, _ := metadataCache.GracePeriod.Load()
-			Expect(gracePeriod.MarkedForGracefulShutdown).To(Equal(virtpointer.P(true)))
+			Expect(gracePeriod.MarkedForGracefulShutdown).To(Equal(new(true)))
 		})
 
 		It("Should signal graceful shutdown after marked for shutdown", func() {
@@ -3980,7 +3980,7 @@ var _ = Describe("Manager", func() {
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
 					EFI: &v1.EFI{
-						SecureBoot: virtpointer.P(true),
+						SecureBoot: new(true),
 					},
 				},
 			}
@@ -4030,7 +4030,7 @@ var _ = Describe("Manager", func() {
 
 		DescribeTable("should use explicit EFI paths when firmware auto-selection does not apply", func(arch string, secureBoot bool, firmwareAutoSelection bool, efiCodeFile, efiVarsFile string, expectedSecureLoader bool) {
 			vmi.Spec.Architecture = arch
-			vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = virtpointer.P(secureBoot)
+			vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = new(secureBoot)
 
 			ovmfDir, err := os.MkdirTemp("", "ovmfdir")
 			Expect(err).ToNot(HaveOccurred())
@@ -4064,7 +4064,7 @@ var _ = Describe("Manager", func() {
 		)
 
 		DescribeTable("should not use firmware auto-selection for confidential computing VMs even when feature gate is enabled", func(launchSecurity *v1.LaunchSecurity, efiFiles []string) {
-			vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = virtpointer.P(false)
+			vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = new(false)
 			vmi.Spec.Domain.LaunchSecurity = launchSecurity
 
 			ovmfDir, err := os.MkdirTemp("", "ovmfdir")
@@ -4930,7 +4930,7 @@ var _ = Describe("calculateHotplugPortCountV1", func() {
 	DescribeTable("should return the correct port count based on interface count",
 		func(interfaceCount, expectedResult int) {
 			vmi := newVMI("testns", "kubevirt")
-			for i := 0; i < interfaceCount; i++ {
+			for i := range interfaceCount {
 				vmi.Spec.Domain.Devices.Interfaces = append(vmi.Spec.Domain.Devices.Interfaces,
 					v1.Interface{Name: fmt.Sprintf("iface%d", i)})
 			}
@@ -4992,7 +4992,7 @@ var _ = Describe("calculateExtraControllerCount", func() {
 
 	domainWithDevices := func(num int) *api.DomainSpec {
 		dom := &api.DomainSpec{}
-		for i := 0; i < num; i++ {
+		for range num {
 			dom.Devices.Disks = append(dom.Devices.Disks, api.Disk{
 				Target: api.DiskTarget{
 					Bus: v1.DiskBusVirtio,
@@ -5118,7 +5118,7 @@ var _ = Describe("calculateHotplugPortCountV2", func() {
 
 	domainWithDevices := func(num int) *api.DomainSpec {
 		dom := &api.DomainSpec{}
-		for i := 0; i < num; i++ {
+		for range num {
 			dom.Devices.Disks = append(dom.Devices.Disks, api.Disk{
 				Target: api.DiskTarget{
 					Bus: v1.DiskBusVirtio,
@@ -5657,7 +5657,7 @@ var _ = Describe("VMState layout normalization", func() {
 			vmi := &v1.VirtualMachineInstance{}
 			vmi.UID = "vmi-uid"
 			vmi.OwnerReferences = []metav1.OwnerReference{{
-				Controller: virtpointer.P(true),
+				Controller: new(true),
 				UID:        "vm-uid",
 				Name:       "vm",
 				Kind:       "VirtualMachine",

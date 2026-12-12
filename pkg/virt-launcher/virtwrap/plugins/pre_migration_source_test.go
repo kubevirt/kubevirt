@@ -631,13 +631,12 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		})
 
 		It("exposes or denies every libvirt migration parameter field", func() {
-			paramsType := reflect.TypeOf(libvirt.DomainMigrateParameters{})
-			for i := 0; i < paramsType.NumField(); i++ {
-				field := paramsType.Field(i)
+			paramsType := reflect.TypeFor[libvirt.DomainMigrateParameters]()
+			for field := range paramsType.Fields() {
 				_, exposed := exposedParams[field.Name]
 				_, denied := deniedParams[field.Name]
-				if strings.HasSuffix(field.Name, "Set") {
-					valueField := strings.TrimSuffix(field.Name, "Set")
+				if before, ok := strings.CutSuffix(field.Name, "Set"); ok {
+					valueField := before
 					_, valueExposed := exposedParams[valueField]
 					_, valueDenied := deniedParams[valueField]
 					Expect(valueExposed || valueDenied).To(BeTrue(), "presence flag %s must follow a classified value field", field.Name)
@@ -649,10 +648,10 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		})
 
 		It("maps every exposed libvirt parameter to a proto field", func() {
-			protoParamsType := reflect.TypeOf(pluginsv1alpha1.LibvirtDomainMigrateParameters{})
+			protoParamsType := reflect.TypeFor[pluginsv1alpha1.LibvirtDomainMigrateParameters]()
 			protoFields := 0
-			for i := 0; i < protoParamsType.NumField(); i++ {
-				if protoParamsType.Field(i).IsExported() {
+			for field := range protoParamsType.Fields() {
+				if field.IsExported() {
 					protoFields++
 				}
 			}

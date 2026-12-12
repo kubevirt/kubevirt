@@ -30,13 +30,13 @@ type DomainEventDeviceRemoved struct {
 	domain         VirDomain
 	registrationID int
 	callback       libvirt.DomainEventDeviceRemovedCallback
-	eventChan      <-chan interface{}
+	eventChan      <-chan any
 }
 
 func NewDomainEventDeviceRemoved(
 	connection Connection,
 	domain VirDomain,
-	callback libvirt.DomainEventDeviceRemovedCallback, eventChan <-chan interface{}) *DomainEventDeviceRemoved {
+	callback libvirt.DomainEventDeviceRemovedCallback, eventChan <-chan any) *DomainEventDeviceRemoved {
 
 	return &DomainEventDeviceRemoved{
 		connection: connection,
@@ -66,6 +66,6 @@ func (c *DomainEventDeviceRemoved) Deregister() error {
 	return nil
 }
 
-func (c *DomainEventDeviceRemoved) EventChannel() <-chan interface{} {
+func (c *DomainEventDeviceRemoved) EventChannel() <-chan any {
 	return c.eventChan
 }

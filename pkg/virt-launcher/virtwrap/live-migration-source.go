@@ -38,7 +38,6 @@ import (
 	"kubevirt.io/client-go/log"
 
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	hotplugdisk "kubevirt.io/kubevirt/pkg/storage/hotplug-disk"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
@@ -175,7 +174,7 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 		return err
 	}
 
-	eventChan := make(chan interface{}, hostdevice.MaxConcurrentHotPlugDevicesEvents)
+	eventChan := make(chan any, hostdevice.MaxConcurrentHotPlugDevicesEvents)
 	var callback libvirt.DomainEventDeviceRemovedCallback = func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventDeviceRemoved) {
 		eventChan <- event.DevAlias
 	}
@@ -441,7 +440,7 @@ func (l *LibvirtDomainManager) setMigrationResult(failed bool, reason string) {
 			migrationMetadata.FailureReason = reason
 		}
 
-		migrationMetadata.EndTimestamp = pointer.P(metav1.Now())
+		migrationMetadata.EndTimestamp = new(metav1.Now())
 	})
 
 	logger := log.Log.V(2)
@@ -781,10 +780,7 @@ func (m *migrationMonitor) handleStallDetection(dom cli.VirDomain, stats *libvir
 	sd := m.stallDetector
 
 	if !sd.initialMaxDowntimeSet {
-		initialMaxDowntime := m.options.MaxDowntimeMs
-		if initialMaxDowntime > migrationutils.QEMUDefaultTargetDowntimeMS {
-			initialMaxDowntime = migrationutils.QEMUDefaultTargetDowntimeMS
-		}
+		initialMaxDowntime := min(m.options.MaxDowntimeMs, migrationutils.QEMUDefaultTargetDowntimeMS)
 		if err := dom.MigrateSetMaxDowntime(initialMaxDowntime, 0); err != nil {
 			logger.Reason(err).Warning("failed to set initial max downtime")
 		} else {
@@ -1090,8 +1086,7 @@ func LogMigrationInfo(logger *log.FilteredLogger, uid types.UID, info *libvirt.D
 func (l *LibvirtDomainManager) asyncMigrationAbort(vmi *v1.VirtualMachineInstance) {
 	// Libvirt calls (GetJobInfo, AbortJob) can hang indefinitely if the QEMU
 	// monitor is unresponsive. Wrap with a timeout.
-	l.abortWg.Add(1)
-	go func() {
+	l.abortWg.Go(func() {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
@@ -1128,8 +1123,7 @@ func (l *LibvirtDomainManager) asyncMigrationAbort(vmi *v1.VirtualMachineInstanc
 			log.Log.Object(vmi).Error("migration abort timed out waiting for libvirt")
 			l.setMigrationAbortStatus(v1.MigrationAbortFailed)
 		}
-		l.abortWg.Done()
-	}()
+	})
 }
 
 func generateDomainName(vmi *v1.VirtualMachineInstance) string {
