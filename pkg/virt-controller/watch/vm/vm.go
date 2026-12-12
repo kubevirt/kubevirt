@@ -2896,7 +2896,42 @@ func (c *Controller) trimDoneVolumeRequests(vm *virtv1.VirtualMachine) {
 	vm.Status.VolumeRequests = tmpVolRequests
 }
 
-func validLiveUpdateVolumes(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.VirtualMachine) bool {
+// isCancellingVolumesMigration reports whether vm is cancelling an active
+// volume migration on vmi by restoring all migrated volumes to their source claims.
+func isCancellingVolumesMigration(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
+	return volumemig.IsVolumeMigrating(vmi) &&
+		volumemig.RevertedToOldVolumes(vmi, vm) &&
+		volumemig.MigratedVolumesMatchVMSpec(vmi.Status.MigratedVolumes, &vmi.Spec)
+}
+
+// activeVMIVolumes returns vmi's active volumes when updateVolumesStrategy is unset,
+// projecting migrating volumes back to their source claims during cancellation under LiveUpdate.
+func activeVMIVolumes(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance, liveUpdateEnabled bool) map[string]*virtv1.Volume {
+	if vm.Spec.UpdateVolumesStrategy != nil || vmi == nil {
+		return map[string]*virtv1.Volume{}
+	}
+
+	vmiVolumes := storagetypes.GetVolumesByName(&vmi.Spec)
+	// Only project source claims under LiveUpdate, where VolumeMigrationCancel can run.
+	if liveUpdateEnabled && isCancellingVolumesMigration(vm, vmi) {
+		for _, migratedVolume := range vmi.Status.MigratedVolumes {
+			vmiVolume := vmiVolumes[migratedVolume.VolumeName]
+			if vmiVolume == nil || migratedVolume.SourcePVCInfo == nil {
+				continue
+			}
+			sourceClaimName := migratedVolume.SourcePVCInfo.ClaimName
+			if vmiVolume.PersistentVolumeClaim != nil {
+				vmiVolume.PersistentVolumeClaim.ClaimName = sourceClaimName
+			} else if vmiVolume.DataVolume != nil {
+				vmiVolume.DataVolume.Name = sourceClaimName
+			}
+		}
+	}
+	return vmiVolumes
+}
+
+func validLiveUpdateVolumes(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance, liveUpdateEnabled bool) bool {
+	activeVolumes := activeVMIVolumes(vm, vmi, liveUpdateEnabled)
 	oldVols := storagetypes.GetVolumesByName(&oldVMSpec.Template.Spec)
 	// Evaluate if any volume has changed or has been added
 	for _, v := range vm.Spec.Template.Spec.Volumes {
@@ -2913,6 +2948,12 @@ func validLiveUpdateVolumes(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.Vir
 		case (v.VolumeSource.PersistentVolumeClaim != nil || v.VolumeSource.DataVolume != nil) &&
 			vm.Spec.UpdateVolumesStrategy != nil &&
 			*vm.Spec.UpdateVolumesStrategy == virtv1.UpdateVolumesStrategyMigration:
+			delete(oldVols, v.Name)
+		// Without an update strategy, validate storage volumes against the VMI's active volumes
+		case storagetypes.IsStorageVolume(&v) && activeVolumes[v.Name] != nil:
+			if !equality.Semantic.DeepEqual(*activeVolumes[v.Name], v) {
+				return false
+			}
 			delete(oldVols, v.Name)
 		// The volume has changed
 		case !equality.Semantic.DeepEqual(*oldVol, v):
@@ -3002,7 +3043,8 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 		return false
 	}
 
-	if validLiveUpdateVolumes(&lastSeenVM.Spec, currentVM) {
+	volumesLiveUpdatable := validLiveUpdateVolumes(&lastSeenVM.Spec, currentVM, vmi, c.clusterConfig.IsVMRolloutStrategyLiveUpdate())
+	if volumesLiveUpdatable {
 		lastSeenVM.Spec.Template.Spec.Volumes = currentVM.Spec.Template.Spec.Volumes
 	}
 	if validLiveUpdateDisks(&lastSeenVM.Spec, currentVM) {
@@ -3034,7 +3076,11 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 		lastSeenVM.Spec.Template.Spec.Networks = currentVM.Spec.Template.Spec.Networks
 	}
 
-	if !equality.Semantic.DeepEqual(lastSeenVM.Spec.Template.Spec, currentVM.Spec.Template.Spec) {
+	// Check !volumesLiveUpdatable explicitly: after a live volume migration, the VM
+	// may be updated back to the startup revision's claim while the VMI is still
+	// running on the migrated claim, in which case lastSeenVM and currentVM match
+	// even though a restart is required.
+	if !volumesLiveUpdatable || !equality.Semantic.DeepEqual(lastSeenVM.Spec.Template.Spec, currentVM.Spec.Template.Spec) {
 		setRestartRequired(vm, "a non-live-updatable field was changed in the template spec")
 		return true
 	}
