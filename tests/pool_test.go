@@ -117,11 +117,14 @@ var _ = Describe("[sig-compute]VirtualMachinePool", decorators.SigCompute, func(
 			return pool.Status.Replicas
 		}, 90*time.Second, time.Second).Should(Equal(int32(scale)))
 
-		vms, err := virtClient.VirtualMachine(testsuite.NamespaceTestDefault).List(context.Background(), metav1.ListOptions{
-			LabelSelector: labelSelectorToString(pool.Spec.Selector),
-		})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(filterNotDeletedVMsOwnedByPool(pool.Name, vms)).To(HaveLen(int(scale)))
+		By("Checking the number of VirtualMachines")
+		Eventually(func() int {
+			vms, err := virtClient.VirtualMachine(testsuite.NamespaceTestDefault).List(context.Background(), metav1.ListOptions{
+				LabelSelector: labelSelectorToString(pool.Spec.Selector),
+			})
+			Expect(err).ToNot(HaveOccurred())
+			return len(filterNotDeletedVMsOwnedByPool(pool.Name, vms))
+		}, 90*time.Second, time.Second).Should(Equal(int(scale)))
 	}
 	createVirtualMachinePool := func(pool *poolv1.VirtualMachinePool) *poolv1.VirtualMachinePool {
 		pool, err = virtClient.VirtualMachinePool(testsuite.NamespaceTestDefault).Create(context.Background(), pool, metav1.CreateOptions{})
@@ -145,7 +148,7 @@ var _ = Describe("[sig-compute]VirtualMachinePool", decorators.SigCompute, func(
 		vm := libvmi.NewVirtualMachine(
 			libvmi.New(
 				libvmi.WithDataVolume("disk0", dataVolume.Name),
-				libvmi.WithMemoryRequest("100M"),
+				libvmi.WithMemoryRequest("128Mi"),
 			),
 			libvmi.WithDataVolumeTemplate(dataVolume),
 		)
