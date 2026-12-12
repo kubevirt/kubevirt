@@ -518,6 +518,26 @@ var VirtLauncherErrorAllowlist = []AllowlistEntry{
 		Regex: regexp.MustCompile(`"level":"error","msg":"failed to sync guest time"`),
 		SIGs:  SIGCompute,
 	},
+	{
+		ID:    112,
+		Regex: regexp.MustCompile(`No consumer took the notify event`),
+		SIGs:  SIGCompute,
+	},
+	{
+		ID:    113,
+		Regex: regexp.MustCompile(`Failed to send domain event`),
+		SIGs:  SIGCompute,
+	},
+	{
+		ID:    114,
+		Regex: regexp.MustCompile(`Could not send domain notify event`),
+		SIGs:  SIGCompute,
+	},
+	{
+		ID:    115,
+		Regex: regexp.MustCompile(`Failed to deliver notify event`),
+		SIGs:  SIGCompute,
+	},
 }
 
 // errorKeywordPatterns provides broad keyword-based error detection for the
