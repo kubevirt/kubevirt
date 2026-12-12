@@ -202,6 +202,10 @@ func (f *Framework) RESTConfig() *rest.Config {
 	return rest.CopyConfig(f.restConfig)
 }
 
+func (f *Framework) PodSimulator() *PodSimulator {
+	return f.podSimulator
+}
+
 func (f *Framework) CreateNamespace(ctx context.Context) string {
 	GinkgoHelper()
 	ns := fmt.Sprintf("test-%s", rand.String(namespaceSuffixLen))
