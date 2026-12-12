@@ -42,6 +42,10 @@ func (converterARM64) IsUSBNeeded(_ *v1.VirtualMachineInstance) bool {
 	return true
 }
 
+func (converterARM64) DefaultInputDeviceBuses() (tabletBus, keyboardBus v1.InputBus) {
+	return v1.InputBusUSB, v1.InputBusUSB
+}
+
 func (converterARM64) SupportCPUHotplug() bool {
 	return false
 }

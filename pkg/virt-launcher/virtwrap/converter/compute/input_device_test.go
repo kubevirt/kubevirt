@@ -30,13 +30,15 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/compute"
 )
 
+const noDefaultInputBus v1.InputBus = ""
+
 var _ = Describe("Input Device Configurator", func() {
 	Context("User-specified input devices", func() {
-		DescribeTable("should configure user-specified input devices", func(arch string, bus v1.InputBus, expectedModel string) {
+		DescribeTable("should configure user-specified input devices", func(tabletBus, keyboardBus, bus v1.InputBus, expectedModel string) {
 			vmi := libvmi.New(libvmi.WithTablet("my-tablet", bus), libvmi.WithAutoattachGraphicsDevice(false))
 			var domain api.Domain
 
-			configurator := compute.NewInputDeviceDomainConfigurator(arch)
+			configurator := compute.NewInputDeviceDomainConfigurator(tabletBus, keyboardBus)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			expectedDomain := api.Domain{
@@ -55,12 +57,12 @@ var _ = Describe("Input Device Configurator", func() {
 			}
 			Expect(domain).To(Equal(expectedDomain))
 		},
-			Entry("with USB bus on amd64", "amd64", v1.InputBusUSB, ""),
-			Entry("with USB bus on arm64", "arm64", v1.InputBusUSB, ""),
-			Entry("with USB bus on s390x", "s390x", v1.InputBusUSB, ""),
-			Entry("with virtio bus on amd64", "amd64", v1.InputBusVirtio, v1.VirtIO),
-			Entry("with virtio bus on arm64", "arm64", v1.InputBusVirtio, v1.VirtIO),
-			Entry("with virtio bus on s390x", "s390x", v1.InputBusVirtio, v1.VirtIO),
+			Entry("with USB bus and no default devices", noDefaultInputBus, noDefaultInputBus, v1.InputBusUSB, ""),
+			Entry("with USB bus and a default USB tablet and keyboard", v1.InputBusUSB, v1.InputBusUSB, v1.InputBusUSB, ""),
+			Entry("with USB bus and a default virtio keyboard", noDefaultInputBus, v1.InputBusVirtio, v1.InputBusUSB, ""),
+			Entry("with virtio bus and no default devices", noDefaultInputBus, noDefaultInputBus, v1.InputBusVirtio, v1.VirtIO),
+			Entry("with virtio bus and a default USB tablet and keyboard", v1.InputBusUSB, v1.InputBusUSB, v1.InputBusVirtio, v1.VirtIO),
+			Entry("with virtio bus and a default virtio keyboard", noDefaultInputBus, v1.InputBusVirtio, v1.InputBusVirtio, v1.VirtIO),
 		)
 
 		DescribeTable("should return error for invalid input devices", func(bus v1.InputBus, deviceType v1.InputType, expectedError string) {
@@ -74,61 +76,60 @@ var _ = Describe("Input Device Configurator", func() {
 			}
 			var domain api.Domain
 
-			configurator := compute.NewInputDeviceDomainConfigurator("amd64")
+			configurator := compute.NewInputDeviceDomainConfigurator("", "")
 			err := configurator.Configure(vmi, &domain)
-			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(ContainSubstring(expectedError))
+			Expect(err).To(MatchError(ContainSubstring(expectedError)))
 		},
 			Entry("unsupported bus", v1.InputBus("ps2"), v1.InputTypeTablet, "unsupported bus"),
 			Entry("unsupported type", v1.InputBusUSB, v1.InputType("keyboard"), "unsupported type"),
 		)
 	})
 
-	Context("Architecture-specific input devices", func() {
-		DescribeTable("should add architecture-specific input devices when AutoattachGraphicsDevice is nil or true",
-			func(arch string, autoattachGraphicsDevice *bool, expectedInputDevices []api.Input) {
+	Context("Default input devices", func() {
+		DescribeTable("should add default input devices when AutoattachGraphicsDevice is nil or true",
+			func(tabletBus, keyboardBus v1.InputBus, autoattachGraphicsDevice *bool, expectedInputDevices []api.Input) {
 				vmi := libvmi.New()
 				vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = autoattachGraphicsDevice
 				var domain api.Domain
 
-				configurator := compute.NewInputDeviceDomainConfigurator(arch)
+				configurator := compute.NewInputDeviceDomainConfigurator(tabletBus, keyboardBus)
 				Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 				expectedDomain := api.Domain{Spec: api.DomainSpec{Devices: api.Devices{Inputs: expectedInputDevices}}}
 				Expect(domain).To(Equal(expectedDomain))
 			},
-			Entry("amd64 adds no input devices when nil", "amd64", nil, nil),
-			Entry("amd64 adds no input devices when true", "amd64", new(true), nil),
-			Entry("arm64 adds tablet and keyboard when nil", "arm64", nil, []api.Input{
+			Entry("with no defaults when nil", noDefaultInputBus, noDefaultInputBus, nil, nil),
+			Entry("with no defaults when true", noDefaultInputBus, noDefaultInputBus, new(true), nil),
+			Entry("with a USB tablet and keyboard when nil", v1.InputBusUSB, v1.InputBusUSB, nil, []api.Input{
 				{Type: "tablet", Bus: "usb"},
 				{Type: "keyboard", Bus: "usb"},
 			}),
-			Entry("arm64 adds tablet and keyboard when true", "arm64", new(true), []api.Input{
+			Entry("with a USB tablet and keyboard when true", v1.InputBusUSB, v1.InputBusUSB, new(true), []api.Input{
 				{Type: "tablet", Bus: "usb"},
 				{Type: "keyboard", Bus: "usb"},
 			}),
-			Entry("s390x adds virtio keyboard when nil", "s390x", nil, []api.Input{
+			Entry("with a virtio keyboard when nil", noDefaultInputBus, v1.InputBusVirtio, nil, []api.Input{
 				{Type: "keyboard", Bus: "virtio"},
 			}),
-			Entry("s390x adds virtio keyboard when true", "s390x", new(true), []api.Input{
+			Entry("with a virtio keyboard when true", noDefaultInputBus, v1.InputBusVirtio, new(true), []api.Input{
 				{Type: "keyboard", Bus: "virtio"},
 			}),
 		)
 
-		DescribeTable("should not add architecture-specific input devices when AutoattachGraphicsDevice is false",
-			func(arch string) {
+		DescribeTable("should not add default input devices when AutoattachGraphicsDevice is false",
+			func(tabletBus, keyboardBus v1.InputBus) {
 				vmi := libvmi.New()
 				vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = new(false)
 				var domain api.Domain
 
-				configurator := compute.NewInputDeviceDomainConfigurator(arch)
+				configurator := compute.NewInputDeviceDomainConfigurator(tabletBus, keyboardBus)
 				Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 				Expect(domain).To(Equal(api.Domain{}))
 			},
-			Entry("amd64", "amd64"),
-			Entry("arm64", "arm64"),
-			Entry("s390x", "s390x"),
+			Entry("with no defaults", noDefaultInputBus, noDefaultInputBus),
+			Entry("with a USB tablet and keyboard", v1.InputBusUSB, v1.InputBusUSB),
+			Entry("with a virtio keyboard", noDefaultInputBus, v1.InputBusVirtio),
 		)
 	})
 })

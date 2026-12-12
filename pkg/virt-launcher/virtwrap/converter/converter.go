@@ -104,7 +104,7 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 			compute.RNGWithUseLaunchSecurityPV(useLaunchSecurityPV),
 			compute.RNGWithVirtioModel(virtioModel),
 		),
-		compute.NewInputDeviceDomainConfigurator(architecture),
+		compute.NewInputDeviceDomainConfigurator(c.Architecture.DefaultInputDeviceBuses()),
 		compute.NewBalloonDomainConfigurator(
 			compute.BalloonWithUseLaunchSecuritySEV(useLaunchSecuritySEV),
 			compute.BalloonWithUseLaunchSecurityPV(useLaunchSecurityPV),

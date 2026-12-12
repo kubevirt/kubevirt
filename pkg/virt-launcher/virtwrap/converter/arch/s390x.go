@@ -41,6 +41,10 @@ func (converterS390X) IsUSBNeeded(_ *v1.VirtualMachineInstance) bool {
 	return false
 }
 
+func (converterS390X) DefaultInputDeviceBuses() (tabletBus, keyboardBus v1.InputBus) {
+	return "", v1.InputBusVirtio
+}
+
 func (converterS390X) SupportCPUHotplug() bool {
 	return true
 }
