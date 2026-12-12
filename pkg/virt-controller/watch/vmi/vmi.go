@@ -528,8 +528,8 @@ func (c *Controller) updateKubeVirt(old, curr any) {
 	oldSkipValue := oldKV.Annotations[velero.SkipHooksAnnotation]
 	currSkipValue := currKV.Annotations[velero.SkipHooksAnnotation]
 
-	// Only requeue all VMIs if the skip-backup-hooks annotation changed
-	if oldSkipValue != currSkipValue {
+	// Reconcile metadata when cluster-wide backup or launcher exemption policy changes.
+	if oldSkipValue != currSkipValue || oldKV.AllowsLauncherVersionCheckOptOut() != currKV.AllowsLauncherVersionCheckOptOut() {
 		for _, obj := range c.vmiIndexer.List() {
 			c.enqueueVirtualMachine(obj)
 		}
