@@ -100,7 +100,9 @@ linters:
         - ^ExpectWithOffset$
         - ^console\.ExpectBatch$
         - ^console\.RunCommand$
+        - ^console\.RunCommandAndStoreOutput$
         - ^console\.SafeExpectBatch$
+        - ^console\.SafeExpectBatchWithResponse$
         - ^libnet\.VerifyDynamicInterfaceChange$
     nolintlint:
       require-explanation: false # don't require an explanation for nolint directives
@@ -190,7 +192,6 @@ linters:
       - (^|/)vendor/
       - tests/network/hotplug_bridge\.go$
       - tests/network/port_forward\.go$
-      - tests/network/sriov\.go$
       - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
@@ -214,7 +215,6 @@ formatters:
       - (^|/)vendor/
       - tests/network/hotplug_bridge\.go$
       - tests/network/port_forward\.go$
-      - tests/network/sriov\.go$
       - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$

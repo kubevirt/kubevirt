@@ -32,13 +32,12 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	. "github.com/onsi/gomega/gstruct"
+	"github.com/onsi/gomega/gstruct"
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	expect "github.com/google/goexpect"
 	k8sv1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
-	k8smetav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
@@ -106,74 +105,78 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			Expect(err).NotTo(HaveOccurred(), shouldCreateNetwork)
 		})
 
-		It("should have cloud-init meta_data with tagged interface and aligned cpus to sriov interface numa node for VMIs with dedicatedCPUs", decorators.RequiresNodeWithCPUManager, func() {
-			vmi := libvmifact.NewFedora(
-				libvmi.WithCloudInitConfigDrive(libvmici.WithConfigDriveNetworkData(defaultCloudInitNetworkData())),
-				libvmi.WithCPUCount(2, 0, 0),
-				libvmi.WithDedicatedCPUPlacement(),
-				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				libvmi.WithInterface(libvmi.NewInterface(
-					sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithTag("specialNet"))),
-				libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
-			)
-			vmi, err := createVMIAndWait(vmi)
-			Expect(err).ToNot(HaveOccurred())
-			DeferCleanup(deleteVMI, vmi)
+		It("should have cloud-init meta_data with tagged interface and aligned cpus to sriov interface numa node for VMIs with dedicatedCPUs",
+			decorators.RequiresNodeWithCPUManager, func() {
+				const cpuCores = 2
+				vmi := libvmifact.NewFedora(
+					libvmi.WithCloudInitConfigDrive(libvmici.WithConfigDriveNetworkData(defaultCloudInitNetworkData())),
+					libvmi.WithCPUCount(cpuCores, 0, 0),
+					libvmi.WithDedicatedCPUPlacement(),
+					libvmi.WithInterface(libvmi.NewInterface(
+						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+					)),
+					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface(
+						sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithTag("specialNet"),
+					)),
+					libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
+				)
+				vmi, err := createVMIAndWait(vmi)
+				Expect(err).ToNot(HaveOccurred())
+				DeferCleanup(deleteVMI, vmi)
 
-			domSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
-			Expect(err).ToNot(HaveOccurred())
+				domSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
+				Expect(err).ToNot(HaveOccurred())
 
-			nic := domSpec.Devices.HostDevices[0]
-			// find the SRIOV interface
-			for _, iface := range domSpec.Devices.HostDevices {
-				if iface.Alias.GetName() == sriovnet1 {
-					nic = iface
+				nic := domSpec.Devices.HostDevices[0]
+				// find the SRIOV interface
+				for _, iface := range domSpec.Devices.HostDevices {
+					if iface.Alias.GetName() == sriovnet1 {
+						nic = iface
+					}
 				}
-			}
-			address := nic.Address
-			pciAddrStr := fmt.Sprintf("%s:%s:%s.%s", address.Domain[2:], address.Bus[2:], address.Slot[2:], address.Function[2:])
-			srcAddr := nic.Source.Address
-			sourcePCIAddress := fmt.Sprintf("%s:%s:%s.%s", srcAddr.Domain[2:], srcAddr.Bus[2:], srcAddr.Slot[2:], srcAddr.Function[2:])
-			vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
-			Expect(err).ToNot(HaveOccurred())
-			alignedCPUsInt := lookupDeviceVCPUAffinityOnPod(vmiPod, sourcePCIAddress, domSpec)
-			Expect(alignedCPUsInt).ToNot(BeEmpty(), "expected aligned CPUs for SR-IOV device")
-			deviceData := []cloudinit.DeviceData{
-				{
-					Type:        cloudinit.NICMetadataType,
-					Bus:         nic.Address.Type,
-					Address:     pciAddrStr,
-					Tags:        []string{"specialNet"},
-					AlignedCPUs: alignedCPUsInt,
-				},
-			}
-			vmi, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Get(context.Background(), vmi.Name, k8smetav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
+				address := nic.Address
+				pciAddrStr := fmt.Sprintf("%s:%s:%s.%s", address.Domain[2:], address.Bus[2:], address.Slot[2:], address.Function[2:])
+				srcAddr := nic.Source.Address
+				sourcePCIAddress := fmt.Sprintf("%s:%s:%s.%s", srcAddr.Domain[2:], srcAddr.Bus[2:], srcAddr.Slot[2:], srcAddr.Function[2:])
+				vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+				Expect(err).ToNot(HaveOccurred())
+				alignedCPUsInt := lookupDeviceVCPUAffinityOnPod(vmiPod, sourcePCIAddress, domSpec)
+				Expect(alignedCPUsInt).ToNot(BeEmpty(), "expected aligned CPUs for SR-IOV device")
+				deviceData := []cloudinit.DeviceData{
+					{
+						Type:        cloudinit.NICMetadataType,
+						Bus:         nic.Address.Type,
+						Address:     pciAddrStr,
+						Tags:        []string{"specialNet"},
+						AlignedCPUs: alignedCPUsInt,
+					},
+				}
+				vmi, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
 
-			metadataStruct := cloudinit.ConfigDriveMetadata{
-				InstanceID: fmt.Sprintf("%s.%s", vmi.Name, vmi.Namespace),
-				Hostname:   dns.SanitizeHostname(vmi),
-				UUID:       string(vmi.Spec.Domain.Firmware.UUID),
-				Devices:    &deviceData,
-			}
+				metadataStruct := cloudinit.ConfigDriveMetadata{
+					InstanceID: fmt.Sprintf("%s.%s", vmi.Name, vmi.Namespace),
+					Hostname:   dns.SanitizeHostname(vmi),
+					UUID:       string(vmi.Spec.Domain.Firmware.UUID),
+					Devices:    &deviceData,
+				}
 
-			buf, err := json.Marshal(metadataStruct)
-			Expect(err).ToNot(HaveOccurred())
-			By("mouting cloudinit iso")
-			Expect(mountGuestDevice(vmi, "config-2")).To(Succeed())
+				buf, err := json.Marshal(metadataStruct)
+				Expect(err).ToNot(HaveOccurred())
+				By("mouting cloudinit iso")
+				Expect(mountGuestDevice(vmi, "config-2")).To(Succeed())
 
-			By("checking cloudinit meta-data")
-			const consoleCmd = `cat /mnt/openstack/latest/meta_data.json; printf "@@"`
-			res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
-				&expect.BSnd{S: consoleCmd + console.CRLF},
-				&expect.BExp{R: `(.*)@@`},
-			}, 15)
-			Expect(err).ToNot(HaveOccurred())
-			rawOutput := res[len(res)-1].Output
-			Expect(trimRawString2JSON(rawOutput)).To(MatchJSON(buf))
-		})
+				By("checking cloudinit meta-data")
+				const consoleCmd = `cat /mnt/openstack/latest/meta_data.json; printf "@@"`
+				res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
+					&expect.BSnd{S: consoleCmd + console.CRLF},
+					&expect.BExp{R: `(.*)@@`},
+				}, 15)
+				Expect(err).ToNot(HaveOccurred())
+				rawOutput := res[len(res)-1].Output
+				Expect(trimRawString2JSON(rawOutput)).To(MatchJSON(buf))
+			})
 
 		It("[test_id:1754]should create a virtual machine with sriov interface", func() {
 			vmi := newSRIOVVmi([]string{sriovnet1}, libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(defaultCloudInitNetworkData())))
@@ -214,9 +217,10 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 		It("[test_id:3959]should create a virtual machine with sriov interface and dedicatedCPUs", decorators.RequiresNodeWithCPUManager, func() {
 			// In addition to verifying that we can start a VMI with CPU pinning
 			// this also tests if we've correctly calculated the overhead for VFIO devices.
+			const cpuCores = 2
 			vmi := newSRIOVVmi([]string{sriovnet1},
 				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(defaultCloudInitNetworkData())),
-				libvmi.WithCPUCount(2, 0, 0),
+				libvmi.WithCPUCount(cpuCores, 0, 0),
 				libvmi.WithDedicatedCPUPlacement(),
 			)
 			vmi, err := createVMIAndWait(vmi)
@@ -238,9 +242,10 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			DeferCleanup(deleteVMI, vmi)
 
 			By("checking virtual machine instance has an interface with the requested MAC address")
-			ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, 140*time.Second)
+			const findIfaceTimeout = 140 * time.Second
+			ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, findIfaceTimeout)
 			Expect(err).NotTo(HaveOccurred())
-			vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, k8smetav1.GetOptions{})
+			vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(libnet.CheckMacAddress(vmi, ifaceName, mac)).To(Succeed())
 
@@ -250,7 +255,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			networkInterface := vmispec.LookupInterfaceStatusByMac(vmi.Status.Interfaces, mac)
 			Expect(networkInterface).NotTo(BeNil(), "interface not found")
 			Expect(networkInterface.InfoSource).To(Equal(vmispec.NewInfoSource(
-				vmispec.InfoSourceDomain, vmispec.InfoSourceGuestAgent, vmispec.InfoSourceMultusStatus, vmispec.InfoSourcePodStatus)))
+				vmispec.InfoSourceDomain, vmispec.InfoSourceGuestAgent, vmispec.InfoSourceMultusStatus, vmispec.InfoSourcePodStatus,
+			)))
 		})
 
 		Context("migration", decorators.RequiresTwoSchedulableNodes, func() {
@@ -268,9 +274,10 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				Expect(err).ToNot(HaveOccurred())
 				DeferCleanup(deleteVMI, vmi)
 
-				ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, 30*time.Second)
+				const findIfaceTimeout = 30 * time.Second
+				ifaceName, err := findIfaceByMAC(virtClient, vmi, mac, findIfaceTimeout)
 				Expect(err).NotTo(HaveOccurred())
-				vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, k8smetav1.GetOptions{})
+				vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(libnet.CheckMacAddress(vmi, ifaceName, mac)).To(Succeed(), "SR-IOV VF is expected to exist in the guest")
 			})
@@ -285,12 +292,12 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				// the guest-agent.
 				var sriovIfaceName string
 				Eventually(func() error {
-					vmi, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, k8smetav1.GetOptions{})
+					updatedVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 					if err != nil {
 						return err
 					}
 
-					ifaceStatus := vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, sriovnet1)
+					ifaceStatus := vmispec.LookupInterfaceStatusByName(updatedVMI.Status.Interfaces, sriovnet1)
 					if ifaceStatus == nil {
 						return fmt.Errorf("interface status for %q was not found", sriovnet1)
 					}
@@ -307,15 +314,16 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				}).WithTimeout(5 * time.Minute).WithPolling(time.Second).Should(Succeed())
 				Expect(sriovIfaceName).NotTo(BeEmpty())
 
-				updatedVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, k8smetav1.GetOptions{})
+				updatedVMI, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
-				Expect(libnet.CheckMacAddress(updatedVMI, sriovIfaceName, mac)).To(Succeed(), "SR-IOV VF is expected to exist in the guest after migration")
+				Expect(libnet.CheckMacAddress(updatedVMI, sriovIfaceName, mac)).To(
+					Succeed(), "SR-IOV VF is expected to exist in the guest after migration",
+				)
 			})
 		})
 
 		Context("memory hotplug", Serial, decorators.RequiresTwoSchedulableNodes, func() {
 			BeforeEach(func() {
-				virtClient := kubevirt.Client()
 				updateStrategy := &v1.KubeVirtWorkloadUpdateStrategy{
 					WorkloadUpdateMethods: []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate},
 				}
@@ -331,7 +339,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 					"kubevirt.io=virt-controller",
 					currentKv.ResourceVersion,
 					config.ExpectResourceVersionToBeLessEqualThanConfigVersion,
-					time.Minute)
+					time.Minute,
+				)
 			})
 
 			It("Should successfully reattach host-device", func() {
@@ -344,7 +353,8 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				vmi := libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithGuestMemory(initialGuestMemory),
 					libvmi.WithInterface(libvmi.NewInterface(
-						sriovNetworkLogicalName, libvmi.WithSRIOVBinding(), libvmi.WithMac(mac))),
+						sriovNetworkLogicalName, libvmi.WithSRIOVBinding(), libvmi.WithMac(mac),
+					)),
 					libvmi.WithNetwork(libvmi.MultusNetwork(sriovNetworkLogicalName, sriovnet1)),
 				)
 				vmi.Spec.Domain.Resources.Requests = nil
@@ -354,8 +364,11 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(nil)).Create(context.Background(), vm, metav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 
-				Eventually(matcher.ThisVM(vm)).WithTimeout(6 * time.Minute).WithPolling(3 * time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
-				vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vm.Name, metav1.GetOptions{})
+				Eventually(matcher.ThisVM(vm)).
+					WithTimeout(6 * time.Minute).
+					WithPolling(3 * time.Second).
+					Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+				vmi, err = kubevirt.Client().VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				Expect(console.LoginToAlpine(vmi)).To(Succeed())
 
@@ -367,13 +380,15 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				)
 				Expect(err).NotTo(HaveOccurred())
 
-				_, err = virtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, k8smetav1.PatchOptions{})
+				_, err = virtClient.VirtualMachine(vm.Namespace).Patch(
+					context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred())
 
 				By("Ensuring the VMI has more available guest memory")
 				initialGuestMemoryQuantity := resource.MustParse(initialGuestMemory)
 				Eventually(func() int64 {
-					vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, k8smetav1.GetOptions{})
+					vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 					Expect(err).NotTo(HaveOccurred())
 					return vmi.Status.Memory.GuestCurrent.Value()
 				}).
@@ -384,14 +399,14 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				By("Ensuring SR-IOV device was hotplugged to the VMI")
 				Eventually(func() []v1.VirtualMachineInstanceNetworkInterface {
 					vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).
-						Get(context.Background(), vm.Name, k8smetav1.GetOptions{})
+						Get(context.Background(), vm.Name, metav1.GetOptions{})
 					Expect(err).NotTo(HaveOccurred())
 					return vmi.Status.Interfaces
 				}).
 					WithTimeout(1 * time.Minute).
 					WithPolling(5 * time.Second).
 					Should(ConsistOf(
-						MatchFields(IgnoreExtras, Fields{
+						gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 							"Name":       Equal(sriovNetworkLogicalName),
 							"InfoSource": ContainSubstring(vmispec.InfoSourceDomain),
 							"MAC":        Equal(mac),
@@ -418,13 +433,16 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			vmi := libvmifact.NewFedora(
 				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(defaultCloudInitNetworkData())),
 				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+					v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+				)),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				libvmi.WithInterface(libvmi.NewInterface(
-					sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:06:00.0"))),
+					sriovnet1, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:06:00.0"),
+				)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet1, sriovnet1)),
 				libvmi.WithInterface(libvmi.NewInterface(
-					sriovnet2, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:07:00.0"))),
+					sriovnet2, libvmi.WithSRIOVBinding(), libvmi.WithPciAddress("0000:07:00.0"),
+				)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(sriovnet2, sriovnet2)),
 			)
 
@@ -466,11 +484,12 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 			vmi, err := createVMIAndWait(vmi)
 			Expect(err).ToNot(HaveOccurred())
 
+			const findIfaceTimeout = 30 * time.Second
 			for _, iface := range vmi.Spec.Domain.Devices.Interfaces {
 				if iface.SRIOV == nil {
 					continue
 				}
-				guestInterfaceName, err := findIfaceByMAC(virtClient, vmi, iface.MacAddress, 30*time.Second)
+				guestInterfaceName, err := findIfaceByMAC(virtClient, vmi, iface.MacAddress, findIfaceTimeout)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(pciAddressExistsInGuestInterface(vmi, iface.PciAddress, guestInterfaceName)).To(Succeed())
 			}
@@ -545,43 +564,13 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 				Expect(err).NotTo(HaveOccurred(), shouldCreateNetwork)
 			})
 
-			It("should be able to ping between two VMIs with the same VLAN over SRIOV network", func() {
-				vlanedVMI1, err := createSRIOVVmi(sriovnetVlanned, cidrVlaned1,
-					libvmi.WithLabel(sriovPeerLabel, ""),
-				)
-				Expect(err).ToNot(HaveOccurred())
-				DeferCleanup(deleteVMI, vlanedVMI1)
-				vlanedVMI2, err := createSRIOVVmi(sriovnetVlanned, "192.168.0.2/24",
-					libvmi.WithRequiredPodAffinity(k8sv1.PodAffinityTerm{
-						LabelSelector: &metav1.LabelSelector{
-							MatchExpressions: []metav1.LabelSelectorRequirement{
-								{Key: sriovPeerLabel, Operator: metav1.LabelSelectorOpExists},
-							},
-						},
-						TopologyKey: k8sv1.LabelHostname,
-					}),
-				)
-				Expect(err).ToNot(HaveOccurred())
-				DeferCleanup(deleteVMI, vlanedVMI2)
-
-				_, err = waitVMI(vlanedVMI1)
-				Expect(err).NotTo(HaveOccurred())
-				vlanedVMI2, err = waitVMI(vlanedVMI2)
-				Expect(err).NotTo(HaveOccurred())
-
-				By("pinging from vlanedVMI2 and the anonymous vmi over vlan")
-				Eventually(func() error {
-					return libnet.PingFromVMConsole(vlanedVMI2, ipVlaned1)
-				}, 15*time.Second, time.Second).ShouldNot(HaveOccurred())
-			})
-
-			It("should NOT be able to ping between Vlaned VMI and a non Vlaned VMI", func() {
+			DescribeTable("connectivity", func(clientNetwork, clientCIDR string, expectSuccess bool) {
 				vlanedVMI, err := createSRIOVVmi(sriovnetVlanned, cidrVlaned1,
 					libvmi.WithLabel(sriovPeerLabel, ""),
 				)
 				Expect(err).ToNot(HaveOccurred())
 				DeferCleanup(deleteVMI, vlanedVMI)
-				nonVlanedVMI, err := createSRIOVVmi(sriovnetLinkEnabled, "192.168.0.3/24",
+				clientVMI, err := createSRIOVVmi(clientNetwork, clientCIDR,
 					libvmi.WithRequiredPodAffinity(k8sv1.PodAffinityTerm{
 						LabelSelector: &metav1.LabelSelector{
 							MatchExpressions: []metav1.LabelSelectorRequirement{
@@ -592,18 +581,27 @@ var _ = Describe(SIG("SRIOV", Serial, decorators.SRIOV, func() {
 					}),
 				)
 				Expect(err).ToNot(HaveOccurred())
-				DeferCleanup(deleteVMI, nonVlanedVMI)
+				DeferCleanup(deleteVMI, clientVMI)
 
 				_, err = waitVMI(vlanedVMI)
 				Expect(err).NotTo(HaveOccurred())
-				nonVlanedVMI, err = waitVMI(nonVlanedVMI)
+				clientVMI, err = waitVMI(clientVMI)
 				Expect(err).NotTo(HaveOccurred())
 
-				By("pinging between nonVlanedVMIand the anonymous vmi")
+				By("pinging from client VMI to the VLAN VMI")
+				pingMatcher := HaveOccurred()
+				if expectSuccess {
+					pingMatcher = Succeed()
+				}
 				Eventually(func() error {
-					return libnet.PingFromVMConsole(nonVlanedVMI, ipVlaned1)
-				}, 15*time.Second, time.Second).Should(HaveOccurred())
-			})
+					return libnet.PingFromVMConsole(clientVMI, ipVlaned1)
+				}, 15*time.Second, time.Second).Should(pingMatcher)
+			},
+				Entry("should be able to ping between two VMIs with the same VLAN over SRIOV network",
+					sriovnetVlanned, "192.168.0.2/24", true),
+				Entry("should NOT be able to ping between Vlaned VMI and a non Vlaned VMI",
+					sriovnetLinkEnabled, "192.168.0.3/24", false),
+			)
 		})
 	})
 }))
@@ -653,14 +651,15 @@ func defaultCloudInitNetworkData() string {
 }
 
 func findIfaceByMAC(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineInstance, mac string, timeout time.Duration) (string, error) {
+	const pollInterval = 5 * time.Second
 	var ifaceName string
-	err := virtwait.PollImmediately(5*time.Second, timeout, func(ctx context.Context) (done bool, err error) {
-		vmi, err := virtClient.VirtualMachineInstance(vmi.GetNamespace()).Get(ctx, vmi.GetName(), k8smetav1.GetOptions{})
+	err := virtwait.PollImmediately(pollInterval, timeout, func(ctx context.Context) (done bool, err error) {
+		updatedVMI, err := virtClient.VirtualMachineInstance(vmi.GetNamespace()).Get(ctx, vmi.GetName(), metav1.GetOptions{})
 		if err != nil {
 			return false, err
 		}
 
-		ifaceName, err = getInterfaceNameByMAC(vmi, mac)
+		ifaceName, err = getInterfaceNameByMAC(updatedVMI, mac)
 		if err != nil {
 			return false, nil
 		}
@@ -678,7 +677,8 @@ func findIfaceByMAC(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachineIns
 func newSRIOVVmi(networks []string, opts ...libvmi.Option) *v1.VirtualMachineInstance {
 	options := []libvmi.Option{
 		libvmi.WithInterface(libvmi.NewInterface(
-			v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+		)),
 		libvmi.WithNetwork(v1.DefaultPodNetwork()),
 	}
 
@@ -728,7 +728,8 @@ func isInterfaceOnRootPCIComplex(vmi *v1.VirtualMachineInstance, iface string) (
 
 	ifacePathSlice := strings.Split(ifacePath, "/")
 	// expecting [0000:00:??.0 net eth?] or [0000:00:??.0 virtio0 net eth?]
-	if len(ifacePathSlice) < 3 {
+	const minPathSegments = 3
+	if len(ifacePathSlice) < minPathSegments {
 		return false, fmt.Errorf("interface path %s not as expected", ifacePath)
 	}
 	if !strings.HasPrefix(ifacePathSlice[0], "0000:00:") || !strings.HasSuffix(ifacePathSlice[0], ".0") {
@@ -769,14 +770,15 @@ func waitVMI(vmi *v1.VirtualMachineInstance) (*v1.VirtualMachineInstance, error)
 		// downward API mount not become ready on time.
 		// Kubevirt re-enqueues such requests and eventually reconcile this state.
 		// Tacking issue: https://github.com/kubevirt/kubevirt/issues/12691
-		"failed to create SR-IOV hostdevices: failed to create PCI address pool with network status from file: context deadline exceeded: file is not populated with network-info",
+		"failed to create SR-IOV hostdevices: failed to create PCI address pool with network status from file: " +
+			"context deadline exceeded: file is not populated with network-info",
 	}
 
 	Eventually(matcher.ThisVMI(vmi), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 	libwait.WaitUntilVMIReady(vmi, console.LoginToFedora, libwait.WithWarningsIgnoreList(warningsIgnoreList))
 
-	return kubevirt.Client().VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, k8smetav1.GetOptions{})
+	return kubevirt.Client().VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 }
 
 // deleteVMI deletes the specified VMI and waits for its absence.
@@ -787,7 +789,7 @@ func deleteVMI(vmi *v1.VirtualMachineInstance) error {
 	virtClient := kubevirt.Client()
 
 	GinkgoWriter.Println("sriov:", vmi.Name, "deletion started")
-	if err := virtClient.VirtualMachineInstance(vmi.Namespace).Delete(context.Background(), vmi.Name, k8smetav1.DeleteOptions{}); err != nil {
+	if err := virtClient.VirtualMachineInstance(vmi.Namespace).Delete(context.Background(), vmi.Name, metav1.DeleteOptions{}); err != nil {
 		if k8serrors.IsNotFound(err) {
 			return nil
 		}
@@ -796,7 +798,7 @@ func deleteVMI(vmi *v1.VirtualMachineInstance) error {
 
 	const timeout = 30 * time.Second
 	return virtwait.PollImmediately(1*time.Second, timeout, func(ctx context.Context) (done bool, err error) {
-		_, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(ctx, vmi.Name, k8smetav1.GetOptions{})
+		_, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(ctx, vmi.Name, metav1.GetOptions{})
 		if k8serrors.IsNotFound(err) {
 			return true, nil
 		}
