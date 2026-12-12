@@ -181,14 +181,6 @@ func (h *HeartBeat) do() {
 		return
 	}
 
-	// A configuration of mediated devices types on this node depends on the existing node labels
-	// and a MediatedDevicesConfiguration in KubeVirt CR.
-	// When labels change we should initialize a refresh to create/remove mdev types and start/stop
-	// relevant device plugins. This operation should be async.
-	if !h.clusterConfig.MediatedDevicesHandlingDisabled() {
-		h.deviceManagerController.RefreshMediatedDeviceTypes()
-	}
-
 	log.DefaultLogger().V(4).Infof("Heartbeat sent")
 }
 

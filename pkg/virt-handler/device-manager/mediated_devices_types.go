@@ -65,7 +65,8 @@ func NewMDEVTypesManager() *MDEVTypesManager {
 
 func (m *MDEVTypesManager) getAlreadyConfiguredMdevParents() (map[string]struct{}, error) {
 	configuredPCICards := make(map[string]struct{})
-	files, err := filepath.Glob("/sys/bus/mdev/devices/*")
+	// mdevBasePath is /sys/bus/mdev/devices in production and a temp dir in tests.
+	files, err := filepath.Glob(filepath.Join(mdevBasePath, "*"))
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +109,7 @@ func (m *MDEVTypesManager) updateMDEVTypesConfiguration(desiredTypesList []strin
 
 	// Remove only types this manager previously configured. Unknown types
 	// (for example vfio-ap mdevs created by a DRA driver) are left alone.
-	removeUndesiredMDEVs(typesToKeepMap, m.previouslyManagedTypes)
+	changed := removeUndesiredMDEVs(typesToKeepMap, m.previouslyManagedTypes)
 
 	// Record desired types plus any previously managed types that are still
 	// present (failed removals). Discover/create do not change that set:
@@ -118,14 +119,14 @@ func (m *MDEVTypesManager) updateMDEVTypesConfiguration(desiredTypesList []strin
 	err := m.discoverConfigurableMDEVTypes(desiredTypesMap)
 	if err != nil {
 		log.Log.Reason(err).Error("failed to discover which mdev types are available for configuration")
-		return false, err
+		return changed, err
 	}
 
-	if len(desiredTypesMap) > 0 {
-		m.configureDesiredMDEVTypes()
+	if len(desiredTypesMap) > 0 && m.configureDesiredMDEVTypes() {
+		changed = true
 	}
 
-	return true, nil
+	return changed, nil
 }
 
 // discoverConfigurableMDEVTypes will create an intersection of desired and configurable available mdev types
@@ -208,13 +209,14 @@ func (m *MDEVTypesManager) getNextAvailableParentToConfigure(parents []string) (
 	return "", []string{}
 }
 
-func (m *MDEVTypesManager) configureDesiredMDEVTypes() {
+func (m *MDEVTypesManager) configureDesiredMDEVTypes() bool {
 	r := m.initMDEVTypesRing()
 
 	if r.Len() == 0 {
-		return
+		return false
 	}
 
+	created := false
 	// Iterate over the ring and configure the relevant mdev types
 	for {
 		mdevTypeToConfigure := r.Value.(string)
@@ -226,7 +228,11 @@ func (m *MDEVTypesManager) configureDesiredMDEVTypes() {
 				parent, remainingParents := m.getNextAvailableParentToConfigure(parents)
 				parents = remainingParents
 				if parent != "" {
-					if err := createMdevTypes(mdevTypeToConfigure, parent); err == nil {
+					made, err := createMdevTypes(mdevTypeToConfigure, parent)
+					if made {
+						created = true
+					}
+					if err == nil {
 						m.availableMdevTypesMap[mdevTypeToConfigure] = remainingParents
 						// remove the already configured parent
 						delete(m.unconfiguredParentsMap, parent)
@@ -244,23 +250,26 @@ func (m *MDEVTypesManager) configureDesiredMDEVTypes() {
 		}
 		r = r.Next()
 	}
+	return created
 }
 
-func createMdevTypes(mdevType string, parentID string) error {
+func createMdevTypes(mdevType string, parentID string) (bool, error) {
 	instances, err := handler.ReadMDEVAvailableInstances(mdevType, parentID)
 	if err != nil {
 		log.Log.Reason(err).Errorf("failed to create mdevs of type %s, failed to obtain number of instances", mdevType)
-		return err
+		return false, err
 	}
+	created := false
 	// create mdevs for all available instances
 	for range instances {
 		err := handler.CreateMDEVType(mdevType, parentID)
 		if err != nil {
 			log.Log.Reason(err).Errorf("failed to create mdevs of type %s", mdevType)
-			return err
+			return created, err
 		}
+		created = true
 	}
-	return nil
+	return created, nil
 }
 
 func mergeManagedTypes(sets ...map[string]struct{}) map[string]struct{} {
@@ -341,9 +350,9 @@ func shouldRemoveMDEV(mdevUUID string, typesToKeep, previouslyManaged map[string
 	return mdevTypeInSet(typeName, typeID, previouslyManaged)
 }
 
-func removeUndesiredMDEVs(typesToKeep, previouslyManaged map[string]struct{}) {
+func removeUndesiredMDEVs(typesToKeep, previouslyManaged map[string]struct{}) bool {
 	if len(previouslyManaged) == 0 {
-		return
+		return false
 	}
 	files, err := os.ReadDir(mdevBasePath)
 	if err != nil {
@@ -352,16 +361,20 @@ func removeUndesiredMDEVs(typesToKeep, previouslyManaged map[string]struct{}) {
 		} else {
 			log.Log.Reason(err).V(4).Infof("failed to remove mdev types: failed to read the content of %s directory. This most likely means that no mdev cleanup is necessary", mdevBasePath)
 		}
-		return
+		return false
 	}
+	removed := false
 	for _, file := range files {
 		if !shouldRemoveMDEV(file.Name(), typesToKeep, previouslyManaged) {
 			continue
 		}
 		if err := handler.RemoveMDEVType(file.Name()); err != nil {
 			log.Log.Reason(err).Warningf("failed to remove mdev type: %s", file.Name())
+			continue
 		}
+		removed = true
 	}
+	return removed
 }
 
 func equalStringSets(a, b map[string]struct{}) bool {
