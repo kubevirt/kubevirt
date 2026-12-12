@@ -194,6 +194,27 @@ var _ = Describe("SysInfo Domain Configurator", func() {
 			},
 		),
 	)
+
+	Context("with LaunchData OEM strings in the environment", func() {
+		It("should add them to the domain as SMBIOS OEM strings", func() {
+			// GinkgoT().Setenv restores the previous value after the test.
+			GinkgoT().Setenv(v1.LaunchDataOEMStringsEnvVar, `["first","second, with comma"]`)
+			var domain api.Domain
+
+			Expect(compute.NewSysInfoDomainConfigurator(nil).Configure(libvmi.New(), &domain)).To(Succeed())
+			Expect(domain.Spec.SysInfo).To(HaveLen(1))
+			Expect(domain.Spec.SysInfo[0].OEMStrings).To(Equal(
+				&api.OEMStrings{Entry: []string{"first", "second, with comma"}}))
+		})
+
+		It("should fail when the OEM strings are not valid JSON", func() {
+			GinkgoT().Setenv(v1.LaunchDataOEMStringsEnvVar, "not-json")
+			var domain api.Domain
+
+			err := compute.NewSysInfoDomainConfigurator(nil).Configure(libvmi.New(), &domain)
+			Expect(err).To(MatchError(ContainSubstring("failed to parse")))
+		})
+	})
 })
 
 func withFirmwareSerial(serial string) libvmi.Option {

@@ -190,6 +190,8 @@ type VirtControllerApp struct {
 	cdiInformer            cache.SharedIndexInformer
 	cdiConfigInformer      cache.SharedIndexInformer
 
+	launchDataInformer cache.SharedIndexInformer
+
 	migrationController *migration.Controller
 	migrationInformer   cache.SharedIndexInformer
 
@@ -437,6 +439,8 @@ func Execute() {
 		app.storageProfileInformer = app.informerFactory.DummyStorageProfile()
 		log.Log.Infof("CDI not detected, DataVolume integration disabled")
 	}
+
+	app.launchDataInformer = app.informerFactory.LaunchData()
 
 	onOpenShift, err := clusterutil.IsOnOpenShift(app.clientSet)
 	if err != nil {
@@ -752,6 +756,7 @@ func (vca *VirtControllerApp) initCommon() {
 			CDI:            vca.cdiInformer,
 			CDIConfig:      vca.cdiConfigInformer,
 			KubeVirt:       vca.kubeVirtInformer,
+			LaunchData:     vca.launchDataInformer,
 		},
 		Network: vmi.NetworkDependencies{
 			AnnotationsGenerator: netAnnotationsGenerator,

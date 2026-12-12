@@ -65,6 +65,7 @@ const (
 	apiVMExports          = "virtualmachineexports"
 	apiVMClones           = "virtualmachineclones"
 	apiVMPools            = "virtualmachinepools"
+	apiLaunchData         = virtv1.ResourceLaunchDataPlural
 
 	apiVMExpandSpec       = "virtualmachines/expand-spec"
 	apiVMPortForward      = "virtualmachines/portforward"
@@ -303,6 +304,20 @@ func newAdminClusterRole() *rbacv1.ClusterRole {
 			},
 			{
 				APIGroups: []string{
+					GroupName,
+				},
+				Resources: []string{
+					apiLaunchData,
+				},
+				// The spec is immutable, but update/patch stay granted so that
+				// metadata can be managed; the admission webhook is what rejects
+				// a spec change.
+				Verbs: []string{
+					"get", "delete", "create", "update", "patch", "list", "watch", "deletecollection",
+				},
+			},
+			{
+				APIGroups: []string{
 					snapshot.GroupName,
 				},
 				Resources: []string{
@@ -519,6 +534,20 @@ func newEditClusterRole() *rbacv1.ClusterRole {
 			},
 			{
 				APIGroups: []string{
+					GroupName,
+				},
+				Resources: []string{
+					apiLaunchData,
+				},
+				// Read-only on purpose: supplying launch-time attestation values
+				// is the job of a dedicated provisioner that gets its own role,
+				// not of everyone who can edit a VM in the namespace.
+				Verbs: []string{
+					"get", "list", "watch",
+				},
+			},
+			{
+				APIGroups: []string{
 					snapshot.GroupName,
 				},
 				Resources: []string{
@@ -710,6 +739,7 @@ func newViewClusterRole() *rbacv1.ClusterRole {
 					apiVMIPresets,
 					apiVMIReplicasets,
 					apiVMIMigrations,
+					apiLaunchData,
 				},
 				Verbs: []string{
 					"get", "list", "watch",

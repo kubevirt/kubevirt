@@ -288,6 +288,7 @@ func NewVirtAPIValidatingWebhookConfiguration(installNamespace string) *admissio
 	migrationPolicyCreateValidatePath := MigrationPolicyCreateValidatePath
 	vmCloneCreateValidatePath := VMCloneCreateValidatePath
 	pluginValidatePath := PluginValidatePath
+	launchDataValidatePath := LaunchDataValidatePath
 	failurePolicy := admissionregistrationv1.Fail
 
 	return &admissionregistrationv1.ValidatingWebhookConfiguration{
@@ -852,6 +853,31 @@ func NewVirtAPIValidatingWebhookConfiguration(installNamespace string) *admissio
 					},
 				},
 			},
+			{
+				Name:                    "launchdata-validator.kubevirt.io",
+				AdmissionReviewVersions: []string{"v1"},
+				FailurePolicy:           &failurePolicy,
+				TimeoutSeconds:          &defaultTimeoutSeconds,
+				SideEffects:             &sideEffectNone,
+				Rules: []admissionregistrationv1.RuleWithOperations{{
+					Operations: []admissionregistrationv1.OperationType{
+						admissionregistrationv1.Create,
+						admissionregistrationv1.Update,
+					},
+					Rule: admissionregistrationv1.Rule{
+						APIGroups:   []string{virtv1.VirtualMachineInstanceGroupVersionKind.Group},
+						APIVersions: []string{virtv1.ApiLatestVersion},
+						Resources:   []string{virtv1.ResourceLaunchDataPlural},
+					},
+				}},
+				ClientConfig: admissionregistrationv1.WebhookClientConfig{
+					Service: &admissionregistrationv1.ServiceReference{
+						Namespace: installNamespace,
+						Name:      VirtApiServiceName,
+						Path:      &launchDataValidatePath,
+					},
+				},
+			},
 		},
 	}
 }
@@ -935,6 +961,8 @@ const MigrationPolicyCreateValidatePath = "/migration-policy-validate-create"
 const VMCloneCreateValidatePath = "/vm-clone-validate-create"
 
 const PluginValidatePath = "/plugin-validate"
+
+const LaunchDataValidatePath = "/launchdata-validate"
 
 const VMCloneCreateMutatePath = "/vm-clone-mutate-create"
 
