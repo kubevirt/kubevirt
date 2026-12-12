@@ -87,6 +87,50 @@ var _ = Describe("Domain informer", func() {
 			Expect(exists).To(BeFalse())
 		})
 
+		It("Should normalize the socket path of a ghost record restored from disk", func() {
+			const normalized = "/pods/1234-uid/volumes/kubernetes.io~empty-dir/sockets/launcher-sock"
+			// A record checkpointed by an older virt-handler, with a socket
+			// path that is not normalized.
+			legacy := ghostRecord{Name: "test1", Namespace: "test1-namespace", SocketFile: "/" + normalized, UID: "1234-1"}
+			Expect(ghostRecordStore.checkpointManager.Store(string(legacy.UID), &legacy)).To(Succeed())
+
+			ghostRecordStore = InitializeGhostRecordCache(NewIterableCheckpointManager(ghostCacheDir, GinkgoT().TempDir()))
+
+			Expect(ghostRecordStore.list()).To(ConsistOf(HaveField("SocketFile", normalized)))
+			record, exists := ghostRecordStore.findBySocket(normalized)
+			Expect(exists).To(BeTrue())
+			Expect(record.Name).To(Equal("test1"))
+			// The VMI can be added again with its normalized path.
+			Expect(ghostRecordStore.Add("test1-namespace", "test1", normalized, "1234-1")).To(Succeed())
+
+			// The checkpoint on disk is repaired too.
+			onDisk := ghostRecord{}
+			Expect(ghostRecordStore.checkpointManager.Get(string(legacy.UID), &onDisk)).To(Succeed())
+			Expect(onDisk).To(Equal(ghostRecord{Name: "test1", Namespace: "test1-namespace", SocketFile: normalized, UID: "1234-1"}))
+		})
+
+		It("Should not rewrite a ghost record checkpoint whose socket path is already normalized", func() {
+			const normalized = "/pods/1234-uid/volumes/kubernetes.io~empty-dir/sockets/launcher-sock"
+			Expect(ghostRecordStore.Add("test1-namespace", "test1", normalized, "1234-1")).To(Succeed())
+			path := filepath.Join(ghostCacheDir, "1234-1")
+			before, err := os.Stat(path)
+			Expect(err).ToNot(HaveOccurred())
+
+			ghostRecordStore = InitializeGhostRecordCache(NewIterableCheckpointManager(ghostCacheDir, GinkgoT().TempDir()))
+
+			after, err := os.Stat(path)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(os.SameFile(before, after)).To(BeTrue(), "the checkpoint file was replaced")
+		})
+
+		It("Should not find a ghost record by a socket path that is not normalized", func() {
+			const normalized = "/pods/1234-uid/volumes/kubernetes.io~empty-dir/sockets/launcher-sock"
+			Expect(ghostRecordStore.Add("test1-namespace", "test1", normalized, "1234-1")).To(Succeed())
+
+			_, exists := ghostRecordStore.findBySocket("/" + normalized)
+			Expect(exists).To(BeFalse())
+		})
+
 		It("Should initialize cache from disk", func() {
 			err := ghostRecordStore.Add("test1-namespace", "test1", "somefile1", "1234-1")
 			Expect(err).ToNot(HaveOccurred())
