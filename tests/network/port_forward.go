@@ -62,7 +62,7 @@ var _ = Describe(SIG("Port-forward", func() {
 		var (
 			localPort         int
 			portForwardCmd    *exec.Cmd
-			vmiHttpServerPort int
+			vmiHTTPServerPort int
 			vmiDeclaredPorts  []v1.Port
 		)
 
@@ -74,18 +74,18 @@ var _ = Describe(SIG("Port-forward", func() {
 			}
 
 			vmi := createAlpineVMIWithPortsAndBlockUntilReady(virtClient, vmiDeclaredPorts)
-			vmnetserver.StartHTTPServerWithSourceIP(vmi, vmiHttpServerPort, getMasqueradeInternalAddress(ipFamily), console.LoginToAlpine)
+			vmnetserver.StartHTTPServerWithSourceIP(vmi, vmiHTTPServerPort, getMasqueradeInternalAddress(ipFamily), console.LoginToAlpine)
 
 			localPort = 1500 + GinkgoParallelProcess()
 			vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
 			Expect(err).NotTo(HaveOccurred())
-			portForwardCmd, err = portForwardCommand(vmiPod, localPort, vmiHttpServerPort)
+			portForwardCmd, err = portForwardCommand(vmiPod, localPort, vmiHTTPServerPort)
 			Expect(err).NotTo(HaveOccurred())
 
 			stdout, err := portForwardCmd.StdoutPipe()
 			Expect(err).NotTo(HaveOccurred())
 			Expect(portForwardCmd.Start()).To(Succeed())
-			waitForPortForwardCmd(ipFamily, stdout, localPort, vmiHttpServerPort)
+			waitForPortForwardCmd(ipFamily, stdout, localPort, vmiHTTPServerPort)
 		}
 
 		AfterEach(func() {
@@ -96,7 +96,7 @@ var _ = Describe(SIG("Port-forward", func() {
 			const declaredPort = 1501
 			BeforeEach(func() {
 				vmiDeclaredPorts = []v1.Port{{Port: declaredPort}}
-				vmiHttpServerPort = declaredPort
+				vmiHTTPServerPort = declaredPort
 			})
 
 			DescribeTable("should reach the vmi", func(ipFamily k8sv1.IPFamily) {
@@ -113,7 +113,7 @@ var _ = Describe(SIG("Port-forward", func() {
 			const nonDeclaredPort = 1502
 			BeforeEach(func() {
 				vmiDeclaredPorts = []v1.Port{}
-				vmiHttpServerPort = nonDeclaredPort
+				vmiHTTPServerPort = nonDeclaredPort
 			})
 
 			DescribeTable("should reach the vmi", func(ipFamily k8sv1.IPFamily) {
@@ -131,7 +131,7 @@ var _ = Describe(SIG("Port-forward", func() {
 			const declaredPort = 1501
 			BeforeEach(func() {
 				vmiDeclaredPorts = []v1.Port{{Port: declaredPort}}
-				vmiHttpServerPort = nonDeclaredPort
+				vmiHTTPServerPort = nonDeclaredPort
 			})
 
 			DescribeTable("should not reach the vmi", func(ipFamily k8sv1.IPFamily) {
@@ -147,7 +147,9 @@ var _ = Describe(SIG("Port-forward", func() {
 }))
 
 func portForwardCommand(pod *k8sv1.Pod, sourcePort, targetPort int) (*exec.Cmd, error) {
-	_, cmd, err := clientcmd.CreateCommandWithNS(pod.Namespace, "kubectl", "port-forward", pod.Name, fmt.Sprintf("%d:%d", sourcePort, targetPort))
+	_, cmd, err := clientcmd.CreateCommandWithNS(
+		pod.Namespace, "kubectl", "port-forward", pod.Name, fmt.Sprintf("%d:%d", sourcePort, targetPort),
+	)
 
 	return cmd, err
 }
@@ -182,16 +184,20 @@ func createAlpineVMIWithPortsAndBlockUntilReady(virtClient kubecli.KubevirtClien
 }
 
 func testConnectivityThroughLocalPort(ipFamily k8sv1.IPFamily, portNumber int) error {
-	return exec.Command("curl", fmt.Sprintf("%s:%d", libnet.GetLoopbackAddressForURL(ipFamily), portNumber)).Run()
+	target := fmt.Sprintf("%s:%d", libnet.GetLoopbackAddressForURL(ipFamily), portNumber)
+	return exec.CommandContext(context.Background(), "curl", target).Run()
 }
 
 func waitForPortForwardCmd(ipFamily k8sv1.IPFamily, stdout io.ReadCloser, src, dst int) {
+	const readBufferSize = 1024
 	Eventually(func() string {
-		tmp := make([]byte, 1024)
+		tmp := make([]byte, readBufferSize)
 		_, err := stdout.Read(tmp)
 		Expect(err).NotTo(HaveOccurred())
 		return string(tmp)
-	}, 30*time.Second, 1*time.Second).Should(ContainSubstring(fmt.Sprintf("Forwarding from %s:%d -> %d", libnet.GetLoopbackAddressForURL(ipFamily), src, dst)))
+	}, 30*time.Second, 1*time.Second).Should(
+		ContainSubstring(fmt.Sprintf("Forwarding from %s:%d -> %d", libnet.GetLoopbackAddressForURL(ipFamily), src, dst)),
+	)
 }
 
 func getMasqueradeInternalAddress(ipFamily k8sv1.IPFamily) string {
