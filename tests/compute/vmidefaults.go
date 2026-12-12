@@ -67,33 +67,8 @@ var _ = Describe(SIG("VMIDefaults", func() {
 
 	Context("Runtime defaults", decorators.WgS390x, func() {
 
-		It("[test_id:4556]should apply input, balloon, and mergeable memory defaults", func() {
-			By("Creating a VirtualMachine with default guestless template")
-			vm := libvmi.NewVirtualMachine(
-				libvmifact.NewGuestless(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
-					libvmi.WithMemoryRequest(guestMemoryRequest),
-				),
-				libvmi.WithRunStrategy(v1.RunStrategyAlways),
-			)
-			vm.Spec.Template.Spec.Domain.Devices.AutoattachInputDevice = new(true)
-
-			vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(nil)).Create(context.Background(), vm, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred())
-
-			By("Waiting for the VirtualMachineInstance")
-			Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name)).WithPolling(1 * time.Second).WithTimeout(60 * time.Second).Should(matcher.Exist())
-
-			vmi, err := kubevirt.Client().VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			vmi = libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Checking input device defaults on the VirtualMachineInstance spec")
-			Expect(vmi.Spec.Domain.Devices.Inputs).ToNot(BeEmpty(), "There should be input devices")
-			Expect(vmi.Spec.Domain.Devices.Inputs[0].Name).To(Equal("default-0"))
-			Expect(vmi.Spec.Domain.Devices.Inputs[0].Type).To(Equal(v1.InputTypeTablet))
-			Expect(vmi.Spec.Domain.Devices.Inputs[0].Bus).To(Equal(v1.InputBusUSB))
+		It("[test_id:4556]should apply balloon and mergeable memory defaults", func() {
+			vmi := createAndStartGuestlessVM(false)
 
 			By("Checking that the memory balloon reports stats")
 			expectBalloonStats(vmi)
@@ -104,4 +79,45 @@ var _ = Describe(SIG("VMIDefaults", func() {
 
 	})
 
+	Context("Input defaults", func() {
+
+		It("should apply input device defaults when AutoattachInputDevice is enabled", func() {
+			vmi := createAndStartGuestlessVM(true)
+
+			By("Checking input device defaults on the VirtualMachineInstance spec")
+			Expect(vmi.Spec.Domain.Devices.Inputs).ToNot(BeEmpty(), "There should be input devices")
+			Expect(vmi.Spec.Domain.Devices.Inputs[0].Name).To(Equal("default-0"))
+			Expect(vmi.Spec.Domain.Devices.Inputs[0].Type).To(Equal(v1.InputTypeTablet))
+			Expect(vmi.Spec.Domain.Devices.Inputs[0].Bus).To(Equal(v1.InputBusUSB))
+		})
+
+	})
+
 }))
+
+func createAndStartGuestlessVM(autoattachInput bool) *v1.VirtualMachineInstance {
+	GinkgoHelper()
+
+	By("Creating a VirtualMachine with default guestless template")
+	vm := libvmi.NewVirtualMachine(
+		libvmifact.NewGuestless(
+			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithMemoryRequest(guestMemoryRequest),
+		),
+		libvmi.WithRunStrategy(v1.RunStrategyAlways),
+	)
+	if autoattachInput {
+		vm.Spec.Template.Spec.Domain.Devices.AutoattachInputDevice = new(true)
+	}
+
+	vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(nil)).Create(context.Background(), vm, metav1.CreateOptions{})
+	Expect(err).ToNot(HaveOccurred())
+
+	By("Waiting for the VirtualMachineInstance")
+	Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name)).WithPolling(1 * time.Second).WithTimeout(60 * time.Second).Should(matcher.Exist())
+
+	vmi, err := kubevirt.Client().VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+	Expect(err).ToNot(HaveOccurred())
+	return libwait.WaitForSuccessfulVMIStart(vmi)
+}
