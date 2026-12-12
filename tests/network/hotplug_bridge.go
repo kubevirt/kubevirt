@@ -77,7 +77,8 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 			"kubevirt.io=virt-controller",
 			currentKv.ResourceVersion,
 			config.ExpectResourceVersionToBeLessEqualThanConfigVersion,
-			time.Minute)
+			time.Minute,
+		)
 	})
 
 	const (
@@ -230,7 +231,8 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 				libnet.PatchVMWithNewInterface(hotPluggedVM,
 					*libvmi.MultusNetwork(secondHotpluggedIfaceName, nadName),
 					secondHotpluggedIface,
-				)).To(Succeed())
+				),
+			).To(Succeed())
 
 			By("wait for the second network to appear in the VMI spec")
 			EventuallyWithOffset(1, func() []v1.Network {
@@ -254,7 +256,8 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 							NetworkName: nadName,
 						},
 					},
-				))
+				),
+			)
 			hotPluggedVMI = verifyBridgeDynamicInterfaceChange(hotPluggedVMI, plugMethod)
 
 			By("set the guest iface to up and verify state down")
@@ -296,7 +299,8 @@ var _ = Describe(SIG("bridge nic-hotunplug", Serial, func() {
 			"kubevirt.io=virt-controller",
 			currentKv.ResourceVersion,
 			config.ExpectResourceVersionToBeLessEqualThanConfigVersion,
-			time.Minute)
+			time.Minute,
+		)
 	})
 
 	const (
