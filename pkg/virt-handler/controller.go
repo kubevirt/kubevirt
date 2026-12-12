@@ -68,6 +68,8 @@ const (
 	VolumeUnMountedFromPodReason = "VolumeUnMountedFromPod"
 	//VolumeMountedToPodReason is the reason set when the volume is mounted to the virtlauncher pod
 	VolumeMountedToPodReason = "VolumeMountedToPod"
+	// HotplugMountFailedReason is the reason set when a hotplug volume has no disk image to mount to the virtlauncher pod
+	HotplugMountFailedReason = "HotplugMountFailed"
 	//VolumeUnplugged is the reason set when the volume is completely unplugged from the VMI
 	VolumeUnplugged = "VolumeUnplugged"
 	//VMIDefined is the reason set when a VMI is defined
