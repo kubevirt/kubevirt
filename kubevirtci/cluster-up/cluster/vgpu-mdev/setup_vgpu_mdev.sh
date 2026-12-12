@@ -77,40 +77,30 @@ function copy_module_source() {
     local encoded_source
 
     encoded_source=$(tar -C "$SCRIPT_PATH" -cz \
-        fake-nvidia-vgpu/Makefile \
-        fake-nvidia-vgpu/fake-nvidia-vgpu.c \
-        fake-nvidia-vgpu/compat.h \
-        fake-pci/Makefile \
         fake-pci/fake-pci.c \
-        fake-pci/compat.h | base64 | tr -d '\n') || return
-    ssh_to_node "$node_name" "cd /tmp && sudo rm -rf fake-nvidia-vgpu fake-pci && printf '%s' '$encoded_source' | base64 -d | tar xzf -"
+        fake-pci/Makefile fake-pci/compat.h \
+        -C "$SCRIPT_PATH/../vgpu-nvidia" \
+        fake-nvidia-provider | base64 | tr -d '\n') || return
+    ssh_to_node "$node_name" "cd /tmp && sudo rm -rf fake-nvidia-provider fake-pci && printf '%s' '$encoded_source' | base64 -d | tar xzf -"
 }
 
 # Compile kernel module on node
 function compile_module() {
     local node_name=$1
 
-    ssh_to_node "$node_name" "cd /tmp/fake-nvidia-vgpu && (make clean 2>/dev/null || true) && make && test -s fake-nvidia-vgpu.ko && cd /tmp/fake-pci && (make clean 2>/dev/null || true) && make && test -s fake-pci.ko"
+    ssh_to_node "$node_name" "cd /tmp/fake-nvidia-provider && (make clean 2>/dev/null || true) && make && test -s fake-nvidia-provider.ko && cd /tmp/fake-pci && (make clean 2>/dev/null || true) && make && test -s fake-pci.ko"
 }
 
 # Load kernel module on node
 function load_module() {
     local node_name=$1
 
-    # Load dependencies, the synthetic PCI parent, then the MDEV driver.
-    ssh_to_node "$node_name" "sudo modprobe vfio && sudo modprobe mdev" || return
+    ssh_to_node "$node_name" "sudo modprobe vfio && sudo modprobe mdev && sudo modprobe vfio-pci-core" || return
 
-    # Reload the provider modules in dependency order. The PCI provider must
-    # be removed after the MDEV provider, since the latter owns its parent.
-    ssh_to_node "$node_name" "if test -d /sys/module/fake_nvidia_vgpu; then sudo rmmod fake-nvidia-vgpu; fi" || return
     ssh_to_node "$node_name" "if test -d /sys/module/fake_pci; then sudo rmmod fake-pci; fi" || return
+    ssh_to_node "$node_name" "if ! test -d /sys/module/fake_nvidia_provider; then cd /tmp/fake-nvidia-provider && sudo insmod fake-nvidia-provider.ko; fi" || return
 
-    # Load our modules.
     ssh_to_node "$node_name" "cd /tmp/fake-pci && sudo insmod fake-pci.ko pci_domain=0 vendor_id=0x10de device_id=0x1eb8 subsys_id=0x12a2" || return
-    # Loading fake-pci may auto-load an installed fake NVIDIA driver through
-    # the PCI modalias. Remove it so the freshly built module is inserted.
-    ssh_to_node "$node_name" "if test -d /sys/module/fake_nvidia_vgpu; then sudo rmmod fake-nvidia-vgpu; fi" || return
-    ssh_to_node "$node_name" "cd /tmp/fake-nvidia-vgpu && sudo insmod fake-nvidia-vgpu.ko"
 }
 
 function verify_module() {
@@ -119,8 +109,8 @@ function verify_module() {
     local default_profile="$types/nvidia-222"
     local override_profile="$types/nvidia-223"
 
-    ssh_to_node "$node_name" "lsmod | grep -q '^fake_nvidia_vgpu '" || {
-        echo "The fake_nvidia_vgpu module is not loaded." >&2
+    ssh_to_node "$node_name" "lsmod | grep -q '^fake_nvidia_provider '" || {
+        echo "The fake_nvidia_provider module is not loaded." >&2
         return 1
     }
 
@@ -201,7 +191,7 @@ function check_module_status() {
     local node_name=$1
 
     echo "===== Module status on $node_name ====="
-    ssh_to_node "$node_name" "echo '=== Loaded module ===' && (lsmod | grep fake_nvidia_vgpu || echo 'Module not loaded')"
+    ssh_to_node "$node_name" "echo '=== Loaded module ===' && (lsmod | grep fake_nvidia_provider || echo 'Module not loaded')"
     ssh_to_node "$node_name" "echo '=== mdev_bus ===' && (ls -la /sys/class/mdev_bus/ 2>/dev/null || echo 'No mdev_bus')"
     ssh_to_node "$node_name" "echo '=== Supported mdev types ===' && (find /sys/class/mdev_bus/*/mdev_supported_types -maxdepth 1 -type d 2>/dev/null | head -10 || echo 'No mdev types')"
     ssh_to_node "$node_name" "echo '=== dmesg (last 10 lines from module) ===' && (sudo dmesg | grep -i 'fake.*vgpu' | tail -10 || echo 'No relevant dmesg')"
@@ -210,28 +200,12 @@ function check_module_status() {
 # Unload module from a node
 function unload_module() {
     local node_name=$1
+    local unload_pci_cmd="if test -d /sys/module/fake_pci; then sudo rmmod fake-pci || exit 1; else echo fake-pci-module-not-loaded; fi"
+    local unload_provider_cmd="if ! test -d /sys/module/fake_pci_sriov && test -d /sys/module/fake_nvidia_provider; then sudo rmmod fake-nvidia-provider || exit 1; fi"
 
     echo "===== Unloading kernel module from $node_name ====="
-    ssh_to_node "$node_name" "
-        if test -d /sys/module/fake_nvidia_vgpu; then
-            sudo rmmod fake-nvidia-vgpu || {
-                echo 'Failed to unload fake-nvidia-vgpu' >&2
-                exit 1
-            }
-        else
-            echo 'fake-nvidia-vgpu module not loaded'
-        fi
-    "
-    ssh_to_node "$node_name" "
-        if test -d /sys/module/fake_pci; then
-            sudo rmmod fake-pci || {
-                echo 'Failed to unload fake-pci' >&2
-                exit 1
-            }
-        else
-            echo 'fake-pci module not loaded'
-        fi
-    "
+    ssh_to_node "$node_name" "$unload_pci_cmd" || return
+    ssh_to_node "$node_name" "$unload_provider_cmd" || return
 
     unlabel_node "$node_name"
 }
