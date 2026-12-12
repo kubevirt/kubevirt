@@ -21,6 +21,8 @@ package storage
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -33,13 +35,14 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/tests/console"
 	cd "kubevirt.io/kubevirt/tests/containerdisk"
 	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/flags"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	. "kubevirt.io/kubevirt/tests/framework/matcher"
-	"kubevirt.io/kubevirt/tests/libdomain"
 	"kubevirt.io/kubevirt/tests/libstorage"
+	"kubevirt.io/kubevirt/tests/libvmifact"
 	"kubevirt.io/kubevirt/tests/libvmops"
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
@@ -71,25 +74,29 @@ var _ = Describe("[sig-storage] Storage configuration", decorators.SigStorage, d
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				libvmi.WithPersistentVolumeClaim("disk0", dataVolume.Name),
 				libvmi.WithMemoryRequest("128Mi"),
+				libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
 			)
 
+			const diskSerial = "matchvolume"
+			vmi.Spec.Domain.Devices.Disks[0].Serial = diskSerial
 			vmi.Spec.Domain.Devices.Disks[0].BlockSize = &v1.BlockSize{MatchVolume: &v1.FeatureState{}}
 
 			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
-			runningVMISpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
+			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+
+			output, err := console.RunCommandAndStoreOutput(vmi, fmt.Sprintf(
+				"lsblk --nodeps -bno log-sec,phy-sec,disc-gran /dev/disk/by-id/virtio-%s",
+				diskSerial), 30*time.Second)
 			Expect(err).ToNot(HaveOccurred())
 
-			disks := runningVMISpec.Devices.Disks
-			Expect(vmi.Spec.Domain.Devices.Disks).To(HaveLen(len(disks)))
+			var logical, physical, discard uint
+			_, err = fmt.Sscan(output, &logical, &physical, &discard)
+			Expect(err).ToNot(HaveOccurred(), "unexpected guest output %q", output)
 
-			Expect(disks[0].Alias.GetName()).To(Equal("disk0"))
-			Expect(disks[0].BlockIO).ToNot(BeNil())
-			Expect(disks[0].BlockIO.LogicalBlockSize).To(SatisfyAny(Equal(uint(512)), Equal(uint(4096))))
-			Expect(disks[0].BlockIO.PhysicalBlockSize).To(SatisfyAny(Equal(uint(512)), Equal(uint(4096))))
-			if discard := disks[0].BlockIO.DiscardGranularity; discard != nil {
-				Expect(*discard%disks[0].BlockIO.LogicalBlockSize).To(Equal(uint(0)),
-					"Discard granularity must align with logical block size")
-			}
+			Expect(logical).To(SatisfyAny(Equal(uint(512)), Equal(uint(4096))))
+			Expect(physical).To(SatisfyAny(Equal(uint(512)), Equal(uint(4096))))
+			Expect(physical).To(BeNumerically(">=", logical))
+			Expect(discard%logical).To(BeZero(), "discard granularity must align with logical block size")
 		})
 	})
 })

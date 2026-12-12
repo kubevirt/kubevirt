@@ -98,18 +98,16 @@ func convert_v1_BlockSize_To_api_BlockIO(source *v1.Disk, disk *api.Disk, arch s
 				blockSize.Logical, blockSize.Physical, maxCustomBlockSizeS390x, arch)
 		}
 		disk.BlockIO = &api.BlockIO{
-			LogicalBlockSize:  blockSize.Logical,
-			PhysicalBlockSize: blockSize.Physical,
-		}
-		// TODO: as of the time of writing this, KubeVirt uses libvirt < v11.6.0
-		// which means that a discard_granularity value of 0 is omitted.
-		// remove this comment once upgraded.
-		if blockSize.DiscardGranularity != nil {
-			disk.BlockIO.DiscardGranularity = new(*blockSize.DiscardGranularity)
+			LogicalBlockSize:   blockSize.Logical,
+			PhysicalBlockSize:  blockSize.Physical,
+			DiscardGranularity: blockSize.DiscardGranularity,
 		}
 	} else if matchFeature := source.BlockSize.MatchVolume; matchFeature != nil && (matchFeature.Enabled == nil || *matchFeature.Enabled) {
 		blockIO, err := detectOptimalBlockIO(disk)
 		if err != nil {
+			return fmt.Errorf("failed to configure disk with block size detection enabled: %v", err)
+		}
+		if err := normalizeBlockIO(blockIO); err != nil {
 			return fmt.Errorf("failed to configure disk with block size detection enabled: %v", err)
 		}
 		disk.BlockIO = blockIO
@@ -159,10 +157,6 @@ func getOptimalBlockIOForDevice(path string) (*api.BlockIO, error) {
 
 	log.Log.Infof("Detected logical size of %d and physical size of %d for device %s", logicalSize, physicalSize, path)
 
-	if logicalSize == 0 && physicalSize == 0 {
-		return nil, fmt.Errorf("block sizes returned by device %v are 0", path)
-	}
-
 	discardGranularity, err := getDiscardGranularity(safePath)
 	if err != nil {
 		return nil, err
@@ -170,25 +164,29 @@ func getOptimalBlockIOForDevice(path string) (*api.BlockIO, error) {
 
 	log.Log.Infof("Detected discard granularity of %d for device %v", discardGranularity, path)
 
-	blockIO := &api.BlockIO{
+	return &api.BlockIO{
 		LogicalBlockSize:   uint(logicalSize),
 		PhysicalBlockSize:  uint(physicalSize),
 		DiscardGranularity: new(uint(discardGranularity)),
+	}, nil
+}
+
+func normalizeBlockIO(blockIO *api.BlockIO) error {
+	if blockIO.LogicalBlockSize == 0 && blockIO.PhysicalBlockSize == 0 {
+		return fmt.Errorf("logical and physical block sizes are both 0")
 	}
-	if logicalSize == 0 || physicalSize == 0 {
-		if logicalSize > physicalSize {
-			log.Log.Infof("Invalid physical size %d. Matching it to the logical size %d", physicalSize, logicalSize)
-			blockIO.PhysicalBlockSize = uint(logicalSize)
-		} else {
-			log.Log.Infof("Invalid logical size %d. Matching it to the physical size %d", logicalSize, physicalSize)
-			blockIO.LogicalBlockSize = uint(physicalSize)
-		}
+	if blockIO.PhysicalBlockSize == 0 {
+		log.Log.Infof("Invalid physical size 0. Matching it to the logical size %d", blockIO.LogicalBlockSize)
+		blockIO.PhysicalBlockSize = blockIO.LogicalBlockSize
+	} else if blockIO.LogicalBlockSize == 0 {
+		log.Log.Infof("Invalid logical size 0. Matching it to the physical size %d", blockIO.PhysicalBlockSize)
+		blockIO.LogicalBlockSize = blockIO.PhysicalBlockSize
 	}
-	if *blockIO.DiscardGranularity%blockIO.LogicalBlockSize != 0 {
-		log.Log.Infof("Invalid discard granularity %d. Matching it to physical size %d", *blockIO.DiscardGranularity, blockIO.PhysicalBlockSize)
-		blockIO.DiscardGranularity = new(uint(physicalSize))
+	if discard := blockIO.DiscardGranularity; discard != nil && *discard%blockIO.LogicalBlockSize != 0 {
+		log.Log.Infof("Invalid discard granularity %d. Matching it to physical size %d", *discard, blockIO.PhysicalBlockSize)
+		blockIO.DiscardGranularity = new(blockIO.PhysicalBlockSize)
 	}
-	return blockIO, nil
+	return nil
 }
 
 func getDiscardGranularity(safePath *safepath.Path) (uint64, error) {

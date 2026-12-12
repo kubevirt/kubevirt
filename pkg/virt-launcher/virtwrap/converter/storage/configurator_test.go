@@ -1135,6 +1135,56 @@ var _ = Describe("DiskConfigurator", func() {
 			Expect(domain).To(Equal(expectedDomain))
 		})
 
+		DescribeTable("should normalize detected block sizes for MatchVolume",
+			func(detected, expected api.BlockIO) {
+				vmi := libvmi.New(
+					libvmi.WithPersistentVolumeClaim("mypvc", "my-claim", libvmi.WithDiskMatchVolumeBlockSize()),
+				)
+				configurator := storage.NewDiskConfigurator(
+					storage.DiskWithArchitecture(amd64),
+					storage.DiskWithPermanentVolumes(map[string]v1.VolumeStatus{"mypvc": {}}),
+					storage.DiskWithOptimalBlockIODetector(func(_ *api.Disk) (*api.BlockIO, error) {
+						return &detected, nil
+					}),
+				)
+				var domain api.Domain
+
+				Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+				Expect(domain.Spec.Devices.Disks[0].BlockIO).To(Equal(&expected))
+			},
+			Entry("keeps disabled discard",
+				api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 4096, DiscardGranularity: new(uint(0))},
+				api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 4096, DiscardGranularity: new(uint(0))}),
+			Entry("matches zero logical size to physical",
+				api.BlockIO{LogicalBlockSize: 0, PhysicalBlockSize: 4096, DiscardGranularity: new(uint(4096))},
+				api.BlockIO{LogicalBlockSize: 4096, PhysicalBlockSize: 4096, DiscardGranularity: new(uint(4096))}),
+			Entry("matches zero physical size to logical",
+				api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 0, DiscardGranularity: new(uint(512))},
+				api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 512, DiscardGranularity: new(uint(512))}),
+			Entry("replaces misaligned discard with physical size",
+				api.BlockIO{LogicalBlockSize: 4096, PhysicalBlockSize: 4096, DiscardGranularity: new(uint(512))},
+				api.BlockIO{LogicalBlockSize: 4096, PhysicalBlockSize: 4096, DiscardGranularity: new(uint(4096))}),
+			Entry("replaces misaligned discard with corrected physical size",
+				api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 0, DiscardGranularity: new(uint(100))},
+				api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 512, DiscardGranularity: new(uint(512))}),
+		)
+
+		It("should reject MatchVolume when detected block sizes are both zero", func() {
+			vmi := libvmi.New(
+				libvmi.WithPersistentVolumeClaim("mypvc", "my-claim", libvmi.WithDiskMatchVolumeBlockSize()),
+			)
+			configurator := storage.NewDiskConfigurator(
+				storage.DiskWithArchitecture(amd64),
+				storage.DiskWithPermanentVolumes(map[string]v1.VolumeStatus{"mypvc": {}}),
+				storage.DiskWithOptimalBlockIODetector(func(_ *api.Disk) (*api.BlockIO, error) {
+					return &api.BlockIO{}, nil
+				}),
+			)
+			var domain api.Domain
+
+			Expect(configurator.Configure(vmi, &domain)).To(MatchError(ContainSubstring("block sizes are both 0")))
+		})
+
 		It("should set shareable and cache=none", func() {
 			vmi := libvmi.New(
 				libvmi.WithPersistentVolumeClaim("mypvc", "my-claim", libvmi.WithDiskShareable()),
