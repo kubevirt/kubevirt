@@ -223,6 +223,46 @@ var _ = Describe("Validating VirtualMachineClone Admitter", func() {
 
 			admitter.admitAndExpect(vmClone, false)
 		})
+
+		DescribeTable("Should reject patches a VirtualMachineRestore rejects", func(rawPatch, expectedMessage string) {
+			vmClone.Spec.Patches = []string{
+				`{"op": "add", "path": "/spec/runStrategy", "value": "Always"}`,
+				rawPatch,
+			}
+
+			resp := admitter.Admit(context.Background(), createCloneAdmissionReview(vmClone))
+			Expect(resp.Allowed).To(BeFalse())
+			Expect(resp.Result.Details.Causes).To(ConsistOf(metav1.StatusCause{
+				Type:    metav1.CauseTypeFieldValueInvalid,
+				Message: expectedMessage,
+				Field:   "spec.patches[1]",
+			}))
+		},
+			Entry("whole labels map",
+				`{"op": "add", "path": "/metadata/labels", "value": {"app": "cloned"}}`,
+				`patching is valid only for elements under /spec/ only: {"op": "add", "path": "/metadata/labels", "value": {"app": "cloned"}}`),
+			Entry("metadata name",
+				`{"op": "replace", "path": "/metadata/name", "value": "other"}`,
+				`patching is valid only for elements under /spec/ only: {"op": "replace", "path": "/metadata/name", "value": "other"}`),
+			Entry("status",
+				`{"op": "replace", "path": "/status", "value": {}}`,
+				`patching is valid only for elements under /spec/ only: {"op": "replace", "path": "/status", "value": {}}`),
+			Entry("missing path",
+				`{"op": "replace", "value": "other"}`,
+				`patch does not contain a "path": {"op": "replace", "value": "other"}`),
+			Entry("list of operations",
+				`[{"op": "add", "path": "/spec/runStrategy", "value": "Always"}]`,
+				`patch is not a valid JSON patch operation: [{"op": "add", "path": "/spec/runStrategy", "value": "Always"}]`),
+		)
+
+		DescribeTable("Should accept patches a VirtualMachineRestore accepts", func(rawPatch string) {
+			vmClone.Spec.Patches = []string{rawPatch}
+			admitter.admitAndExpect(vmClone, true)
+		},
+			Entry("label key", `{"op": "add", "path": "/metadata/labels/app", "value": "cloned"}`),
+			Entry("annotation key", `{"op": "add", "path": "/metadata/annotations/note", "value": "cloned"}`),
+			Entry("spec element", `{"op": "add", "path": "/spec/runStrategy", "value": "Always"}`),
+		)
 	})
 })
 
