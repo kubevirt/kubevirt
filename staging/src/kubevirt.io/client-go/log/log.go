@@ -20,20 +20,24 @@
 package log
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	goflag "flag"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	klog "github.com/go-kit/log"
+	"github.com/go-logr/logr"
+	"github.com/go-logr/zapr"
+	"go.uber.org/zap"
+	"go.uber.org/zap/buffer"
+	"go.uber.org/zap/zapcore"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 )
@@ -59,19 +63,26 @@ var LogLevelNames = map[LogLevel]string{
 	FATAL:   "fatal",
 }
 
-var lock sync.Mutex
+var (
+	lock           sync.Mutex
+	jsonBufferPool = buffer.NewPool()
+)
 
 type LoggableObject interface {
 	metav1.ObjectMetaAccessor
 	k8sruntime.Object
 }
 
+// Deprecated: Use Logr() / logr.Logger directly for new code.
 type FilteredVerbosityLogger struct {
 	filteredLogger FilteredLogger
 }
 
+// Deprecated: Use Logr() / logr.Logger directly for new code.
 type FilteredLogger struct {
-	logger                klog.Logger
+	logger                logr.Logger
+	zapLogger             *zap.Logger
+	atomicLevel           zap.AtomicLevel
 	component             string
 	filterLevel           LogLevel
 	currentLogLevel       LogLevel
@@ -112,24 +123,152 @@ func InitializeLogging(comp string) {
 	Log = DefaultLogger()
 	goflag.CommandLine.Set("component", comp)
 	goflag.CommandLine.Set("logtostderr", "true")
-	log.SetOutput(klog.NewStdlibAdapter(Log))
+	redirectStdLog(Log)
 }
 
-// Wrap a go-kit logger in a FilteredLogger. Not cached
-func MakeLogger(logger klog.Logger) *FilteredLogger {
-	defaultLogLevel := INFO
-
-	// This verbosity will be used for info logs without setting a custom verbosity level
-	defaultCurrentVerbosity := 2
-
-	return &FilteredLogger{
-		logger:                logger,
-		component:             defaultComponent,
-		filterLevel:           defaultLogLevel,
-		currentLogLevel:       defaultLogLevel,
-		verbosityLevel:        defaultVerbosity,
-		currentVerbosityLevel: defaultCurrentVerbosity,
+func redirectStdLog(l *FilteredLogger) {
+	if l != nil && l.zapLogger != nil {
+		zap.RedirectStdLog(l.zapLogger.With(zap.String("component", l.component)))
 	}
+}
+
+func newJSONEncoderConfig() zapcore.EncoderConfig {
+	return zapcore.EncoderConfig{
+		MessageKey:    "msg",
+		LevelKey:      "level",
+		TimeKey:       "timestamp",
+		NameKey:       zapcore.OmitKey,
+		CallerKey:     "pos",
+		FunctionKey:   zapcore.OmitKey,
+		StacktraceKey: zapcore.OmitKey,
+		LineEnding:    zapcore.DefaultLineEnding,
+		EncodeLevel: func(l zapcore.Level, enc zapcore.PrimitiveArrayEncoder) {
+			switch {
+			case l >= zapcore.FatalLevel:
+				enc.AppendString(LogLevelNames[FATAL])
+			case l >= zapcore.ErrorLevel:
+				enc.AppendString(LogLevelNames[ERROR])
+			case l >= zapcore.WarnLevel:
+				enc.AppendString(LogLevelNames[WARNING])
+			default:
+				enc.AppendString(LogLevelNames[INFO])
+			}
+		},
+		EncodeTime: func(t time.Time, enc zapcore.PrimitiveArrayEncoder) {
+			enc.AppendString(t.UTC().Format(logTimestampFormat))
+		},
+		EncodeDuration: zapcore.StringDurationEncoder,
+		EncodeCaller: func(caller zapcore.EntryCaller, enc zapcore.PrimitiveArrayEncoder) {
+			enc.AppendString(fmt.Sprintf("%s:%d", filepath.Base(caller.File), caller.Line))
+		},
+	}
+}
+
+// sortedJSONEncoder wraps zap's JSON encoder and emits top-level keys in
+// alphabetical order (matching encoding/json and the legacy go-kit output
+// expected by tests/vmlogchecker).
+type sortedJSONEncoder struct {
+	zapcore.Encoder
+}
+
+func (e *sortedJSONEncoder) Clone() zapcore.Encoder {
+	return &sortedJSONEncoder{Encoder: e.Encoder.Clone()}
+}
+
+func (e *sortedJSONEncoder) EncodeEntry(ent zapcore.Entry, fields []zapcore.Field) (*buffer.Buffer, error) {
+	buf, err := e.Encoder.EncodeEntry(ent, fields)
+	if err != nil {
+		return nil, err
+	}
+	defer buf.Free()
+
+	raw := bytes.TrimSuffix(buf.Bytes(), []byte(zapcore.DefaultLineEnding))
+	var top map[string]json.RawMessage
+	if err = json.Unmarshal(raw, &top); err != nil {
+		return nil, err
+	}
+
+	if ent.Message == "" && !hasFieldKey(fields, "msg") && bytes.Equal(top["msg"], []byte(`""`)) {
+		delete(top, "msg")
+	}
+
+	encoded, err := json.Marshal(top)
+	if err != nil {
+		return nil, err
+	}
+
+	out := jsonBufferPool.Get()
+	_, _ = out.Write(encoded)
+	out.AppendString(zapcore.DefaultLineEnding)
+	return out, nil
+}
+
+func hasFieldKey(fields []zapcore.Field, key string) bool {
+	for i := range fields {
+		if fields[i].Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// levelEnablerCore constrains an existing zapcore.Core with an additional
+// zapcore.LevelEnabler so SetLogLevel/SetVerbosityLevel control loggers
+// supplied via MakeLogger(NewJSONLogger(w)) or SetLogger.
+type levelEnablerCore struct {
+	zapcore.Core
+	enabler zapcore.LevelEnabler
+}
+
+func (c *levelEnablerCore) Enabled(lvl zapcore.Level) bool {
+	return c.enabler.Enabled(lvl) && c.Core.Enabled(lvl)
+}
+
+func (c *levelEnablerCore) With(fields []zapcore.Field) zapcore.Core {
+	return &levelEnablerCore{Core: c.Core.With(fields), enabler: c.enabler}
+}
+
+func (c *levelEnablerCore) Check(ent zapcore.Entry, ce *zapcore.CheckedEntry) *zapcore.CheckedEntry {
+	if c.Enabled(ent.Level) {
+		return c.Core.Check(ent, ce)
+	}
+	return ce
+}
+
+type noopWriteHook struct{}
+
+func (noopWriteHook) OnWrite(*zapcore.CheckedEntry, []zapcore.Field) {}
+
+func newZapLogger(w io.Writer, level zapcore.LevelEnabler) *zap.Logger {
+	if w == nil {
+		w = io.Discard
+	}
+	enc := &sortedJSONEncoder{Encoder: zapcore.NewJSONEncoder(newJSONEncoderConfig())}
+	core := zapcore.NewCore(enc, zapcore.AddSync(w), level)
+	return zap.New(core, zap.AddCaller(), zap.WithFatalHook(noopWriteHook{}))
+}
+
+// NewJSONLogger returns a logr.Logger backed by a zap JSON core configured with
+// KubeVirt's log keys ("component", "level", "msg", "pos", "timestamp").
+func NewJSONLogger(w io.Writer) logr.Logger {
+	return zapr.NewLogger(newZapLogger(w, zap.NewAtomicLevelAt(zapcore.Level(-127))))
+}
+
+// Wrap a logr logger in a FilteredLogger. Not cached.
+//
+// Deprecated: Use Logr() / logr.Logger directly for new code.
+func MakeLogger(logger logr.Logger) *FilteredLogger {
+	l := &FilteredLogger{
+		component:             defaultComponent,
+		filterLevel:           INFO,
+		currentLogLevel:       INFO,
+		verbosityLevel:        defaultVerbosity,
+		currentVerbosityLevel: 2,
+		atomicLevel:           zap.NewAtomicLevel(),
+	}
+	l.syncLevel()
+	l.SetLogger(logger)
+	return l
 }
 
 type NullLogger struct{}
@@ -138,42 +277,122 @@ func (n NullLogger) Log(params ...interface{}) error { return nil }
 
 var loggers = make(map[string]*FilteredLogger)
 var defaultComponent = ""
-var defaultVerbosity = 0
+var defaultVerbosity = 2
 
 func createLogger(component string) {
 	lock.Lock()
 	defer lock.Unlock()
-	_, ok := loggers[component]
-	if ok == false {
-		logger := klog.NewJSONLogger(os.Stderr)
-		log := MakeLogger(logger)
-		log.component = component
-		loggers[component] = log
+	if _, ok := loggers[component]; !ok {
+		atomicLevel := zap.NewAtomicLevel()
+		l := &FilteredLogger{
+			component:             component,
+			filterLevel:           INFO,
+			currentLogLevel:       INFO,
+			verbosityLevel:        defaultVerbosity,
+			currentVerbosityLevel: 2,
+			atomicLevel:           atomicLevel,
+		}
+		l.syncLevel()
+		l.zapLogger = newZapLogger(os.Stderr, atomicLevel)
+		l.logger = zapr.NewLogger(l.zapLogger)
+		loggers[component] = l
 	}
 }
 
 func Logger(component string) *FilteredLogger {
-	_, ok := loggers[component]
-	if ok == false {
+	lock.Lock()
+	l, ok := loggers[component]
+	lock.Unlock()
+	if !ok {
 		createLogger(component)
+		lock.Lock()
+		l = loggers[component]
+		lock.Unlock()
 	}
-	return loggers[component]
+	return l
 }
 
 func DefaultLogger() *FilteredLogger {
 	return Logger(defaultComponent)
 }
 
+// Logr returns a logr.Logger backed by the same zap core and AtomicLevel.
+func (l FilteredLogger) Logr() logr.Logger {
+	if l.zapLogger != nil {
+		return zapr.NewLogger(l.zapLogger.With(zap.String("component", l.component)))
+	}
+	return l.logger.WithValues("component", l.component)
+}
+
 // SetIOWriter is meant to be used for testing. "log" and "glog" logs are sent to /dev/nil.
 // KubeVirt related log messages will be sent to this writer
 func (l *FilteredLogger) SetIOWriter(w io.Writer) {
-	l.logger = klog.NewJSONLogger(w)
+	l.ensureAtomicLevel()
+	l.zapLogger = newZapLogger(w, l.atomicLevel)
+	l.logger = zapr.NewLogger(l.zapLogger)
 	goflag.CommandLine.Set("logtostderr", "false")
+	if l == Log {
+		redirectStdLog(l)
+	}
 }
 
-func (l *FilteredLogger) SetLogger(logger klog.Logger) *FilteredLogger {
+func (l *FilteredLogger) SetLogger(logger logr.Logger) *FilteredLogger {
+	l.ensureAtomicLevel()
+	if sink := logger.GetSink(); sink != nil {
+		if underlier, ok := sink.(zapr.Underlier); ok {
+			z := underlier.GetUnderlying().WithOptions(
+				zap.AddCallerSkip(-2),
+				zap.WithFatalHook(noopWriteHook{}),
+				zap.WrapCore(func(c zapcore.Core) zapcore.Core {
+					if wrapped, ok := c.(*levelEnablerCore); ok && wrapped.enabler == l.atomicLevel {
+						return c
+					}
+					return &levelEnablerCore{Core: c, enabler: l.atomicLevel}
+				}),
+			)
+			l.zapLogger = z
+			l.logger = zapr.NewLogger(z)
+			return l
+		}
+	}
+	l.zapLogger = nil
 	l.logger = logger
 	return l
+}
+
+func (l *FilteredLogger) ensureAtomicLevel() {
+	if l.atomicLevel == (zap.AtomicLevel{}) {
+		l.atomicLevel = zap.NewAtomicLevel()
+		l.syncLevel()
+	}
+}
+
+func (l *FilteredLogger) syncLevel() {
+	if l.atomicLevel == (zap.AtomicLevel{}) {
+		return
+	}
+	l.atomicLevel.SetLevel(toZapLevel(l.filterLevel, l.verbosityLevel))
+}
+
+func toZapLevel(level LogLevel, verbosity int) zapcore.Level {
+	switch level {
+	case WARNING:
+		return zapcore.WarnLevel
+	case ERROR:
+		return zapcore.ErrorLevel
+	case FATAL:
+		return zapcore.FatalLevel
+	case INFO:
+		fallthrough
+	default:
+		if verbosity > 127 {
+			verbosity = 127
+		}
+		if verbosity < 0 {
+			verbosity = 0
+		}
+		return zapcore.Level(-verbosity)
+	}
 }
 
 type LogError struct {
@@ -185,40 +404,113 @@ func (e LogError) Error() string {
 }
 
 func (l FilteredLogger) msg(msg interface{}) {
-	l.log(3, "msg", msg)
+	l.logMessage(3, fmt.Sprint(msg))
 }
 
 func (l FilteredLogger) msgf(msg string, args ...interface{}) {
-	l.log(3, "msg", fmt.Sprintf(msg, args...))
+	l.logMessage(3, fmt.Sprintf(msg, args...))
 }
 
 func (l FilteredLogger) Log(params ...interface{}) error {
 	return l.log(2, params...)
 }
 
-func (l FilteredLogger) log(skipFrames int, params ...interface{}) error {
-	// messages should be logged if any of these conditions are met:
-	// The log filtering level is info and verbosity checks match
-	// The log message priority is warning or higher
-	if l.currentLogLevel >= WARNING || (l.filterLevel == INFO &&
-		(l.currentLogLevel == l.filterLevel) &&
-		(l.currentVerbosityLevel <= l.verbosityLevel)) {
-		now := time.Now().UTC()
-		_, fileName, lineNumber, _ := runtime.Caller(skipFrames)
-		logParams := make([]interface{}, 0, 8)
-
-		logParams = append(logParams,
-			"level", LogLevelNames[l.currentLogLevel],
-			"timestamp", now.Format(logTimestampFormat),
-			"pos", fmt.Sprintf("%s:%d", filepath.Base(fileName), lineNumber),
-			"component", l.component,
-		)
-		if l.err != nil {
-			l.logger = klog.With(l.logger, "reason", l.err)
+func (l FilteredLogger) logMessage(skipFrames int, msg string) {
+	zapLvl := toZapLevel(l.currentLogLevel, l.currentVerbosityLevel)
+	if l.zapLogger != nil {
+		if ce := l.zapLogger.WithOptions(zap.AddCallerSkip(skipFrames)).Check(zapLvl, msg); ce != nil {
+			fields := make([]zap.Field, 0, 3)
+			fields = append(fields, zap.String("component", l.component))
+			if l.err != nil {
+				fields = append(fields, zap.NamedError("reason", l.err))
+			}
+			if msg == "" {
+				fields = append(fields, zap.String("msg", ""))
+			}
+			ce.Write(fields...)
 		}
-		return klog.WithPrefix(l.logger, logParams...).Log(params...)
+		return
 	}
+
+	if !l.isEnabled() {
+		return
+	}
+	kvs := l.fallbackBaseFields()
+	if l.err != nil {
+		kvs = append(kvs, "reason", l.err)
+	}
+	kvs = append(kvs, "msg", msg)
+	l.logger.Info("", kvs...)
+}
+
+func (l FilteredLogger) log(skipFrames int, params ...interface{}) error {
+	zapLvl := toZapLevel(l.currentLogLevel, l.currentVerbosityLevel)
+	if l.zapLogger != nil {
+		if ce := l.zapLogger.WithOptions(zap.AddCallerSkip(skipFrames)).Check(zapLvl, ""); ce != nil {
+			kv := sanitizeKeyVals(params)
+			fields := make([]zap.Field, 0, 2+len(kv)/2)
+			fields = append(fields, zap.String("component", l.component))
+			if l.err != nil {
+				fields = append(fields, zap.NamedError("reason", l.err))
+			}
+			fields = append(fields, zapFieldsFromKeyVals(kv)...)
+			ce.Write(fields...)
+		}
+		return nil
+	}
+
+	if !l.isEnabled() {
+		return nil
+	}
+	kvs := l.fallbackBaseFields()
+	if l.err != nil {
+		kvs = append(kvs, "reason", l.err)
+	}
+	kvs = append(kvs, sanitizeKeyVals(params)...)
+	l.logger.Info("", kvs...)
 	return nil
+}
+
+func (l FilteredLogger) isEnabled() bool {
+	return l.currentLogLevel >= WARNING || (l.filterLevel == INFO &&
+		l.currentLogLevel == l.filterLevel &&
+		l.currentVerbosityLevel <= l.verbosityLevel)
+}
+
+func (l FilteredLogger) fallbackBaseFields() []interface{} {
+	now := time.Now().UTC()
+	return []interface{}{
+		"level", LogLevelNames[l.currentLogLevel],
+		"timestamp", now.Format(logTimestampFormat),
+		"component", l.component,
+	}
+}
+
+func zapFieldsFromKeyVals(kv []interface{}) []zap.Field {
+	fields := make([]zap.Field, 0, len(kv)/2)
+	for i := 0; i+1 < len(kv); i += 2 {
+		key, _ := kv[i].(string)
+		fields = append(fields, zap.Any(key, kv[i+1]))
+	}
+	return fields
+}
+
+// sanitizeKeyVals enforces key-value pair parity on the deprecated
+// FilteredLogger methods: an odd trailing key gets a placeholder value and
+// non-string keys are stringified, preserving legacy go-kit leniency for
+// existing callers.
+func sanitizeKeyVals(keyVals []interface{}) []interface{} {
+	out := make([]interface{}, len(keyVals), len(keyVals)+1)
+	copy(out, keyVals)
+	if len(out)%2 != 0 {
+		out = append(out, "(MISSING)")
+	}
+	for i := 0; i < len(out); i += 2 {
+		if _, ok := out[i].(string); !ok {
+			out[i] = fmt.Sprint(out[i])
+		}
+	}
+	return out
 }
 
 func (l FilteredVerbosityLogger) Log(params ...interface{}) error {
@@ -233,11 +525,11 @@ func (l FilteredVerbosityLogger) V(level int) *FilteredVerbosityLogger {
 }
 
 func (l FilteredVerbosityLogger) Info(msg string) {
-	l.filteredLogger.Level(INFO).log(2, "msg", msg)
+	l.filteredLogger.Level(INFO).logMessage(2, msg)
 }
 
 func (l FilteredVerbosityLogger) Infof(msg string, args ...interface{}) {
-	l.filteredLogger.Level(INFO).log(2, "msg", fmt.Sprintf(msg, args...))
+	l.filteredLogger.Level(INFO).logMessage(2, fmt.Sprintf(msg, args...))
 }
 
 func (l FilteredVerbosityLogger) Object(obj LoggableObject) *FilteredVerbosityLogger {
@@ -255,37 +547,40 @@ func (l FilteredVerbosityLogger) Verbosity(level int) bool {
 }
 
 func (l FilteredLogger) Object(obj LoggableObject) *FilteredLogger {
-
 	name := obj.GetObjectMeta().GetName()
 	namespace := obj.GetObjectMeta().GetNamespace()
 	uid := obj.GetObjectMeta().GetUID()
 	kind := obj.GetObjectKind().GroupVersionKind().Kind
 
-	logParams := make([]interface{}, 0)
+	logParams := make([]interface{}, 0, 8)
 	if namespace != "" {
 		logParams = append(logParams, "namespace", namespace)
 	}
-	logParams = append(logParams, "name", name)
-	logParams = append(logParams, "kind", kind)
-	logParams = append(logParams, "uid", uid)
+	logParams = append(logParams, "name", name, "kind", kind, "uid", uid)
 
 	l.with(logParams...)
 	return &l
 }
 
 func (l FilteredLogger) With(obj ...interface{}) *FilteredLogger {
-	l.logger = klog.With(l.logger, obj...)
-	return &l
+	return l.with(obj...)
 }
 
 func (l *FilteredLogger) with(obj ...interface{}) *FilteredLogger {
-	l.logger = klog.With(l.logger, obj...)
+	kv := sanitizeKeyVals(obj)
+	if l.zapLogger != nil {
+		l.zapLogger = l.zapLogger.With(zapFieldsFromKeyVals(kv)...)
+		l.logger = zapr.NewLogger(l.zapLogger)
+	} else {
+		l.logger = l.logger.WithValues(kv...)
+	}
 	return l
 }
 
 func (l *FilteredLogger) SetLogLevel(filterLevel LogLevel) error {
 	if (filterLevel >= INFO) && (filterLevel <= FATAL) {
 		l.filterLevel = filterLevel
+		l.syncLevel()
 		return nil
 	}
 	return fmt.Errorf("Log level %d does not exist", filterLevel)
@@ -294,10 +589,10 @@ func (l *FilteredLogger) SetLogLevel(filterLevel LogLevel) error {
 func (l *FilteredLogger) SetVerbosityLevel(level int) error {
 	if level >= 0 {
 		l.verbosityLevel = level
-	} else {
-		return errors.New("Verbosity setting must not be negative")
+		l.syncLevel()
+		return nil
 	}
-	return nil
+	return errors.New("Verbosity setting must not be negative")
 }
 
 // It would be consistent to return an error from this function, but
@@ -358,21 +653,43 @@ func (l FilteredLogger) Criticalf(msg string, args ...interface{}) {
 	l.Level(FATAL).msgf(msg, args...)
 }
 
-func LogLibvirtLogLine(logger *FilteredLogger, line string) {
+type fixedClock time.Time
 
+func (c fixedClock) Now() time.Time                         { return time.Time(c) }
+func (c fixedClock) NewTicker(d time.Duration) *time.Ticker { return time.NewTicker(d) }
+
+func logExternalEntry(logger *FilteredLogger, lvl zapcore.Level, ts time.Time, msg string, fields ...zap.Field) {
+	if logger.zapLogger != nil {
+		z := logger.zapLogger.WithOptions(zap.WithCaller(false), zap.WithClock(fixedClock(ts)))
+		if ce := z.Check(lvl, msg); ce != nil {
+			all := make([]zap.Field, 0, len(fields)+1)
+			all = append(all, zap.String("component", logger.component))
+			all = append(all, fields...)
+			ce.Write(all...)
+		}
+		return
+	}
+
+	kvs := make([]interface{}, 0, 8+len(fields)*2)
+	kvs = append(kvs,
+		"level", lvl.String(),
+		"timestamp", ts.UTC().Format(logTimestampFormat),
+		"component", logger.component,
+		"msg", msg,
+	)
+	for _, f := range fields {
+		kvs = append(kvs, f.Key, f.String)
+	}
+	logger.logger.Info("", kvs...)
+}
+
+func LogLibvirtLogLine(logger *FilteredLogger, line string) {
 	if len(strings.TrimSpace(line)) == 0 {
 		return
 	}
 
 	logRawLine := func() {
-		now := time.Now().UTC()
-		logger.logger.Log(
-			"level", "info",
-			"timestamp", now.Format(logTimestampFormat),
-			"component", logger.component,
-			"subcomponent", "libvirt",
-			"msg", line,
-		)
+		logExternalEntry(logger, zapcore.InfoLevel, time.Now().UTC(), line, zap.String("subcomponent", "libvirt"))
 	}
 
 	fragments := strings.SplitN(line, ": ", 5)
@@ -387,10 +704,14 @@ func LogLibvirtLogLine(logger *FilteredLogger, line string) {
 		return
 	}
 	severity := strings.ToLower(strings.TrimSpace(fragments[2]))
+	var zapLvl zapcore.Level
 	switch severity {
-	case "debug":
-		severity = "info"
-	case "info", "warning", "error":
+	case "debug", "info":
+		zapLvl = zapcore.InfoLevel
+	case "warning":
+		zapLvl = zapcore.WarnLevel
+	case "error":
+		zapLvl = zapcore.ErrorLevel
 	default:
 		logRawLine()
 		return
@@ -415,7 +736,7 @@ func LogLibvirtLogLine(logger *FilteredLogger, line string) {
 			return
 		}
 
-		severity = LogLevelNames[WARNING]
+		zapLvl = zapcore.WarnLevel
 	}
 
 	// check if we really got a position
@@ -432,23 +753,15 @@ func LogLibvirtLogLine(logger *FilteredLogger, line string) {
 		if len(fragments) == 5 {
 			msg = strings.TrimSpace(fragments[3] + ": " + fragments[4])
 		}
-		logger.logger.Log(
-			"level", severity,
-			"timestamp", t.Format(logTimestampFormat),
-			"component", logger.component,
-			"subcomponent", "libvirt",
-			"thread", thread,
-			"msg", msg,
+		logExternalEntry(logger, zapLvl, t, msg,
+			zap.String("subcomponent", "libvirt"),
+			zap.String("thread", thread),
 		)
 	} else {
-		logger.logger.Log(
-			"level", severity,
-			"timestamp", t.Format(logTimestampFormat),
-			"pos", pos,
-			"component", logger.component,
-			"subcomponent", "libvirt",
-			"thread", thread,
-			"msg", msg,
+		logExternalEntry(logger, zapLvl, t, msg,
+			zap.String("pos", pos),
+			zap.String("subcomponent", "libvirt"),
+			zap.String("thread", thread),
 		)
 	}
 }
@@ -456,7 +769,6 @@ func LogLibvirtLogLine(logger *FilteredLogger, line string) {
 var qemuLogLines = ""
 
 func LogQemuLogLine(logger *FilteredLogger, line string) {
-
 	if len(strings.TrimSpace(line)) == 0 {
 		return
 	}
@@ -472,12 +784,5 @@ func LogQemuLogLine(logger *FilteredLogger, line string) {
 		qemuLogLines = ""
 	}
 
-	now := time.Now()
-	logger.logger.Log(
-		"level", "info",
-		"timestamp", now.Format(logTimestampFormat),
-		"component", logger.component,
-		"subcomponent", "qemu",
-		"msg", line,
-	)
+	logExternalEntry(logger, zapcore.InfoLevel, time.Now(), line, zap.String("subcomponent", "qemu"))
 }
