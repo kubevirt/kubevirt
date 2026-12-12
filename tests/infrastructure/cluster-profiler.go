@@ -46,18 +46,20 @@ var _ = Describe(SIGSerial("cluster profiler for pprof data aggregation", func()
 	})
 
 	Context("when the ClusterProfiler configuration", func() {
+		profilerDisabled := MatchError(ContainSubstring("feature gate must be enabled"))
+
 		It("is disabled, it should prevent subresource access", func() {
 			kvConfig.DeveloperConfiguration.ClusterProfiler = false
 			config.UpdateKubeVirtConfigValueAndWait(kvConfig)
 
 			err := virtClient.ClusterProfiler().Start()
-			Expect(err).To(HaveOccurred())
+			Expect(err).To(profilerDisabled)
 
 			err = virtClient.ClusterProfiler().Stop()
-			Expect(err).To(HaveOccurred())
+			Expect(err).To(profilerDisabled)
 
 			_, err = virtClient.ClusterProfiler().Dump(&v1.ClusterProfilerRequest{})
-			Expect(err).To(HaveOccurred())
+			Expect(err).To(profilerDisabled)
 		})
 		It("[QUARANTINE]is enabled, it should allow subresource access", decorators.Quarantine, func() {
 			kvConfig.DeveloperConfiguration.ClusterProfiler = true

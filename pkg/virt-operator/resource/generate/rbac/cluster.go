@@ -46,6 +46,7 @@ const (
 
 	defaultClusterRoleName          = "kubevirt.io:default"
 	instancetypeViewClusterRoleName = "instancetype.kubevirt.io:view"
+	clusterProfilerRoleName         = "kubevirt-cluster-profiler"
 
 	apiVersion            = "version"
 	apiGuestFs            = "guestfs"
@@ -113,6 +114,7 @@ func GetAllCluster() []runtime.Object {
 		newInstancetypeViewClusterRole(),
 		newInstancetypeViewClusterRoleBinding(),
 		newMigrateClusterRole(),
+		newClusterProfilerClusterRole(),
 	}
 }
 
@@ -860,5 +862,23 @@ func newInstancetypeViewClusterRoleBinding() *rbacv1.ClusterRoleBinding {
 				Name:     "system:authenticated",
 			},
 		},
+	}
+}
+
+func newClusterProfilerClusterRole() *rbacv1.ClusterRole {
+	return &rbacv1.ClusterRole{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   clusterProfilerRoleName,
+			Labels: map[string]string{virtv1.AppLabel: ""},
+		},
+		Rules: []rbacv1.PolicyRule{{
+			APIGroups: []string{virtv1.SubresourceGroupName},
+			Resources: []string{"start-cluster-profiler", "stop-cluster-profiler", "dump-cluster-profiler"},
+			Verbs:     []string{"list"},
+		}},
 	}
 }

@@ -95,9 +95,10 @@ const (
 	// +1 for ContainerPathVolumes webhook (always enabled in tests)
 	// +1 for virt-exportproxy HPA
 	// +2 for the host-device ValidatingAdmissionPolicy and its binding
-	resourceCount = 97 + virtTemplateResourceCount
+	// +1 for the opt-in cluster profiler ClusterRole
+	resourceCount = 98 + virtTemplateResourceCount
 	patchCount    = 65 + virtTemplatePatchCount
-	updateCount   = 33 + virtTemplateUpdateCount
+	updateCount   = 34 + virtTemplateUpdateCount
 
 	// 1 because a temporary validation webhook is created to block new CRDs until api server is deployed
 	expectedTemporaryResources = 1
@@ -2923,7 +2924,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			expectHostDevicePolicyBeforeBinding(kvTestData.kubeClient.Fake.Actions())
 
 			Expect(kvTestData.controller.stores.ServiceAccountCache.List()).To(HaveLen(7))
-			Expect(kvTestData.controller.stores.ClusterRoleCache.List()).To(HaveLen(22))
+			Expect(kvTestData.controller.stores.ClusterRoleCache.List()).To(HaveLen(23))
 			Expect(kvTestData.controller.stores.ClusterRoleBindingCache.List()).To(HaveLen(12))
 			Expect(kvTestData.controller.stores.RoleCache.List()).To(HaveLen(7))
 			Expect(kvTestData.controller.stores.RoleBindingCache.List()).To(HaveLen(8))
