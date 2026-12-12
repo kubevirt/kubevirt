@@ -21,8 +21,24 @@ const (
 )
 
 func GetDiskInfo(imagePath string) (*DiskInfo, error) {
+	return getDiskInfo(imagePath, false)
+}
+
+// GetDiskInfoForceShare is like GetDiskInfo but opens the image with
+// qemu-img --force-share (-U) so info works while another process (e.g. source
+// QEMU during live migration) already has the image open.
+func GetDiskInfoForceShare(imagePath string) (*DiskInfo, error) {
+	return getDiskInfo(imagePath, true)
+}
+
+func getDiskInfo(imagePath string, forceShare bool) (*DiskInfo, error) {
 	// #nosec No risk for attacker injection. Only get information about an image
-	out, err := QEMUImg(context.Background(), nil, "info", imagePath, "--output", "json")
+	args := make([]string, 0, 4)
+	if forceShare {
+		args = append(args, "--force-share")
+	}
+	args = append(args, imagePath, "--output", "json")
+	out, err := QEMUImg(context.Background(), nil, "info", args...)
 	if err != nil {
 		return nil, err
 	}

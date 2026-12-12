@@ -52,6 +52,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
@@ -379,6 +380,108 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			Entry("with pre-copy", false),
 			Entry("with post-copy", true),
 		)
+
+		Context("with Changed Block Tracking", func() {
+			createSrcDV := func(block bool) *cdiv1.DataVolume {
+				var (
+					sc    string
+					exist bool
+					mode  k8sv1.PersistentVolumeMode
+				)
+				if block {
+					sc, exist = libstorage.GetRWOBlockStorageClass()
+					mode = k8sv1.PersistentVolumeBlock
+				} else {
+					sc, exist = libstorage.GetRWOFileSystemStorageClass()
+					mode = k8sv1.PersistentVolumeFilesystem
+				}
+				Expect(exist).To(BeTrue())
+				dv := libdv.NewDataVolume(
+					libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
+					libdv.WithStorage(
+						libdv.StorageWithStorageClass(sc),
+						libdv.StorageWithVolumeSize(size),
+						libdv.StorageWithVolumeMode(mode),
+						libdv.StorageWithAccessMode(k8sv1.ReadWriteOnce),
+					),
+				)
+				_, err := virtClient.CdiClient().CdiV1beta1().DataVolumes(ns).Create(context.Background(),
+					dv, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				return dv
+			}
+
+			createDestDV := func(block bool) *cdiv1.DataVolume {
+				if block {
+					return libstorage.CreateBlankBlockDataVolume(destPVC, ns, "2Gi")
+				}
+				return createBlankDV(virtClient, ns, "2Gi")
+			}
+
+			createVMWithDVAndCBT := func(dv *cdiv1.DataVolume, volName string) *virtv1.VirtualMachine {
+				vmi := libvmi.New(
+					libvmi.WithNamespace(ns),
+					libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+					libvmi.WithMemoryRequest("128Mi"),
+					libvmi.WithDataVolume(volName, dv.Name),
+					libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
+				)
+				vm := libvmi.NewVirtualMachine(vmi,
+					libvmi.WithRunStrategy(virtv1.RunStrategyAlways),
+					libvmi.WithDataVolumeTemplate(dv),
+					libvmi.WithLabels(cbt.CBTLabel),
+				)
+				vm, err := virtClient.VirtualMachine(ns).Create(context.Background(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Eventually(matcher.ThisVM(vm), 360*time.Second, 1*time.Second).Should(matcher.BeReady())
+				libwait.WaitForSuccessfulVMIStart(vmi)
+				libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+				return vm
+			}
+
+			DescribeTable("should migrate a CBT-enabled volume", func(srcBlock, dstBlock bool) {
+				volName := "disk0"
+				srcDV := createSrcDV(srcBlock)
+				vm := createVMWithDVAndCBT(srcDV, volName)
+
+				vmi, err := virtClient.VirtualMachineInstance(ns).Get(context.Background(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				volume := vmi.Spec.Volumes[0]
+				overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
+				By("Verifying the source CBT overlay exists")
+				stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+				Expect(stdout).To(ContainSubstring(overlayPath))
+
+				destDV := createDestDV(dstBlock)
+				By("Update volumes")
+				updateVMWithDV(vm, volName, destDV.Name)
+				Eventually(func() string {
+					vmi, err := virtClient.VirtualMachineInstance(ns).Get(context.Background(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					return storagetypes.PVCNameFromVirtVolume(&vmi.Spec.Volumes[0])
+				}, 120*time.Second, time.Second).Should(Equal(destDV.Name))
+				waitForMigrationToSucceed(virtClient, vm.Name, ns)
+
+				By("Verifying CBT remains enabled and the target overlay exists")
+				libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+				vmi, err = virtClient.VirtualMachineInstance(ns).Get(context.Background(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				volume = vmi.Spec.Volumes[0]
+				overlayPath = cbt.GetQCOW2OverlayPath(vmi, &volume)
+				Eventually(func() string {
+					return libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+				}, 60*time.Second, 2*time.Second).Should(ContainSubstring(overlayPath))
+
+				By("Expecting the VirtualMachineInstance console")
+				Expect(console.LoginToAlpine(vmi)).To(Succeed())
+			},
+				Entry("from filesystem to filesystem", false, false),
+				Entry("from filesystem to block", decorators.RequiresBlockStorage, false, true),
+				Entry("from block to filesystem", decorators.RequiresBlockStorage, true, false),
+				Entry("from block to block", decorators.RequiresBlockStorage, true, true),
+			)
+		})
 
 		It("should continously report storage migration metrics", func() {
 			var pod *k8sv1.Pod

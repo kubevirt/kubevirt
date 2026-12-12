@@ -54,6 +54,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/plugins"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/statsconv"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/util"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
@@ -190,8 +191,9 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 	return nil
 }
 
-// This returns domain xml without the metadata section, as it is only relevant to the source domain
-// Note: Unfortunately we can't just use UnMarshall + Marshall here, as that leads to unwanted XML alterations
+// migratableDomXML returns domain XML for the migration DestXML parameter.
+// DOMAIN_XML_MIGRATABLE strips source-only host details; configureLocalDiskToMigrate
+// then adjusts local disks and may inject CBT overlay sizes into <metadata>.
 func migratableDomXML(dom cli.VirDomain, vmi *v1.VirtualMachineInstance) (string, error) {
 	xmlstr, err := dom.GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE)
 	if err != nil {
@@ -1222,16 +1224,37 @@ func init() {
 
 // getDiskVirtualSize return the size of a local volume to migrate.
 // See suggestion in: https://issues.redhat.com/browse/RHEL-4607
+// For CBT disks (qcow2 overlay + dataStore), measure the overlay itself; the
+// dataStore path is the backend and can disagree with the overlay virtual size.
+// The overlay is open by source QEMU, so qemu-img needs --force-share (-U).
 func getDiskVirtualSize(disk *libvirtxml.DomainDisk) (int64, error) {
-	path, err := getDiskPathFromSource(disk.Source)
+	path, forceShare, err := diskPathForVirtualSize(disk)
 	if err != nil {
 		return -1, err
 	}
-	info, err := osdisk.GetDiskInfo(path)
+	var info *osdisk.DiskInfo
+	if forceShare {
+		info, err = osdisk.GetDiskInfoForceShare(path)
+	} else {
+		info, err = osdisk.GetDiskInfo(path)
+	}
 	if err != nil {
 		return -1, err
 	}
 	return info.VirtualSize, nil
+}
+
+// diskPathForVirtualSize returns the path qemu-img should inspect for virtual
+// size. CBT disks use the overlay file (still open by QEMU; forceShare).
+func diskPathForVirtualSize(disk *libvirtxml.DomainDisk) (path string, forceShare bool, err error) {
+	if disk != nil && disk.Source != nil && disk.Source.DataStore != nil {
+		if disk.Source.File == nil || disk.Source.File.File == "" {
+			return "", false, fmt.Errorf("CBT disk missing overlay file path")
+		}
+		return disk.Source.File.File, true, nil
+	}
+	path, err = getDiskPathFromSource(disk.Source)
+	return path, false, err
 }
 
 func getDiskPathFromSource(source *libvirtxml.DomainDiskSource) (string, error) {
@@ -1260,18 +1283,10 @@ func getDiskPathFromSource(source *libvirtxml.DomainDiskSource) (string, error) 
 }
 
 func getDiskName(disk *libvirtxml.DomainDisk) string {
-	if disk == nil {
+	if disk == nil || disk.Alias == nil {
 		return ""
 	}
-	n := disk.Alias.Name
-	if len(n) < 3 {
-		return n
-	}
-	// Trim the ua- prefix
-	if strings.HasPrefix(n, "ua-") {
-		return n[3:]
-	}
-	return n
+	return api.UserAliasToName(disk.Alias.Name)
 }
 
 func getMigrateVolumeForCondition(vmi *v1.VirtualMachineInstance, condition func(info *v1.StorageMigratedVolumeInfo) bool) map[string]bool {
@@ -1336,29 +1351,47 @@ func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineI
 		}
 	}
 
+	cbtOverlaySizes := make(map[string]int64)
 	for i, d := range dom.Devices.Disks {
 		if d.Alias == nil {
 			return fmt.Errorf("empty alias")
 		}
 		name := getDiskName(&d)
-		if !migDisks.isLocalVolumeToMigrate(name) {
-			continue
+		hasDataStore := d.Source != nil &&
+			d.Source.DataStore != nil &&
+			d.Source.DataStore.Source != nil
+		migrating := migDisks.isLocalVolumeToMigrate(name)
+
+		// CBT qcow2+dataStore disks need the source virtual size on every live
+		// migration (including shared RWX volumes that are not volume-migrated).
+		// The target premigration hook sizes the overlay from DestXML metadata.
+		var size int64
+		if hasDataStore || migrating {
+			var err error
+			size, err = getDiskVirtualSizeFunc(&d)
+			if err != nil {
+				return err
+			}
 		}
-		// Calculate the size of the volume to migrate
-		size, err := getDiskVirtualSizeFunc(&d)
-		if err != nil {
-			return err
+		if hasDataStore {
+			cbtOverlaySizes[name] = size
+		}
+
+		if !migrating {
+			continue
 		}
 		// Configure the slice to enable to migrate the volume to a destination with different size
 		// See suggestion in: https://issues.redhat.com/browse/RHEL-4607
 		var source *libvirtxml.DomainDiskSource
-		if dom.Devices.Disks[i].Source.DataStore != nil && dom.Devices.Disks[i].Source.DataStore.Source != nil {
+		if hasDataStore {
 			source = dom.Devices.Disks[i].Source.DataStore.Source
 		} else {
 			source = dom.Devices.Disks[i].Source
 		}
 
-		if source.Slices == nil {
+		// CBT disks cannot use slices (rejected on dataStore; invalid on overlay).
+		// Non-CBT disks keep RHEL-4607 slices. CBT sizes were already recorded above.
+		if !hasDataStore && source.Slices == nil {
 			source.Slices = &libvirtxml.DomainDiskSlices{
 				Slices: []libvirtxml.DomainDiskSlice{
 					{
@@ -1391,6 +1424,9 @@ func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineI
 			source.File = &libvirtxml.DomainDiskSourceFile{File: path}
 			source.Block = nil
 		}
+	}
+	if err := storage.SetMigrationDiskSizes(dom, cbtOverlaySizes); err != nil {
+		return fmt.Errorf("failed to set CBT migration disk sizes in DestXML metadata: %w", err)
 	}
 
 	return nil
