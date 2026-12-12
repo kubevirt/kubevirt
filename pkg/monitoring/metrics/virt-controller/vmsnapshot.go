@@ -22,13 +22,15 @@ package virtcontroller
 import (
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
 
-	io_prometheus_client "github.com/prometheus/client_model/go"
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
 )
 
 var (
-	vmSnapshotMetrics = []operatormetrics.Metric{
-		VMSnapshotSucceededTimestamp,
+	vmSnapshotCollector = operatormetrics.Collector{
+		Metrics: []operatormetrics.Metric{
+			VMSnapshotSucceededTimestamp,
+		},
+		CollectCallback: vmSnapshotCollectorCallback,
 	}
 
 	VMSnapshotSucceededTimestamp = operatormetrics.NewGaugeVec(
@@ -40,20 +42,49 @@ var (
 	)
 )
 
-func HandleSucceededVMSnapshot(snapshot *snapshotv1.VirtualMachineSnapshot) {
-	if snapshot.Status.Phase == snapshotv1.Succeeded {
-		VMSnapshotSucceededTimestamp.WithLabelValues(
-			snapshot.Spec.Source.Name,
-			snapshot.Name,
-			snapshot.Namespace,
-		).Set(float64(snapshot.Status.CreationTime.Unix()))
+func vmSnapshotCollectorCallback() []operatormetrics.CollectorResult {
+	if stores.VMSnapshot == nil {
+		return []operatormetrics.CollectorResult{}
 	}
+
+	cachedObjs := stores.VMSnapshot.List()
+	if len(cachedObjs) == 0 {
+		return []operatormetrics.CollectorResult{}
+	}
+
+	snapshots := make([]*snapshotv1.VirtualMachineSnapshot, 0, len(cachedObjs))
+	for _, obj := range cachedObjs {
+		snapshot, ok := obj.(*snapshotv1.VirtualMachineSnapshot)
+		if !ok {
+			continue
+		}
+		snapshots = append(snapshots, snapshot)
+	}
+
+	return reportVMSnapshotStats(snapshots)
 }
 
-func GetVMSnapshotSucceededTimestamp(vm, snapshot, namespace string) (float64, error) {
-	dto := &io_prometheus_client.Metric{}
-	if err := VMSnapshotSucceededTimestamp.WithLabelValues(vm, snapshot, namespace).Write(dto); err != nil {
-		return 0, err
+// reportVMSnapshotStats builds the result set from the snapshots currently present
+// in the informer store. Because the series are rebuilt on every scrape, snapshots
+// that have been deleted simply stop being reported.
+func reportVMSnapshotStats(snapshots []*snapshotv1.VirtualMachineSnapshot) []operatormetrics.CollectorResult {
+	cr := []operatormetrics.CollectorResult{}
+
+	for _, snapshot := range snapshots {
+		if snapshot.Status == nil || snapshot.Status.Phase != snapshotv1.Succeeded {
+			continue
+		}
+
+		if snapshot.Status.CreationTime == nil {
+			continue
+		}
+
+		cr = append(cr, operatormetrics.CollectorResult{
+			Metric: VMSnapshotSucceededTimestamp,
+			Labels: []string{snapshot.Spec.Source.Name, snapshot.Name, snapshot.Namespace},
+			Value:  float64(snapshot.Status.CreationTime.Unix()),
+		})
 	}
-	return *dto.Gauge.Value, nil
+
+	return cr
 }

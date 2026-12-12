@@ -479,6 +479,7 @@ func Execute() {
 		Preference:            app.preferenceInformer.GetStore(),
 		ClusterPreference:     app.clusterPreferenceInformer.GetStore(),
 		ControllerRevision:    app.controllerRevisionInformer.GetStore(),
+		VMSnapshot:            app.vmSnapshotInformer.GetStore(),
 	}
 
 	if err := metrics.SetupMetrics(
