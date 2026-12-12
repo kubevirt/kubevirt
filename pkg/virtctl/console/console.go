@@ -136,14 +136,12 @@ func (c *consoleCommand) handleConsoleConnection(client kubecli.KubevirtClient, 
 // out <- stdoutReader | stdoutWriter <- console
 func Attach(stdinReader, stdoutReader *io.PipeReader, stdinWriter, stdoutWriter *io.PipeWriter,
 	message string, resChan <-chan error,
-) (err error) {
-	const (
-		escapeSequenceCode = 29
-		bufferSize         = 1024
-	)
+) error {
 	stopChan := make(chan struct{}, 1)
-	writeStop := make(chan error)
-	readStop := make(chan error)
+	done := make(chan struct{})
+	defer close(done)
+	writeStop := make(chan error, 1)
+	readStop := make(chan error, 1)
 	if term.IsTerminal(int(os.Stdin.Fd())) {
 		state, makeRawErr := term.MakeRaw(int(os.Stdin.Fd()))
 		if makeRawErr != nil {
@@ -163,8 +161,12 @@ func Attach(stdinReader, stdoutReader *io.PipeReader, stdinWriter, stdoutWriter 
 	go func() {
 		interrupt := make(chan os.Signal, 1)
 		signal.Notify(interrupt, os.Interrupt)
-		<-interrupt
-		close(stopChan)
+		defer signal.Stop(interrupt)
+		select {
+		case <-interrupt:
+			close(stopChan)
+		case <-done:
+		}
 	}()
 
 	go func() {
@@ -172,38 +174,51 @@ func Attach(stdinReader, stdoutReader *io.PipeReader, stdinWriter, stdoutWriter 
 		readStop <- copyErr
 	}()
 
-	go func() {
-		defer close(writeStop)
-		buf := make([]byte, bufferSize)
-		for {
-			// reading from stdin
-			n, readErr := in.Read(buf)
-			if readErr != nil && readErr != io.EOF {
-				writeStop <- readErr
-				return
-			}
-			if n == 0 && readErr == io.EOF {
-				return
-			}
-
-			// the escape sequence
-			if buf[0] == escapeSequenceCode {
-				return
-			}
-			// Writing out to the console connection
-			_, err = stdinWriter.Write(buf[0:n])
-			if err == io.EOF {
-				return
-			}
-		}
-	}()
+	go forwardInput(in, stdinWriter, writeStop)
 
 	select {
 	case <-stopChan:
-	case err = <-readStop:
-	case err = <-writeStop:
-	case err = <-resChan:
+		return nil
+	case err := <-readStop:
+		return err
+	case err := <-writeStop:
+		return err
+	case err := <-resChan:
+		return err
 	}
+}
 
-	return err
+func forwardInput(in io.Reader, stdinWriter io.Writer, writeStop chan<- error) {
+	const (
+		escapeSequenceCode = 29
+		bufferSize         = 1024
+	)
+	defer close(writeStop)
+	buf := make([]byte, bufferSize)
+	for {
+		// reading from stdin
+		n, readErr := in.Read(buf)
+		if readErr != nil && readErr != io.EOF {
+			writeStop <- readErr
+			return
+		}
+		if n == 0 {
+			if readErr == io.EOF {
+				return
+			}
+			continue
+		}
+
+		// the escape sequence
+		if buf[0] == escapeSequenceCode {
+			return
+		}
+		// Writing out to the console connection
+		if _, writeErr := stdinWriter.Write(buf[0:n]); writeErr != nil {
+			if writeErr != io.EOF {
+				writeStop <- writeErr
+			}
+			return
+		}
+	}
 }
