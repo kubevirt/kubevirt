@@ -161,7 +161,7 @@ var _ = Describe("PreBoot hooks", func() {
 			err := ApplyPreBootHooks([]pluginv1alpha1.Plugin{plugin}, vmi, func(*v1.VirtualMachineInstance) map[string]string {
 				return nil
 			})
-			Expect(err).To(MatchError(ContainSubstring("compile")))
+			Expect(err).To(MatchError(ContainSubstring("CEL compilation failed")))
 		})
 	})
 
