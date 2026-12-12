@@ -88,7 +88,8 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 				)
 				inboundVMIWithCustomMacAddress = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding(), libvmi.WithMac("de:ad:00:00:be:af"))),
+						v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding(), libvmi.WithMac("de:ad:00:00:be:af"),
+					)),
 					libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				)
 				inboundVMIWithMultiQueueSingleCPU = libvmifact.NewAlpineWithTestTooling(
@@ -749,7 +750,8 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				vmi = libvmifact.NewFedora(
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+					)),
 					libvmi.WithNetwork(v1.DefaultPodNetwork()),
 					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 				)
