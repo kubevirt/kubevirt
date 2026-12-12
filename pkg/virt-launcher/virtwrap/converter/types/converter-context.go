@@ -68,7 +68,6 @@ type ConverterContext struct {
 	IOMMUFDEnabled                  bool
 	AllowCrossArchEmulation         bool
 	HostArchitecture                string
-	VSOCKProcPath                   string
 	SCSIMultiIOThreadEnabled        bool
 	MultiIOThreadAutoPolicyEnabled  bool
 }

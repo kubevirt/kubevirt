@@ -38,8 +38,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
-	"kubevirt.io/kubevirt/pkg/vsock"
-	"kubevirt.io/kubevirt/pkg/vsock/mode"
 
 	"kubevirt.io/kubevirt/tests/console"
 	"kubevirt.io/kubevirt/tests/decorators"
@@ -84,7 +82,7 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 				&expect.BExp{R: "/dev/vsock"},
 			}, 300)).To(Succeed(), "Could not find a vsock device")
 
-			expectGuestVSOCKCID(vmi, guestVisibleVSOCKCID(vmi))
+			expectGuestVSOCKCID(vmi, *vmi.Status.VSOCKCID)
 		},
 			Entry("Use virtio transitional", true),
 			Entry("Use virtio non-transitional", false),
@@ -100,8 +98,7 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 
 		By("Logging in as root")
 		Expect(console.LoginToFedora(vmi)).To(Succeed())
-		guestCID := guestVisibleVSOCKCID(vmi)
-		expectGuestVSOCKCID(vmi, guestCID)
+		expectGuestVSOCKCID(vmi, cid)
 
 		By("Migrating the VMI")
 		migration := libmigration.New(vmi.Name, vmi.Namespace)
@@ -110,7 +107,7 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 
 		By("Ensuring the CID survived the migration")
 		Expect(vmi.Status.VSOCKCID).To(HaveValue(Equal(cid)))
-		expectGuestVSOCKCID(vmi, guestCID)
+		expectGuestVSOCKCID(vmi, cid)
 	})
 
 	DescribeTable("communicating with VMI via VSOCK", func(useTLS bool) {
@@ -155,17 +152,8 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 		expectVSOCKEchoViaAPI(vmi, guestAgentPort, false)
 
 		probe := newPeerPodVSOCKProbe(vmi.Status.NodeName)
-		if !localNamespace {
-			Expect(probe(*vmi.Status.VSOCKCID, guestAgentPort)).To(BeTrue(),
-				"VSOCK CID %d must be reachable from another Pod on the node", *vmi.Status.VSOCKCID)
-
-			return
-		}
-
-		for _, cid := range []uint32{vsock.LocalCID, *vmi.Status.VSOCKCID} {
-			Expect(probe(cid, guestAgentPort)).To(BeFalse(),
-				"VSOCK CID %d must not be reachable from another Pod on the node", cid)
-		}
+		Expect(probe(*vmi.Status.VSOCKCID, guestAgentPort)).To(Equal(!localNamespace),
+			"VSOCK CID %d reachability from another Pod on the node", *vmi.Status.VSOCKCID)
 	},
 		Entry("should fail when VSOCK is confined to the Pod network namespace",
 			decorators.RequiresVSOCKLocalNamespace, true),
@@ -204,27 +192,6 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 		})).NotTo(Succeed())
 	})
 })
-
-// guestVisibleVSOCKCID returns the CID virt-launcher assigns to the guest. In
-// local mode that is the fixed CID instead of the one from the VMI status.
-func guestVisibleVSOCKCID(vmi *v1.VirtualMachineInstance) uint32 {
-	GinkgoHelper()
-
-	Expect(vmi.Status.VSOCKCID).NotTo(BeNil())
-
-	pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
-	Expect(err).ToNot(HaveOccurred())
-
-	// A missing file means the kernel has no VSOCK namespaces, so global mode.
-	nsMode, err := exec.ExecuteCommandOnPod(pod, "compute",
-		[]string{"/bin/bash", "-c", "cat /proc/sys/net/vsock/ns_mode 2>/dev/null || true"})
-	Expect(err).ToNot(HaveOccurred())
-	if strings.TrimSpace(nsMode) == mode.ModeLocal {
-		return vsock.LocalCID
-	}
-
-	return *vmi.Status.VSOCKCID
-}
 
 func expectGuestVSOCKCID(vmi *v1.VirtualMachineInstance, cid uint32) {
 	GinkgoHelper()
