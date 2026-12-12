@@ -121,11 +121,29 @@ component within the cluster is updated to learn of the object.
 
 ### `v1.0.0` Migration To New Storage Versions
 
-With the `v1.0.0` release of KubeVirt the storage version of all core
-`kubevirt.io` APIs will be moving to version `v1`. To
-accommodate the eventual removal of the `v1alpha3` version with KubeVirt >=
-`v1.2.0` it is recommended that operators deploy the
+With the `v1.0.0` release of KubeVirt the storage version of the core
+`kubevirt.io` APIs, except `VirtualMachineInstancePreset`, moved to `v1`.
+To prepare for eventual removal of the `v1alpha3` definitions, operators
+should migrate historical stored objects, for example using the
 [`kube-storage-version-migrator`](https://github.com/kubernetes-sigs/kube-storage-version-migrator)
-tool within their environment. This will ensure any existing `v1alpha3`
-stored objects are migrated to `v1` well in advance of the removal of the
-underlying `v1alpha3` version.
+tool. Changing the storage version does not rewrite existing objects or
+automatically remove old entries from CRD `status.storedVersions`.
+
+### Stop serving core `v1alpha3` resources
+
+The core `kubevirt.io/v1alpha3` resource endpoints are no longer served for
+`KubeVirt`, `VirtualMachine`, `VirtualMachineInstance`,
+`VirtualMachineInstanceReplicaSet`, and `VirtualMachineInstanceMigration`.
+Before upgrading, update manifests and clients to use `kubevirt.io/v1`.
+
+The CRDs retain their `v1alpha3` definitions as unserved and non-storage so
+clusters with historical alpha storage can still upgrade. Existing objects
+remain accessible through `v1`. This change does not migrate stored objects
+or clear storage history. Before removing those definitions in a later change,
+all persisted objects must be migrated and the obsolete `v1alpha3` entries
+removed from `status.storedVersions` only after migration has been verified.
+
+`VirtualMachineInstancePreset` continues to serve `v1alpha3`, which is still
+its storage version. The separately registered
+`subresources.kubevirt.io/v1alpha3` endpoints also remain available. Their
+retirement requires separate changes.
