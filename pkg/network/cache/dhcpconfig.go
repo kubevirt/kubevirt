@@ -22,7 +22,6 @@ package cache
 import (
 	"fmt"
 	"net"
-	"path/filepath"
 
 	"github.com/vishvananda/netlink"
 
@@ -59,7 +58,8 @@ func DeleteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) error {
 
 func NewDHCPInterfaceCache(creator cacheCreator, pid string) DHCPInterfaceCache {
 	podRootFilesystemPath := fmt.Sprintf("/proc/%s/root", pid)
-	return DHCPInterfaceCache{creator.New(filepath.Join(podRootFilesystemPath, util.VirtPrivateDir))}
+	// The pod filesystem is controlled by the workload, it must not be trusted.
+	return DHCPInterfaceCache{creator.New(podRootFilesystemPath).untrustedEntry(util.VirtPrivateDir)}
 }
 
 func (d DHCPInterfaceCache) IfaceEntry(ifaceName string) (DHCPInterfaceCache, error) {
