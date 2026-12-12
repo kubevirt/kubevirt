@@ -214,3 +214,90 @@ var _ = Describe("LastKnownUID", func() {
 		Expect(manager.LastKnownUID("testNS", "test")).To(Equal(types.UID("")))
 	})
 })
+
+var _ = Describe("LookupGhostRecord", func() {
+	It("should return the recorded UID and socket", func() {
+		ghostRecordStore := virtcache.InitializeGhostRecordCache(
+			virtcache.NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()),
+		)
+		manager := NewLauncherClientsManager(nil, nil, ghostRecordStore)
+
+		Expect(ghostRecordStore.Add("testNS", "test", "/tmp/socket-a", "uid-a")).To(Succeed())
+
+		uid, socketFile, exists := manager.LookupGhostRecord("testNS", "test")
+		Expect(exists).To(BeTrue())
+		Expect(uid).To(Equal(types.UID("uid-a")))
+		Expect(socketFile).To(Equal("/tmp/socket-a"))
+	})
+
+	It("should report a missing record", func() {
+		ghostRecordStore := virtcache.InitializeGhostRecordCache(
+			virtcache.NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()),
+		)
+		manager := NewLauncherClientsManager(nil, nil, ghostRecordStore)
+
+		_, _, exists := manager.LookupGhostRecord("testNS", "test")
+		Expect(exists).To(BeFalse())
+	})
+})
+
+var _ = Describe("CloseLauncherClient", func() {
+	var manager *launcherClientsManager
+	var ghostRecordStore *virtcache.GhostRecordStore
+
+	BeforeEach(func() {
+		ghostRecordStore = virtcache.InitializeGhostRecordCache(virtcache.NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()))
+		manager = NewLauncherClientsManager(nil, nil, ghostRecordStore)
+	})
+
+	It("should remove the ghost record and client entry of the closed incarnation", func() {
+		vmi := libvmi.New(libvmi.WithName("testvmi"), libvmi.WithNamespace("default"), libvmi.WithUID("uid-a"))
+		Expect(ghostRecordStore.Add(vmi.Namespace, vmi.Name, "/tmp/socket-a", vmi.UID)).To(Succeed())
+		stopChan := make(chan struct{})
+		manager.launcherClients.Store(vmi.UID, &virtcache.LauncherClientInfo{DomainPipeStopChan: stopChan})
+
+		Expect(manager.CloseLauncherClient(vmi)).To(Succeed())
+
+		Expect(ghostRecordStore.Exists(vmi.Namespace, vmi.Name)).To(BeFalse())
+		_, exists := manager.launcherClients.Load(vmi.UID)
+		Expect(exists).To(BeFalse())
+		Expect(stopChan).To(BeClosed())
+	})
+
+	It("should keep the ghost record of a newer incarnation with the same name", func() {
+		older := libvmi.New(libvmi.WithName("testvmi"), libvmi.WithNamespace("default"), libvmi.WithUID("uid-a"))
+		newer := libvmi.New(libvmi.WithName("testvmi"), libvmi.WithNamespace("default"), libvmi.WithUID("uid-b"))
+		Expect(ghostRecordStore.Add(newer.Namespace, newer.Name, "/tmp/socket-b", newer.UID)).To(Succeed())
+
+		Expect(manager.CloseLauncherClient(older)).To(Succeed())
+
+		record, exists := ghostRecordStore.Get(newer.Namespace, newer.Name)
+		Expect(exists).To(BeTrue())
+		Expect(record.UID).To(Equal(newer.UID))
+	})
+
+	It("should not touch ghost records when the VMI has no UID", func() {
+		vmi := libvmi.New(libvmi.WithName("testvmi"), libvmi.WithNamespace("default"))
+		Expect(ghostRecordStore.Add(vmi.Namespace, vmi.Name, "/tmp/socket-a", "uid-a")).To(Succeed())
+
+		Expect(manager.CloseLauncherClient(vmi)).To(Succeed())
+
+		Expect(ghostRecordStore.Exists(vmi.Namespace, vmi.Name)).To(BeTrue())
+	})
+
+	It("should return a checkpoint deletion error and keep the ghost record", func() {
+		checkpointDir := GinkgoT().TempDir()
+		ghostRecordStore = virtcache.InitializeGhostRecordCache(virtcache.NewIterableCheckpointManager(checkpointDir, GinkgoT().TempDir()))
+		manager = NewLauncherClientsManager(nil, nil, ghostRecordStore)
+		vmi := libvmi.New(libvmi.WithName("testvmi"), libvmi.WithNamespace("default"), libvmi.WithUID("uid-a"))
+		Expect(ghostRecordStore.Add(vmi.Namespace, vmi.Name, "/tmp/socket-a", vmi.UID)).To(Succeed())
+		checkpointPath := filepath.Join(checkpointDir, "uid-a")
+		Expect(os.Remove(checkpointPath)).To(Succeed())
+		// A non-empty directory makes os.Remove fail with an error other than ENOENT.
+		Expect(os.MkdirAll(filepath.Join(checkpointPath, "child"), 0755)).To(Succeed())
+
+		Expect(manager.CloseLauncherClient(vmi)).To(HaveOccurred())
+
+		Expect(ghostRecordStore.Exists(vmi.Namespace, vmi.Name)).To(BeTrue())
+	})
+})
