@@ -98,7 +98,6 @@ func withCoLocationAffinity(group string) libvmi.Option {
 }
 
 var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
-	var err error
 	var virtClient kubecli.KubevirtClient
 
 	linuxBridgeInterface := libvmi.NewInterface(linuxBridgeIfaceName, libvmi.WithBridgeBinding())
@@ -138,447 +137,490 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 		}, 6*time.Minute, 1*time.Second).Should(BeEmpty())
 	})
 
-	Describe("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:component]VirtualMachineInstance using different types of interfaces.", func() {
-		const ptpGateway = ptpSubnetIP1
-		Context("VirtualMachineInstance with cni ptp plugin interface", func() {
-			var networkData string
-			BeforeEach(func() {
-				libnet.SkipWhenClusterNotSupportIpv4()
-				networkData, err = cloudinit.NewNetworkData(
-					cloudinit.WithEthernet("eth0",
-						cloudinit.WithDHCP4Enabled(),
-						cloudinit.WithNameserverFromCluster(),
-					),
-				)
-				Expect(err).NotTo(HaveOccurred())
-			})
-
-			It("[test_id:1752]should create a virtual machine with one interface with network definition from different namespace", func() {
-				By("checking virtual machine instance can ping using ptp cni plugin")
-				detachedVMI := libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
-					libvmi.WithInterface(libvmi.NewInterface("ptp", libvmi.WithBridgeBinding())),
-					libvmi.WithNetwork(libvmi.MultusNetwork("ptp", fmt.Sprintf("%s/%s", testsuite.NamespaceTestAlternative, ptpConf2))),
-				)
-
-				detachedVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), detachedVMI, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
-
-				Expect(libnet.PingFromVMConsole(detachedVMI, ptpGateway)).To(Succeed())
-			})
-
-			It("[test_id:1753]should create a virtual machine with two interfaces", func() {
-				By("checking virtual machine instance can ping using ptp cni plugin")
-				const secondaryNetName = "ptp"
-				detachedVMI := libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithInterface(libvmi.NewInterface(secondaryNetName, libvmi.WithBridgeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
-					libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName, ptpConf1)),
-				)
-
-				detachedVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), detachedVMI, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
-
-				cmdCheck := "ip link set eth1 up && udhcpc -i eth1 -n -q > /dev/null 2>&1\n"
-				err = console.SafeExpectBatch(detachedVMI, []expect.Batcher{
-					&expect.BSnd{S: "\n"},
-					&expect.BExp{R: ""},
-					&expect.BSnd{S: cmdCheck},
-					&expect.BExp{R: ""},
-					&expect.BSnd{S: "ip addr show eth1 | grep 10.1.1 | wc -l\n"},
-					&expect.BExp{R: console.RetValue("1")},
-				}, 15)
-				Expect(err).ToNot(HaveOccurred())
-
-				By("checking virtual machine instance has two interfaces")
-				Expect(libnet.InterfaceExists(detachedVMI, "eth0")).To(Succeed())
-				Expect(libnet.InterfaceExists(detachedVMI, "eth1")).To(Succeed())
-
-				Expect(libnet.PingFromVMConsole(detachedVMI, ptpGateway)).To(Succeed())
-			})
-		})
-
-		Context("VirtualMachineInstance with multus network as default network", func() {
-			It("[test_id:1751]should create a virtual machine with one interface with multus default network definition", func() {
-				libnet.SkipWhenClusterNotSupportIpv4()
-				networkData, err := cloudinit.NewNetworkData(
-					cloudinit.WithEthernet("eth0",
-						cloudinit.WithDHCP4Enabled(),
-						cloudinit.WithNameserverFromCluster(),
-					),
-				)
-				Expect(err).NotTo(HaveOccurred())
-				detachedVMI := libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
-					libvmi.WithInterface(libvmi.NewInterface("ptp", libvmi.WithBridgeBinding())),
-					libvmi.WithNetwork(&v1.Network{
-						Name: "ptp",
-						Multus: &v1.MultusNetwork{
-							NetworkName: fmt.Sprintf("%s/%s", testsuite.GetTestNamespace(nil), ptpConf1),
-							Default:     true,
-						},
-					}),
-				)
-
-				detachedVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), detachedVMI, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
-
-				By("checking virtual machine instance can ping using ptp cni plugin")
-				Expect(libnet.PingFromVMConsole(detachedVMI, ptpGateway)).To(Succeed())
-
-				By("checking virtual machine instance only has one interface")
-				// lo0, eth0
-				err = console.SafeExpectBatch(detachedVMI, []expect.Batcher{
-					&expect.BSnd{S: "\n"},
-					&expect.BExp{R: ""},
-					&expect.BSnd{S: "ip link show | grep -v lo | grep -c UP\n"},
-					&expect.BExp{R: "1"},
-				}, 15)
-				Expect(err).ToNot(HaveOccurred())
-
-				By("checking pod has only one interface")
-				// lo0, eth0-nic, k6t-eth0, vnet0
-				output := libpod.RunCommandOnVmiPod(detachedVMI, []string{"/bin/bash", "-c", "/usr/sbin/ip link show|grep -c UP"})
-				ExpectWithOffset(1, strings.TrimSpace(output)).To(Equal("4"))
-			})
-		})
-
-		Context("VirtualMachineInstance with Linux bridge plugin interface", func() {
-			getIfaceIPByNetworkName := func(vmiName, networkName string) (string, error) {
-				vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vmiName, metav1.GetOptions{})
-				if err != nil {
-					return "", err
-				}
-
-				for _, iface := range vmi.Status.Interfaces {
-					if iface.Name == networkName {
-						return iface.IP, nil
-					}
-				}
-
-				return "", fmt.Errorf("couldn't find iface %s on vmi %s", networkName, vmiName)
-			}
-
-			DescribeTable("should be able to ping between two vms", func(vmiOpts []libvmi.Option, ifaceName string) {
-				ns := testsuite.GetTestNamespace(nil)
-				vmiOne, err := virtClient.VirtualMachineInstance(ns).Create(context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				vmiTwo, err := virtClient.VirtualMachineInstance(ns).Create(context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				libwait.WaitUntilVMIReady(vmiOne, console.LoginToAlpine)
-				libwait.WaitUntilVMIReady(vmiTwo, console.LoginToAlpine)
-
-				Expect(configureAlpineInterfaceIP(vmiOne, ifaceName, ptpSubnetIP1+ptpSubnetMask)).To(Succeed())
-				By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
-				Expect(libnet.InterfaceExists(vmiOne, ifaceName)).To(Succeed())
-
-				Expect(configureAlpineInterfaceIP(vmiTwo, ifaceName, ptpSubnetIP2+ptpSubnetMask)).To(Succeed())
-				By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
-				Expect(libnet.InterfaceExists(vmiTwo, ifaceName)).To(Succeed())
-
-				ipAddr, err := libnet.CidrToIP(ptpSubnetIP2 + ptpSubnetMask)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(ipAddr).ToNot(BeEmpty())
-
-				By("ping between virtual machines")
-				Expect(libnet.PingFromVMConsole(vmiOne, ipAddr)).To(Succeed())
-			},
-				Entry("[test_id:1577]with secondary network only",
-					[]libvmi.Option{
-						libvmi.WithInterface(linuxBridgeInterface),
-						libvmi.WithNetwork(&linuxBridgeNetwork),
-						withCoLocationAffinity("linux-bridge-ping"),
-					},
-					"eth0",
-				),
-				Entry("[test_id:1578]with default network and secondary network", decorators.WgS390x,
-					[]libvmi.Option{
-						libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
-						libvmi.WithInterface(linuxBridgeInterface),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
-						libvmi.WithNetwork(&linuxBridgeNetwork),
-						withCoLocationAffinity("linux-bridge-ping"),
-					},
-					"eth1",
-				),
-			)
-
-			It("should be able to ping between two vms via IPAM-assigned addresses", func() {
-				ipam := map[string]string{"type": "host-local", "subnet": ptpSubnet}
-				Expect(createBridgeNetworkAttachmentDefinition(testsuite.GetTestNamespace(nil), linuxBridgeVlan100WithIPAMNetwork, bridge10Name, 0, ipam, bridge10MacSpoofCheck)).To(Succeed())
-
-				const ifaceName = "eth1"
-				newVMI := func() *v1.VirtualMachineInstance {
-					return libvmifact.NewAlpine(
-						libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
-						libvmi.WithInterface(linuxBridgeInterfaceWithIPAM),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
-						libvmi.WithNetwork(&linuxBridgeWithIPAMNetwork),
-						withCoLocationAffinity("linux-bridge-ipam"),
+	Describe(
+		"[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:component]VirtualMachineInstance using different types of interfaces.",
+		func() {
+			const ptpGateway = ptpSubnetIP1
+			Context("VirtualMachineInstance with cni ptp plugin interface", func() {
+				var networkData string
+				BeforeEach(func() {
+					libnet.SkipWhenClusterNotSupportIpv4()
+					var err error
+					networkData, err = cloudinit.NewNetworkData(
+						cloudinit.WithEthernet("eth0",
+							cloudinit.WithDHCP4Enabled(),
+							cloudinit.WithNameserverFromCluster(),
+						),
 					)
-				}
-				ns := testsuite.GetTestNamespace(nil)
-				vmiOne, err := virtClient.VirtualMachineInstance(ns).Create(context.Background(), newVMI(), metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				vmiTwo, err := virtClient.VirtualMachineInstance(ns).Create(context.Background(), newVMI(), metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
+					Expect(err).NotTo(HaveOccurred())
+				})
 
-				libwait.WaitUntilVMIReady(vmiOne, console.LoginToAlpine)
-				libwait.WaitUntilVMIReady(vmiTwo, console.LoginToAlpine)
+				It("[test_id:1752]should create a virtual machine with one interface with network definition from different namespace", func() {
+					By("checking virtual machine instance can ping using ptp cni plugin")
+					detachedVMI := libvmifact.NewAlpineWithTestTooling(
+						libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
+						libvmi.WithInterface(libvmi.NewInterface("ptp", libvmi.WithBridgeBinding())),
+						libvmi.WithNetwork(libvmi.MultusNetwork("ptp", fmt.Sprintf("%s/%s", testsuite.NamespaceTestAlternative, ptpConf2))),
+					)
 
-				Expect(configureAlpineInterfaceIP(vmiOne, ifaceName, "")).To(Succeed())
-				By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
-				Expect(libnet.InterfaceExists(vmiOne, ifaceName)).To(Succeed())
+					detachedVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+						context.Background(), detachedVMI, metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+					libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
 
-				Expect(configureAlpineInterfaceIP(vmiTwo, ifaceName, "")).To(Succeed())
-				By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
-				Expect(libnet.InterfaceExists(vmiTwo, ifaceName)).To(Succeed())
+					Expect(libnet.PingFromVMConsole(detachedVMI, ptpGateway)).To(Succeed())
+				})
 
-				ipAddr, err := getIfaceIPByNetworkName(vmiTwo.Name, linuxBridgeWithIPAMNetwork.Name)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(ipAddr).ToNot(BeEmpty())
+				It("[test_id:1753]should create a virtual machine with two interfaces", func() {
+					By("checking virtual machine instance can ping using ptp cni plugin")
+					const secondaryNetName = "ptp"
+					detachedVMI := libvmifact.NewAlpineWithTestTooling(
+						libvmi.WithInterface(libvmi.NewInterface(
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
+						libvmi.WithInterface(libvmi.NewInterface(secondaryNetName, libvmi.WithBridgeBinding())),
+						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName, ptpConf1)),
+					)
 
-				By("ping between virtual machines")
-				Expect(libnet.PingFromVMConsole(vmiOne, ipAddr)).To(Succeed())
+					detachedVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+						context.Background(), detachedVMI, metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+					libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
+
+					cmdCheck := "ip link set eth1 up && udhcpc -i eth1 -n -q > /dev/null 2>&1\n"
+					err = console.SafeExpectBatch(detachedVMI, []expect.Batcher{
+						&expect.BSnd{S: "\n"},
+						&expect.BExp{R: ""},
+						&expect.BSnd{S: cmdCheck},
+						&expect.BExp{R: ""},
+						&expect.BSnd{S: "ip addr show eth1 | grep 10.1.1 | wc -l\n"},
+						&expect.BExp{R: console.RetValue("1")},
+					}, 15)
+					Expect(err).ToNot(HaveOccurred())
+
+					By("checking virtual machine instance has two interfaces")
+					Expect(libnet.InterfaceExists(detachedVMI, "eth0")).To(Succeed())
+					Expect(libnet.InterfaceExists(detachedVMI, "eth1")).To(Succeed())
+
+					Expect(libnet.PingFromVMConsole(detachedVMI, ptpGateway)).To(Succeed())
+				})
 			})
-		})
 
-		Context("VirtualMachineInstance with Linux bridge CNI plugin interface and custom MAC address.", func() {
-			customMacAddress := "50:00:00:00:90:0d"
+			Context("VirtualMachineInstance with multus network as default network", func() {
+				It("[test_id:1751]should create a virtual machine with one interface with multus default network definition", func() {
+					libnet.SkipWhenClusterNotSupportIpv4()
+					networkData, err := cloudinit.NewNetworkData(
+						cloudinit.WithEthernet("eth0",
+							cloudinit.WithDHCP4Enabled(),
+							cloudinit.WithNameserverFromCluster(),
+						),
+					)
+					Expect(err).NotTo(HaveOccurred())
+					detachedVMI := libvmifact.NewAlpineWithTestTooling(
+						libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
+						libvmi.WithInterface(libvmi.NewInterface("ptp", libvmi.WithBridgeBinding())),
+						libvmi.WithNetwork(&v1.Network{
+							Name: "ptp",
+							Multus: &v1.MultusNetwork{
+								NetworkName: fmt.Sprintf("%s/%s", testsuite.GetTestNamespace(nil), ptpConf1),
+								Default:     true,
+							},
+						}),
+					)
 
-			BeforeEach(func() {
-				By("Creating a VM with Linux bridge CNI network interface and default MAC address.")
-				networkData, err := cloudinit.NewNetworkData(
-					cloudinit.WithEthernet("eth1",
-						cloudinit.WithAddresses(ptpSubnetIP2+ptpSubnetMask),
+					detachedVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+						context.Background(), detachedVMI, metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+					libwait.WaitUntilVMIReady(detachedVMI, console.LoginToAlpine)
+
+					By("checking virtual machine instance can ping using ptp cni plugin")
+					Expect(libnet.PingFromVMConsole(detachedVMI, ptpGateway)).To(Succeed())
+
+					By("checking virtual machine instance only has one interface")
+					// lo0, eth0
+					err = console.SafeExpectBatch(detachedVMI, []expect.Batcher{
+						&expect.BSnd{S: "\n"},
+						&expect.BExp{R: ""},
+						&expect.BSnd{S: "ip link show | grep -v lo | grep -c UP\n"},
+						&expect.BExp{R: "1"},
+					}, 15)
+					Expect(err).ToNot(HaveOccurred())
+
+					By("checking pod has only one interface")
+					// lo0, eth0-nic, k6t-eth0, vnet0
+					output := libpod.RunCommandOnVmiPod(detachedVMI, []string{"/bin/bash", "-c", "/usr/sbin/ip link show|grep -c UP"})
+					ExpectWithOffset(1, strings.TrimSpace(output)).To(Equal("4"))
+				})
+			})
+
+			Context("VirtualMachineInstance with Linux bridge plugin interface", func() {
+				getIfaceIPByNetworkName := func(vmiName, networkName string) (string, error) {
+					vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vmiName, metav1.GetOptions{})
+					if err != nil {
+						return "", err
+					}
+
+					for _, iface := range vmi.Status.Interfaces {
+						if iface.Name == networkName {
+							return iface.IP, nil
+						}
+					}
+
+					return "", fmt.Errorf("couldn't find iface %s on vmi %s", networkName, vmiName)
+				}
+
+				DescribeTable("should be able to ping between two vms", func(vmiOpts []libvmi.Option, ifaceName string) {
+					ns := testsuite.GetTestNamespace(nil)
+					vmiOne, err := virtClient.VirtualMachineInstance(ns).Create(
+						context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+					vmiTwo, err := virtClient.VirtualMachineInstance(ns).Create(
+						context.Background(), libvmifact.NewAlpine(vmiOpts...), metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+
+					libwait.WaitUntilVMIReady(vmiOne, console.LoginToAlpine)
+					libwait.WaitUntilVMIReady(vmiTwo, console.LoginToAlpine)
+
+					Expect(configureAlpineInterfaceIP(vmiOne, ifaceName, ptpSubnetIP1+ptpSubnetMask)).To(Succeed())
+					By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
+					Expect(libnet.InterfaceExists(vmiOne, ifaceName)).To(Succeed())
+
+					Expect(configureAlpineInterfaceIP(vmiTwo, ifaceName, ptpSubnetIP2+ptpSubnetMask)).To(Succeed())
+					By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
+					Expect(libnet.InterfaceExists(vmiTwo, ifaceName)).To(Succeed())
+
+					ipAddr, err := libnet.CidrToIP(ptpSubnetIP2 + ptpSubnetMask)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(ipAddr).ToNot(BeEmpty())
+
+					By("ping between virtual machines")
+					Expect(libnet.PingFromVMConsole(vmiOne, ipAddr)).To(Succeed())
+				},
+					Entry("[test_id:1577]with secondary network only",
+						[]libvmi.Option{
+							libvmi.WithInterface(linuxBridgeInterface),
+							libvmi.WithNetwork(&linuxBridgeNetwork),
+							withCoLocationAffinity("linux-bridge-ping"),
+						},
+						"eth0",
+					),
+					Entry("[test_id:1578]with default network and secondary network", decorators.WgS390x,
+						[]libvmi.Option{
+							libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
+							libvmi.WithInterface(linuxBridgeInterface),
+							libvmi.WithNetwork(v1.DefaultPodNetwork()),
+							libvmi.WithNetwork(&linuxBridgeNetwork),
+							withCoLocationAffinity("linux-bridge-ping"),
+						},
+						"eth1",
 					),
 				)
-				Expect(err).NotTo(HaveOccurred())
 
-				vmiTwo := libvmifact.NewFedora(
-					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
-					libvmi.WithInterface(linuxBridgeInterface),
-					libvmi.WithNetwork(&linuxBridgeNetwork),
-					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
-					withCoLocationAffinity("custom-mac"),
-				)
-				vmiTwo, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmiTwo)).Create(context.Background(), vmiTwo, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				libwait.WaitUntilVMIReady(vmiTwo, console.LoginToFedora)
+				It("should be able to ping between two vms via IPAM-assigned addresses", func() {
+					ipam := map[string]string{"type": "host-local", "subnet": ptpSubnet}
+					Expect(createBridgeNetworkAttachmentDefinition(
+						testsuite.GetTestNamespace(nil), linuxBridgeVlan100WithIPAMNetwork, bridge10Name, 0, ipam, bridge10MacSpoofCheck,
+					)).To(Succeed())
+
+					const ifaceName = "eth1"
+					newVMI := func() *v1.VirtualMachineInstance {
+						return libvmifact.NewAlpine(
+							libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
+							libvmi.WithInterface(linuxBridgeInterfaceWithIPAM),
+							libvmi.WithNetwork(v1.DefaultPodNetwork()),
+							libvmi.WithNetwork(&linuxBridgeWithIPAMNetwork),
+							withCoLocationAffinity("linux-bridge-ipam"),
+						)
+					}
+					ns := testsuite.GetTestNamespace(nil)
+					vmiOne, err := virtClient.VirtualMachineInstance(ns).Create(context.Background(), newVMI(), metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					vmiTwo, err := virtClient.VirtualMachineInstance(ns).Create(context.Background(), newVMI(), metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+
+					libwait.WaitUntilVMIReady(vmiOne, console.LoginToAlpine)
+					libwait.WaitUntilVMIReady(vmiTwo, console.LoginToAlpine)
+
+					Expect(configureAlpineInterfaceIP(vmiOne, ifaceName, "")).To(Succeed())
+					By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
+					Expect(libnet.InterfaceExists(vmiOne, ifaceName)).To(Succeed())
+
+					Expect(configureAlpineInterfaceIP(vmiTwo, ifaceName, "")).To(Succeed())
+					By(fmt.Sprintf("checking virtual machine interface %s state", ifaceName))
+					Expect(libnet.InterfaceExists(vmiTwo, ifaceName)).To(Succeed())
+
+					ipAddr, err := getIfaceIPByNetworkName(vmiTwo.Name, linuxBridgeWithIPAMNetwork.Name)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(ipAddr).ToNot(BeEmpty())
+
+					By("ping between virtual machines")
+					Expect(libnet.PingFromVMConsole(vmiOne, ipAddr)).To(Succeed())
+				})
 			})
 
-			It("[test_id:676]should configure valid custom MAC address on Linux bridge CNI interface.", decorators.WgS390x, func() {
-				By("Creating another VM with custom MAC address on its Linux bridge CNI interface.")
-				linuxBridgeInterfaceWithCustomMac := libvmi.NewInterface(
-					linuxBridgeIfaceName, libvmi.WithBridgeBinding(), libvmi.WithMac(customMacAddress))
+			Context("VirtualMachineInstance with Linux bridge CNI plugin interface and custom MAC address.", func() {
+				customMacAddress := "50:00:00:00:90:0d"
 
-				networkData, err := cloudinit.NewNetworkData(
-					cloudinit.WithEthernet("eth1",
-						cloudinit.WithAddresses(ptpSubnetIP1+ptpSubnetMask),
-						cloudinit.WithMatchingMAC(linuxBridgeInterfaceWithCustomMac.MacAddress),
-					),
-				)
-				Expect(err).NotTo(HaveOccurred())
-
-				vmi := libvmifact.NewFedora(
-					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
-					libvmi.WithInterface(linuxBridgeInterfaceWithCustomMac),
-					libvmi.WithNetwork(&linuxBridgeNetwork),
-					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
-					withCoLocationAffinity("custom-mac"),
-				)
-
-				vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
-				Eventually(matcher.ThisVMI(vmi), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
-
-				By("Verifying the desired custom MAC is the one that were actually configured on the interface.")
-				vmiIfaceStatusByName := indexInterfaceStatusByName(vmi)
-				Expect(vmiIfaceStatusByName).To(HaveKey(linuxBridgeInterfaceWithCustomMac.Name), "should set linux bridge interface with the custom MAC address at VMI Status")
-				Expect(vmiIfaceStatusByName[linuxBridgeInterfaceWithCustomMac.Name].MAC).To(Equal(customMacAddress), "should set linux bridge interface with the custom MAC address at VMI")
-
-				By("Verifying the desired custom MAC is not configured inside the pod namespace.")
-				vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
-				Expect(err).NotTo(HaveOccurred())
-
-				podInterfaceName := "72ad293a5c9-nic"
-				out, err := exec.ExecuteCommandOnPod(
-					vmiPod,
-					"compute",
-					[]string{"sh", "-c", fmt.Sprintf("ip a show %s", podInterfaceName)},
-				)
-				Expect(err).ToNot(HaveOccurred())
-				Expect(strings.Contains(out, customMacAddress)).To(BeFalse())
-
-				By("Ping from the VM with the custom MAC to the other VM.")
-				Expect(libnet.PingFromVMConsole(vmi, ptpSubnetIP2)).To(Succeed())
-			})
-		})
-
-		Context("Single VirtualMachineInstance with Linux bridge CNI plugin interface", func() {
-			It("[test_id:1756]should report all interfaces in Status", decorators.WgS390x, func() {
-				vmi := libvmifact.NewAlpine(
-					libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
-					libvmi.WithInterface(linuxBridgeInterface),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
-					libvmi.WithNetwork(&linuxBridgeNetwork),
-				)
-				vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
-
-				updatedVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				Expect(updatedVmi.Status.Interfaces).To(HaveLen(2))
-				interfacesByName := make(map[string]v1.VirtualMachineInstanceNetworkInterface)
-				for _, ifc := range updatedVmi.Status.Interfaces {
-					interfacesByName[ifc.Name] = ifc
-				}
-
-				for _, name := range []string{masqueradeIfaceName, linuxBridgeIfaceName} {
-					ifc, isPresent := interfacesByName[name]
-					Expect(isPresent).To(BeTrue())
-					Expect(ifc.MAC).To(Not(BeZero()))
-				}
-				Expect(interfacesByName[masqueradeIfaceName].MAC).To(Not(Equal(interfacesByName[linuxBridgeIfaceName].MAC)))
-				const timeout = time.Second * 5
-				Expect(console.RunCommand(vmi, fmt.Sprintf("ip addr show eth0 | grep %s\n", interfacesByName[masqueradeIfaceName].MAC), timeout)).To(Succeed())
-				Expect(console.RunCommand(vmi, fmt.Sprintf("ip addr show eth1 | grep %s\n", interfacesByName[linuxBridgeIfaceName].MAC), timeout)).To(Succeed())
-			})
-
-			It("should have the correct MTU on the secondary interface with no dhcp server", func() {
-				getPodInterfaceMtu := func(vmi *v1.VirtualMachineInstance) string {
-					vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+				BeforeEach(func() {
+					By("Creating a VM with Linux bridge CNI network interface and default MAC address.")
+					networkData, err := cloudinit.NewNetworkData(
+						cloudinit.WithEthernet("eth1",
+							cloudinit.WithAddresses(ptpSubnetIP2+ptpSubnetMask),
+						),
+					)
 					Expect(err).NotTo(HaveOccurred())
 
-					output, err := exec.ExecuteCommandOnPod(
-						vmiPod,
-						"compute",
-						[]string{"cat", "/sys/class/net/pod72ad293a5c9/mtu"},
+					vmiTwo := libvmifact.NewFedora(
+						libvmi.WithInterface(libvmi.NewInterface(
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
+						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithInterface(linuxBridgeInterface),
+						libvmi.WithNetwork(&linuxBridgeNetwork),
+						libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
+						withCoLocationAffinity("custom-mac"),
 					)
-					ExpectWithOffset(1, err).ToNot(HaveOccurred())
-
-					return strings.TrimSuffix(output, "\n")
-				}
-
-				getVmiInterfaceMtu := func(vmi *v1.VirtualMachineInstance) string {
-					res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
-						&expect.BSnd{S: fmt.Sprintf("cat %s\n", "/sys/class/net/eth0/mtu")},
-						&expect.BExp{R: console.RetValue("[0-9]+")},
-					}, 15)
-					ExpectWithOffset(1, err).ToNot(HaveOccurred())
-
-					re := regexp.MustCompile("\r\n[0-9]+\r\n")
-					mtu := strings.TrimSpace(re.FindString(res[0].Match[0]))
-					return mtu
-				}
-
-				vmi := libvmifact.NewFedora(
-					libvmi.WithInterface(linuxBridgeInterface),
-					libvmi.WithNetwork(&linuxBridgeNetwork),
-				)
-
-				vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
-				Expect(getPodInterfaceMtu(vmi)).To(Equal(getVmiInterfaceMtu(vmi)))
-			})
-		})
-
-		Context("Security", func() {
-			BeforeEach(func() {
-				const (
-					bridge11Name          = "br11"
-					bridge11MACSpoofCheck = true
-				)
-
-				Expect(createBridgeNetworkAttachmentDefinition(testsuite.GetTestNamespace(nil),
-					linuxBridgeWithMACSpoofCheckNetwork,
-					bridge11Name,
-					0,
-					nil,
-					bridge11MACSpoofCheck)).To(Succeed())
-			})
-
-			It("Should allow outbound communication from VM under test - only if original MAC address is unchanged",
-				func() {
-					const (
-						vmUnderTestIPAddress = "10.2.1.1"
-						targetVMIPAddress    = "10.2.1.2"
-						bridgeSubnetMask     = "/24"
+					vmiTwo, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmiTwo)).Create(
+						context.Background(), vmiTwo, metav1.CreateOptions{},
 					)
+					Expect(err).ToNot(HaveOccurred())
+					libwait.WaitUntilVMIReady(vmiTwo, console.LoginToFedora)
+				})
 
-					initialMacAddressStr := libnet.GenerateRandomMac().String()
-
-					spoofedMacAddressStr := libnet.GenerateRandomMac().String()
-
-					By("Creating a VM with custom MAC address on its Linux bridge CNI interface.")
+				It("[test_id:676]should configure valid custom MAC address on Linux bridge CNI interface.", decorators.WgS390x, func() {
+					By("Creating another VM with custom MAC address on its Linux bridge CNI interface.")
 					linuxBridgeInterfaceWithCustomMac := libvmi.NewInterface(
-						linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding(), libvmi.WithMac(initialMacAddressStr))
+						linuxBridgeIfaceName, libvmi.WithBridgeBinding(), libvmi.WithMac(customMacAddress),
+					)
 
 					networkData, err := cloudinit.NewNetworkData(
-						cloudinit.WithEthernet(linuxBridgeInterfaceWithCustomMac.Name,
-							cloudinit.WithAddresses(vmUnderTestIPAddress+bridgeSubnetMask),
+						cloudinit.WithEthernet("eth1",
+							cloudinit.WithAddresses(ptpSubnetIP1+ptpSubnetMask),
 							cloudinit.WithMatchingMAC(linuxBridgeInterfaceWithCustomMac.MacAddress),
 						),
 					)
 					Expect(err).NotTo(HaveOccurred())
 
-					vmiUnderTest := libvmifact.NewFedora(
+					vmi := libvmifact.NewFedora(
+						libvmi.WithInterface(libvmi.NewInterface(
+							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						)),
+						libvmi.WithNetwork(v1.DefaultPodNetwork()),
 						libvmi.WithInterface(linuxBridgeInterfaceWithCustomMac),
-						libvmi.WithNetwork(libvmi.MultusNetwork(linuxBridgeWithMACSpoofCheckNetwork, linuxBridgeWithMACSpoofCheckNetwork)),
+						libvmi.WithNetwork(&linuxBridgeNetwork),
 						libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
-						withCoLocationAffinity("mac-spoof-check"),
+						withCoLocationAffinity("custom-mac"),
 					)
-					vmiUnderTest, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmiUnderTest)).Create(context.Background(), vmiUnderTest, metav1.CreateOptions{})
-					ExpectWithOffset(1, err).ToNot(HaveOccurred())
 
-					By("Creating a target VM with Linux bridge CNI network interface and default MAC address.")
-					targetNetworkData, err := cloudinit.NewNetworkData(
-						cloudinit.WithEthernet("eth0",
-							cloudinit.WithAddresses(targetVMIPAddress+bridgeSubnetMask),
-						),
+					vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
+
+					vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
+					Eventually(matcher.ThisVMI(vmi), 12*time.Minute, 2*time.Second).Should(
+						matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected),
 					)
+
+					By("Verifying the desired custom MAC is the one that were actually configured on the interface.")
+					vmiIfaceStatusByName := indexInterfaceStatusByName(vmi)
+					Expect(vmiIfaceStatusByName).To(HaveKey(linuxBridgeInterfaceWithCustomMac.Name),
+						"should set linux bridge interface with the custom MAC address at VMI Status")
+					Expect(vmiIfaceStatusByName[linuxBridgeInterfaceWithCustomMac.Name].MAC).To(Equal(customMacAddress),
+						"should set linux bridge interface with the custom MAC address at VMI")
+
+					By("Verifying the desired custom MAC is not configured inside the pod namespace.")
+					vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
 					Expect(err).NotTo(HaveOccurred())
 
-					targetVmi := libvmifact.NewFedora(
-						libvmi.WithInterface(libvmi.NewInterface(
-							linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding())),
-						libvmi.WithNetwork(libvmi.MultusNetwork(linuxBridgeWithMACSpoofCheckNetwork, linuxBridgeWithMACSpoofCheckNetwork)),
-						libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(targetNetworkData)),
-						withCoLocationAffinity("mac-spoof-check"),
+					podInterfaceName := "72ad293a5c9-nic"
+					out, err := exec.ExecuteCommandOnPod(
+						vmiPod,
+						"compute",
+						[]string{"sh", "-c", fmt.Sprintf("ip a show %s", podInterfaceName)},
 					)
-					targetVmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(targetVmi)).Create(context.Background(), targetVmi, metav1.CreateOptions{})
-					ExpectWithOffset(1, err).ToNot(HaveOccurred())
+					Expect(err).ToNot(HaveOccurred())
+					Expect(strings.Contains(out, customMacAddress)).To(BeFalse())
 
-					vmiUnderTest = libwait.WaitUntilVMIReady(vmiUnderTest, console.LoginToFedora)
-					libwait.WaitUntilVMIReady(targetVmi, console.LoginToFedora)
-
-					Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).To(Succeed(), "Ping target IP with original MAC should succeed")
-
-					Expect(changeInterfaceMACAddress(vmiUnderTest, linuxBridgeInterfaceWithCustomMac.Name, spoofedMacAddressStr)).To(Succeed())
-					Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).NotTo(Succeed(), "Ping target IP with modified MAC should fail")
-
-					Expect(changeInterfaceMACAddress(vmiUnderTest, linuxBridgeInterfaceWithCustomMac.Name, initialMacAddressStr)).To(Succeed())
-					Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).To(Succeed(), "Ping target IP with restored original MAC should succeed")
+					By("Ping from the VM with the custom MAC to the other VM.")
+					Expect(libnet.PingFromVMConsole(vmi, ptpSubnetIP2)).To(Succeed())
 				})
-		})
-	})
+			})
+
+			Context("Single VirtualMachineInstance with Linux bridge CNI plugin interface", func() {
+				It("[test_id:1756]should report all interfaces in Status", decorators.WgS390x, func() {
+					vmi := libvmifact.NewAlpine(
+						libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
+						libvmi.WithInterface(linuxBridgeInterface),
+						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(&linuxBridgeNetwork),
+					)
+					vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(
+						context.Background(), vmi, metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+
+					libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
+
+					updatedVmi, err := virtClient.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+
+					const expectedInterfaceCount = 2
+					Expect(updatedVmi.Status.Interfaces).To(HaveLen(expectedInterfaceCount))
+					interfacesByName := make(map[string]v1.VirtualMachineInstanceNetworkInterface)
+					for _, ifc := range updatedVmi.Status.Interfaces {
+						interfacesByName[ifc.Name] = ifc
+					}
+
+					for _, name := range []string{masqueradeIfaceName, linuxBridgeIfaceName} {
+						ifc, isPresent := interfacesByName[name]
+						Expect(isPresent).To(BeTrue())
+						Expect(ifc.MAC).To(Not(BeZero()))
+					}
+					Expect(interfacesByName[masqueradeIfaceName].MAC).To(Not(Equal(interfacesByName[linuxBridgeIfaceName].MAC)))
+					const timeout = time.Second * 5
+					Expect(console.RunCommand(
+						vmi, fmt.Sprintf("ip addr show eth0 | grep %s\n", interfacesByName[masqueradeIfaceName].MAC), timeout,
+					)).To(Succeed())
+					Expect(console.RunCommand(
+						vmi, fmt.Sprintf("ip addr show eth1 | grep %s\n", interfacesByName[linuxBridgeIfaceName].MAC), timeout,
+					)).To(Succeed())
+				})
+
+				It("should have the correct MTU on the secondary interface with no dhcp server", func() {
+					getPodInterfaceMtu := func(vmi *v1.VirtualMachineInstance) string {
+						vmiPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+						Expect(err).NotTo(HaveOccurred())
+
+						output, err := exec.ExecuteCommandOnPod(
+							vmiPod,
+							"compute",
+							[]string{"cat", "/sys/class/net/pod72ad293a5c9/mtu"},
+						)
+						ExpectWithOffset(1, err).ToNot(HaveOccurred())
+
+						return strings.TrimSuffix(output, "\n")
+					}
+
+					getVmiInterfaceMtu := func(vmi *v1.VirtualMachineInstance) string {
+						res, err := console.SafeExpectBatchWithResponse(vmi, []expect.Batcher{
+							&expect.BSnd{S: fmt.Sprintf("cat %s\n", "/sys/class/net/eth0/mtu")},
+							&expect.BExp{R: console.RetValue("[0-9]+")},
+						}, 15)
+						ExpectWithOffset(1, err).ToNot(HaveOccurred())
+
+						re := regexp.MustCompile("\r\n\\d+\r\n")
+						mtu := strings.TrimSpace(re.FindString(res[0].Match[0]))
+						return mtu
+					}
+
+					vmi := libvmifact.NewFedora(
+						libvmi.WithInterface(linuxBridgeInterface),
+						libvmi.WithNetwork(&linuxBridgeNetwork),
+					)
+
+					vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+						context.Background(), vmi, metav1.CreateOptions{},
+					)
+					Expect(err).ToNot(HaveOccurred())
+
+					vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToFedora)
+					Expect(getPodInterfaceMtu(vmi)).To(Equal(getVmiInterfaceMtu(vmi)))
+				})
+			})
+
+			Context("Security", func() {
+				BeforeEach(func() {
+					const (
+						bridge11Name          = "br11"
+						bridge11MACSpoofCheck = true
+					)
+
+					Expect(createBridgeNetworkAttachmentDefinition(testsuite.GetTestNamespace(nil),
+						linuxBridgeWithMACSpoofCheckNetwork,
+						bridge11Name,
+						0,
+						nil,
+						bridge11MACSpoofCheck)).To(Succeed())
+				})
+
+				It("Should allow outbound communication from VM under test - only if original MAC address is unchanged",
+					func() {
+						const (
+							vmUnderTestIPAddress = "10.2.1.1"
+							targetVMIPAddress    = "10.2.1.2"
+							bridgeSubnetMask     = "/24"
+						)
+
+						initialMacAddressStr := libnet.GenerateRandomMac().String()
+
+						spoofedMacAddressStr := libnet.GenerateRandomMac().String()
+
+						By("Creating a VM with custom MAC address on its Linux bridge CNI interface.")
+						linuxBridgeInterfaceWithCustomMac := libvmi.NewInterface(
+							linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding(), libvmi.WithMac(initialMacAddressStr),
+						)
+
+						networkData, err := cloudinit.NewNetworkData(
+							cloudinit.WithEthernet(linuxBridgeInterfaceWithCustomMac.Name,
+								cloudinit.WithAddresses(vmUnderTestIPAddress+bridgeSubnetMask),
+								cloudinit.WithMatchingMAC(linuxBridgeInterfaceWithCustomMac.MacAddress),
+							),
+						)
+						Expect(err).NotTo(HaveOccurred())
+
+						vmiUnderTest := libvmifact.NewFedora(
+							libvmi.WithInterface(linuxBridgeInterfaceWithCustomMac),
+							libvmi.WithNetwork(libvmi.MultusNetwork(linuxBridgeWithMACSpoofCheckNetwork, linuxBridgeWithMACSpoofCheckNetwork)),
+							libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
+							withCoLocationAffinity("mac-spoof-check"),
+						)
+						vmiUnderTest, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmiUnderTest)).Create(
+							context.Background(), vmiUnderTest, metav1.CreateOptions{},
+						)
+						ExpectWithOffset(1, err).ToNot(HaveOccurred())
+
+						By("Creating a target VM with Linux bridge CNI network interface and default MAC address.")
+						targetNetworkData, err := cloudinit.NewNetworkData(
+							cloudinit.WithEthernet("eth0",
+								cloudinit.WithAddresses(targetVMIPAddress+bridgeSubnetMask),
+							),
+						)
+						Expect(err).NotTo(HaveOccurred())
+
+						targetVmi := libvmifact.NewFedora(
+							libvmi.WithInterface(libvmi.NewInterface(
+								linuxBridgeWithMACSpoofCheckNetwork, libvmi.WithBridgeBinding(),
+							)),
+							libvmi.WithNetwork(libvmi.MultusNetwork(linuxBridgeWithMACSpoofCheckNetwork, linuxBridgeWithMACSpoofCheckNetwork)),
+							libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(targetNetworkData)),
+							withCoLocationAffinity("mac-spoof-check"),
+						)
+						targetVmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(targetVmi)).Create(
+							context.Background(), targetVmi, metav1.CreateOptions{},
+						)
+						ExpectWithOffset(1, err).ToNot(HaveOccurred())
+
+						vmiUnderTest = libwait.WaitUntilVMIReady(vmiUnderTest, console.LoginToFedora)
+						libwait.WaitUntilVMIReady(targetVmi, console.LoginToFedora)
+
+						Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).To(Succeed(), "Ping target IP with original MAC should succeed")
+
+						Expect(changeInterfaceMACAddress(vmiUnderTest, linuxBridgeInterfaceWithCustomMac.Name, spoofedMacAddressStr)).To(Succeed())
+						Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).NotTo(Succeed(), "Ping target IP with modified MAC should fail")
+
+						Expect(changeInterfaceMACAddress(vmiUnderTest, linuxBridgeInterfaceWithCustomMac.Name, initialMacAddressStr)).To(Succeed())
+						Expect(libnet.PingFromVMConsole(vmiUnderTest, targetVMIPAddress)).To(
+							Succeed(), "Ping target IP with restored original MAC should succeed",
+						)
+					})
+			})
+		},
+	)
 
 	Describe("[rfe_id:1758][crit:medium][vendor:cnv-qe@redhat.com][level:component]VirtualMachineInstance definition", func() {
 		Context("with qemu guest agent", func() {
@@ -612,26 +654,31 @@ var _ = Describe(SIG("Multus", Serial, decorators.Multus, func() {
 				)
 
 				By("Starting a VirtualMachineInstance")
-				agentVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), agentVMI, metav1.CreateOptions{})
+				agentVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+					context.Background(), agentVMI, metav1.CreateOptions{},
+				)
 				Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
 				libwait.WaitForSuccessfulVMIStart(agentVMI)
 
 				// Need to wait for cloud init to finish and start the agent inside the vmi.
-				Eventually(matcher.ThisVMI(agentVMI), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+				Eventually(matcher.ThisVMI(agentVMI), 12*time.Minute, 2*time.Second).Should(
+					matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected),
+				)
 
+				const expectedInterfaceCount = 4
 				getOptions := metav1.GetOptions{}
 				Eventually(func() []v1.VirtualMachineInstanceNetworkInterface {
-					updatedVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Get(context.Background(), agentVMI.Name, getOptions)
-					if err != nil {
+					updatedVmi, getErr := virtClient.VirtualMachineInstance(agentVMI.Namespace).Get(context.Background(), agentVMI.Name, getOptions)
+					if getErr != nil {
 						return nil
 					}
 					return updatedVmi.Status.Interfaces
-				}, 420*time.Second, 4).Should(HaveLen(4), "Should have interfaces in vmi status")
+				}, 420*time.Second, 4).Should(HaveLen(expectedInterfaceCount), "Should have interfaces in vmi status")
 
-				updatedVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Get(context.Background(), agentVMI.Name, getOptions)
+				updatedVmi, err := virtClient.VirtualMachineInstance(agentVMI.Namespace).Get(context.Background(), agentVMI.Name, getOptions)
 				Expect(err).ToNot(HaveOccurred())
 
-				Expect(updatedVmi.Status.Interfaces).To(HaveLen(4))
+				Expect(updatedVmi.Status.Interfaces).To(HaveLen(expectedInterfaceCount))
 				interfaceByIfcName := make(map[string]v1.VirtualMachineInstanceNetworkInterface)
 				for _, ifc := range updatedVmi.Status.Interfaces {
 					interfaceByIfcName[ifc.InterfaceName] = ifc
@@ -692,9 +739,9 @@ func activateDHCPOnVMInterfaces(vmi *v1.VirtualMachineInstance, ifacesNames ...s
 	interfacesConfig.WriteString("auto lo\\niface lo inet loopback\\n\\n")
 
 	for idx := range ifacesNames {
-		interfacesConfig.WriteString(fmt.Sprintf("auto %s\\niface %s inet dhcp\\nhostname localhost\\n\\n",
+		fmt.Fprintf(&interfacesConfig, "auto %s\\niface %s inet dhcp\\nhostname localhost\\n\\n",
 			ifacesNames[idx],
-			ifacesNames[idx]))
+			ifacesNames[idx])
 	}
 
 	return console.SafeExpectBatch(vmi, []expect.Batcher{
@@ -717,11 +764,14 @@ func indexInterfaceStatusByName(vmi *v1.VirtualMachineInstance) map[string]v1.Vi
 	return interfaceStatusByName
 }
 
-func createBridgeNetworkAttachmentDefinition(namespace, networkName, bridgeName string, vlan int, ipam map[string]string, macSpoofCheck bool) error {
+func createBridgeNetworkAttachmentDefinition(
+	namespace, networkName, bridgeName string, vlan int, ipam map[string]string, macSpoofCheck bool,
+) error {
+	const bridgeMTU = 1400
 	netAttachDef := libnet.NewBridgeNetAttachDef(
 		networkName,
 		bridgeName,
-		libnet.WithMTU(1400),
+		libnet.WithMTU(bridgeMTU),
 		libnet.WithVLAN(vlan),
 		libnet.WithIPAM(ipam),
 		libnet.WithMacSpoofChk(macSpoofCheck),
