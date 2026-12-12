@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  */
 
-package server
+package server_test
 
 import (
 	"testing"

@@ -25,9 +25,9 @@ go_test(
         "server_suite_test.go",
         "server_test.go",
     ],
-    embed = [":go_default_library"],
     race = "on",
     deps = [
+        ":go_default_library",
         "//staging/src/kubevirt.io/api/core/v1:go_default_library",
         "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
         "//vendor/github.com/krolaw/dhcp4:go_default_library",
