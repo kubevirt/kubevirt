@@ -54,10 +54,13 @@ type domainWatcher struct {
 	recorder            record.EventRecorder
 	consecutiveFails    *int
 	unresponsiveSockets map[string]int64
-	ghostRecordStore    *GhostRecordStore
+	// sockets enumerates the launcher sockets on this node. Whether they
+	// come from VMI.Status.ActivePods or from ghost records was decided in
+	// NewSharedInformer.
+	sockets socketSource
 }
 
-func newDomainWatcher(ctx context.Context, runNotifyServer runServerFunc, watchdogTimeout int, resyncPeriod time.Duration, recorder record.EventRecorder, consecutiveFails *int, ghostRecordStore *GhostRecordStore) *domainWatcher {
+func newDomainWatcher(ctx context.Context, runNotifyServer runServerFunc, watchdogTimeout int, resyncPeriod time.Duration, recorder record.EventRecorder, consecutiveFails *int, sockets socketSource) *domainWatcher {
 	ctx, cancel := context.WithCancel(ctx)
 	d := &domainWatcher{
 		recorder:            recorder,
@@ -65,7 +68,7 @@ func newDomainWatcher(ctx context.Context, runNotifyServer runServerFunc, watchd
 		consecutiveFails:    consecutiveFails,
 		result:              make(chan watch.Event, 100),
 		cancel:              cancel,
-		ghostRecordStore:    ghostRecordStore,
+		sockets:             sockets,
 	}
 	d.wg.Add(1)
 	go d.worker(ctx, runNotifyServer, resyncPeriod, watchdogTimeout)
@@ -154,11 +157,10 @@ func (d *domainWatcher) recordNotifyServerFailureEvent(err error) {
 }
 
 func (d *domainWatcher) handleResync(ctx context.Context) {
-	socketFiles := listSockets(d.ghostRecordStore.list())
-
 	log.Log.Infof("resyncing virt-launcher domains")
-	for _, socket := range socketFiles {
-		client, err := cmdclient.NewClient(socket)
+
+	for _, entry := range d.sockets() {
+		client, err := cmdclient.NewClient(entry.path)
 		if err != nil {
 			log.Log.Reason(err).Error("failed to connect to cmd client socket during resync")
 			// Ignore failure to connect to client.
@@ -174,7 +176,7 @@ func (d *domainWatcher) handleResync(ctx context.Context) {
 		client.Close()
 		if err != nil {
 			// this resync is best effort only.
-			log.Log.Reason(err).Errorf("unable to retrieve domain at socket %s during resync", socket)
+			log.Log.Reason(err).Errorf("unable to retrieve domain at socket %s during resync", entry.path)
 			continue
 		} else if !exists {
 			// nothing to sync if it doesn't exist
@@ -188,18 +190,17 @@ func (d *domainWatcher) handleResync(ctx context.Context) {
 }
 
 func (d *domainWatcher) handleStaleSocketConnections(ctx context.Context, watchdogTimeoutSeconds int) error {
+	entries := d.sockets()
+
 	var unresponsive []string
-
-	socketFiles := listSockets(d.ghostRecordStore.list())
-
-	for _, socket := range socketFiles {
-		sock, err := net.DialTimeout("unix", socket, time.Duration(socketDialTimeoutSeconds)*time.Second)
+	for _, entry := range entries {
+		sock, err := net.DialTimeout("unix", entry.path, time.Duration(socketDialTimeoutSeconds)*time.Second)
 		if err == nil {
 			// socket is alive still
 			sock.Close()
 			continue
 		}
-		unresponsive = append(unresponsive, socket)
+		unresponsive = append(unresponsive, entry.path)
 	}
 
 	now := time.Now().UTC().Unix()
@@ -212,36 +213,32 @@ func (d *domainWatcher) handleStaleSocketConnections(ctx context.Context, watchd
 		}
 	}
 
-	for key, timeStamp := range d.unresponsiveSockets {
-		if !slices.Contains(unresponsive, key) {
-			delete(d.unresponsiveSockets, key)
+	// Forget the ones that answered again, and the ones discovery no
+	// longer reports at all.
+	for socket := range d.unresponsiveSockets {
+		if !slices.Contains(unresponsive, socket) {
+			delete(d.unresponsiveSockets, socket)
+		}
+	}
+
+	// Walk the entries rather than the map, so the domain for a socket that
+	// timed out is the one discovery just reported for it.
+	for _, entry := range entries {
+		timeStamp, ok := d.unresponsiveSockets[entry.path]
+		if !ok || now-timeStamp <= int64(watchdogTimeoutSeconds) {
 			continue
 		}
 
-		diff := now - timeStamp
+		domain := entry.newDomain(api.DomainStatus{})
+		deletionTime := metav1.Now()
+		domain.ObjectMeta.DeletionTimestamp = &deletionTime
+		log.Log.Object(domain).Warningf("detected unresponsive virt-launcher command socket (%s) for domain", entry.path)
+		if !d.send(ctx, watch.Event{Type: watch.Modified, Object: domain}) {
+			return ctx.Err()
+		}
 
-		if diff > int64(watchdogTimeoutSeconds) {
-
-			record, exists := d.ghostRecordStore.findBySocket(key)
-
-			if !exists {
-				// ignore if info file doesn't exist
-				// this is possible with legacy VMIs that haven't
-				// been updated. The watchdog file will catch these.
-			} else {
-				domain := newDomainFromGhostRecord(record, api.DomainStatus{})
-				now := metav1.Now()
-				domain.ObjectMeta.DeletionTimestamp = &now
-				log.Log.Object(domain).Warningf("detected unresponsive virt-launcher command socket (%s) for domain", key)
-				if !d.send(ctx, watch.Event{Type: watch.Modified, Object: domain}) {
-					return ctx.Err()
-				}
-
-				err := cmdclient.MarkSocketUnresponsive(key)
-				if err != nil {
-					log.Log.Reason(err).Errorf("Unable to mark vmi as unresponsive socket %s", key)
-				}
-			}
+		if err := cmdclient.MarkSocketUnresponsive(entry.path); err != nil {
+			log.Log.Reason(err).Errorf("Unable to mark vmi as unresponsive socket %s", entry.path)
 		}
 	}
 
@@ -255,14 +252,4 @@ func (d *domainWatcher) Stop() {
 
 func (d *domainWatcher) ResultChan() <-chan watch.Event {
 	return d.result
-}
-
-func listSockets(ghostRecords []ghostRecord) []string {
-	var sockets []string
-
-	for _, record := range ghostRecords {
-		sockets = append(sockets, record.SocketFile)
-	}
-
-	return sockets
 }
