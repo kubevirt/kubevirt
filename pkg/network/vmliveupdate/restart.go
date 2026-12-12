@@ -38,7 +38,7 @@ func IsRestartRequired(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) bo
 	desiredNets := vm.Spec.Template.Spec.Networks
 	currentNets := vmi.Spec.Networks
 
-	netChangePredicates := []netChangePredicate{haveCurrentNetsBeenRemoved}
+	netChangePredicates := []netChangePredicate{haveCurrentNetsBeenRemoved, haveNewDRANetsBeenAdded}
 	if vmi.IsMigratable() {
 		netChangePredicates = append(netChangePredicates, haveNetsChangedIgnoringNADName)
 	} else {
@@ -115,6 +115,16 @@ func areNormalizedIfacesEqual(iface1, iface2 v1.Interface) bool {
 func haveCurrentNetsBeenRemoved(desiredNetsByName, currentNetsByName map[string]v1.Network) bool {
 	for currentNetName := range currentNetsByName {
 		if _, desiredNetExists := desiredNetsByName[currentNetName]; !desiredNetExists {
+			return true
+		}
+	}
+
+	return false
+}
+
+func haveNewDRANetsBeenAdded(desiredNetsByName, currentNetsByName map[string]v1.Network) bool {
+	for netName, net := range desiredNetsByName {
+		if _, currentNetExists := currentNetsByName[netName]; !currentNetExists && vmispec.IsDRANetwork(net) {
 			return true
 		}
 	}

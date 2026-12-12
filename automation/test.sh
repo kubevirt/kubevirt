@@ -92,8 +92,9 @@ case "$TARGET" in
     export KUBEVIRT_DEPLOY_ISTIO=true
     export KUBEVIRT_DEPLOY_NETWORK_RESOURCES_INJECTOR=true
     if [[ ${KUBEVIRT_SINGLE_STACK} != "true" ]]; then
-      export KUBEVIRT_NUM_SECONDARY_NICS=1
+      export KUBEVIRT_NUM_SECONDARY_NICS=2
       export KUBEVIRT_SECONDARY_IFACES_TO_IP=eth1
+      export KUBEVIRT_SECONDARY_IFACES_TO_BRIDGE=eth2
       export KUBEVIRT_DEPLOY_NET_DRA_DRIVER=true
     fi
     export KUBEVIRT_PROVIDER=${TARGET/-sig-network*/}
