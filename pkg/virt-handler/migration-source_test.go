@@ -997,6 +997,182 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			Expect(controller.updateStatus(vmi, domain)).To(Succeed())
 			Expect(vmi.Status.Phase).ToNot(Equal(v1.Succeeded))
 			Expect(vmi.Status.MigrationState.Failed).To(BeTrue())
+			// Ownership release only: SourceState stays for the sync controller.
+			Expect(vmi.Status.MigrationState.SourceState).ToNot(BeNil())
+			Expect(vmi.Status.MigrationState.TargetState).ToNot(BeNil())
+			Expect(vmi.Status.MigrationState.TargetState.NodeAddress).To(BeNil())
+			Expect(vmi.IsMigrationSource()).To(BeFalse())
+		})
+
+		It("preserves SourceState/TargetState on the pass that first sets Failed", func() {
+			syncAddress := "10.0.0.1:9185"
+			vmi := api2.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.Status.Phase = v1.Running
+			vmi.Status.NodeName = host
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				// Empty TargetNode forces failPostMigration on domainMigrated.
+				SourceNode: host,
+				SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						Node:         host,
+						SyncAddress:  &syncAddress,
+						MigrationUID: "source-migration-uid",
+					},
+				},
+				TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						SyncAddress:  &syncAddress,
+						MigrationUID: "target-migration-uid",
+					},
+				},
+			}
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = api.Shutoff
+			domain.Status.Reason = api.ReasonMigrated
+
+			Expect(controller.updateStatus(vmi, domain)).To(Succeed())
+			Expect(vmi.Status.MigrationState.Failed).To(BeTrue())
+			Expect(vmi.Status.MigrationState.Completed).To(BeTrue())
+			Expect(vmi.Status.MigrationState.EndTimestamp).ToNot(BeNil())
+			Expect(vmi.Status.MigrationState.SourceState).ToNot(BeNil(),
+				"first pass that sets Failed must keep SourceState so sync can still run")
+			Expect(vmi.Status.MigrationState.TargetState).ToNot(BeNil())
+			// failPostMigration + Failed-phase decentralized alignment each emit Migrated.
+			testutils.ExpectEvent(recorder, v1.Migrated.String())
+			testutils.ExpectEvent(recorder, v1.Migrated.String())
+		})
+
+		It("does not remigrate when a failed decentralized migration left the domain running", func() {
+			syncAddress := "10.0.0.1:9185"
+			targetNodeAddr := "10.0.0.2"
+			now := metav1.Now()
+			vmi := api2.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.Status.Phase = v1.Running
+			vmi.Status.NodeName = host
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				TargetNode:                     "othernode",
+				SourceNode:                     host,
+				TargetNodeAddress:              targetNodeAddr,
+				Completed:                      true,
+				Failed:                         true,
+				EndTimestamp:                   &now,
+				TargetDirectMigrationNodePorts: map[string]int{"49152": 49152},
+				SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						Node:         host,
+						SyncAddress:  &syncAddress,
+						MigrationUID: "source-migration-uid",
+					},
+				},
+				TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						Node:         "othernode",
+						SyncAddress:  &syncAddress,
+						MigrationUID: "target-migration-uid",
+					},
+					NodeAddress: &targetNodeAddr,
+				},
+			}
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = api.Running
+			domain.Status.Reason = api.ReasonUnknown
+
+			// processVMI must return without calling MigrateVirtualMachine.
+			Expect(controller.processVMI(vmi, domain)).To(Succeed())
+		})
+
+		It("clears TargetState.NodeAddress so the source leaves IsMigrationSource while keeping sync state", func() {
+			syncAddress := "10.0.0.1:9185"
+			targetNodeAddr := "10.0.0.2"
+			now := metav1.Now()
+			vmi := api2.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.ObjectMeta.ResourceVersion = "1"
+			vmi.Status.Phase = v1.Running
+			vmi.Status.NodeName = host
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				TargetNode:                     "othernode",
+				SourceNode:                     host,
+				TargetNodeAddress:              targetNodeAddr,
+				Completed:                      true,
+				Failed:                         true,
+				EndTimestamp:                   &now,
+				TargetDirectMigrationNodePorts: map[string]int{"49152": 49152},
+				SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						Node:         host,
+						SyncAddress:  &syncAddress,
+						MigrationUID: "source-migration-uid",
+					},
+				},
+				TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						Node:         "othernode",
+						SyncAddress:  &syncAddress,
+						MigrationUID: "target-migration-uid",
+					},
+					NodeAddress: &targetNodeAddr,
+				},
+			}
+			Expect(vmi.IsMigrationSource()).To(BeTrue())
+			Expect(vmi.IsDecentralizedMigration()).To(BeTrue())
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = api.Running
+			domain.Status.Reason = api.ReasonUnknown
+
+			addVMI(vmi, domain)
+			sanityExecute()
+
+			updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(updatedVMI.Status.MigrationState.Failed).To(BeTrue())
+			Expect(updatedVMI.Status.MigrationState.SourceState).ToNot(BeNil(), "SourceState kept for the sync controller")
+			Expect(updatedVMI.Status.MigrationState.TargetState).ToNot(BeNil())
+			Expect(updatedVMI.Status.MigrationState.TargetState.NodeAddress).To(BeNil())
+			Expect(updatedVMI.IsMigrationSource()).To(BeFalse())
+			Expect(updatedVMI.IsDecentralizedMigration()).To(BeTrue(), "SyncAddress kept for peer sync")
+			Expect(updatedVMI.Status.Phase).To(Equal(v1.Running))
+		})
+
+		It("clears sticky TargetState when SourceState is already gone", func() {
+			syncAddress := "10.0.0.1:9185"
+			targetNodeAddr := "10.0.0.2"
+			now := metav1.Now()
+			vmi := api2.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.Status.Phase = v1.Running
+			vmi.Status.NodeName = host
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				TargetNode:   "othernode",
+				SourceNode:   host,
+				Completed:    true,
+				Failed:       true,
+				EndTimestamp: &now,
+				// SourceState already cleared; peer restored TargetState only.
+				TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
+					VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+						Node:         "othernode",
+						SyncAddress:  &syncAddress,
+						MigrationUID: "target-migration-uid",
+					},
+					NodeAddress: &targetNodeAddr,
+				},
+			}
+			Expect(vmi.IsMigrationSource()).To(BeTrue())
+			Expect(vmi.IsDecentralizedMigration()).To(BeFalse())
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = api.Running
+			domain.Status.Reason = api.ReasonUnknown
+
+			Expect(controller.updateStatus(vmi, domain)).To(Succeed())
+			Expect(vmi.Status.MigrationState.TargetState).To(BeNil())
+			Expect(vmi.IsMigrationSource()).To(BeFalse())
 		})
 	})
 })

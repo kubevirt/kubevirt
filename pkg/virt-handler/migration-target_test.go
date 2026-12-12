@@ -1161,12 +1161,26 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		}
 		vmi.Status.NodeName = "othernode"
 		vmi.Labels[v1.MigrationTargetNodeNameLabel] = host
+		syncAddr := "10.0.0.1:9185"
+		nodeAddr := "10.0.0.2"
 		vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
 			TargetNode:   host,
 			SourceNode:   "othernode",
 			MigrationUID: "123",
 			Failed:       true,
+			Completed:    true,
 			EndTimestamp: new(metav1.Now()),
+			SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
+				VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+					SyncAddress: &syncAddr,
+				},
+			},
+			TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
+				VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+					SyncAddress: &syncAddr,
+				},
+				NodeAddress: &nodeAddr,
+			},
 		}
 		vmi = addActivePods(vmi, podTestUUID, host)
 
@@ -1179,6 +1193,9 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(updatedVMI.Labels).To(Not(HaveKey(v1.MigrationTargetNodeNameLabel)))
 		Expect(updatedVMI.Annotations).To(HaveKey(v1.CreateMigrationTarget))
+		Expect(updatedVMI.Status.MigrationState.SourceState).To(BeNil())
+		Expect(updatedVMI.Status.MigrationState.TargetState).To(BeNil())
+		Expect(updatedVMI.IsDecentralizedMigration()).To(BeFalse())
 	})
 
 	It("should preserve ghost record on successful migration cleanup", func() {
@@ -1257,6 +1274,8 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		vmi.Status.NodeName = host
 		vmi.Labels[v1.MigrationTargetNodeNameLabel] = host
 		pastTime := metav1.NewTime(metav1.Now().Add(time.Duration(-10) * time.Second))
+		syncAddr := "10.0.0.1:9185"
+		nodeAddr := "127.0.0.1"
 		vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
 			TargetNode:               host,
 			TargetNodeAddress:        "127.0.0.1:12345",
@@ -1266,6 +1285,17 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			StartTimestamp:           &pastTime,
 			EndTimestamp:             new(metav1.Now()),
 			Completed:                true,
+			SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
+				VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+					SyncAddress: &syncAddr,
+				},
+			},
+			TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
+				VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+					SyncAddress: &syncAddr,
+				},
+				NodeAddress: &nodeAddr,
+			},
 		}
 		vmi = addActivePods(vmi, podTestUUID, host)
 
@@ -1278,6 +1308,9 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(updatedVMI.Labels).To(Not(HaveKey(v1.MigrationTargetNodeNameLabel)))
 		Expect(updatedVMI.Annotations).To(Not(HaveKey(v1.CreateMigrationTarget)))
+		Expect(updatedVMI.Status.MigrationState.SourceState).To(BeNil())
+		Expect(updatedVMI.Status.MigrationState.TargetState).To(BeNil())
+		Expect(updatedVMI.IsDecentralizedMigration()).To(BeFalse())
 	})
 
 	Context("migrationProxyKey", func() {

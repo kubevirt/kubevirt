@@ -212,6 +212,11 @@ func (c *MigrationSourceController) failPostMigration(vmi *v1.VirtualMachineInst
 }
 
 func (c *MigrationSourceController) updateStatus(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
+	// Capture before this pass may set Failed (e.g. failPostMigration). Ownership
+	// release (NodeAddress clear) must wait until Failed was already on the VMI so
+	// a prior reconcile left SourceState present for the sync controller to push.
+	alreadyFailed := vmi.Status.MigrationState != nil && vmi.Status.MigrationState.Failed
+
 	c.setMigrationProgressStatus(vmi, domain)
 
 	// Once the domain has migrated off this node, finalize the source-side handoff:
@@ -277,7 +282,45 @@ func (c *MigrationSourceController) updateStatus(vmi *v1.VirtualMachineInstance,
 		c.recorder.Event(vmi, k8sv1.EventTypeWarning, v1.Migrated.String(), "The VirtualMachineInstance's decentralized migration failed due to the source VMI being failed.")
 	}
 
+	// On success leave SourceState/TargetState in place: the source VM's Halted
+	// runstrategy still keys off IsDecentralizedMigration(). alreadyFailed ensures
+	// we do not touch ownership in the same pass that first sets Failed (see above).
+	// Full SourceState/TargetState teardown after a failure is owned by the
+	// synchronization controller once it has pushed status to the peer.
+	c.releaseFailedDecentralizedMigrationOwnership(vmi, alreadyFailed)
+
 	return nil
+}
+
+// releaseFailedDecentralizedMigrationOwnership flips IsMigrationSource() false after a
+// failed decentralized migration so the VM controller can reclaim a still-running
+// guest. It clears TargetState.NodeAddress (and sticky TargetState if SourceState is
+// already gone). SyncAddress / SourceState stay until the synchronization controller
+// clears them after the peer push.
+func (c *MigrationSourceController) releaseFailedDecentralizedMigrationOwnership(vmi *v1.VirtualMachineInstance, alreadyFailed bool) {
+	if !alreadyFailed {
+		return
+	}
+	ms := vmi.Status.MigrationState
+	if !isMigrationDone(ms) {
+		return
+	}
+
+	// Sticky TargetState after sync cleared SourceState but a peer restore raced:
+	// IsDecentralizedMigration is false, yet NodeAddress can still keep
+	// IsMigrationSource true and strand ownership on the source controller.
+	if ms.SourceState == nil {
+		if ms.TargetState != nil {
+			c.logger.Object(vmi).V(2).Info("clearing sticky TargetState after failed decentralized migration")
+			ms.TargetState = nil
+		}
+		return
+	}
+
+	if ms.TargetState != nil && ms.TargetState.NodeAddress != nil {
+		c.logger.Object(vmi).V(2).Info("clearing TargetState.NodeAddress to release IsMigrationSource after failed decentralized migration")
+		ms.TargetState.NodeAddress = nil
+	}
 }
 
 func (c *MigrationSourceController) sync(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
@@ -358,7 +401,8 @@ func (c *MigrationSourceController) execute(state *vmiState) error {
 		c.migrationProxy.StopSourceListener(string(vmi.UID))
 		// Completed/EndTimestamp can be synced onto the source VMI before this
 		// controller observes the migrated domain. Still run sync so updateStatus
-		// can mark a decentralized source VMI as Succeeded.
+		// can mark a decentralized source VMI as Succeeded, or clear ephemeral
+		// SourceState/TargetState after a failure.
 		if vmi.IsDecentralizedMigration() {
 			return c.sync(vmi.DeepCopy(), domain)
 		}
@@ -530,6 +574,13 @@ func isMigrationDone(state *v1.VirtualMachineInstanceMigrationState) bool {
 }
 
 func (c *MigrationSourceController) processVMI(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
+	// A finished migration (including a failed one that left the guest running
+	// on the source) must not start another migrateVMI pass. execute() still
+	// calls sync after isMigrationDone so updateStatus / state cleanup can run.
+	if isMigrationDone(vmi.Status.MigrationState) {
+		return nil
+	}
+
 	domainAlive := domain != nil &&
 		domain.Status.Status != api.Shutoff &&
 		domain.Status.Status != api.Crashed &&
