@@ -21,6 +21,7 @@ package libvmifact
 
 import (
 	"encoding/base64"
+	"fmt"
 
 	kvirtv1 "kubevirt.io/api/core/v1"
 
@@ -48,6 +49,33 @@ func NewFedora(opts ...libvmi.Option) *kvirtv1.VirtualMachineInstance {
 		libvmi.WithContainerDisk("disk0", cd.ContainerDiskFor(cd.ContainerDiskFedoraTestTooling)),
 	}
 	opts = append(fedoraOptions, opts...)
+	return libvmi.New(opts...)
+}
+
+// NewFedoraKernel instantiates a new Fedora based VMI configuration with kernel boot,
+// building its extra properties based on the specified With* options.
+// This image has tooling for the guest agent, stress, SR-IOV and more.
+func NewKernelBootFedora(opts ...libvmi.Option) *kvirtv1.VirtualMachineInstance {
+	fedoraOptions := []libvmi.Option{
+		libvmi.WithMemoryRequest(FedoraMemory),
+		libvmi.WithRng(),
+		libvmi.WithContainerDisk("disk0", cd.ContainerDiskFor(cd.KernelBootFedora)),
+	}
+	opts = append(fedoraOptions, opts...)
+
+	// fedora cloud 45
+	const rootUUID = "89f8a76e-bfd7-4e60-89f8-b1769a33429a"
+	kernelBootOptions := []libvmi.Option{
+		libvmi.WithKernelBoot(
+			cd.ContainerDiskFor(cd.KernelBootFedora),
+			"/boot/vmlinuz",
+			"/boot/initramfs",
+			// NOTE: may need to provide root UUID for fedora 44 fs to mount properly
+			fmt.Sprintf("console=ttyS0 rootflags=subvol=root root=UUID=%s", rootUUID),
+		),
+	}
+	opts = append(opts, kernelBootOptions...)
+
 	return libvmi.New(opts...)
 }
 

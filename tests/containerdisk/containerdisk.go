@@ -41,6 +41,7 @@ const (
 	ContainerDiskUbuntu            ContainerDisk = "ubuntu"
 	KernelBoot                     ContainerDisk = "alpine-ext-kernel-boot-demo"
 	KernelBootS390xGuestless       ContainerDisk = "s390x-guestless-kernel"
+	KernelBootFedora               ContainerDisk = "fedora-kernel-boot"
 )
 
 const (
@@ -84,6 +85,8 @@ func ContainerDiskFromRegistryFor(registry string, name ContainerDisk) string {
 		return fmt.Sprintf("%s/s390x-guestless-kernel:%s", registry, flags.KubeVirtUtilityVersionTag)
 	case ContainerDiskUbuntu:
 		return fmt.Sprintf("%s/ubuntu:24.04", registry)
+	case KernelBootFedora:
+		return fmt.Sprintf("%s/fedora-kernel-boot:%s", registry, flags.KubeVirtUtilityVersionTag)
 	}
 
 	panic(fmt.Sprintf("Unsupported registry disk %s", name))

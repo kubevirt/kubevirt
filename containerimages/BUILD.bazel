@@ -85,6 +85,12 @@ kubevirt_image(
     visibility = ["//visibility:public"],
 )
 
+# kubevirt_image(
+#     name = "fedora-kernel-boot",
+#     base = "@fedora-kernel-boot",
+#     visibility = ["//visibility:public"],
+# )
+
 kubevirt_image(
     name = "alpine-with-test-tooling",
     base = select({
