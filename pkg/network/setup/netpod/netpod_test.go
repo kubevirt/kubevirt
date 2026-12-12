@@ -28,11 +28,10 @@ import (
 
 	vishnetlink "github.com/vishvananda/netlink"
 
+	v1 "kubevirt.io/api/core/v1"
+
 	dutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	kfs "kubevirt.io/kubevirt/pkg/os/fs"
-	"kubevirt.io/kubevirt/pkg/pointer"
-
-	v1 "kubevirt.io/api/core/v1"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -402,7 +401,7 @@ var _ = Describe("netpod", func() {
 					},
 				},
 				LinuxStack: nmstate.LinuxStack{IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore: pointer.P(procsys.ARPReplyMode1),
+					ArpIgnore: new(procsys.ARPReplyMode1),
 				}},
 			}),
 		)
@@ -555,7 +554,7 @@ var _ = Describe("netpod", func() {
 					},
 				},
 				LinuxStack: nmstate.LinuxStack{IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore: pointer.P(procsys.ARPReplyMode1),
+					ArpIgnore: new(procsys.ARPReplyMode1),
 				}},
 			}),
 		)
@@ -1922,7 +1921,7 @@ var _ = Describe("netpod", func() {
 						},
 					},
 					LinuxStack: nmstate.LinuxStack{IPv4: nmstate.LinuxStackIP4{
-						ArpIgnore: pointer.P(procsys.ARPReplyMode1),
+						ArpIgnore: new(procsys.ARPReplyMode1),
 					}},
 				},
 			))

@@ -27,8 +27,6 @@ import (
 
 	k8serrors "k8s.io/apimachinery/pkg/util/errors"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
-
 	"kubevirt.io/kubevirt/pkg/network/cache"
 	"kubevirt.io/kubevirt/pkg/network/driver/nmstate"
 	"kubevirt.io/kubevirt/pkg/network/driver/procsys"
@@ -273,7 +271,7 @@ func (n NetPod) composeDesiredSpec(currentStatus *nmstate.Status) (*nmstate.Spec
 			ifacesSpec, err = n.bridgeBindingSpec(podIfaceName, ifIndex, podIfaceStatusByName)
 
 			if nmstate.AnyInterface(ifacesSpec, hasIP4GlobalUnicast) {
-				spec.LinuxStack.IPv4.ArpIgnore = pointer.P(procsys.ARPReplyMode1)
+				spec.LinuxStack.IPv4.ArpIgnore = new(procsys.ARPReplyMode1)
 			}
 
 			if iface.State == v1.InterfaceStateAbsent {
@@ -313,7 +311,7 @@ func (n NetPod) composeDesiredSpec(currentStatus *nmstate.Status) (*nmstate.Spec
 				}
 				ifacesSpec, err = n.managedTapSpec(podIfaceName, ifIndex, podIfaceStatusByName)
 				if nmstate.AnyInterface(ifacesSpec, hasIP4GlobalUnicast) {
-					spec.LinuxStack.IPv4.ArpIgnore = pointer.P(procsys.ARPReplyMode1)
+					spec.LinuxStack.IPv4.ArpIgnore = new(procsys.ARPReplyMode1)
 				}
 			}
 		default:
