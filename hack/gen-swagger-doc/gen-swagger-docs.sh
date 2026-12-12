@@ -40,17 +40,38 @@ SWAGGER_JSON="api/openapi-spec/swagger.json"
 java --add-opens java.base/java.lang=ALL-UNNAMED \
     -jar /opt/swagger2markup-cli/swagger2markup-cli-1.3.3.jar convert -i $SWAGGER_JSON -d $WORKDIR/
 
-#insert a TOC for top level API objects
+#insert a TOC for top level API objects, grouped by API group
 buf="${HEADER}${HEADER} Top Level API Objects\n\n"
-top_level_models=$(grep '&[A-Za-z]*{},' staging/src/kubevirt.io/api/core/${VERSION}/types.go | sed 's/.*&//;s/{},//')
-
-# check if the top level models exist in the definitions.$SUFFIX. If they exist,
-# their name will be <version>.<model_name>
-for m in $top_level_models; do
-    if grep -xq "${HEADER}${HEADER}${HEADER} ${VERSION}.$m" "$WORKDIR/definitions.${SUFFIX}"; then
-        buf+="$(eval echo $LINK1_TEMPLATE)\n"
+# The top level objects are the types registered with the scheme in the
+# register.go of each API group version under staging/src/kubevirt.io/api.
+# Each group version with objects in the spec gets its own section, named
+# after the group's GroupName and the version (e.g. backup.kubevirt.io/v1beta1).
+# Directories that register no scheme types, e.g. the apitesting fixtures,
+# have no register.go and are skipped. Group versions that are not part of
+# the generated spec, e.g. older alpha versions of a group, are dropped by
+# the existence check below.
+api_root="staging/src/kubevirt.io/api"
+# core first, then the remaining API groups in alphabetical order
+while read -r version_register; do
+    version_dir="$(dirname "$version_register")"
+    version="$(basename "$version_dir")"
+    group_dir="$(dirname "$version_dir")"
+    group_name="$(awk -F'"' '/GroupName[[:space:]]*=/ {print $2; exit}' "${group_dir}/register.go")"
+    links=""
+    # check if the top level objects exist in the definitions.$SUFFIX. If they
+    # exist, their name will be <version>.<object_name>
+    for object in $(grep -o '&[A-Za-z]*{},' "$version_register" | tr -d '&{},'); do
+        if grep -xq "${HEADER}${HEADER}${HEADER} ${version}.${object}" "$WORKDIR/definitions.${SUFFIX}"; then
+            links+="$(m="$object" VERSION="${version}" eval echo "$LINK1_TEMPLATE")\n"
+        fi
+    done
+    if [ -n "$links" ]; then
+        buf+="${HEADER}${HEADER}${HEADER} ${group_name}/${version}\n\n${links}\n"
     fi
-done
+done < <(
+    find "${api_root}"/core/*/ -name register.go
+    find "${api_root}"/*/*/ -name register.go ! -path "${api_root}/core/*" | sort
+)
 sed -i "1i $buf" "$WORKDIR/definitions.${SUFFIX}"
 
 # change the title of paths.adoc from "paths" to "operations"
