@@ -3,6 +3,7 @@ package apply
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/openshift/library-go/pkg/operator/resource/resourcemerge"
 
@@ -45,8 +46,38 @@ func needsSubresourceStatusDisable(crdTargetVersion *extv1.CustomResourceDefinit
 		(crdTargetVersion.Subresources != nil && crdTargetVersion.Subresources.Status != nil)
 }
 
-func patchCRD(client clientset.Interface, crd *extv1.CustomResourceDefinition, ops []patch.PatchOption) (*extv1.CustomResourceDefinition, error) {
+// preserveStoredCRDVersions keeps definitions Kubernetes still needs to read
+// persisted objects. The API server rejects updates that omit a version listed
+// in status.storedVersions. Keep missing definitions unserved and non-storage
+// until migration clears their history, without changing either input.
+func preserveStoredCRDVersions(crd, cachedCrd *extv1.CustomResourceDefinition) (*extv1.CustomResourceDefinition, error) {
+	updated := crd
+	for _, storedVersion := range cachedCrd.Status.StoredVersions {
+		hasName := func(v extv1.CustomResourceDefinitionVersion) bool { return v.Name == storedVersion }
+		if slices.ContainsFunc(updated.Spec.Versions, hasName) {
+			continue
+		}
+		index := slices.IndexFunc(cachedCrd.Spec.Versions, hasName)
+		if index == -1 {
+			return nil, fmt.Errorf("unable to patch crd %s: %s is recorded in status.storedVersions but its definition is missing from spec.versions; restore the version definition before retrying", crd.Name, storedVersion)
+		}
+		if updated == crd {
+			updated = crd.DeepCopy()
+		}
+		version := cachedCrd.Spec.Versions[index].DeepCopy()
+		version.Served = false
+		version.Storage = false
+		updated.Spec.Versions = append(updated.Spec.Versions, *version)
+	}
+	return updated, nil
+}
+
+func patchCRD(client clientset.Interface, crd, cachedCrd *extv1.CustomResourceDefinition, ops []patch.PatchOption) (*extv1.CustomResourceDefinition, error) {
 	name := crd.GetName()
+	crd, err := preserveStoredCRDVersions(crd, cachedCrd)
+	if err != nil {
+		return nil, err
+	}
 	ops = append(ops, patch.WithReplace("/spec", crd.Spec))
 	patchBytes, err := patch.New(ops...).GeneratePayload()
 	if err != nil {
@@ -115,7 +146,7 @@ func (r *Reconciler) createOrUpdateCrd(crd *extv1.CustomResourceDefinition) erro
 		}
 	}
 	// Add Labels and Annotations Patches
-	crd, err := patchCRD(client, crd, createLabelsAndAnnotationsPatch(&crd.ObjectMeta))
+	crd, err := patchCRD(client, crd, cachedCrd, createLabelsAndAnnotationsPatch(&crd.ObjectMeta))
 	if err != nil {
 		return err
 	}
@@ -155,7 +186,7 @@ func (r *Reconciler) rolloutNonCompatibleCRDChange(crd *extv1.CustomResourceDefi
 			return nil
 		}
 		// enable the status subresources now, in case that they were disabled before
-		if _, err := patchCRD(client, crd, []patch.PatchOption{}); err != nil {
+		if _, err := patchCRD(client, crd, cachedCrd, []patch.PatchOption{}); err != nil {
 			return err
 		}
 
