@@ -3,6 +3,7 @@ package tests_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	k8sv1 "k8s.io/api/core/v1"
@@ -157,6 +158,11 @@ var _ = Describe("[sig-compute]VM state", func() {
 				switch op {
 				case "migrate":
 					migrateVMI(vmi)
+					if !shouldBeRWX {
+						Eventually(func() error { return vmStateVolumeConsistent(virtClient, vm.Namespace, vm.Name) }).
+							WithTimeout(60*time.Second).WithPolling(2*time.Second).
+							Should(Succeed(), "VirtualMachineStateVolume should be consistent and point to a live PVC after RWO migration")
+					}
 				case "restart":
 					vm = libvmops.StopVirtualMachine(vm)
 					startVM(vm)
@@ -224,3 +230,49 @@ var _ = Describe("[sig-compute]VM state", func() {
 		})
 	})
 })
+
+// vmStateVolumeConsistent checks that VMI and VM VirtualMachineStateVolume agree
+// and that the referenced backend PVC is not terminating.
+func vmStateVolumeConsistent(virtClient kubecli.KubevirtClient, vmNamespace, vmName string) error {
+	vmi, err := virtClient.VirtualMachineInstance(vmNamespace).Get(context.Background(), vmName, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	vm, err := virtClient.VirtualMachine(vmNamespace).Get(context.Background(), vmName, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	if vmi.Status.VirtualMachineStateVolume == nil ||
+		vmi.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo == nil {
+		return fmt.Errorf("VMI.VirtualMachineStateVolume not yet set")
+	}
+	if vm.Status.VirtualMachineStateVolume == nil ||
+		vm.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo == nil {
+		return fmt.Errorf("VM.VirtualMachineStateVolume not yet set")
+	}
+	vmiClaim := vmi.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName
+	vmClaim := vm.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName
+	if vmiClaim != vmClaim {
+		return fmt.Errorf("VMI (%s) and VM (%s) VirtualMachineStateVolume mismatch", vmiClaim, vmClaim)
+	}
+	for _, vs := range vmi.Status.VolumeStatus {
+		if strings.HasPrefix(vs.Name, "persistent-state-for") {
+			if vs.PersistentVolumeClaimInfo == nil {
+				return fmt.Errorf("VolumeStatus backend entry has no PVC info")
+			}
+			if vs.PersistentVolumeClaimInfo.ClaimName != vmiClaim {
+				return fmt.Errorf("VolumeStatus (%s) and VirtualMachineStateVolume (%s) ClaimName mismatch",
+					vs.PersistentVolumeClaimInfo.ClaimName, vmiClaim)
+			}
+			break
+		}
+	}
+	pvc, err := virtClient.CoreV1().PersistentVolumeClaims(vmNamespace).Get(context.Background(), vmClaim, metav1.GetOptions{})
+	if err != nil {
+		return fmt.Errorf("backend PVC %s not found: %v", vmClaim, err)
+	}
+	if pvc.DeletionTimestamp != nil {
+		return fmt.Errorf("backend PVC %s is still terminating", vmClaim)
+	}
+	return nil
+}
