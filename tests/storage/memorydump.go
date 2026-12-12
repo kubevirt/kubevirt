@@ -272,7 +272,7 @@ var _ = Describe(SIG("Memory dump", func() {
 
 		It("[test_id:8502]Run multiple memory dumps", decorators.StorageCritical, func() {
 			previousOutput := ""
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				By("Running memory dump number: " + strconv.Itoa(i))
 				if i > 0 {
 					// Running memory dump to the same pvc doesnt require claim name

@@ -40,7 +40,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -495,14 +494,14 @@ var _ = Describe(SIG("Hotplug", func() {
 		)
 		testVolumes := make([]string, 0)
 		dvNames := make([]string, 0)
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			volumeName := fmt.Sprintf("volume%d", i)
 			dv := createDataVolumeAndWaitForImport(sc, volumeMode)
 			testVolumes = append(testVolumes, volumeName)
 			dvNames = append(dvNames, dv.Name)
 		}
 
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			By("Adding volume " + strconv.Itoa(i) + " to running VM, dv name:" + dvNames[i])
 			addVolumeFunc(obj.GetName(), obj.GetNamespace(), testVolumes[i], dvNames[i], v1.DiskBusSCSI, false, "")
 		}
@@ -764,7 +763,7 @@ var _ = Describe(SIG("Hotplug", func() {
 				libwait.WithTimeout(240),
 			)
 			dvNames := make([]string, 0)
-			for i := 0; i < numDVs; i++ {
+			for range numDVs {
 				dv := libdv.NewDataVolume(
 					libdv.WithBlankImageSource(),
 					libdv.WithStorage(libdv.StorageWithStorageClass(sc), libdv.StorageWithVolumeSize(cd.BlankVolumeSize)),
@@ -775,7 +774,7 @@ var _ = Describe(SIG("Hotplug", func() {
 				dvNames = append(dvNames, dv.Name)
 			}
 
-			for i := 0; i < numDVs; i++ {
+			for i := range numDVs {
 				By("Adding volume " + strconv.Itoa(i) + " to running VM, dv name:" + dvNames[i])
 				addDVVolumeVM(vm.Name, vm.Namespace, dvNames[i], dvNames[i], v1.DiskBusSCSI, false, "")
 			}
@@ -989,7 +988,7 @@ var _ = Describe(SIG("Hotplug", func() {
 					libwait.WithTimeout(240),
 				)
 				testVolumes := make([]string, 0)
-				for i := 0; i < 5; i++ {
+				for i := range 5 {
 					volumeName := fmt.Sprintf("volume%d", i)
 					dv := createDataVolumeAndWaitForImport(scForVolumeMode(volumeMode), volumeMode)
 					By(addingVolumeRunningVM)
@@ -1051,7 +1050,7 @@ var _ = Describe(SIG("Hotplug", func() {
 				dvReadyChannel := make(chan int, howManyVolumes)
 
 				wg.Add(howManyVolumes)
-				for i := 0; i < howManyVolumes; i++ {
+				for i := range howManyVolumes {
 					testVolumes[i] = fmt.Sprintf("volume%d", i)
 
 					By("Creating Volume" + testVolumes[i])
@@ -1216,7 +1215,7 @@ var _ = Describe(SIG("Hotplug", func() {
 				libstorage.VerifyVolumeStatus(virtClient, vmi, v1.VolumeReady, "", true, "block", "fs")
 				targets := libstorage.GetVolumeTargetPaths(virtClient, vmi, true, "block", "fs")
 				Expect(targets).To(HaveLen(2), "expected exactly two hotplug volume targets")
-				for i := 0; i < 2; i++ {
+				for i := range 2 {
 					verifyVolumeAccessible(vmi, targets[i])
 				}
 				verifySingleAttachmentPod(virtClient, vmi)
@@ -1225,7 +1224,7 @@ var _ = Describe(SIG("Hotplug", func() {
 				verifyVolumeAndDiskVMRemoved(vm, "block")
 				verifyVolumeAndDiskVMRemoved(vm, "fs")
 
-				for i := 0; i < 2; i++ {
+				for i := range 2 {
 					verifyVolumeNolongerAccessible(vmi, targets[i])
 				}
 			})
@@ -1886,7 +1885,7 @@ var _ = Describe(SIG("Hotplug", func() {
 					Name: claimName,
 				},
 			}, false, false, "")
-			avr.Disk.DedicatedIOThread = pointer.P(true)
+			avr.Disk.DedicatedIOThread = new(true)
 
 			addVolumeVMWithSource(name, namespace, avr)
 		}
@@ -1985,7 +1984,7 @@ var _ = Describe(SIG("Hotplug", func() {
 				kv := libkubevirt.GetCurrentKv(virtClient)
 				config := kv.Spec.Configuration
 				config.MultiIOThreadAutoPolicy = &v1.MultiIOThreadAutoPolicy{
-					Enabled: pointer.P(true),
+					Enabled: new(true),
 				}
 				kvconfig.UpdateKubeVirtConfigValueAndWait(config)
 			}
@@ -2376,7 +2375,7 @@ func deleteAttachmentPod(virtClient kubecli.KubevirtClient, vmi *v1.VirtualMachi
 	Expect(podName).ToNot(BeEmpty(), "attachment pod name should not be empty for VMI %s/%s", vmi.Namespace, vmi.Name)
 	foreGround := metav1.DeletePropagationForeground
 	err := virtClient.CoreV1().Pods(vmi.Namespace).Delete(context.Background(), podName, metav1.DeleteOptions{
-		GracePeriodSeconds: pointer.P(int64(0)),
+		GracePeriodSeconds: new(int64(0)),
 		PropagationPolicy:  &foreGround,
 	})
 	Expect(err).ToNot(HaveOccurred(), "failed to delete attachment pod %s in namespace %s", podName, vmi.Namespace)

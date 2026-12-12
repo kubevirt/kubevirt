@@ -41,7 +41,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -67,7 +66,7 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 		return &k8sv1.PersistentVolumeClaimTemplate{
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				AccessModes:      []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce},
-				StorageClassName: pointer.P(storageClass),
+				StorageClassName: new(storageClass),
 				Resources: k8sv1.VolumeResourceRequirements{
 					Requests: k8sv1.ResourceList{
 						k8sv1.ResourceStorage: resource.MustParse("128Mi"),
@@ -79,10 +78,10 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 
 	newPersistentFedora := func(opts ...libvmi.Option) *v1.VirtualMachineInstance {
 		vmi := libvmifact.NewFedora(opts...)
-		vmi.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+		vmi.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 		vmi.Spec.Domain.Firmware = &v1.Firmware{
 			Bootloader: &v1.Bootloader{
-				EFI: &v1.EFI{SecureBoot: pointer.P(false), Persistent: pointer.P(true)},
+				EFI: &v1.EFI{SecureBoot: new(false), Persistent: new(true)},
 			},
 		}
 		return vmi
@@ -94,7 +93,7 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 		vmi.Spec.Domain.Devices.TPM = &v1.TPMDevice{}
 		vmi.Spec.Domain.Firmware = &v1.Firmware{
 			Bootloader: &v1.Bootloader{
-				EFI: &v1.EFI{SecureBoot: pointer.P(false)},
+				EFI: &v1.EFI{SecureBoot: new(false)},
 			},
 		}
 		return vmi
@@ -586,7 +585,7 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 			Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).ToNot(Equal(originalPVCName))
 
 			By("Starting the restored VM and verifying the cloned state is intact")
-			newVM.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+			newVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 			newVM, err = virtClient.VirtualMachine(newVM.Namespace).Update(context.Background(), newVM, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Eventually(matcher.ThisVM(newVM)).WithTimeout(360 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())
