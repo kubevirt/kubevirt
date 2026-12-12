@@ -40,13 +40,22 @@ import (
 
 var ListProcesses = ps.Processes
 
+// PodIsolation is the subset of isolation details needed by this package.
+type PodIsolation interface {
+	Pid() int
+	PPid() int
+}
+
+// PodIsolationDetector detects pod isolation for a VMI.
+type PodIsolationDetector func(vmi *v1.VirtualMachineInstance) (PodIsolation, error)
+
 type KvmVirtRuntime struct {
-	podIsolationDetector isolation.PodIsolationDetector
+	podIsolationDetector PodIsolationDetector
 	logger               *log.FilteredLogger
 	KvmHypervisorBackend
 }
 
-func NewKvmVirtRuntime(podIsoDetector isolation.PodIsolationDetector, logger *log.FilteredLogger) *KvmVirtRuntime {
+func NewKvmVirtRuntime(podIsoDetector PodIsolationDetector, logger *log.FilteredLogger) *KvmVirtRuntime {
 	return &KvmVirtRuntime{
 		podIsolationDetector: podIsoDetector,
 		logger:               logger,
@@ -59,7 +68,7 @@ func (k *KvmVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config 
 		return nil
 	}
 
-	isolationResult, err := k.podIsolationDetector.Detect(vmi)
+	isolationResult, err := k.podIsolationDetector(vmi)
 	if err != nil {
 		return err
 	}
@@ -72,7 +81,7 @@ func (k *KvmVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config 
 		!vmi.Status.MigrationState.TargetNodeDomainDetected
 	var targetProcess ps.Process
 	if vmi.IsRunning() && !isMigrationTargetAwaitingDomain {
-		targetProcess, err = GetQEMUProcess(isolationResult)
+		targetProcess, err = GetQEMUProcess(isolationResult.PPid())
 		if err != nil {
 			return err
 		}
@@ -127,13 +136,13 @@ func (k *KvmVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgro
 }
 
 func (k *KvmVirtRuntime) affinePitThread(vmi *v1.VirtualMachineInstance) error {
-	res, err := k.podIsolationDetector.Detect(vmi)
+	res, err := k.podIsolationDetector(vmi)
 	if err != nil {
 		return err
 	}
 	var Mask unix.CPUSet
 	Mask.Zero()
-	qemuprocess, err := GetQEMUProcess(res)
+	qemuprocess, err := GetQEMUProcess(res.PPid())
 	if err != nil {
 		return err
 	}
@@ -142,7 +151,7 @@ func (k *KvmVirtRuntime) affinePitThread(vmi *v1.VirtualMachineInstance) error {
 		return nil
 	}
 
-	pitpid, err := KvmPitPid(res)
+	pitpid, err := KvmPitPid(res.PPid())
 	if err != nil {
 		return err
 	}
@@ -239,20 +248,20 @@ func (k *KvmVirtRuntime) configureHousekeepingCgroup(vmi *v1.VirtualMachineInsta
 var qemuProcessExecutablePrefixes = []string{"qemu-system", "qemu-kvm"}
 
 // GetQEMUProcess encapsulates and exposes the logic to retrieve the QEMU process ID
-func GetQEMUProcess(r isolation.IsolationResult) (ps.Process, error) {
+func GetQEMUProcess(ppid int) (ps.Process, error) {
 	processes, err := ps.Processes()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all processes: %v", err)
 	}
-	qemuProcess, err := common.FindIsolatedQemuProcess(qemuProcessExecutablePrefixes, processes, r.PPid())
+	qemuProcess, err := common.FindIsolatedQemuProcess(qemuProcessExecutablePrefixes, processes, ppid)
 	if err != nil {
 		return nil, err
 	}
 	return qemuProcess, nil
 }
 
-func KvmPitPid(r isolation.IsolationResult) (int, error) {
-	qemuprocess, err := GetQEMUProcess(r)
+func KvmPitPid(ppid int) (int, error) {
+	qemuprocess, err := GetQEMUProcess(ppid)
 	if err != nil {
 		return -1, err
 	}

@@ -27,28 +27,38 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	gomock "go.uber.org/mock/gomock"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/api"
 
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/unsafepath"
-	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 )
 
 var _ = Describe("Console handler", func() {
 	var (
-		ctrl                  *gomock.Controller
-		mockIsolationDetector *isolation.MockPodIsolationDetector
-		mockIsolationResult   *isolation.MockIsolationResult
-		handler               *ConsoleHandler
+		detectErr       error
+		mountRoot       *safepath.Path
+		mountRootErr    error
+		mountRootCalled bool
+		handler         *ConsoleHandler
 	)
 
 	BeforeEach(func() {
-		ctrl = gomock.NewController(GinkgoT())
-		mockIsolationDetector = isolation.NewMockPodIsolationDetector(ctrl)
-		mockIsolationResult = isolation.NewMockIsolationResult(ctrl)
-		handler = NewConsoleHandler(mockIsolationDetector, nil, nil)
+		detectErr = nil
+		mountRoot = nil
+		mountRootErr = nil
+		mountRootCalled = false
+		detect := func(_ *v1.VirtualMachineInstance) (PodIsolation, error) {
+			if detectErr != nil {
+				return nil, detectErr
+			}
+			return fakePodIsolation{mountRoot: func() (*safepath.Path, error) {
+				mountRootCalled = true
+				return mountRoot, mountRootErr
+			}}, nil
+		}
+		handler = NewConsoleHandler(detect, nil, nil)
 	})
 
 	Describe("getUnixSocketPath", func() {
@@ -67,29 +77,30 @@ var _ = Describe("Console handler", func() {
 
 			root, err := safepath.JoinAndResolveWithRelativeRoot(tmpDir)
 			Expect(err).ToNot(HaveOccurred())
-			mockIsolationDetector.EXPECT().Detect(vmi).Return(mockIsolationResult, nil)
-			mockIsolationResult.EXPECT().MountRoot().Return(root, nil)
+			mountRoot = root
 
 			p, err := handler.getUnixSocketPath(vmi, "virt-serial0")
 			Expect(err).ToNot(HaveOccurred())
+			Expect(mountRootCalled).To(BeTrue())
 			Expect(unsafepath.UnsafeAbsolute(p.Raw())).To(Equal(filepath.Join(tmpDir, "run", "kubevirt-private", string(vmi.UID), "virt-serial0")))
 		})
 
 		It("should fail when Detect returns an error", func() {
 			vmi := api.NewMinimalVMI("testvmi")
-			mockIsolationDetector.EXPECT().Detect(vmi).Return(nil, fmt.Errorf("detect failed"))
+			detectErr = fmt.Errorf("detect failed")
 
 			_, err := handler.getUnixSocketPath(vmi, "virt-serial0")
 			Expect(err).To(MatchError("detect failed"))
+			Expect(mountRootCalled).To(BeFalse())
 		})
 
 		It("should fail when MountRoot returns an error", func() {
 			vmi := api.NewMinimalVMI("testvmi")
-			mockIsolationDetector.EXPECT().Detect(vmi).Return(mockIsolationResult, nil)
-			mockIsolationResult.EXPECT().MountRoot().Return(nil, fmt.Errorf("mountroot failed"))
+			mountRootErr = fmt.Errorf("mountroot failed")
 
 			_, err := handler.getUnixSocketPath(vmi, "virt-serial0")
 			Expect(err).To(MatchError("mountroot failed"))
+			Expect(mountRootCalled).To(BeTrue())
 		})
 
 		It("should fail when the socket does not exist", func() {
@@ -99,8 +110,7 @@ var _ = Describe("Console handler", func() {
 
 			root, err := safepath.JoinAndResolveWithRelativeRoot(tmpDir)
 			Expect(err).ToNot(HaveOccurred())
-			mockIsolationDetector.EXPECT().Detect(vmi).Return(mockIsolationResult, nil)
-			mockIsolationResult.EXPECT().MountRoot().Return(root, nil)
+			mountRoot = root
 
 			_, err = handler.getUnixSocketPath(vmi, "virt-serial0")
 			Expect(err).To(HaveOccurred())
@@ -124,8 +134,7 @@ var _ = Describe("Console handler", func() {
 
 			root, err := safepath.JoinAndResolveWithRelativeRoot(tmpDir)
 			Expect(err).ToNot(HaveOccurred())
-			mockIsolationDetector.EXPECT().Detect(vmi).Return(mockIsolationResult, nil)
-			mockIsolationResult.EXPECT().MountRoot().Return(root, nil)
+			mountRoot = root
 
 			_, err = handler.getUnixSocketPath(vmi, "virt-serial0")
 			Expect(err).To(HaveOccurred())
@@ -173,3 +182,11 @@ var _ = Describe("Console handler", func() {
 		})
 	})
 })
+
+type fakePodIsolation struct {
+	mountRoot func() (*safepath.Path, error)
+}
+
+func (f fakePodIsolation) MountRoot() (*safepath.Path, error) {
+	return f.mountRoot()
+}
