@@ -22,8 +22,8 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 )
 
-// WithUefi configures EFI bootloader and SecureBoot. SMM is enabled for amd64 when SecureBoot is requested.
-// Set the architecture with WithArchitecture before applying this option.
+// WithUefi configures the EFI bootloader and SecureBoot.
+// Use WithSMM to enable SMM when required for SecureBoot on amd64.
 func WithUefi(secureBoot bool) Option {
 	return func(vmi *v1.VirtualMachineInstance) {
 		if vmi.Spec.Domain.Firmware == nil {
@@ -36,16 +36,19 @@ func WithUefi(secureBoot bool) Option {
 			vmi.Spec.Domain.Firmware.Bootloader.EFI = &v1.EFI{}
 		}
 		vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = new(secureBoot)
-		// SMM is required for SecureBoot on amd64 only.
-		if secureBoot && (vmi.Spec.Architecture == "amd64" || vmi.Spec.Architecture == "") {
-			if vmi.Spec.Domain.Features == nil {
-				vmi.Spec.Domain.Features = &v1.Features{}
-			}
-			if vmi.Spec.Domain.Features.SMM == nil {
-				vmi.Spec.Domain.Features.SMM = &v1.FeatureState{}
-			}
-			vmi.Spec.Domain.Features.SMM.Enabled = new(secureBoot)
+	}
+}
+
+// WithSMM enables System Management Mode independently of the bootloader.
+func WithSMM() Option {
+	return func(vmi *v1.VirtualMachineInstance) {
+		if vmi.Spec.Domain.Features == nil {
+			vmi.Spec.Domain.Features = &v1.Features{}
 		}
+		if vmi.Spec.Domain.Features.SMM == nil {
+			vmi.Spec.Domain.Features.SMM = &v1.FeatureState{}
+		}
+		vmi.Spec.Domain.Features.SMM.Enabled = new(true)
 	}
 }
 
