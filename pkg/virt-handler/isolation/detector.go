@@ -24,10 +24,16 @@ package isolation
 import (
 	"fmt"
 	"net"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	ps "github.com/mitchellh/go-ps"
+	"golang.org/x/sync/singleflight"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -43,11 +49,23 @@ type PodIsolationDetector interface {
 	Detect(vm *v1.VirtualMachineInstance) (IsolationResult, error)
 
 	DetectForSocket(socket string) (IsolationResult, error)
+
+	Teardown(vm *v1.VirtualMachineInstance)
 }
 
 const isolationDialTimeout = 5
 
+type cachedIsolationResult struct {
+	result     IsolationResult
+	generation uint64
+	startTime  string
+}
+
 type socketBasedIsolationDetector struct {
+	cache          sync.Map
+	generations    sync.Map
+	detectGroup    singleflight.Group
+	detectCallback func()
 }
 
 // NewSocketBasedIsolationDetector takes socketDir and creates a socket based IsolationDetector
@@ -56,14 +74,127 @@ func NewSocketBasedIsolationDetector() PodIsolationDetector {
 	return &socketBasedIsolationDetector{}
 }
 
+func (s *socketBasedIsolationDetector) getGeneration(uid types.UID) uint64 {
+	val, ok := s.generations.Load(uid)
+	if !ok {
+		return 0
+	}
+	return val.(*atomic.Uint64).Load()
+}
+
+func (s *socketBasedIsolationDetector) incrementGeneration(uid types.UID) uint64 {
+	val, _ := s.generations.LoadOrStore(uid, &atomic.Uint64{})
+	return val.(*atomic.Uint64).Add(1)
+}
+
+func readProcessStat(pid int) (state byte, startTime string, err error) {
+	dataBytes, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return 0, "", err
+	}
+	data := string(dataBytes)
+	// Process comm can contain spaces or ')', so locate the last ')' delimiter.
+	commEnd := strings.LastIndexByte(data, ')')
+	if commEnd == -1 || commEnd+2 >= len(data) {
+		return 0, "", fmt.Errorf("unexpected /proc/%d/stat format", pid)
+	}
+	fields := strings.Fields(data[commEnd+2:])
+	// Field 3 (state) is fields[0]; Field 22 (starttime) is fields[19].
+	if len(fields) <= 19 || len(fields[0]) == 0 {
+		return 0, "", fmt.Errorf("incomplete /proc/%d/stat fields", pid)
+	}
+	return fields[0][0], fields[19], nil
+}
+
+func isDeadProcessState(state byte) bool {
+	return state == 'Z' || state == 'X' || state == 'x'
+}
+
+func (s *socketBasedIsolationDetector) isCachedResultValid(cached cachedIsolationResult, currentGen uint64) bool {
+	if cached.generation != currentGen {
+		return false
+	}
+	pid := cached.result.Pid()
+	state, startTime, err := readProcessStat(pid)
+	if err != nil || isDeadProcessState(state) || startTime != cached.startTime {
+		return false
+	}
+	if _, err := os.Stat(fmt.Sprintf("/proc/%d/root", pid)); err != nil {
+		return false
+	}
+	return true
+}
+
 func (s *socketBasedIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (IsolationResult, error) {
-	// Look up the socket of the virt-launcher Pod which was created for that VM, and extract the PID from it
-	socket, err := cmdclient.FindSocket(vm)
+	if vm == nil || vm.UID == "" {
+		socket, err := cmdclient.FindSocket(vm)
+		if err != nil {
+			return nil, err
+		}
+		return s.DetectForSocket(socket)
+	}
+
+	gen := s.getGeneration(vm.UID)
+	if val, ok := s.cache.Load(vm.UID); ok {
+		cached := val.(cachedIsolationResult)
+		if s.isCachedResultValid(cached, gen) {
+			return cached.result, nil
+		}
+		s.cache.CompareAndDelete(vm.UID, val)
+	}
+
+	flightKey := fmt.Sprintf("%s:%d", vm.UID, gen)
+	result, err, _ := s.detectGroup.Do(flightKey, func() (any, error) {
+		if val, ok := s.cache.Load(vm.UID); ok {
+			cached := val.(cachedIsolationResult)
+			if s.isCachedResultValid(cached, gen) {
+				return cached.result, nil
+			}
+			s.cache.CompareAndDelete(vm.UID, val)
+		}
+
+		socket, err := cmdclient.FindSocket(vm)
+		if err != nil {
+			return nil, err
+		}
+
+		res, err := s.DetectForSocket(socket)
+		if err != nil {
+			return nil, err
+		}
+
+		state, startTime, err := readProcessStat(res.Pid())
+		if err != nil || isDeadProcessState(state) {
+			return nil, fmt.Errorf("detected process %d is no longer alive", res.Pid())
+		}
+
+		if s.detectCallback != nil {
+			s.detectCallback()
+		}
+
+		if s.getGeneration(vm.UID) != gen {
+			return nil, fmt.Errorf("isolation detection invalidated by teardown for VMI %s", vm.UID)
+		}
+
+		s.cache.Store(vm.UID, cachedIsolationResult{
+			result:     res,
+			generation: gen,
+			startTime:  startTime,
+		})
+		return res, nil
+	})
 	if err != nil {
 		return nil, err
 	}
+	return result.(IsolationResult), nil
+}
 
-	return s.DetectForSocket(socket)
+func (s *socketBasedIsolationDetector) Teardown(vm *v1.VirtualMachineInstance) {
+	if vm == nil || vm.UID == "" {
+		return
+	}
+	s.incrementGeneration(vm.UID)
+	s.cache.Delete(vm.UID)
 }
 
 func (s *socketBasedIsolationDetector) DetectForSocket(socket string) (IsolationResult, error) {
