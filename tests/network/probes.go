@@ -144,10 +144,10 @@ func createReadyAlpineVMIWithLivenessProbe(probe *v1.Probe) *v1.VirtualMachineIn
 	return libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiLaunchTimeoutSeconds)
 }
 
-func createTCPProbe(period, initialSeconds int32, port int) *v1.Probe {
+func createTCPProbe(period, initialSeconds, port int32) *v1.Probe {
 	httpHandler := v1.Handler{
 		TCPSocket: &k8sv1.TCPSocketAction{
-			Port: intstr.FromInt(port),
+			Port: intstr.FromInt32(port),
 		},
 	}
 	return createProbeSpecification(period, initialSeconds, 1, httpHandler)

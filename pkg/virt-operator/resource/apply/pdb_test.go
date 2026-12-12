@@ -211,7 +211,7 @@ var _ = Describe("Apply PDBs", func() {
 			scaledReplicas := int32(5)
 			exportProxy.Spec.Replicas = &scaledReplicas
 
-			staleMinAvailable := intstr.FromInt(4)
+			staleMinAvailable := intstr.FromInt32(4)
 			cachedPDB := components.NewExportProxyPodDisruptionBudget(exportProxy)
 			cachedPDB.Spec.MinAvailable = &staleMinAvailable
 			cachedPDB.Annotations = make(map[string]string)

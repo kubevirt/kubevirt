@@ -1018,7 +1018,7 @@ var _ = Describe("[sig-compute]VirtualMachinePool", decorators.SigCompute, func(
 		waitForVMIs(newPool.Namespace, newPool.Spec.Selector, replicas)
 
 		By(fmt.Sprintf("Setting maxUnavailable to %d", maxUnavailable))
-		patchData, err := patch.New(patch.WithReplace("/spec/maxUnavailable", intstr.FromInt(maxUnavailable))).GeneratePayload()
+		patchData, err := patch.New(patch.WithReplace("/spec/maxUnavailable", intstr.FromInt32(int32(maxUnavailable)))).GeneratePayload()
 		Expect(err).ToNot(HaveOccurred())
 		_, err = virtClient.VirtualMachinePool(newPool.ObjectMeta.Namespace).Patch(context.Background(), newPool.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
 		Expect(err).ToNot(HaveOccurred())

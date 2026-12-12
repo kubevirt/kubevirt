@@ -893,9 +893,9 @@ func AddVersionSeparatorPrefix(version string) string {
 
 func NewPodDisruptionBudgetForDeployment(deployment *appsv1.Deployment) *policyv1.PodDisruptionBudget {
 	pdbName := deployment.Name + "-pdb"
-	minAvailable := intstr.FromInt(1)
+	minAvailable := intstr.FromInt32(1)
 	if deployment.Spec.Replicas != nil {
-		minAvailable = intstr.FromInt(int(*deployment.Spec.Replicas - 1))
+		minAvailable = intstr.FromInt32(*deployment.Spec.Replicas - 1)
 	}
 	return newPodDisruptionBudget(deployment.Namespace, pdbName, minAvailable, deployment.Spec.Selector)
 }
@@ -904,7 +904,7 @@ func NewPodDisruptionBudgetForDeployment(deployment *appsv1.Deployment) *policyv
 // minAvailable of 1 so voluntary disruptions cannot take down every proxy pod during
 // cluster maintenance, independent of HPA-managed replica count.
 func NewExportProxyPodDisruptionBudget(deployment *appsv1.Deployment) *policyv1.PodDisruptionBudget {
-	return newPodDisruptionBudget(deployment.Namespace, deployment.Name+"-pdb", intstr.FromInt(1), deployment.Spec.Selector)
+	return newPodDisruptionBudget(deployment.Namespace, deployment.Name+"-pdb", intstr.FromInt32(1), deployment.Spec.Selector)
 }
 
 func newPodDisruptionBudget(namespace, name string, minAvailable intstr.IntOrString, selector *metav1.LabelSelector) *policyv1.PodDisruptionBudget {
