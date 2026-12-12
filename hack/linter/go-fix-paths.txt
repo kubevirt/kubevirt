@@ -83,6 +83,7 @@ pkg/virt-launcher/virtwrap/storage/diskdriver
 pkg/virt-launcher/virtwrap/testing
 pkg/virt-operator
 pkg/virtctl
+pkg/vmitrait
 pkg/vsock
 tests/compute
 tests/integration
