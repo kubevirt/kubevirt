@@ -40,7 +40,6 @@ import (
 	"time"
 
 	gzip "github.com/klauspost/pgzip"
-	flag "github.com/spf13/pflag"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -54,7 +53,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/nbdclient"
 
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/service"
 	"kubevirt.io/kubevirt/pkg/storage/export/export"
 	"kubevirt.io/kubevirt/pkg/storage/oci"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
@@ -262,20 +260,8 @@ func (s *exportServer) getHandlerMap(vi export.VolumeInfo) map[string]http.Handl
 	return result
 }
 
-const offlineTerminationLogPath = "/dev/termination-log"
-
-func (s *exportServer) handleOfflineError(err error) {
-	// Surface the reason in the pod's termination message so the controller reports a real cause
-	// instead of a bare panic stack.
-	log.Log.Reason(err).Error("offline backup failed")
-	if werr := os.WriteFile(offlineTerminationLogPath, []byte(err.Error()), 0o644); werr != nil {
-		log.Log.Reason(werr).Warning("failed to write termination log")
-	}
-	os.Exit(1)
-}
-
-func (s *exportServer) Run() {
-	ctx, cancel := context.WithCancel(context.Background())
+func (s *exportServer) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
 	if !s.Deadline.IsZero() {
 		log.Log.Infof("Deadline set to %s", s.Deadline)
 		ctx, cancel = context.WithDeadline(ctx, s.Deadline)
@@ -285,13 +271,13 @@ func (s *exportServer) Run() {
 	if s.OfflineBackup {
 		if s.isOfflinePush() {
 			if err := s.runOfflinePush(ctx); err != nil {
-				s.handleOfflineError(err)
+				return err
 			}
 			log.Log.Info("Offline push backup completed")
-			return
+			return nil
 		}
 		if err := s.startOfflineDataPlane(ctx); err != nil {
-			s.handleOfflineError(err)
+			return err
 		}
 		defer s.offline.stop()
 	}
@@ -317,10 +303,10 @@ func (s *exportServer) Run() {
 
 	select {
 	case err := <-ch:
-		panic(err)
+		return err
 	case <-ctx.Done():
-		log.Log.Info("Deadline exceeded, shutting down")
-		srv.Shutdown(context.Background())
+		log.Log.Reason(ctx.Err()).Info("Shutting down")
+		return srv.Shutdown(context.Background())
 	}
 }
 
@@ -342,11 +328,7 @@ func (s *exportServer) buildServer(ctx context.Context) *http.Server {
 	}
 }
 
-func (s *exportServer) AddFlags() {
-	flag.CommandLine.AddGoFlag(log.VerbosityFlag())
-}
-
-func NewExportServer(config ExportServerConfig) (service.Service, error) {
+func NewExportServer(config ExportServerConfig) (*exportServer, error) {
 	es := &exportServer{
 		ExportServerConfig: config,
 	}

@@ -88,7 +88,7 @@ func newTestServer(token string) *exportServer {
 	}
 	s, err := NewExportServer(config)
 	Expect(err).ToNot(HaveOccurred())
-	return s.(*exportServer)
+	return s
 }
 
 type fakeNBDSource struct {
