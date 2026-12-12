@@ -21,7 +21,7 @@ func MustToVMMetric(value interface{}, name string, unit string) api.Metric {
 func MustToMetric(value interface{}, name string, unit string, context api.MetricContext) api.Metric {
 	m, err := ToMetric(value, name, unit, context)
 	if err != nil {
-		panic(fmt.Errorf("MustToMetric faild which is a hint for a programming error: %v", err))
+		panic(fmt.Errorf("MustToMetric failed which is a hint for a programming error: %v", err))
 	}
 	return m
 }
