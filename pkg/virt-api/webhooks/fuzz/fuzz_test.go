@@ -24,7 +24,6 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
-	"time"
 
 	admissionv1 "k8s.io/api/admission/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -140,8 +139,6 @@ func FuzzAdmitter(f *testing.F) {
 			focused = testCases
 		}
 
-		timeoutDuration := 700 * time.Millisecond
-
 		for _, tc := range focused {
 			t.Run(tc.name, func(t *testing.T) {
 				newObj := reflect.New(reflect.TypeOf(tc.objType))
@@ -156,13 +153,7 @@ func FuzzAdmitter(f *testing.F) {
 				}
 				request := toAdmissionReviewRaw(raw, tc.gvk)
 				config := fuzzKubeVirtConfig(seed)
-				startTime := time.Now()
 				response := tc.admit(config, request)
-				elapsed := time.Since(startTime)
-				if elapsed > timeoutDuration {
-					t.Logf("SLOW seed=%d case=%s elapsed=%v threshold=%v objBytes=%d response=%q",
-						seed, tc.name, elapsed, timeoutDuration, len(raw), truncateMessage(response))
-				}
 
 				if tc.debug && !response.Allowed {
 					t.Logf("REJECTED seed=%d case=%s objBytes=%d response=%q",
