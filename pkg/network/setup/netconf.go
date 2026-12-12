@@ -42,6 +42,7 @@ import (
 
 type cacheCreator interface {
 	New(filePath string) *cache.Cache
+	NewAnchored(rootBase, filePath string) *cache.Cache
 }
 
 type clusterConfigurer interface {
