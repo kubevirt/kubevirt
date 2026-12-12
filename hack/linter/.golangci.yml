@@ -191,7 +191,6 @@ linters:
       - tests/network/hotplug_bridge\.go$
       - tests/network/port_forward\.go$
       - tests/network/sriov\.go$
-      - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
 formatters:
@@ -215,6 +214,5 @@ formatters:
       - tests/network/hotplug_bridge\.go$
       - tests/network/port_forward\.go$
       - tests/network/sriov\.go$
-      - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
       - tests/network/vmi_networking\.go$
