@@ -205,6 +205,16 @@ func CreateBlockPVC(name, namespace, size string, opts ...Option) *k8sv1.Persist
 	return createPVC(NewPVC(name, size, sc, append(opts, WithVolumeMode(k8sv1.PersistentVolumeBlock))...), namespace)
 }
 
+func AllottedDiskSize(pvc *k8sv1.PersistentVolumeClaim) resource.Quantity {
+	capacity := pvc.Status.Capacity[k8sv1.ResourceStorage]
+	request := pvc.Spec.Resources.Requests[k8sv1.ResourceStorage]
+	// A filesystem disk is limited by the request, capacity can be the whole underlying filesystem
+	if !storagetypes.IsPVCBlock(pvc.Spec.VolumeMode) && request.Cmp(capacity) < 0 {
+		return request
+	}
+	return capacity
+}
+
 func CreateHostPathPVC(os, namespace, size string) {
 	sc := "manual"
 	CreatePVC(os, namespace, size, sc, false)

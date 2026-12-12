@@ -119,15 +119,14 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 		s, err = virtClient.VirtualMachineSnapshot(vm.Namespace).Create(context.Background(), s, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
-		Eventually(func() bool {
-			s, err = virtClient.VirtualMachineSnapshot(s.Namespace).Get(context.Background(), s.Name, metav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
+		libstorage.WaitSnapshotCreated(virtClient, s.Namespace, s.Name)
+		Eventually(func() *string {
 			vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			return s.Status != nil && s.Status.ReadyToUse != nil && *s.Status.ReadyToUse && vm.Status.SnapshotInProgress == nil
-		}, 180*time.Second, time.Second).Should(BeTrue())
+			return vm.Status.SnapshotInProgress
+		}, libstorage.SnapshotCreatedTimeout, time.Second).Should(BeNil(), "the VM should be unlocked once the snapshot was created")
 
-		return s
+		return libstorage.WaitSnapshotReady(virtClient, s.Namespace, s.Name)
 	}
 
 	createAndStartVM := func(vm *v1.VirtualMachine) (*v1.VirtualMachine, *v1.VirtualMachineInstance) {
@@ -335,7 +334,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 					Expect(err).ToNot(HaveOccurred())
 
 					return vm.Status.SnapshotInProgress
-				}, 180*time.Second, time.Second).Should(BeNil())
+				}, libstorage.SnapshotCreatedTimeout, time.Second).Should(BeNil())
 
 				origSpec = vm.Spec.DeepCopy()
 
@@ -1124,12 +1123,14 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				Expect(err).ShouldNot(HaveOccurred())
 
 				By(fmt.Sprintf("Waiting for the clone %s to finish", vmClone.Name))
+				// The clone creates a snapshot, waits for it to be ready and restores it
+				cloneTimeout := libstorage.SnapshotCreatedTimeout + libstorage.SnapshotReadyTimeout + 3*time.Minute
 				Eventually(func() clone.VirtualMachineClonePhase {
 					vmClone, err = virtClient.VirtualMachineClone(vmClone.Namespace).Get(context.Background(), vmClone.Name, metav1.GetOptions{})
 					Expect(err).ShouldNot(HaveOccurred())
 
 					return vmClone.Status.Phase
-				}, 3*time.Minute, 3*time.Second).Should(Equal(clone.Succeeded), "clone should finish successfully")
+				}, cloneTimeout, 3*time.Second).Should(Equal(clone.Succeeded), "clone should finish successfully")
 			}
 
 			It("[test_id:5259]should restore a vm multiple from the same snapshot", func() {

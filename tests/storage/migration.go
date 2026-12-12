@@ -94,6 +94,17 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 		return dv
 	}
 
+	// The destination must fit the source disk, which can be provisioned bigger than requested.
+	// The same size should be enough, but CDI can create a smaller filesystem image, so add 20%.
+	// TODO: drop the 20% once https://github.com/kubevirt/containerized-data-importer/issues/4024 is fixed
+	destSize := func(ns, name string) string {
+		pvc, err := virtClient.CoreV1().PersistentVolumeClaims(ns).Get(context.Background(), name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		size := libstorage.AllottedDiskSize(pvc)
+		Expect(size.IsZero()).To(BeFalse(), "PVC %s/%s should be bound", ns, name)
+		return resource.NewQuantity(int64(float64(size.Value())*1.2), resource.BinarySI).String()
+	}
+
 	BeforeEach(func() {
 		virtClient = kubevirt.Client()
 		updateStrategy := &virtv1.KubeVirtWorkloadUpdateStrategy{
@@ -590,8 +601,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				srcDV, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
-			destDV := createBlankDV(virtClient, ns, size)
 			vm := createVMWithDV(srcDV, volName)
+			destDV := createBlankDV(virtClient, ns, destSize(ns, srcDV.Name))
 			By("Update volumes")
 			updateVMWithDV(vm, volName, destDV.Name)
 			Eventually(func() string {
@@ -1209,7 +1220,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				dvRootDst := libdv.NewDataVolume(
 					libdv.WithBlankImageSource(),
 					libdv.WithStorage(libdv.StorageWithStorageClass(sc),
-						libdv.StorageWithVolumeSize("2Gi"),
+						libdv.StorageWithVolumeSize(destSize(ns, rootDV.Name)),
 						libdv.StorageWithVolumeMode(volumeMode),
 						libdv.StorageWithAccessMode(k8sv1.ReadWriteOnce),
 					),
@@ -1220,7 +1231,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				dvHpDst := libdv.NewDataVolume(
 					libdv.WithBlankImageSource(),
 					libdv.WithStorage(libdv.StorageWithStorageClass(sc),
-						libdv.StorageWithVolumeSize("2Gi"),
+						libdv.StorageWithVolumeSize(destSize(ns, hpDV.Name)),
 						libdv.StorageWithVolumeMode(volumeMode),
 						libdv.StorageWithAccessMode(k8sv1.ReadWriteOnce),
 					),
