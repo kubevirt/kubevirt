@@ -79,7 +79,7 @@ var _ = Describe("VMI traits", func() {
 		Entry("AddedOverhead has a value",
 			&v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{
 				Memory: &v1.Memory{ReservedOverhead: &v1.ReservedOverhead{
-					AddedOverhead: pointer.P(resource.MustParse("1Gi")),
+					AddedOverhead: new(resource.MustParse("1Gi")),
 				}},
 			}}},
 			true,
@@ -134,7 +134,7 @@ var _ = Describe("VMI traits", func() {
 			Entry("with an SRIOV interface",
 				libvmi.New(
 					libvmi.WithInterface(libvmi.NewInterface("sriov1", libvmi.WithSRIOVBinding())),
-					libvmi.WithNetwork(&v1.Network{Name: "sriov1", NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{NetworkName: "sriov-net"}}}),
+					libvmi.WithNetwork(&v1.Network{Name: "sriov1", Multus: &v1.MultusNetwork{NetworkName: "sriov-net"}}),
 				),
 			),
 		)
