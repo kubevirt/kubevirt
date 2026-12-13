@@ -62,7 +62,7 @@ var _ = Describe("VM Stats Collector", func() {
 	Context("VM status collector", func() {
 		createVM := func(status k6tv1.VirtualMachinePrintableStatus, vmLastTransitionsTime time.Time) *k6tv1.VirtualMachine {
 			return &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "test-ns", Name: "test-vm"},
+				Namespace: "test-ns", Name: "test-vm",
 				Status: k6tv1.VirtualMachineStatus{
 					PrintableStatus: status,
 					Conditions: []k6tv1.VirtualMachineCondition{
@@ -174,11 +174,9 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should expose the VM Kubernetes uid", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vm",
-					Namespace: "test-ns",
-					UID:       "aaaaaaaa-1111-2222-3333-444444444444",
-				},
+				Name:      "test-vm",
+				Namespace: "test-ns",
+				UID:       "aaaaaaaa-1111-2222-3333-444444444444",
 			}
 
 			crs := CollectVMsInfo([]*k6tv1.VirtualMachine{vm})
@@ -191,19 +189,15 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should use a different uid for a VM and its VMI", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vm",
-					Namespace: "test-ns",
-					UID:       "vm-uid-1",
-				},
+				Name:      "test-vm",
+				Namespace: "test-ns",
+				UID:       "vm-uid-1",
 			}
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vm",
-					Namespace: "test-ns",
-					UID:       "vmi-uid-2",
-				},
-				Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
+				Name:      "test-vm",
+				Namespace: "test-ns",
+				UID:       "vmi-uid-2",
+				Status:    k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 			}
 
 			vmCrs := CollectVMsInfo([]*k6tv1.VirtualMachine{vm})
@@ -230,8 +224,8 @@ var _ = Describe("VM Stats Collector", func() {
 			}
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "test-ns"},
-				Spec:       k6tv1.VirtualMachineSpec{Instancetype: instanceType},
+				Namespace: "test-ns",
+				Spec:      k6tv1.VirtualMachineSpec{Instancetype: instanceType},
 			}
 			crs := CollectVMsInfo(cloneVM(vm))
 			Expect(crs).To(HaveLen(2), "Expected 2 metrics")
@@ -266,8 +260,8 @@ var _ = Describe("VM Stats Collector", func() {
 			}
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{Namespace: "test-ns"},
-				Spec:       k6tv1.VirtualMachineSpec{Preference: preference},
+				Namespace: "test-ns",
+				Spec:      k6tv1.VirtualMachineSpec{Preference: preference},
 			}
 			crs := CollectVMsInfo(cloneVM(vm))
 			Expect(crs).To(HaveLen(2), "Expected 2 metrics")
@@ -295,10 +289,8 @@ var _ = Describe("VM Stats Collector", func() {
 	Context("VM Resource Requests", func() {
 		It("should report default CPU when no CPU topology is set", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -343,10 +335,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should collect effective memory and effective CPU metrics", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -405,10 +395,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should collect CPU requests/limits and guest_effective when resources are set", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -455,10 +443,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should collect domain CPU metrics and guest_effective from topology", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -480,10 +466,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should collect VM CPU metrics from Instance Type (guest_effective present)", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Instancetype: &k6tv1.InstancetypeMatcher{
 						Kind: "VirtualMachineClusterInstancetype",
@@ -516,10 +500,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should report domain CPU metrics and guest_effective vCPUs", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -543,10 +525,8 @@ var _ = Describe("VM Stats Collector", func() {
 		It("should emit default memory bytes equal to effective memory", func() {
 			guestMemory := resource.MustParse("2Gi")
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -567,10 +547,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should handle VM with only CPU topology but no limits (domain + guest_effective)", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -593,10 +571,8 @@ var _ = Describe("VM Stats Collector", func() {
 		It("should handle VM with only memory guest but no limits", func() {
 			guestMemory := resource.MustParse("1Gi")
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -616,10 +592,8 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should return default CPU cores=1 for VM with no CPU topology or memory", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvm",
-				},
+				Namespace: "test-ns",
+				Name:      "testvm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -659,7 +633,7 @@ var _ = Describe("VM Stats Collector", func() {
 			storageClassName := "rook-ceph-block"
 
 			return &k8sv1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name},
+				Namespace: namespace, Name: name,
 				Spec: k8sv1.PersistentVolumeClaimSpec{
 					AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce},
 					VolumeMode:  volumeMode,
@@ -679,22 +653,16 @@ var _ = Describe("VM Stats Collector", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "default",
-					Name:      "test-vm",
-				},
+				Namespace: "default",
+				Name:      "test-vm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
 							Volumes: []k6tv1.Volume{
 								{
 									Name: "rootdisk",
-									VolumeSource: k6tv1.VolumeSource{
-										PersistentVolumeClaim: &k6tv1.PersistentVolumeClaimVolumeSource{
-											PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-												ClaimName: "test-vm-pvc",
-											},
-										},
+									PersistentVolumeClaim: &k6tv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "test-vm-pvc",
 									},
 								},
 							},
@@ -721,22 +689,16 @@ var _ = Describe("VM Stats Collector", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "default",
-					Name:      "test-vm-nil-mode",
-				},
+				Namespace: "default",
+				Name:      "test-vm-nil-mode",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
 							Volumes: []k6tv1.Volume{
 								{
 									Name: "rootdisk",
-									VolumeSource: k6tv1.VolumeSource{
-										PersistentVolumeClaim: &k6tv1.PersistentVolumeClaimVolumeSource{
-											PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-												ClaimName: "test-vm-pvc-nil-mode",
-											},
-										},
+									PersistentVolumeClaim: &k6tv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "test-vm-pvc-nil-mode",
 									},
 								},
 							},
@@ -763,16 +725,12 @@ var _ = Describe("VM Stats Collector", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "default",
-					Name:      "test-vm-dv",
-				},
+				Namespace: "default",
+				Name:      "test-vm-dv",
 				Spec: k6tv1.VirtualMachineSpec{
 					DataVolumeTemplates: []k6tv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{
-								Name: "test-dv-pvc",
-							},
+							Name: "test-dv-pvc",
 							Spec: cdiv1.DataVolumeSpec{
 								PVC: &k8sv1.PersistentVolumeClaimSpec{
 									Resources: k8sv1.VolumeResourceRequirements{
@@ -789,10 +747,8 @@ var _ = Describe("VM Stats Collector", func() {
 							Volumes: []k6tv1.Volume{
 								{
 									Name: "datavolumedisk",
-									VolumeSource: k6tv1.VolumeSource{
-										DataVolume: &k6tv1.DataVolumeSource{
-											Name: "test-dv-pvc",
-										},
+									DataVolume: &k6tv1.DataVolumeSource{
+										Name: "test-dv-pvc",
 									},
 								},
 							},
@@ -819,11 +775,9 @@ var _ = Describe("VM Stats Collector", func() {
 			testTime := time.Now()
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace:         "test-ns",
-					Name:              "test-vm",
-					CreationTimestamp: metav1.NewTime(testTime),
-				},
+				Namespace:         "test-ns",
+				Name:              "test-vm",
+				CreationTimestamp: metav1.NewTime(testTime),
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{},
 				},
@@ -843,21 +797,17 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("should collect correct creation times for multiple VMs", func() {
 			vm1 := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace:         "test-ns",
-					Name:              "test-vm1",
-					CreationTimestamp: metav1.NewTime(time.Now().Add(-time.Hour)),
-				},
+				Namespace:         "test-ns",
+				Name:              "test-vm1",
+				CreationTimestamp: metav1.NewTime(time.Now().Add(-time.Hour)),
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{},
 				},
 			}
 			vm2 := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace:         "test-ns",
-					Name:              "test-vm2",
-					CreationTimestamp: metav1.NewTime(time.Now().Add(-2 * time.Hour)),
-				},
+				Namespace:         "test-ns",
+				Name:              "test-vm2",
+				CreationTimestamp: metav1.NewTime(time.Now().Add(-2 * time.Hour)),
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{},
 				},
@@ -873,11 +823,9 @@ var _ = Describe("VM Stats Collector", func() {
 
 		It("metric should not exists if the VM creation timestamp is zero", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace:         "test-ns",
-					Name:              "test-vm-zero-time",
-					CreationTimestamp: metav1.Time{},
-				},
+				Namespace:         "test-ns",
+				Name:              "test-vm-zero-time",
+				CreationTimestamp: metav1.Time{},
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{},
 				},
@@ -894,10 +842,8 @@ var _ = Describe("VM Stats Collector", func() {
 		It("should collect metrics for vNICs with various binding types, including PluginBinding", func() {
 			ifaces, nets := newVNICTestInterfaces()
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vm",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -927,10 +873,8 @@ var _ = Describe("VM Stats Collector", func() {
 		})
 		It("should not collect kubevirt_vm_vnic_info metric if no network defined", func() {
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vm",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vm",
 				Spec: k6tv1.VirtualMachineSpec{
 					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
 						Spec: k6tv1.VirtualMachineInstanceSpec{
@@ -938,10 +882,8 @@ var _ = Describe("VM Stats Collector", func() {
 								Devices: k6tv1.Devices{
 									Interfaces: []k6tv1.Interface{
 										{
-											Name: "iface1",
-											InterfaceBindingMethod: k6tv1.InterfaceBindingMethod{
-												Bridge: &k6tv1.InterfaceBridge{},
-											},
+											Name:   "iface1",
+											Bridge: &k6tv1.InterfaceBridge{},
 										},
 									},
 								},
@@ -967,23 +909,19 @@ var _ = Describe("VM Stats Collector", func() {
 			// default allow-all in BeforeEach is sufficient
 			vms := []*k6tv1.VirtualMachine{
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "vm1",
-						Namespace: "default",
-						Labels: map[string]string{
-							"environment": "production",
-							"team":        "backend",
-						},
+					Name:      "vm1",
+					Namespace: "default",
+					Labels: map[string]string{
+						"environment": "production",
+						"team":        "backend",
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "vm2",
-						Namespace: "default",
-						Labels: map[string]string{
-							"environment": "staging",
-							"version":     "2.0",
-						},
+					Name:      "vm2",
+					Namespace: "default",
+					Labels: map[string]string{
+						"environment": "staging",
+						"version":     "2.0",
 					},
 				},
 			}
@@ -1018,13 +956,11 @@ var _ = Describe("VM Stats Collector", func() {
 			})
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vm",
-					Namespace: "default",
-					Labels: map[string]string{
-						"environment":             "production",
-						"vm.kubevirt.io/template": "tmpl",
-					},
+				Name:      "test-vm",
+				Namespace: "default",
+				Labels: map[string]string{
+					"environment":             "production",
+					"vm.kubevirt.io/template": "tmpl",
 				},
 			}
 
@@ -1044,15 +980,13 @@ var _ = Describe("VM Stats Collector", func() {
 				return l == "environment" || l == "team" || l == "version"
 			})
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vm",
-					Namespace: "default",
-					Labels: map[string]string{
-						"environment": "production",
-						"team":        "backend",
-						"secret":      "sensitive",
-						"version":     "1.0",
-					},
+				Name:      "test-vm",
+				Namespace: "default",
+				Labels: map[string]string{
+					"environment": "production",
+					"team":        "backend",
+					"secret":      "sensitive",
+					"version":     "1.0",
 				},
 			}
 
@@ -1069,12 +1003,10 @@ var _ = Describe("VM Stats Collector", func() {
 			vmLabelsCfg = funcLabelsConfig(func(string) bool { return false })
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "vm-no-metric",
-					Namespace: "default",
-					Labels: map[string]string{
-						"a": "1",
-					},
+				Name:      "vm-no-metric",
+				Namespace: "default",
+				Labels: map[string]string{
+					"a": "1",
 				},
 			}
 
@@ -1088,13 +1020,11 @@ var _ = Describe("VM Stats Collector", func() {
 			vmLabelsCfg = funcLabelsConfig(func(string) bool { return true })
 
 			vm := &k6tv1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "vm-wildcard-ignore",
-					Namespace: "default",
-					Labels: map[string]string{
-						"environment": "prod",
-						"team":        "be",
-					},
+				Name:      "vm-wildcard-ignore",
+				Namespace: "default",
+				Labels: map[string]string{
+					"environment": "prod",
+					"team":        "be",
 				},
 			}
 

@@ -58,7 +58,7 @@ var (
 		},
 	)
 
-	activeTransferCount int64
+	activeTransferCount atomic.Int64
 	draining            atomic.Bool
 )
 
@@ -91,7 +91,7 @@ func (t *ActiveTransfer) release() {
 
 // ActiveTransferCount returns the number of export transfers currently proxied.
 func ActiveTransferCount() int64 {
-	return atomic.LoadInt64(&activeTransferCount)
+	return activeTransferCount.Load()
 }
 
 // BeginDrain marks the process as shutting down: readiness fails and new
@@ -120,11 +120,11 @@ func TryRecordTransferStarted() (*ActiveTransfer, bool) {
 	}
 
 	for {
-		current := atomic.LoadInt64(&activeTransferCount)
+		current := activeTransferCount.Load()
 		if current >= admission.SoftTransferLimit {
 			return nil, false
 		}
-		if atomic.CompareAndSwapInt64(&activeTransferCount, current, current+1) {
+		if activeTransferCount.CompareAndSwap(current, current+1) {
 			activeTransfers.Inc()
 			return &ActiveTransfer{}, true
 		}
@@ -133,7 +133,7 @@ func TryRecordTransferStarted() (*ActiveTransfer, bool) {
 
 // RecordTransferFinished decrements the active transfer counter.
 func RecordTransferFinished() {
-	atomic.AddInt64(&activeTransferCount, -1)
+	activeTransferCount.Add(-1)
 	activeTransfers.Dec()
 }
 
@@ -159,7 +159,7 @@ func NewAdmittedTransferBody(body io.ReadCloser, finish func()) io.ReadCloser {
 
 // ResetTransferMetricsForTest clears transfer counters for unit tests.
 func ResetTransferMetricsForTest() {
-	atomic.StoreInt64(&activeTransferCount, 0)
+	activeTransferCount.Store(0)
 	readinessShedding.Store(false)
 	draining.Store(false)
 	activeTransfers.Set(0)
@@ -168,7 +168,7 @@ func ResetTransferMetricsForTest() {
 
 // SetActiveTransferCountForTest sets the active transfer counter for unit tests.
 func SetActiveTransferCountForTest(count int64) {
-	atomic.StoreInt64(&activeTransferCount, count)
+	activeTransferCount.Store(count)
 	activeTransfers.Set(float64(count))
 }
 

@@ -81,7 +81,7 @@ func newHandler(
 	if domainInformer != nil {
 		_, err = domainInformer.AddEventHandler(cache.ResourceEventHandlerFuncs{
 			AddFunc: h.handleDomainCompletedMigrationStats,
-			UpdateFunc: func(_oldObj, newObj interface{}) {
+			UpdateFunc: func(_oldObj, newObj any) {
 				h.handleDomainCompletedMigrationStats(newObj)
 			},
 		})
@@ -133,7 +133,7 @@ func (h *handler) Collect() []result {
 	return allResults
 }
 
-func (h *handler) handleVmiUpdate(_oldObj, newObj interface{}) {
+func (h *handler) handleVmiUpdate(_oldObj, newObj any) {
 	newVmi := newObj.(*v1.VirtualMachineInstance)
 
 	if newVmi.Status.MigrationState == nil || newVmi.Status.MigrationState.Completed {
@@ -143,7 +143,7 @@ func (h *handler) handleVmiUpdate(_oldObj, newObj interface{}) {
 	h.addMigration(newVmi)
 }
 
-func (h *handler) handleVmiAdd(obj interface{}) {
+func (h *handler) handleVmiAdd(obj any) {
 	vmi := obj.(*v1.VirtualMachineInstance)
 
 	if vmi.Status.MigrationState == nil || vmi.Status.MigrationState.Completed {
@@ -153,7 +153,7 @@ func (h *handler) handleVmiAdd(obj interface{}) {
 	h.addMigration(vmi)
 }
 
-func (h *handler) handleDomainCompletedMigrationStats(obj interface{}) {
+func (h *handler) handleDomainCompletedMigrationStats(obj any) {
 	domain := obj.(*api.Domain)
 	if domain.Status.CompletedMigrationStats == nil || !domain.Status.CompletedMigrationStats.DowntimeSet {
 		return

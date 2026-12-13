@@ -21,6 +21,7 @@ package labels
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -103,7 +104,7 @@ func (c *configImpl) startWatcherWithClient(client kubecli.KubevirtClient) error
 
 func (c *configImpl) attachHandlersToInformer(informer cache.SharedIndexInformer) {
 	_, err := informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		AddFunc: func(obj interface{}) {
+		AddFunc: func(obj any) {
 			cm, ok := obj.(*k8sv1.ConfigMap)
 			if !ok {
 				log.Log.Warningf("vm-labels: Add handler received unexpected object type %T", obj)
@@ -111,7 +112,7 @@ func (c *configImpl) attachHandlersToInformer(informer cache.SharedIndexInformer
 			}
 			c.updateFromConfigMap(cm)
 		},
-		UpdateFunc: func(oldObj, newObj interface{}) {
+		UpdateFunc: func(oldObj, newObj any) {
 			cm, ok := newObj.(*k8sv1.ConfigMap)
 			if !ok {
 				log.Log.Warningf("vm-labels: Update handler received unexpected object type %T", newObj)
@@ -119,7 +120,7 @@ func (c *configImpl) attachHandlersToInformer(informer cache.SharedIndexInformer
 			}
 			c.updateFromConfigMap(cm)
 		},
-		DeleteFunc: func(obj interface{}) {
+		DeleteFunc: func(obj any) {
 			c.resetToDefaults()
 		},
 	})
@@ -136,23 +137,15 @@ func (c *configImpl) ShouldReport(label string) bool {
 		return false
 	}
 
-	for _, ig := range c.ignorelist {
-		if ig == label {
-			return false
-		}
+	if slices.Contains(c.ignorelist, label) {
+		return false
 	}
 
 	if c.allowAll {
 		return true
 	}
 
-	for _, a := range c.allowlist {
-		if a == label {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(c.allowlist, label)
 }
 
 func (c *configImpl) updateFromConfigMap(configMap *k8sv1.ConfigMap) {
@@ -169,13 +162,7 @@ func (c *configImpl) updateFromConfigMap(configMap *k8sv1.ConfigMap) {
 	} else {
 		c.allowlist = append([]string{}, defaultAllowlist...)
 	}
-	c.allowAll = false
-	for _, a := range c.allowlist {
-		if a == "*" {
-			c.allowAll = true
-			break
-		}
-	}
+	c.allowAll = slices.Contains(c.allowlist, "*")
 	if d, ok := configMap.Data["ignorelist"]; ok {
 		c.ignorelist = parseLabels(d)
 	} else {

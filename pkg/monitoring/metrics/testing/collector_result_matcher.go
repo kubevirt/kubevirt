@@ -36,15 +36,15 @@ type metricMatcher struct {
 	ExpectedValue float64
 }
 
-func (matcher *metricMatcher) FailureMessage(actual interface{}) (message string) {
+func (matcher *metricMatcher) FailureMessage(actual any) (message string) {
 	return format.Message(actual, "to contain metric", matcher.Metric.GetOpts().Name, "with value", matcher.ExpectedValue)
 }
 
-func (matcher *metricMatcher) NegatedFailureMessage(actual interface{}) (message string) {
+func (matcher *metricMatcher) NegatedFailureMessage(actual any) (message string) {
 	return format.Message(actual, "not to contain metric", matcher.Metric.GetOpts().Name, "with value", matcher.ExpectedValue)
 }
 
-func (matcher *metricMatcher) Match(actual interface{}) (success bool, err error) {
+func (matcher *metricMatcher) Match(actual any) (success bool, err error) {
 	cr := actual.(operatormetrics.CollectorResult)
 	if cr.Metric.GetOpts().Name == matcher.Metric.GetOpts().Name {
 		if cr.Value == matcher.ExpectedValue {

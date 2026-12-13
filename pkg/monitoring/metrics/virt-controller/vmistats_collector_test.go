@@ -62,39 +62,33 @@ var _ = Describe("VMI Stats Collector", func() {
 		It("should handle different VMI phases", func() {
 			vmis := []*k6tv1.VirtualMachineInstance{
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "running#0",
-						Annotations: map[string]string{
-							annotationPrefix + "os":       "centos8",
-							annotationPrefix + "workload": "server",
-							annotationPrefix + "flavor":   "tiny",
-						},
+					Name: "running#0",
+					Annotations: map[string]string{
+						annotationPrefix + "os":       "centos8",
+						annotationPrefix + "workload": "server",
+						annotationPrefix + "flavor":   "tiny",
 					},
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						Phase: "Running",
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "running#1",
-						Annotations: map[string]string{
-							annotationPrefix + "os":       "centos8",
-							annotationPrefix + "workload": "server",
-							annotationPrefix + "flavor":   "tiny",
-						},
+					Name: "running#1",
+					Annotations: map[string]string{
+						annotationPrefix + "os":       "centos8",
+						annotationPrefix + "workload": "server",
+						annotationPrefix + "flavor":   "tiny",
 					},
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						Phase: "Running",
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "pending#0",
-						Annotations: map[string]string{
-							annotationPrefix + "os":       "fedora33",
-							annotationPrefix + "workload": "workstation",
-							annotationPrefix + "flavor":   "large",
-						},
+					Name: "pending#0",
+					Annotations: map[string]string{
+						annotationPrefix + "os":       "fedora33",
+						annotationPrefix + "workload": "workstation",
+						annotationPrefix + "flavor":   "large",
 					},
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						Phase: "Pending",
@@ -107,28 +101,24 @@ var _ = Describe("VMI Stats Collector", func() {
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "scheduling#0",
-						Annotations: map[string]string{
-							annotationPrefix + "os":       "centos7",
-							annotationPrefix + "workload": "server",
-							annotationPrefix + "flavor":   "medium",
-							annotationPrefix + "dummy":    "dummy",
-						},
+					Name: "scheduling#0",
+					Annotations: map[string]string{
+						annotationPrefix + "os":       "centos7",
+						annotationPrefix + "workload": "server",
+						annotationPrefix + "flavor":   "medium",
+						annotationPrefix + "dummy":    "dummy",
 					},
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						Phase: "Scheduling",
 					},
 				},
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "scheduling#1",
-						Annotations: map[string]string{
-							annotationPrefix + "os":       "centos7",
-							annotationPrefix + "workload": "server",
-							annotationPrefix + "flavor":   "medium",
-							annotationPrefix + "phase":    "dummy",
-						},
+					Name: "scheduling#1",
+					Annotations: map[string]string{
+						annotationPrefix + "os":       "centos7",
+						annotationPrefix + "workload": "server",
+						annotationPrefix + "flavor":   "medium",
+						annotationPrefix + "phase":    "dummy",
 					},
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						Phase: "Scheduling",
@@ -161,12 +151,10 @@ var _ = Describe("VMI Stats Collector", func() {
 
 		It("should expose the VMI Kubernetes uid", func() {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vmi",
-					Namespace: "test-ns",
-					UID:       "bbbbbbbb-1111-2222-3333-444444444444",
-				},
-				Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
+				Name:      "test-vmi",
+				Namespace: "test-ns",
+				UID:       "bbbbbbbb-1111-2222-3333-444444444444",
+				Status:    k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 			}
 
 			cr := collectVMIInfo(vmi)
@@ -177,10 +165,8 @@ var _ = Describe("VMI Stats Collector", func() {
 
 		DescribeTable("should expose has_panic_device correctly", func(panicDevices []k6tv1.PanicDevice, expected string) {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-vmi",
-					Namespace: "test-ns",
-				},
+				Name:      "test-vmi",
+				Namespace: "test-ns",
 				Spec: k6tv1.VirtualMachineInstanceSpec{
 					Domain: k6tv1.DomainSpec{
 						Devices: k6tv1.Devices{
@@ -198,12 +184,12 @@ var _ = Describe("VMI Stats Collector", func() {
 		},
 			Entry("no panic devices", nil, "false"),
 			Entry("empty panic devices slice", []k6tv1.PanicDevice{}, "false"),
-			Entry("with ISA panic device", []k6tv1.PanicDevice{{Model: panicModel(k6tv1.Isa)}}, "true"),
-			Entry("with hyperv panic device", []k6tv1.PanicDevice{{Model: panicModel(k6tv1.Hyperv)}}, "true"),
-			Entry("with pvpanic device", []k6tv1.PanicDevice{{Model: panicModel(k6tv1.Pvpanic)}}, "true"),
+			Entry("with ISA panic device", []k6tv1.PanicDevice{{Model: new(k6tv1.Isa)}}, "true"),
+			Entry("with hyperv panic device", []k6tv1.PanicDevice{{Model: new(k6tv1.Hyperv)}}, "true"),
+			Entry("with pvpanic device", []k6tv1.PanicDevice{{Model: new(k6tv1.Pvpanic)}}, "true"),
 			Entry("with multiple panic devices", []k6tv1.PanicDevice{
-				{Model: panicModel(k6tv1.Isa)},
-				{Model: panicModel(k6tv1.Hyperv)},
+				{Model: new(k6tv1.Isa)},
+				{Model: new(k6tv1.Hyperv)},
 			}, "true"),
 		)
 
@@ -233,7 +219,7 @@ var _ = Describe("VMI Stats Collector", func() {
 			Expect(response.Code).To(Equal(http.StatusOK))
 			Expect(response.Body.String()).To(ContainSubstring(`vm="other-vm"`))
 			var sample string
-			for _, line := range strings.Split(response.Body.String(), "\n") {
+			for line := range strings.SplitSeq(response.Body.String(), "\n") {
 				if strings.HasPrefix(line, "kubevirt_vmi_info{") && strings.Contains(line, `name="`+vmi.Name+`"`) {
 					sample = line
 					break
@@ -247,8 +233,8 @@ var _ = Describe("VMI Stats Collector", func() {
 			}
 		},
 			Entry("standalone VMI omits vm", &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "standalone-vmi", Namespace: "test-ns"},
-				Status:     k6tv1.VirtualMachineInstanceStatus{Phase: k6tv1.Running},
+				Name: "standalone-vmi", Namespace: "test-ns",
+				Status: k6tv1.VirtualMachineInstanceStatus{Phase: k6tv1.Running},
 			}, ""),
 			Entry("VM-owned VMI exposes the owner name", vmiOwnedByVM("vmi-from-vm", "owner-vm"), "owner-vm"),
 			Entry("ReplicaSet-owned VMI omits vm", vmiOwnedByReplicaSet("vmi-from-rs", "test-rs"), ""),
@@ -289,11 +275,9 @@ var _ = Describe("VMI Stats Collector", func() {
 
 			vmis := []*k6tv1.VirtualMachineInstance{
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:        "running",
-						Namespace:   "test-ns",
-						Annotations: annotations,
-					},
+					Name:        "running",
+					Namespace:   "test-ns",
+					Annotations: annotations,
 				},
 			}
 
@@ -326,11 +310,9 @@ var _ = Describe("VMI Stats Collector", func() {
 
 			vmis := []*k6tv1.VirtualMachineInstance{
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:        "running",
-						Namespace:   "test-ns",
-						Annotations: annotations,
-					},
+					Name:        "running",
+					Namespace:   "test-ns",
+					Annotations: annotations,
 				},
 			}
 
@@ -386,10 +368,8 @@ var _ = Describe("VMI Stats Collector", func() {
 	Context("VMI Interfaces info", func() {
 		DescribeTable("kubevirt_vmi_status_addresses metrics", func(ifaceValues [][]string) {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvmi",
-				},
+				Namespace: "test-ns",
+				Name:      "testvmi",
 				Status: k6tv1.VirtualMachineInstanceStatus{
 					NodeName:   "testNode",
 					Interfaces: interfacesFor(ifaceValues),
@@ -414,10 +394,8 @@ var _ = Describe("VMI Stats Collector", func() {
 
 		It("should create metric for interfaces with empty name, but with interface name", func() {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvmi",
-				},
+				Namespace: "test-ns",
+				Name:      "testvmi",
 				Status: k6tv1.VirtualMachineInstanceStatus{
 					NodeName: "testNode",
 					Interfaces: []k6tv1.VirtualMachineInstanceNetworkInterface{
@@ -443,10 +421,8 @@ var _ = Describe("VMI Stats Collector", func() {
 
 		It("should not create metric for an interface with empty IP address, name and interface name", func() {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "testvmi",
-				},
+				Namespace: "test-ns",
+				Name:      "testvmi",
 				Status: k6tv1.VirtualMachineInstanceStatus{
 					NodeName: "testNode",
 					Interfaces: []k6tv1.VirtualMachineInstanceNetworkInterface{
@@ -486,10 +462,8 @@ var _ = Describe("VMI Stats Collector", func() {
 		Describe("kubevirt_vmi_migration_start_time and kubevirt_vmi_migration_end_time metrics", func() {
 			It("should not create migration metrics for a VMI with no migration state", func() {
 				vmi := &k6tv1.VirtualMachineInstance{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: "test-ns",
-						Name:      "testvmi",
-					},
+					Namespace: "test-ns",
+					Name:      "testvmi",
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						NodeName: "testNode",
 					},
@@ -501,10 +475,8 @@ var _ = Describe("VMI Stats Collector", func() {
 
 			It("should create kubevirt_vmi_migration_start_time metric for a migration in progress", func() {
 				vmi := &k6tv1.VirtualMachineInstance{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: "test-ns",
-						Name:      "testvmi",
-					},
+					Namespace: "test-ns",
+					Name:      "testvmi",
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						NodeName: "testNode",
 						MigrationState: &k6tv1.VirtualMachineInstanceMigrationState{
@@ -524,10 +496,8 @@ var _ = Describe("VMI Stats Collector", func() {
 
 			It("should create kubevirt_vmi_migration_end_time metric for a completedmigration", func() {
 				vmi := &k6tv1.VirtualMachineInstance{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: "test-ns",
-						Name:      "testvmi",
-					},
+					Namespace: "test-ns",
+					Name:      "testvmi",
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						NodeName: "testNode",
 						MigrationState: &k6tv1.VirtualMachineInstanceMigrationState{
@@ -558,10 +528,8 @@ var _ = Describe("VMI Stats Collector", func() {
 		It("should collect kubevirt_vmi_vnic_info metric with correct labels", func() {
 			ifaces, nets := newVNICTestInterfaces()
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vmi",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vmi",
 				Spec: k6tv1.VirtualMachineInstanceSpec{
 					Domain:   k6tv1.DomainSpec{Devices: k6tv1.Devices{Interfaces: ifaces}},
 					Networks: nets,
@@ -578,27 +546,23 @@ var _ = Describe("VMI Stats Collector", func() {
 		})
 		It("should not collect kubevirt_vmi_vnic_info metric when interface name is not matching network name", func() {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vmi",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vmi",
 				Spec: k6tv1.VirtualMachineInstanceSpec{
 					Domain: k6tv1.DomainSpec{
 						Devices: k6tv1.Devices{
 							Interfaces: []k6tv1.Interface{
 								{
-									Name: "iface1",
-									InterfaceBindingMethod: k6tv1.InterfaceBindingMethod{
-										Bridge: &k6tv1.InterfaceBridge{},
-									},
+									Name:   "iface1",
+									Bridge: &k6tv1.InterfaceBridge{},
 								},
 							},
 						},
 					},
 					Networks: []k6tv1.Network{
 						{
-							Name:          "iface2",
-							NetworkSource: k6tv1.NetworkSource{Pod: &k6tv1.PodNetwork{}},
+							Name: "iface2",
+							Pod:  &k6tv1.PodNetwork{},
 						},
 					},
 				},
@@ -612,10 +576,8 @@ var _ = Describe("VMI Stats Collector", func() {
 	Context("VMI Launcher Memory Overhead", func() {
 		It("should collect kubevirt_vmi_launcher_memory_overhead_bytes metric for a VMI", func() {
 			vmi := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vmi",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vmi",
 				Spec: k6tv1.VirtualMachineInstanceSpec{
 					Domain: k6tv1.DomainSpec{
 						Resources: k6tv1.ResourceRequirements{
@@ -637,10 +599,8 @@ var _ = Describe("VMI Stats Collector", func() {
 
 		It("should calculate different overhead for different VMI configurations", func() {
 			vmi1 := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vmi-1",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vmi-1",
 				Spec: k6tv1.VirtualMachineInstanceSpec{
 					Domain: k6tv1.DomainSpec{
 						Resources: k6tv1.ResourceRequirements{
@@ -653,10 +613,8 @@ var _ = Describe("VMI Stats Collector", func() {
 			}
 
 			vmi2 := &k6tv1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "test-ns",
-					Name:      "test-vmi-2",
-				},
+				Namespace: "test-ns",
+				Name:      "test-vmi-2",
 				Spec: k6tv1.VirtualMachineInstanceSpec{
 					Domain: k6tv1.DomainSpec{
 						Resources: k6tv1.ResourceRequirements{
@@ -707,11 +665,9 @@ func setupMigrationPods() {
 
 func createMigrationVMI(nodeName, targetPod string, completed, failed bool) *k6tv1.VirtualMachineInstance {
 	return &k6tv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-vmi",
-			Namespace: "test-ns",
-			UID:       "test-vmi-uid",
-		},
+		Name:      "test-vmi",
+		Namespace: "test-ns",
+		UID:       "test-vmi-uid",
 		Status: k6tv1.VirtualMachineInstanceStatus{
 			Phase:    "Running",
 			NodeName: nodeName,
@@ -727,24 +683,18 @@ func createMigrationVMI(nodeName, targetPod string, completed, failed bool) *k6t
 func newVNICTestInterfaces() ([]k6tv1.Interface, []k6tv1.Network) {
 	return []k6tv1.Interface{
 		{
-			Name: "iface1",
-			InterfaceBindingMethod: k6tv1.InterfaceBindingMethod{
-				Bridge: &k6tv1.InterfaceBridge{},
-			},
-			Model: "virtio",
+			Name:   "iface1",
+			Bridge: &k6tv1.InterfaceBridge{},
+			Model:  "virtio",
 		},
 		{
-			Name: "iface2",
-			InterfaceBindingMethod: k6tv1.InterfaceBindingMethod{
-				Masquerade: &k6tv1.InterfaceMasquerade{},
-			},
-			Model: "e1000e",
+			Name:       "iface2",
+			Masquerade: &k6tv1.InterfaceMasquerade{},
+			Model:      "e1000e",
 		},
 		{
-			Name: "iface3",
-			InterfaceBindingMethod: k6tv1.InterfaceBindingMethod{
-				SRIOV: &k6tv1.InterfaceSRIOV{},
-			},
+			Name:  "iface3",
+			SRIOV: &k6tv1.InterfaceSRIOV{},
 		},
 		{
 			Name:    "iface4",
@@ -752,24 +702,20 @@ func newVNICTestInterfaces() ([]k6tv1.Interface, []k6tv1.Network) {
 		},
 	}, []k6tv1.Network{
 		{
-			Name:          "iface1",
-			NetworkSource: k6tv1.NetworkSource{Pod: &k6tv1.PodNetwork{}},
+			Name: "iface1",
+			Pod:  &k6tv1.PodNetwork{},
 		},
 		{
-			Name:          "iface2",
-			NetworkSource: k6tv1.NetworkSource{Pod: &k6tv1.PodNetwork{}},
+			Name: "iface2",
+			Pod:  &k6tv1.PodNetwork{},
 		},
 		{
-			Name: "iface3",
-			NetworkSource: k6tv1.NetworkSource{
-				Multus: &k6tv1.MultusNetwork{NetworkName: "multus-net"},
-			},
+			Name:   "iface3",
+			Multus: &k6tv1.MultusNetwork{NetworkName: "multus-net"},
 		},
 		{
-			Name: "iface4",
-			NetworkSource: k6tv1.NetworkSource{
-				Multus: &k6tv1.MultusNetwork{NetworkName: "custom-net"},
-			},
+			Name:   "iface4",
+			Multus: &k6tv1.MultusNetwork{NetworkName: "custom-net"},
 		},
 	}
 }
@@ -790,10 +736,8 @@ func createVMIForEviction(
 	evictionStrategy *k6tv1.EvictionStrategy, migratableCondStatus k8sv1.ConditionStatus,
 ) *k6tv1.VirtualMachineInstance {
 	vmi := &k6tv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "test-ns",
-			Name:      "testvmi",
-		},
+		Namespace: "test-ns",
+		Name:      "testvmi",
 		Status: k6tv1.VirtualMachineInstanceStatus{
 			NodeName: "testNode",
 		},
@@ -894,11 +838,9 @@ func setupTestCollector() {
 	indexers.VMIMigration = vmiMigrationInformer.GetIndexer()
 
 	_ = indexers.VMIMigration.Add(&k6tv1.VirtualMachineInstanceMigration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-migration",
-			Namespace: "test-ns",
-			UID:       "test-migration-uid",
-		},
+		Name:      "test-migration",
+		Namespace: "test-ns",
+		UID:       "test-migration-uid",
 	})
 }
 
@@ -925,29 +867,25 @@ func newPodMetaForInformer(name, namespace, createdByUID string) metav1.ObjectMe
 
 func vmiOwnedByVM(vmiName, vmName string) *k6tv1.VirtualMachineInstance {
 	vm := &k6tv1.VirtualMachine{
-		ObjectMeta: metav1.ObjectMeta{Name: vmName, UID: "owner-vm-uid"},
+		Name: vmName, UID: "owner-vm-uid",
 	}
 	return &k6tv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            vmiName,
-			Namespace:       "test-ns",
-			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, k6tv1.VirtualMachineGroupVersionKind)},
-		},
-		Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
+		Name:            vmiName,
+		Namespace:       "test-ns",
+		OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, k6tv1.VirtualMachineGroupVersionKind)},
+		Status:          k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 	}
 }
 
 func vmiOwnedByReplicaSet(vmiName, replicaSetName string) *k6tv1.VirtualMachineInstance {
 	replicaSet := &k6tv1.VirtualMachineInstanceReplicaSet{
-		ObjectMeta: metav1.ObjectMeta{Name: replicaSetName, UID: "rs-uid"},
+		Name: replicaSetName, UID: "rs-uid",
 	}
 	return &k6tv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      vmiName,
-			Namespace: "test-ns",
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(replicaSet, k6tv1.VirtualMachineInstanceReplicaSetGroupVersionKind),
-			},
+		Name:      vmiName,
+		Namespace: "test-ns",
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(replicaSet, k6tv1.VirtualMachineInstanceReplicaSetGroupVersionKind),
 		},
 		Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 	}
@@ -956,21 +894,20 @@ func vmiOwnedByReplicaSet(vmiName, replicaSetName string) *k6tv1.VirtualMachineI
 func vmiWithNonControllerVMOwner(vmiName, vmName string) *k6tv1.VirtualMachineInstance {
 	controller := false
 	return &k6tv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      vmiName,
-			Namespace: "test-ns",
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: k6tv1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-				Kind:       k6tv1.VirtualMachineGroupVersionKind.Kind,
-				Name:       vmName,
-				UID:        "weak-vm-uid",
-				Controller: &controller,
-			}},
-		},
+		Name:      vmiName,
+		Namespace: "test-ns",
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: k6tv1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+			Kind:       k6tv1.VirtualMachineGroupVersionKind.Kind,
+			Name:       vmName,
+			UID:        "weak-vm-uid",
+			Controller: &controller,
+		}},
 		Status: k6tv1.VirtualMachineInstanceStatus{Phase: "Running"},
 	}
 }
 
+//go:fix inline
 func panicModel(m k6tv1.PanicDeviceModel) *k6tv1.PanicDeviceModel {
-	return &m
+	return new(m)
 }

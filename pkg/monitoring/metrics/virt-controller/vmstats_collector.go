@@ -20,7 +20,9 @@
 package virtcontroller
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
@@ -412,12 +414,7 @@ func getMetricDesc(status k6tv1.VirtualMachinePrintableStatus) *operatormetrics.
 }
 
 func containsStatus(target k6tv1.VirtualMachinePrintableStatus, elems []k6tv1.VirtualMachinePrintableStatus) bool {
-	for _, elem := range elems {
-		if elem == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(elems, target)
 }
 
 func getLastConditionDetails(vm *k6tv1.VirtualMachine) int64 {
@@ -633,12 +630,7 @@ func collectAllocatedCPUValues(vm *k6tv1.VirtualMachine) []operatormetrics.Colle
 }
 
 func containsCondition(target k6tv1.VirtualMachineConditionType, elems []k6tv1.VirtualMachineConditionType) bool {
-	for _, elem := range elems {
-		if elem == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(elems, target)
 }
 
 func CollectDiskAllocatedSize(vms []*k6tv1.VirtualMachine) []operatormetrics.CollectorResult {
@@ -853,13 +845,9 @@ func reportVMLabels(vm *k6tv1.VirtualMachine) []operatormetrics.CollectorResult 
 
 	// Merge labels from VM metadata and VM template metadata (deduplicated)
 	mergedLabels := make(map[string]string)
-	for key, value := range vm.Labels {
-		mergedLabels[key] = value
-	}
+	maps.Copy(mergedLabels, vm.Labels)
 	if vm.Spec.Template != nil {
-		for key, value := range vm.Spec.Template.ObjectMeta.Labels {
-			mergedLabels[key] = value
-		}
+		maps.Copy(mergedLabels, vm.Spec.Template.ObjectMeta.Labels)
 	}
 
 	if len(mergedLabels) == 0 {
