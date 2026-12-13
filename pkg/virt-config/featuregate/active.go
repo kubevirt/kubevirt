@@ -176,11 +176,6 @@ const (
 	// also implicitly handles inject/eject CDROM
 	DeclarativeHotplugVolumesGate = "DeclarativeHotplugVolumes"
 
-	// Beta: v1.8.0
-	//
-	// PasstBinding enables the use of passt core network binding
-	PasstBinding = "PasstBinding"
-
 	// Owner: @harshitgupta1337
 	// Alpha: v1.8.0
 	// This feature is disabled by default. When enabled, it allows using
@@ -381,7 +376,6 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ObjectGraph, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: UtilityVolumesGate, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: ConfigurableHypervisor, State: Alpha})
-	RegisterFeatureGate(FeatureGate{Name: PasstBinding, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: IncrementalBackupGate, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: OfflineIncrementalBackupGate, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: RebootPolicy, State: Beta})

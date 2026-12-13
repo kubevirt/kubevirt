@@ -39,29 +39,12 @@ var _ = Describe("Validating passtBinding core binding", func() {
 			libvmi.WithNetwork(libvmi.MultusNetwork("default", "test")),
 		)
 
-		clusterConfig := stubClusterConfigChecker{passtBindingFeatureGateEnabled: true}
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, clusterConfig)
-		causes := validator.Validate()
-
-		Expect(causes).To(ConsistOf(metav1.StatusCause{
-			Type:    "FieldValueInvalid",
-			Message: "PasstBinding interface only implemented with pod network",
-			Field:   "fake.domain.devices.interfaces[0].name",
-		}))
-	})
-
-	It("should reject networks with a passtBinding interface and passtBinding feature gate disabled", func() {
-		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
-		)
-
 		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		causes := validator.Validate()
 
 		Expect(causes).To(ConsistOf(metav1.StatusCause{
 			Type:    "FieldValueInvalid",
-			Message: "PasstBinding feature gate is not enabled",
+			Message: "PasstBinding interface only implemented with pod network",
 			Field:   "fake.domain.devices.interfaces[0].name",
 		}))
 	})
@@ -72,8 +55,7 @@ var _ = Describe("Validating passtBinding core binding", func() {
 			libvmi.WithNetwork(v1.DefaultPodNetwork()),
 		)
 
-		clusterConfig := stubClusterConfigChecker{passtBindingFeatureGateEnabled: true}
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, clusterConfig)
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		Expect(validator.Validate()).To(BeEmpty())
 	})
 })

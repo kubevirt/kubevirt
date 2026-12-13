@@ -27,7 +27,6 @@ import (
 
 type clusterConfigChecker interface {
 	IsBridgeInterfaceOnPodNetworkEnabled() bool
-	PasstBindingEnabled() bool
 	NetworkDevicesWithDRAGateEnabled() bool
 	PortRangesSpecGateEnabled() bool
 }
