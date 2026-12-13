@@ -64,7 +64,6 @@ import (
 	certutil "kubevirt.io/kubevirt/pkg/certificates/triple/cert"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	virtpointer "kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
@@ -1418,7 +1417,7 @@ var _ = Describe(SIG("Export", func() {
 		if libstorage.IsStorageClassBindingModeWaitForFirstConsumer(sc) {
 			// In WFFC need to start the VM in order for the
 			// dv to get populated
-			vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+			vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		}
 		vm = createVM(vm)
 		vm = libvmops.StopVirtualMachine(vm)
@@ -1567,7 +1566,7 @@ var _ = Describe(SIG("Export", func() {
 		if libstorage.IsStorageClassBindingModeWaitForFirstConsumer(sc) {
 			// In WFFC need to start the VM in order for the
 			// dv to get populated
-			vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+			vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		}
 		vm = createVM(vm)
 		vm = libvmops.StopVirtualMachine(vm)
@@ -1630,7 +1629,7 @@ var _ = Describe(SIG("Export", func() {
 			Fail("Fail test when Filesystem storage is not present")
 		}
 		vm := renderVMWithRegistryImportDataVolume(cd.ContainerDiskAlpine, sc)
-		vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		vm = createVM(vm)
 		Eventually(func() v1.VirtualMachineInstancePhase {
 			vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
@@ -1876,7 +1875,7 @@ var _ = Describe(SIG("Export", func() {
 		resCM, err = virtClient.CoreV1().ConfigMaps(vm.Namespace).Create(context.Background(), resCM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resCM).ToNot(BeNil())
-		resVM.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		resVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		resVM, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), resVM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resVM).ToNot(BeNil())
@@ -1939,7 +1938,7 @@ var _ = Describe(SIG("Export", func() {
 		resCM, err = virtClient.CoreV1().ConfigMaps(vm.Namespace).Create(context.Background(), resCM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resCM).ToNot(BeNil())
-		resVM.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		resVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		resVM, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), resVM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resVM).ToNot(BeNil())
@@ -1963,7 +1962,7 @@ var _ = Describe(SIG("Export", func() {
 				libdv.StorageWithVolumeSize("1024Mi")),
 		))
 
-		vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		vm = createVM(vm)
 		Expect(vm).ToNot(BeNil())
 		vm = libvmops.StopVirtualMachine(vm)
@@ -2010,7 +2009,7 @@ var _ = Describe(SIG("Export", func() {
 				libdv.StorageWithVolumeSize("1024Mi")),
 		))
 
-		vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		vm = createVM(vm)
 		Expect(vm).ToNot(BeNil())
 		vm = libvmops.StopVirtualMachine(vm)
@@ -2196,7 +2195,7 @@ var _ = Describe(SIG("Export", func() {
 		resCM, err = virtClient.CoreV1().ConfigMaps(vm.Namespace).Create(context.Background(), resCM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resCM).ToNot(BeNil())
-		resVM.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		resVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		resVM, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), resVM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resVM).ToNot(BeNil())
@@ -2352,7 +2351,7 @@ var _ = Describe(SIG("Export", func() {
 				libvmi.WithDataVolumeTemplate(dv0),
 				libvmi.WithDataVolumeTemplate(dv1),
 			)
-			vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+			vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 			vm = createVM(vm)
 			return libvmops.StopVirtualMachine(vm)
 		}

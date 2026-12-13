@@ -41,7 +41,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -586,7 +585,7 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 			Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).ToNot(Equal(originalPVCName))
 
 			By("Starting the restored VM and verifying the cloned state is intact")
-			newVM.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+			newVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 			newVM, err = virtClient.VirtualMachine(newVM.Namespace).Update(context.Background(), newVM, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Eventually(matcher.ThisVM(newVM)).WithTimeout(360 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())

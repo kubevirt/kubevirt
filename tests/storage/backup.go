@@ -53,7 +53,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	backup "kubevirt.io/kubevirt/pkg/storage/cbt"
 	cbt "kubevirt.io/kubevirt/pkg/storage/cbt"
@@ -168,11 +167,11 @@ var _ = Describe(SIG("Backup", func() {
 		backupName := backupName(vm.Name)
 		backup := NewBackup(backupName, vm.Namespace, targetPVC.Name)
 		backup.Spec.Source = corev1.TypedLocalObjectReference{
-			APIGroup: pointer.P(backupapi.GroupName),
+			APIGroup: new(backupapi.GroupName),
 			Kind:     backupv1.VirtualMachineBackupTrackerGroupVersionKind.Kind,
 			Name:     tracker.Name,
 		}
-		backup.Spec.Mode = pointer.P(backupv1.PullMode)
+		backup.Spec.Mode = new(backupv1.PullMode)
 		backup.Spec.TokenSecretRef = tokenSecret.Name
 		backup, err = virtClient.VirtualMachineBackup(backup.Namespace).Create(context.Background(), backup, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
@@ -931,7 +930,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Full Pull Mode Backup covering both disks")
 		fullBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
-		fullBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		fullBackup.Spec.Mode = new(backupv1.PullMode)
 		fullBackup.Spec.TokenSecretRef = tokenSecret.Name
 		fullBackup, err = virtClient.VirtualMachineBackup(fullBackup.Namespace).Create(context.Background(), fullBackup, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
@@ -958,7 +957,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Incremental Pull Mode Backup")
 		incBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
-		incBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		incBackup.Spec.Mode = new(backupv1.PullMode)
 		incBackup.Spec.TokenSecretRef = tokenSecret.Name
 		incBackup, err = virtClient.VirtualMachineBackup(incBackup.Namespace).Create(context.Background(), incBackup, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
@@ -1157,7 +1156,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Full Pull Mode Backup")
 		fullBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
-		fullBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		fullBackup.Spec.Mode = new(backupv1.PullMode)
 		fullBackup.Spec.TokenSecretRef = tokenSecret.Name
 
 		fullBackup, err = virtClient.VirtualMachineBackup(fullBackup.Namespace).Create(context.Background(), fullBackup, metav1.CreateOptions{})
@@ -1184,7 +1183,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Incremental Pull Mode Backup")
 		incBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
-		incBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		incBackup.Spec.Mode = new(backupv1.PullMode)
 		incBackup.Spec.TokenSecretRef = tokenSecret.Name
 
 		incBackup, err = virtClient.VirtualMachineBackup(incBackup.Namespace).Create(context.Background(), incBackup, metav1.CreateOptions{})
@@ -1267,7 +1266,7 @@ var _ = Describe(SIG("Backup", func() {
 		By("Creating a Full Pull Mode Backup")
 		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), scratchPVCSize, libstorage.WithStorageProfile())
 		fullBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
-		fullBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		fullBackup.Spec.Mode = new(backupv1.PullMode)
 		fullBackup.Spec.TokenSecretRef = tokenSecret.Name
 
 		fullBackup, err = virtClient.VirtualMachineBackup(fullBackup.Namespace).Create(context.Background(), fullBackup, metav1.CreateOptions{})
@@ -1297,7 +1296,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Incremental Pull Mode Backup")
 		incBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
-		incBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		incBackup.Spec.Mode = new(backupv1.PullMode)
 		incBackup.Spec.TokenSecretRef = tokenSecret.Name
 
 		incBackup, err = virtClient.VirtualMachineBackup(incBackup.Namespace).Create(context.Background(), incBackup, metav1.CreateOptions{})
@@ -1345,7 +1344,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Pull Mode Backup with a short TTL")
 		backup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
-		backup.Spec.Mode = pointer.P(backupv1.PullMode)
+		backup.Spec.Mode = new(backupv1.PullMode)
 		backup.Spec.TokenSecretRef = tokenSecret.Name
 
 		ttlDuration := 15 * time.Second
@@ -1402,7 +1401,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		By("Creating Pull Mode Backup")
 		backup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
-		backup.Spec.Mode = pointer.P(backupv1.PullMode)
+		backup.Spec.Mode = new(backupv1.PullMode)
 		backup.Spec.TokenSecretRef = tokenSecret.Name
 
 		backup, err = virtClient.VirtualMachineBackup(backup.Namespace).Create(context.Background(), backup, metav1.CreateOptions{})
@@ -1499,7 +1498,7 @@ var _ = Describe(SIG("Backup", func() {
 
 			By("Creating Pull Mode Backup")
 			pullBackup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
-			pullBackup.Spec.Mode = pointer.P(backupv1.PullMode)
+			pullBackup.Spec.Mode = new(backupv1.PullMode)
 			pullBackup.Spec.TokenSecretRef = tokenSecret.Name
 
 			pullBackup, err = virtClient.VirtualMachineBackup(pullBackup.Namespace).Create(context.Background(), pullBackup, metav1.CreateOptions{})
@@ -1668,7 +1667,7 @@ func createBackupTracker(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachin
 		Namespace: vm.Namespace,
 		Spec: backupv1.VirtualMachineBackupTrackerSpec{
 			Source: corev1.TypedLocalObjectReference{
-				APIGroup: pointer.P(core.GroupName),
+				APIGroup: new(core.GroupName),
 				Kind:     "VirtualMachine",
 				Name:     vm.Name,
 			},
@@ -1693,7 +1692,7 @@ func NewBackup(backupName, namespace, pvcName string) *backupv1.VirtualMachineBa
 func newBackupWithSource(backupName, vmName, namespace, pvcName string) *backupv1.VirtualMachineBackup {
 	vmBackup := NewBackup(backupName, namespace, pvcName)
 	vmBackup.Spec.Source = corev1.TypedLocalObjectReference{
-		APIGroup: pointer.P(core.GroupName),
+		APIGroup: new(core.GroupName),
 		Kind:     "VirtualMachine",
 		Name:     vmName,
 	}
@@ -1703,7 +1702,7 @@ func newBackupWithSource(backupName, vmName, namespace, pvcName string) *backupv
 func newBackupWithTracker(backupName, namespace, pvcName, trackerName string) *backupv1.VirtualMachineBackup {
 	vmBackup := NewBackup(backupName, namespace, pvcName)
 	vmBackup.Spec.Source = corev1.TypedLocalObjectReference{
-		APIGroup: pointer.P(backupapi.GroupName),
+		APIGroup: new(backupapi.GroupName),
 		Kind:     backupv1.VirtualMachineBackupTrackerGroupVersionKind.Kind,
 		Name:     trackerName,
 	}
@@ -2282,7 +2281,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		By("Creating the offline full push backup")
 		vmbackup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, targetPVC.Name)
-		vmbackup.Spec.Mode = pointer.P(backupv1.PushMode)
+		vmbackup.Spec.Mode = new(backupv1.PushMode)
 		vmbackup, err = virtClient.VirtualMachineBackup(vmbackup.Namespace).Create(context.Background(), vmbackup, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -2529,7 +2528,7 @@ var _ = Describe(SIG("Offline Backup", func() {
 
 		By("Creating an offline pull backup that stays ready until deleted")
 		vmbackup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
-		vmbackup.Spec.Mode = pointer.P(backupv1.PullMode)
+		vmbackup.Spec.Mode = new(backupv1.PullMode)
 		vmbackup.Spec.TokenSecretRef = tokenSecret.Name
 		vmbackup, err = virtClient.VirtualMachineBackup(vmbackup.Namespace).Create(context.Background(), vmbackup, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
