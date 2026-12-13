@@ -155,10 +155,8 @@ var _ = Describe(SIG("Backup", func() {
 
 		tokenValue := "backup-token-" + rand.String(5)
 		tokenSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "backup-secret-" + rand.String(5),
-				Namespace: vm.Namespace,
-			},
+			Name:      "backup-secret-" + rand.String(5),
+			Namespace: vm.Namespace,
 			StringData: map[string]string{
 				"token": tokenValue,
 			},
@@ -605,12 +603,12 @@ var _ = Describe(SIG("Backup", func() {
 		libstorage.AddDataVolume(vm, dataDiskName, dataDv)
 		libstorage.AddDataVolumeTemplate(vm, cdromDv)
 		vm.Spec.Template.Spec.Domain.Devices.Disks = append(vm.Spec.Template.Spec.Domain.Devices.Disks, v1.Disk{
-			Name:       cdromName,
-			DiskDevice: v1.DiskDevice{CDRom: &v1.CDRomTarget{Bus: v1.DiskBusSATA}},
+			Name:  cdromName,
+			CDRom: &v1.CDRomTarget{Bus: v1.DiskBusSATA},
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
-			Name:         cdromName,
-			VolumeSource: v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: cdromDv.Name}},
+			Name:       cdromName,
+			DataVolume: &v1.DataVolumeSource{Name: cdromDv.Name},
 		})
 
 		By(fmt.Sprintf("Creating VM %s with 2 disks and a CD-ROM", vm.Name))
@@ -917,10 +915,8 @@ var _ = Describe(SIG("Backup", func() {
 		By("Creating Secret with custom token for pull mode backup")
 		tokenValue := "backup-token-" + rand.String(5)
 		tokenSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "backup-secret-" + rand.String(5),
-				Namespace: vm.Namespace,
-			},
+			Name:      "backup-secret-" + rand.String(5),
+			Namespace: vm.Namespace,
 			StringData: map[string]string{
 				"token": tokenValue,
 			},
@@ -1147,10 +1143,8 @@ var _ = Describe(SIG("Backup", func() {
 		By("Creating Secret with custom token for pull mode backup")
 		tokenValue := "backup-token-" + rand.String(5)
 		tokenSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "backup-secret-" + rand.String(5),
-				Namespace: vm.Namespace,
-			},
+			Name:      "backup-secret-" + rand.String(5),
+			Namespace: vm.Namespace,
 			StringData: map[string]string{
 				"token": tokenValue,
 			},
@@ -1255,10 +1249,8 @@ var _ = Describe(SIG("Backup", func() {
 		By("Creating Secret with custom token for pull mode backup")
 		tokenValue := "backup-token-" + rand.String(5)
 		tokenSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "backup-secret-" + rand.String(5),
-				Namespace: vm.Namespace,
-			},
+			Name:      "backup-secret-" + rand.String(5),
+			Namespace: vm.Namespace,
 			StringData: map[string]string{
 				"token": tokenValue,
 			},
@@ -1339,10 +1331,8 @@ var _ = Describe(SIG("Backup", func() {
 		By("Creating Secret with custom token for pull mode backup")
 		tokenValue := "backup-token-" + rand.String(5)
 		tokenSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "backup-secret-" + rand.String(5),
-				Namespace: vm.Namespace,
-			},
+			Name:      "backup-secret-" + rand.String(5),
+			Namespace: vm.Namespace,
 			StringData: map[string]string{
 				"token": tokenValue,
 			},
@@ -1398,10 +1388,8 @@ var _ = Describe(SIG("Backup", func() {
 		By("Creating Secret with custom token for pull mode backup")
 		tokenValue := "backup-token-" + rand.String(5)
 		tokenSecret := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "backup-secret-" + rand.String(5),
-				Namespace: vm.Namespace,
-			},
+			Name:      "backup-secret-" + rand.String(5),
+			Namespace: vm.Namespace,
 			StringData: map[string]string{
 				"token": tokenValue,
 			},
@@ -1497,10 +1485,8 @@ var _ = Describe(SIG("Backup", func() {
 			By("Creating Secret with custom token for pull mode backup")
 			tokenValue := "backup-token-" + rand.String(5)
 			tokenSecret := &corev1.Secret{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "backup-secret-" + rand.String(5),
-					Namespace: vm.Namespace,
-				},
+				Name:      "backup-secret-" + rand.String(5),
+				Namespace: vm.Namespace,
 				StringData: map[string]string{
 					"token": tokenValue,
 				},
@@ -1678,10 +1664,8 @@ func trackerName(vmName string) string {
 
 func createBackupTracker(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachine) *backupv1.VirtualMachineBackupTracker {
 	tracker := &backupv1.VirtualMachineBackupTracker{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      trackerName(vm.Name),
-			Namespace: vm.Namespace,
-		},
+		Name:      trackerName(vm.Name),
+		Namespace: vm.Namespace,
 		Spec: backupv1.VirtualMachineBackupTrackerSpec{
 			Source: corev1.TypedLocalObjectReference{
 				APIGroup: pointer.P(core.GroupName),
@@ -1698,10 +1682,8 @@ func createBackupTracker(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachin
 
 func NewBackup(backupName, namespace, pvcName string) *backupv1.VirtualMachineBackup {
 	return &backupv1.VirtualMachineBackup{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      backupName,
-			Namespace: namespace,
-		},
+		Name:      backupName,
+		Namespace: namespace,
 		Spec: backupv1.VirtualMachineBackupSpec{
 			PvcName: &pvcName,
 		},
@@ -1864,10 +1846,8 @@ func getDoubleTargetPVCSize(originalSize string) string {
 func createExecutorPod(targetPVC *corev1.PersistentVolumeClaim) *corev1.Pod {
 	pod := libstorage.RenderPodWithPVC("verifier", []string{"/bin/bash", "-c", "touch /tmp/startup; while true; do echo hello; sleep 2; done"}, nil, targetPVC)
 	pod.Spec.Containers[0].ReadinessProbe = &corev1.Probe{
-		ProbeHandler: corev1.ProbeHandler{
-			Exec: &corev1.ExecAction{
-				Command: []string{"/bin/cat", "/tmp/startup"},
-			},
+		Exec: &corev1.ExecAction{
+			Command: []string{"/bin/cat", "/tmp/startup"},
 		},
 	}
 	return runPodAndExpectPhase(pod, corev1.PodRunning)
@@ -2000,7 +1980,7 @@ func listDomainCheckpoints(vmi *v1.VirtualMachineInstance) []string {
 	}
 
 	var checkpoints []string
-	for _, line := range strings.Split(output, "\n") {
+	for line := range strings.SplitSeq(output, "\n") {
 		line = strings.TrimSpace(line)
 		if line != "" {
 			checkpoints = append(checkpoints, line)
@@ -2051,10 +2031,8 @@ func verifyPullEndpointsWithDataCheck(virtClient kubecli.KubevirtClient, vmbacku
 	By("Creating CA configmap and downloader pod")
 	Expect(vmbackup.Status.Links.Internal.Cert).ToNot(BeEmpty(), "Internal link cert should be populated")
 	caConfigMap := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("export-ca-%s-%s", vmbackup.Name, rand.String(5)),
-			Namespace: vmbackup.Namespace,
-		},
+		Name:      fmt.Sprintf("export-ca-%s-%s", vmbackup.Name, rand.String(5)),
+		Namespace: vmbackup.Namespace,
 		Data: map[string]string{
 			caBundleKey: vmbackup.Status.Links.Internal.Cert,
 		},
@@ -2066,10 +2044,8 @@ func verifyPullEndpointsWithDataCheck(virtClient kubecli.KubevirtClient, vmbacku
 	pod := libpod.RenderPod(podName, []string{"/bin/sh", "-c", "sleep 360"}, []string{})
 	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{
 		Name: "cacerts",
-		VolumeSource: corev1.VolumeSource{
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{Name: caConfigMap.Name},
-			},
+		ConfigMap: &corev1.ConfigMapVolumeSource{
+			Name: caConfigMap.Name,
 		},
 	})
 	pod.Spec.Containers[0].VolumeMounts = append(pod.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{
@@ -2266,15 +2242,13 @@ func withCloudInitNoCloudDummy() libvmi.VMOption {
 		libvmifact.WithDummyCloudForFastBoot()(source)
 
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
-			Name:         libvmi.CloudInitDiskName,
-			VolumeSource: v1.VolumeSource{CloudInitNoCloud: source},
+			Name:             libvmi.CloudInitDiskName,
+			CloudInitNoCloud: source,
 		})
 
 		vm.Spec.Template.Spec.Domain.Devices.Disks = append(vm.Spec.Template.Spec.Domain.Devices.Disks, v1.Disk{
 			Name: libvmi.CloudInitDiskName,
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
-			},
+			Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 		})
 	}
 }
@@ -2623,7 +2597,7 @@ func writeDataWhileRunning(virtClient kubecli.KubevirtClient, vm *v1.VirtualMach
 
 func createOfflineBackupWithTracker(virtClient kubecli.KubevirtClient, name, namespace, pvcName, trackerName string, mode backupv1.BackupMode, tokenSecretRef string) *backupv1.VirtualMachineBackup {
 	vmbackup := newBackupWithTracker(name, namespace, pvcName, trackerName)
-	vmbackup.Spec.Mode = pointer.P(mode)
+	vmbackup.Spec.Mode = new(mode)
 	if tokenSecretRef != "" {
 		vmbackup.Spec.TokenSecretRef = tokenSecretRef
 	}
@@ -2635,10 +2609,8 @@ func createOfflineBackupWithTracker(virtClient kubecli.KubevirtClient, name, nam
 func createBackupTokenSecret(virtClient kubecli.KubevirtClient, namespace string) (string, *corev1.Secret) {
 	tokenValue := "backup-token-" + rand.String(5)
 	tokenSecret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "backup-secret-" + rand.String(5),
-			Namespace: namespace,
-		},
+		Name:      "backup-secret-" + rand.String(5),
+		Namespace: namespace,
 		StringData: map[string]string{
 			"token": tokenValue,
 		},

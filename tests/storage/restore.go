@@ -87,9 +87,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 	createRestoreDef := func(vmName, snapshotName string) *snapshotv1.VirtualMachineRestore {
 		return &snapshotv1.VirtualMachineRestore{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "restore-" + vmName,
-			},
+			Name: "restore-" + vmName,
 			Spec: snapshotv1.VirtualMachineRestoreSpec{
 				Target: corev1.TypedLocalObjectReference{
 					APIGroup: &groupName,
@@ -104,9 +102,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 	createSnapshot := func(vm *v1.VirtualMachine) *snapshotv1.VirtualMachineSnapshot {
 		var err error
 		s := &snapshotv1.VirtualMachineSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "snapshot-" + vm.Name,
-			},
+			Name: "snapshot-" + vm.Name,
 			Spec: snapshotv1.VirtualMachineSnapshotSpec{
 				Source: corev1.TypedLocalObjectReference{
 					APIGroup: &groupName,
@@ -373,9 +369,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				whPath := "/foobar"
 				whName := "dummy-webhook-deny-vm-update.kubevirt.io"
 				wh := &admissionregistrationv1.ValidatingWebhookConfiguration{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "temp-webhook-deny-vm-update" + rand.String(5),
-					},
+					Name: "temp-webhook-deny-vm-update" + rand.String(5),
 					Webhooks: []admissionregistrationv1.ValidatingWebhook{
 						{
 							Name:                    whName,
@@ -386,11 +380,9 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 								Operations: []admissionregistrationv1.OperationType{
 									admissionregistrationv1.Update,
 								},
-								Rule: admissionregistrationv1.Rule{
-									APIGroups:   []string{core.GroupName},
-									APIVersions: v1.ApiSupportedWebhookVersions,
-									Resources:   []string{"virtualmachines"},
-								},
+								APIGroups:   []string{core.GroupName},
+								APIVersions: v1.ApiSupportedWebhookVersions,
+								Resources:   []string{"virtualmachines"},
 							}},
 							ClientConfig: admissionregistrationv1.WebhookClientConfig{
 								Service: &admissionregistrationv1.ServiceReference{
@@ -564,10 +556,8 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				}
 
 				instancetype = &instancetypev1beta1.VirtualMachineInstancetype{
-					ObjectMeta: metav1.ObjectMeta{
-						GenerateName: "vm-instancetype-",
-						Namespace:    testsuite.GetTestNamespace(nil),
-					},
+					GenerateName: "vm-instancetype-",
+					Namespace:    testsuite.GetTestNamespace(nil),
 					Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 						CPU: instancetypev1beta1.CPUInstancetype{
 							Guest: 1,
@@ -582,10 +572,8 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 				preferredCPUTopology := instancetypev1beta1.Sockets
 				preference = &instancetypev1beta1.VirtualMachinePreference{
-					ObjectMeta: metav1.ObjectMeta{
-						GenerateName: "vm-preference-",
-						Namespace:    testsuite.GetTestNamespace(nil),
-					},
+					GenerateName: "vm-preference-",
+					Namespace:    testsuite.GetTestNamespace(nil),
 					Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 						CPU: &instancetypev1beta1.CPUPreferences{
 							PreferredCPUTopology: &preferredCPUTopology,
@@ -1110,7 +1098,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				By("Creating VM clone")
 				vmClone := kubecli.NewMinimalCloneWithNS("testclone", testsuite.GetTestNamespace(nil))
 				cloneSourceRef := &corev1.TypedLocalObjectReference{
-					APIGroup: virtpointer.P(groupName),
+					APIGroup: new(groupName),
 					Kind:     "VirtualMachine",
 					Name:     sourceVMName,
 				}
@@ -1140,7 +1128,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 				By(creatingSnapshot)
 				snapshot = createSnapshot(vm)
-				for i := 0; i < 2; i++ {
+				for i := range 2 {
 					By(fmt.Sprintf("Restoring VM iteration %d", i))
 					restore = createRestoreDefWithMacAddressPatch(vm, vm.Name, snapshot.Name)
 					restore, err = virtClient.VirtualMachineRestore(vm.Namespace).Create(context.Background(), restore, metav1.CreateOptions{})
@@ -1382,7 +1370,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 			DescribeTable("Should restore a vm with backend storage", func(onlineSnapshot bool) {
 				vm = createVMWithCloudInit(cd.ContainerDiskFedoraTestTooling, snapshotStorageClass, libvmi.WithMemoryRequest(libvmifact.FedoraMemory))
-				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 				vm, vmi = createAndStartVM(vm)
 				Eventually(ThisVM(vm)).WithTimeout(300 * time.Second).WithPolling(time.Second).Should(BeReady())
 
@@ -1428,9 +1416,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				whPath := "/foobar"
 				whName := "dummy-webhook-deny-pvc-create.kubevirt.io"
 				wh := &admissionregistrationv1.ValidatingWebhookConfiguration{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "temp-webhook-deny-pvc-create" + rand.String(5),
-					},
+					Name: "temp-webhook-deny-pvc-create" + rand.String(5),
 					Webhooks: []admissionregistrationv1.ValidatingWebhook{
 						{
 							Name:                    whName,
@@ -1441,11 +1427,9 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 								Operations: []admissionregistrationv1.OperationType{
 									admissionregistrationv1.Create,
 								},
-								Rule: admissionregistrationv1.Rule{
-									APIGroups:   []string{""},
-									APIVersions: v1.ApiSupportedWebhookVersions,
-									Resources:   []string{"persistentvolumeclaims"},
-								},
+								APIGroups:   []string{""},
+								APIVersions: v1.ApiSupportedWebhookVersions,
+								Resources:   []string{"persistentvolumeclaims"},
 							}},
 							ClientConfig: admissionregistrationv1.WebhookClientConfig{
 								Service: &admissionregistrationv1.ServiceReference{
@@ -1939,7 +1923,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 			It("should restore with volume restore policy InPlace and backend storage", func() {
 				vm = renderVMWithRegistryImportDataVolume(cd.ContainerDiskAlpine, snapshotStorageClass)
-				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 				vm, vmi = createAndStartVM(vm)
 
 				backendPVCSelector := metav1.ListOptions{LabelSelector: "persistent-state-for=" + vm.Name}
@@ -2079,7 +2063,7 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 
 				AfterEach(func() {
 					// Make sure we recreate the alternative namespace when completing the tests
-					_, err := virtClient.CoreV1().Namespaces().Create(context.Background(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: testsuite.NamespaceTestAlternative}}, metav1.CreateOptions{})
+					_, err := virtClient.CoreV1().Namespaces().Create(context.Background(), &corev1.Namespace{Name: testsuite.NamespaceTestAlternative}, metav1.CreateOptions{})
 					if err != nil && !errors.IsAlreadyExists(err) {
 						Expect(err).ToNot(HaveOccurred())
 					}

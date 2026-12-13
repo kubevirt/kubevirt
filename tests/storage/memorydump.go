@@ -272,7 +272,7 @@ var _ = Describe(SIG("Memory dump", func() {
 
 		It("[test_id:8502]Run multiple memory dumps", decorators.StorageCritical, func() {
 			previousOutput := ""
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				By("Running memory dump number: " + strconv.Itoa(i))
 				if i > 0 {
 					// Running memory dump to the same pvc doesnt require claim name
@@ -377,10 +377,8 @@ var _ = Describe(SIG("Memory dump", func() {
 func createExecutorPodWithPVC(podName string, pvc *k8sv1.PersistentVolumeClaim) *k8sv1.Pod {
 	pod := libstorage.RenderPodWithPVC(podName, []string{"/bin/bash", "-c", "touch /tmp/startup; while true; do echo hello; sleep 2; done"}, nil, pvc)
 	pod.Spec.Containers[0].ReadinessProbe = &k8sv1.Probe{
-		ProbeHandler: k8sv1.ProbeHandler{
-			Exec: &k8sv1.ExecAction{
-				Command: []string{"/bin/cat", "/tmp/startup"},
-			},
+		Exec: &k8sv1.ExecAction{
+			Command: []string{"/bin/cat", "/tmp/startup"},
 		},
 	}
 	return runPodAndExpectPhase(pod, k8sv1.PodRunning)

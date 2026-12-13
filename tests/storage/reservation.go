@@ -119,8 +119,8 @@ var _ = Describe(SIG("SCSI persistent reservation", decorators.RequiresPersisten
 		stdout, stderr, err := exec.ExecuteCommandOnPodWithResults(pod, "targetcli",
 			[]string{"/bin/lsblk", "--scsi", "-o", "NAME,MODEL", "-p", "-n"})
 		Expect(err).ToNot(HaveOccurred(), stdout, stderr)
-		lines := strings.Split(stdout, "\n")
-		for _, line := range lines {
+		lines := strings.SplitSeq(stdout, "\n")
+		for line := range lines {
 			if strings.Contains(line, model) {
 				line = strings.TrimSpace(line)
 				disk := strings.Split(line, " ")

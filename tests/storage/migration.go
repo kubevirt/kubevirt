@@ -199,10 +199,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 
 			updatedVolume := virtv1.Volume{
 				Name: volName,
-				VolumeSource: virtv1.VolumeSource{PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: claim,
-					}}}}
+				PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+					ClaimName: claim}}
 
 			p, err := patch.New(
 				patch.WithReplace("/spec/dataVolumeTemplates", []virtv1.DataVolumeTemplateSpec{}),
@@ -227,9 +225,9 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 
 			updatedVolume := virtv1.Volume{
 				Name: volName,
-				VolumeSource: virtv1.VolumeSource{DataVolume: &virtv1.DataVolumeSource{
+				DataVolume: &virtv1.DataVolumeSource{
 					Name: name,
-				}}}
+				}}
 
 			p, err := patch.New(
 				patch.WithReplace("/spec/dataVolumeTemplates/0/metadata/name", name),
@@ -357,7 +355,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 		DescribeTable("should migrate the source volume from a source DV to a destination DV", func(allowPostCopy bool) {
 			policyName := fmt.Sprintf("testpolicy-%s", rand.String(5))
 			migrationPolicy := kubecli.NewMinimalMigrationPolicy(policyName)
-			migrationPolicy.Spec.AllowPostCopy = pointer.P(allowPostCopy)
+			migrationPolicy.Spec.AllowPostCopy = new(allowPostCopy)
 
 			volName := "disk0"
 			srcDV := createDV()
@@ -472,9 +470,9 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 
 			updatedVolume := virtv1.Volume{
 				Name: volName,
-				VolumeSource: virtv1.VolumeSource{DataVolume: &virtv1.DataVolumeSource{
+				DataVolume: &virtv1.DataVolumeSource{
 					Name: destDV.Name,
-				}}}
+				}}
 
 			p, err := patch.New(
 				patch.WithRemove("/spec/dataVolumeTemplates"),
@@ -756,12 +754,12 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			waitVMIToHaveVolumeChangeCond(vm.Name, ns)
 
 			By("Restarting the VM during the volume migration")
-			restartOptions := &virtv1.RestartOptions{GracePeriodSeconds: pointer.P(int64(0))}
+			restartOptions := &virtv1.RestartOptions{GracePeriodSeconds: new(int64(0))}
 			err := virtClient.VirtualMachine(vm.Namespace).Restart(context.Background(), vm.Name, restartOptions)
 			Expect(err).To(MatchError(ContainSubstring("VM recovery required")))
 
 			By("Stopping the VM during the volume migration")
-			stopOptions := &virtv1.StopOptions{GracePeriod: pointer.P(int64(0))}
+			stopOptions := &virtv1.StopOptions{GracePeriod: new(int64(0))}
 			err = virtClient.VirtualMachine(vm.Namespace).Stop(context.Background(), vm.Name, stopOptions)
 			Expect(err).ToNot(HaveOccurred())
 			checkVolumeMigrationOnVM(vm, volName, dv.Name, destPVC)
@@ -773,9 +771,9 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			By("Reverting the original volumes")
 			updatedVolume := virtv1.Volume{
 				Name: volName,
-				VolumeSource: virtv1.VolumeSource{DataVolume: &virtv1.DataVolumeSource{
+				DataVolume: &virtv1.DataVolumeSource{
 					Name: dv.Name,
-				}}}
+				}}
 			p, err := patch.New(
 				patch.WithReplace(fmt.Sprintf("/spec/template/spec/volumes/0"), updatedVolume),
 			).GeneratePayload()
@@ -912,7 +910,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
 				Expect(err).NotTo(HaveOccurred())
 				err = virtClient.CoreV1().Pods(vmi.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{
-					GracePeriodSeconds: pointer.P(int64(0)),
+					GracePeriodSeconds: new(int64(0)),
 				})
 				Expect(err).NotTo(HaveOccurred())
 
@@ -992,9 +990,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			addOpts := &virtv1.AddVolumeOptions{
 				Name: volName,
 				Disk: &virtv1.Disk{
-					DiskDevice: virtv1.DiskDevice{
-						Disk: &virtv1.DiskTarget{Bus: virtv1.DiskBusSCSI},
-					},
+					Disk:   &virtv1.DiskTarget{Bus: virtv1.DiskBusSCSI},
 					Serial: volName,
 				},
 				VolumeSource: volumeSource,
@@ -1047,9 +1043,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				addOpts := &v1.AddVolumeOptions{
 					Name: volName,
 					Disk: &v1.Disk{
-						DiskDevice: v1.DiskDevice{
-							Disk: &v1.DiskTarget{Bus: v1.DiskBusSCSI},
-						},
+						Disk: &v1.DiskTarget{Bus: v1.DiskBusSCSI},
 					},
 					VolumeSource: volumeSource,
 				}
@@ -1266,20 +1260,18 @@ func createSmallImageForDestinationMigration(vm *virtv1.VirtualMachine, name, si
 	Expect(err).ShouldNot(HaveOccurred())
 	volume := k8sv1.Volume{
 		Name: volName,
-		VolumeSource: k8sv1.VolumeSource{
-			PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-				ClaimName: name,
-			},
+		PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+			ClaimName: name,
 		}}
 	q := resource.MustParse(size)
 	q.Sub(resource.MustParse("0.5Gi"))
 	smallerSize := q.AsApproximateFloat64()
 	Expect(smallerSize).Should(BeNumerically(">", 0))
 	securityContext := k8sv1.SecurityContext{
-		Privileged:               pointer.P(false),
+		Privileged:               new(false),
 		RunAsUser:                pointer.P(int64(util.NonRootUID)),
-		AllowPrivilegeEscalation: pointer.P(false),
-		RunAsNonRoot:             pointer.P(true),
+		AllowPrivilegeEscalation: new(false),
+		RunAsNonRoot:             new(true),
 		SeccompProfile: &k8sv1.SeccompProfile{
 			Type: k8sv1.SeccompProfileTypeRuntimeDefault,
 		},
@@ -1316,10 +1308,8 @@ func createSmallImageForDestinationMigration(vm *virtv1.VirtualMachine, name, si
 		FSGroup: pointer.P(int64(util.NonRootUID)),
 	}
 	pod := k8sv1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: "create-img-",
-			Namespace:    vmi.Namespace,
-		},
+		GenerateName: "create-img-",
+		Namespace:    vmi.Namespace,
 		Spec: k8sv1.PodSpec{
 			RestartPolicy:   k8sv1.RestartPolicyNever,
 			Volumes:         []k8sv1.Volume{volume},
