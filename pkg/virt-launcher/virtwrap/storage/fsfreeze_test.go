@@ -56,11 +56,9 @@ var _ = Describe("FSFreeze", func() {
 
 	newVMI := func(namespace, name string) *v1.VirtualMachineInstance {
 		return &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: namespace,
-				UID:       "test-uid",
-			},
+			Name:      name,
+			Namespace: namespace,
+			UID:       "test-uid",
 		}
 	}
 

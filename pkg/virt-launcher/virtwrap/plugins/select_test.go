@@ -23,8 +23,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 )
@@ -43,7 +41,7 @@ var _ = Describe("selectHooks", func() {
 	Context("hook point filtering", func() {
 		It("selects a CEL hook matching the hook point", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookGuestDefinition, Expression: "Domain{}"}},
@@ -59,7 +57,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("skips a CEL hook with an unsupported hook point", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookPoint("Unsupported"), Expression: "Domain{}"}},
@@ -74,7 +72,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("skips a CEL hook at a lifecycle hook point", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookPreBoot, Expression: "Domain{}"}},
@@ -89,7 +87,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("selects a sidecar hook whose permittedHooks include the hook point", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{Sidecar: &pluginv1alpha1.SidecarLauncherHook{SocketPath: "/tmp/hook.sock", PermittedHooks: []pluginv1alpha1.LauncherHookPoint{pluginv1alpha1.LauncherHookPoint("Unsupported"), pluginv1alpha1.LauncherHookGuestDefinition}}},
@@ -104,7 +102,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("skips a sidecar hook with only an unsupported hook point", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{Sidecar: &pluginv1alpha1.SidecarLauncherHook{SocketPath: "/tmp/hook.sock", PermittedHooks: []pluginv1alpha1.LauncherHookPoint{pluginv1alpha1.LauncherHookPoint("Unsupported")}}},
@@ -119,7 +117,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("does not evaluate a plugin condition when it has no matching launcher hooks", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "node-hooks-only"},
+				Name: "node-hooks-only",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: invalidCondition,
 					NodeHooks: []pluginv1alpha1.NodeHook{
@@ -137,7 +135,7 @@ var _ = Describe("selectHooks", func() {
 	Context("plugin condition", func() {
 		It("skips all hooks in a plugin when the plugin condition evaluates false", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: "false",
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -153,7 +151,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("includes hooks when the plugin condition evaluates true", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: "true",
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -169,7 +167,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("returns an error when the plugin condition evaluation fails", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: invalidCondition,
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -188,7 +186,7 @@ var _ = Describe("selectHooks", func() {
 	Context("hook condition", func() {
 		It("skips a hook whose condition evaluates false", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{Condition: "false", CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookGuestDefinition, Expression: "Domain{}"}},
@@ -203,7 +201,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("returns an error when the hook condition evaluation fails", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{Condition: invalidCondition, CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookGuestDefinition, Expression: "Domain{}"}},
@@ -219,7 +217,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("only evaluates the hook condition once the plugin condition has passed", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: "false",
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -237,7 +235,7 @@ var _ = Describe("selectHooks", func() {
 	Context("failure strategy resolution", func() {
 		DescribeTable("resolves the effective failure strategy", func(pluginStrategy, hookStrategy, expected pluginv1alpha1.FailureStrategy) {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					FailureStrategy: pluginStrategy,
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -260,7 +258,7 @@ var _ = Describe("selectHooks", func() {
 	Context("plugin ordering", func() {
 		It("sorts plugins alphabetically by name regardless of input order", func() {
 			pluginB := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "b-plugin"},
+				Name: "b-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookGuestDefinition, Expression: "Domain{}"}},
@@ -268,7 +266,7 @@ var _ = Describe("selectHooks", func() {
 				},
 			}
 			pluginA := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "a-plugin"},
+				Name: "a-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookGuestDefinition, Expression: "Domain{}"}},
@@ -285,7 +283,7 @@ var _ = Describe("selectHooks", func() {
 
 		It("preserves hook declaration order within a single plugin", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "plugin"},
+				Name: "plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{CEL: &pluginv1alpha1.CELLauncherHook{HookPoint: pluginv1alpha1.LauncherHookGuestDefinition, Expression: "Domain{Title: \"first\"}"}},
