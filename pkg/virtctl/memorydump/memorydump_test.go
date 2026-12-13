@@ -299,7 +299,7 @@ var _ = Describe("MemoryDump", func() {
 		Expect(kvtesting.FilterActions(&virtClient.Fake, "put", "virtualmachines", "removememorydump")).To(HaveLen(1))
 	})
 
-	Context("WaitForMemoryDumpComplete", func() {
+	Context("memory dump complete condition", func() {
 		setMemoryDumpRequest := func(req *v1.VirtualMachineMemoryDumpRequest) {
 			vm.Status.MemoryDumpRequest = req
 			var err error
@@ -307,18 +307,36 @@ var _ = Describe("MemoryDump", func() {
 			Expect(err).ToNot(HaveOccurred())
 		}
 
-		It("should return the claim name when the memory dump completed", func() {
+		It("should be done with the claim name when the memory dump completed", func() {
 			setMemoryDumpRequest(&v1.VirtualMachineMemoryDumpRequest{
 				ClaimName: pvcName,
 				Phase:     v1.MemoryDumpCompleted,
 			})
 
-			claimName, err := memorydump.WaitForMemoryDumpComplete(kubecli.MockKubevirtClientInstance, metav1.NamespaceDefault, vmName, time.Millisecond, time.Second)
+			var claimName string
+			done, err := memorydump.MemoryDumpCompleteCondition(kubecli.MockKubevirtClientInstance, metav1.NamespaceDefault, vmName, &claimName)(context.Background())
 			Expect(err).ToNot(HaveOccurred())
+			Expect(done).To(BeTrue())
 			Expect(claimName).To(Equal(pvcName))
 		})
 
-		It("should fail immediately with the request message when the memory dump failed", func() {
+		DescribeTable("should keep waiting", func(req *v1.VirtualMachineMemoryDumpRequest) {
+			setMemoryDumpRequest(req)
+
+			var claimName string
+			done, err := memorydump.MemoryDumpCompleteCondition(kubecli.MockKubevirtClientInstance, metav1.NamespaceDefault, vmName, &claimName)(context.Background())
+			Expect(err).ToNot(HaveOccurred())
+			Expect(done).To(BeFalse())
+			Expect(claimName).To(BeEmpty())
+		},
+			Entry("when there is no memory dump request", nil),
+			Entry("when the memory dump is in progress", &v1.VirtualMachineMemoryDumpRequest{
+				ClaimName: pvcName,
+				Phase:     v1.MemoryDumpInProgress,
+			}),
+		)
+
+		It("should return the request message when the memory dump failed", func() {
 			const message = "memory dump stopped before completion"
 			setMemoryDumpRequest(&v1.VirtualMachineMemoryDumpRequest{
 				ClaimName: pvcName,
@@ -326,10 +344,11 @@ var _ = Describe("MemoryDump", func() {
 				Message:   message,
 			})
 
-			virtClient.ClearActions()
-			_, err := memorydump.WaitForMemoryDumpComplete(kubecli.MockKubevirtClientInstance, metav1.NamespaceDefault, vmName, time.Millisecond, time.Second)
+			var claimName string
+			done, err := memorydump.MemoryDumpCompleteCondition(kubecli.MockKubevirtClientInstance, metav1.NamespaceDefault, vmName, &claimName)(context.Background())
 			Expect(err).To(MatchError("memory dump failed: " + message))
-			Expect(kvtesting.FilterActions(&virtClient.Fake, "get", "virtualmachines")).To(HaveLen(1))
+			Expect(done).To(BeFalse())
+			Expect(claimName).To(BeEmpty())
 		})
 	})
 

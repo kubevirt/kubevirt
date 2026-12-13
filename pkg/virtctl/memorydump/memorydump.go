@@ -356,7 +356,14 @@ func downloadMemoryDump(namespace, vmName string, virtClient kubecli.KubevirtCli
 
 func WaitForMemoryDumpComplete(virtClient kubecli.KubevirtClient, namespace, vmName string, interval, timeout time.Duration) (string, error) {
 	var claimName string
-	err := virtwait.PollImmediately(interval, timeout, func(ctx context.Context) (bool, error) {
+	err := virtwait.PollImmediately(interval, timeout, memoryDumpCompleteCondition(virtClient, namespace, vmName, &claimName))
+	return claimName, err
+}
+
+// memoryDumpCompleteCondition returns the condition polled by WaitForMemoryDumpComplete.
+// It sets claimName when the memory dump completed and returns an error when it failed.
+func memoryDumpCompleteCondition(virtClient kubecli.KubevirtClient, namespace, vmName string, claimName *string) func(ctx context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
 		vm, err := virtClient.VirtualMachine(namespace).Get(ctx, vmName, metav1.GetOptions{})
 		if err != nil {
 			return false, err
@@ -371,16 +378,14 @@ func WaitForMemoryDumpComplete(virtClient kubecli.KubevirtClient, namespace, vmN
 		}
 
 		if vm.Status.MemoryDumpRequest.Phase != v1.MemoryDumpCompleted {
-			fmt.Printf("Waiting for memorydump %s to complete, current phase: %s...\n", claimName, vm.Status.MemoryDumpRequest.Phase)
+			fmt.Printf("Waiting for memorydump %s to complete, current phase: %s...\n", *claimName, vm.Status.MemoryDumpRequest.Phase)
 			return false, nil
 		}
 
-		claimName = vm.Status.MemoryDumpRequest.ClaimName
+		*claimName = vm.Status.MemoryDumpRequest.ClaimName
 		fmt.Println("Memory dump completed successfully")
 		return true, nil
-	})
-
-	return claimName, err
+	}
 }
 
 func removeMemoryDump(namespace, vmName string, virtClient kubecli.KubevirtClient) error {
