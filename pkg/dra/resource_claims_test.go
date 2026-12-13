@@ -75,7 +75,7 @@ var _ = Describe("ResourceClaims", func() {
 					},
 				},
 			}
-			Expect(PodResourceClaimsForVMI(vmi, true)).To(Equal([]k8sv1.PodResourceClaim{
+			Expect(PodResourceClaimsForVMI(vmi, true, nil)).To(Equal([]k8sv1.PodResourceClaim{
 				{
 					Name:              CPUClaimRefName,
 					ResourceClaimName: new(CPUResourceClaimName(vmi.Name)),
@@ -83,19 +83,23 @@ var _ = Describe("ResourceClaims", func() {
 			}))
 		})
 
-		It("should merge user claims with generated CPU claim", func() {
+		It("should merge referenced user claims with generated CPU claim", func() {
 			vmi := &v1.VirtualMachineInstance{
 				Name: "testvmi",
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 						{Name: "net-claim", ResourceClaimName: new("net-rc")},
+						{Name: "unused-claim", ResourceClaimName: new("unused-rc")},
 					},
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{DedicatedCPUPlacement: true},
 					},
 				},
 			}
-			Expect(PodResourceClaimsForVMI(vmi, true)).To(Equal([]k8sv1.PodResourceClaim{
+			containers := []k8sv1.Container{
+				containerWithClaims(k8sv1.ResourceClaim{Name: "net-claim"}, k8sv1.ResourceClaim{Name: CPUClaimRefName}),
+			}
+			Expect(PodResourceClaimsForVMI(vmi, true, containers)).To(Equal([]k8sv1.PodResourceClaim{
 				{Name: "net-claim", ResourceClaimName: new("net-rc")},
 				{
 					Name:              CPUClaimRefName,
@@ -113,8 +117,51 @@ var _ = Describe("ResourceClaims", func() {
 					},
 				},
 			}
-			Expect(PodResourceClaimsForVMI(vmi, false)).To(BeNil())
+			Expect(PodResourceClaimsForVMI(vmi, false, nil)).To(BeNil())
 		})
+
+		DescribeTable("should only declare claims referenced by a container",
+			func(containers []k8sv1.Container, expected []k8sv1.PodResourceClaim) {
+				vmi := &v1.VirtualMachineInstance{
+					Name: "testvmi",
+					Spec: v1.VirtualMachineInstanceSpec{
+						ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
+							{Name: "direct-claim", ResourceClaimName: new("rc")},
+							{Name: "template-claim", ResourceClaimTemplateName: new("rct")},
+						},
+					},
+				}
+				Expect(PodResourceClaimsForVMI(vmi, false, containers)).To(Equal(expected))
+			},
+			Entry("no claim is referenced",
+				[]k8sv1.Container{containerWithClaims()},
+				nil,
+			),
+			Entry("several requests of one claim are referenced",
+				[]k8sv1.Container{containerWithClaims(
+					k8sv1.ResourceClaim{Name: "direct-claim", Request: "req1"},
+					k8sv1.ResourceClaim{Name: "direct-claim", Request: "req2"},
+				)},
+				[]k8sv1.PodResourceClaim{{Name: "direct-claim", ResourceClaimName: new("rc")}},
+			),
+			Entry("only a sidecar references a claim",
+				[]k8sv1.Container{
+					containerWithClaims(),
+					containerWithClaims(k8sv1.ResourceClaim{Name: "template-claim"}),
+				},
+				[]k8sv1.PodResourceClaim{{Name: "template-claim", ResourceClaimTemplateName: new("rct")}},
+			),
+			Entry("claims are referenced in a different order than declared",
+				[]k8sv1.Container{
+					containerWithClaims(k8sv1.ResourceClaim{Name: "template-claim"}),
+					containerWithClaims(k8sv1.ResourceClaim{Name: "direct-claim"}),
+				},
+				[]k8sv1.PodResourceClaim{
+					{Name: "direct-claim", ResourceClaimName: new("rc")},
+					{Name: "template-claim", ResourceClaimTemplateName: new("rct")},
+				},
+			),
+		)
 	})
 
 	Describe("CPUsFromDRA", func() {
@@ -187,3 +234,7 @@ var _ = Describe("ResourceClaims", func() {
 		})
 	})
 })
+
+func containerWithClaims(claims ...k8sv1.ResourceClaim) k8sv1.Container {
+	return k8sv1.Container{Resources: k8sv1.ResourceRequirements{Claims: claims}}
+}
