@@ -1135,6 +1135,29 @@ var _ = Describe("DiskConfigurator", func() {
 			Expect(domain).To(Equal(expectedDomain))
 		})
 
+		DescribeTable("should detect block size for MatchVolume unless disabled",
+			func(enabled *bool, expected *api.BlockIO) {
+				vmi := libvmi.New(
+					libvmi.WithPersistentVolumeClaim("mypvc", "my-claim", func(disk *v1.Disk) {
+						disk.BlockSize = &v1.BlockSize{MatchVolume: &v1.FeatureState{Enabled: enabled}}
+					}),
+				)
+				configurator := storage.NewDiskConfigurator(
+					storage.DiskWithArchitecture(amd64),
+					storage.DiskWithPermanentVolumes(map[string]v1.VolumeStatus{"mypvc": {}}),
+					storage.DiskWithOptimalBlockIODetector(func(_ *api.Disk) (*api.BlockIO, error) {
+						return &api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 4096}, nil
+					}),
+				)
+				var domain api.Domain
+
+				Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+				Expect(domain.Spec.Devices.Disks[0].BlockIO).To(Equal(expected))
+			},
+			Entry("omitted detects", nil, &api.BlockIO{LogicalBlockSize: 512, PhysicalBlockSize: 4096}),
+			Entry("false keeps block sizes unspecified", new(false), nil),
+		)
+
 		DescribeTable("should normalize detected block sizes for MatchVolume",
 			func(detected, expected api.BlockIO) {
 				vmi := libvmi.New(
