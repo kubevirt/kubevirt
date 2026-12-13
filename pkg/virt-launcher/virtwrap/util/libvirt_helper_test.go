@@ -431,16 +431,16 @@ var _ = Describe("LibvirtHelper", func() {
 	Context("getLibvirtLogFilters()", func() {
 
 		DescribeTable("should return customLogFilters if defined and not empty with", func(libvirtLogVerbosityEnvVar *string, libvirtDebugLogsEnvVarDefined bool) {
-			customLogFilters := pointer.P("3:remote 4:event 3:util.json 3:util.object 3:util.dbus 3:util.netlink 3:node_device 3:rpc 3:access")
+			customLogFilters := new("3:remote 4:event 3:util.json 3:util.object 3:util.dbus 3:util.netlink 3:node_device 3:rpc 3:access")
 
 			logFilters, enableDebugLogs := getLibvirtLogFilters(customLogFilters, libvirtLogVerbosityEnvVar, libvirtDebugLogsEnvVarDefined)
 			Expect(enableDebugLogs).To(BeTrue())
 			Expect(logFilters).To(Equal(*customLogFilters))
 		},
 			Entry("libvirtLogVerbosityEnvVar not defined, libvirtDebugLogsEnvVarDefined false", nil, false),
-			Entry("libvirtLogVerbosityEnvVar defined, libvirtDebugLogsEnvVarDefined false", pointer.P("2"), false),
+			Entry("libvirtLogVerbosityEnvVar defined, libvirtDebugLogsEnvVarDefined false", new("2"), false),
 			Entry("libvirtLogVerbosityEnvVar not defined, libvirtDebugLogsEnvVarDefined true", nil, true),
-			Entry("libvirtLogVerbosityEnvVar defined, libvirtDebugLogsEnvVarDefined true", pointer.P("1"), true),
+			Entry("libvirtLogVerbosityEnvVar defined, libvirtDebugLogsEnvVarDefined true", new("1"), true),
 		)
 
 		Context("with customLogFilters not defined", func() {
@@ -451,8 +451,8 @@ var _ = Describe("LibvirtHelper", func() {
 				_, enableDebugLogs := getLibvirtLogFilters(nil, libvirtLogVerbosityEnvVar, true)
 				Expect(enableDebugLogs).To(BeTrue())
 			},
-				Entry("libvirtLogVerbosityEnvVar defined to 8", pointer.P("8")),
-				Entry("libvirtLogVerbosityEnvVar defined to 3", pointer.P("3")),
+				Entry("libvirtLogVerbosityEnvVar defined to 8", new("8")),
+				Entry("libvirtLogVerbosityEnvVar defined to 3", new("3")),
 				Entry("libvirtLogVerbosityEnvVar is not defined", nil),
 			)
 
@@ -460,7 +460,7 @@ var _ = Describe("LibvirtHelper", func() {
 
 				var libvirtLogVerbosityEnvVar *string
 				if libvirtLogVerbosity != nil {
-					libvirtLogVerbosityEnvVar = pointer.P(fmt.Sprintf("%d", *libvirtLogVerbosity))
+					libvirtLogVerbosityEnvVar = new(fmt.Sprintf("%d", *libvirtLogVerbosity))
 				}
 
 				_, enableDebugLogs := getLibvirtLogFilters(nil, libvirtLogVerbosityEnvVar, false)

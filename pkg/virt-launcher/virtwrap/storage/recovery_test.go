@@ -27,8 +27,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	k8sv1 "k8s.io/api/core/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -159,9 +157,9 @@ var _ = Describe("Overlay recovery", func() {
 				storagetypes.OverlaySnapshotReferenceAnnotation: string(reference),
 			}
 			vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{
-				Name:                              "snap-scratch-content",
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "snap-scratch-content"},
-				Type:                              pointer.P(v1.SnapshotOverlay),
+				Name:      "snap-scratch-content",
+				ClaimName: "snap-scratch-content",
+				Type:      pointer.P(v1.SnapshotOverlay),
 			}}
 
 			mountDir, mounted := overlayVolumeMountDir, verifyOverlayDirMounted

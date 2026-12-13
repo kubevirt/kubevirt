@@ -10,10 +10,10 @@ import (
 
 var _ = ginkgo.Describe("Generated deepcopy functions", func() {
 
-	var structs []interface{}
+	var structs []any
 	ginkgo.BeforeEach(func() {
 
-		structs = []interface{}{
+		structs = []any{
 			&Domain{},
 			&DomainStatus{},
 			&DomainList{},

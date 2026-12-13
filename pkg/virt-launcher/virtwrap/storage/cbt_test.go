@@ -27,7 +27,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -539,7 +538,7 @@ var _ = Describe("Changed Block Tracking", func() {
 
 func addPlainDisks(vmi *v1.VirtualMachineInstance) {
 	for _, volume := range vmi.Spec.Volumes {
-		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{Name: volume.Name, DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}})
+		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{Name: volume.Name, Disk: &v1.DiskTarget{}})
 	}
 }
 
@@ -552,13 +551,9 @@ func newVMI(namespace, name string) *v1.VirtualMachineInstance {
 func newPVCVolume(name, claimName string, hotpluggable bool) v1.Volume {
 	return v1.Volume{
 		Name: name,
-		VolumeSource: v1.VolumeSource{
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: claimName,
-				},
-				Hotpluggable: hotpluggable,
-			},
+		PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+			ClaimName:    claimName,
+			Hotpluggable: hotpluggable,
 		},
 	}
 }
@@ -566,40 +561,32 @@ func newPVCVolume(name, claimName string, hotpluggable bool) v1.Volume {
 func newDVVolume(name, dvName string, hotpluggable bool) v1.Volume {
 	return v1.Volume{
 		Name: name,
-		VolumeSource: v1.VolumeSource{
-			DataVolume: &v1.DataVolumeSource{
-				Name:         dvName,
-				Hotpluggable: hotpluggable,
-			},
+		DataVolume: &v1.DataVolumeSource{
+			Name:         dvName,
+			Hotpluggable: hotpluggable,
 		},
 	}
 }
 
 func newConfigMapVolume(name string) v1.Volume {
 	return v1.Volume{
-		Name: name,
-		VolumeSource: v1.VolumeSource{
-			ConfigMap: &v1.ConfigMapVolumeSource{},
-		},
+		Name:      name,
+		ConfigMap: &v1.ConfigMapVolumeSource{},
 	}
 }
 
 func newSecretVolume(name string) v1.Volume {
 	return v1.Volume{
-		Name: name,
-		VolumeSource: v1.VolumeSource{
-			Secret: &v1.SecretVolumeSource{},
-		},
+		Name:   name,
+		Secret: &v1.SecretVolumeSource{},
 	}
 }
 
 func newHostDiskVolume(name, path string) v1.Volume {
 	return v1.Volume{
 		Name: name,
-		VolumeSource: v1.VolumeSource{
-			HostDisk: &v1.HostDisk{
-				Path: path,
-			},
+		HostDisk: &v1.HostDisk{
+			Path: path,
 		},
 	}
 }

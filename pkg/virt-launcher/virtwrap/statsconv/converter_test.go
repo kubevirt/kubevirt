@@ -139,7 +139,7 @@ var _ = Describe("StatsConverter", func() {
 })
 
 func JSONEqual(a, b io.Reader) (bool, error) {
-	var j, j2 interface{}
+	var j, j2 any
 	d := json.NewDecoder(a)
 	if err := d.Decode(&j); err != nil {
 		return false, err

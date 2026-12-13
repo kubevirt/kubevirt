@@ -38,7 +38,7 @@ import (
 // Go struct. Only fields present in the objectVal's map are written - all other
 // fields in the base struct are left untouched.
 func deepMerge(base reflect.Value, partial *objectVal) error {
-	if base.Kind() == reflect.Ptr {
+	if base.Kind() == reflect.Pointer {
 		if base.IsNil() {
 			base.Set(reflect.New(base.Type().Elem()))
 		}
@@ -67,7 +67,7 @@ func setField(field reflect.Value, val ref.Val) error {
 
 	if ov, ok := val.(*objectVal); ok {
 		target := field
-		if field.Kind() == reflect.Ptr {
+		if field.Kind() == reflect.Pointer {
 			if field.IsNil() {
 				field.Set(reflect.New(field.Type().Elem()))
 			}
@@ -77,7 +77,7 @@ func setField(field reflect.Value, val ref.Val) error {
 	}
 
 	ft := field.Type()
-	isPtr := ft.Kind() == reflect.Ptr
+	isPtr := ft.Kind() == reflect.Pointer
 	if isPtr {
 		ft = ft.Elem()
 	}
@@ -118,7 +118,7 @@ func setSliceField(field reflect.Value, val ref.Val) error {
 
 	ft := field.Type()
 	elemType := ft.Elem()
-	isElemPtr := elemType.Kind() == reflect.Ptr
+	isElemPtr := elemType.Kind() == reflect.Pointer
 	baseElemType := elemType
 	if isElemPtr {
 		baseElemType = elemType.Elem()
