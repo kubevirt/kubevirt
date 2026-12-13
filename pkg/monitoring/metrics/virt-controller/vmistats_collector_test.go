@@ -34,6 +34,7 @@ import (
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/tools/cache"
 
 	k6tv1 "kubevirt.io/api/core/v1"
 	instancetypev1beta1 "kubevirt.io/api/instancetype/v1beta1"
@@ -279,6 +280,24 @@ var _ = Describe("VMI Stats Collector", func() {
 			Expect(cr.Value).To(BeEquivalentTo(1))
 			Expect(cr.Labels).To(HaveLen(19))
 			Expect(cr.Labels[18]).To(Equal("virt-launcher-originalpod"))
+		})
+
+		It("should pick the vmi_pod by VMI UID, namespace and node", func() {
+			setupMigrationPods()
+			runningPod := func(name, namespace, uid, node string) *k8sv1.Pod {
+				return &k8sv1.Pod{
+					ObjectMeta: newPodMetaForInformer(name, namespace, uid),
+					Spec:       k8sv1.PodSpec{NodeName: node},
+					Status:     k8sv1.PodStatus{Phase: k8sv1.PodRunning},
+				}
+			}
+			Expect(indexers.KVPod.Add(runningPod("virt-launcher-other-vmi", "test-ns", "other-vmi-uid", "other-node"))).To(Succeed())
+			Expect(indexers.KVPod.Add(runningPod("virt-launcher-other-ns", "other-ns", "test-vmi-uid", "other-node"))).To(Succeed())
+
+			Expect(getVMIPod(createMigrationVMI("initial-node", "", false, false))).To(Equal("virt-launcher-originalpod"))
+			Expect(getVMIPod(createMigrationVMI("target-node", "", false, false))).To(Equal("virt-launcher-targetpod"))
+			Expect(getVMIPod(createMigrationVMI("other-node", "", false, false))).To(Equal(none))
+			Expect(getVMIPod(createMigrationVMI("", "", false, false))).To(Equal(none))
 		})
 
 		DescribeTable("should show instance type value correctly", func(instanceTypeAnnotationKey, instanceType, expected string) {
@@ -879,7 +898,10 @@ func setupTestCollector() {
 	indexers = &Indexers{}
 
 	// Pod informer
-	kvPodInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Pod{})
+	kvPodInformer, _ := testutils.NewFakeInformerWithIndexersFor(&k8sv1.Pod{}, cache.Indexers{
+		cache.NamespaceIndex:          cache.MetaNamespaceIndexFunc,
+		virtcontroller.PodVMIUIDIndex: virtcontroller.PodVMIUIDIndexFunc,
+	})
 	indexers.KVPod = kvPodInformer.GetIndexer()
 
 	_ = indexers.KVPod.Add(&k8sv1.Pod{

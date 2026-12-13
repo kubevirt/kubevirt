@@ -3692,3 +3692,18 @@ type stubNetworkAnnotationsGenerator struct {
 func (s stubNetworkAnnotationsGenerator) GenerateFromActivePod(_ *v1.VirtualMachineInstance, _ *k8sv1.Pod) map[string]string {
 	return s.annotations
 }
+
+var _ = Describe("addVMIPodIndexer", func() {
+	It("should not fail when the pod informer already has the VMI UID index", func() {
+		podInformer, _ := testutils.NewFakeInformerWithIndexersFor(&k8sv1.Pod{}, cache.Indexers{
+			virtcontroller.PodVMIUIDIndex: virtcontroller.PodVMIUIDIndexFunc,
+		})
+		Expect(addVMIPodIndexer(podInformer.GetIndexer())).To(Succeed())
+	})
+
+	It("should add the VMI UID index when missing", func() {
+		podInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Pod{})
+		Expect(addVMIPodIndexer(podInformer.GetIndexer())).To(Succeed())
+		Expect(podInformer.GetIndexer().GetIndexers()).To(HaveKey(virtcontroller.PodVMIUIDIndex))
+	})
+})
