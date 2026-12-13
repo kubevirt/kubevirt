@@ -31,8 +31,6 @@ import (
 	nlfake "kubevirt.io/kubevirt/pkg/network/driver/netlink/fake"
 	"kubevirt.io/kubevirt/pkg/network/driver/nmstate"
 	psfake "kubevirt.io/kubevirt/pkg/network/driver/procsys/fake"
-
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 const (
@@ -234,7 +232,7 @@ var _ = Describe("NMState Status Linux Stack", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status.LinuxStack).To(Equal(nmstate.LinuxStack{
 			IPv4: nmstate.LinuxStackIP4{
-				ArpIgnore:             pointer.P(procsys.ARPReplyMode1),
+				ArpIgnore:             new(procsys.ARPReplyMode1),
 				Forwarding:            new(false),
 				PingGroupRange:        []int{0, 0},
 				UnprivilegedPortStart: new(0),
@@ -250,7 +248,7 @@ var _ = Describe("NMState Status Linux Stack", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status.LinuxStack).To(Equal(nmstate.LinuxStack{
 			IPv4: nmstate.LinuxStackIP4{
-				ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+				ArpIgnore:             new(procsys.ARPReplyMode0),
 				Forwarding:            new(true),
 				PingGroupRange:        []int{0, 0},
 				UnprivilegedPortStart: new(0),
@@ -266,7 +264,7 @@ var _ = Describe("NMState Status Linux Stack", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status.LinuxStack).To(Equal(nmstate.LinuxStack{
 			IPv4: nmstate.LinuxStackIP4{
-				ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+				ArpIgnore:             new(procsys.ARPReplyMode0),
 				Forwarding:            new(false),
 				PingGroupRange:        []int{0, 0},
 				UnprivilegedPortStart: new(0),
@@ -283,7 +281,7 @@ var _ = Describe("NMState Status Linux Stack", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status.LinuxStack).To(Equal(nmstate.LinuxStack{
 			IPv4: nmstate.LinuxStackIP4{
-				ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+				ArpIgnore:             new(procsys.ARPReplyMode0),
 				Forwarding:            new(false),
 				PingGroupRange:        []int{groupID, groupID},
 				UnprivilegedPortStart: new(0),
@@ -300,10 +298,10 @@ var _ = Describe("NMState Status Linux Stack", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(status.LinuxStack).To(Equal(nmstate.LinuxStack{
 			IPv4: nmstate.LinuxStackIP4{
-				ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+				ArpIgnore:             new(procsys.ARPReplyMode0),
 				Forwarding:            new(false),
 				PingGroupRange:        []int{0, 0},
-				UnprivilegedPortStart: pointer.P(unprivPortStart),
+				UnprivilegedPortStart: new(unprivPortStart),
 			},
 			IPv6: nmstate.LinuxStackIP6{Forwarding: new(false)},
 		}))

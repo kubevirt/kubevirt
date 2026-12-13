@@ -26,7 +26,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/network/driver/procsys"
 
 	"kubevirt.io/kubevirt/pkg/network/driver/nmstate"
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 const (
@@ -450,11 +449,11 @@ var _ = Describe("NMState Spec Linux Stack", func() {
 	},
 		Entry("arp-ignore enabled on all interfaces",
 			nmstate.LinuxStack{
-				IPv4: nmstate.LinuxStackIP4{ArpIgnore: pointer.P(procsys.ARPReplyMode1)},
+				IPv4: nmstate.LinuxStackIP4{ArpIgnore: new(procsys.ARPReplyMode1)},
 			},
 			nmstate.LinuxStack{
 				IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore:             pointer.P(procsys.ARPReplyMode1),
+					ArpIgnore:             new(procsys.ARPReplyMode1),
 					Forwarding:            new(false),
 					PingGroupRange:        []int{0, 0},
 					UnprivilegedPortStart: new(0),
@@ -469,7 +468,7 @@ var _ = Describe("NMState Spec Linux Stack", func() {
 			},
 			nmstate.LinuxStack{
 				IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+					ArpIgnore:             new(procsys.ARPReplyMode0),
 					Forwarding:            new(true),
 					PingGroupRange:        []int{0, 0},
 					UnprivilegedPortStart: new(0),
@@ -483,7 +482,7 @@ var _ = Describe("NMState Spec Linux Stack", func() {
 			},
 			nmstate.LinuxStack{
 				IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+					ArpIgnore:             new(procsys.ARPReplyMode0),
 					Forwarding:            new(false),
 					PingGroupRange:        []int{123, 321},
 					UnprivilegedPortStart: new(0),
@@ -497,7 +496,7 @@ var _ = Describe("NMState Spec Linux Stack", func() {
 			},
 			nmstate.LinuxStack{
 				IPv4: nmstate.LinuxStackIP4{
-					ArpIgnore:             pointer.P(procsys.ARPReplyMode0),
+					ArpIgnore:             new(procsys.ARPReplyMode0),
 					Forwarding:            new(false),
 					PingGroupRange:        []int{0, 0},
 					UnprivilegedPortStart: new(1000),
