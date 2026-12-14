@@ -26,11 +26,28 @@ import (
 	"kubevirt.io/kubevirt/pkg/util"
 )
 
+const ContainerNamePrefix = "virtiofs-"
+
 // This is empty dir
 var VirtioFSContainers = "virtiofs-containers"
 var VirtioFSContainersMountBaseDir = filepath.Join(util.VirtShareDir, VirtioFSContainers)
 
+// ContainerName returns the virtiofs sidecar name for a volume.
+func ContainerName(volumeName string) string {
+	return ContainerNamePrefix + volumeName
+}
+
 func VirtioFSSocketPath(volumeName string) string {
 	socketName := fmt.Sprintf("%s.sock", volumeName)
 	return filepath.Join(VirtioFSContainersMountBaseDir, socketName)
+}
+
+// VirtiofsdCommand allows only one daemon per volume for the lifetime of the pod.
+// QEMU cannot reconnect after virtiofsd exits. Claim the socket in the shared
+// emptyDir before exec so kubelet retries fail even if the socket was removed.
+func VirtiofsdCommand(socketPath string) []string {
+	return []string{
+		"/bin/sh", "-ec", `mkdir "$1.started"; shift; exec "$@"`,
+		"virtiofsd", socketPath, "/usr/libexec/virtiofsd",
+	}
 }

@@ -604,11 +604,6 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 		}
 	}
 
-	virtiofsContainers := generateVirtioFSContainers(vmi, t.launcherImage, t.clusterConfig)
-	if virtiofsContainers != nil {
-		containers = append(containers, virtiofsContainers...)
-	}
-
 	var sidecarVolumes []k8sv1.Volume
 	for i, requestedHookSidecar := range requestedHookSidecarList {
 		sidecarContainer := newSidecarContainerRenderer(
@@ -737,6 +732,9 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 			initContainers = append(initContainers, initContainer)
 		}
 	}
+
+	// Keep virtiofsd serving while the guest unmounts its filesystems during pod termination.
+	initContainers = append(initContainers, generateVirtioFSContainers(vmi, t.launcherImage, t.clusterConfig)...)
 
 	hostName := dns.SanitizeHostname(vmi)
 	enableServiceLinks := false

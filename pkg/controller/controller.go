@@ -42,6 +42,7 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
+	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
 )
 
 const (
@@ -522,6 +523,17 @@ func IsPodReady(pod *k8sv1.Pod) bool {
 			}
 
 		} else if containerStatus.Ready == false {
+			return false
+		}
+	}
+
+	for _, containerStatus := range pod.Status.InitContainerStatuses {
+		// QEMU cannot reconnect to virtiofsd once it exits. A restarted
+		// container may briefly report ready before the startup guard prevents
+		// virtiofsd from starting again. Therefore we also check that the
+		// container has never restarted.
+		if strings.HasPrefix(containerStatus.Name, virtiofs.ContainerNamePrefix) &&
+			(!containerStatus.Ready || containerStatus.RestartCount > 0) {
 			return false
 		}
 	}
