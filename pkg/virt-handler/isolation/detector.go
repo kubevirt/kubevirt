@@ -57,30 +57,14 @@ func NewSocketBasedIsolationDetector() PodIsolationDetector {
 }
 
 func (s *socketBasedIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (IsolationResult, error) {
-	// Look up the socket of the virt-launcher Pod which was created for that VM, and extract the PID from it
-	socket, err := cmdclient.FindSocket(vm)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.DetectForSocket(socket)
+	return Detect(vm)
 }
 
 func (s *socketBasedIsolationDetector) DetectForSocket(socket string) (IsolationResult, error) {
-	pid, err := s.getPid(socket)
-	if err != nil {
-		return nil, fmt.Errorf("Could not get owner Pid of socket %s: %w", socket, err)
-	}
-
-	ppid, err := getPPid(pid)
-	if err != nil {
-		return nil, fmt.Errorf("Could not get owner PPid of socket %s: %w", socket, err)
-	}
-
-	return NewIsolationResult(pid, ppid), nil
+	return DetectForSocket(socket)
 }
 
-func (s *socketBasedIsolationDetector) getPid(socket string) (int, error) {
+func getPid(socket string) (int, error) {
 	safeSocket, err := safepath.NewFileNoFollow(socket)
 	if err != nil {
 		return -1, err
@@ -121,4 +105,27 @@ func getPPid(pid int) (int, error) {
 		return -1, fmt.Errorf("failed to find process with pid: %d", pid)
 	}
 	return process.PPid(), nil
+}
+
+func Detect(vm *v1.VirtualMachineInstance) (*RealIsolationResult, error) {
+	socket, err := cmdclient.FindSocket(vm)
+	if err != nil {
+		return nil, err
+	}
+
+	return DetectForSocket(socket)
+}
+
+func DetectForSocket(socket string) (*RealIsolationResult, error) {
+	pid, err := getPid(socket)
+	if err != nil {
+		return nil, fmt.Errorf("Could not get owner Pid of socket %s: %w", socket, err)
+	}
+
+	ppid, err := getPPid(pid)
+	if err != nil {
+		return nil, fmt.Errorf("Could not get owner PPid of socket %s: %w", socket, err)
+	}
+
+	return &RealIsolationResult{pid: pid, ppid: ppid}, nil
 }
