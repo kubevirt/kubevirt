@@ -88,7 +88,7 @@ var _ = Describe("Changed Block Tracking", func() {
 			overlay := filepath.Join(dir, "disk0.qcow2")
 			Expect(os.WriteFile(overlay, []byte("overlay"), 0o600)).To(Succeed())
 
-			Expect(createQCOW2Overlay(overlay, filepath.Join(dir, "missing.img"))).To(Succeed())
+			Expect(createQCOW2Overlay(overlay, filepath.Join(dir, "missing.img"), 0)).To(Succeed())
 			Expect(os.ReadFile(overlay)).To(Equal([]byte("overlay")))
 		})
 
@@ -98,7 +98,7 @@ var _ = Describe("Changed Block Tracking", func() {
 			overlay := filepath.Join(dir, "disk0.qcow2")
 			Expect(os.Symlink(target, overlay)).To(Succeed())
 
-			Expect(createQCOW2Overlay(overlay, filepath.Join(dir, "missing.img"))).ToNot(Succeed())
+			Expect(createQCOW2Overlay(overlay, filepath.Join(dir, "missing.img"), 0)).ToNot(Succeed())
 			Expect(os.ReadFile(target)).To(Equal([]byte("target")))
 		})
 	})
