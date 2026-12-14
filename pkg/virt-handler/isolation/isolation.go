@@ -66,7 +66,7 @@ type RealIsolationResult struct {
 	ppid int
 }
 
-func NewIsolationResult(pid, ppid int) IsolationResult {
+func NewIsolationResult(pid, ppid int) *RealIsolationResult {
 	return &RealIsolationResult{pid: pid, ppid: ppid}
 }
 

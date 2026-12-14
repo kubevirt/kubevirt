@@ -443,7 +443,7 @@ func (app *virtHandlerApp) Run() {
 		vmiSourceInformer,
 		domainSharedInformer,
 		app.clusterConfig,
-		podIsolationDetector,
+		isolation.Detect,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		netStat,
@@ -495,7 +495,7 @@ func (app *virtHandlerApp) Run() {
 		vmiTargetInformer,
 		domainSharedInformer,
 		app.clusterConfig,
-		podIsolationDetector,
+		isolation.Detect,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		&capabilities,
@@ -529,7 +529,7 @@ func (app *virtHandlerApp) Run() {
 		domainSharedInformer,
 		app.MaxDevices,
 		app.clusterConfig,
-		podIsolationDetector,
+		isolation.Detect,
 		migrationProxy,
 		downwardMetricsManager,
 		&capabilities,
@@ -618,7 +618,7 @@ func (app *virtHandlerApp) Run() {
 		panic(err)
 	}
 
-	if err := scraper.RunDownwardMetricsCollector(context.Background(), app.HostOverride, vmiSourceInformer, podIsolationDetector); err != nil {
+	if err := scraper.RunDownwardMetricsCollector(context.Background(), app.HostOverride, vmiSourceInformer); err != nil {
 		panic(fmt.Errorf("failed to set up the downwardMetrics collector: %v", err))
 	}
 

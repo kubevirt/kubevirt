@@ -81,7 +81,7 @@ func NewMigrationSourceController(
 	vmiInformer cache.SharedIndexInformer,
 	domainInformer cache.SharedInformer,
 	clusterConfig *virtconfig.ClusterConfig,
-	podIsolationDetector isolation.PodIsolationDetector,
+	detect func(*v1.VirtualMachineInstance) (*isolation.RealIsolationResult, error),
 	migrationProxy proxyManager,
 	virtLauncherFSRunDirPattern string,
 	netStat netstat,
@@ -104,7 +104,7 @@ func NewMigrationSourceController(
 		vmiInformer,
 		domainInformer,
 		clusterConfig,
-		podIsolationDetector,
+		detect,
 		launcherClients,
 		virtLauncherFSRunDirPattern,
 		netStat,
@@ -385,11 +385,11 @@ func (c *MigrationSourceController) isSourceOfMigration(vmi *v1.VirtualMachineIn
 
 func (c *MigrationSourceController) handleSourceMigrationProxy(vmi *v1.VirtualMachineInstance) error {
 
-	res, err := c.podIsolationDetector.Detect(vmi)
+	res, err := c.detect(vmi)
 	if err != nil {
 		return err
 	}
-	mountRoot, err := res.MountRoot()
+	mountRoot, err := c.mountRoot(res)
 	if err != nil {
 		return err
 	}
