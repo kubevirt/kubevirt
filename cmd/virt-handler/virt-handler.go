@@ -639,7 +639,7 @@ func (app *virtHandlerApp) Run() {
 
 	consoleHandler := rest.NewConsoleHandler(
 		vmiSourceInformer.GetStore(),
-		vsock.NewDefaultDialer(podIsolationDetector, app.vsockClientCertManager, app.caManager),
+		vsock.NewDefaultDialer(app.vsockClientCertManager, app.caManager),
 	)
 
 	errCh := make(chan error)
