@@ -140,7 +140,7 @@ type adapter interface {
 	IPv4EnableForwarding() error
 	IPv6GetForwarding() (bool, error)
 	IPv6EnableForwarding() error
-	IPv4GetPingGroupRange() (int, int, error)
+	IPv4GetPingGroupRange() (procsys.PingGroupRange, error)
 	IPv4SetPingGroupRange(int, int) error
 	IPv4GetUnprivilegedPortStart() (int, error)
 	IPv4SetUnprivilegedPortStart(int) error

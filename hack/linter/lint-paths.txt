@@ -9,6 +9,14 @@ cmd/virt-operator
 pkg/controller/testing
 pkg/dra
 pkg/downwardmetrics/scraper
+pkg/filewatcher
+pkg/handler-launcher-com/cmd/info
+pkg/handler-launcher-com/cmd/v1
+pkg/handler-launcher-com/notify/info
+pkg/handler-launcher-com/notify/v1
+pkg/hooks/v1alpha1
+pkg/hooks/v1alpha2
+pkg/hooks/v1alpha3
 pkg/instancetype
 pkg/libvmi
 pkg/monitoring/metrics
@@ -20,6 +28,7 @@ pkg/network/dns
 pkg/network/domainspec
 pkg/network/downwardapi
 pkg/network/driver/netlink
+pkg/network/driver/procsys/fake
 pkg/network/driver/virtchroot
 pkg/network/errors
 pkg/network/istio
@@ -41,7 +50,11 @@ pkg/storage/oci
 pkg/storage/pod/annotations
 pkg/storage/reservation
 pkg/storage/velero
+pkg/storage/vmispec
+pkg/storage/volumepath
+pkg/synchronizer-com/synchronization/v1
 pkg/tpm
+pkg/util/gvk
 pkg/util/ratelimiter
 pkg/virt-controller/leaderelectionconfig
 pkg/virt-controller/watch/common
@@ -62,6 +75,7 @@ pkg/virtctl/template
 pkg/virtctl/testing
 pkg/virtctl/version
 pkg/virt-handler/cgroup/constants
+pkg/virt-handler/device-manager/deviceplugin/v1beta1
 pkg/virt-handler/ksm
 pkg/virt-handler/node-labeller/util
 pkg/virt-handler/vsock
@@ -97,6 +111,7 @@ tests/instancetype
 tests/launchsecurity
 tests/libconfigmap
 tests/libdomain
+tests/libhypervisor
 tests/libinstancetype
 tests/libkubevirt
 tests/libmonitoring
@@ -115,3 +130,6 @@ tests/network
 tests/numa
 tests/usb
 tests/virtctl
+tools/analyzers/banncheck/config
+tools/doc-generator
+tools/perfscale-load-generator/api

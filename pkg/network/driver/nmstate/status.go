@@ -207,7 +207,7 @@ func (n NMState) readLinuxStack() (LinuxStack, error) {
 	if err != nil {
 		return LinuxStack{}, err
 	}
-	pgrFrom, pgrTo, err := n.adapter.IPv4GetPingGroupRange()
+	pingGroupRange, err := n.adapter.IPv4GetPingGroupRange()
 	if err != nil {
 		return LinuxStack{}, err
 	}
@@ -224,7 +224,7 @@ func (n NMState) readLinuxStack() (LinuxStack, error) {
 		IPv4: LinuxStackIP4{
 			ArpIgnore:             &arpIgnore,
 			Forwarding:            &ip4Forwarding,
-			PingGroupRange:        []int{pgrFrom, pgrTo},
+			PingGroupRange:        []int{pingGroupRange.LowGID, pingGroupRange.HighGID},
 			UnprivilegedPortStart: &unprvPortStart,
 		},
 		IPv6: LinuxStackIP6{
