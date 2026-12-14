@@ -40,6 +40,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/rand"
 
+	backupv1 "kubevirt.io/api/backup/v1beta1"
 	v1 "kubevirt.io/api/core/v1"
 	virtv1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
@@ -52,6 +53,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
@@ -169,7 +171,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			return dv
 		}
 
-		createVMWithDV := func(dv *cdiv1.DataVolume, volName string) *virtv1.VirtualMachine {
+		createVMWithDV := func(dv *cdiv1.DataVolume, volName string, opts ...libvmi.VMOption) *virtv1.VirtualMachine {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(ns),
 				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
@@ -178,10 +180,10 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				libvmi.WithDataVolume(volName, dv.Name),
 				libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
 			)
-			vm := libvmi.NewVirtualMachine(vmi,
+			vm := libvmi.NewVirtualMachine(vmi, append([]libvmi.VMOption{
 				libvmi.WithRunStrategy(virtv1.RunStrategyAlways),
 				libvmi.WithDataVolumeTemplate(dv),
-			)
+			}, opts...)...)
 			vm, err := virtClient.VirtualMachine(ns).Create(context.Background(), vm, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Eventually(matcher.ThisVM(vm), 360*time.Second, 1*time.Second).Should(matcher.BeReady())
@@ -379,6 +381,80 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			Entry("with pre-copy", false),
 			Entry("with post-copy", true),
 		)
+
+		Context("with Changed Block Tracking", func() {
+			createSrcDV := func(mode k8sv1.PersistentVolumeMode) *cdiv1.DataVolume {
+				sc, exist := libstorage.GetRWOFileSystemStorageClass()
+				if mode == k8sv1.PersistentVolumeBlock {
+					sc, exist = libstorage.GetRWOBlockStorageClass()
+				}
+				Expect(exist).To(BeTrue())
+				dv := libdv.NewDataVolume(
+					libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
+					libdv.WithStorage(
+						libdv.StorageWithStorageClass(sc),
+						libdv.StorageWithVolumeSize(size),
+						libdv.StorageWithVolumeMode(mode),
+						libdv.StorageWithAccessMode(k8sv1.ReadWriteOnce),
+					),
+				)
+				_, err := virtClient.CdiClient().CdiV1beta1().DataVolumes(ns).Create(context.Background(),
+					dv, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				return dv
+			}
+
+			createDestDV := func(mode k8sv1.PersistentVolumeMode) *cdiv1.DataVolume {
+				if mode == k8sv1.PersistentVolumeBlock {
+					return libstorage.CreateBlankBlockDataVolume(destPVC, ns, "2Gi")
+				}
+				return createBlankDV(virtClient, ns, "2Gi")
+			}
+
+			DescribeTable("should take an incremental backup after migrating the volume to a larger one", func(srcMode, dstMode k8sv1.PersistentVolumeMode) {
+				const (
+					volName        = "disk0"
+					testDataSizeMB = 50
+				)
+				vm := createVMWithDV(createSrcDV(srcMode), volName, libvmi.WithLabels(cbt.CBTLabel))
+				Eventually(matcher.ThisVMIWith(ns, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(virtv1.VirtualMachineInstanceAgentConnected))
+				libstorage.WaitForCBTEnabled(virtClient, ns, vm.Name)
+
+				By("Taking a full backup")
+				tracker := createBackupTracker(virtClient, vm)
+				fullBackupPVC := libstorage.CreateFSPVC("full-backup-"+rand.String(5), ns, getTargetPVCSizeWithOverhead(size), libstorage.WithStorageProfile())
+				fullBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), ns, fullBackupPVC.Name, tracker.Name, waitBackupSucceeded)
+				Expect(fullBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
+
+				By("Writing data to the volume")
+				vmi, err := virtClient.VirtualMachineInstance(ns).Get(context.Background(), vm.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(console.LoginToAlpine(vmi)).To(Succeed())
+				Expect(console.RunCommand(vmi, fmt.Sprintf("dd if=/dev/urandom of=/root/testfile bs=1M count=%d && sync", testDataSizeMB), 2*time.Minute)).To(Succeed())
+
+				By("Migrating the volume")
+				destDV := createDestDV(dstMode)
+				updateVMWithDV(vm, volName, destDV.Name)
+				Eventually(func() string {
+					vmi, err := virtClient.VirtualMachineInstance(ns).Get(context.Background(), vm.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					return storagetypes.PVCNameFromVirtVolume(&vmi.Spec.Volumes[0])
+				}, 120*time.Second, time.Second).Should(Equal(destDV.Name))
+				waitForMigrationToSucceed(virtClient, vm.Name, ns)
+				libstorage.WaitForCBTEnabled(virtClient, ns, vm.Name)
+
+				By("Taking a backup of the changes since the full backup")
+				incrementalBackupPVC := libstorage.CreateFSPVC("incremental-backup-"+rand.String(5), ns, getTargetPVCSizeWithOverhead(size), libstorage.WithStorageProfile())
+				incrementalBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), ns, incrementalBackupPVC.Name, tracker.Name, waitBackupSucceeded)
+				Expect(incrementalBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)))
+				verifyBackupTargetPVCOutput(virtClient, incrementalBackupPVC, vm.Name, 1, []int64{testDataSizeMB * 1024 * 1024})
+			},
+				Entry("from filesystem to filesystem", k8sv1.PersistentVolumeFilesystem, k8sv1.PersistentVolumeFilesystem),
+				Entry("from filesystem to block", decorators.RequiresBlockStorage, k8sv1.PersistentVolumeFilesystem, k8sv1.PersistentVolumeBlock),
+				Entry("from block to filesystem", decorators.RequiresBlockStorage, k8sv1.PersistentVolumeBlock, k8sv1.PersistentVolumeFilesystem),
+				Entry("from block to block", decorators.RequiresBlockStorage, k8sv1.PersistentVolumeBlock, k8sv1.PersistentVolumeBlock),
+			)
+		})
 
 		It("should continously report storage migration metrics", func() {
 			var pod *k8sv1.Pod
