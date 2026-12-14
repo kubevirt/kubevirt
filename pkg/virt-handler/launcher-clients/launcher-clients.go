@@ -33,7 +33,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	virtcache "kubevirt.io/kubevirt/pkg/virt-handler/cache"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
-	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 )
 
 var IrrecoverableError = errors.New("IrrecoverableError")
@@ -59,24 +58,21 @@ type notifyManager interface {
 }
 
 type launcherClientsManager struct {
-	connGroup            singleflight.Group
-	launcherClients      virtcache.LauncherClientInfoByVMI
-	podIsolationDetector isolation.PodIsolationDetector
-	notifyManager        notifyManager
-	ghostRecordStore     *virtcache.GhostRecordStore
+	connGroup        singleflight.Group
+	launcherClients  virtcache.LauncherClientInfoByVMI
+	notifyManager    notifyManager
+	ghostRecordStore *virtcache.GhostRecordStore
 }
 
 func NewLauncherClientsManager(
-	podIsolationDetector isolation.PodIsolationDetector,
 	notifyManager notifyManager,
 	ghostRecordStore *virtcache.GhostRecordStore,
 ) *launcherClientsManager {
 
 	l := &launcherClientsManager{
-		launcherClients:      virtcache.LauncherClientInfoByVMI{},
-		podIsolationDetector: podIsolationDetector,
-		notifyManager:        notifyManager,
-		ghostRecordStore:     ghostRecordStore,
+		launcherClients:  virtcache.LauncherClientInfoByVMI{},
+		notifyManager:    notifyManager,
+		ghostRecordStore: ghostRecordStore,
 	}
 
 	return l
