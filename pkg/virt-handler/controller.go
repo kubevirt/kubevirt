@@ -120,7 +120,8 @@ type BaseController struct {
 	vmiStore                    cache.Store
 	domainStore                 cache.Store
 	clusterConfig               *virtconfig.ClusterConfig
-	podIsolationDetector        isolation.PodIsolationDetector
+	mountRoot                   func(*isolation.RealIsolationResult) (*safepath.Path, error)
+	detect                      func(*v1.VirtualMachineInstance) (*isolation.RealIsolationResult, error)
 	launcherClients             launcherclients.LauncherClientsManager
 	virtLauncherFSRunDirPattern string
 	netStat                     netstat
@@ -147,7 +148,7 @@ func NewBaseController(
 	vmiInformer cache.SharedIndexInformer,
 	domainInformer cache.SharedInformer,
 	clusterConfig *virtconfig.ClusterConfig,
-	podIsolationDetector isolation.PodIsolationDetector,
+	detect func(*v1.VirtualMachineInstance) (*isolation.RealIsolationResult, error),
 	launcherClients launcherclients.LauncherClientsManager,
 	virtLauncherFSRunDirPattern string,
 	netStat netstat,
@@ -166,7 +167,8 @@ func NewBaseController(
 		vmiStore:                    vmiInformer.GetStore(),
 		domainStore:                 domainInformer.GetStore(),
 		clusterConfig:               clusterConfig,
-		podIsolationDetector:        podIsolationDetector,
+		detect:                      detect,
+		mountRoot:                   func(result *isolation.RealIsolationResult) (*safepath.Path, error) { return result.MountRoot() },
 		launcherClients:             launcherClients,
 		virtLauncherFSRunDirPattern: virtLauncherFSRunDirPattern,
 		netStat:                     netStat,
@@ -303,13 +305,16 @@ func (c *BaseController) configureSEVDeviceOwnership(vmi *v1.VirtualMachineInsta
 	return nil
 }
 
-func (c *BaseController) configureVirtioFS(vmi *v1.VirtualMachineInstance, isolationRes isolation.IsolationResult) error {
+func (c *BaseController) configureVirtioFS(vmi *v1.VirtualMachineInstance, isolationRes *isolation.RealIsolationResult) error {
 	info := c.launcherClients.GetLauncherClientInfo(vmi)
 	if info == nil {
 		return fmt.Errorf("failed to get launcher client")
 	}
 	for _, fs := range vmi.Spec.Domain.Devices.Filesystems {
-		socketPath, err := isolation.SafeJoin(isolationRes, virtiofs.VirtioFSSocketPath(fs.Name))
+		socketPath, err := c.mountRoot(isolationRes)
+		if err == nil {
+			socketPath, err = socketPath.AppendAndResolveWithRelativeRoot(virtiofs.VirtioFSSocketPath(fs.Name))
+		}
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				// give sockets some time to be created before throwing errors on retries
@@ -328,12 +333,12 @@ func (c *BaseController) configureVirtioFS(vmi *v1.VirtualMachineInstance, isola
 }
 
 func (c *BaseController) setupDevicesOwnerships(vmi *v1.VirtualMachineInstance, recorder record.EventRecorder) error {
-	isolationRes, err := c.podIsolationDetector.Detect(vmi)
+	isolationRes, err := c.detect(vmi)
 	if err != nil {
 		return fmt.Errorf(failedDetectIsolationFmt, err)
 	}
 
-	virtLauncherRootMount, err := isolationRes.MountRoot()
+	virtLauncherRootMount, err := c.mountRoot(isolationRes)
 	if err != nil {
 		return err
 	}
@@ -375,7 +380,7 @@ func (c *BaseController) setupNetwork(vmi *v1.VirtualMachineInstance, networks [
 		return nil
 	}
 
-	isolationRes, err := c.podIsolationDetector.Detect(vmi)
+	isolationRes, err := c.detect(vmi)
 	if err != nil {
 		return fmt.Errorf(failedDetectIsolationFmt, err)
 	}
@@ -416,7 +421,7 @@ func isMigrationInProgress(vmi *v1.VirtualMachineInstance, domain *api.Domain) b
 }
 
 func (c *BaseController) passtSocketDirOnHostForVMI(vmi *v1.VirtualMachineInstance) (string, error) {
-	path, err := c.podIsolationDetector.Detect(vmi)
+	path, err := c.detect(vmi)
 	if err != nil {
 		return "", err
 	}
