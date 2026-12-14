@@ -41,6 +41,11 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-handler/notify-server/auth"
 )
 
+// PodIsolation is the subset of isolation details needed to inject the notify pipe.
+type PodIsolation interface {
+	MountRoot() (*safepath.Path, error)
+}
+
 // NewConnectToNotifyFunc returns a connectFunc connecting to virt-handler's domain-notify.sock.
 // Every connection starts with id, so the notify server knows on whose behalf the proxied client
 // talks.
@@ -60,7 +65,7 @@ func NewConnectToNotifyFunc(virtShareDir string, id auth.Identity) connectFunc {
 }
 
 // InjectNotify injects the domain-notify.sock into the VMI pod and listens for connections
-func InjectNotify(pod isolation.IsolationResult, virtShareDir string,
+func InjectNotify(pod PodIsolation, virtShareDir string,
 	nonRoot bool) (net.Listener, error) {
 	root, err := pod.MountRoot()
 	if err != nil {
