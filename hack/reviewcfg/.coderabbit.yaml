@@ -1,3 +1,18 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+#
+# Keep review rules in project Markdown documents; this file only routes them:
+#
+#   Document type                    Setting                       Configuration
+#   -------------------------------  ----------------------------  -----------------------------------------------------
+#   Package rules (<pkg>/README.md)  code_guidelines.filePatterns  Plain path (auto-scopes to its directory)
+#   Cross-package rules (docs/*.md)  code_guidelines.filePatterns  { files, applyTo } mapped to narrowest affected paths
+#   Architecture walkthroughs        reviews.path_instructions     Scoped prompt: when to read the doc and what to check
+#   PR and commit checks             reviews.pre_merge_checks      Pass/fail check on PR metadata, outside diff review
+#
+# Plain docs/ entries in filePatterns only match changes under docs/**, while
+# applyTo entries are dropped first if a review hits the guideline budget
+# (surfaced via review_details: true). Avoid walkthrough prose in filePatterns.
+
 language: en-US
 
 reviews:
