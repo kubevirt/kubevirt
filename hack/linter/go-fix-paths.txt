@@ -12,6 +12,7 @@ pkg/grpcserver
 pkg/handler-launcher-com/cmd
 pkg/handler-launcher-com/notify
 pkg/hooks
+pkg/hypervisor
 pkg/ignition
 pkg/instancetype
 pkg/libvmi

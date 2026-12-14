@@ -40,7 +40,6 @@ go_test(
         ":go_default_library",
         "//pkg/hypervisor/common:go_default_library",
         "//pkg/libvmi:go_default_library",
-        "//pkg/pointer:go_default_library",
         "//pkg/virt-handler/isolation:go_default_library",
         "//staging/src/kubevirt.io/api/core/v1:go_default_library",
         "//staging/src/kubevirt.io/client-go/api:go_default_library",
@@ -52,6 +51,5 @@ go_test(
         "//vendor/golang.org/x/sys/unix:go_default_library",
         "//vendor/k8s.io/api/core/v1:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/api/resource:go_default_library",
-        "//vendor/k8s.io/apimachinery/pkg/apis/meta/v1:go_default_library",
     ],
 )
