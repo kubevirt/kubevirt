@@ -49,6 +49,10 @@ func CBTOverlays(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain) ([]s
 	if domain.Devices == nil {
 		return nil, nil
 	}
+	sizes, err := storage.MigrationOverlaySizes(domain)
+	if err != nil {
+		return nil, err
+	}
 	var overlays []storage.QCOW2Overlay
 	for i := range domain.Devices.Disks {
 		d := &domain.Devices.Disks[i]
@@ -64,7 +68,11 @@ func CBTOverlays(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain) ([]s
 			return nil, fmt.Errorf("no target volume for CBT overlay %s", d.Source.File.File)
 		}
 		d.Source.File.File = cbt.GetQCOW2OverlayPath(vmi, volume)
-		overlays = append(overlays, storage.QCOW2Overlay{Path: d.Source.File.File, ImagePath: dataPath})
+		overlays = append(overlays, storage.QCOW2Overlay{
+			Path:      d.Source.File.File,
+			ImagePath: dataPath,
+			Size:      sizes[volume.Name],
+		})
 	}
 	return overlays, nil
 }
