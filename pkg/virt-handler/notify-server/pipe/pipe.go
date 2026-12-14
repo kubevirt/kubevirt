@@ -37,8 +37,12 @@ import (
 
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 )
+
+// PodIsolation is the subset of isolation details needed to inject the notify pipe.
+type PodIsolation interface {
+	MountRoot() (*safepath.Path, error)
+}
 
 func NewConnectToNotifyFunc(virtShareDir string) connectFunc {
 	return func() (net.Conn, error) {
@@ -51,7 +55,7 @@ func NewConnectToNotifyFunc(virtShareDir string) connectFunc {
 }
 
 // InjectNotify injects the domain-notify.sock into the VMI pod and listens for connections
-func InjectNotify(pod isolation.IsolationResult, virtShareDir string,
+func InjectNotify(pod PodIsolation, virtShareDir string,
 	nonRoot bool) (net.Listener, error) {
 	root, err := pod.MountRoot()
 	if err != nil {

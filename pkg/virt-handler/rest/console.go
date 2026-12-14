@@ -42,33 +42,55 @@ import (
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
+// podIsolation is the subset of isolation details needed by this package.
+type podIsolation interface {
+	MountRoot() (*safepath.Path, error)
+}
+
+// detectFunc detects pod isolation for a VMI.
+type detectFunc func(vmi *v1.VirtualMachineInstance) (podIsolation, error)
+
 type ConsoleHandler struct {
-	podIsolationDetector isolation.PodIsolationDetector
-	serialStopChans      map[types.UID]chan struct{}
-	vncStopChans         map[types.UID]chan struct{}
-	serialLock           *sync.Mutex
-	vncLock              *sync.Mutex
-	vmiStore             cache.Store
-	usbredir             map[types.UID]UsbredirHandlerVMI
-	usbredirLock         *sync.Mutex
-	vsockDialer          *virtvsock.Dialer
+	detect          detectFunc
+	serialStopChans map[types.UID]chan struct{}
+	vncStopChans    map[types.UID]chan struct{}
+	serialLock      *sync.Mutex
+	vncLock         *sync.Mutex
+	vmiStore        cache.Store
+	usbredir        map[types.UID]UsbredirHandlerVMI
+	usbredirLock    *sync.Mutex
+	vsockDialer     *virtvsock.Dialer
 }
 
 type UsbredirHandlerVMI struct {
 	stopChans map[int]chan struct{}
 }
 
-func NewConsoleHandler(podIsolationDetector isolation.PodIsolationDetector, vmiStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
+func NewConsoleHandler(vmiStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
+	return newConsoleHandler(
+		func(vmi *v1.VirtualMachineInstance) (podIsolation, error) {
+			res, err := isolation.Detect(vmi)
+			if err != nil {
+				return nil, err
+			}
+			return res, nil
+		},
+		vmiStore,
+		vsockDialer,
+	)
+}
+
+func newConsoleHandler(detect detectFunc, vmiStore cache.Store, vsockDialer *virtvsock.Dialer) *ConsoleHandler {
 	return &ConsoleHandler{
-		podIsolationDetector: podIsolationDetector,
-		serialStopChans:      make(map[types.UID]chan struct{}),
-		vncStopChans:         make(map[types.UID]chan struct{}),
-		serialLock:           &sync.Mutex{},
-		vncLock:              &sync.Mutex{},
-		usbredirLock:         &sync.Mutex{},
-		vmiStore:             vmiStore,
-		usbredir:             make(map[types.UID]UsbredirHandlerVMI),
-		vsockDialer:          vsockDialer,
+		detect:          detect,
+		serialStopChans: make(map[types.UID]chan struct{}),
+		vncStopChans:    make(map[types.UID]chan struct{}),
+		serialLock:      &sync.Mutex{},
+		vncLock:         &sync.Mutex{},
+		usbredirLock:    &sync.Mutex{},
+		vmiStore:        vmiStore,
+		usbredir:        make(map[types.UID]UsbredirHandlerVMI),
+		vsockDialer:     vsockDialer,
 	}
 }
 
@@ -258,7 +280,7 @@ func deleteStopChan(uid types.UID, stopChn chan struct{}, lock *sync.Mutex, stop
 }
 
 func (t *ConsoleHandler) getUnixSocketPath(vmi *v1.VirtualMachineInstance, socketName string) (*safepath.Path, error) {
-	result, err := t.podIsolationDetector.Detect(vmi)
+	result, err := t.detect(vmi)
 	if err != nil {
 		return nil, err
 	}
