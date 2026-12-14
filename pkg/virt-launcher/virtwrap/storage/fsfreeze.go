@@ -70,6 +70,8 @@ func (m *StorageManager) FreezeVMI(vmi *v1.VirtualMachineInstance, unfreezeTimeo
 	log.Log.V(3).Infof("Freezing VMI %s", vmi.Name)
 	if err := domain.FSFreeze(nil, 0); err != nil {
 		log.Log.Errorf("Failed to freeze vmi, %s", err.Error())
+		// The guest may be frozen despite the error, don't skip the next unfreeze.
+		m.metadataCache.FSFreezeStatus.Set(api.FSFreeze{})
 		return err
 	}
 
