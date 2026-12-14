@@ -45,7 +45,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/util"
 )
 
-// IsolationResult is the result of a successful PodIsolationDetector.Detect
+// IsolationResult is the result of a successful Detect
 type IsolationResult interface {
 	// process ID
 	Pid() int
