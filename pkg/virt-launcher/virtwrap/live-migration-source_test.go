@@ -2018,6 +2018,35 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 		Expect(err).To(MatchError(ContainSubstring("aborted before it was handed off to libvirt")))
 	})
 
+	It("records the overlay sizes on the domain when preparing it for migration", func() {
+		domain.EXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(`<domain type='kvm'>
+  <name>default_test</name>
+  <devices>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2'/>
+      <source file='/cbt/disk0/overlay.qcow2'>
+        <dataStore type='block'>
+          <format type='raw'/>
+          <source dev='/dev/disk0'/>
+        </dataStore>
+      </source>
+      <target dev='vda' bus='virtio'/>
+      <alias name='ua-disk0'/>
+    </disk>
+  </devices>
+</domain>`, nil)
+		connection.EXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1073741824}, nil)
+		domain.EXPECT().SetMetadata(
+			libvirt.DOMAIN_METADATA_ELEMENT,
+			`<disks><disk name="disk0" size="1073741824"></disk></disks>`,
+			"kubevirt-migration",
+			"http://kubevirt.io/migration",
+			libvirt.DOMAIN_AFFECT_LIVE,
+		).Return(nil)
+
+		Expect(prepareDomainForMigration(connection, domain)).To(Succeed())
+	})
+
 	It("starts the migration monitor after the hook phase, before MigrateToURI3", func() {
 		var lookups atomic.Int32
 		connection.EXPECT().LookupDomainByName("default_test").DoAndReturn(func(_ string) (cli.VirDomain, error) {

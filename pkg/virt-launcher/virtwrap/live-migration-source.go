@@ -54,6 +54,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/plugins"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/statsconv"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/util"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
@@ -169,12 +170,7 @@ func generateMigrationFlags(isBlockMigration, migratePaused bool, options *cmdcl
 
 }
 
-func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
-	domainSpec, err := util.GetDomainSpecWithFlags(dom, 0)
-	if err != nil {
-		return err
-	}
-
+func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain, domainSpec *api.DomainSpec) error {
 	eventChan := make(chan interface{}, hostdevice.MaxConcurrentHotPlugDevicesEvents)
 	var callback libvirt.DomainEventDeviceRemovedCallback = func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventDeviceRemoved) {
 		eventChan <- event.DevAlias
@@ -190,8 +186,6 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 	return nil
 }
 
-// This returns domain xml without the metadata section, as it is only relevant to the source domain
-// Note: Unfortunately we can't just use UnMarshall + Marshall here, as that leads to unwanted XML alterations
 func migratableDomXML(conn cli.Connection, dom cli.VirDomain, vmi *v1.VirtualMachineInstance) (string, error) {
 	xmlstr, err := dom.GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE)
 	if err != nil {
@@ -1442,7 +1436,14 @@ func (l *LibvirtDomainManager) migrateHelper(prep *migrationPreparation, vmi *v1
 // prepareDomainForMigration perform necessary operation
 // on the source domain just before migration
 func prepareDomainForMigration(virtConn cli.Connection, domain cli.VirDomain) error {
-	return hotUnplugHostDevices(virtConn, domain)
+	domainSpec, err := util.GetDomainSpecWithFlags(domain, 0)
+	if err != nil {
+		return err
+	}
+	if err := hotUnplugHostDevices(virtConn, domain, domainSpec); err != nil {
+		return err
+	}
+	return storage.RecordMigrationOverlaySizes(virtConn, domain, domainSpec.Devices.Disks)
 }
 
 func shouldImmediatelyFailMigration(vmi *v1.VirtualMachineInstance) bool {
