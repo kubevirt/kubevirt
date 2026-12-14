@@ -69,15 +69,17 @@ func shouldCreateQCOW2Overlay(vmi *v1.VirtualMachineInstance, isHotplug bool, ho
 	return isHotplug && hotplugPhase == v1.HotplugVolumeMounted
 }
 
-// QCOW2Overlay is a CBT overlay and the image it tracks.
+// QCOW2Overlay is a CBT overlay and the image it tracks. Without a Size the
+// overlay is as large as the image.
 type QCOW2Overlay struct {
 	Path      string
 	ImagePath string
+	Size      int64
 }
 
 func CreateQCOW2Overlays(overlays []QCOW2Overlay) error {
 	for _, overlay := range overlays {
-		if err := createQCOW2Overlay(overlay.Path, overlay.ImagePath); err != nil {
+		if err := createQCOW2Overlay(overlay.Path, overlay.ImagePath, overlay.Size); err != nil {
 			return fmt.Errorf("failed to create QCOW2 overlay %s: %w", overlay.Path, err)
 		}
 	}
@@ -85,7 +87,7 @@ func CreateQCOW2Overlays(overlays []QCOW2Overlay) error {
 }
 
 // XXX: Use keep_data_file once QEMU 11 lands.
-func createQCOW2Overlay(overlayPath, imagePath string) error {
+func createQCOW2Overlay(overlayPath, imagePath string, size int64) error {
 	if fi, err := os.Lstat(overlayPath); err == nil {
 		if !fi.Mode().IsRegular() {
 			return fmt.Errorf("QCOW2 overlay %s is not a regular file", overlayPath)
@@ -96,9 +98,12 @@ func createQCOW2Overlay(overlayPath, imagePath string) error {
 		return fmt.Errorf("failed to check QCOW2 overlay %s existence: %w", overlayPath, err)
 	}
 
-	info, err := osdisk.GetDiskInfo(imagePath)
-	if err != nil {
-		return fmt.Errorf("failed to get image info for image %q: %w", imagePath, err)
+	if size == 0 {
+		info, err := osdisk.GetDiskInfo(imagePath)
+		if err != nil {
+			return fmt.Errorf("failed to get image info for image %q: %w", imagePath, err)
+		}
+		size = info.VirtualSize
 	}
 
 	fd, err := unix.MemfdCreate("cbt-scratch", unix.MFD_CLOEXEC)
@@ -136,7 +141,7 @@ func createQCOW2Overlay(overlayPath, imagePath string) error {
 
 	if _, err := osdisk.QEMUImg(ctx, extraFiles, "create", "-f", "qcow2",
 		"-o", fmt.Sprintf("data_file=%s,data_file_raw=on,cluster_size=%d", scratchPath, overlayClusterSize),
-		tmpPath, strconv.FormatInt(info.VirtualSize, 10)); err != nil {
+		tmpPath, strconv.FormatInt(size, 10)); err != nil {
 		return err
 	}
 	if _, err := osdisk.QEMUImg(ctx, extraFiles, "amend", "-f", "qcow2", "-o", "data_file="+imagePath, tmpPath); err != nil {
