@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="890" viewBox="0 0 1100 890" font-family="Arial,sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="black"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1100" height="890" fill="white"/>
+
+  <!-- ============ VIRT-LAUNCHER POD ============ -->
+  <rect x="20" y="20" width="1060" height="770" fill="white" stroke="black" stroke-width="2"/>
+  <text x="34" y="44" font-size="14" font-weight="bold">virt-launcher pod</text>
+  <text x="34" y="62" font-size="12" fill="#555">(single network namespace)</text>
+
+  <!-- ============ COMPUTE CONTAINER ============ -->
+  <rect x="50" y="75" width="1000" height="290" fill="white" stroke="#FFB84D" stroke-width="2"/>
+  <text x="64" y="355" font-size="13" fill="#888">compute container</text>
+
+  <!-- virtqemud -->
+  <rect x="75" y="150" width="160" height="60" fill="#EEEEEE" stroke="black" stroke-width="1.5"/>
+  <text x="155" y="176" text-anchor="middle" font-size="14">virtqemud</text>
+  <text x="155" y="196" text-anchor="middle" font-size="11" fill="#555">(libvirt daemon)</text>
+
+  <!-- Arrow: virtqemud -> qemu -->
+  <line x1="235" y1="180" x2="288" y2="180" stroke="black" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="262" y="172" text-anchor="middle" font-size="11" fill="#555">manages</text>
+
+  <!-- qemu -->
+  <rect x="290" y="90" width="740" height="250" fill="white" stroke="black" stroke-width="1.5"/>
+  <text x="304" y="110" font-size="14">qemu</text>
+
+  <!-- Guest -->
+  <rect x="320" y="125" width="680" height="170" fill="white" stroke="#FFB84D" stroke-width="2"/>
+  <text x="334" y="284" font-size="13" fill="#888">guest</text>
+
+  <!-- Guest NIC 1 (pod network, masquerade) -->
+  <rect x="345" y="165" width="170" height="50" fill="white" stroke="black" stroke-width="1.5"/>
+  <text x="430" y="186" text-anchor="middle" font-size="14">virtio NIC</text>
+  <text x="430" y="204" text-anchor="middle" font-size="11" fill="#555">10.0.2.2 (via DHCP)</text>
+
+  <!-- Guest NIC 2 (secondary network, bridge) -->
+  <rect x="675" y="165" width="170" height="50" fill="white" stroke="black" stroke-width="1.5"/>
+  <text x="760" y="186" text-anchor="middle" font-size="14">virtio NIC</text>
+  <text x="760" y="204" text-anchor="middle" font-size="11" fill="#555">via DHCP, if NAD has IPAM</text>
+
+  <!-- ============ LEFT COLUMN: MASQUERADE ON THE POD NETWORK ============ -->
+  <line x1="430" y1="215" x2="430" y2="400" stroke="black" stroke-width="1.5"/>
+
+  <rect x="345" y="400" width="170" height="50" fill="#90EE90" stroke="black" stroke-width="1.5"/>
+  <text x="430" y="430" text-anchor="middle" font-size="14">tap0</text>
+
+  <line x1="430" y1="450" x2="430" y2="490" stroke="black" stroke-width="1.5"/>
+
+  <rect x="345" y="490" width="170" height="50" fill="#87CEEB" stroke="black" stroke-width="1.5"/>
+  <text x="430" y="511" text-anchor="middle" font-size="14">k6t-eth0</text>
+  <text x="430" y="529" text-anchor="middle" font-size="11" fill="#333">gateway 10.0.2.1/24</text>
+
+  <line x1="430" y1="540" x2="430" y2="580" stroke="black" stroke-width="1.5"/>
+
+  <rect x="345" y="580" width="170" height="44" fill="#DDDDDD" stroke="black" stroke-width="1.5" rx="12" ry="12"/>
+  <text x="430" y="607" text-anchor="middle" font-size="13">NAT (nftables)</text>
+
+  <line x1="430" y1="624" x2="430" y2="665" stroke="black" stroke-width="1.5"/>
+
+  <rect x="345" y="665" width="170" height="50" fill="#FFA040" stroke="black" stroke-width="1.5"/>
+  <text x="430" y="686" text-anchor="middle" font-size="14">eth0</text>
+  <text x="430" y="704" text-anchor="middle" font-size="11" fill="#333">keeps the pod IP</text>
+
+  <line x1="430" y1="715" x2="430" y2="815" stroke="black" stroke-width="1.5"/>
+  <text x="430" y="835" text-anchor="middle" font-size="13" font-weight="bold">pod network</text>
+  <text x="430" y="853" text-anchor="middle" font-size="12" fill="#555">cluster default CNI · masquerade binding</text>
+
+  <!-- ============ RIGHT COLUMN: BRIDGE ON A SECONDARY NETWORK ============ -->
+  <line x1="760" y1="215" x2="760" y2="400" stroke="black" stroke-width="1.5"/>
+
+  <rect x="675" y="400" width="170" height="50" fill="#90EE90" stroke="black" stroke-width="1.5"/>
+  <text x="760" y="430" text-anchor="middle" font-size="14">tap&lt;hash&gt;</text>
+
+  <line x1="760" y1="450" x2="760" y2="490" stroke="black" stroke-width="1.5"/>
+
+  <rect x="675" y="490" width="170" height="50" fill="#87CEEB" stroke="black" stroke-width="1.5"/>
+  <text x="760" y="511" text-anchor="middle" font-size="14">k6t-&lt;hash&gt;</text>
+  <text x="760" y="529" text-anchor="middle" font-size="11" fill="#333">link-local IP for DHCP</text>
+
+  <line x1="760" y1="540" x2="760" y2="580" stroke="black" stroke-width="1.5"/>
+
+  <rect x="675" y="580" width="170" height="50" fill="#FFA040" stroke="black" stroke-width="1.5"/>
+  <text x="760" y="601" text-anchor="middle" font-size="14">&lt;hash&gt;-nic</text>
+  <text x="760" y="619" text-anchor="middle" font-size="11" fill="#333">renamed pod&lt;hash&gt;</text>
+
+  <!-- Dummy holding the original identity -->
+  <rect x="880" y="580" width="160" height="50" fill="white" stroke="#888" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="960" y="601" text-anchor="middle" font-size="14">pod&lt;hash&gt;</text>
+  <text x="960" y="619" text-anchor="middle" font-size="11" fill="#555">dummy, keeps IP + MAC</text>
+
+  <line x1="760" y1="630" x2="760" y2="815" stroke="black" stroke-width="1.5"/>
+  <text x="760" y="835" text-anchor="middle" font-size="13" font-weight="bold">secondary network</text>
+  <text x="760" y="853" text-anchor="middle" font-size="12" fill="#555">Multus NAD · bridge binding</text>
+
+  <!-- ============ LEGEND ============ -->
+  <text x="70" y="420" font-size="13" font-weight="bold">Legend</text>
+
+  <rect x="70" y="432" width="36" height="22" fill="#FFA040" stroke="black" stroke-width="1"/>
+  <text x="116" y="448" font-size="12">pod interface (from CNI)</text>
+
+  <rect x="70" y="466" width="36" height="22" fill="#90EE90" stroke="black" stroke-width="1"/>
+  <text x="116" y="482" font-size="12">tap device</text>
+
+  <rect x="70" y="500" width="36" height="22" fill="#87CEEB" stroke="black" stroke-width="1"/>
+  <text x="116" y="516" font-size="12">in-pod bridge</text>
+
+  <rect x="70" y="534" width="36" height="22" fill="#DDDDDD" stroke="black" stroke-width="1" rx="6" ry="6"/>
+  <text x="116" y="550" font-size="12">NAT rules</text>
+
+  <rect x="70" y="568" width="36" height="22" fill="white" stroke="#888" stroke-width="1" stroke-dasharray="5,3"/>
+  <text x="116" y="584" font-size="12">dummy interface</text>
+</svg>
