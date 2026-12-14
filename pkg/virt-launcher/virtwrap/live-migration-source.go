@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -37,7 +38,6 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
-	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	hotplugdisk "kubevirt.io/kubevirt/pkg/storage/hotplug-disk"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -192,7 +192,7 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 
 // This returns domain xml without the metadata section, as it is only relevant to the source domain
 // Note: Unfortunately we can't just use UnMarshall + Marshall here, as that leads to unwanted XML alterations
-func migratableDomXML(dom cli.VirDomain, vmi *v1.VirtualMachineInstance) (string, error) {
+func migratableDomXML(conn cli.Connection, dom cli.VirDomain, vmi *v1.VirtualMachineInstance) (string, error) {
 	xmlstr, err := dom.GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE)
 	if err != nil {
 		log.Log.Object(vmi).Reason(err).Error("Live migration failed. Failed to get XML.")
@@ -203,7 +203,7 @@ func migratableDomXML(dom cli.VirDomain, vmi *v1.VirtualMachineInstance) (string
 		return "", err
 	}
 	// set slice size for local disks to migrate
-	if err := configureLocalDiskToMigrate(domcfg, vmi); err != nil {
+	if err := configureLocalDiskToMigrate(conn, domcfg, vmi); err != nil {
 		log.Log.Object(vmi).Reason(err).Error("Failed to set size for local disk.")
 		return "", err
 	}
@@ -1149,13 +1149,13 @@ func generateDomainName(vmi *v1.VirtualMachineInstance) string {
 	return domainName
 }
 
-func generateMigrationParams(dom cli.VirDomain, vmi *v1.VirtualMachineInstance, options *cmdclient.MigrationOptions, virtShareDir string) (*libvirt.DomainMigrateParameters, error) {
+func generateMigrationParams(conn cli.Connection, dom cli.VirDomain, vmi *v1.VirtualMachineInstance, options *cmdclient.MigrationOptions, virtShareDir string) (*libvirt.DomainMigrateParameters, error) {
 	bandwidth, err := vcpu.QuantityToMebiByte(options.Bandwidth)
 	if err != nil {
 		return nil, err
 	}
 
-	xmlstr, err := migratableDomXML(dom, vmi)
+	xmlstr, err := migratableDomXML(conn, dom, vmi)
 	if err != nil {
 		return nil, err
 	}
@@ -1210,53 +1210,6 @@ func generateMigrationParams(dom cli.VirDomain, vmi *v1.VirtualMachineInstance, 
 
 	log.Log.Object(vmi).Infof("generated migration parameters: %+v", params)
 	return params, nil
-}
-
-type getDiskVirtualSizeFuncType func(disk *libvirtxml.DomainDisk) (int64, error)
-
-var getDiskVirtualSizeFunc getDiskVirtualSizeFuncType
-
-func init() {
-	getDiskVirtualSizeFunc = getDiskVirtualSize
-}
-
-// getDiskVirtualSize return the size of a local volume to migrate.
-// See suggestion in: https://issues.redhat.com/browse/RHEL-4607
-func getDiskVirtualSize(disk *libvirtxml.DomainDisk) (int64, error) {
-	path, err := getDiskPathFromSource(disk.Source)
-	if err != nil {
-		return -1, err
-	}
-	info, err := osdisk.GetDiskInfo(path)
-	if err != nil {
-		return -1, err
-	}
-	return info.VirtualSize, nil
-}
-
-func getDiskPathFromSource(source *libvirtxml.DomainDiskSource) (string, error) {
-	var path string
-	if source == nil {
-		return "", fmt.Errorf("empty source for the disk")
-	}
-
-	if source.DataStore != nil {
-		if source.DataStore.Source == nil {
-			return "", fmt.Errorf("disk has initialized datastore with no source")
-		}
-		source = source.DataStore.Source
-	}
-
-	switch {
-	case source.File != nil:
-		path = source.File.File
-	case source.Block != nil:
-		path = source.Block.Dev
-	default:
-		return "", fmt.Errorf("no path set")
-	}
-
-	return path, nil
 }
 
 func getDiskName(disk *libvirtxml.DomainDisk) string {
@@ -1320,7 +1273,7 @@ func getBlockSrcFsDstVols(vmi *v1.VirtualMachineInstance) map[string]bool {
 // configureLocalDiskToMigrate modifies the domain XML for the volume migration. For example, it sets the slice to allow the migration to a destination
 // volume with different size then the source, or it adjust the XML configuration when it migrates from a filesystem source to a block destination or
 // vice versa.
-func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineInstance) error {
+func configureLocalDiskToMigrate(conn cli.Connection, dom *libvirtxml.Domain, vmi *v1.VirtualMachineInstance) error {
 	if dom.Devices == nil {
 		return nil
 	}
@@ -1329,6 +1282,7 @@ func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineI
 	fsSrcBlockDstVols := getFsSrcBlockDstVols(vmi)
 	blockSrcFsDstVols := getBlockSrcFsDstVols(vmi)
 	hotplugVols := make(map[string]bool)
+	diskSizes := sync.OnceValues(conn.GetDiskSizes)
 
 	for _, v := range vmi.Spec.Volumes {
 		if storagetypes.IsHotplugVolume(&v) {
@@ -1344,11 +1298,6 @@ func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineI
 		if !migDisks.isLocalVolumeToMigrate(name) {
 			continue
 		}
-		// Calculate the size of the volume to migrate
-		size, err := getDiskVirtualSizeFunc(&d)
-		if err != nil {
-			return err
-		}
 		// Configure the slice to enable to migrate the volume to a destination with different size
 		// See suggestion in: https://issues.redhat.com/browse/RHEL-4607
 		var source *libvirtxml.DomainDiskSource
@@ -1359,6 +1308,14 @@ func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineI
 		}
 
 		if source.Slices == nil {
+			sizes, err := diskSizes()
+			if err != nil {
+				return fmt.Errorf("failed to get the sizes of the disks: %w", err)
+			}
+			size := sizes[d.Target.Dev]
+			if size == 0 {
+				return fmt.Errorf("libvirt reports no size for disk %s", name)
+			}
 			source.Slices = &libvirtxml.DomainDiskSlices{
 				Slices: []libvirtxml.DomainDiskSlice{
 					{
@@ -1423,7 +1380,7 @@ func (l *LibvirtDomainManager) migrateHelper(prep *migrationPreparation, vmi *v1
 		if err := prepareDomainForMigration(l.virConn, dom); err != nil {
 			return fmt.Errorf("error encountered during preparing domain for migration: %v", err)
 		}
-		params, err = generateMigrationParams(dom, vmi, options, l.virtShareDir)
+		params, err = generateMigrationParams(l.virConn, dom, vmi, options, l.virtShareDir)
 		if err != nil {
 			return fmt.Errorf("error encountered while generating migration parameters: %v", err)
 		}
