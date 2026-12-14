@@ -236,5 +236,73 @@ var _ = Describe("PreBoot hooks", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(callOrder).To(Equal([]string{"plugin-1", "plugin-2"}))
 		})
+		It("skips hooks when plugin-level condition evaluates to false", func() {
+			socketBaseDir := GinkgoT().TempDir()
+			hookCalled := false
+			artifactCalled := false
+
+			sock := startPreBootSidecar(socketBaseDir, "conditional-plugin", func(context.Context, *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error) {
+				hookCalled = true
+				return &pluginsv1alpha1.PreBootResponse{}, nil
+			})
+
+			plugin := preBootSidecarPlugin("conditional-plugin", sock, pluginv1alpha1.FailureStrategyFail)
+			plugin.Spec.Condition = `vmi.Labels["app"] == "other"`
+
+			err := applyPreBootHooks(context.Background(), []pluginv1alpha1.Plugin{plugin}, vmi, func(*v1.VirtualMachineInstance) map[string]string {
+				artifactCalled = true
+				return nil
+			}, testOpts(socketBaseDir))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(hookCalled).To(BeFalse())
+			Expect(artifactCalled).To(BeFalse())
+		})
+
+		It("returns an error when plugin-level condition fails to compile", func() {
+			socketBaseDir := GinkgoT().TempDir()
+			hookCalled := false
+
+			sock := startPreBootSidecar(socketBaseDir, "bad-plugin-cond", func(context.Context, *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error) {
+				hookCalled = true
+				return &pluginsv1alpha1.PreBootResponse{}, nil
+			})
+
+			plugin := preBootSidecarPlugin("bad-plugin-cond", sock, pluginv1alpha1.FailureStrategyFail)
+			plugin.Spec.Condition = `vmi.NonExistentField == "x"`
+
+			err := applyPreBootHooks(context.Background(), []pluginv1alpha1.Plugin{plugin}, vmi, func(*v1.VirtualMachineInstance) map[string]string {
+				return nil
+			}, testOpts(socketBaseDir))
+			Expect(err).To(MatchError(ContainSubstring("bad-plugin-cond")))
+			Expect(hookCalled).To(BeFalse())
+		})
+
+		It("executes plugins in alphabetical order and resolves artifact paths once", func() {
+			socketBaseDir := GinkgoT().TempDir()
+			var callOrder []string
+			artifactCalls := 0
+
+			sockB := startPreBootSidecar(socketBaseDir, "plugin-b", func(context.Context, *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error) {
+				callOrder = append(callOrder, "plugin-b")
+				return &pluginsv1alpha1.PreBootResponse{}, nil
+			})
+			sockA := startPreBootSidecar(socketBaseDir, "plugin-a", func(context.Context, *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error) {
+				callOrder = append(callOrder, "plugin-a")
+				return &pluginsv1alpha1.PreBootResponse{}, nil
+			})
+
+			plugins := []pluginv1alpha1.Plugin{
+				preBootSidecarPlugin("plugin-b", sockB, pluginv1alpha1.FailureStrategyFail),
+				preBootSidecarPlugin("plugin-a", sockA, pluginv1alpha1.FailureStrategyFail),
+			}
+
+			err := applyPreBootHooks(context.Background(), plugins, vmi, func(*v1.VirtualMachineInstance) map[string]string {
+				artifactCalls++
+				return map[string]string{"key": "val"}
+			}, testOpts(socketBaseDir))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(callOrder).To(Equal([]string{"plugin-a", "plugin-b"}))
+			Expect(artifactCalls).To(Equal(1))
+		})
 	})
 })
