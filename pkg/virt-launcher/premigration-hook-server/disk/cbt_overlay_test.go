@@ -66,6 +66,25 @@ var _ = Describe("CBTOverlays", func() {
 		Entry("with a block data store", libvirtxml.DomainDiskSource{Block: &libvirtxml.DomainDiskSourceBlock{Dev: blkDataPath}}, blkDataPath),
 	)
 
+	It("should return the overlay with the size the source recorded for the disk", func() {
+		vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst"))
+		domain := domainWith(cbtDisk(libvirtxml.DomainDiskSource{Block: &libvirtxml.DomainDiskSourceBlock{Dev: blkDataPath}}))
+		domain.Metadata = &libvirtxml.DomainMetadata{XML: `
+    <kubevirt-migration:disks xmlns:kubevirt-migration="http://kubevirt.io/migration">
+      <kubevirt-migration:disk name="disk0" size="1073741824"/>
+      <kubevirt-migration:disk name="disk1" size="2147483648"/>
+    </kubevirt-migration:disks>
+  `}
+
+		overlays, err := disk.CBTOverlays(vmi, domain)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(overlays).To(ConsistOf(storage.QCOW2Overlay{
+			Path:      cbt.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0]),
+			ImagePath: blkDataPath,
+			Size:      1073741824,
+		}))
+	})
+
 	It("should fail when the target VMI has no volume for the disk", func() {
 		domain := domainWith(cbtDisk(libvirtxml.DomainDiskSource{File: &libvirtxml.DomainDiskSourceFile{File: fsDataPath}}))
 
