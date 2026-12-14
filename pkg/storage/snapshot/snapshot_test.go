@@ -65,6 +65,7 @@ import (
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/util/gvk"
+	launcherapi "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
 const (
@@ -2144,7 +2145,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmiSource.Add(vmi)
 
 				// VSS timeout error during unfreeze - this should trigger QuiesceTimeout
-				vmSnapshotContent := createErrorVMSnapshotContent(VSSFreezeLimitReached)
+				vmSnapshotContent := createErrorVMSnapshotContent(launcherapi.VSSFreezeLimitReached)
 				vmSnapshotContentSource.Add(vmSnapshotContent)
 
 				vmSnapshot := createVMSnapshotInProgress()
