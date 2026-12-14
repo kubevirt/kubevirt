@@ -9,24 +9,9 @@ reviews:
     - "!vendor/**"
   path_instructions:
     - path: "{pkg,cmd,staging,tests}/**/*.go"
-      instructions: >
-        See docs/coding-conventions.md, docs/reviewer-guide.md, docs/architecture.md,
-        docs/gosec.md, and docs/deprecation.md.
-    - path: "tests/**"
-      instructions: >
-        See tests/README.md, docs/conformance.md, and docs/quarantine.md.
-    - path: "pkg/libvmi/**"
-      instructions: "Follow the rules in pkg/libvmi/README.md."
-    - path: "tests/libvmifact/**"
-      instructions: "Follow the rules in tests/libvmifact/README.md."
+      instructions: "See docs/architecture.md."
     - path: "pkg/network/**"
       instructions: "See docs/network/network-binding-mechanisms.md."
-    - path: "pkg/virt-launcher/virtwrap/converter/**"
-      instructions: "Follow the rules in pkg/virt-launcher/virtwrap/converter/README.md."
-    - path: "pkg/monitoring/**"
-      instructions: "See docs/observability/monitoring-guidelines.md."
-    - path: "{staging/src/kubevirt.io/api,pkg/virt-api/webhooks}/**"
-      instructions: "Follow the rules in docs/api/design_guidelines.md."
     - path: "**/*"
       instructions: |
         For every PR review, read the full subject and body of every
@@ -56,6 +41,27 @@ knowledge_base:
       - CONTRIBUTING.md
       - docs/commit-message-guidelines.md
       - docs/pr-description-guidelines.md
+      - pkg/libvmi/README.md
+      - pkg/virt-launcher/virtwrap/converter/README.md
+      - tests/README.md
+      - tests/integration/README.md
+      - tests/libvmifact/README.md
+      - files: docs/coding-conventions.md
+        applyTo: "{pkg,cmd,staging,tests}/**/*.go"
+      - files: docs/reviewer-guide.md
+        applyTo: "{pkg,cmd,staging,tests}/**/*.go"
+      - files: docs/gosec.md
+        applyTo: "{pkg,cmd,staging,tests}/**/*.go"
+      - files: docs/deprecation.md
+        applyTo: "{staging/src/kubevirt.io/api,pkg/virt-config,pkg/virt-api/webhooks,pkg/virt-operator}/**"
+      - files: docs/conformance.md
+        applyTo: "tests/**"
+      - files: docs/quarantine.md
+        applyTo: "tests/**"
+      - files: docs/observability/monitoring-guidelines.md
+        applyTo: "pkg/monitoring/**"
+      - files: docs/api/design_guidelines.md
+        applyTo: "{staging/src/kubevirt.io/api,pkg/virt-api/webhooks}/**"
   linked_repositories:
     - repository: "kubevirt/enhancements"
       instructions: >
