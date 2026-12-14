@@ -1062,6 +1062,20 @@ func (mr *MockVirDomainMockRecorder) SetLaunchSecurityState(params, flags any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLaunchSecurityState", reflect.TypeOf((*MockVirDomain)(nil).SetLaunchSecurityState), params, flags)
 }
 
+// SetMetadata mocks base method.
+func (m *MockVirDomain) SetMetadata(metadataType libvirt.DomainMetadataType, metaDataCont, uriKey, uri string, flags libvirt.DomainModificationImpact) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetMetadata", metadataType, metaDataCont, uriKey, uri, flags)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetMetadata indicates an expected call of SetMetadata.
+func (mr *MockVirDomainMockRecorder) SetMetadata(metadataType, metaDataCont, uriKey, uri, flags any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMetadata", reflect.TypeOf((*MockVirDomain)(nil).SetMetadata), metadataType, metaDataCont, uriKey, uri, flags)
+}
+
 // SetTime mocks base method.
 func (m *MockVirDomain) SetTime(secs int64, nsecs uint, flags libvirt.DomainSetTimeFlags) error {
 	m.ctrl.T.Helper()

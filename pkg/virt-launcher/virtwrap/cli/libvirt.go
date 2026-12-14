@@ -710,6 +710,7 @@ type VirDomain interface {
 	GetJobInfo() (*libvirt.DomainJobInfo, error)
 	GetGuestInfo(types libvirt.DomainGuestInfoTypes, flags uint32) (*libvirt.DomainGuestInfo, error)
 	GetDiskErrors(flags uint32) ([]libvirt.DomainDiskError, error)
+	SetMetadata(metadataType libvirt.DomainMetadataType, metaDataCont, uriKey, uri string, flags libvirt.DomainModificationImpact) error
 	SetTime(secs int64, nsecs uint, flags libvirt.DomainSetTimeFlags) error
 	SetUserPassword(user string, password string, flags libvirt.DomainSetUserPasswordFlags) error
 	AuthorizedSSHKeysSet(user string, keys []string, flags libvirt.DomainAuthorizedSSHKeysFlags) error
