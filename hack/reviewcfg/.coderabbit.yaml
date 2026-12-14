@@ -3,6 +3,7 @@ language: en-US
 reviews:
   profile: chill
   request_changes_workflow: false
+  review_details: true
   auto_review:
     enabled: false
   path_filters:
