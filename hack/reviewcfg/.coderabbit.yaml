@@ -8,10 +8,18 @@ reviews:
   path_filters:
     - "!vendor/**"
   path_instructions:
-    - path: "{pkg,cmd,staging,tests}/**/*.go"
-      instructions: "See docs/architecture.md."
+    - path: "{staging/src/kubevirt.io/api,pkg/virt-api,pkg/virt-controller,pkg/virt-handler,pkg/virt-operator}/**"
+      instructions: >
+        When reviewing new VM capabilities, API surfaces, or privilege and RBAC
+        changes, consult docs/architecture.md to verify native-workload
+        privilege parity (never granting permissions beyond native Pods) and
+        the KubeVirt Razor.
     - path: "pkg/network/**"
-      instructions: "See docs/network/network-binding-mechanisms.md."
+      instructions: >
+        When reviewing changes to VMI network setup, interface state caching,
+        or bridge and masquerade binding, consult
+        docs/network/network-binding-mechanisms.md to verify the privileged
+        (virt-handler) vs. unprivileged (virt-launcher) phase split.
     - path: "**/*"
       instructions: |
         For every PR review, read the full subject and body of every
