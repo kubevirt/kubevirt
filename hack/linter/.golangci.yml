@@ -189,7 +189,6 @@ linters:
       - examples$
       - (^|/)vendor/
       - tests/network/sriov\.go$
-      - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
 formatters:
   enable:
@@ -210,5 +209,4 @@ formatters:
       - examples$
       - (^|/)vendor/
       - tests/network/sriov\.go$
-      - tests/network/vmi_istio\.go$
       - tests/network/vmi_multus\.go$
