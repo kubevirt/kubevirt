@@ -30,6 +30,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	api2 "kubevirt.io/client-go/api"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	virtpointer "kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
@@ -275,6 +276,67 @@ var _ = Describe("expandDisksOnline", func() {
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, domain, vmi)
 
 		Expect(manager.guestDiskSizes["disk0"]).To(Equal(capacity))
+	})
+
+	It("should not resize a volume whose VMI names another claim than the one it is migrated from", func() {
+		sourceCapacity := int64(1 * gb)
+		destinationCapacity := int64(2 * gb)
+		manager.guestDiskSizes["disk0"] = sourceCapacity
+
+		domain := &api.Domain{
+			Spec: api.DomainSpec{
+				Devices: api.Devices{
+					Disks: []api.Disk{{
+						Source:   api.DiskSource{Dev: "/dev/vda"},
+						Alias:    api.NewUserDefinedAlias("disk0"),
+						Capacity: &destinationCapacity,
+					}},
+				},
+			},
+		}
+		vmi := pvcBackedVMI("disk0")
+		libvmi.WithPersistentVolumeClaim("disk0", "destination")(vmi)
+		vmi.Status.MigratedVolumes = []v1.StorageMigratedVolumeInfo{{
+			VolumeName:         "disk0",
+			SourcePVCInfo:      &v1.PersistentVolumeClaimInfo{ClaimName: "source"},
+			DestinationPVCInfo: &v1.PersistentVolumeClaimInfo{ClaimName: "destination"},
+		}}
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, domain, vmi)
+
+		Expect(manager.guestDiskSizes["disk0"]).To(Equal(sourceCapacity))
+	})
+
+	It("should resize a volume whose VMI still names the claim it is migrated from", func() {
+		oldCapacity := int64(1 * gb)
+		newCapacity := int64(2 * gb)
+		manager.guestDiskSizes["disk0"] = oldCapacity
+
+		domain := &api.Domain{
+			Spec: api.DomainSpec{
+				Devices: api.Devices{
+					Disks: []api.Disk{{
+						Source:   api.DiskSource{Dev: "/dev/vda"},
+						Alias:    api.NewUserDefinedAlias("disk0"),
+						Capacity: &newCapacity,
+					}},
+				},
+			},
+		}
+		vmi := pvcBackedVMI("disk0")
+		libvmi.WithPersistentVolumeClaim("disk0", "source")(vmi)
+		vmi.Status.MigratedVolumes = []v1.StorageMigratedVolumeInfo{{
+			VolumeName:         "disk0",
+			SourcePVCInfo:      &v1.PersistentVolumeClaimInfo{ClaimName: "source"},
+			DestinationPVCInfo: &v1.PersistentVolumeClaimInfo{ClaimName: "destination"},
+		}}
+
+		mockLibvirt.DomainEXPECT().BlockResize("/dev/vda", uint64(0),
+			libvirt.DOMAIN_BLOCK_RESIZE_BYTES|libvirt.DOMAIN_BLOCK_RESIZE_CAPACITY).Return(nil)
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, domain, vmi)
+
+		Expect(manager.guestDiskSizes["disk0"]).To(Equal(newCapacity))
 	})
 
 	It("should skip disks without PVC backing", func() {
