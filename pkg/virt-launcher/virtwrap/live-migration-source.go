@@ -1294,14 +1294,12 @@ func configureLocalDiskToMigrate(conn cli.Connection, dom *libvirtxml.Domain, vm
 		}
 		// Configure the slice to enable to migrate the volume to a destination with different size
 		// See suggestion in: https://issues.redhat.com/browse/RHEL-4607
-		var source *libvirtxml.DomainDiskSource
-		if dom.Devices.Disks[i].Source.DataStore != nil && dom.Devices.Disks[i].Source.DataStore.Source != nil {
-			source = dom.Devices.Disks[i].Source.DataStore.Source
-		} else {
-			source = dom.Devices.Disks[i].Source
-		}
-
-		if source.Slices == nil {
+		source := dom.Devices.Disks[i].Source
+		if source.DataStore != nil && source.DataStore.Source != nil {
+			// libvirt rejects slices on a data store. The target sizes the
+			// overlay from the recorded migration overlay sizes.
+			source = source.DataStore.Source
+		} else if source.Slices == nil {
 			sizes, err := diskSizes()
 			if err != nil {
 				return fmt.Errorf("failed to get the sizes of the disks: %w", err)

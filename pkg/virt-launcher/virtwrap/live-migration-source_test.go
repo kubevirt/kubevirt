@@ -493,7 +493,6 @@ var _ = Describe("Live migration source", func() {
 
 		DescribeTable("replace filesystem and block migrated volumes with CBT overlay", func(isSrcBlock, isDstBlock bool) {
 			conn := cli.NewMockConnection(ctrl)
-			conn.EXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 2028994560}, nil)
 
 			cbtOverlayPath := "/var/lib/libvirt/qemu/cbt/" + testvol + ".qcow2"
 			var backendSrc *libvirtxml.DomainDiskSource
@@ -553,6 +552,8 @@ var _ = Describe("Live migration source", func() {
 			Expect(diskSrc.File.File).To(Equal(cbtOverlayPath))
 			Expect(diskSrc.DataStore).NotTo(BeNil())
 			Expect(diskSrc.DataStore.Source).NotTo(BeNil())
+			Expect(diskSrc.Slices).To(BeNil())
+			Expect(diskSrc.DataStore.Source.Slices).To(BeNil())
 			if isDstBlock {
 				Expect(diskSrc.DataStore.Source.File).To(BeNil())
 				Expect(diskSrc.DataStore.Source.Block).NotTo(BeNil())
