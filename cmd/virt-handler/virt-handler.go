@@ -464,7 +464,7 @@ func (app *virtHandlerApp) Run() {
 		panic(err)
 	}
 
-	cdMounter := hcontainerdisk.NewMounter(podIsolationDetector,
+	cdMounter := hcontainerdisk.NewMounter(
 		checkpoint.NewSimpleCheckpointManager(containerDiskState, containerDiskStateTmp),
 		app.clusterConfig,
 	)

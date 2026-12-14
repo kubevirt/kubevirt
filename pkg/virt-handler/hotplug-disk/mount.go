@@ -135,8 +135,12 @@ var (
 		return isolation.IsBlockDevice(path)
 	}
 
-	isolationDetector = func() isolation.PodIsolationDetector {
-		return isolation.NewSocketBasedIsolationDetector()
+	isolationDetector = func(socket string) (isolation.IsolationResult, error) {
+		res, err := isolation.DetectForSocket(socket)
+		if err != nil {
+			return nil, err
+		}
+		return res, nil
 	}
 
 	parentPathForMount = func(
@@ -607,8 +611,7 @@ func (m *volumeMounter) findVirtlauncherUID(vmi *v1.VirtualMachineInstance) (uid
 }
 
 func (m *volumeMounter) getSourcePodFilePath(sourceUID types.UID, vmi *v1.VirtualMachineInstance, volume string) (*safepath.Path, error) {
-	iso := isolationDetector()
-	isoRes, err := iso.DetectForSocket(socketPath(sourceUID))
+	isoRes, err := isolationDetector(socketPath(sourceUID))
 	if err != nil {
 		return nil, err
 	}
