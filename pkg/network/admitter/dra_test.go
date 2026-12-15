@@ -132,7 +132,7 @@ var _ = Describe("Validate network DRA", func() {
 		Expect(causes).To(Equal(expectedCauses))
 	})
 
-	It("should reject mixing Multus and DRA networks", func() {
+	It("should accept mixing Multus and DRA networks", func() {
 		spec := newDRASpec()
 		spec.Domain.Devices.Interfaces = []v1.Interface{
 			{
@@ -152,13 +152,7 @@ var _ = Describe("Validate network DRA", func() {
 			spec.Networks[0],
 		}
 		validator := admitter.NewValidator(k8sfield.NewPath("fake"), spec, stubClusterConfigChecker{networkDRAEnabled: true})
-		causes := validator.Validate()
-		expectedCauses := []metav1.StatusCause{{
-			Type:    metav1.CauseTypeFieldValueInvalid,
-			Message: "mixing Multus and DRA resourceClaim networks in the same VMI is not supported",
-			Field:   "fake.networks",
-		}}
-		Expect(causes).To(Equal(expectedCauses))
+		Expect(validator.Validate()).To(BeEmpty())
 	})
 
 	DescribeTable("should reject DRA network with core interface binding",
