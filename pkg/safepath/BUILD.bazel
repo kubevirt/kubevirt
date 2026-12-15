@@ -17,6 +17,7 @@ go_library(
 go_test(
     name = "go_default_test",
     srcs = [
+        "file_test.go",
         "safepath_suite_test.go",
         "safepath_test.go",
     ],
