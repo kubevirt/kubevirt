@@ -4698,44 +4698,6 @@ var _ = Describe("Manager helper functions", func() {
 
 	})
 
-	Context("isPVCBacked", func() {
-		It("should return true when volume has PersistentVolumeClaimInfo", func() {
-			vmi := &v1.VirtualMachineInstance{
-				Status: v1.VirtualMachineInstanceStatus{
-					VolumeStatus: []v1.VolumeStatus{
-						{
-							Name:                      "pvc-disk",
-							PersistentVolumeClaimInfo: &v1.PersistentVolumeClaimInfo{},
-						},
-					},
-				},
-			}
-			Expect(isPVCBacked("pvc-disk", vmi)).To(BeTrue())
-		})
-
-		It("should return false when volume has no PersistentVolumeClaimInfo", func() {
-			vmi := &v1.VirtualMachineInstance{
-				Status: v1.VirtualMachineInstanceStatus{
-					VolumeStatus: []v1.VolumeStatus{
-						{
-							Name: "containerdisk",
-						},
-					},
-				},
-			}
-			Expect(isPVCBacked("containerdisk", vmi)).To(BeFalse())
-		})
-
-		It("should return false when volume is not found", func() {
-			vmi := &v1.VirtualMachineInstance{
-				Status: v1.VirtualMachineInstanceStatus{
-					VolumeStatus: []v1.VolumeStatus{},
-				},
-			}
-			Expect(isPVCBacked("nonexistent", vmi)).To(BeFalse())
-		})
-	})
-
 	Context("expandDiskImageOffline preallocation flag", func() {
 		const (
 			volumeName = "pvc-disk"
@@ -5164,35 +5126,6 @@ var _ = Describe("calculateHotplugPortCountV2", func() {
 		Entry("with 3G memory and 12 ports in use", uint64(3*gb), 12, 6),
 		Entry("with 3G memory and 16 ports in use", uint64(3*gb), 16, 6),
 	)
-})
-
-var _ = Describe("shouldExpandOffline", func() {
-	It("should return false for a direct block device", func() {
-		disk := api.Disk{
-			Source: api.DiskSource{
-				Dev: "/dev/vda",
-			},
-		}
-		Expect(shouldExpandOffline(disk)).To(BeFalse())
-	})
-
-	It("should return false for a datastore backed block device", func() {
-		disk := api.Disk{
-			Source: api.DiskSource{
-				File: "/test/overlay.qcow2",
-				DataStore: &api.DataStore{
-					Type: "block",
-					Format: &api.DataStoreFormat{
-						Type: "raw",
-					},
-					Source: &api.DiskSource{
-						Dev: "/dev/vda",
-					},
-				},
-			},
-		}
-		Expect(shouldExpandOffline(disk)).To(BeFalse())
-	})
 })
 
 func newVMI(namespace, name string) *v1.VirtualMachineInstance {
