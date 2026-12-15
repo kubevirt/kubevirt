@@ -53,13 +53,13 @@ var _ = Describe("Disk Validation", func() {
 
 			},
 			Entry("with Disk target",
-				v1.Disk{Name: "testdisk", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}},
+				v1.Disk{Name: "testdisk", Disk: &v1.DiskTarget{}},
 			),
 			Entry("with LUN target",
-				v1.Disk{Name: "testdisk", DiskDevice: v1.DiskDevice{LUN: &v1.LunTarget{}}},
+				v1.Disk{Name: "testdisk", LUN: &v1.LunTarget{}},
 			),
 			Entry("with CDRom target",
-				v1.Disk{Name: "testdisk", DiskDevice: v1.DiskDevice{CDRom: &v1.CDRomTarget{}}},
+				v1.Disk{Name: "testdisk", CDRom: &v1.CDRomTarget{}},
 			),
 		)
 
@@ -69,10 +69,8 @@ var _ = Describe("Disk Validation", func() {
 				// disk without a target defaults to DiskTarget
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testvolume",
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: &v1.ContainerDiskSource{Image: "fake"},
-				},
+				Name:          "testvolume",
+				ContainerDisk: &v1.ContainerDiskSource{Image: "fake"},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -82,15 +80,11 @@ var _ = Describe("Disk Validation", func() {
 		It("should reject disks with duplicate names ", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk: &v1.DiskTarget{},
 			})
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk: &v1.DiskTarget{},
 			})
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
 			Expect(causes).To(HaveLen(1))
@@ -100,11 +94,9 @@ var _ = Describe("Disk Validation", func() {
 		It("should reject disks with SATA and read-only set", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						Bus:      v1.DiskBusSATA,
-						ReadOnly: true,
-					},
+				Disk: &v1.DiskTarget{
+					Bus:      v1.DiskBusSATA,
+					ReadOnly: true,
 				},
 			})
 			causes := ValidateDisks(k8sfield.NewPath("disks"), vmi.Spec.Domain.Devices.Disks)
@@ -115,11 +107,9 @@ var _ = Describe("Disk Validation", func() {
 		It("should reject disks with PCI address on a non-virtio bus ", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						PciAddress: "0000:04:10.0",
-						Bus:        v1.DiskBusSCSI},
-				},
+				Disk: &v1.DiskTarget{
+					PciAddress: "0000:04:10.0",
+					Bus:        v1.DiskBusSCSI},
 			})
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
 			Expect(causes).To(HaveLen(1))
@@ -129,11 +119,9 @@ var _ = Describe("Disk Validation", func() {
 		It("should reject disks malformed PCI addresses ", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						PciAddress: "0000:81:100.a",
-						Bus:        v1.DiskBusVirtio,
-					},
+				Disk: &v1.DiskTarget{
+					PciAddress: "0000:81:100.a",
+					Bus:        v1.DiskBusVirtio,
 				},
 			})
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -143,17 +131,13 @@ var _ = Describe("Disk Validation", func() {
 
 		It("should reject disk with multiple targets ", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					Disk:  &v1.DiskTarget{},
-					CDRom: &v1.CDRomTarget{},
-				},
+				Name:  "testdisk",
+				Disk:  &v1.DiskTarget{},
+				CDRom: &v1.CDRomTarget{},
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-				Name: "testvolume",
-				VolumeSource: v1.VolumeSource{
-					ContainerDisk: &v1.ContainerDiskSource{Image: "fake"},
-				},
+				Name:          "testvolume",
+				ContainerDisk: &v1.ContainerDiskSource{Image: "fake"},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -167,9 +151,7 @@ var _ = Describe("Disk Validation", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name:      "testdisk",
 				BootOrder: &order,
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk:      &v1.DiskTarget{},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -182,9 +164,7 @@ var _ = Describe("Disk Validation", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name:      "testdisk",
 				BootOrder: &order,
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk:      &v1.DiskTarget{},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -195,41 +175,31 @@ var _ = Describe("Disk Validation", func() {
 		It("should accept disks with supported or unspecified buses", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk1",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						Bus: v1.DiskBusVirtio,
-					},
+				Disk: &v1.DiskTarget{
+					Bus: v1.DiskBusVirtio,
 				},
 			})
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk2",
-				DiskDevice: v1.DiskDevice{
-					LUN: &v1.LunTarget{
-						Bus: v1.DiskBusSATA,
-					},
+				LUN: &v1.LunTarget{
+					Bus: v1.DiskBusSATA,
 				},
 			})
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk3",
-				DiskDevice: v1.DiskDevice{
-					CDRom: &v1.CDRomTarget{
-						Bus: v1.DiskBusSCSI,
-					},
+				CDRom: &v1.CDRomTarget{
+					Bus: v1.DiskBusSCSI,
 				},
 			})
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk4",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						Bus: v1.DiskBusUSB,
-					},
+				Disk: &v1.DiskTarget{
+					Bus: v1.DiskBusUSB,
 				},
 			})
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk5",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk: &v1.DiskTarget{},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -239,18 +209,14 @@ var _ = Describe("Disk Validation", func() {
 		It("should reject disks with unsupported buses", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk1",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						Bus: "ide",
-					},
+				Disk: &v1.DiskTarget{
+					Bus: "ide",
 				},
 			})
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk2",
-				DiskDevice: v1.DiskDevice{
-					LUN: &v1.LunTarget{
-						Bus: "unsupported",
-					},
+				LUN: &v1.LunTarget{
+					Bus: "unsupported",
 				},
 			})
 
@@ -263,11 +229,9 @@ var _ = Describe("Disk Validation", func() {
 		It("should reject LUN with reservation and non-SCSI bus", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					LUN: &v1.LunTarget{
-						Bus:         v1.DiskBusSATA,
-						Reservation: true,
-					},
+				LUN: &v1.LunTarget{
+					Bus:         v1.DiskBusSATA,
+					Reservation: true,
 				},
 			})
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -278,11 +242,9 @@ var _ = Describe("Disk Validation", func() {
 		It("should accept LUN with reservation and SCSI bus", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: "testdisk",
-				DiskDevice: v1.DiskDevice{
-					LUN: &v1.LunTarget{
-						Bus:         v1.DiskBusSCSI,
-						Reservation: true,
-					},
+				LUN: &v1.LunTarget{
+					Bus:         v1.DiskBusSCSI,
+					Reservation: true,
 				},
 			})
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -306,8 +268,8 @@ var _ = Describe("Disk Validation", func() {
 
 		It("should reject disk with invalid cache mode", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				Name: "testdisk", Cache: "unspported", DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{}}})
+				Name: "testdisk", Cache: "unspported",
+				Disk: &v1.DiskTarget{}})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
 			Expect(causes).To(HaveLen(1))
@@ -318,8 +280,8 @@ var _ = Describe("Disk Validation", func() {
 
 		DescribeTable("It should accept a disk with a valid cache mode", func(mode v1.DriverCache) {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				Name: "testdisk", Cache: mode, DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{}}})
+				Name: "testdisk", Cache: mode,
+				Disk: &v1.DiskTarget{}})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
 			Expect(causes).To(BeEmpty())
@@ -332,8 +294,8 @@ var _ = Describe("Disk Validation", func() {
 
 		DescribeTable("should reject disk with invalid errorPolicy", func(policy string) {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				Name: "testdisk", ErrorPolicy: pointer.P(v1.DiskErrorPolicy(policy)), DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{}}})
+				Name: "testdisk", ErrorPolicy: new(v1.DiskErrorPolicy(policy)),
+				Disk: &v1.DiskTarget{}})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
 			Expect(causes).To(HaveLen(1))
@@ -347,8 +309,8 @@ var _ = Describe("Disk Validation", func() {
 
 		DescribeTable("It should accept a disk with a valid errorPolicy", func(mode v1.DiskErrorPolicy) {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
-				Name: "testdisk", ErrorPolicy: pointer.P(mode), DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{}}})
+				Name: "testdisk", ErrorPolicy: new(mode),
+				Disk: &v1.DiskTarget{}})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
 			Expect(causes).To(BeEmpty())
@@ -367,9 +329,7 @@ var _ = Describe("Disk Validation", func() {
 				Name:      "testdisk2",
 				BootOrder: &order,
 				Serial:    sn,
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk:      &v1.DiskTarget{},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -385,9 +345,7 @@ var _ = Describe("Disk Validation", func() {
 				Name:      "testdisk2",
 				BootOrder: &order,
 				Serial:    sn,
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk:      &v1.DiskTarget{},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -402,9 +360,7 @@ var _ = Describe("Disk Validation", func() {
 				Name:      "testdisk2",
 				BootOrder: &order,
 				Serial:    "SN-1_a",
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{},
-				},
+				Disk:      &v1.DiskTarget{},
 			})
 
 			causes := ValidateDisks(k8sfield.NewPath("fake"), vmi.Spec.Domain.Devices.Disks)
@@ -415,24 +371,24 @@ var _ = Describe("Disk Validation", func() {
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks,
 				v1.Disk{
 					Name:              "disk-with-dedicated-io-thread-and-sata",
-					DedicatedIOThread: pointer.P(true),
-					DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{
+					DedicatedIOThread: new(true),
+					Disk: &v1.DiskTarget{
 						Bus: bus,
-					}},
+					},
 				},
 				v1.Disk{
 					Name:              "disk-with-dedicated-io-thread-and-virtio",
-					DedicatedIOThread: pointer.P(true),
-					DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{
+					DedicatedIOThread: new(true),
+					Disk: &v1.DiskTarget{
 						Bus: v1.DiskBusVirtio,
-					}},
+					},
 				},
 				v1.Disk{
 					Name:              "disk-without-dedicated-io-thread-and-with-sata",
-					DedicatedIOThread: pointer.P(false),
-					DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{
+					DedicatedIOThread: new(false),
+					Disk: &v1.DiskTarget{
 						Bus: v1.DiskBusSATA,
-					}},
+					},
 				},
 			)
 
@@ -512,7 +468,7 @@ var _ = Describe("Disk Validation", func() {
 					Name: "blockdisk",
 					BlockSize: &v1.BlockSize{
 						MatchVolume: &v1.FeatureState{
-							Enabled: pointer.P(true),
+							Enabled: new(true),
 						},
 					},
 				})
@@ -530,7 +486,7 @@ var _ = Describe("Disk Validation", func() {
 							Physical: 1234,
 						},
 						MatchVolume: &v1.FeatureState{
-							Enabled: pointer.P(true),
+							Enabled: new(true),
 						},
 					},
 				})
@@ -549,7 +505,7 @@ var _ = Describe("Disk Validation", func() {
 							Physical: 4096,
 						},
 						MatchVolume: &v1.FeatureState{
-							Enabled: pointer.P(false),
+							Enabled: new(false),
 						},
 					},
 				})
@@ -561,10 +517,8 @@ var _ = Describe("Disk Validation", func() {
 			It("Should deny SATA disks with a custom logical block size bigger than 512", func() {
 				vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 					Name: "blockdisk",
-					DiskDevice: v1.DiskDevice{
-						Disk: &v1.DiskTarget{
-							Bus: v1.DiskBusSATA,
-						},
+					Disk: &v1.DiskTarget{
+						Bus: v1.DiskBusSATA,
 					},
 					BlockSize: &v1.BlockSize{
 						Custom: &v1.CustomBlockSize{

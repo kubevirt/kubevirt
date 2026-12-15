@@ -140,7 +140,7 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 			}
 			vmi := runningVMI()
 			vmi.Spec.Domain.Devices.Disks = append([]v1.Disk{
-				{Name: "rootdisk", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}},
+				{Name: "rootdisk", Disk: &v1.DiskTarget{}},
 			}, disks...)
 
 			config := stubVMSnapshotConfigChecker{snapshotEnabled: true, externalVMSnapshotEnabled: true, utilityVolumesEnabled: true}
@@ -157,17 +157,17 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 			}
 		},
 			Entry("a LUN disk", []string{"External mode does not support the LUN disk lundisk"},
-				v1.Disk{Name: "lundisk", DiskDevice: v1.DiskDevice{LUN: &v1.LunTarget{}}}),
+				v1.Disk{Name: "lundisk", LUN: &v1.LunTarget{}}),
 			Entry("a shareable disk", []string{"External mode does not support the shareable disk shared"},
-				v1.Disk{Name: "shared", Shareable: pointer.P(true), DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}}),
+				v1.Disk{Name: "shared", Shareable: new(true), Disk: &v1.DiskTarget{}}),
 			Entry("every such disk", []string{
 				"External mode does not support the LUN disk lundisk",
 				"External mode does not support the shareable disk shared",
 			},
-				v1.Disk{Name: "lundisk", DiskDevice: v1.DiskDevice{LUN: &v1.LunTarget{}}},
-				v1.Disk{Name: "shared", Shareable: pointer.P(true), DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}}),
+				v1.Disk{Name: "lundisk", LUN: &v1.LunTarget{}},
+				v1.Disk{Name: "shared", Shareable: new(true), Disk: &v1.DiskTarget{}}),
 			Entry("not a read-only shareable disk", nil,
-				v1.Disk{Name: "shared", Shareable: pointer.P(true), DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{ReadOnly: true}}}),
+				v1.Disk{Name: "shared", Shareable: new(true), Disk: &v1.DiskTarget{ReadOnly: true}}),
 		)
 
 		It("should admit Direct mode without a running VM", func() {
@@ -196,7 +196,7 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 						Kind:     "VirtualMachine",
 						Name:     vmName,
 					},
-					SnapshotMode: pointer.P(mode),
+					SnapshotMode: new(mode),
 				},
 			}
 
@@ -254,9 +254,7 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 			}
 
 			snapshot := &snapshotv1.VirtualMachineSnapshot{
-				ObjectMeta: metav1.ObjectMeta{
-					Finalizers: []string{"finalizer"},
-				},
+				Finalizers: []string{"finalizer"},
 				Spec: snapshotv1.VirtualMachineSnapshotSpec{
 					Source: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
@@ -276,9 +274,7 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 
 			BeforeEach(func() {
 				vm = &v1.VirtualMachine{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: vmName,
-					},
+					Name: vmName,
 				}
 			})
 
@@ -347,13 +343,13 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 						Domain: v1.DomainSpec{
 							Devices: v1.Devices{
 								TPM: &v1.TPMDevice{
-									Persistent: pointer.P(true),
+									Persistent: new(true),
 								},
 							},
 						},
 					},
 				}
-				vm.Spec.RunStrategy = pointer.P(runStrategy)
+				vm.Spec.RunStrategy = new(runStrategy)
 				snapshot := &snapshotv1.VirtualMachineSnapshot{
 					Spec: snapshotv1.VirtualMachineSnapshotSpec{
 						Source: corev1.TypedLocalObjectReference{
@@ -438,13 +434,13 @@ func createSnapshotUpdateAdmissionReview(old, current *snapshotv1.VirtualMachine
 }
 
 func runningVMI() *v1.VirtualMachineInstance {
-	vmi := &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "vm"}}
+	vmi := &v1.VirtualMachineInstance{Name: "vm"}
 	vmi.Status.Phase = v1.Running
 	return vmi
 }
 
 func stoppedVMI() *v1.VirtualMachineInstance {
-	vmi := &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "vm"}}
+	vmi := &v1.VirtualMachineInstance{Name: "vm"}
 	vmi.Status.Phase = v1.Succeeded
 	return vmi
 }

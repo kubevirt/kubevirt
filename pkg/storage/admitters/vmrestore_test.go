@@ -58,10 +58,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 	apiGroup := "kubevirt.io"
 
 	snapshot := &snapshotv1.VirtualMachineSnapshot{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      vmSnapshotName,
-			Namespace: "default",
-		},
+		Name:      vmSnapshotName,
+		Namespace: "default",
 		Spec: snapshotv1.VirtualMachineSnapshotSpec{
 			Source: k8sv1.TypedLocalObjectReference{
 				APIGroup: &apiGroup,
@@ -71,18 +69,16 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 		},
 		Status: &snapshotv1.VirtualMachineSnapshotStatus{
 			SourceUID:  &vmUID,
-			ReadyToUse: pointer.P(true),
+			ReadyToUse: new(true),
 		},
 	}
 
 	Context("With a disabled feature gate", func() {
 		It("should reject anything", func() {
 			restore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "restore",
-					Namespace: "default",
-				},
-				Spec: snapshotv1.VirtualMachineRestoreSpec{},
+				Name:      "restore",
+				Namespace: "default",
+				Spec:      snapshotv1.VirtualMachineRestoreSpec{},
 			}
 
 			ar := createRestoreAdmissionReview(restore)
@@ -108,10 +104,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 		It("should reject missing apigroup", func() {
 			restore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "restore",
-					Namespace: "default",
-				},
+				Name:      "restore",
+				Namespace: "default",
 				Spec: snapshotv1.VirtualMachineRestoreSpec{
 					Target: corev1.TypedLocalObjectReference{
 						Kind: "VirtualMachine",
@@ -130,10 +124,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 		It("should accept when snapshot does not exist", func() {
 			restore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "restore",
-					Namespace: "default",
-				},
+				Name:      "restore",
+				Namespace: "default",
 				Spec: snapshotv1.VirtualMachineRestoreSpec{
 					Target: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
@@ -151,10 +143,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 		It("should reject spec update", func() {
 			restore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "restore",
-					Namespace: "default",
-				},
+				Name:      "restore",
+				Namespace: "default",
 				Spec: snapshotv1.VirtualMachineRestoreSpec{
 					Target: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
@@ -166,10 +156,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 			}
 
 			oldRestore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "restore",
-					Namespace: "default",
-				},
+				Name:      "restore",
+				Namespace: "default",
 				Spec: snapshotv1.VirtualMachineRestoreSpec{
 					Target: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
@@ -189,10 +177,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 		It("should allow metadata update", func() {
 			oldRestore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "restore",
-					Namespace: "default",
-				},
+				Name:      "restore",
+				Namespace: "default",
 				Spec: snapshotv1.VirtualMachineRestoreSpec{
 					Target: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
@@ -203,11 +189,9 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 			}
 
 			restore := &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:       "restore",
-					Namespace:  "default",
-					Finalizers: []string{"finalizer"},
-				},
+				Name:       "restore",
+				Namespace:  "default",
+				Finalizers: []string{"finalizer"},
 				Spec: snapshotv1.VirtualMachineRestoreSpec{
 					Target: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
@@ -227,19 +211,15 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			BeforeEach(func() {
 				vm = &v1.VirtualMachine{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: vmName,
-						UID:  vmUID,
-					},
+					Name: vmName,
+					UID:  vmUID,
 				}
 			})
 
 			It("should allow when VM is running", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -259,10 +239,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should allow when VM run strategy is not halted", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -282,10 +260,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should reject invalid kind", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -308,10 +284,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 			It("should reject invalid apiGroup", func() {
 				g := "foo.bar"
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &g,
@@ -333,10 +307,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should reject if restore in progress", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore-in-process",
-						Namespace: "default",
-					},
+					Name:      "restore-in-process",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -350,10 +322,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 				vm.Spec.RunStrategy = pointer.P(v1.RunStrategyHalted)
 
 				restoreInProcess := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore-in-process",
-						Namespace: "default",
-					},
+					Name:      "restore-in-process",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -373,10 +343,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should accept when VM is not running", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -396,10 +364,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should reject volume overrides if no parameter is specified", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -425,10 +391,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should accept correct volume restore policy", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -447,10 +411,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should accept PrefixTargetName volume restore policy", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -469,10 +431,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should reject invalid volume restore policy", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -495,10 +455,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should accept correct volume ownership policy", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -517,10 +475,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 			It("should reject invalid volume ownership policy", func() {
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -550,7 +506,7 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 						Domain: v1.DomainSpec{
 							Devices: v1.Devices{
 								TPM: &v1.TPMDevice{
-									Persistent: pointer.P(true),
+									Persistent: new(true),
 								},
 							},
 						},
@@ -564,10 +520,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 				}
 
 				vmSnapshotContent := &snapshotv1.VirtualMachineSnapshotContent{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "snapshot-content",
-						Namespace: "default",
-					},
+					Name:      "snapshot-content",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 						Source: snapshotv1.SourceSpec{
 							VirtualMachine: &snapshotv1.VirtualMachine{
@@ -579,13 +533,11 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 					},
 				}
 
-				snapshot.Status.VirtualMachineSnapshotContentName = pointer.P(vmSnapshotContent.Name)
+				snapshot.Status.VirtualMachineSnapshotContentName = new(vmSnapshotContent.Name)
 
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -617,10 +569,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 				}
 
 				vmSnapshotContent := &snapshotv1.VirtualMachineSnapshotContent{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "snapshot-content",
-						Namespace: "default",
-					},
+					Name:      "snapshot-content",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 						Source: snapshotv1.SourceSpec{
 							VirtualMachine: &snapshotv1.VirtualMachine{
@@ -631,13 +581,11 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 						},
 					},
 				}
-				snapshot.Status.VirtualMachineSnapshotContentName = pointer.P(vmSnapshotContent.Name)
+				snapshot.Status.VirtualMachineSnapshotContentName = new(vmSnapshotContent.Name)
 
 				restore := &snapshotv1.VirtualMachineRestore{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "restore",
-						Namespace: "default",
-					},
+					Name:      "restore",
+					Namespace: "default",
 					Spec: snapshotv1.VirtualMachineRestoreSpec{
 						Target: corev1.TypedLocalObjectReference{
 							APIGroup: &apiGroup,
@@ -660,10 +608,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 
 				BeforeEach(func() {
 					restore = &snapshotv1.VirtualMachineRestore{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      "restore",
-							Namespace: "default",
-						},
+						Name:      "restore",
+						Namespace: "default",
 						Spec: snapshotv1.VirtualMachineRestoreSpec{
 							Target: corev1.TypedLocalObjectReference{
 								APIGroup: &apiGroup,

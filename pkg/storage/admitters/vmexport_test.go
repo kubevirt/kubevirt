@@ -224,9 +224,7 @@ var _ = Describe("Validating VirtualMachineExport Admitter", func() {
 			}
 
 			export := &exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{
-					Finalizers: []string{"finalizer"},
-				},
+				Finalizers: []string{"finalizer"},
 				Spec: exportv1.VirtualMachineExportSpec{
 					Source: corev1.TypedLocalObjectReference{
 						APIGroup: &apiGroup,
