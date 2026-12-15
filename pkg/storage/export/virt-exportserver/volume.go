@@ -155,7 +155,8 @@ func pipeToGzip(reader io.ReadCloser) io.ReadCloser {
 func archiveHandler(fsys fs.FS, mountPoint string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
+			w.Header().Set("Allow", http.MethodGet)
+			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
 		if err := checkDirectoryPermissions(fsys, "."); err != nil {
@@ -184,7 +185,8 @@ func archiveHandler(fsys fs.FS, mountPoint string) http.Handler {
 func gzipHandler(fsys fs.FS, name string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
+			w.Header().Set("Allow", http.MethodGet)
+			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
 		f, err := http.FS(fsys).Open(name)

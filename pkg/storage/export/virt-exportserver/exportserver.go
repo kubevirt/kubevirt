@@ -666,7 +666,8 @@ func exportedVolume(vm *virtv1.VirtualMachine, vi []export.VolumeInfo, claimName
 func vmHandler(vi []export.VolumeInfo, getBasePath func() (string, error), getCmFunc func() (*corev1.ConfigMap, error)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
+			w.Header().Set("Allow", http.MethodGet)
+			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
 		resources := make([]runtime.Object, 0)
@@ -804,7 +805,8 @@ var getSecretTokenName = func(exportName string) string {
 func secretHandler(tokenGetter TokenGetterFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet {
-			w.WriteHeader(http.StatusBadRequest)
+			w.Header().Set("Allow", http.MethodGet)
+			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
 		resources := make([]runtime.Object, 0)

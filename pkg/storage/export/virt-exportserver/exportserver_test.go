@@ -324,7 +324,8 @@ var _ = Describe("exportserver", func() {
 			Expect(err).ToNot(HaveOccurred())
 			handler := vmHandler([]export.VolumeInfo{}, getBasePath, getCaConfigMap)
 			handler.ServeHTTP(resp, req)
-			Expect(resp.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(resp.Code).To(BeEquivalentTo(http.StatusMethodNotAllowed))
+			Expect(resp.Header().Get("Allow")).To(Equal(http.MethodGet))
 		},
 			Entry("POST", "POST"),
 			Entry("PUT", "PUT"),
@@ -779,7 +780,8 @@ var _ = Describe("exportserver", func() {
 			Expect(err).ToNot(HaveOccurred())
 			handler := secretHandler(tokenGetter)
 			handler.ServeHTTP(resp, req)
-			Expect(resp.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(resp.Code).To(BeEquivalentTo(http.StatusMethodNotAllowed))
+			Expect(resp.Header().Get("Allow")).To(Equal(http.MethodGet))
 		},
 			Entry("POST", "POST"),
 			Entry("PUT", "PUT"),
