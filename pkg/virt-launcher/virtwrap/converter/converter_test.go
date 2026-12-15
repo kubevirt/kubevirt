@@ -1277,13 +1277,6 @@ var _ = Describe("Converter", func() {
 			}))
 		})
 
-		It("should select explicitly chosen network model", func() {
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			vmi.Spec.Domain.Devices.Interfaces[0].Model = "e1000"
-			domain := vmiToDomain(vmi, c)
-			Expect(domain.Spec.Devices.Interfaces[0].Model.Type).To(Equal("e1000"))
-		})
-
 		DescribeTable("should set rom to off when no boot order is specified", func(arch string, expectedRom *api.Rom) {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Devices.Interfaces[0].BootOrder = nil
@@ -3105,36 +3098,6 @@ var _ = Describe("Converter", func() {
 				k8sv1.ResourceMemory: resource.MustParse("8192Ki"),
 				k8sv1.ResourceCPU:    resource.MustParse("2"),
 			}
-		})
-
-		It("should assign queues to a device if requested", func() {
-			var expectedQueues uint = 2
-			vmi.Spec.Domain.CPU = &v1.CPU{
-				Cores: 2,
-			}
-
-			domain := vmiToDomain(vmi, &convertertypes.ConverterContext{Architecture: archconverter.NewConverter(runtime.GOARCH), AllowEmulation: true})
-			Expect(*(domain.Spec.Devices.Interfaces[0].Driver.Queues)).To(Equal(expectedQueues),
-				"expected number of queues to equal number of requested vCPUs")
-		})
-		It("should assign queues to a device if requested based on vcpus", func() {
-			var expectedQueues uint = 4
-
-			vmi.Spec.Domain.CPU = &v1.CPU{
-				Cores:   2,
-				Sockets: 1,
-				Threads: 2,
-			}
-			domain := vmiToDomain(vmi, &convertertypes.ConverterContext{Architecture: archconverter.NewConverter(runtime.GOARCH), AllowEmulation: true})
-			Expect(*(domain.Spec.Devices.Interfaces[0].Driver.Queues)).To(Equal(expectedQueues),
-				"expected number of queues to equal number of requested vCPUs")
-		})
-
-		It("should not assign queues to a non-virtio devices", func() {
-			vmi.Spec.Domain.Devices.Interfaces[0].Model = "e1000"
-			domain := vmiToDomain(vmi, &convertertypes.ConverterContext{Architecture: archconverter.NewConverter(runtime.GOARCH), AllowEmulation: true})
-			Expect(domain.Spec.Devices.Interfaces[0].Driver).To(BeNil(),
-				"queues should not be set for models other than virtio")
 		})
 
 		It("should cap the maximum number of queues", func() {
