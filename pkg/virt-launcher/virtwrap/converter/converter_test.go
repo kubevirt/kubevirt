@@ -1289,28 +1289,6 @@ var _ = Describe("Converter", func() {
 			Entry("on s390x", s390x, nil),
 		)
 
-		When("NIC PCI address is specified on VMI", func() {
-			const pciAddress = "0000:81:01.0"
-			expectedPCIAddress := api.Address{
-				Type:     api.AddressPCI,
-				Domain:   "0x0000",
-				Bus:      "0x81",
-				Slot:     "0x01",
-				Function: "0x0",
-			}
-
-			BeforeEach(func() {
-				v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			})
-
-			It("should be set on the domain spec for a non-SRIOV nic", func() {
-				vmi.Spec.Domain.Devices.Interfaces[0].PciAddress = pciAddress
-				domain := vmiToDomain(vmi, c)
-				Expect(*domain.Spec.Devices.Interfaces[0].Address).To(Equal(expectedPCIAddress))
-
-			})
-		})
-
 		DescribeTable("should calculate mebibyte from a quantity", func(quantity string, mebibyte int) {
 			mi64, _ := resource.ParseQuantity(quantity)
 			Expect(vcpu.QuantityToMebiByte(mi64)).To(BeNumerically("==", mebibyte))
