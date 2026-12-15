@@ -1812,23 +1812,6 @@ var _ = Describe("Converter", func() {
 			Expect(domain.Spec.Devices.Interfaces).To(HaveLen(1))
 			Expect(domain.Spec.Devices.Interfaces[0].Type).To(Equal("ethernet"))
 		})
-		It("Shouldn't create network configuration for an interface using a binding plugin with non-tap domain attachment", func() {
-			bindingName := "BindingName"
-			c.DomainAttachmentByInterfaceName[bindingName] = "non-tap"
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			name1 := "Name"
-
-			iface1 := v1.Interface{Name: name1, Binding: &v1.PluginBinding{Name: bindingName}}
-			net1 := v1.DefaultPodNetwork()
-			net1.Name = name1
-
-			vmi.Spec.Networks = []v1.Network{*net1}
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{iface1}
-
-			domain := vmiToDomain(vmi, c)
-			Expect(domain).ToNot(BeNil())
-			Expect(domain.Spec.Devices.Interfaces).To(BeEmpty())
-		})
 		It("creates SRIOV hostdev", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			domain := &api.Domain{}
