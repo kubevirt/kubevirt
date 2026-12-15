@@ -33,8 +33,6 @@ import (
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	v1 "kubevirt.io/api/core/v1"
 	exportv1 "kubevirt.io/api/export/v1"
-
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 const (
@@ -122,16 +120,14 @@ func (ctrl *VMBackupController) getOrCreateBackupExport(backup *backupv1.Virtual
 
 func (ctrl *VMBackupController) createBackupExport(backup *backupv1.VirtualMachineBackup) error {
 	vmExport := &exportv1.VirtualMachineExport{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      backup.Name,
-			Namespace: backup.Namespace,
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(backup, backupv1.SchemeGroupVersion.WithKind(backupv1.VirtualMachineBackupGroupVersionKind.Kind)),
-			},
+		Name:      backup.Name,
+		Namespace: backup.Namespace,
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(backup, backupv1.SchemeGroupVersion.WithKind(backupv1.VirtualMachineBackupGroupVersionKind.Kind)),
 		},
 		Spec: exportv1.VirtualMachineExportSpec{
 			Source: corev1.TypedLocalObjectReference{
-				APIGroup: pointer.P(backupv1.VirtualMachineBackupGroupVersionKind.Group),
+				APIGroup: new(backupv1.VirtualMachineBackupGroupVersionKind.Group),
 				Kind:     backupv1.VirtualMachineBackupGroupVersionKind.Kind,
 				Name:     backup.Name,
 			},

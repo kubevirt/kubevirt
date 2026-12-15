@@ -122,10 +122,8 @@ var _ = Describe("CBT", func() {
 	setupNamespaceMatchingSelector := func() {
 		updateKubeVirtWithLabelSelector(nil, labelSelector, true)
 		ns := &k8sv1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   k8sv1.NamespaceDefault,
-				Labels: cbt.CBTLabel,
-			},
+			Name:   k8sv1.NamespaceDefault,
+			Labels: cbt.CBTLabel,
 		}
 		nsStore.Add(ns)
 		vmi = libvmi.New(libvmi.WithNamespace(k8sv1.NamespaceDefault))
@@ -566,14 +564,14 @@ var _ = Describe("CBT", func() {
 		DescribeTable("should return correct eligibility for volume types",
 			func(volumeSource v1.VolumeSource, expected bool) {
 				volume := &v1.Volume{Name: "test-volume", VolumeSource: volumeSource}
-				disks := []v1.Disk{{Name: "test-volume", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}}}
+				disks := []v1.Disk{{Name: "test-volume", Disk: &v1.DiskTarget{}}}
 				Expect(cbt.IsCBTEligibleVolume(volume, disks)).To(Equal(expected))
 			},
-			Entry("PVC", v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "test-pvc"}}}, true),
+			Entry("PVC", v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{ClaimName: "test-pvc"}}, true),
 			Entry("DataVolume", v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "test-dv"}}, true),
 			Entry("HostDisk", v1.VolumeSource{HostDisk: &v1.HostDisk{Path: "/tmp/disk.img"}}, false),
 			Entry("ContainerDisk", v1.VolumeSource{ContainerDisk: &v1.ContainerDiskSource{Image: "test:latest"}}, false),
-			Entry("ConfigMap", v1.VolumeSource{ConfigMap: &v1.ConfigMapVolumeSource{LocalObjectReference: k8sv1.LocalObjectReference{Name: "test-config"}}}, false),
+			Entry("ConfigMap", v1.VolumeSource{ConfigMap: &v1.ConfigMapVolumeSource{Name: "test-config"}}, false),
 			Entry("Secret", v1.VolumeSource{Secret: &v1.SecretVolumeSource{SecretName: "test-secret"}}, false),
 			Entry("EmptyDisk", v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{Capacity: resource.MustParse("1Gi")}}, false),
 			Entry("CloudInit", v1.VolumeSource{CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: "test"}}, false),

@@ -57,7 +57,7 @@ var _ = Describe("CBT memory overhead", func() {
 
 	addPVC := func(name, namespace string, capacity resource.Quantity) {
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+			Name: name, Namespace: namespace,
 			Status: k8sv1.PersistentVolumeClaimStatus{
 				Capacity: k8sv1.ResourceList{k8sv1.ResourceStorage: capacity},
 			},
@@ -67,7 +67,7 @@ var _ = Describe("CBT memory overhead", func() {
 
 	addTracker := func(name, vmiName, namespace string) {
 		tracker := &backupv1.VirtualMachineBackupTracker{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+			Name: name, Namespace: namespace,
 			Spec: backupv1.VirtualMachineBackupTrackerSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: new("kubevirt.io"),
@@ -169,8 +169,8 @@ var _ = Describe("CBT memory overhead", func() {
 			libvmi.WithPersistentVolumeClaim("disk0", "test-pvc"),
 		))
 		testVMI.Spec.Volumes = append(testVMI.Spec.Volumes, v1.Volume{
-			Name:         "cloudinit",
-			VolumeSource: v1.VolumeSource{CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: "test"}},
+			Name:             "cloudinit",
+			CloudInitNoCloud: &v1.CloudInitNoCloudSource{UserData: "test"},
 		})
 		overhead := calc.Calculate(testVMI)
 		Expect(overhead.String()).To(Equal("22Mi"))
@@ -206,7 +206,7 @@ var _ = Describe("CBT memory overhead", func() {
 
 	It("should count storage request if status is unavailable", func() {
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{Name: "test-pvc", Namespace: metav1.NamespaceDefault},
+			Name: "test-pvc", Namespace: metav1.NamespaceDefault,
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				Resources: k8sv1.VolumeResourceRequirements{
 					Requests: k8sv1.ResourceList{
