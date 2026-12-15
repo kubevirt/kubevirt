@@ -43,6 +43,13 @@ Issues marked with one or more of the following labels:
 or [kind/bug](https://github.com/kubevirt/kubevirt/labels/kind%2Fbug).
 Any help is highly appreciated.
 
+To set up a local development environment, build and run KubeVirt, and
+generate code, follow the [Developer Guide](docs/getting-started.md). For
+debugging tips, see the [debugging guide](docs/debugging.md).
+
+When writing code, please follow the
+[coding conventions](docs/coding-conventions.md).
+
 ## Documentation map
 
 [docs_map.md](docs_map.md) indexes all documentation files under `docs/`,
