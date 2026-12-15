@@ -186,7 +186,7 @@ pull(
 
 pull(
     name = "fedora_with_test_tooling",
-    digest = "sha256:e35bb8d4324fce89f7d45bfc3af8c29610659a47cf1e14299079fde93b15fe40",
+    digest = "sha256:bd8ad51e2c3b1a88d4efd4acb16a32792ff54ee12f143d41ca5efe0a97a0bdcc",
     registry = "quay.io",
     repository = "rhn_support_lyarwood/fedora-with-test-tooling",
 )
@@ -214,14 +214,14 @@ pull(
 
 pull(
     name = "fedora_with_test_tooling_aarch64",
-    digest = "sha256:3ce5876e0bd9730af9178a36e49c5704aab9cb701cf7199781765ccf3424424d",
+    digest = "sha256:c55a165ad29acc7ed456ed936f98ceb532e5b50a649822f9619e9d260029b58d",
     registry = "quay.io",
     repository = "rhn_support_lyarwood/fedora-with-test-tooling",
 )
 
 pull(
     name = "fedora_with_test_tooling_s390x",
-    digest = "sha256:b9ea800c96b54f7f3b75a32cfb5cc526632cbccea2f854e653c1a50c8001c7b4",
+    digest = "sha256:ff0fdc00ae394c689aa8cb50ebc1ea952d25c7033bbef4fe25b2554c9560f35f",
     registry = "quay.io",
     repository = "rhn_support_lyarwood/fedora-with-test-tooling",
 )
