@@ -31,6 +31,17 @@ import (
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 )
 
+type probeClient interface {
+	Exec(string, string, []string, int32) (int, string, string, error)
+	GuestPing(string, int32) error
+}
+
+type probe struct {
+	client         probeClient
+	domainName     string
+	timeoutSeconds int32
+}
+
 func main() {
 	socket := pflag.String("socket", cmdclient.SocketOnGuest(), "Socket for connecting to the cmd server")
 	domainName := pflag.String("domainName", "", "Domain Name of the Virtual Machine to connect the agent to. Usually namespace_vmname")
@@ -50,16 +61,33 @@ func main() {
 		os.Exit(1)
 	}
 
-	if *guestAgentPing {
-		err := client.GuestPing(*domainName, *timeoutSeconds)
-		if err != nil {
-			log.Log.Reason(err).Critical("Failed to ping the guest")
-			os.Exit(1)
-		}
-		os.Exit(0)
+	p := probe{
+		client:         client,
+		domainName:     *domainName,
+		timeoutSeconds: *timeoutSeconds,
 	}
 
-	exitCode, stdOut, stdErr, err := client.Exec(*domainName, *command, pflag.Args(), *timeoutSeconds)
+	if *guestAgentPing {
+		os.Exit(p.guestAgentPing())
+	}
+
+	exitCode := p.exec(*command, pflag.Args())
+	saveMemoryProfile(*memProfile)
+	os.Exit(exitCode)
+}
+
+func (p probe) guestAgentPing() int {
+	err := p.client.GuestPing(p.domainName, p.timeoutSeconds)
+	if err != nil {
+		log.Log.Reason(err).Error("Failed to ping the guest")
+		return 1
+	}
+
+	return 0
+}
+
+func (p probe) exec(command string, args []string) int {
+	exitCode, stdOut, stdErr, err := p.client.Exec(p.domainName, command, args, p.timeoutSeconds)
 	if len(stdOut) > 0 {
 		fmt.Fprint(os.Stdout, stdOut)
 	}
@@ -67,11 +95,11 @@ func main() {
 		fmt.Fprint(os.Stderr, stdErr)
 	}
 	if err != nil {
-		log.Log.Reason(err).Critical("Failed executing the command")
+		log.Log.Reason(err).Error("Failed executing the command")
+		return 1
 	}
 
-	saveMemoryProfile(*memProfile)
-	os.Exit(exitCode)
+	return exitCode
 }
 
 func saveMemoryProfile(path string) {
@@ -79,10 +107,11 @@ func saveMemoryProfile(path string) {
 		log.Log.Info("creating memory profile")
 		f, err := os.Create(path)
 		if err != nil {
-			log.Log.Reason(err).Critical("creating memory profile")
+			log.Log.Reason(err).Error("creating memory profile")
+			return
 		}
 		if err := pprof.WriteHeapProfile(f); err != nil {
-			log.Log.Reason(err).Critical("writing memory profile")
+			log.Log.Reason(err).Error("writing memory profile")
 		}
 		f.Close()
 		return
