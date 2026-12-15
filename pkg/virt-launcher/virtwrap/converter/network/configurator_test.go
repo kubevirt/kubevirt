@@ -40,9 +40,9 @@ var _ = Describe("Network Domain Configurator", func() {
 	)
 
 	const (
-		sockets = 2
-		cores   = 4
-		threads = 2
+		sockets uint32 = 2
+		cores   uint32 = 4
+		threads uint32 = 2
 
 		expectedQueueCountForVirtio = uint(sockets * cores * threads)
 	)
@@ -341,7 +341,7 @@ var _ = Describe("Network Domain Configurator", func() {
 		),
 	)
 
-	DescribeTable("multi-queue", func(model string, expectedInterface api.Interface) {
+	DescribeTable("multi-queue", func(cores, threads, sockets uint32, model string, expectedInterface api.Interface) {
 		ifaceWithModel := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithModel(model))
 
 		vmi := libvmi.New(
@@ -367,18 +367,27 @@ var _ = Describe("Network Domain Configurator", func() {
 	},
 		Entry(
 			"should be configured when model is empty (implicit virtio)",
+			cores, threads, sockets,
 			"",
 			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withVHostDriver(expectedQueueCountForVirtio)),
 		),
 		Entry(
 			"should be configured when model is virtio",
+			cores, threads, sockets,
 			v1.VirtIO,
 			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withVHostDriver(expectedQueueCountForVirtio)),
 		),
 		Entry(
 			"should not be configured when model is non-virtio",
+			cores, threads, sockets,
 			"e1000",
 			newDomainInterface(network1Name, "e1000", withTypeEthernet()),
+		),
+		Entry(
+			"should be capped to the maximum number of queues",
+			uint32(512), uint32(2), uint32(1),
+			v1.VirtIO,
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withVHostDriver(uint(network.MultiQueueMaxQueues))),
 		),
 	)
 })
