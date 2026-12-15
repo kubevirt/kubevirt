@@ -66,6 +66,9 @@ func getBlockResizeArgs(disk api.Disk, ds disksource.ResolvedDiskSource) (blockR
 }
 
 func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, domain *api.Domain, vmi *v1.VirtualMachineInstance) {
+	if l.isLiveMigrationInProgress() {
+		return
+	}
 	logger := log.Log.Object(vmi)
 	migrated := storagetypes.VolumesMigratedFromAnotherClaim(vmi)
 	for _, disk := range domain.Spec.Devices.Disks {
