@@ -58,7 +58,6 @@ import (
 	archconverter "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/arch"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/compute"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/iothreads"
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/network"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/vcpu"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device/hostdevice/generic"
@@ -2941,38 +2940,6 @@ var _ = Describe("Converter", func() {
 			isExpectedThreadsLayout := equality.Semantic.DeepEqual(expectedLayout, domain.Spec.CPUTune.IOThreadPin)
 			Expect(isExpectedThreadsLayout).To(BeTrue())
 		})
-	})
-	Context("virtio-net multi-queue", func() {
-		var vmi *v1.VirtualMachineInstance
-
-		BeforeEach(func() {
-			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
-			}
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
-
-			vmi.Spec.Domain.Devices.NetworkInterfaceMultiQueue = new(true)
-			vmi.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
-				k8sv1.ResourceMemory: resource.MustParse("8192Ki"),
-				k8sv1.ResourceCPU:    resource.MustParse("2"),
-			}
-		})
-
-		It("should cap the maximum number of queues", func() {
-			vmi.Spec.Domain.CPU = &v1.CPU{
-				Cores:   512,
-				Sockets: 1,
-				Threads: 2,
-			}
-			domain := vmiToDomain(vmi, &convertertypes.ConverterContext{Architecture: archconverter.NewConverter(runtime.GOARCH), AllowEmulation: true})
-			expectedNumberQueues := uint(network.MultiQueueMaxQueues)
-			Expect(*(domain.Spec.Devices.Interfaces[0].Driver.Queues)).To(Equal(expectedNumberQueues),
-				"should be capped to the maximum number of queues on tap devices")
-		})
-
 	})
 	Context("Realtime", func() {
 		var vmi *v1.VirtualMachineInstance

@@ -320,6 +320,39 @@ var _ = Describe("Network Domain Configurator", func() {
 			newDomainInterface(network1Name, "e1000", withTypeEthernet()),
 		),
 	)
+
+	It("should cap the number of queues to the maximum", func() {
+		const (
+			capCores   uint32 = 512
+			capThreads uint32 = 2
+			capSockets uint32 = 1
+		)
+
+		ifaceWithModel := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithModel(v1.VirtIO))
+
+		vmi := libvmi.New(
+			libvmi.WithCPUCount(capCores, capThreads, capSockets),
+			libvmi.WithNetworkInterfaceMultiQueue(true),
+			libvmi.WithInterface(ifaceWithModel),
+			libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+		)
+
+		configurator := network.NewDomainConfigurator(
+			network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+			network.WithUseLaunchSecuritySEV(false),
+			network.WithUseLaunchSecurityPV(false),
+			network.WithROMTuningSupport(false),
+			network.WithVirtioModel(virtioModel),
+		)
+
+		var domain api.Domain
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		expectedDomain := newDomainWithIfaces([]api.Interface{
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withVHostDriver(uint(network.MultiQueueMaxQueues))),
+		})
+		Expect(domain).To(Equal(expectedDomain))
+	})
 })
 
 func newDomainWithIfaces(interfaces []api.Interface) api.Domain {
