@@ -1637,6 +1637,20 @@ var _ = Describe("Converter", func() {
 			Expect(converter.Convert_v1_VirtualMachineInstance_To_api_Domain(vmi, domain, c)).To(Succeed())
 			Expect(domain.Spec.Devices.HostDevices).To(Equal([]api.HostDevice{{Type: identifyDevice}}))
 		})
+
+		It("invokes the network domain configurator to convert interfaces", func() {
+			vmi = libvmi.New(
+				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			)
+			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
+
+			domain := &api.Domain{}
+			Expect(converter.Convert_v1_VirtualMachineInstance_To_api_Domain(vmi, domain, c)).To(Succeed())
+
+			Expect(domain.Spec.Devices.Interfaces).To(HaveLen(1))
+			Expect(domain.Spec.Devices.Interfaces[0].Type).To(Equal("ethernet"))
+		})
 	})
 
 	Context("graphics and video device", func() {
