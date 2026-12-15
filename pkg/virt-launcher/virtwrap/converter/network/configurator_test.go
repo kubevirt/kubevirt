@@ -178,6 +178,47 @@ var _ = Describe("Network Domain Configurator", func() {
 		Expect(domain).To(Equal(expectedDomain))
 	})
 
+	DescribeTable("should configure interface ROM",
+		func(romTuningSupported bool, bootOrder *uint, expectedInterface api.Interface) {
+			iface := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())
+			iface.BootOrder = bootOrder
+
+			vmi := libvmi.New(
+				libvmi.WithInterface(iface),
+				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+			)
+
+			configurator := network.NewDomainConfigurator(
+				network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+				network.WithUseLaunchSecuritySEV(false),
+				network.WithUseLaunchSecurityPV(false),
+				network.WithROMTuningSupport(romTuningSupported),
+				network.WithVirtioModel(virtioModel),
+			)
+
+			var domain api.Domain
+			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+			expectedDomain := newDomainWithIfaces([]api.Interface{expectedInterface})
+			Expect(domain).To(Equal(expectedDomain))
+		},
+		Entry(
+			"disabled when ROM tuning is supported and no boot order is specified",
+			true, nil,
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withRomDisabled()),
+		),
+		Entry(
+			"left unset when ROM tuning is not supported",
+			false, nil,
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet()),
+		),
+		Entry(
+			"left unset when a boot order is specified",
+			true, new(uint(1)),
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withBootOrder(1)),
+		),
+	)
+
 	DescribeTable("should configure link state",
 		func(linkState v1.InterfaceState, expectedInterface api.Interface) {
 			ifaceWithLinkState := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithState(linkState))
@@ -301,5 +342,17 @@ func withLinkState(state string) option {
 func withAddress(addr *api.Address) option {
 	return func(iface *api.Interface) {
 		iface.Address = addr
+	}
+}
+
+func withRomDisabled() option {
+	return func(iface *api.Interface) {
+		iface.Rom = &api.Rom{Enabled: "no"}
+	}
+}
+
+func withBootOrder(order uint) option {
+	return func(iface *api.Interface) {
+		iface.BootOrder = &api.BootOrder{Order: order}
 	}
 }

@@ -1277,18 +1277,6 @@ var _ = Describe("Converter", func() {
 			}))
 		})
 
-		DescribeTable("should set rom to off when no boot order is specified", func(arch string, expectedRom *api.Rom) {
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			vmi.Spec.Domain.Devices.Interfaces[0].BootOrder = nil
-			c.Architecture = archconverter.NewConverter(arch)
-			domain := vmiToDomain(vmi, c)
-			Expect(domain.Spec.Devices.Interfaces[0].Rom).To(Equal(expectedRom))
-		},
-			Entry("on amd64", amd64, &api.Rom{Enabled: "no"}),
-			Entry("on arm64", arm64, &api.Rom{Enabled: "no"}),
-			Entry("on s390x", s390x, nil),
-		)
-
 		DescribeTable("should calculate mebibyte from a quantity", func(quantity string, mebibyte int) {
 			mi64, _ := resource.ParseQuantity(quantity)
 			Expect(vcpu.QuantityToMebiByte(mi64)).To(BeNumerically("==", mebibyte))
@@ -1633,27 +1621,6 @@ var _ = Describe("Converter", func() {
 					"default": string(v1.Tap),
 				},
 			}
-		})
-		It("should allow setting boot order", func() {
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			iface1 := v1.DefaultBridgeNetworkInterface()
-			iface2 := v1.DefaultBridgeNetworkInterface()
-			net1 := v1.DefaultPodNetwork()
-			net2 := v1.DefaultPodNetwork()
-			iface1.Name = netName1
-			iface2.Name = netName2
-			bootOrder := uint(1)
-			iface1.BootOrder = &bootOrder
-			net1.Name = netName1
-			net2.Name = netName2
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*iface1, *iface2}
-			vmi.Spec.Networks = []v1.Network{*net1, *net2}
-			domain := vmiToDomain(vmi, c)
-			Expect(domain).ToNot(BeNil())
-			Expect(domain.Spec.Devices.Interfaces).To(HaveLen(2))
-			Expect(domain.Spec.Devices.Interfaces[0].BootOrder).NotTo(BeNil())
-			Expect(domain.Spec.Devices.Interfaces[0].BootOrder.Order).To(Equal(bootOrder))
-			Expect(domain.Spec.Devices.Interfaces[1].BootOrder).To(BeNil())
 		})
 		It("creates SRIOV hostdev", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
