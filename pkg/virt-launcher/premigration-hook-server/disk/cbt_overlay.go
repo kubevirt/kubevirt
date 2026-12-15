@@ -35,9 +35,21 @@ import (
 // CBTOverlayHook creates the CBT overlays the incoming domain references,
 // each at the path of the claim the target VMI names for its volume.
 func CBTOverlayHook(_ *convertertypes.ConverterContext, vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain) error {
-	if domain.Devices == nil {
-		return nil
+	overlays, err := CBTOverlays(vmi, domain)
+	if err != nil {
+		return err
 	}
+	return storage.CreateQCOW2Overlays(overlays)
+}
+
+// CBTOverlays points each CBT disk of the incoming domain at the overlay of
+// the claim the target VMI names for its volume, and returns the overlays to
+// create.
+func CBTOverlays(vmi *v1.VirtualMachineInstance, domain *libvirtxml.Domain) ([]storage.QCOW2Overlay, error) {
+	if domain.Devices == nil {
+		return nil, nil
+	}
+	var overlays []storage.QCOW2Overlay
 	for i := range domain.Devices.Disks {
 		d := &domain.Devices.Disks[i]
 		if d.Source == nil || d.Source.DataStore == nil || d.Source.File == nil {
@@ -45,18 +57,16 @@ func CBTOverlayHook(_ *convertertypes.ConverterContext, vmi *v1.VirtualMachineIn
 		}
 		dataPath, err := dataFilePath(d.Source.DataStore)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		volume := volumeForAlias(vmi, d.Alias)
 		if volume == nil {
-			return fmt.Errorf("no target volume for CBT overlay %s", d.Source.File.File)
+			return nil, fmt.Errorf("no target volume for CBT overlay %s", d.Source.File.File)
 		}
 		d.Source.File.File = cbt.GetQCOW2OverlayPath(vmi, volume)
-		if err := storage.CreateQCOW2Overlay(d.Source.File.File, dataPath); err != nil {
-			return fmt.Errorf("failed to create CBT overlay %s: %w", d.Source.File.File, err)
-		}
+		overlays = append(overlays, storage.QCOW2Overlay{Path: d.Source.File.File, ImagePath: dataPath})
 	}
-	return nil
+	return overlays, nil
 }
 
 func volumeForAlias(vmi *v1.VirtualMachineInstance, alias *libvirtxml.DomainAlias) *v1.Volume {
