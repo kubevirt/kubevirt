@@ -150,16 +150,47 @@ After you mark your draft pull request as ready for review, reviewers will be as
 
 ## Getting your code reviewed/merged
 
-Maintainers are here to help you enabling your use-case in a reasonable amount
-of time. The maintainers will try to review your code and give you productive
-feedback in a reasonable amount of time. However, if you are blocked on a
-review, or your Pull Request does not get the attention you think it deserves,
-reach out for us via Comments in your Issues, or ping us on Slack
+Reviewers and approvers are here to help you land your change in a
+reasonable amount of time. Automatic assignment only selects who can
+review; getting a review and an approver's `/approve` for the merge is
+often something you need to request. If you are blocked on a review, or
+your pull request does not get the attention you think it deserves,
+reach out via
+comments on the pull request, or ping us on Slack
 [#kubevirt-dev @ kubernetes.slack.com](https://kubernetes.slack.com/?redir=%2Farchives%2FC0163DT0R8X).
 
-Maintainers are tracked in [OWNERS
-files](https://github.com/kubernetes/test-infra/blob/f7e21a3c18f4f4bbc7ee170675ed53e4544a0632/prow/plugins/approve/approvers/README.md)
-and will be assigned by Prow.
+Reviews follow the Prow [OWNERS](https://github.com/kubernetes/community/blob/master/contributors/guide/owners.md)
+model, and reviewers and approvers are assigned automatically based on the
+areas your change touches:
+
+* **Reviewers** read the change and add `/lgtm` ("looks good to me") once
+  they are satisfied with it.
+* **Approvers**, listed in the `OWNERS` files, add `/approve` to accept the
+  change for the directories they own. Approval is scoped: approvers usually
+  own a specific area or special interest group (SIG), so a change that spans
+  several areas may need approval from more than one approver, and some
+  changes also require a core approver.
+
+A pull request merges once it has `/lgtm`, the required `/approve`s, and all
+required lanes are green. Comment `/hold` to block the merge of an
+otherwise-ready pull request (for example, until a discussion is resolved)
+and `/hold cancel` to release it.
+
+For what reviewers look for in a change, see the
+[reviewer guide](docs/reviewer-guide.md).
+
+## Backporting to release branches
+
+For a fix to land on a stable branch, it must first be merged on `main` and
+on all the stable branches that came before it; a backport cannot skip a
+branch. A bug that exists only on a stable branch and not on `main` is the
+exception: there is nothing to fix on `main`, so it is fixed on the stable
+branch directly.
+
+A backport pull request should come with reasoning for why the change should
+be backported and why its risk to the stable branch is reasonable. For the
+full process, see the
+[release branch backporting guide](docs/release-branch-backporting.md).
 
 ## Becoming a member
 
