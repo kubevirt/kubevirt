@@ -469,3 +469,102 @@ func ListenUnixNoFollow(socketDir *Path, socketName string) (net.Listener, error
 	}
 	return listener, nil
 }
+
+// createdDirPerm is the mode of the leaf directory WriteFileNoFollow creates when
+// it is missing.
+const createdDirPerm = 0o750
+
+// WriteFileNoFollow creates relPath and writes data to it, resolving relPath
+// against the trusted rootBase anchor with a strictly no-follow walk: a symlink
+// planted in any component of relPath (not only in place of the leaf) is rejected
+// rather than followed, so a write into a root the caller does not fully control
+// (e.g. a container root at /proc/<pid>/root) cannot be redirected outside it. The
+// leaf's parent directory is created if it is missing (its own parent must already
+// exist). Only rootBase itself is resolved through symlinks, to reach the anchored
+// filesystem. It returns a no-follow handle to the written file, e.g. to set its
+// ownership without reintroducing a symlink-following chown.
+func WriteFileNoFollow(rootBase, relPath string, data []byte, perm os.FileMode) (*Path, error) {
+	dir, err := resolveDirCreatingLeaf(rootBase, filepath.Dir(relPath))
+	if err != nil {
+		return nil, err
+	}
+
+	name := filepath.Base(relPath)
+	if err := removeExistingLeafNoFollow(dir, name); err != nil {
+		return nil, err
+	}
+	if err := TouchAtNoFollow(dir, name, perm); err != nil {
+		return nil, fmt.Errorf("failed creating file: %w", err)
+	}
+
+	target, err := JoinNoFollow(dir, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := target.ExecuteNoFollow(func(safePath string) error {
+		return os.WriteFile(safePath, data, perm)
+	}); err != nil {
+		return nil, fmt.Errorf("failed writing file: %w", err)
+	}
+	return target, nil
+}
+
+// RemoveFileNoFollow removes relPath resolved against the trusted rootBase anchor
+// with a strictly no-follow walk: the directory is resolved (not created) and the
+// leaf is removed no-follow, so a symlink in any component is rejected rather than
+// traversed. A missing directory or file is a no-op.
+func RemoveFileNoFollow(rootBase, relPath string) error {
+	dir, err := resolveDirNoFollow(rootBase, filepath.Dir(relPath))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return removeExistingLeafNoFollow(dir, filepath.Base(relPath))
+}
+
+// resolveDirNoFollow resolves dir relative to the rootBase anchor with a strictly
+// no-follow walk. Only rootBase itself (e.g. /proc/<pid>/root) is resolved through
+// symlinks, to reach the anchored filesystem.
+func resolveDirNoFollow(rootBase, dir string) (*Path, error) {
+	root, err := JoinAndResolveWithRelativeRoot(rootBase)
+	if err != nil {
+		return nil, err
+	}
+	return JoinNoFollow(root, dir)
+}
+
+// resolveDirCreatingLeaf returns a no-follow handle to dir under rootBase, creating
+// the final directory component if it is missing (its parent is expected to exist,
+// e.g. the kubevirt-private emptyDir mount).
+func resolveDirCreatingLeaf(rootBase, dir string) (*Path, error) {
+	dirPath, err := resolveDirNoFollow(rootBase, dir)
+	if errors.Is(err, os.ErrNotExist) {
+		parent, perr := resolveDirNoFollow(rootBase, filepath.Dir(dir))
+		if perr != nil {
+			return nil, perr
+		}
+		if merr := MkdirAtNoFollow(parent, filepath.Base(dir), createdDirPerm); merr != nil {
+			return nil, merr
+		}
+		dirPath, err = resolveDirNoFollow(rootBase, dir)
+	}
+	return dirPath, err
+}
+
+// removeExistingLeafNoFollow removes name under dir if it exists as any non-symlink
+// entry. A missing entry is a no-op. A symlink is not resolvable no-follow, so the
+// error is returned and no removal is done, letting a subsequent no-follow create
+// fail loudly instead of following it.
+func removeExistingLeafNoFollow(dir *Path, name string) error {
+	existing, err := JoinNoFollow(dir, name)
+	switch {
+	case err == nil:
+		return UnlinkAtNoFollow(existing)
+	case errors.Is(err, os.ErrNotExist):
+		return nil
+	default:
+		return err
+	}
+}
