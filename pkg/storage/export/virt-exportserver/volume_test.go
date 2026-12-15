@@ -106,7 +106,20 @@ var _ = Describe("volume", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		rec := serve(volume, http.MethodPost, "/volume/v1/disk.img.gz")
-		Expect(rec.Code).To(Equal(http.StatusBadRequest))
+		Expect(rec.Code).To(Equal(http.StatusMethodNotAllowed))
+		Expect(rec.Header().Get("Allow")).To(Equal(http.MethodGet))
+	})
+
+	It("should reject a POST on the archive URI", func() {
+		volume, err := virtexportserver.NewVolume(
+			fstest.MapFS{"vol/disk.img": {Data: []byte("disk")}},
+			export.VolumeInfo{Path: "/export-volumes/vol", ArchiveURI: "/volume/v1/disk.tar.gz"},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		rec := serve(volume, http.MethodPost, "/volume/v1/disk.tar.gz")
+		Expect(rec.Code).To(Equal(http.StatusMethodNotAllowed))
+		Expect(rec.Header().Get("Allow")).To(Equal(http.MethodGet))
 	})
 
 	It("should fail the raw gz URI of a directory volume without a disk.img", func() {
