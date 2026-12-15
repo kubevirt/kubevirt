@@ -3650,13 +3650,6 @@ type StallDetectorOptions struct {
 	//+kubebuilder:validation:Maximum=100
 	//+optional
 	StallMargin *int64 `json:"stallMargin,omitempty"`
-	// EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-	// observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-	// the estimate would never incorporate new samples. Higher values weight recent samples
-	// more heavily.
-	// Defaults to 0.4.
-	//+optional
-	EwmaAlpha *resource.Quantity `json:"ewmaAlpha,omitempty"`
 	// StallProgressTimeout is the duration in seconds of the sliding window used to
 	// detect stalled migration progress and select local minima for switchover. Smaller
 	// values reduce total migration time while potentially increasing downtime. Similarly,
@@ -3665,17 +3658,6 @@ type StallDetectorOptions struct {
 	//+optional
 	// +kubebuilder:validation:Minimum=0
 	StallProgressTimeout *int64 `json:"stallProgressTimeout,omitempty"`
-	// SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-	// switchover to complete after being triggered before the migration is aborted.
-	// Defaults to 60.
-	//+optional
-	// +kubebuilder:validation:Minimum=0
-	SwitchoverTimeout *int64 `json:"switchoverTimeout,omitempty"`
-	// PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-	// MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-	// Defaults to 1.5.
-	//+optional
-	PrecopyPossibleFactor *resource.Quantity `json:"precopyPossibleFactor,omitempty"`
 	// SearchLocalMinima controls whether convergence actions wait for remaining bytes
 	// to approach the minimum within the sliding window. When false, actions may
 	// trigger as soon as a stall is detected.

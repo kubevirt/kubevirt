@@ -101,56 +101,6 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 			migrationsv1.MigrationPolicySpec{CompletionTimeoutPerGiB: new(int64(-1))},
 		),
 
-		Entry("negative precopyPossibleFactor",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						PrecopyPossibleFactor: resource.NewQuantity(-1, resource.DecimalSI),
-					},
-				},
-			},
-		),
-
-		Entry("ewmaAlpha zero",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: new(resource.MustParse("0")),
-					},
-				},
-			},
-		),
-
-		Entry("ewmaAlpha above maximum",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: new(resource.MustParse("1.1")),
-					},
-				},
-			},
-		),
-
-		Entry("ewmaAlpha with excessive decimal precision",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: new(resource.MustParse("0.123456")),
-					},
-				},
-			},
-		),
-
-		Entry("precopyPossibleFactor below minimum",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						PrecopyPossibleFactor: new(resource.MustParse("0.5")),
-					},
-				},
-			},
-		),
-
 		Entry("stallDetector and downtimeTuning both set",
 			migrationsv1.MigrationPolicySpec{
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
@@ -198,26 +148,6 @@ var _ = Describe("Validating MigrationPolicy Admitter", func() {
 				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
 					StallDetector: &v1.StallDetectorOptions{
 						CompletionTimeoutFactor: new(resource.MustParse("3")),
-					},
-				},
-			},
-		),
-
-		Entry("precopyPossibleFactor without upper bound",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						PrecopyPossibleFactor: new(resource.MustParse("2")),
-					},
-				},
-			},
-		),
-
-		Entry("ewmaAlpha with milli DecimalSI form",
-			migrationsv1.MigrationPolicySpec{
-				ExperimentalMigrationOptions: &v1.ExperimentalMigrationOptions{
-					StallDetector: &v1.StallDetectorOptions{
-						EwmaAlpha: new(resource.MustParse("500m")),
 					},
 				},
 			},

@@ -760,9 +760,6 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			Expect(options.StallDetectorOptions).To(Equal(&cmdclient.StallDetectorOptions{
 				StallMargin:             virtconfig.DefaultStallMargin,
 				StallProgressTimeout:    virtconfig.DefaultStallProgressTimeout,
-				SwitchoverTimeout:       virtconfig.DefaultSwitchoverTimeout,
-				EwmaAlpha:               resource.MustParse(virtconfig.DefaultEwmaAlpha),
-				PrecopyPossibleFactor:   resource.MustParse(virtconfig.DefaultPrecopyPossibleFactor),
 				SearchLocalMinima:       virtconfig.DefaultSearchLocalMinima,
 				CompletionTimeoutFactor: resource.MustParse(virtconfig.DefaultCompletionTimeoutFactor),
 			}))

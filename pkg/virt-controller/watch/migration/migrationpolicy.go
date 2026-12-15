@@ -189,10 +189,7 @@ func applyStallDetectorOptions(base, spec *k6tv1.StallDetectorOptions) *k6tv1.St
 	}
 
 	setIfNotNil(&result.StallMargin, spec.StallMargin)
-	setIfNotNil(&result.EwmaAlpha, spec.EwmaAlpha)
 	setIfNotNil(&result.StallProgressTimeout, spec.StallProgressTimeout)
-	setIfNotNil(&result.SwitchoverTimeout, spec.SwitchoverTimeout)
-	setIfNotNil(&result.PrecopyPossibleFactor, spec.PrecopyPossibleFactor)
 	setIfNotNil(&result.SearchLocalMinima, spec.SearchLocalMinima)
 	setIfNotNil(&result.CompletionTimeoutFactor, spec.CompletionTimeoutFactor)
 

@@ -22,7 +22,6 @@ package virtwrap
 import (
 	"context"
 	"fmt"
-	"math"
 	"sync/atomic"
 	"time"
 
@@ -745,7 +744,6 @@ var _ = Describe("Live migration source", func() {
 	Context("Migration monitor stall detector", func() {
 		const (
 			testCompletionTimeSec int64  = 300
-			testSwitchoverTimeout int64  = 60
 			testMaxDowntimeMs     uint64 = 900
 		)
 
@@ -776,9 +774,6 @@ var _ = Describe("Live migration source", func() {
 				StallDetectorOptions: &cmdclient.StallDetectorOptions{
 					StallMargin:             4,
 					StallProgressTimeout:    25,
-					SwitchoverTimeout:       testSwitchoverTimeout,
-					EwmaAlpha:               resource.MustParse("0.4"),
-					PrecopyPossibleFactor:   resource.MustParse("1.5"),
 					SearchLocalMinima:       true,
 					CompletionTimeoutFactor: resource.MustParse("2.0"),
 				},
@@ -791,7 +786,6 @@ var _ = Describe("Live migration source", func() {
 				options:                  options,
 				start:                    time.Now().UTC().UnixNano(),
 				acceptableCompletionTime: testCompletionTimeSec,
-				switchOverDeadline:       testCompletionTimeSec,
 				stallDetectionEnabled:    true,
 				stallDetector:            sd,
 				logger:                   log.Log.Object(vmi),
@@ -841,66 +835,28 @@ var _ = Describe("Live migration source", func() {
 				Expect(monitor.stallDetector.initialMaxDowntimeSet).To(BeTrue())
 			})
 
-			DescribeTable("should use the trailing window to choose the switchover iteration", func(samples []iterationRecord, stallIndex int) {
+			It("should use QEMU's downtime estimate to choose and set the target downtime", func() {
 				monitor.options.MaxDowntimeMs = testMaxDowntimeMs
 				sd.allowWorkloadDisruption = true
 				sd.initialMaxDowntimeSet = true
-				sd.ewmaBandwidthBps = 1000
-
 				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(108), uint32(0)).Return(nil)
 
-				for i, sample := range samples {
-					last := i == len(samples)-1
-					if last {
-						mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(migrationutils.QEMUMaxMigrationDowntimeMS), uint32(0)).Return(nil)
-					}
-					stats := &libvirt.DomainJobInfo{
-						Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
-						DataRemainingSet: true,
-						DataRemaining:    sample.remainingBytes,
-						TimeElapsedSet:   true,
-						TimeElapsed:      sample.elapsedMs,
-						MemIterationSet:  true,
-						MemIteration:     uint64(i + 2),
-					}
+				for _, stats := range []*libvirt.DomainJobInfo{
+					{Type: libvirt.DOMAIN_JOB_UNBOUNDED, DataRemainingSet: true, DataRemaining: 1000, TimeElapsedSet: true, TimeElapsed: 5_000, DowntimeSet: true, Downtime: 100, MemIterationSet: true, MemIteration: 2},
+					{Type: libvirt.DOMAIN_JOB_UNBOUNDED, DataRemainingSet: true, DataRemaining: 1200, TimeElapsedSet: true, TimeElapsed: 30_000, DowntimeSet: true, Downtime: 200, MemIterationSet: true, MemIteration: 3},
+					{Type: libvirt.DOMAIN_JOB_UNBOUNDED, DataRemainingSet: true, DataRemaining: 1200, TimeElapsedSet: true, TimeElapsed: 31_000, DowntimeSet: true, Downtime: 104, MemIterationSet: true, MemIteration: 4},
+				} {
 					monitor.processInflightMigration(mockDomain, stats, true, monitor.logger)
-					Expect(sd.stallDetected).To(Equal(i >= stallIndex))
-					Expect(sd.switchoverInitiated).To(Equal(last))
 				}
-			},
-				Entry("switches on the stall iteration when the historical minimum is outside the window", []iterationRecord{
-					{elapsedMs: 5_000, remainingBytes: 500},
-					{elapsedMs: 30_000, remainingBytes: 1000},
-				}, 1),
-				Entry("waits for a recent low sample to expire after the workload shifts", []iterationRecord{
-					{elapsedMs: 5_000, remainingBytes: 1000},
-					{elapsedMs: 10_000, remainingBytes: 900},
-					{elapsedMs: 30_000, remainingBytes: 1100},
-					{elapsedMs: 34_999, remainingBytes: 1100},
-					{elapsedMs: 35_000, remainingBytes: 1100},
-				}, 2),
-				Entry("switches when a new minimum enters the window after stall", []iterationRecord{
-					{elapsedMs: 5_000, remainingBytes: 1000},
-					{elapsedMs: 10_000, remainingBytes: 900},
-					{elapsedMs: 30_000, remainingBytes: 1100},
-					{elapsedMs: 31_000, remainingBytes: 850},
-				}, 2),
-				Entry("keeps the recent minimum when job elapsed time regresses", []iterationRecord{
-					{elapsedMs: 5_000, remainingBytes: 1000},
-					{elapsedMs: 30_000, remainingBytes: 900},
-					{elapsedMs: 31_000, remainingBytes: 1100},
-					{elapsedMs: 29_000, remainingBytes: 1200},
-					{elapsedMs: 54_999, remainingBytes: 1100},
-					{elapsedMs: 55_000, remainingBytes: 1100},
-				}, 2),
-			)
+				Expect(sd.stallDetected).To(BeTrue())
+			})
 
 			It("should not process stall boundary actions before MemIteration 2", func() {
 				monitor.options.MaxDowntimeMs = testMaxDowntimeMs
 				sd.allowWorkloadDisruption = true
 				sd.allowPostCopy = true
 				sd.initialMaxDowntimeSet = true
-				sd.ewmaBandwidthBps = 1000
 				sd.minRecordOutsideWindow = iterationRecord{remainingBytes: 1000}
 
 				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
@@ -915,30 +871,17 @@ var _ = Describe("Live migration source", func() {
 					TimeElapsed:      30_000,
 					MemIterationSet:  true,
 					MemIteration:     1,
-					MemBpsSet:        true,
-					MemBps:           1000,
 				}
 				monitor.processInflightMigration(mockDomain, stats, true, monitor.logger)
 				Expect(sd.stallDetected).To(BeFalse())
-				Expect(sd.switchoverInitiated).To(BeFalse())
 			})
 
 		})
 
 		Describe("shouldTriggerTimeout", func() {
-			It("when migration is paused, should use acceptableCompletionTime to calculate whether we timed out", func() {
-				monitor.l.updateVMIMigrationMode(v1.MigrationPaused)
-
+			It("uses acceptableCompletionTime to calculate whether we timed out", func() {
 				Expect(monitor.shouldTriggerTimeout(testCompletionTimeSec*int64(time.Second), monitor.logger)).To(BeFalse())
 				Expect(monitor.shouldTriggerTimeout(pastTimeoutNs(), monitor.logger)).To(BeTrue())
-			})
-
-			It("else use switchOverDeadline", func() {
-				monitor.l.updateVMIMigrationMode(v1.MigrationPreCopy)
-				monitor.switchOverDeadline = 200
-
-				Expect(monitor.shouldTriggerTimeout(200*int64(time.Second), monitor.logger)).To(BeFalse())
-				Expect(monitor.shouldTriggerTimeout(201*int64(time.Second), monitor.logger)).To(BeTrue())
 			})
 		})
 
@@ -970,37 +913,11 @@ var _ = Describe("Live migration source", func() {
 			})
 		})
 
-		Describe("updateBandwidthEstimate", func() {
-			It("EWMA calculation is correct", func() {
-				alpha := sd.stallDetectorOptions.EwmaAlpha.AsApproximateFloat64()
-
-				sd.updateBandwidthEstimate(1000, monitor.logger)
-				Expect(sd.ewmaBandwidthBps).To(Equal(float64(1000)))
-
-				sd.updateBandwidthEstimate(2000, monitor.logger)
-				Expect(sd.ewmaBandwidthBps).To(BeNumerically("~", alpha*2000+(1-alpha)*1000))
-
-				sd.updateBandwidthEstimate(500, monitor.logger)
-				Expect(sd.ewmaBandwidthBps).To(BeNumerically("~", alpha*500+(1-alpha)*(alpha*2000+(1-alpha)*1000)))
-			})
-
-			It("should use configured EwmaAlpha from StallDetectorOptions", func() {
-				sd.stallDetectorOptions.EwmaAlpha = resource.MustParse("0.2")
-				sd.updateBandwidthEstimate(1000, monitor.logger)
-				sd.updateBandwidthEstimate(2000, monitor.logger)
-				Expect(sd.ewmaBandwidthBps).To(Equal(1200.0))
-			})
-		})
-
 		Describe("iteration minima", func() {
-			BeforeEach(func() {
-				sd.ewmaBandwidthBps = 1000
-			})
-
 			It("skips tracking local minima when SearchLocalMinima is disabled", func() {
 				sd.stallDetectorOptions.SearchLocalMinima = false
-				sd.processStallDetectionIteration(iterationRecord{elapsedMs: 5_000, remainingBytes: 1000}, monitor.logger)
-				sd.processStallDetectionIteration(iterationRecord{elapsedMs: 30_000, remainingBytes: 1200}, monitor.logger)
+				sd.processStallDetectionIteration(iterationRecord{elapsedMs: 5_000, remainingBytes: 1000, estimatedDowntimeMs: 100}, monitor.logger)
+				sd.processStallDetectionIteration(iterationRecord{elapsedMs: 30_000, remainingBytes: 1200, estimatedDowntimeMs: 100}, monitor.logger)
 				_, ok := sd.localMinimumWindow.minimum()
 				Expect(ok).To(BeFalse())
 				Expect(sd.minRecordOutsideWindow.remainingBytes).To(Equal(uint64(1000)))
@@ -1026,7 +943,41 @@ var _ = Describe("Live migration source", func() {
 		})
 
 		Describe("processStallDetectionIteration", func() {
-			It("skips tracking until a bandwidth estimate is available", func() {
+			DescribeTable("detects stalls from remaining bytes while tracking downtime separately", func(samples []iterationRecord, stallIndex int) {
+				for i, sample := range samples {
+					sample.estimatedDowntimeMs = 100
+					sd.processStallDetectionIteration(sample, monitor.logger)
+					Expect(sd.stallDetected).To(Equal(i >= stallIndex))
+				}
+			},
+				Entry("when the historical minimum is outside the window", []iterationRecord{
+					{elapsedMs: 5_000, remainingBytes: 500},
+					{elapsedMs: 30_000, remainingBytes: 1000},
+				}, 1),
+				Entry("after a recent low sample expires", []iterationRecord{
+					{elapsedMs: 5_000, remainingBytes: 1000},
+					{elapsedMs: 10_000, remainingBytes: 900},
+					{elapsedMs: 30_000, remainingBytes: 1100},
+					{elapsedMs: 34_999, remainingBytes: 1100},
+					{elapsedMs: 35_000, remainingBytes: 1100},
+				}, 2),
+				Entry("when a new minimum enters after a stall", []iterationRecord{
+					{elapsedMs: 5_000, remainingBytes: 1000},
+					{elapsedMs: 10_000, remainingBytes: 900},
+					{elapsedMs: 30_000, remainingBytes: 1100},
+					{elapsedMs: 31_000, remainingBytes: 850},
+				}, 2),
+				Entry("when libvirt job elapsed time regresses", []iterationRecord{
+					{elapsedMs: 5_000, remainingBytes: 1000},
+					{elapsedMs: 30_000, remainingBytes: 900},
+					{elapsedMs: 31_000, remainingBytes: 1100},
+					{elapsedMs: 29_000, remainingBytes: 1200},
+					{elapsedMs: 54_999, remainingBytes: 1100},
+					{elapsedMs: 55_000, remainingBytes: 1100},
+				}, 2),
+			)
+
+			It("skips tracking until QEMU reports an estimated downtime", func() {
 				first := iterationRecord{elapsedMs: 5_000, remainingBytes: 1000}
 				Expect(sd.processStallDetectionIteration(first, monitor.logger)).To(BeFalse())
 
@@ -1036,28 +987,18 @@ var _ = Describe("Live migration source", func() {
 				_, ok := sd.localMinimumWindow.minimum()
 				Expect(ok).To(BeFalse())
 
-				sd.updateBandwidthEstimate(1000, monitor.logger)
+				second.estimatedDowntimeMs = 100
 				Expect(sd.processStallDetectionIteration(second, monitor.logger)).To(BeFalse())
-				Expect(sd.processStallDetectionIteration(iterationRecord{elapsedMs: 55_000, remainingBytes: 1000}, monitor.logger)).To(BeTrue())
-			})
-
-			It("skips tracking after switchover is initiated", func() {
-				sd.ewmaBandwidthBps = 1000
-				sd.switchoverInitiated = true
-				Expect(sd.processStallDetectionIteration(iterationRecord{elapsedMs: 5_000, remainingBytes: 900}, monitor.logger)).To(BeFalse())
-				Expect(sd.minCandidates).To(BeEmpty())
-				_, ok := sd.localMinimumWindow.minimum()
-				Expect(ok).To(BeFalse())
+				Expect(sd.processStallDetectionIteration(iterationRecord{elapsedMs: 55_000, remainingBytes: 1000, estimatedDowntimeMs: 100}, monitor.logger)).To(BeTrue())
 			})
 
 			It("uses the previous iteration as the outside minimum when StallProgressTimeout is zero", func() {
 				monitor.options.StallDetectorOptions.StallProgressTimeout = 0
 				detector := newStallDetector(monitor.options, false, false)
-				detector.ewmaBandwidthBps = 1000
-				previous := iterationRecord{remainingBytes: 1000}
+				previous := iterationRecord{remainingBytes: 1000, estimatedDowntimeMs: 100}
 				Expect(detector.processStallDetectionIteration(previous, monitor.logger)).To(BeFalse())
 
-				current := iterationRecord{elapsedMs: 1, remainingBytes: 1200}
+				current := iterationRecord{elapsedMs: 1, remainingBytes: 1200, estimatedDowntimeMs: 100}
 				Expect(detector.processStallDetectionIteration(current, monitor.logger)).To(BeTrue())
 				Expect(detector.minRecordOutsideWindow).To(Equal(previous))
 			})
@@ -1066,75 +1007,44 @@ var _ = Describe("Live migration source", func() {
 		Describe("decideAction", func() {
 			BeforeEach(func() {
 				sd.localMinimumWindow.add(0, 100)
-				sd.ewmaBandwidthBps = 1000
-			})
-
-			It("should return actionNothing when switchover was already initiated", func() {
-				sd.switchoverInitiated = true
-				action, _ := sd.decideAction(iterationRecord{}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionNothing))
 			})
 
 			It("should return actionNothing above the switchover threshold", func() {
-				// target = 100 * 1.04 = 104; remaining 105 > 104
-				action, _ := sd.decideAction(iterationRecord{remainingBytes: 105}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
+				// target = 100ms * 1.04 = 104ms; estimated downtime 105ms is above it.
+				action, _ := sd.decideAction(iterationRecord{estimatedDowntimeMs: 105}, monitor.start, testCompletionTimeSec, monitor.logger)
 				Expect(action).To(Equal(actionNothing))
 			})
 
 			It("should allow switchover at the inclusive local minimum threshold", func() {
-				action, _ := sd.decideAction(iterationRecord{remainingBytes: 104}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionSoftStopAndCopy))
+				action, _ := sd.decideAction(iterationRecord{estimatedDowntimeMs: 104}, monitor.start, testCompletionTimeSec, monitor.logger)
+				Expect(action).To(Equal(actionUpdateSetLocalMinTargetDowntime))
 			})
 
 			It("should skip local minima search when SearchLocalMinima is false", func() {
 				monitor.options.StallDetectorOptions.SearchLocalMinima = false
 				detector := newStallDetector(monitor.options, false, false)
-				detector.ewmaBandwidthBps = 1000
-				action, _ := detector.decideAction(iterationRecord{remainingBytes: 200}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionSoftStopAndCopy))
+				action, _ := detector.decideAction(iterationRecord{estimatedDowntimeMs: 200}, monitor.start, testCompletionTimeSec, monitor.logger)
+				Expect(action).To(Equal(actionUpdateSetLocalMinTargetDowntime))
 			})
 
 			It("should return actionNothing when migration cannot finish by deadline", func() {
-				action, _ := sd.decideAction(iterationRecord{}, 999_999, monitor.start, testCompletionTimeSec, monitor.logger)
+				action, _ := sd.decideAction(iterationRecord{estimatedDowntimeMs: 999_999}, monitor.start, testCompletionTimeSec, monitor.logger)
 				Expect(action).To(Equal(actionNothing))
 			})
 
 			It("should return actionPostCopy when AllowPostCopy is enabled and completable", func() {
 				sd.allowPostCopy = true
 				sd.allowWorkloadDisruption = true
-				action, _ := sd.decideAction(iterationRecord{}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
+				action, _ := sd.decideAction(iterationRecord{estimatedDowntimeMs: 500}, monitor.start, testCompletionTimeSec, monitor.logger)
 				Expect(action).To(Equal(actionPostCopy))
 			})
 
-			It("should return actionHardStopAndCopy when AllowWorkloadDisruption is enabled and completable", func() {
-				sd.allowWorkloadDisruption = true
-				action, _ := sd.decideAction(iterationRecord{}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionHardStopAndCopy))
-			})
-
-			It("should return actionSoftStopAndCopy when estimated downtime is within max allowed downtime", func() {
-				action, _ := sd.decideAction(iterationRecord{}, uint32(sd.maxDowntimeMs), monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionSoftStopAndCopy))
-			})
-
-			It("should return actionSoftStopAndCopy when estimated downtime is within tolerable factor of max allowed downtime", func() {
-				action, _ := sd.decideAction(iterationRecord{}, uint32(sd.maxDowntimeMs)+100, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionSoftStopAndCopy))
-			})
-
-			It("should return actionAbort when estimated downtime far exceeds max allowed downtime", func() {
-				sd.stallDetectorOptions.PrecopyPossibleFactor = resource.MustParse("2.0")
-				estimatedDowntimeMs := uint32(float64(sd.maxDowntimeMs)*2.0) + 1
-				action, _ := sd.decideAction(iterationRecord{}, estimatedDowntimeMs, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionAbort))
-			})
-
-			It("should fall through to actionHardStopAndCopy for VFIO VMI even when AllowPostCopy is true", func() {
+			It("should update the downtime target for VFIO even when post-copy is enabled", func() {
 				sd.allowPostCopy = true
 				sd.allowWorkloadDisruption = true
 				sd.hasVFIO = true
-				action, _ := sd.decideAction(iterationRecord{}, 500, monitor.start, testCompletionTimeSec, monitor.logger)
-				Expect(action).To(Equal(actionHardStopAndCopy))
+				action, _ := sd.decideAction(iterationRecord{estimatedDowntimeMs: 500}, monitor.start, testCompletionTimeSec, monitor.logger)
+				Expect(action).To(Equal(actionUpdateSetLocalMinTargetDowntime))
 			})
 
 		})
@@ -1151,14 +1061,12 @@ var _ = Describe("Live migration source", func() {
 
 			It("should do nothing for actionNothing", func() {
 				monitor.triggerConvergenceAction(mockDomain, actionNothing, "test", monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeFalse())
 			})
 
 			It("should abort migration for actionAbort", func() {
 				setupSuccessfulAbortContext(mockDomain)
 				monitor.triggerConvergenceAction(mockDomain, actionAbort, "test abort", monitor.logger)
 				Expect(monitor.isAbortInProgress()).To(BeTrue())
-				Expect(sd.switchoverInitiated).To(BeTrue())
 				expectMigrationAbortSucceeded()
 			})
 
@@ -1166,42 +1074,35 @@ var _ = Describe("Live migration source", func() {
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(1).Return(nil)
 
 				monitor.triggerConvergenceAction(mockDomain, actionPostCopy, "test post-copy", monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeTrue())
 				Expect(monitor.isMigrationPostCopy()).To(BeTrue())
 			})
 
-			It("should reset switchoverInitiated when MigrateStartPostCopy fails", func() {
+			It("should leave the migration mode unchanged when MigrateStartPostCopy fails", func() {
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(1).Return(fmt.Errorf("post-copy failed"))
 
 				monitor.triggerConvergenceAction(mockDomain, actionPostCopy, "test post-copy", monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeFalse())
 				Expect(monitor.isMigrationPostCopy()).To(BeFalse())
 			})
 
-			It("should set max downtime to QEMUMaxMigrationDowntimeMS for actionHardStopAndCopy", func() {
-				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(migrationutils.QEMUMaxMigrationDowntimeMS), uint32(0)).Times(1).Return(nil)
+			It("should set the local-minimum downtime target", func() {
+				sd.localMinimumWindow.add(0, 100)
+				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(104), uint32(0)).Times(1).Return(nil)
 
-				monitor.triggerConvergenceAction(mockDomain, actionHardStopAndCopy, "test hard stop", monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeTrue())
-				elapsedSeconds := (time.Now().UTC().UnixNano() - monitor.start) / int64(time.Second)
-				Expect(monitor.switchOverDeadline).To(BeNumerically("~", elapsedSeconds+testSwitchoverTimeout, 2))
+				monitor.triggerConvergenceAction(mockDomain, actionUpdateSetLocalMinTargetDowntime, "test target update", monitor.logger)
 			})
 
-			It("should set max downtime to maxDowntimeMs for actionSoftStopAndCopy", func() {
-				mockDomain.EXPECT().MigrateSetMaxDowntime(sd.maxDowntimeMs, uint32(0)).Times(1).Return(nil)
+			DescribeTable("should set the local-minimum downtime target when post-copy cannot be used", func(hasVFIO, allowWorkloadDisruption bool) {
+				sd.allowPostCopy = true
+				sd.hasVFIO = hasVFIO
+				sd.allowWorkloadDisruption = allowWorkloadDisruption
+				sd.localMinimumWindow.add(0, 100)
+				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(104), uint32(0)).Times(1).Return(nil)
 
-				monitor.triggerConvergenceAction(mockDomain, actionSoftStopAndCopy, "test soft stop", monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeTrue())
-				elapsedSeconds := (time.Now().UTC().UnixNano() - monitor.start) / int64(time.Second)
-				Expect(monitor.switchOverDeadline).To(BeNumerically("~", elapsedSeconds+testSwitchoverTimeout, 2))
-			})
-
-			It("should reset switchoverInitiated when MigrateSetMaxDowntime fails for actionHardStopAndCopy", func() {
-				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(migrationutils.QEMUMaxMigrationDowntimeMS), uint32(0)).Times(1).Return(fmt.Errorf("set max downtime failed"))
-
-				monitor.triggerConvergenceAction(mockDomain, actionHardStopAndCopy, "test hard stop failure", monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeFalse())
-			})
+				monitor.triggerConvergenceAction(mockDomain, actionUpdateSetLocalMinTargetDowntime, "test unavailable post-copy", monitor.logger)
+			},
+				Entry("when the VMI has VFIO", true, true),
+				Entry("when workload disruption is disabled", false, false),
+			)
 
 		})
 
@@ -1249,52 +1150,26 @@ var _ = Describe("Live migration source", func() {
 		})
 
 		Describe("canFinishByDeadline", func() {
-			It("should return false when bandwidth data is unavailable", func() {
-				sd.ewmaBandwidthBps = 0
-				Expect(sd.canFinishByDeadline(0, 600, 100, monitor.logger)).To(BeFalse())
+			It("returns false when QEMU has not reported an estimated downtime", func() {
+				Expect(sd.canFinishByDeadline(0, 600, 0, monitor.logger)).To(BeFalse())
 			})
 
 			It("should return true when estimated downtime fits within remaining budget", func() {
-				sd.ewmaBandwidthBps = 1000
 				// budget = (600 - 100) * 1000 = 500_000ms; 5000 <= 500_000
 				Expect(sd.canFinishByDeadline(100, 600, 5000, monitor.logger)).To(BeTrue())
 			})
 
 			It("should return false when estimated downtime exceeds remaining budget", func() {
-				sd.ewmaBandwidthBps = 1000
 				// budget = (600 - 100) * 1000 = 500_000ms; 600_000 > 500_000
 				Expect(sd.canFinishByDeadline(100, 600, 600_000, monitor.logger)).To(BeFalse())
 			})
 
 			It("should return false when elapsed exceeds deadline", func() {
-				sd.ewmaBandwidthBps = 1000
 				// budget = (600 - 700) * 1000 = -100_000ms; 100 > -100_000 is false... wait
 				// actually 100 <= -100_000 is false
 				Expect(sd.canFinishByDeadline(700, 600, 100, monitor.logger)).To(BeFalse())
 			})
 
-			It("should return true when estimated downtime is zero", func() {
-				sd.ewmaBandwidthBps = 1000
-				Expect(sd.canFinishByDeadline(100, 600, 0, monitor.logger)).To(BeTrue())
-			})
-		})
-
-		Describe("estimateDowntimeMs", func() {
-			DescribeTable("should estimate correctly",
-				func(ewmaBandwidthBps float64, remainingBytes uint64, expected uint32) {
-					sd.ewmaBandwidthBps = ewmaBandwidthBps
-					record := iterationRecord{remainingBytes: remainingBytes}
-					Expect(sd.estimateDowntimeMs(record, monitor.logger)).To(Equal(expected))
-				},
-				Entry("returns 0 when bandwidth is zero",
-					float64(0), uint64(5000), uint32(0)),
-				Entry("returns 0 when remaining bytes is zero",
-					float64(2000), uint64(0), uint32(0)),
-				Entry("calculates correctly for typical values",
-					float64(2000), uint64(5000), uint32(2500)),
-				Entry("caps at MaxUint32 for extremely small bandwidth",
-					float64(0.001), uint64(math.MaxUint64), uint32(math.MaxUint32)),
-			)
 		})
 
 		Describe("processCompletionTimeouts", func() {
@@ -1322,19 +1197,16 @@ var _ = Describe("Live migration source", func() {
 			It("should start post-copy when AllowPostCopy is true and migration can finish by deadline", func() {
 				monitor.options.AllowPostCopy = true
 				monitor.allowPostCopy = true
-				sd.ewmaBandwidthBps = 1000
 
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(1).Return(nil)
 
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 500, monitor.logger)
 				Expect(monitor.isMigrationPostCopy()).To(BeTrue())
-				Expect(sd.switchoverInitiated).To(BeTrue())
 			})
 
 			It("does not start post-copy when a hook removed it", func() {
 				monitor.options.AllowPostCopy = true
 				monitor.allowPostCopy = false
-				sd.ewmaBandwidthBps = 1000
 
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(0)
 				setupSuccessfulAbortContext(mockDomain)
@@ -1346,19 +1218,16 @@ var _ = Describe("Live migration source", func() {
 			It("starts post-copy when a hook enabled it", func() {
 				monitor.options.AllowPostCopy = false
 				monitor.allowPostCopy = true
-				sd.ewmaBandwidthBps = 1000
 
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(1).Return(nil)
 
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 500, monitor.logger)
 				Expect(monitor.isMigrationPostCopy()).To(BeTrue())
-				Expect(sd.switchoverInitiated).To(BeTrue())
 			})
 
-			It("should abort instead of switchover before MemIteration 2", func() {
+			It("aborts instead of switching over before MemIteration 2", func() {
 				monitor.options.AllowPostCopy = true
 				monitor.options.AllowWorkloadDisruption = true
-				sd.ewmaBandwidthBps = 1000
 				monitor.iterationRecord.iterationNumber = 1
 
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(0)
@@ -1369,10 +1238,9 @@ var _ = Describe("Live migration source", func() {
 				expectMigrationAbortSucceeded()
 			})
 
-			It("should abort instead of switchover when MemIteration was never reported", func() {
+			It("aborts instead of switching over when MemIteration was never reported", func() {
 				monitor.options.AllowPostCopy = true
 				monitor.options.AllowWorkloadDisruption = true
-				sd.ewmaBandwidthBps = 1000
 				monitor.iterationRecord.iterationNumber = 0
 
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(0)
@@ -1383,35 +1251,27 @@ var _ = Describe("Live migration source", func() {
 				expectMigrationAbortSucceeded()
 			})
 
-			It("should force switchover when AllowWorkloadDisruption is true and migration can finish by deadline", func() {
+			It("should allow unlimited downtime when forcing convergence", func() {
 				monitor.options.AllowWorkloadDisruption = true
-				sd.ewmaBandwidthBps = 1000
-
-				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(migrationutils.QEMUMaxMigrationDowntimeMS), uint32(0)).Times(1).Return(nil)
+				mockDomain.EXPECT().MigrateSetMaxDowntime(migrationutils.QEMUMaxMigrationDowntimeMS, uint32(0)).Times(1).Return(nil)
 
 				originalTimeout := monitor.acceptableCompletionTime
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 500, monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeTrue())
 				Expect(monitor.acceptableCompletionTime).To(Equal(originalTimeout * 2))
-				elapsedSeconds := pastTimeoutNs() / int64(time.Second)
-				Expect(monitor.switchOverDeadline).To(Equal(elapsedSeconds + testSwitchoverTimeout))
 			})
 
-			It("should scale acceptableCompletionTime by CompletionTimeoutFactor when forcing switchover", func() {
+			It("scales the completion deadline after forcing convergence", func() {
 				monitor.options.AllowWorkloadDisruption = true
 				monitor.options.StallDetectorOptions.CompletionTimeoutFactor = resource.MustParse("3")
-				sd.ewmaBandwidthBps = 1000
-
-				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(migrationutils.QEMUMaxMigrationDowntimeMS), uint32(0)).Times(1).Return(nil)
+				mockDomain.EXPECT().MigrateSetMaxDowntime(migrationutils.QEMUMaxMigrationDowntimeMS, uint32(0)).Times(1).Return(nil)
 
 				originalTimeout := monitor.acceptableCompletionTime
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 500, monitor.logger)
 				Expect(monitor.acceptableCompletionTime).To(Equal(originalTimeout * 3))
 			})
 
-			It("should trigger abort when AllowPostCopy is true but migration cannot finish by deadline", func() {
+			It("aborts when the estimated downtime exceeds the remaining completion budget", func() {
 				monitor.allowPostCopy = true
-				sd.ewmaBandwidthBps = 100
 
 				setupSuccessfulAbortContext(mockDomain)
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 999_999_999, monitor.logger)
@@ -1419,50 +1279,33 @@ var _ = Describe("Live migration source", func() {
 				expectMigrationAbortSucceeded()
 			})
 
-			It("should trigger abort when neither AllowPostCopy nor AllowWorkloadDisruption is set", func() {
-				setupSuccessfulAbortContext(mockDomain)
-				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 0, monitor.logger)
-				Expect(monitor.isAbortInProgress()).To(BeTrue())
-				expectMigrationAbortSucceeded()
-			})
-
-			It("should trigger abort directly when switchover was already initiated", func() {
-				monitor.allowPostCopy = true
-				sd.ewmaBandwidthBps = 1000
-				sd.switchoverInitiated = true
-
+			It("aborts when neither post-copy nor workload disruption is enabled", func() {
 				setupSuccessfulAbortContext(mockDomain)
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 500, monitor.logger)
 				Expect(monitor.isAbortInProgress()).To(BeTrue())
 				expectMigrationAbortSucceeded()
 			})
 
-			It("should trigger abort when ewmaBandwidthBps is zero and timeout is reached", func() {
-				sd.ewmaBandwidthBps = 0
-
+			It("should abort when QEMU has not reported an estimated downtime", func() {
 				setupSuccessfulAbortContext(mockDomain)
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), 0, monitor.logger)
 				Expect(monitor.isAbortInProgress()).To(BeTrue())
 				expectMigrationAbortSucceeded()
 			})
 
-			It("should eventually abort when MigrateSetMaxDowntime keeps failing until switchover is no longer completable", func() {
+			It("eventually aborts when setting unlimited downtime keeps failing", func() {
 				monitor.options.AllowWorkloadDisruption = true
-				sd.ewmaBandwidthBps = 1000
-				estimatedDowntimeMs := uint32(500)
+				const estimatedDowntimeMs = uint64(500)
 
 				mockDomain.EXPECT().MigrateSetMaxDowntime(migrationutils.QEMUMaxMigrationDowntimeMS, uint32(0)).Times(1).Return(fmt.Errorf("set max downtime failed"))
 
 				originalTimeout := monitor.acceptableCompletionTime
 				monitor.processCompletionTimeouts(mockDomain, pastTimeoutNs(), estimatedDowntimeMs, monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeFalse())
 				Expect(monitor.acceptableCompletionTime).To(Equal(originalTimeout))
 				Expect(monitor.isAbortInProgress()).To(BeFalse())
 
-				elapsedPastSwitchoverBudget := (monitor.acceptableCompletionTime*2 + 1) * int64(time.Second)
 				setupSuccessfulAbortContext(mockDomain)
-				monitor.processCompletionTimeouts(mockDomain, elapsedPastSwitchoverBudget, estimatedDowntimeMs, monitor.logger)
-				Expect(sd.switchoverInitiated).To(BeFalse())
+				monitor.processCompletionTimeouts(mockDomain, (monitor.acceptableCompletionTime*2+1)*int64(time.Second), estimatedDowntimeMs, monitor.logger)
 				Expect(monitor.isAbortInProgress()).To(BeTrue())
 				expectMigrationAbortSucceeded()
 			})
@@ -1476,9 +1319,6 @@ var _ = Describe("Live migration source", func() {
 				StallDetectorOptions: &cmdclient.StallDetectorOptions{
 					StallMargin:             8,
 					StallProgressTimeout:    10,
-					SwitchoverTimeout:       42,
-					EwmaAlpha:               resource.MustParse("0.25"),
-					PrecopyPossibleFactor:   resource.MustParse("2.0"),
 					SearchLocalMinima:       false,
 					CompletionTimeoutFactor: resource.MustParse("2"),
 				},

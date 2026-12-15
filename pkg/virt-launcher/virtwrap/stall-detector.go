@@ -21,12 +21,12 @@ package virtwrap
 
 import (
 	"fmt"
-	"math"
 	"time"
 
 	"kubevirt.io/client-go/log"
 
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 )
 
 type convergenceAction int
@@ -35,14 +35,16 @@ const (
 	actionNothing convergenceAction = iota
 	actionAbort
 	actionPostCopy
-	actionHardStopAndCopy
-	actionSoftStopAndCopy
+	actionStopAndCopy
+	actionUpdateSetMaxDowntime
+	actionUpdateSetLocalMinTargetDowntime
 )
 
 type iterationRecord struct {
-	elapsedMs       uint64
-	remainingBytes  uint64
-	iterationNumber uint64
+	elapsedMs           uint64
+	remainingBytes      uint64
+	estimatedDowntimeMs uint64
+	iterationNumber     uint64
 }
 
 type stallDetector struct {
@@ -59,10 +61,6 @@ type stallDetector struct {
 	localMinimumWindow     slidingWindowMinimum
 	// whether migration is currently stalled
 	stallDetected bool
-	// Current bandwidth smoothed using an exponential weighted moving average
-	ewmaBandwidthBps float64
-	// Whether we already initiated switchover to post-copy or stop-and-copy
-	switchoverInitiated bool
 	// migration policy flags (set once at init, immutable during migration)
 	allowPostCopy           bool
 	allowWorkloadDisruption bool
@@ -79,18 +77,6 @@ func newStallDetector(options *cmdclient.MigrationOptions, allowPostCopy, hasVFI
 		allowWorkloadDisruption: options.AllowWorkloadDisruption,
 		hasVFIO:                 hasVFIO,
 	}
-}
-
-func (sd *stallDetector) updateBandwidthEstimate(bandwidthSample uint64, logger *log.FilteredLogger) {
-	prev := sd.ewmaBandwidthBps
-	if sd.ewmaBandwidthBps == 0 {
-		sd.ewmaBandwidthBps = float64(bandwidthSample)
-		logger.V(4).Infof("initialized migration bandwidth EWMA: sampleBps=%dbps ewmaBps=%.2fbps", bandwidthSample, sd.ewmaBandwidthBps)
-		return
-	}
-	bandwidthEWMAAlpha := sd.stallDetectorOptions.EwmaAlpha.AsApproximateFloat64()
-	sd.ewmaBandwidthBps = bandwidthEWMAAlpha*float64(bandwidthSample) + (1-bandwidthEWMAAlpha)*sd.ewmaBandwidthBps
-	logger.V(4).Infof("updated migration bandwidth EWMA: sampleBps=%dbps previousEwmaBps=%.2fbps newEwmaBps=%.2fbps", bandwidthSample, prev, sd.ewmaBandwidthBps)
 }
 
 func bytesToMiB(bytes uint64) float32 {
@@ -151,9 +137,9 @@ func (sd *stallDetector) checkStallCondition(remainingBytes uint64, logger *log.
 	return stalled
 }
 
-func (sd *stallDetector) canFinishByDeadline(elapsedSeconds int64, deadlineSeconds int64, estimatedDowntimeMs uint32, logger *log.FilteredLogger) bool {
-	if sd.ewmaBandwidthBps == 0 {
-		logger.V(3).Info("bandwidth data unavailable, cannot estimate migration completion")
+func (sd *stallDetector) canFinishByDeadline(elapsedSeconds int64, deadlineSeconds int64, estimatedDowntimeMs uint64, logger *log.FilteredLogger) bool {
+	if estimatedDowntimeMs == 0 {
+		logger.V(3).Info("downtime estimate data unavailable, cannot estimate migration completion")
 		return false
 	}
 	remainingBudgetMs := (deadlineSeconds - elapsedSeconds) * 1000
@@ -161,20 +147,9 @@ func (sd *stallDetector) canFinishByDeadline(elapsedSeconds int64, deadlineSecon
 	return int64(estimatedDowntimeMs) <= remainingBudgetMs
 }
 
-func (sd *stallDetector) estimateDowntimeMs(record iterationRecord, logger *log.FilteredLogger) uint32 {
-	if sd.ewmaBandwidthBps == 0 {
-		return 0
-	}
-	bandwidthBpms := sd.ewmaBandwidthBps / 1000
-	// Note: when calculated from the polling loop, this is (probably) an overestimate. This is not
-	//  a problem since this estimated downtime value is only used to compare to competition timeouts, which
-	//  are typically far larger.
-	estimatedDowntime := float64(record.remainingBytes) / bandwidthBpms
-	logger.V(4).Infof("estimatedDowntime: %.1fms, remainingBytes: %.2fMib, bandwidthBpms: %.2fbps", estimatedDowntime, bytesToMiB(record.remainingBytes), bandwidthBpms)
-	if estimatedDowntime > math.MaxUint32 {
-		return math.MaxUint32
-	}
-	return uint32(estimatedDowntime)
+func (sd *stallDetector) targetDowntime(windowMin uint64) uint64 {
+	threshold := float64(windowMin) * float64(100+sd.stallDetectorOptions.StallMargin) / 100
+	return uint64(threshold)
 }
 
 func (sd *stallDetector) isNearLocalMinimum(record iterationRecord, logger *log.FilteredLogger) bool {
@@ -183,20 +158,16 @@ func (sd *stallDetector) isNearLocalMinimum(record iterationRecord, logger *log.
 		logger.Errorf("migration stall detector is in an illegal state")
 		return false
 	}
-	windowMin := minimum.value
-	threshold := float64(windowMin) * float64(100+sd.stallDetectorOptions.StallMargin) / 100
-	nearMinimum := float64(record.remainingBytes) <= threshold
-	logger.V(4).Infof("switchover margin check: remainingBytes=%.2fMiB windowMin=%.2fMiB threshold=%.2fMiB nearMinimum=%t", bytesToMiB(record.remainingBytes), bytesToMiB(windowMin), threshold/(1024*1024), nearMinimum)
+	downtimeWindowMin := minimum.value
+	targetDowntimeThreshold := sd.targetDowntime(downtimeWindowMin)
+	nearMinimum := record.estimatedDowntimeMs <= targetDowntimeThreshold
+	logger.V(4).Infof("switchover margin check: remainingBytes=%.2fMiB downtimeWindowMin=%dms targetDowntimeThreshold=%dms nearMinimum=%t", bytesToMiB(record.remainingBytes), downtimeWindowMin, targetDowntimeThreshold, nearMinimum)
 	return nearMinimum
 }
 
 func (sd *stallDetector) processStallDetectionIteration(record iterationRecord, logger *log.FilteredLogger) bool {
-	if sd.ewmaBandwidthBps == 0 {
-		logger.V(4).Info("skipping stall-detection iteration because bandwidth data is unavailable")
-		return false
-	}
-	if sd.switchoverInitiated {
-		logger.V(4).Info("skipping stall-detection iteration because switchover action was already triggered.")
+	if record.estimatedDowntimeMs == 0 {
+		logger.V(4).Info("skipping stall-detection iteration because estimated downtime data is unavailable")
 		return false
 	}
 
@@ -206,10 +177,10 @@ func (sd *stallDetector) processStallDetectionIteration(record iterationRecord, 
 		return false
 	}
 
-	logger.V(4).Infof("processing stall-detection iteration: iterElapsedMs=%dms remainingBytes=%.2fMib currentEwmaBps=%.2fbps", record.elapsedMs, bytesToMiB(record.remainingBytes), sd.ewmaBandwidthBps)
+	logger.V(4).Infof("processing stall-detection iteration: iterElapsedMs=%dms remainingBytes=%.2fMib estimatedDowntimeMs=%d", record.elapsedMs, bytesToMiB(record.remainingBytes), record.estimatedDowntimeMs)
 	sd.updateMinRecordOutsideWindowCandidates(record, logger)
 	if sd.stallDetectorOptions.SearchLocalMinima {
-		sd.localMinimumWindow.add(record.elapsedMs, record.remainingBytes)
+		sd.localMinimumWindow.add(record.elapsedMs, record.estimatedDowntimeMs)
 	}
 	sd.lastIterationElapsedMs = record.elapsedMs
 
@@ -220,10 +191,23 @@ func (sd *stallDetector) processStallDetectionIteration(record iterationRecord, 
 	return sd.stallDetected
 }
 
-func (sd *stallDetector) decideAction(record iterationRecord, estimatedDowntimeMs uint32, startTimeNs int64, acceptableCompletionTime int64, logger *log.FilteredLogger) (convergenceAction, string) {
-	if sd.switchoverInitiated {
-		return actionNothing, "switchover already initiated"
+func (sd *stallDetector) updateTargetDowntime(dom cli.VirDomain, logger *log.FilteredLogger) {
+	localMinimum, exists := sd.localMinimumWindow.minimum()
+	if exists {
+		targetDowntime := sd.targetDowntime(localMinimum.value)
+		var err error
+		if targetDowntime <= sd.maxDowntimeMs {
+			err = dom.MigrateSetMaxDowntime(targetDowntime, 0)
+		} else {
+			err = dom.MigrateSetMaxDowntime(sd.maxDowntimeMs, 0)
+		}
+		if err != nil {
+			logger.Reason(err).Error("setting target downtime failed")
+		}
 	}
+}
+
+func (sd *stallDetector) decideAction(record iterationRecord, startTimeNs int64, acceptableCompletionTime int64, logger *log.FilteredLogger) (convergenceAction, string) {
 
 	searchLocalMinima := sd.stallDetectorOptions.SearchLocalMinima
 	if searchLocalMinima && !sd.isNearLocalMinimum(record, logger) {
@@ -231,14 +215,15 @@ func (sd *stallDetector) decideAction(record iterationRecord, estimatedDowntimeM
 	}
 
 	var localMinLogMessage string
-	localMinimum, exists := sd.localMinimumWindow.minimum()
-	if !exists || !searchLocalMinima {
+	localMinimumDowntime, localMinExists := sd.localMinimumWindow.minimum()
+	if !localMinExists || !searchLocalMinima {
 		localMinLogMessage = "local minima search skipped: "
 	} else {
-		localMinLogMessage = fmt.Sprintf("arrived at a local minima: localMinimumBytes=%.2fMib ", bytesToMiB(localMinimum.value))
+		localMinLogMessage = fmt.Sprintf("arrived at a local minima: localMinimumDowntime=%dms ", localMinimumDowntime.value)
 	}
 
-	logger.V(4).Infof(localMinLogMessage+"remainingBytes=%.2fMib iterElapsedMs=%dms impliedDowntimeMs=%dms maxDowntimeMs=%dms allowPostCopy=%t allowWorkloadDisruption=%t",
+	estimatedDowntimeMs := record.estimatedDowntimeMs
+	logger.V(4).Infof(localMinLogMessage+"remainingBytes=%.2fMib iterElapsedMs=%dms estimatedDowntimeMs=%dms maxDowntimeMs=%dms allowPostCopy=%t allowWorkloadDisruption=%t",
 		bytesToMiB(record.remainingBytes),
 		record.elapsedMs,
 		estimatedDowntimeMs,
@@ -262,17 +247,17 @@ func (sd *stallDetector) decideAction(record iterationRecord, estimatedDowntimeM
 		return actionPostCopy, fmt.Sprintf("estimated transfer time %dms is a local minima", estimatedDowntimeMs)
 	}
 
-	if sd.allowWorkloadDisruption {
-		return actionHardStopAndCopy, fmt.Sprintf("estimated downtime %dms is a local minima", estimatedDowntimeMs)
+	if !localMinExists || !searchLocalMinima {
+		return actionStopAndCopy, fmt.Sprint("local minimum search skipped: estimatedDowntimeMs=%d", estimatedDowntimeMs)
 	}
 
-	preCopyPossibleFactor := sd.stallDetectorOptions.PrecopyPossibleFactor.AsApproximateFloat64()
-	maxDowntimeMs := sd.maxDowntimeMs
-	if float64(estimatedDowntimeMs) <= float64(maxDowntimeMs) {
-		return actionSoftStopAndCopy, fmt.Sprintf("estimated downtime %dms within max allowed downtime %dms", estimatedDowntimeMs, maxDowntimeMs)
-	} else if float64(estimatedDowntimeMs) <= float64(maxDowntimeMs)*preCopyPossibleFactor {
-		return actionSoftStopAndCopy, fmt.Sprintf("estimated downtime %dms within tolerable factor %gx to max allowed downtime %dms", estimatedDowntimeMs, preCopyPossibleFactor, maxDowntimeMs)
+	updateReason := fmt.Sprintf("waiting for hypervisor to trigger switchover: estimatedDowntimeMs=%d, localMinimum=%d", estimatedDowntimeMs, localMinimumDowntime)
+
+	targetDowntime := sd.targetDowntime(localMinimumDowntime.value)
+	if !sd.allowWorkloadDisruption && targetDowntime > sd.maxDowntimeMs {
+		return actionUpdateSetMaxDowntime, updateReason
 	}
 
-	return actionAbort, fmt.Sprintf("estimated downtime %dms exceeds max allowed downtime %dms by a factor of more than %gx", estimatedDowntimeMs, maxDowntimeMs, preCopyPossibleFactor)
+	return actionUpdateSetLocalMinTargetDowntime, updateReason
+
 }

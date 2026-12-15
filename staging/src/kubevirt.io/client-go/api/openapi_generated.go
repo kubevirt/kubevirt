@@ -27083,30 +27083,11 @@ func schema_kubevirtio_api_core_v1_StallDetectorOptions(ref common.ReferenceCall
 							Format:      "int64",
 						},
 					},
-					"ewmaAlpha": {
-						SchemaProps: spec.SchemaProps{
-							Description: "EwmaAlpha is the smoothing factor for the exponentially weighted moving average of observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because the estimate would never incorporate new samples. Higher values weight recent samples more heavily. Defaults to 0.4.",
-							Ref:         ref(resource.Quantity{}.OpenAPIModelName()),
-						},
-					},
 					"stallProgressTimeout": {
 						SchemaProps: spec.SchemaProps{
 							Description: "StallProgressTimeout is the duration in seconds of the sliding window used to detect stalled migration progress and select local minima for switchover. Smaller values reduce total migration time while potentially increasing downtime. Similarly, larger values increase total migration time but could reduce downtime. Defaults to 40.",
 							Type:        []string{"integer"},
 							Format:      "int64",
-						},
-					},
-					"switchoverTimeout": {
-						SchemaProps: spec.SchemaProps{
-							Description: "SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy switchover to complete after being triggered before the migration is aborted. Defaults to 60.",
-							Type:        []string{"integer"},
-							Format:      "int64",
-						},
-					},
-					"precopyPossibleFactor": {
-						SchemaProps: spec.SchemaProps{
-							Description: "PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration. Defaults to 1.5.",
-							Ref:         ref(resource.Quantity{}.OpenAPIModelName()),
 						},
 					},
 					"searchLocalMinima": {

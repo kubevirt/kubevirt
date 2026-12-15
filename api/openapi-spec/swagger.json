@@ -17838,14 +17838,6 @@
       "description": "CompletionTimeoutFactor multiplies the computed migration completion timeout to determine the total time budget for deciding whether a forced switchover can still finish in time, and to extend the abort deadline after initiating a completion-timeout-driven switchover. Defaults to 2.",
       "$ref": "#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity"
      },
-     "ewmaAlpha": {
-      "description": "EwmaAlpha is the smoothing factor for the exponentially weighted moving average of observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because the estimate would never incorporate new samples. Higher values weight recent samples more heavily. Defaults to 0.4.",
-      "$ref": "#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity"
-     },
-     "precopyPossibleFactor": {
-      "description": "PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration. Defaults to 1.5.",
-      "$ref": "#/definitions/io.k8s.apimachinery.pkg.api.resource.Quantity"
-     },
      "searchLocalMinima": {
       "description": "SearchLocalMinima controls whether convergence actions wait for remaining bytes to approach the minimum within the sliding window. When false, actions may trigger as soon as a stall is detected. Defaults to true.",
       "type": "boolean"
@@ -17857,11 +17849,6 @@
      },
      "stallProgressTimeout": {
       "description": "StallProgressTimeout is the duration in seconds of the sliding window used to detect stalled migration progress and select local minima for switchover. Smaller values reduce total migration time while potentially increasing downtime. Similarly, larger values increase total migration time but could reduce downtime. Defaults to 40.",
-      "type": "integer",
-      "format": "int64"
-     },
-     "switchoverTimeout": {
-      "description": "SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy switchover to complete after being triggered before the migration is aborted. Defaults to 60.",
       "type": "integer",
       "format": "int64"
      }

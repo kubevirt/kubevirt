@@ -5323,28 +5323,6 @@ var CRDsValidation map[string]string = map[string]string{
                     Defaults to 2.
                   pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                   x-kubernetes-int-or-string: true
-                ewmaAlpha:
-                  anyOf:
-                  - type: integer
-                  - type: string
-                  description: |-
-                    EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-                    observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-                    the estimate would never incorporate new samples. Higher values weight recent samples
-                    more heavily.
-                    Defaults to 0.4.
-                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                  x-kubernetes-int-or-string: true
-                precopyPossibleFactor:
-                  anyOf:
-                  - type: integer
-                  - type: string
-                  description: |-
-                    PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-                    MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-                    Defaults to 1.5.
-                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                  x-kubernetes-int-or-string: true
                 searchLocalMinima:
                   description: |-
                     SearchLocalMinima controls whether convergence actions wait for remaining bytes
@@ -5370,14 +5348,6 @@ var CRDsValidation map[string]string = map[string]string{
                     values reduce total migration time while potentially increasing downtime. Similarly,
                     larger values increase total migration time but could reduce downtime.
                     Defaults to 40.
-                  format: int64
-                  minimum: 0
-                  type: integer
-                switchoverTimeout:
-                  description: |-
-                    SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-                    switchover to complete after being triggered before the migration is aborted.
-                    Defaults to 60.
                   format: int64
                   minimum: 0
                   type: integer
@@ -17590,28 +17560,6 @@ var CRDsValidation map[string]string = map[string]string{
                             Defaults to 2.
                           pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                           x-kubernetes-int-or-string: true
-                        ewmaAlpha:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-                            observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-                            the estimate would never incorporate new samples. Higher values weight recent samples
-                            more heavily.
-                            Defaults to 0.4.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        precopyPossibleFactor:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-                            MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-                            Defaults to 1.5.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
                         searchLocalMinima:
                           description: |-
                             SearchLocalMinima controls whether convergence actions wait for remaining bytes
@@ -17637,14 +17585,6 @@ var CRDsValidation map[string]string = map[string]string{
                             values reduce total migration time while potentially increasing downtime. Similarly,
                             larger values increase total migration time but could reduce downtime.
                             Defaults to 40.
-                          format: int64
-                          minimum: 0
-                          type: integer
-                        switchoverTimeout:
-                          description: |-
-                            SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-                            switchover to complete after being triggered before the migration is aborted.
-                            Defaults to 60.
                           format: int64
                           minimum: 0
                           type: integer
@@ -18461,28 +18401,6 @@ var CRDsValidation map[string]string = map[string]string{
                             Defaults to 2.
                           pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                           x-kubernetes-int-or-string: true
-                        ewmaAlpha:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-                            observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-                            the estimate would never incorporate new samples. Higher values weight recent samples
-                            more heavily.
-                            Defaults to 0.4.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        precopyPossibleFactor:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-                            MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-                            Defaults to 1.5.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
                         searchLocalMinima:
                           description: |-
                             SearchLocalMinima controls whether convergence actions wait for remaining bytes
@@ -18508,14 +18426,6 @@ var CRDsValidation map[string]string = map[string]string{
                             values reduce total migration time while potentially increasing downtime. Similarly,
                             larger values increase total migration time but could reduce downtime.
                             Defaults to 40.
-                          format: int64
-                          minimum: 0
-                          type: integer
-                        switchoverTimeout:
-                          description: |-
-                            SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-                            switchover to complete after being triggered before the migration is aborted.
-                            Defaults to 60.
                           format: int64
                           minimum: 0
                           type: integer

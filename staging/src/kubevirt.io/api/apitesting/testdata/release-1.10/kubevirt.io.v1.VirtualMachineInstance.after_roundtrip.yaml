@@ -800,12 +800,9 @@ status:
           steps: -5
         stallDetector:
           completionTimeoutFactor: "0"
-          ewmaAlpha: "0"
-          precopyPossibleFactor: "0"
           searchLocalMinima: true
           stallMargin: -11
           stallProgressTimeout: -20
-          switchoverTimeout: -17
       matchSELinuxLevelOnMigration: true
       maxDowntimeMs: 18446744073709551603
       network: networkValue
