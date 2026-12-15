@@ -22,6 +22,7 @@ package backendstorage
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -263,21 +264,19 @@ func RecoverFromBrokenMigration(client kubecli.KubevirtClient, migration *corev1
 
 func buildRecoveryJob(jobName, launcherImage string, migration *corev1.VirtualMachineInstanceMigration) *batchv1.Job {
 	return &batchv1.Job{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: jobName,
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(migration, corev1.VirtualMachineInstanceMigrationGroupVersionKind),
-			},
+		Name: jobName,
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(migration, corev1.VirtualMachineInstanceMigrationGroupVersionKind),
 		},
 		Spec: batchv1.JobSpec{
-			ActiveDeadlineSeconds:   pointer.P(int64(30)),
-			BackoffLimit:            pointer.P(int32(0)),
-			TTLSecondsAfterFinished: pointer.P(int32(30)),
+			ActiveDeadlineSeconds:   new(int64(30)),
+			BackoffLimit:            new(int32(0)),
+			TTLSecondsAfterFinished: new(int32(30)),
 			PodFailurePolicy: &batchv1.PodFailurePolicy{
 				Rules: []batchv1.PodFailurePolicyRule{{
 					Action: batchv1.PodFailurePolicyActionFailJob,
 					OnExitCodes: &batchv1.PodFailurePolicyOnExitCodesRequirement{
-						ContainerName: pointer.P("container"),
+						ContainerName: new("container"),
 						Operator:      "In",
 						Values:        []int32{42},
 					},
@@ -290,7 +289,7 @@ func buildRecoveryJob(jobName, launcherImage string, migration *corev1.VirtualMa
 				Spec: v1.PodSpec{
 					RestartPolicy: v1.RestartPolicyNever,
 					SecurityContext: &v1.PodSecurityContext{
-						RunAsNonRoot: pointer.P(true),
+						RunAsNonRoot: new(true),
 						SeccompProfile: &v1.SeccompProfile{
 							Type: v1.SeccompProfileTypeRuntimeDefault,
 						},
@@ -298,7 +297,7 @@ func buildRecoveryJob(jobName, launcherImage string, migration *corev1.VirtualMa
 					Containers: []v1.Container{{
 						Name: "container",
 						SecurityContext: &v1.SecurityContext{
-							AllowPrivilegeEscalation: pointer.P(false),
+							AllowPrivilegeEscalation: new(false),
 							Capabilities:             &v1.Capabilities{Drop: []v1.Capability{"ALL"}},
 						},
 						Image:   launcherImage,
@@ -312,10 +311,8 @@ func buildRecoveryJob(jobName, launcherImage string, migration *corev1.VirtualMa
 					}},
 					Volumes: []v1.Volume{{
 						Name: "backend-storage",
-						VolumeSource: v1.VolumeSource{
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								ClaimName: migration.Status.MigrationState.SourcePersistentStatePVCName,
-							},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							ClaimName: migration.Status.MigrationState.SourcePersistentStatePVCName,
 						},
 					}},
 				},
@@ -371,7 +368,7 @@ func HasPersistentEFI(vmiSpec *corev1.VirtualMachineInstanceSpec) bool {
 	return persistent != nil && *persistent
 }
 
-func IsBackendStorageNeeded(obj interface{}) bool {
+func IsBackendStorageNeeded(obj any) bool {
 	switch obj := obj.(type) {
 	case *corev1.VirtualMachine:
 		if obj.Spec.Template == nil {
@@ -401,7 +398,7 @@ func IsBackendStorageNeeded(obj interface{}) bool {
 }
 
 // HasLegacyBackendStorage reports whether obj needs the implicit API's VM-specific backend storage.
-func HasLegacyBackendStorage(obj interface{}) bool {
+func HasLegacyBackendStorage(obj any) bool {
 	if !IsBackendStorageNeeded(obj) {
 		return false
 	}
@@ -691,11 +688,9 @@ func (bs *BackendStorage) createPVC(vmi *corev1.VirtualMachineInstance, labels m
 	}
 
 	pvc := &v1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName:    basePVC(vmi) + "-",
-			OwnerReferences: ownerReferences,
-			Labels:          labels,
-		},
+		GenerateName:    basePVC(vmi) + "-",
+		OwnerReferences: ownerReferences,
+		Labels:          labels,
 		Spec: v1.PersistentVolumeClaimSpec{
 			AccessModes: []v1.PersistentVolumeAccessMode{accessMode},
 			Resources: v1.VolumeResourceRequirements{
@@ -759,13 +754,11 @@ func (bs *BackendStorage) createPVCFromTemplate(vmi *corev1.VirtualMachineInstan
 	labels[storagetypes.LabelApplyStorageProfile] = "true"
 
 	pvc := &v1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName:    basePVC(vmi) + "-",
-			OwnerReferences: declarativeOwnerReferences(vmi),
-			Labels:          labels,
-			Annotations:     template.ObjectMeta.Annotations,
-		},
-		Spec: *spec,
+		GenerateName:    basePVC(vmi) + "-",
+		OwnerReferences: declarativeOwnerReferences(vmi),
+		Labels:          labels,
+		Annotations:     template.ObjectMeta.Annotations,
+		Spec:            *spec,
 	}
 
 	pvc, err := bs.client.CoreV1().PersistentVolumeClaims(vmi.Namespace).Create(context.Background(), pvc, metav1.CreateOptions{})
@@ -809,9 +802,7 @@ func (bs *BackendStorage) AcquireVMStateLock(pvc *v1.PersistentVolumeClaim, hold
 	}
 
 	newLabels := make(map[string]string, len(pvc.Labels)+1)
-	for k, v := range pvc.Labels {
-		newLabels[k] = v
-	}
+	maps.Copy(newLabels, pvc.Labels)
 	newLabels[VMStateInUseByLabel] = holderUID
 
 	patchSet := patch.New()
