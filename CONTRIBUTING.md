@@ -72,20 +72,34 @@ section in the [Developer Guide](docs/getting-started.md).
 
 ### Automated testing of pull requests
 
-Automated testing is triggered on pull requests (PRs) opened by members of the KubeVirt organization, with the exception of _[draft pull requests](CONTRIBUTING.md#consider-opening-your-pull-request-as-draft)_. Pull requests opened by new contributors are initially marked with the label [`needs-ok-to-test`](https://github.com/kubevirt/kubevirt/labels/needs-ok-to-test) and are not automatically tested. Test lanes will be created after a member of the KubeVirt organization adds [`/ok-to-test`](https://prow.ci.kubevirt.io/command-help#ok_to_test) on the PR.
+Automated testing runs automatically on pull requests (PRs) opened by members of the KubeVirt organization, with the exception of _[draft pull requests](CONTRIBUTING.md#consider-opening-your-pull-request-as-draft)_. Pull requests opened by non-members are not tested automatically; a member of the KubeVirt organization can trigger the test lanes by commenting [`/test`](https://prow.ci.kubevirt.io/command-help#test) on the PR.
 
 For more information about our CI, please have a look at the [docs](https://github.com/kubevirt/project-infra/tree/main/docs) in the project-infra repository.
 
-### Consider opening your pull request as draft
-Not all pull requests are ready for review when they are created. This might be because the author wants to initiate a conversation or they might not be entirely sure whether the changes go in the right direction, or even because the changes are not complete.
+## Before you open a pull request
 
-Please consider creating such PRs as [Draft Pull Requests](https://github.blog/2019-02-14-introducing-draft-pull-requests/). Draft PRs are skipped by CI, which saves CI resources. It also means that reviewers are not automatically assigned and the community will understand that this PR is not yet ready for review.
+### Run the checks locally
 
-After you mark your draft pull request as ready for review, reviewers will be assigned and tests will be triggered if the ok-to-test label is present (see [above](CONTRIBUTING.md#automated-testing-of-pull-requests)).
+Run the automated checks locally before opening a pull request, and before
+pushing new changes to an existing one, so they pass before CI runs them:
 
-**Note that organization members can always trigger lanes manually by commenting [`/test`](https://prow.ci.kubevirt.io/command-help#test) on the pull request.**
+* `make test` runs the unit tests.
+* `make lint` runs the linters.
+* `make generate` regenerates generated code; run it when your change affects
+  generated output.
 
-## Contributor compliance with Developer Certificate Of Origin (DCO)
+Commit any files these commands regenerate: CI verifies that generated output
+is up to date, so a pull request that leaves it stale will fail.
+
+You can also run the end-to-end tests locally with `make functest`; see the
+[Testing](docs/getting-started.md#testing) section in the Developer Guide. CI
+runs these same checks, so running them first shortens the review cycle.
+
+Before you push, it is also recommended to review your own change locally
+(for example, with `git diff`) to catch leftover debugging code, unintended
+edits or stray files.
+
+### Contributor compliance with Developer Certificate Of Origin (DCO)
 
 We require every contributor to certify that they are legally permitted to contribute to our project.
 A contributor expresses this by consciously signing their commits, and by this act expressing that
@@ -99,7 +113,33 @@ Signed-off-by: John Doe <jdoe@example.org>
 
 This can be done by adding [`--signoff`](https://git-scm.com/docs/git-commit#Documentation/git-commit.txt---signoff) to your git command line.
 
-For commit message formatting guidelines, see [Commit message guidelines](docs/commit-message-guidelines.md).
+### Commit messages and pull request descriptions
+
+Write clear commit messages and pull request descriptions following the
+[commit message guidelines](docs/commit-message-guidelines.md) and the
+[pull request description guidelines](docs/pr-description-guidelines.md).
+
+### Disclose AI-assisted contributions
+
+AI tools can be a great help, and you are welcome to use them. Please keep in
+mind that anything you submit from your account is your contribution: review
+it, make sure you understand it, and stand behind it as if you had written
+every line yourself.
+
+When AI tools materially contributed to a change, disclose it with an
+`Assisted-by`, `Co-authored-by`, or `Generated-by` trailer naming the tool,
+placed before the `Signed-off-by` line. See the
+[KubeVirt AI Contribution Policy](https://github.com/kubevirt/community/blob/main/ai-contribution-policy.md)
+for the full disclosure requirements.
+
+### Consider opening your pull request as draft
+Not all pull requests are ready for review when they are created. This might be because the author wants to initiate a conversation or they might not be entirely sure whether the changes go in the right direction, or even because the changes are not complete.
+
+Please consider creating such PRs as [Draft Pull Requests](https://github.blog/2019-02-14-introducing-draft-pull-requests/). Draft PRs are skipped by CI, which saves CI resources. It also means that reviewers are not automatically assigned and the community will understand that this PR is not yet ready for review.
+
+After you mark your draft pull request as ready for review, reviewers will be assigned, and for organization members the test lanes will be triggered automatically (see [above](CONTRIBUTING.md#automated-testing-of-pull-requests)).
+
+**Note that organization members can always trigger lanes manually by commenting [`/test`](https://prow.ci.kubevirt.io/command-help#test) on the pull request.**
 
 ## Getting your code reviewed/merged
 
