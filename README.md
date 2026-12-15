@@ -101,17 +101,9 @@ of options:
 
 ### Submitting patches
 
-When sending patches to the project, the submitter is required to certify that
-they have the legal right to submit the code. This is achieved by adding a line
-
-    Signed-off-by: Real Name <email@address.com>
-
-to the bottom of every commit message. Existence of such a line certifies
-that the submitter has complied with the Developer's Certificate of Origin 1.1,
-(as defined in the file docs/developer-certificate-of-origin).
-
-This line can be automatically added to a commit in the correct format, by
-using the '-s' option to 'git commit'.
+Every commit must be signed off to certify compliance with the Developer
+Certificate of Origin. See the [contribution guide](CONTRIBUTING.md) for how
+to sign off your commits.
 
 ## License
 
