@@ -25,66 +25,56 @@ import (
 	"path/filepath"
 
 	"github.com/vishvananda/netlink"
-
-	"kubevirt.io/kubevirt/pkg/util"
 )
 
-type DHCPInterfaceCache struct {
-	cache *Cache
+// virtPrivateDir is the resolved, symlink-free form of util.VirtPrivateDir
+// ("/var/run/kubevirt-private"): /var/run is a symlink to /run in the launcher
+// container, so both name the same emptyDir (see rendervolumes.go, which mounts
+// "/run/kubevirt-private/..."). Using it means path resolution does not have to
+// traverse the /var/run symlink.
+const virtPrivateDir = "/run/kubevirt-private"
+
+// dhcpInterfaceCacheRoot is the virt-launcher container root as seen from the
+// privileged virt-handler. It is an untrusted anchor: a less-privileged process in
+// the launcher could plant symlinks under it, so writes and removals below it are
+// resolved strictly no-follow.
+func dhcpInterfaceCacheRoot(pid string) string {
+	return fmt.Sprintf("/proc/%s/root", pid)
 }
 
+func dhcpConfigFileName(ifaceName string) string {
+	return fmt.Sprintf("vif-cache-%s.json", ifaceName)
+}
+
+// ReadDHCPInterfaceCache reads the DHCP cache file from the launcher container root
+// (/proc/<pid>/root). Unlike the write and delete paths, it uses plain,
+// symlink-following access: the reader is the unprivileged DHCP server in
+// virt-launcher, so following a symlink grants it nothing it could not already reach.
 func ReadDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) (*DHCPConfig, error) {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+	cacheEntry, err := c.New(filepath.Join(dhcpInterfaceCacheRoot(pid), virtPrivateDir)).Entry(dhcpConfigFileName(ifaceName))
 	if err != nil {
 		return nil, err
 	}
-	return dhcpCache.Read()
-}
-
-func WriteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string, dhcpConfig *DHCPConfig) error {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
-	if err != nil {
-		return err
-	}
-	return dhcpCache.Write(dhcpConfig)
-}
-
-func DeleteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) error {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
-	if err != nil {
-		return err
-	}
-	return dhcpCache.Delete()
-}
-
-func NewDHCPInterfaceCache(creator cacheCreator, pid string) DHCPInterfaceCache {
-	podRootFilesystemPath := fmt.Sprintf("/proc/%s/root", pid)
-	return DHCPInterfaceCache{creator.New(filepath.Join(podRootFilesystemPath, util.VirtPrivateDir))}
-}
-
-func (d DHCPInterfaceCache) IfaceEntry(ifaceName string) (DHCPInterfaceCache, error) {
-	const dhcpConfigCacheFileFormat = "vif-cache-%s.json"
-	cacheFileName := fmt.Sprintf(dhcpConfigCacheFileFormat, ifaceName)
-	cache, err := d.cache.Entry(cacheFileName)
-	if err != nil {
-		return DHCPInterfaceCache{}, err
-	}
-
-	return DHCPInterfaceCache{&cache}, nil
-}
-
-func (d DHCPInterfaceCache) Read() (*DHCPConfig, error) {
 	cachedIface := &DHCPConfig{}
-	_, err := d.cache.Read(cachedIface)
+	_, err = cacheEntry.Read(cachedIface)
 	return cachedIface, err
 }
 
-func (d DHCPInterfaceCache) Write(dhcpConfig *DHCPConfig) error {
-	return d.cache.Write(dhcpConfig)
+// WriteDHCPInterfaceCache writes the DHCP cache file into the launcher container
+// root. It runs in privileged virt-handler against a root it does not control, so it
+// goes through an AnchoredCache that resolves the path no-follow.
+func WriteDHCPInterfaceCache(c anchoredCacheCreator, pid, ifaceName string, dhcpConfig *DHCPConfig) error {
+	return c.NewAnchored(dhcpInterfaceCacheRoot(pid), virtPrivateDir).
+		Entry(dhcpConfigFileName(ifaceName)).
+		Write(dhcpConfig)
 }
 
-func (d DHCPInterfaceCache) Delete() error {
-	return d.cache.Delete()
+// DeleteDHCPInterfaceCache removes the DHCP cache file on interface hot-unplug. Like
+// the write, it runs in privileged virt-handler and resolves the path no-follow.
+func DeleteDHCPInterfaceCache(c anchoredCacheCreator, pid, ifaceName string) error {
+	return c.NewAnchored(dhcpInterfaceCacheRoot(pid), virtPrivateDir).
+		Entry(dhcpConfigFileName(ifaceName)).
+		Delete()
 }
 
 type DHCPConfig struct {

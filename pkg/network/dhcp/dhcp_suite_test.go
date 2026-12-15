@@ -20,6 +20,7 @@ package dhcp
 
 import (
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -38,7 +39,7 @@ type tempCacheCreator struct {
 	tmpDir string
 }
 
-func (c *tempCacheCreator) New(filePath string) *cache.Cache {
+func (c *tempCacheCreator) initTmpDir() {
 	c.once.Do(func() {
 		tmpDir, err := os.MkdirTemp("", "temp-cache")
 		if err != nil {
@@ -46,5 +47,19 @@ func (c *tempCacheCreator) New(filePath string) *cache.Cache {
 		}
 		c.tmpDir = tmpDir
 	})
+}
+
+func (c *tempCacheCreator) New(filePath string) *cache.Cache {
+	c.initTmpDir()
 	return cache.NewCustomCache(filePath, kfs.NewWithRootPath(c.tmpDir))
+}
+
+func (c *tempCacheCreator) NewAnchored(rootBase, filePath string) *cache.AnchoredCache {
+	c.initTmpDir()
+	// The anchored write path uses real syscalls, so anchor it inside the temp dir.
+	realRoot := filepath.Join(c.tmpDir, rootBase)
+	if err := os.MkdirAll(filepath.Join(realRoot, filePath), 0o750); err != nil {
+		panic("Unable to create temp cache root directory")
+	}
+	return cache.NewCustomAnchoredCache(realRoot, filePath)
 }
