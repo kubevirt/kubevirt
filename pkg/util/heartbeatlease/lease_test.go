@@ -28,19 +28,44 @@ func TestName(t *testing.T) {
 	if got := Name("worker-1"); got != "kubevirt-heartbeat-worker-1" {
 		t.Fatalf("Name() = %q", got)
 	}
+	if !Fits("worker-1") {
+		t.Fatal("worker-1 should fit")
+	}
+	if Fits("") {
+		t.Fatal("an empty node name should not fit")
+	}
 
-	long := strings.Repeat("n", maxNameLength)
-	got := Name(long)
-	if len(got) > maxNameLength {
-		t.Fatalf("hashed name length = %d", len(got))
+	borderline := strings.Repeat("n", MaxNameLength-len(NamePrefix))
+	if !Fits(borderline) || len(Name(borderline)) != MaxNameLength {
+		t.Fatalf("a %d character name should fit", MaxNameLength)
 	}
-	if !strings.HasPrefix(got, NamePrefix) {
-		t.Fatalf("hashed name %q does not start with %s", got, NamePrefix)
+	long := borderline + "n"
+	if got := Name(long); got != NamePrefix+long {
+		t.Fatalf("Name() changed a long node name: %q", got)
 	}
-	if got == NamePrefix+long {
-		t.Fatal("a too-long node name was not hashed")
+	if Fits(long) {
+		t.Fatal("a name longer than 253 characters should not fit")
 	}
-	if Name(long) != got {
-		t.Fatal("hashed name is not stable")
+}
+
+func TestLongNamePrefixDoesNotMatchCanonicalNames(t *testing.T) {
+	if strings.HasPrefix(NamePrefix, LongNamePrefix) || strings.HasPrefix(LongNamePrefix, NamePrefix) {
+		t.Fatalf("prefixes overlap: %q and %q", NamePrefix, LongNamePrefix)
+	}
+	// A 64 character node name produces an 83 character Lease name. The old
+	// hashed form was also 83 characters, so a length check could not tell
+	// them apart. The overflow prefix must not match this name.
+	canonical := Name(strings.Repeat("a", 64))
+	if len(canonical) != len(NamePrefix)+64 {
+		t.Fatalf("length = %d", len(canonical))
+	}
+	if strings.HasPrefix(canonical, LongNamePrefix) {
+		t.Fatalf("%q starts with the overflow prefix", canonical)
+	}
+	if !IsHeartbeatName(canonical) || !IsHeartbeatName(LongNamePrefix+"abc") {
+		t.Fatal("both heartbeat forms should match")
+	}
+	if IsHeartbeatName(SuppressionLeaseName) || IsHeartbeatName("kubevirt-hb") {
+		t.Fatal("suppression lease and a prefix without the dash should not match")
 	}
 }

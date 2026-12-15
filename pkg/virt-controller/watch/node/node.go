@@ -592,7 +592,7 @@ func (c *Controller) freshHeartbeatLeasePresent() bool {
 	}
 	for _, obj := range c.leaseStore.List() {
 		lease, ok := obj.(*coordinationv1.Lease)
-		if !ok || lease.Namespace != c.namespace || !strings.HasPrefix(lease.Name, heartbeatlease.NamePrefix) {
+		if !ok || lease.Namespace != c.namespace || !heartbeatlease.IsHeartbeatName(lease.Name) {
 			continue
 		}
 		if c.leaseObjectSignal(lease) == heartbeatFresh {
@@ -705,28 +705,79 @@ func (c *Controller) lookupLease(name string) (*coordinationv1.Lease, bool, erro
 	return lease, true, nil
 }
 
+// deleteHeartbeatLease removes this node's heartbeat Leases. A generated
+// kubevirt-hb- Lease is matched by kubevirt.io/node. The canonical name is
+// also removed when its annotation is empty or names this node. A canonical
+// Lease annotated for a different node is left in place.
 func (c *Controller) deleteHeartbeatLease(nodeName string) error {
 	if c.namespace == "" || nodeName == "" {
 		return nil
 	}
-	name := heartbeatlease.Name(nodeName)
-	_, exists, err := c.lookupLease(name)
-	if err != nil || !exists {
-		return err
+	names := map[string]struct{}{}
+	for _, lease := range c.heartbeatLeasesFor(nodeName) {
+		names[lease.Name] = struct{}{}
 	}
-	err = c.clientset.CoordinationV1().Leases(c.namespace).Delete(context.Background(), name, metav1.DeleteOptions{})
-	if apierrors.IsNotFound(err) {
-		return nil
+	if heartbeatlease.Fits(nodeName) {
+		canonical := heartbeatlease.Name(nodeName)
+		lease, exists, err := c.lookupLease(canonical)
+		if err != nil {
+			return err
+		}
+		if exists {
+			ann := lease.Annotations[heartbeatlease.NodeAnnotation]
+			if ann == "" || ann == nodeName {
+				names[canonical] = struct{}{}
+			}
+		}
 	}
-	return err
+
+	var firstErr error
+	for name := range names {
+		err := c.clientset.CoordinationV1().Leases(c.namespace).Delete(context.Background(), name, metav1.DeleteOptions{})
+		if apierrors.IsNotFound(err) || err == nil {
+			continue
+		}
+		if firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }
 
+// leaseSignal reports this node's heartbeat Lease. Any fresh match wins.
+// The object name is not enough: the annotation has to name this node.
 func (c *Controller) leaseSignal(nodeName string) heartbeatSignal {
-	lease, exists, err := c.lookupLease(heartbeatlease.Name(nodeName))
-	if err != nil || !exists {
+	matches := c.heartbeatLeasesFor(nodeName)
+	if len(matches) == 0 {
 		return heartbeatMissing
 	}
-	return c.leaseObjectSignal(lease)
+	for _, lease := range matches {
+		if c.leaseObjectSignal(lease) == heartbeatFresh {
+			return heartbeatFresh
+		}
+	}
+	return heartbeatStale
+}
+
+// heartbeatLeasesFor returns heartbeat Leases whose kubevirt.io/node
+// annotation is nodeName. A Lease named like this node but annotated for
+// another node does not count.
+func (c *Controller) heartbeatLeasesFor(nodeName string) []*coordinationv1.Lease {
+	if c.leaseStore == nil || nodeName == "" {
+		return nil
+	}
+	var matches []*coordinationv1.Lease
+	for _, obj := range c.leaseStore.List() {
+		lease, ok := obj.(*coordinationv1.Lease)
+		if !ok || lease.Namespace != c.namespace || !heartbeatlease.IsHeartbeatName(lease.Name) {
+			continue
+		}
+		if lease.Annotations[heartbeatlease.NodeAnnotation] != nodeName {
+			continue
+		}
+		matches = append(matches, lease)
+	}
+	return matches
 }
 
 func (c *Controller) leaseObjectSignal(lease *coordinationv1.Lease) heartbeatSignal {

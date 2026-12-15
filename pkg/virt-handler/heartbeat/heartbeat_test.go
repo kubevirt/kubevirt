@@ -22,6 +22,7 @@ package heartbeat
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -385,6 +386,93 @@ var _ = Describe("Heartbeat", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(node.Labels).To(HaveKeyWithValue(virtv1.NodeSchedulable, "false"))
 			Expect(node.Annotations[virtv1.VirtHandlerHeartbeat]).To(BeEmpty())
+		})
+
+		It("should create one overflow lease and reuse it when the node name does not fit", func() {
+			host := strings.Repeat("n", 240)
+			Expect(heartbeatlease.Fits(host)).To(BeFalse())
+			_, err := fakeClient.CoreV1().Nodes().Create(context.Background(), &v1.Node{
+				ObjectMeta: metav1.ObjectMeta{Name: host},
+			}, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			fakeClient.PrependReactor("create", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				lease := action.(k8stesting.CreateAction).GetObject().(*coordinationv1.Lease)
+				if lease.GenerateName != "" && lease.Name == "" {
+					lease.Name = lease.GenerateName + "abc"
+				}
+				return false, nil, nil
+			})
+
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), host, "/var/lib/kubelet")
+			heartbeat.do()
+
+			list, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).List(context.Background(), metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(list.Items).To(HaveLen(1))
+			Expect(list.Items[0].Name).To(HavePrefix(heartbeatlease.LongNamePrefix))
+			Expect(list.Items[0].Annotations).To(HaveKeyWithValue(heartbeatlease.NodeAnnotation, host))
+			firstRenew := list.Items[0].Spec.RenewTime.Time
+			firstName := list.Items[0].Name
+
+			time.Sleep(2 * time.Millisecond)
+			heartbeat.do()
+
+			list, err = fakeClient.CoordinationV1().Leases(heartbeatNamespace).List(context.Background(), metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(list.Items).To(HaveLen(1))
+			Expect(list.Items[0].Name).To(Equal(firstName))
+			Expect(list.Items[0].Spec.RenewTime.Time).To(BeTemporally(">", firstRenew))
+		})
+
+		It("should reuse an existing overflow lease instead of creating another", func() {
+			host := strings.Repeat("n", 240)
+			existingName := heartbeatlease.LongNamePrefix + "existing"
+			_, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).Create(context.Background(), &coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      existingName,
+					Namespace: heartbeatNamespace,
+					Labels: map[string]string{
+						heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+					},
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: host,
+					},
+				},
+			}, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			_, err = fakeClient.CoordinationV1().Leases(heartbeatNamespace).Create(context.Background(), &coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.LongNamePrefix + "later",
+					Namespace: heartbeatNamespace,
+					Labels: map[string]string{
+						heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+					},
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: host,
+					},
+				},
+			}, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			creates := 0
+			fakeClient.PrependReactor("create", "leases", func(k8stesting.Action) (bool, runtime.Object, error) {
+				creates++
+				return false, nil, nil
+			})
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), host, "/var/lib/kubelet")
+			heartbeat.do()
+
+			Expect(creates).To(Equal(0))
+			list, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).List(context.Background(), metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(list.Items).To(HaveLen(2))
+			lease, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).Get(context.Background(), existingName, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(lease.Spec.RenewTime).NotTo(BeNil())
+			laterName := heartbeatlease.LongNamePrefix + "later"
+			later, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).Get(context.Background(), laterName, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(later.Spec.RenewTime).To(BeNil())
 		})
 
 		It("should refresh the annotation on stop while the gate is off", func() {

@@ -442,6 +442,9 @@ var _ = Describe("Node controller with", func() {
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      heartbeatlease.Name(nodeName),
 					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: nodeName,
+					},
 				},
 				Spec: coordinationv1.LeaseSpec{RenewTime: renewTime},
 			}
@@ -484,6 +487,52 @@ var _ = Describe("Node controller with", func() {
 			node := NewHealthyNode("testnode")
 			old := time.Now().Add(-10 * time.Minute)
 			addLease(node.Name, &old)
+			addNode(node)
+
+			sanityExecute()
+		})
+
+		It("should ignore a fresh lease whose node annotation is a different node", func() {
+			enableGate()
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
+			now := time.Now()
+			stamp := metav1.NewMicroTime(now)
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.Name(node.Name),
+					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: "other-node",
+					},
+				},
+				Spec: coordinationv1.LeaseSpec{RenewTime: &stamp},
+			})).To(Succeed())
+			addNode(node)
+			expectUnschedulablePatch()
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, NodeUnresponsiveReason)
+		})
+
+		It("should stay healthy when a fresh overflow lease matches the node", func() {
+			enableGate()
+			nodeName := strings.Repeat("n", 240)
+			Expect(heartbeatlease.Fits(nodeName)).To(BeFalse())
+			node := NewHealthyNode(nodeName)
+			delete(node.Annotations, v1.VirtHandlerHeartbeat)
+			now := time.Now()
+			stamp := metav1.NewMicroTime(now)
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.LongNamePrefix + "abc",
+					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: nodeName,
+					},
+				},
+				Spec: coordinationv1.LeaseSpec{RenewTime: &stamp},
+			})).To(Succeed())
 			addNode(node)
 
 			sanityExecute()
@@ -638,6 +687,35 @@ var _ = Describe("Node controller with", func() {
 			Expect(err).To(HaveOccurred())
 		})
 
+		It("should store a suppression deadline when the only fresh lease is an overflow lease", func() {
+			nodeName := strings.Repeat("n", 240)
+			now := time.Now()
+			stamp := metav1.NewMicroTime(now)
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.LongNamePrefix + "abc",
+					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: nodeName,
+					},
+				},
+				Spec: coordinationv1.LeaseSpec{RenewTime: &stamp},
+			})).To(Succeed())
+			cfg := &v1.KubeVirtConfiguration{
+				DeveloperConfiguration: &v1.DeveloperConfiguration{},
+			}
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			controller.clusterConfig = clusterConfig
+			controller.leaseGate = false
+			controller.leaseSynced = func() bool { return true }
+			controller.onConfigChange()
+
+			lease, err := kubeClient.CoordinationV1().Leases("kubevirt").Get(
+				context.Background(), heartbeatlease.SuppressionLeaseName, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(lease.Annotations[heartbeatlease.SuppressUntilAnnotation]).NotTo(BeEmpty())
+		})
+
 		It("should store a suppression deadline when a fresh heartbeat lease exists and the gate is already off", func() {
 			nodeName := "testnode"
 			now := time.Now()
@@ -694,6 +772,15 @@ var _ = Describe("Node controller with", func() {
 				},
 			}
 			Expect(controller.leaseStore.Add(suppression)).To(Succeed())
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.Name("other-node"),
+					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: "other-node",
+					},
+				},
+			})).To(Succeed())
 
 			var deleted []string
 			kubeClient.Fake.PrependReactor("delete", "leases", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
@@ -704,6 +791,83 @@ var _ = Describe("Node controller with", func() {
 
 			sanityExecute()
 			Expect(deleted).To(ConsistOf(heartbeatlease.Name(node.Name)))
+		})
+
+		It("should delete an overflow heartbeat lease when the node is gone", func() {
+			nodeName := strings.Repeat("n", 240)
+			node := NewHealthyNode(nodeName)
+			addNode(node)
+			overflowName := heartbeatlease.LongNamePrefix + "abc"
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      overflowName,
+					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: nodeName,
+					},
+				},
+			})).To(Succeed())
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.SuppressionLeaseName,
+					Namespace: "kubevirt",
+				},
+			})).To(Succeed())
+
+			var deleted []string
+			kubeClient.Fake.PrependReactor("delete", "leases", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
+				deleted = append(deleted, action.(k8stesting.DeleteAction).GetName())
+				return true, nil, nil
+			})
+			deleteNode(node.DeepCopy())
+
+			sanityExecute()
+			Expect(deleted).To(ConsistOf(overflowName))
+		})
+
+		It("should delete a canonical heartbeat lease that has no node annotation", func() {
+			node := NewHealthyNode("testnode")
+			addNode(node)
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.Name(node.Name),
+					Namespace: "kubevirt",
+				},
+			})).To(Succeed())
+
+			var deleted []string
+			kubeClient.Fake.PrependReactor("delete", "leases", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
+				deleted = append(deleted, action.(k8stesting.DeleteAction).GetName())
+				return true, nil, nil
+			})
+			deleteNode(node.DeepCopy())
+
+			sanityExecute()
+			Expect(deleted).To(ConsistOf(heartbeatlease.Name(node.Name)))
+		})
+
+		It("should leave a canonical lease annotated for a different node", func() {
+			node := NewHealthyNode("testnode")
+			addNode(node)
+			Expect(controller.leaseStore.Add(&coordinationv1.Lease{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      heartbeatlease.Name(node.Name),
+					Namespace: "kubevirt",
+					Annotations: map[string]string{
+						heartbeatlease.NodeAnnotation: "other-node",
+					},
+				},
+			})).To(Succeed())
+
+			var deleted []string
+			kubeClient.Fake.PrependReactor("delete", "leases", func(action k8stesting.Action) (handled bool, obj runtime.Object, err error) {
+				deleted = append(deleted, action.(k8stesting.DeleteAction).GetName())
+				return true, nil, nil
+			})
+			deleteNode(node.DeepCopy())
+
+			sanityExecute()
+			Expect(deleted).To(BeEmpty())
 		})
 
 		It("should honor a suppression deadline stored by another leader", func() {

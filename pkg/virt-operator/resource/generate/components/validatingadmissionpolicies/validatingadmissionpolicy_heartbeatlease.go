@@ -43,22 +43,24 @@ const (
 	// its own heartbeat object.
 	HeartbeatLeaseErr = "virt-handler may only write a heartbeat Lease"
 	// HeartbeatLeaseNodeErr is returned when the Lease is not bound to the
-	// authenticated node. The object name may be a hash, so the node name lives
-	// in an annotation.
+	// authenticated node. The node name lives in an annotation because a label
+	// cannot hold a name longer than 63 characters.
 	HeartbeatLeaseNodeErr = "virt-handler may only write the heartbeat Lease for its own node"
 
 	nodeNameExtraKey = "authentication.kubernetes.io/node-name"
 )
 
-// heartbeatLeaseAllowedExpr accepts a Lease whose name starts with the heartbeat
-// prefix and that carries the heartbeat component label. JSON merge patch is
-// admitted as UPDATE, so both CREATE and UPDATE use this expression.
+// heartbeatLeaseAllowedExpr accepts a Lease whose name starts with either
+// heartbeat prefix and that carries the heartbeat component label. The node
+// expression then decides which prefix this caller may use. JSON merge patch
+// is admitted as UPDATE, so both CREATE and UPDATE use this expression.
 func heartbeatLeaseAllowedExpr() string {
 	return fmt.Sprintf(
-		`has(object.metadata.name) && object.metadata.name.startsWith(%q) && `+
+		`has(object.metadata.name) && (object.metadata.name.startsWith(%q) || object.metadata.name.startsWith(%q)) && `+
 			`has(object.metadata.labels) && %q in object.metadata.labels && `+
 			`object.metadata.labels[%q] == %q`,
 		heartbeatlease.NamePrefix,
+		heartbeatlease.LongNamePrefix,
 		heartbeatlease.ComponentLabel,
 		heartbeatlease.ComponentLabel,
 		heartbeatlease.ComponentValue,
@@ -67,34 +69,35 @@ func heartbeatLeaseAllowedExpr() string {
 
 // heartbeatLeaseNodeExpr binds the Lease to the authenticated node.
 // kubevirt.io/node must match authentication.kubernetes.io/node-name.
-// The object name must be that node name, or, when the raw name does not fit
-// in 253 characters, the hashed form. CEL cannot compute the hash.
+// A name that fits must be kubevirt-heartbeat- plus that node name.
+// A name that does not fit must start with kubevirt-hb-. That prefix is not
+// a prefix of kubevirt-heartbeat-, so it cannot be another node's Lease.
 // A request with no node identity is denied.
 func heartbeatLeaseNodeExpr() string {
 	ann := heartbeatlease.NodeAnnotation
 	prefix := heartbeatlease.NamePrefix
-	hashedLen := len(prefix) + 64
+	longPrefix := heartbeatlease.LongNamePrefix
 	return fmt.Sprintf(
 		`has(request.userInfo.extra) && %q in request.userInfo.extra && `+
 			`request.userInfo.extra[%q].size() > 0 && `+
 			`has(object.metadata.annotations) && %q in object.metadata.annotations && `+
 			`object.metadata.annotations[%q] == request.userInfo.extra[%q][0] && `+
-			`has(object.metadata.name) && (`+
+			`has(object.metadata.name) && size(object.metadata.name) <= %d && (`+
 			`object.metadata.name == %q + request.userInfo.extra[%q][0] || `+
 			`(size(%q + request.userInfo.extra[%q][0]) > %d && `+
-			`object.metadata.name.startsWith(%q) && size(object.metadata.name) == %d))`,
+			`object.metadata.name.startsWith(%q)))`,
 		nodeNameExtraKey,
 		nodeNameExtraKey,
 		ann,
 		ann,
 		nodeNameExtraKey,
+		heartbeatlease.MaxNameLength,
 		prefix,
 		nodeNameExtraKey,
 		prefix,
 		nodeNameExtraKey,
-		253,
-		prefix,
-		hashedLen,
+		heartbeatlease.MaxNameLength,
+		longPrefix,
 	)
 }
 

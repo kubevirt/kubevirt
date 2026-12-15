@@ -122,15 +122,27 @@ var _ = Describe("Heartbeat lease ValidatingAdmissionPolicy", func() {
 		Expect(admitHeartbeatLease(heartbeatlease.Name("worker-1"), handlerUser, "worker-1", heartbeatLabels)).To(Succeed())
 	})
 
-	It("allows a hashed heartbeat lease for the authenticated node", func() {
+	It("allows an overflow lease when the node name does not fit", func() {
 		nodeName := strings.Repeat("n", 240)
-		Expect(heartbeatlease.Name(nodeName)).NotTo(Equal(heartbeatlease.NamePrefix + nodeName))
-		Expect(admitHeartbeatLease(heartbeatlease.Name(nodeName), handlerUser, nodeName, heartbeatLabels)).To(Succeed())
+		Expect(heartbeatlease.Fits(nodeName)).To(BeFalse())
+		name := heartbeatlease.LongNamePrefix + "abc"
+		Expect(admitHeartbeatLease(name, handlerUser, nodeName, heartbeatLabels)).To(Succeed())
 	})
 
-	It("denies a short node writing a hashed lease name", func() {
-		longName := strings.Repeat("n", 240)
-		err := admitHeartbeatLease(heartbeatlease.Name(longName), handlerUser, "worker-1", heartbeatLabels)
+	It("denies a short node writing an overflow lease name", func() {
+		err := admitHeartbeatLease(heartbeatlease.LongNamePrefix+"abc", handlerUser, "worker-1", heartbeatLabels)
+		Expect(err).To(MatchError(ContainSubstring(vap.HeartbeatLeaseNodeErr)))
+	})
+
+	It("denies a long node writing another node's canonical lease", func() {
+		nodeName := strings.Repeat("n", 240)
+		err := admitHeartbeatLease(heartbeatlease.Name("worker-1"), handlerUser, nodeName, heartbeatLabels)
+		Expect(err).To(MatchError(ContainSubstring(vap.HeartbeatLeaseNodeErr)))
+
+		// A 64 character node name is 83 characters with the prefix. The old
+		// hashed form was the same length, so a long node could create it.
+		victim := strings.Repeat("a", 64)
+		err = admitHeartbeatLease(heartbeatlease.Name(victim), handlerUser, nodeName, heartbeatLabels)
 		Expect(err).To(MatchError(ContainSubstring(vap.HeartbeatLeaseNodeErr)))
 	})
 

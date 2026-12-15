@@ -226,8 +226,10 @@ func newHandlerRole(namespace string) *rbacv1.Role {
 			},
 			{
 				// resourceNames cannot pin one Lease at generate time. The
-				// heartbeat ValidatingAdmissionPolicy limits these verbs to
-				// kubevirt-heartbeat-* objects.
+				// heartbeat ValidatingAdmissionPolicy limits these writes to
+				// kubevirt-heartbeat-* and kubevirt-hb-* objects. list is how
+				// a restarted virt-handler finds the kubevirt-hb- Lease it
+				// already created.
 				APIGroups: []string{
 					"coordination.k8s.io",
 				},
@@ -235,7 +237,7 @@ func newHandlerRole(namespace string) *rbacv1.Role {
 					"leases",
 				},
 				Verbs: []string{
-					"get", "create", "patch",
+					"get", "list", "create", "patch",
 				},
 			},
 		},

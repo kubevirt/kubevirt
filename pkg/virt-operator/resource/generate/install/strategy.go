@@ -610,7 +610,7 @@ func GenerateCurrentInstallStrategy(config *operatorutil.KubeVirtDeploymentConfi
 
 	// The handler Role can create and patch any Lease in the install namespace.
 	// This policy, not the node-restriction binding, limits those writes to
-	// kubevirt-heartbeat-* objects.
+	// kubevirt-heartbeat-* and kubevirt-hb-* objects.
 	strategy.validatingAdmissionPolicyBindings = append(strategy.validatingAdmissionPolicyBindings, vap.NewHeartbeatLeaseValidatingAdmissionPolicyBinding())
 	strategy.validatingAdmissionPolicies = append(strategy.validatingAdmissionPolicies, vap.NewHeartbeatLeaseValidatingAdmissionPolicy(virtHandlerServiceAccount))
 

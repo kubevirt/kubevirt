@@ -25,7 +25,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,6 +75,9 @@ type HeartBeat struct {
 	// leaseGate is the last observed HeartbeatLease value. The registration
 	// callback is not a transition.
 	leaseGate bool
+	// overflowLeaseName is the kubevirt-hb- Lease this process renews when
+	// kubevirt-heartbeat-<node> does not fit in 253 characters.
+	overflowLeaseName string
 }
 
 func NewHeartBeat(clientset k8scli.CoreV1Interface, deviceManager device_manager.DeviceControllerInterface, clusterConfig *virtconfig.ClusterConfig, host string, kubeletRoot string, leases coordcli.LeaseInterface, namespace string, nodeStore cache.Store) *HeartBeat {
@@ -287,9 +292,11 @@ func (h *HeartBeat) patchNode(schedulable string, cpuManagerEnabled bool, includ
 	return nil
 }
 
-// renewLease writes this node's heartbeat Lease. A later failure does not
-// resume the annotation: the first success in this process is enough to
-// switch. The Lease is not deleted when renewal stops.
+// renewLease writes this node's heartbeat Lease. A name that fits is
+// kubevirt-heartbeat-<node>. A name that does not fit is one kubevirt-hb-
+// Lease, created once and then reused. A later failure does not resume the
+// annotation: the first success in this process is enough to switch. The
+// Lease is not deleted when renewal stops.
 func (h *HeartBeat) renewLease() {
 	if !h.clusterConfig.HeartbeatLeaseEnabled() {
 		return
@@ -301,48 +308,23 @@ func (h *HeartBeat) renewLease() {
 	}
 
 	now := metav1.NewMicroTime(time.Now())
-	name := heartbeatlease.Name(h.host)
 	spec := coordinationv1.LeaseSpec{
 		HolderIdentity:       new(h.host),
 		LeaseDurationSeconds: pointer.P(heartbeatlease.DurationSeconds),
 		RenewTime:            &now,
 	}
-	data, err := json.Marshal(map[string]any{
-		"metadata": map[string]any{
-			"labels": map[string]string{
-				heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
-			},
-			"annotations": map[string]string{
-				heartbeatlease.NodeAnnotation: h.host,
-			},
-		},
-		"spec": spec,
-	})
+	data, err := heartbeatLeasePatch(h.host, spec)
 	if err != nil {
-		log.DefaultLogger().Reason(err).Errorf("Can't marshal heartbeat lease %s", name)
+		log.DefaultLogger().Reason(err).Errorf("Can't marshal heartbeat lease for node %s", h.host)
 		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
 		return
 	}
 
-	_, err = h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
-	if errors.IsNotFound(err) {
-		lease := &coordinationv1.Lease{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: h.namespace,
-				Labels: map[string]string{
-					heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
-				},
-				Annotations: map[string]string{
-					heartbeatlease.NodeAnnotation: h.host,
-				},
-			},
-			Spec: spec,
-		}
-		_, err = h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
-		if errors.IsAlreadyExists(err) {
-			_, err = h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
-		}
+	name := heartbeatlease.Name(h.host)
+	if heartbeatlease.Fits(h.host) {
+		err = h.patchOrCreateLease(name, data, spec)
+	} else {
+		name, err = h.renewOverflowLease(data, spec)
 	}
 	if err != nil {
 		log.DefaultLogger().Reason(err).Errorf("Can't renew heartbeat lease %s/%s", h.namespace, name)
@@ -353,6 +335,134 @@ func (h *HeartBeat) renewLease() {
 	metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalSuccess)
 	h.mu.Lock()
 	h.leaseRenewed = true
+	if !heartbeatlease.Fits(h.host) && name != "" {
+		h.overflowLeaseName = name
+	}
+	h.mu.Unlock()
+}
+
+func heartbeatLeasePatch(nodeName string, spec coordinationv1.LeaseSpec) ([]byte, error) {
+	return json.Marshal(map[string]any{
+		"metadata": map[string]any{
+			"labels": map[string]string{
+				heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+			},
+			"annotations": map[string]string{
+				heartbeatlease.NodeAnnotation: nodeName,
+			},
+		},
+		"spec": spec,
+	})
+}
+
+func (h *HeartBeat) newHeartbeatLease(name, generateName string, spec coordinationv1.LeaseSpec) *coordinationv1.Lease {
+	return &coordinationv1.Lease{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:         name,
+			GenerateName: generateName,
+			Namespace:    h.namespace,
+			Labels: map[string]string{
+				heartbeatlease.ComponentLabel: heartbeatlease.ComponentValue,
+			},
+			Annotations: map[string]string{
+				heartbeatlease.NodeAnnotation: h.host,
+			},
+		},
+		Spec: spec,
+	}
+}
+
+func (h *HeartBeat) patchOrCreateLease(name string, data []byte, spec coordinationv1.LeaseSpec) error {
+	_, err := h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+	if errors.IsNotFound(err) {
+		_, err = h.leases.Create(context.Background(), h.newHeartbeatLease(name, "", spec), metav1.CreateOptions{})
+		if errors.IsAlreadyExists(err) {
+			_, err = h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+		}
+	}
+	return err
+}
+
+// renewOverflowLease renews one kubevirt-hb- Lease for this node. The name is
+// remembered after the first success. A restart lists the labeled Leases and
+// reuses one whose annotation is this node. Several matches renew the first
+// name in sorted order, so the choice stays stable.
+func (h *HeartBeat) renewOverflowLease(data []byte, spec coordinationv1.LeaseSpec) (string, error) {
+	name := h.cachedOverflowLeaseName()
+	if name == "" {
+		found, err := h.findOverflowLease()
+		if err != nil {
+			return "", err
+		}
+		name = found
+	}
+	if name != "" {
+		_, err := h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
+		if err == nil {
+			return name, nil
+		}
+		if !errors.IsNotFound(err) {
+			return name, err
+		}
+		h.clearOverflowLeaseName()
+	}
+
+	created, err := h.createOverflowLease(spec)
+	if err != nil {
+		return heartbeatlease.LongNamePrefix, err
+	}
+	return created.Name, nil
+}
+
+func (h *HeartBeat) createOverflowLease(spec coordinationv1.LeaseSpec) (*coordinationv1.Lease, error) {
+	lease := h.newHeartbeatLease("", heartbeatlease.LongNamePrefix, spec)
+	created, err := h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
+	if errors.IsAlreadyExists(err) {
+		lease = h.newHeartbeatLease("", heartbeatlease.LongNamePrefix, spec)
+		created, err = h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
+	}
+	if err != nil {
+		return nil, err
+	}
+	if created == nil || created.Name == "" {
+		return nil, fmt.Errorf("heartbeat lease create returned an empty name")
+	}
+	return created, nil
+}
+
+func (h *HeartBeat) findOverflowLease() (string, error) {
+	selector := heartbeatlease.ComponentLabel + "=" + heartbeatlease.ComponentValue
+	list, err := h.leases.List(context.Background(), metav1.ListOptions{LabelSelector: selector})
+	if err != nil {
+		return "", err
+	}
+	var names []string
+	for i := range list.Items {
+		lease := &list.Items[i]
+		if !strings.HasPrefix(lease.Name, heartbeatlease.LongNamePrefix) {
+			continue
+		}
+		if lease.Annotations[heartbeatlease.NodeAnnotation] != h.host {
+			continue
+		}
+		names = append(names, lease.Name)
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return "", nil
+	}
+	return names[0], nil
+}
+
+func (h *HeartBeat) cachedOverflowLeaseName() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.overflowLeaseName
+}
+
+func (h *HeartBeat) clearOverflowLeaseName() {
+	h.mu.Lock()
+	h.overflowLeaseName = ""
 	h.mu.Unlock()
 }
 

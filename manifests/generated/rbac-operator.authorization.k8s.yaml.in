@@ -160,6 +160,7 @@ rules:
   - leases
   verbs:
   - get
+  - list
   - create
   - patch
 - apiGroups:

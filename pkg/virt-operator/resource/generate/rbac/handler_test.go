@@ -25,7 +25,7 @@ import (
 )
 
 var _ = Describe("handler role", func() {
-	It("grants get, create, and patch on leases", func() {
+	It("grants get, list, create, and patch on leases", func() {
 		role := newHandlerRole("kubevirt")
 
 		var verbs []string
@@ -35,6 +35,6 @@ var _ = Describe("handler role", func() {
 				verbs = append(verbs, rule.Verbs...)
 			}
 		}
-		Expect(verbs).To(ConsistOf("get", "create", "patch"))
+		Expect(verbs).To(ConsistOf("get", "list", "create", "patch"))
 	})
 })
