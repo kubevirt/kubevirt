@@ -19,8 +19,6 @@
 package disk_test
 
 import (
-	"errors"
-
 	"libvirt.org/go/libvirtxml"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -32,30 +30,12 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 )
 
-var _ = Describe("CBTOverlayHook", func() {
+var _ = Describe("CBTOverlays", func() {
 	const (
 		overlayPath = "/var/lib/libvirt/qemu/cbt/disk0.qcow2"
 		fsDataPath  = "/var/run/kubevirt-private/vmi-disks/disk0/disk.img"
 		blkDataPath = "/dev/disk0"
 	)
-
-	type overlayCall struct{ overlay, data string }
-
-	var (
-		calls          []overlayCall
-		createErr      error
-		originalCreate = storage.CreateQCOW2Overlay
-	)
-
-	BeforeEach(func() {
-		calls = nil
-		createErr = nil
-		storage.CreateQCOW2Overlay = func(overlay, data string) error {
-			calls = append(calls, overlayCall{overlay, data})
-			return createErr
-		}
-		DeferCleanup(func() { storage.CreateQCOW2Overlay = originalCreate })
-	})
 
 	cbtDisk := func(dataStore libvirtxml.DomainDiskSource) libvirtxml.DomainDisk {
 		return libvirtxml.DomainDisk{
@@ -71,14 +51,15 @@ var _ = Describe("CBTOverlayHook", func() {
 		return &libvirtxml.Domain{Devices: &libvirtxml.DomainDeviceList{Disks: disks}}
 	}
 
-	DescribeTable("should create the overlay at the path of the claim the target VMI names",
+	DescribeTable("should return the overlay at the path of the claim the target VMI names",
 		func(dataStore libvirtxml.DomainDiskSource, dataPath string) {
 			vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst"))
 			targetOverlay := cbt.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])
 			domain := domainWith(cbtDisk(dataStore))
 
-			Expect(disk.CBTOverlayHook(nil, vmi, domain)).To(Succeed())
-			Expect(calls).To(ConsistOf(overlayCall{targetOverlay, dataPath}))
+			overlays, err := disk.CBTOverlays(vmi, domain)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(overlays).To(ConsistOf(storage.QCOW2Overlay{Path: targetOverlay, ImagePath: dataPath}))
 			Expect(domain.Devices.Disks[0].Source.File.File).To(Equal(targetOverlay))
 		},
 		Entry("with a filesystem data store", libvirtxml.DomainDiskSource{File: &libvirtxml.DomainDiskSourceFile{File: fsDataPath}}, fsDataPath),
@@ -88,8 +69,8 @@ var _ = Describe("CBTOverlayHook", func() {
 	It("should fail when the target VMI has no volume for the disk", func() {
 		domain := domainWith(cbtDisk(libvirtxml.DomainDiskSource{File: &libvirtxml.DomainDiskSourceFile{File: fsDataPath}}))
 
-		Expect(disk.CBTOverlayHook(nil, libvmi.New(), domain)).To(MatchError(ContainSubstring("no target volume")))
-		Expect(calls).To(BeEmpty())
+		_, err := disk.CBTOverlays(libvmi.New(), domain)
+		Expect(err).To(MatchError(ContainSubstring("no target volume")))
 	})
 
 	It("should ignore disks without a data store", func() {
@@ -98,15 +79,8 @@ var _ = Describe("CBTOverlayHook", func() {
 			Source: &libvirtxml.DomainDiskSource{File: &libvirtxml.DomainDiskSourceFile{File: fsDataPath}},
 		})
 
-		Expect(disk.CBTOverlayHook(nil, libvmi.New(), domain)).To(Succeed())
-		Expect(calls).To(BeEmpty())
-	})
-
-	It("should fail when the overlay cannot be created", func() {
-		createErr = errors.New("boom")
-		vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst"))
-		domain := domainWith(cbtDisk(libvirtxml.DomainDiskSource{File: &libvirtxml.DomainDiskSourceFile{File: fsDataPath}}))
-
-		Expect(disk.CBTOverlayHook(nil, vmi, domain)).To(MatchError(ContainSubstring("boom")))
+		overlays, err := disk.CBTOverlays(libvmi.New(), domain)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(overlays).To(BeEmpty())
 	})
 })
