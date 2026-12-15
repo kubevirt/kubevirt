@@ -219,6 +219,32 @@ var _ = Describe("Network Domain Configurator", func() {
 		),
 	)
 
+	It("should disable interface ROM and set IOMMU when launch security is enabled, even with a boot order", func() {
+		iface := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())
+		iface.BootOrder = new(uint(1))
+
+		vmi := libvmi.New(
+			libvmi.WithInterface(iface),
+			libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+		)
+
+		configurator := network.NewDomainConfigurator(
+			network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+			network.WithUseLaunchSecuritySEV(true),
+			network.WithUseLaunchSecurityPV(false),
+			network.WithROMTuningSupport(true),
+			network.WithVirtioModel(virtioModel),
+		)
+
+		var domain api.Domain
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		expectedDomain := newDomainWithIfaces([]api.Interface{
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withBootOrder(1), withRomDisabled(), withIOMMUDriver()),
+		})
+		Expect(domain).To(Equal(expectedDomain))
+	})
+
 	DescribeTable("should configure link state",
 		func(linkState v1.InterfaceState, expectedInterface api.Interface) {
 			ifaceWithLinkState := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithState(linkState))
@@ -354,5 +380,11 @@ func withRomDisabled() option {
 func withBootOrder(order uint) option {
 	return func(iface *api.Interface) {
 		iface.BootOrder = &api.BootOrder{Order: order}
+	}
+}
+
+func withIOMMUDriver() option {
+	return func(iface *api.Interface) {
+		iface.Driver = &api.InterfaceDriver{Name: "vhost", IOMMU: "on"}
 	}
 }
