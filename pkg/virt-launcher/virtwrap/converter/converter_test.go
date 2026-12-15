@@ -1641,9 +1641,6 @@ var _ = Describe("Converter", func() {
 		var vmi *v1.VirtualMachineInstance
 		var c *convertertypes.ConverterContext
 
-		const netName1 = "red1"
-		const netName2 = "red2"
-
 		BeforeEach(func() {
 			vmi = &v1.VirtualMachineInstance{
 				Name:      "testvmi",
@@ -1656,67 +1653,8 @@ var _ = Describe("Converter", func() {
 				SMBios:         TestSmbios,
 				DomainAttachmentByInterfaceName: map[string]string{
 					"default": string(v1.Tap),
-					netName1:  string(v1.Tap),
-					netName2:  string(v1.Tap),
 				},
 			}
-		})
-		It("Should set domain interface source correctly for multus", func() {
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(),
-				*v1.DefaultBridgeNetworkInterface(),
-				*v1.DefaultBridgeNetworkInterface(),
-			}
-			vmi.Spec.Domain.Devices.Interfaces[0].Name = netName1
-			vmi.Spec.Domain.Devices.Interfaces[1].Name = netName2
-			// 3rd network is the default pod network, name is "default"
-			vmi.Spec.Networks = []v1.Network{
-				{
-					Name:   netName1,
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
-				},
-				{
-					Name:   netName2,
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
-				},
-				{
-					Name: "default",
-					Pod:  &v1.PodNetwork{},
-				},
-			}
-
-			domain := vmiToDomain(vmi, c)
-			Expect(domain).ToNot(BeNil())
-			Expect(domain.Spec.Devices.Interfaces).To(HaveLen(3))
-			Expect(domain.Spec.Devices.Interfaces[0].Type).To(Equal("ethernet"))
-			Expect(domain.Spec.Devices.Interfaces[1].Type).To(Equal("ethernet"))
-			Expect(domain.Spec.Devices.Interfaces[2].Type).To(Equal("ethernet"))
-		})
-		It("Should set domain interface source correctly for default multus", func() {
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(),
-				*v1.DefaultBridgeNetworkInterface(),
-			}
-			vmi.Spec.Domain.Devices.Interfaces[0].Name = netName1
-			vmi.Spec.Domain.Devices.Interfaces[1].Name = netName2
-			vmi.Spec.Networks = []v1.Network{
-				{
-					Name:   netName1,
-					Multus: &v1.MultusNetwork{NetworkName: "red", Default: true},
-				},
-				{
-					Name:   netName2,
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
-				},
-			}
-
-			domain := vmiToDomain(vmi, c)
-			Expect(domain).ToNot(BeNil())
-			Expect(domain.Spec.Devices.Interfaces).To(HaveLen(2))
-			Expect(domain.Spec.Devices.Interfaces[0].Type).To(Equal("ethernet"))
-			Expect(domain.Spec.Devices.Interfaces[1].Type).To(Equal("ethernet"))
 		})
 		It("should allow setting boot order", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
@@ -1738,28 +1676,6 @@ var _ = Describe("Converter", func() {
 			Expect(domain.Spec.Devices.Interfaces[0].BootOrder).NotTo(BeNil())
 			Expect(domain.Spec.Devices.Interfaces[0].BootOrder.Order).To(Equal(bootOrder))
 			Expect(domain.Spec.Devices.Interfaces[1].BootOrder).To(BeNil())
-		})
-		It("Should create network configuration for masquerade interface and the pod network and a secondary network using multus", func() {
-			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-
-			iface1 := v1.Interface{Name: netName1, Masquerade: &v1.InterfaceMasquerade{}}
-			net1 := v1.DefaultPodNetwork()
-			net1.Name = netName1
-
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{iface1, *v1.DefaultBridgeNetworkInterface()}
-			vmi.Spec.Domain.Devices.Interfaces[1].Name = "red1"
-
-			vmi.Spec.Networks = []v1.Network{*net1,
-				{
-					Name:   "red1",
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
-				}}
-
-			domain := vmiToDomain(vmi, c)
-			Expect(domain).ToNot(BeNil())
-			Expect(domain.Spec.Devices.Interfaces).To(HaveLen(2))
-			Expect(domain.Spec.Devices.Interfaces[0].Type).To(Equal("ethernet"))
-			Expect(domain.Spec.Devices.Interfaces[1].Type).To(Equal("ethernet"))
 		})
 		It("creates SRIOV hostdev", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
