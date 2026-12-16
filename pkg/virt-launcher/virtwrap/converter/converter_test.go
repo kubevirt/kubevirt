@@ -3506,6 +3506,7 @@ var _ = Describe("Converter", func() {
 		})
 
 		It("should use firmware auto-selection for EFI Secure Boot", func() {
+			vmi.Spec.Domain.Features = &v1.Features{SMM: &v1.FeatureState{}}
 			c.EFIConfiguration = &convertertypes.EFIConfiguration{
 				SecureLoader:              true,
 				UsesFirmwareAutoSelection: true,
@@ -3532,10 +3533,11 @@ var _ = Describe("Converter", func() {
 			Expect(domainSpec.OS.NVRam.NVRam).To(Equal("/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.fd"))
 		})
 
-		DescribeTable("should keep ARM64 Secure Boot variables in the EFI storage directory", func(runtimeUser uint64, persistent *bool, expectedPath string) {
-			vmi.Spec.Architecture = "arm64"
+		DescribeTable("should keep SMM-free Secure Boot variables in the EFI storage directory", func(architecture string, runtimeUser uint64, persistent *bool, expectedPath string) {
+			vmi.Spec.Architecture = architecture
+			vmi.Spec.Domain.Features = nil
 			vmi.Status.RuntimeUser = runtimeUser
-			c.Architecture = archconverter.NewConverter("arm64")
+			c.Architecture = archconverter.NewConverter(architecture)
 			c.EFIConfiguration = &convertertypes.EFIConfiguration{
 				SecureLoader:              true,
 				UsesFirmwareAutoSelection: true,
@@ -3555,10 +3557,14 @@ var _ = Describe("Converter", func() {
 			Expect(domainSpec.OS.NVRam).To(BeNil())
 			Expect(domainSpec.OS.VarStore).To(Equal(&api.VarStore{Path: expectedPath}))
 		},
-			Entry("persistent EFI when running as root", uint64(0), new(true), "/var/lib/libvirt/qemu/nvram/testvmi_VARS.json"),
-			Entry("persistent EFI when running as non-root", uint64(107), new(true), "/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.json"),
-			Entry("ephemeral EFI when running as root", uint64(0), nil, "/var/lib/libvirt/qemu/nvram/testvmi_VARS.json"),
-			Entry("ephemeral EFI when running as non-root", uint64(107), new(false), "/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("ARM64 persistent EFI when running as root", "arm64", uint64(0), new(true), "/var/lib/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("ARM64 persistent EFI when running as non-root", "arm64", uint64(107), new(true), "/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("ARM64 ephemeral EFI when running as root", "arm64", uint64(0), nil, "/var/lib/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("ARM64 ephemeral EFI when running as non-root", "arm64", uint64(107), new(false), "/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("amd64 persistent EFI when running as root", "amd64", uint64(0), new(true), "/var/lib/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("amd64 persistent EFI when running as non-root", "amd64", uint64(107), new(true), "/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("amd64 ephemeral EFI when running as root", "amd64", uint64(0), nil, "/var/lib/libvirt/qemu/nvram/testvmi_VARS.json"),
+			Entry("amd64 ephemeral EFI when running as non-root", "amd64", uint64(107), new(false), "/var/run/kubevirt-private/libvirt/qemu/nvram/testvmi_VARS.json"),
 		)
 
 		It("should use pflash for ARM64 EFI without Secure Boot", func() {
