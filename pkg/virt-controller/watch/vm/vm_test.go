@@ -7507,7 +7507,84 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(vm.Spec.RunStrategy).To(Equal(new(v1.RunStrategyHalted)))
 			})
 		})
+
+		Context("handleResourceClaims", func() {
+			claimWithResourceClaimTemplateName := func(name, templateName string) v1.VirtualMachineInstanceResourceClaim {
+				return v1.VirtualMachineInstanceResourceClaim{
+					Name:                      name,
+					ResourceClaimTemplateName: new(templateName),
+				}
+			}
+			claimWithResourceClaimName := func(name, claimName string) v1.VirtualMachineInstanceResourceClaim {
+				return v1.VirtualMachineInstanceResourceClaim{
+					Name:              name,
+					ResourceClaimName: new(claimName),
+				}
+			}
+
+			vmiPatchActions := func() []testing.Action {
+				var actions []testing.Action
+				for _, action := range virtFakeClient.Actions() {
+					if action.GetVerb() == "patch" && action.GetResource().Resource == "virtualmachineinstances" {
+						actions = append(actions, action)
+					}
+				}
+				return actions
+			}
+
+			It("should not patch when the VMI is nil", func() {
+				vm, _ := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.Template.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
+					claimWithResourceClaimTemplateName("claim1", "template1"),
+				}
+
+				Expect(controller.handleResourceClaims(vm, nil)).To(Succeed())
+			})
+
+			DescribeTable("resourceClaims sync", func(vmClaims, vmiClaims []v1.VirtualMachineInstanceResourceClaim, expectPatch bool) {
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.Template.Spec.ResourceClaims = vmClaims
+				vmi.Spec.ResourceClaims = vmiClaims
+				_, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Create(context.TODO(), vmi, metav1.CreateOptions{})
+				Expect(err).To(Succeed())
+				virtFakeClient.ClearActions()
+
+				Expect(controller.handleResourceClaims(vm, vmi)).To(Succeed())
+
+				if expectPatch {
+					Expect(vmiPatchActions()).To(HaveLen(1))
+					updatedVmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+					Expect(err).To(Succeed())
+					Expect(updatedVmi.Spec.ResourceClaims).To(Equal(vmClaims))
+				} else {
+					Expect(vmiPatchActions()).To(BeEmpty())
+				}
+			},
+				Entry("should not patch when the template names match",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					false),
+				Entry("should patch when the template name changed",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template2")},
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					true),
+				Entry("should not patch claims referencing a resource claim name",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "claim1")},
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "claim1")},
+					false),
+				Entry("should not patch when the VM has no claims",
+					nil,
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					false),
+				Entry("should not patch when the VMI has no claims",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					nil,
+					false),
+			)
+		})
+
 	})
+
 	Context("syncConditions", func() {
 		var vm *v1.VirtualMachine
 		var vmi *v1.VirtualMachineInstance
