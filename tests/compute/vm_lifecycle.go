@@ -42,6 +42,8 @@ import (
 )
 
 var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
+	const longVMITerminationGracePeriodSeconds = 600
+
 	var virtClient kubecli.KubevirtClient
 
 	BeforeEach(func() {
@@ -50,7 +52,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 
 	It("[test_id:3007] Should force restart a VM with terminationGracePeriodSeconds>0", decorators.WgS390x, func() {
 		By("getting a VM with high TerminationGracePeriod")
-		vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(libvmi.WithTerminationGracePeriod(600)), libvmi.WithRunStrategy(v1.RunStrategyAlways))
+		vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(libvmi.WithTerminationGracePeriod(longVMITerminationGracePeriodSeconds)), libvmi.WithRunStrategy(v1.RunStrategyAlways))
 		vm, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Eventually(matcher.ThisVM(vm)).WithTimeout(300 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())
@@ -74,7 +76,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 
 	DescribeTable("should force stop a VM with terminationGracePeriodSeconds>0", func(vmiFactory func(...libvmi.Option) *v1.VirtualMachineInstance) {
 		By("getting a VM with high TerminationGracePeriod")
-		vm := libvmi.NewVirtualMachine(vmiFactory(libvmi.WithTerminationGracePeriod(600)), libvmi.WithRunStrategy(v1.RunStrategyAlways))
+		vm := libvmi.NewVirtualMachine(vmiFactory(libvmi.WithTerminationGracePeriod(longVMITerminationGracePeriodSeconds)), libvmi.WithRunStrategy(v1.RunStrategyAlways))
 		vm, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Eventually(matcher.ThisVM(vm)).WithTimeout(300 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())
@@ -288,6 +290,8 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 	})
 
 	Context("should not change anything if dry-run option is passed", func() {
+		const dryRunStopGracePeriodSeconds = 10
+
 		It("[test_id:7530]when starting a VM", decorators.WgS390x, func() {
 			vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(), libvmi.WithRunStrategy(v1.RunStrategyManual))
 
@@ -347,7 +351,7 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 			Expect(actualVMI.Status.Phase).To(BeEquivalentTo(originalVMI.Status.Phase))
 		},
 			Entry("[test_id:7529]with no other flags", nil),
-			Entry("[test_id:7604]with grace period", new(int64(10))),
+			Entry("[test_id:7604]with grace period", new(int64(dryRunStopGracePeriodSeconds))),
 		)
 
 		It("[test_id:7528]when restarting a VM", func() {
