@@ -187,7 +187,6 @@ linters:
         source: 'WithPolling\('
     paths:
       - tests/compute/cpu\.go$
-      - tests/compute/dra\.go$
       - tests/compute/subresources/migrate\.go$
       - tests/compute/subresources/openapi\.go$
       - tests/compute/subresources/rbac\.go$
@@ -216,7 +215,6 @@ formatters:
     generated: lax
     paths:
       - tests/compute/cpu\.go$
-      - tests/compute/dra\.go$
       - tests/compute/subresources/migrate\.go$
       - tests/compute/subresources/openapi\.go$
       - tests/compute/subresources/rbac\.go$
