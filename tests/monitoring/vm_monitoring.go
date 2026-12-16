@@ -30,7 +30,6 @@ import (
 	"kubevirt.io/kubevirt/tests/libstorage"
 	"kubevirt.io/kubevirt/tests/libvmops"
 
-	"github.com/onsi/gomega/gstruct"
 	"github.com/onsi/gomega/types"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -262,28 +261,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		})
 	})
 
-	Context("VM metrics that are based on the guest agent", func() {
-		It("[test_id:11267]should have kubevirt_vmi_info correctly configured with guest OS labels", func() {
-			agentVMI := createAgentVMI()
-			Expect(agentVMI.Status.GuestOSInfo.KernelRelease).ToNot(BeEmpty())
-			Expect(agentVMI.Status.GuestOSInfo.Machine).ToNot(BeEmpty())
-			Expect(agentVMI.Status.GuestOSInfo.Name).ToNot(BeEmpty())
-			Expect(agentVMI.Status.GuestOSInfo.VersionID).ToNot(BeEmpty())
-			Expect(agentVMI.Status.Machine.Type).ToNot(BeEmpty())
-
-			labels := map[string]string{
-				"guest_os_kernel_release": agentVMI.Status.GuestOSInfo.KernelRelease,
-				"guest_os_arch":           agentVMI.Status.GuestOSInfo.Machine,
-				"guest_os_machine":        agentVMI.Status.Machine.Type,
-				"guest_os_name":           agentVMI.Status.GuestOSInfo.Name,
-				"guest_os_version_id":     agentVMI.Status.GuestOSInfo.VersionID,
-				"has_panic_device":        "true",
-			}
-
-			libmonitoring.WaitForMetricValueWithLabels(virtClient, "kubevirt_vmi_info", 1, labels, 1)
-		})
-	})
-
 	Context("Metrics that are based on VMI connections", func() {
 		It("should have kubevirt_vmi_last_api_connection_timestamp_seconds correctly configured", func() {
 			const (
@@ -412,25 +389,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		})
 	})
 
-	Context("Cluster VM metrics", func() {
-		It("namespace:kubevirt_vm:sum should reflect the number of VMs", func() {
-			const expectedVMCount = 5
-			for i := 0; i < expectedVMCount; i++ {
-				vmi := libvmifact.NewGuestless()
-				vm := libvmi.NewVirtualMachine(vmi)
-				_, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(nil)).Create(
-					context.Background(), vm, metav1.CreateOptions{},
-				)
-				Expect(err).ToNot(HaveOccurred())
-			}
-
-			nsLabels := map[string]string{"namespace": testsuite.GetTestNamespace(nil)}
-			libmonitoring.WaitForMetricValueWithLabels(
-				virtClient, "namespace:kubevirt_vm:sum", expectedVMCount, nsLabels, 1,
-			)
-		})
-	})
-
 	Context("VM migration metrics", Serial, decorators.RequiresTwoSchedulableNodes, func() {
 		var nodes *corev1.NodeList
 
@@ -449,17 +407,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 			By("Migrating VMIs")
 			migration := libmigration.New(vmi.Name, vmi.Namespace)
 			libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(virtClient, migration)
-
-			libmonitoring.WaitForMetricValue(virtClient, "kubevirt_vmi_migrations_in_pending_phase", 0)
-			libmonitoring.WaitForMetricValue(virtClient, "kubevirt_vmi_migrations_in_scheduling_phase", 0)
-			libmonitoring.WaitForMetricValue(virtClient, "kubevirt_vmi_migrations_in_unset_phase", 0)
-			libmonitoring.WaitForMetricValue(virtClient, "kubevirt_vmi_migrations_in_running_phase", 0)
-
-			labels := map[string]string{
-				"vmi":       vmi.Name,
-				"namespace": vmi.Namespace,
-			}
-			libmonitoring.WaitForMetricValueWithLabels(virtClient, "kubevirt_vmi_migration_succeeded", 1, labels, 1)
 
 			By("Verifying the migration downtime metric is populated")
 			downtimeLabels := map[string]string{
@@ -515,10 +462,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 				libvmi.WithNodeAffinityFor(nodes.Items[0].Name),
 			)
 			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsHuge())
-			labels := map[string]string{
-				"vmi":       vmi.Name,
-				"namespace": vmi.Namespace,
-			}
 
 			By("Starting the Migration")
 			migration := libmigration.New(vmi.Name, vmi.Namespace)
@@ -533,10 +476,10 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 				matcher.BeInPhase(v1.MigrationFailed), "migration creation should fail",
 			)
 
-			libmonitoring.WaitForMetricValue(virtClient, "kubevirt_vmi_migrations_in_scheduling_phase", 0)
-			libmonitoring.WaitForMetricValue(virtClient, "kubevirt_vmi_migrations_in_unset_phase", 0)
-			libmonitoring.WaitForMetricValueWithLabels(
-				virtClient, "kubevirt_vmi_migration_failed", 1, labels, 1,
+			By("Verifying the migration phase transition time from creation sum metric is populated")
+			phaseLabels := map[string]string{"phase": "Failed"}
+			libmonitoring.WaitForMetricValueWithLabelsToBe(
+				virtClient, "kubevirt_vmi_migration_phase_transition_time_from_creation_seconds_sum", phaseLabels, 0, ">", 0,
 			)
 
 			By("Deleting the VMI")
@@ -646,32 +589,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		})
 	})
 
-	Context("VM eviction alerts", func() {
-		It("should fire VMCannotBeEvicted alert", func() {
-			// Speed up alert pending time locally
-			libmonitoring.ReduceAlertPendingTime(virtClient)
-
-			By("starting non-migratable VMI with eviction strategy set to LiveMigrate ")
-			vmi := libvmifact.NewGuestless(libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate))
-
-			vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(
-				context.Background(), vmi, metav1.CreateOptions{},
-			)
-			Expect(err).ToNot(HaveOccurred())
-
-			Eventually(func() v1.VirtualMachineInstancePhase {
-				vmi, err = virtClient.VirtualMachineInstance(vmi.Namespace).Get(
-					context.Background(), vmi.Name, metav1.GetOptions{},
-				)
-				Expect(err).ToNot(HaveOccurred())
-				return vmi.Status.Phase
-			}, 5*time.Minute, 30*time.Second).Should(Equal(v1.Running))
-
-			By("waiting for VMCannotBeEvicted alert")
-			libmonitoring.VerifyAlertExist(virtClient, "VMCannotBeEvicted")
-		})
-	})
-
 	Context("VM guest panic metrics", decorators.RequiresAMD64, func() {
 		It("[QUARANTINE] should increment kubevirt_vmi_guest_os_panic_total when a guest OS panics", decorators.Quarantine, func() {
 			virtClient := kubevirt.Client()
@@ -712,48 +629,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		})
 	})
 })
-
-func createAgentVMI() *v1.VirtualMachineInstance {
-	virtClient := kubevirt.Client()
-	vmiAgentConnectedConditionMatcher := gstruct.MatchFields(
-		gstruct.IgnoreExtras, gstruct.Fields{"Type": Equal(v1.VirtualMachineInstanceAgentConnected)},
-	)
-	vmi := libvmops.RunVMIAndExpectLaunch(
-		libvmifact.NewFedora(libnet.WithMasqueradeNetworking(), libvmi.WithPanicDevice(v1.Isa)),
-		flags.StartupTimeoutSecondsXLarge(),
-	)
-
-	var err error
-	var agentVMI *v1.VirtualMachineInstance
-
-	const agentConnTimeout = 240 * time.Second
-
-	By("VMI has the guest agent connected condition")
-	Eventually(func() []v1.VirtualMachineInstanceCondition {
-		agentVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(
-			context.Background(), vmi.Name, metav1.GetOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-		return agentVMI.Status.Conditions
-	}, agentConnTimeout, 1*time.Second).Should(
-		ContainElement(vmiAgentConnectedConditionMatcher), "Should have agent connected condition",
-	)
-
-	By("Waiting for guest OS info to be fully reported")
-	Eventually(func() bool {
-		agentVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(
-			context.Background(), vmi.Name, metav1.GetOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-
-		guestOSInfo := agentVMI.Status.GuestOSInfo
-		return guestOSInfo.Name != "" &&
-			guestOSInfo.KernelRelease != "" &&
-			guestOSInfo.Machine != ""
-	}, agentConnTimeout, 1*time.Second).Should(BeTrue(), "Guest OS info should be fully reported")
-
-	return agentVMI
-}
 
 func validateLastConnectionMetricValue(vmi *v1.VirtualMachineInstance, formerValue float64) float64 {
 	var err error

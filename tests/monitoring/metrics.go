@@ -144,56 +144,6 @@ var _ = Describe("[sig-monitoring]Metrics", decorators.SigMonitoring, func() {
 			}, 3*time.Minute, 10*time.Second).Should(Succeed())
 		})
 
-		It("should contain VNIC metrics", func() {
-			labels := map[string]string{
-				"namespace":    vm.Namespace,
-				"name":         vm.Name,
-				"binding_type": "core",
-				"network":      "pod networking",
-				"binding_name": "masquerade",
-			}
-
-			By("Verifying VM vnic info metric")
-			metric := operatormetrics.NewCounter(operatormetrics.MetricOpts{
-				Name: "kubevirt_vm_vnic_info",
-			})
-			Expect(metrics.Data.Result).To(ContainElement(gomegaContainsMetricMatcher(metric, labels)))
-
-			By("Verifying VMI vnic info metric")
-			metric = operatormetrics.NewCounter(operatormetrics.MetricOpts{
-				Name: "kubevirt_vmi_vnic_info",
-			})
-			Expect(metrics.Data.Result).To(ContainElement(gomegaContainsMetricMatcher(metric, labels)))
-		})
-
-		It("should contain disk metrics", func() {
-			By("Verifying kubevirt_vm_disk_allocated_size_bytes metric")
-			metric := operatormetrics.NewGauge(operatormetrics.MetricOpts{
-				Name: "kubevirt_vm_disk_allocated_size_bytes",
-			})
-			labels := map[string]string{
-				"namespace":             vm.Namespace,
-				"name":                  vm.Name,
-				"persistentvolumeclaim": "test-vm-pvc",
-				"volume_mode":           "Filesystem",
-				"device":                "testdisk",
-			}
-			Expect(metrics.Data.Result).To(ContainElement(gomegaContainsMetricMatcher(metric, labels)))
-		})
-
-		It("should contain label metrics", func() {
-			By("Verifying kubevirt_vm_labels metric")
-			metric := operatormetrics.NewGauge(operatormetrics.MetricOpts{
-				Name: "kubevirt_vm_labels",
-			})
-			labels := map[string]string{
-				"namespace":                 vm.Namespace,
-				"name":                      vm.Name,
-				"label_vm_kubevirt_io_test": "test-vm-labels",
-			}
-			Expect(metrics.Data.Result).To(ContainElement(gomegaContainsMetricMatcher(metric, labels)))
-		})
-
 		It("should contain transition time from VM deletion", func() {
 			By("Deleting the VM")
 			err := virtClient.VirtualMachine(vm.Namespace).Delete(context.Background(), vm.Name, metav1.DeleteOptions{})
@@ -315,17 +265,6 @@ func setupSharedVM(virtClient kubecli.KubevirtClient) *v1.VirtualMachine {
 	)
 
 	vm := createRunningVM(virtClient, vmi, v1.RunStrategyAlways, true)
-
-	By("Waiting for the VM to be reported")
-	libmonitoring.WaitForMetricValueWithLabels(virtClient, "namespace:kubevirt_vm:sum", 1, map[string]string{"namespace": vm.Namespace}, 1)
-
-	By("Waiting for the VMI to be reported")
-	labels := map[string]string{
-		"namespace": vm.Namespace,
-		"name":      vm.Name,
-		"vm":        vm.Name,
-	}
-	libmonitoring.WaitForMetricValueWithLabels(virtClient, "kubevirt_vmi_info", 1, labels, 1)
 
 	By("Waiting for the VM domainstats metrics to be reported")
 	fsLabels := map[string]string{"namespace": vm.Namespace, "name": vm.Name}

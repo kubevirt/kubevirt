@@ -25,92 +25,28 @@ import (
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/client-go/tools/cache"
 
-	virtv1 "kubevirt.io/api/core/v1"
-	"kubevirt.io/client-go/kubecli"
-
-	"kubevirt.io/kubevirt/pkg/instancetype/apply"
-	"kubevirt.io/kubevirt/pkg/instancetype/find"
-	preferencefind "kubevirt.io/kubevirt/pkg/instancetype/preference/find"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/client"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/workqueue"
-	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
 
 const (
 	logVerbosityDebug = 4
 )
 
-type vmApplyHandler interface {
-	ApplyToVM(vm *virtv1.VirtualMachine) error
+// Cluster-state series (VM, VMI, and migration phase) are exported by the
+// observability controller. virt-controller keeps the signals that are
+// produced as the controllers run: component health, leadership, phase
+// transition histograms, and the snapshot success timestamp.
+var metrics = [][]operatormetrics.Metric{
+	componentMetrics,
+	migrationMetrics,
+	perfscaleMetrics,
+	vmSnapshotMetrics,
 }
 
-type Indexers struct {
-	VMIMigration cache.Indexer
-	KVPod        cache.Indexer
-}
-
-type Stores struct {
-	VM                    cache.Store
-	VMI                   cache.Store
-	PersistentVolumeClaim cache.Store
-	Instancetype          cache.Store
-	ClusterInstancetype   cache.Store
-	Preference            cache.Store
-	ClusterPreference     cache.Store
-	ControllerRevision    cache.Store
-}
-
-var (
-	metrics = [][]operatormetrics.Metric{
-		componentMetrics,
-		migrationMetrics,
-		perfscaleMetrics,
-		vmSnapshotMetrics,
-	}
-
-	indexers       *Indexers
-	stores         *Stores
-	clusterConfig  *virtconfig.ClusterConfig
-	vmApplier      vmApplyHandler
-	kubevirtClient kubecli.KubevirtClient
-)
-
-func SetupMetrics(
-	metricsIndexers *Indexers,
-	metricsStores *Stores,
-	virtClusterConfig *virtconfig.ClusterConfig,
-	clientset kubecli.KubevirtClient,
-) error {
-	if metricsIndexers == nil {
-		metricsIndexers = &Indexers{}
-	}
-	indexers = metricsIndexers
-
-	if metricsStores == nil {
-		metricsStores = &Stores{}
-	}
-	stores = metricsStores
-	clusterConfig = virtClusterConfig
-	kubevirtClient = clientset
-
-	vmApplier = apply.NewVMApplier(
-		find.NewSpecFinder(
-			stores.Instancetype,
-			stores.ClusterInstancetype,
-			stores.ControllerRevision,
-			clientset,
-		),
-		preferencefind.NewSpecFinder(
-			stores.Preference,
-			stores.ClusterPreference,
-			stores.ControllerRevision,
-			clientset,
-		),
-	)
-
+func SetupMetrics() error {
 	if err := client.SetupMetrics(); err != nil {
 		return err
 	}
@@ -123,15 +59,7 @@ func SetupMetrics(
 		return err
 	}
 
-	if err := operatormetrics.RegisterMetrics(metrics...); err != nil {
-		return err
-	}
-
-	return operatormetrics.RegisterCollector(
-		migrationStatsCollector,
-		vmiStatsCollector,
-		vmStatsCollector,
-	)
+	return operatormetrics.RegisterMetrics(metrics...)
 }
 
 func RegisterLeaderMetrics() error {
@@ -140,14 +68,6 @@ func RegisterLeaderMetrics() error {
 	}
 
 	return nil
-}
-
-func UpdateVMIMigrationInformer(indexer cache.Indexer) {
-	if indexers == nil {
-		indexers = &Indexers{}
-	}
-
-	indexers.VMIMigration = indexer
 }
 
 func ListMetrics() []operatormetrics.Metric {
