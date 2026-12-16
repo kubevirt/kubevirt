@@ -633,7 +633,7 @@ func virtLauncherPodNamePrefixForVMI(vmiName string) string {
 	const libvmiRandNamePrefix = "testvmi-"
 	const libvmiRandNameRandomLen = 5
 	if strings.HasPrefix(vmiName, libvmiRandNamePrefix) &&
-		len(vmiName) >= len(libvmiRandNamePrefix)+libvmiRandNameRandomLen+1 {
+		len(vmiName) > len(libvmiRandNamePrefix)+libvmiRandNameRandomLen {
 		uniqueName := vmiName[:len(libvmiRandNamePrefix)+libvmiRandNameRandomLen+1]
 		return fmt.Sprintf("virt-launcher-%s", uniqueName)
 	}
