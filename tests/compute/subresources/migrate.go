@@ -86,13 +86,16 @@ var _ = Describe(compute.SIG("Migrate subresource", func() {
 		Eventually(matcher.ThisVM(vm), 360*time.Second, 1*time.Second).Should(matcher.BeReady())
 
 		By("Migrating the VM with dry-run option")
-		err = virtClient.VirtualMachine(vm.Namespace).Migrate(context.Background(), vm.Name, &v1.MigrateOptions{DryRun: []string{metav1.DryRunAll}})
+		err = virtClient.VirtualMachine(vm.Namespace).Migrate(context.Background(), vm.Name, &v1.MigrateOptions{
+			DryRun: []string{metav1.DryRunAll},
+		})
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Check that no migration was actually created")
 		Consistently(func() error {
 			_, err = virtClient.VirtualMachineInstanceMigration(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			return err
-		}, 60*time.Second, 1*time.Second).Should(MatchError(errors.IsNotFound, "k8serrors.IsNotFound"), "migration should not be created in a dry run mode")
+		}, 60*time.Second, 1*time.Second).Should(
+			MatchError(errors.IsNotFound, "k8serrors.IsNotFound"), "migration should not be created in a dry run mode")
 	})
 }))
