@@ -41,7 +41,6 @@ var (
 		blockMetrics{},
 		networkMetrics{},
 		cpuAffinityMetrics{},
-		filesystemMetrics{},
 	}
 
 	Collector = operatormetrics.Collector{

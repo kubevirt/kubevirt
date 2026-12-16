@@ -174,21 +174,6 @@ func (mr *MockLauncherClientMockRecorder) GetDomain() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDomain", reflect.TypeOf((*MockLauncherClient)(nil).GetDomain))
 }
 
-// GetDomainDirtyRateStats mocks base method.
-func (m *MockLauncherClient) GetDomainDirtyRateStats() (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetDomainDirtyRateStats")
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetDomainDirtyRateStats indicates an expected call of GetDomainDirtyRateStats.
-func (mr *MockLauncherClientMockRecorder) GetDomainDirtyRateStats() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDomainDirtyRateStats", reflect.TypeOf((*MockLauncherClient)(nil).GetDomainDirtyRateStats))
-}
-
 // GetDomainStats mocks base method.
 func (m *MockLauncherClient) GetDomainStats() (*stats.DomainStats, bool, error) {
 	m.ctrl.T.Helper()
