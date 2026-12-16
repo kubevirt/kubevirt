@@ -231,6 +231,23 @@ var _ = Describe("Backend Storage", func() {
 				},
 			}
 		})
+		It("Should use the target PVC after migration even while the source is still labelled", func() {
+			vmi.Status.MigrationState = migration.Status.MigrationState.DeepCopy()
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", sourcePVCName))
+
+			vmi.Status.MigrationState.Completed = true
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", targetPVCName))
+
+			vmi.Status.MigrationState.Failed = true
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", sourcePVCName))
+
+			vmi.Status.MigrationState.Failed = false
+			targetPVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			targetPVC.DeletionTimestamp = pointer.P(k8smetav1.Now())
+			Expect(pvcStore.Update(targetPVC)).To(Succeed())
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", sourcePVCName))
+		})
 		It("Should label the target PVC and remove the source PVC on migration success", func() {
 			err := MigrationHandoff(virtClient, pvcStore, migration, vmi)
 			Expect(err).NotTo(HaveOccurred())

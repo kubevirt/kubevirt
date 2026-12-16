@@ -157,11 +157,12 @@ var _ = Describe("[sig-compute]VM state", func() {
 				case "migrate":
 					migration := migrateVMI(vmi)
 					if !shouldBeRWX {
-						By("Waiting for the VM state volume to reference the migration target PVC")
-						Expect(migration).To(HaveField("Status.MigrationState.TargetPersistentStatePVCName", Not(BeEmpty())))
-						targetPVC := migration.Status.MigrationState.TargetPersistentStatePVCName
-						Eventually(matcher.ThisVM(vm)).WithTimeout(time.Minute).WithPolling(2 * time.Second).
-							Should(HaveField("Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName", targetPVC))
+						By("Verifying that the VM state volume references the target PVC when migration succeeds")
+						state := migration.Status.MigrationState
+						Expect(state).NotTo(BeNil())
+						targetPVC := state.TargetPersistentStatePVCName
+						Expect(targetPVC).To(And(Not(BeEmpty()), Not(Equal(state.SourcePersistentStatePVCName))))
+						Expect(matcher.ThisVM(vm)()).To(HaveField("Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName", targetPVC))
 					}
 				case "restart":
 					vm = libvmops.StopVirtualMachine(vm)
