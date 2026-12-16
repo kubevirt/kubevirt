@@ -47,6 +47,11 @@ import (
 var _ = Describe(SIG("Eviction", func() {
 
 	It("should not shutdown VM", func() {
+		const (
+			evictionErrorBufferSize = 5
+			evictionRetryInterval   = 500 * time.Millisecond
+		)
+
 		vmi := libvmifact.NewAlpine(
 			libvmi.WithEvictionStrategy(v1.EvictionStrategyExternal),
 			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
@@ -62,7 +67,7 @@ var _ = Describe(SIG("Eviction", func() {
 		_, cancel := context.WithCancel(ctx)
 		defer cancel()
 		errChan := make(chan error)
-		errors := make(chan error, 5)
+		errors := make(chan error, evictionErrorBufferSize)
 
 		go func() {
 			virtClient := kubevirt.Client()
@@ -71,7 +76,7 @@ var _ = Describe(SIG("Eviction", func() {
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(500 * time.Millisecond):
+				case <-time.After(evictionRetryInterval):
 				}
 
 				err := virtClient.CoreV1().Pods(pod.Namespace).EvictV1(ctx, &policy.Eviction{
