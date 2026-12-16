@@ -193,7 +193,6 @@ linters:
       - tests/compute/subresources/rbac\.go$
       - tests/compute/subresources/reset\.go$
       - tests/compute/subresources/usbredir\.go$
-      - tests/compute/vmi_memory_overhead\.go$
       - third_party$
       - builtin$
       - examples$
@@ -222,7 +221,6 @@ formatters:
       - tests/compute/subresources/rbac\.go$
       - tests/compute/subresources/reset\.go$
       - tests/compute/subresources/usbredir\.go$
-      - tests/compute/vmi_memory_overhead\.go$
       - third_party$
       - builtin$
       - examples$
