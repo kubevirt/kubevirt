@@ -54,6 +54,7 @@ import (
 
 var _ = Describe(SIG("CPU", func() {
 	const enoughMemForSafeBiosEmulation = "32Mi"
+	const cpuSchedulingTimeoutSeconds = 30
 	var virtClient kubecli.KubevirtClient
 
 	BeforeEach(func() {
@@ -62,8 +63,10 @@ var _ = Describe(SIG("CPU", func() {
 
 	Context("[rfe_id:2065][crit:medium][vendor:cnv-qe@redhat.com][level:component]with 3 CPU cores", Serial, func() {
 		It("[test_id:1659]should report 3 cpu cores under guest OS", func() {
+			const guestCores = 3
+			const expectedComputeMemoryMB int64 = 396
 			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPUCount(3, 0, 0),
+				libvmi.WithCPUCount(guestCores, 0, 0),
 				libvmi.WithMemoryRequest("128Mi"),
 			)
 
@@ -88,7 +91,7 @@ var _ = Describe(SIG("CPU", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			computeContainer := libpod.LookupComputeContainer(readyPod)
-			Expect(computeContainer.Resources.Requests.Memory().ToDec().ScaledValue(resource.Mega)).To(Equal(int64(396)))
+			Expect(computeContainer.Resources.Requests.Memory().ToDec().ScaledValue(resource.Mega)).To(Equal(expectedComputeMemoryMB))
 		})
 
 		const (
@@ -171,9 +174,10 @@ var _ = Describe(SIG("CPU", func() {
 
 	Context("[rfe_id:989]test cpu_allocation_ratio", func() {
 		It("virt-launchers pod cpu requests should be proportional to the number of vCPUs", func() {
+			const guestCores = 6
 			vmi := libvmifact.NewAlpine(
 				libvmi.WithGuestMemory("256Mi"),
-				libvmi.WithCPUCount(6, 1, 1),
+				libvmi.WithCPUCount(guestCores, 1, 1),
 			)
 
 			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
@@ -312,7 +316,7 @@ var _ = Describe(SIG("CPU", func() {
 				libvmi.WithMemoryRequest(enoughMemForSafeBiosEmulation),
 				libvmi.WithCPURequest("500m"),
 			)
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, cpuSchedulingTimeoutSeconds)
 
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 			Expect(err).ToNot(HaveOccurred())
@@ -323,7 +327,7 @@ var _ = Describe(SIG("CPU", func() {
 
 		It("[test_id:3128]should set CPU request when it is not provided", func() {
 			vmi := libvmifact.NewGuestless()
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, cpuSchedulingTimeoutSeconds)
 
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 			Expect(err).ToNot(HaveOccurred())
@@ -341,7 +345,7 @@ var _ = Describe(SIG("CPU", func() {
 			kvconfig.UpdateKubeVirtConfigValueAndWait(config)
 
 			vmi := libvmifact.NewGuestless()
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, cpuSchedulingTimeoutSeconds)
 
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 			Expect(err).ToNot(HaveOccurred())
@@ -365,7 +369,7 @@ var _ = Describe(SIG("CPU", func() {
 		It("should not set a CPU limit if the namespace doesn't match the selector", func() {
 			By("Creating a running VMI")
 			vmi := libvmifact.NewGuestless()
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, cpuSchedulingTimeoutSeconds)
 
 			By("Ensuring no CPU limit is set")
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
@@ -382,7 +386,7 @@ var _ = Describe(SIG("CPU", func() {
 			Expect(libnamespace.AddLabelToNamespace(virtClient, testsuite.GetTestNamespace(vmi), autoCPULimitLabel, "true")).To(Succeed())
 
 			By("Starting the VMI")
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, cpuSchedulingTimeoutSeconds)
 
 			By("Ensuring the CPU limit is set to the correct value")
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
