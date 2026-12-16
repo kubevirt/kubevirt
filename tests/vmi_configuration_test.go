@@ -293,6 +293,9 @@ var _ = Describe("[sig-compute]Configurations", decorators.SigCompute, func() {
 				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			)
+			if withSecureBoot && testsuite.Arch == testsuite.ArchAMD64 {
+				libvmi.WithSMM()(fedoraWithUefi)
+			}
 			By("Starting the VirtualMachineInstance")
 			fedoraWithUefi = libvmops.RunVMIAndExpectLaunch(fedoraWithUefi, flags.StartupTimeoutSecondsHuge())
 			Expect(console.LoginToFedora(fedoraWithUefi)).To(Succeed())
