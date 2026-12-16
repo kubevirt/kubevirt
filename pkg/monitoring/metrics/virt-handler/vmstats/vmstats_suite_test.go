@@ -17,7 +17,7 @@
  *
  */
 
-package vmstats
+package vmstats_test
 
 import (
 	"testing"

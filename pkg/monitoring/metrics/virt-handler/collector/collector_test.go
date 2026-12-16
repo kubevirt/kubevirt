@@ -24,6 +24,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	k6tv1 "kubevirt.io/api/core/v1"
 )
@@ -172,3 +173,65 @@ func (fs *fakeScraper) Scrape(key string, _ *k6tv1.VirtualMachineInstance) {
 }
 
 func (fs *fakeScraper) Complete() {}
+
+var _ = Describe("VMIStatsSkipReason", func() {
+	It("allows a running VMI", func() {
+		vmi := &k6tv1.VirtualMachineInstance{
+			Status: k6tv1.VirtualMachineInstanceStatus{Phase: k6tv1.Running},
+		}
+		Expect(VMIStatsSkipReason(vmi)).To(BeEmpty())
+	})
+
+	It("skips a VMI that is not running", func() {
+		vmi := &k6tv1.VirtualMachineInstance{
+			Status: k6tv1.VirtualMachineInstanceStatus{Phase: k6tv1.Scheduled},
+		}
+		Expect(VMIStatsSkipReason(vmi)).To(Equal("VMI is not running"))
+	})
+
+	It("allows a running VMI with an active migration", func() {
+		now := metav1.Now()
+		vmi := &k6tv1.VirtualMachineInstance{
+			Status: k6tv1.VirtualMachineInstanceStatus{
+				Phase: k6tv1.Running,
+				MigrationState: &k6tv1.VirtualMachineInstanceMigrationState{
+					StartTimestamp: &now,
+				},
+			},
+		}
+		Expect(VMIStatsSkipReason(vmi)).To(BeEmpty())
+	})
+})
+
+var _ = Describe("DirtyRateSkipReason", func() {
+	It("skips a VMI with an active migration", func() {
+		now := metav1.Now()
+		vmi := &k6tv1.VirtualMachineInstance{
+			Status: k6tv1.VirtualMachineInstanceStatus{
+				Phase: k6tv1.Running,
+				MigrationState: &k6tv1.VirtualMachineInstanceMigrationState{
+					StartTimestamp: &now,
+				},
+			},
+		}
+		Expect(DirtyRateSkipReason(vmi)).To(Equal("dirty rate calculation conflicts with an active migration"))
+	})
+
+	It("allows a VMI whose migration already completed or failed", func() {
+		now := metav1.Now()
+		for _, state := range []*k6tv1.VirtualMachineInstanceMigrationState{
+			{StartTimestamp: &now, Completed: true},
+			{StartTimestamp: &now, Failed: true},
+			{},
+		} {
+			vmi := &k6tv1.VirtualMachineInstance{
+				Status: k6tv1.VirtualMachineInstanceStatus{
+					Phase:          k6tv1.Running,
+					MigrationState: state,
+				},
+			}
+			Expect(DirtyRateSkipReason(vmi)).To(BeEmpty())
+			Expect(VMIStatsSkipReason(vmi)).To(BeEmpty())
+		}
+	})
+})

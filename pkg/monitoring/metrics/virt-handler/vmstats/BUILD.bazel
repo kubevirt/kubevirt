@@ -24,9 +24,9 @@ go_test(
         "vmstats_suite_test.go",
         "vmstats_test.go",
     ],
-    embed = [":go_default_library"],
     race = "on",
     deps = [
+        ":go_default_library",
         "//pkg/handler-launcher-com/cmd/v1:go_default_library",
         "//pkg/monitoring/metrics/virt-handler/collector:go_default_library",
         "//pkg/testutils:go_default_library",
