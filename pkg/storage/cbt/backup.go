@@ -492,7 +492,7 @@ func (ctrl *VMBackupController) sync(backup *backupv1.VirtualMachineBackup) erro
 	switch {
 	case backupStatus != nil && backupStatus.Completed:
 		return ctrl.reconcileCompleted(backup, vmi, backupTracker, backupStatus)
-	case backupStatus != nil:
+	case backupStatus != nil && (backup.Status.StartTimestamp != nil || backupDeleting || !vmi.IsRunning() || vmi.DeletionTimestamp != nil):
 		return ctrl.reconcileActive(backup, vmi, backupStatus, backupDeleting)
 	default:
 		return ctrl.reconcileStart(backup, vmi, vmiExists, backupTracker, backupDeleting, sourceName)
@@ -599,7 +599,7 @@ func (ctrl *VMBackupController) checkPrerequisites(backup *backupv1.VirtualMachi
 	if reason := ctrl.verifyVMIEligibleForBackup(vmi); reason != "" {
 		return reason, nil
 	}
-	if isTrackerDeleting(backupTracker) {
+	if isTrackerDeleting(backupTracker) && getOwnBackupStatus(vmi, backup) == nil {
 		return fmt.Sprintf(trackerDeletingMsg, backupTracker.Name), nil
 	}
 	if migrations.IsMigrating(vmi) {
