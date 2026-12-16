@@ -61,6 +61,7 @@ type Stores struct {
 	Preference            cache.Store
 	ClusterPreference     cache.Store
 	ControllerRevision    cache.Store
+	VMSnapshot            cache.Store
 }
 
 var (
@@ -68,7 +69,6 @@ var (
 		componentMetrics,
 		migrationMetrics,
 		perfscaleMetrics,
-		vmSnapshotMetrics,
 	}
 
 	indexers       *Indexers
@@ -131,6 +131,7 @@ func SetupMetrics(
 		migrationStatsCollector,
 		vmiStatsCollector,
 		vmStatsCollector,
+		vmSnapshotCollector,
 	)
 }
 
