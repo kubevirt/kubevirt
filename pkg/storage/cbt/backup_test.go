@@ -794,6 +794,88 @@ var _ = Describe("Backup Controller", func() {
 		Expect(failedCond.Message).To(ContainSubstring("VMI backup status was lost"))
 	})
 
+	Context("another backup's status on the VMI", func() {
+		const otherBackupName = "other-backup"
+
+		var vmi *v1.VirtualMachineInstance
+
+		BeforeEach(func() {
+			controller.vmStore.Add(createVM(vmName))
+			controller.pvcStore.Add(createPVC(pvcName))
+			vmi = createVMI()
+			vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
+				BackupName: otherBackupName,
+			}
+		})
+
+		It("should wait as Initializing when it has not started", func() {
+			controller.vmiStore.Add(vmi)
+			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
+
+			backupCopy, err := syncBackup(backup)
+			Expect(err).ToNot(HaveOccurred())
+			cond := meta.FindStatusCondition(backupCopy.Status.Conditions, string(backupv1.ConditionProgressing))
+			Expect(cond).NotTo(BeNil())
+			Expect(cond.Reason).To(Equal(backupv1.ReasonInitializing))
+			Expect(cond.Message).To(Equal(fmt.Sprintf(anotherBackupInProgressMsg, otherBackupName)))
+		})
+
+		It("should not complete from another backup's completed status", func() {
+			vmi.Status.ChangedBlockTracking.BackupStatus.Completed = true
+			vmi.Status.ChangedBlockTracking.BackupStatus.CheckpointName = new(checkpointName)
+			controller.vmiStore.Add(vmi)
+			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
+
+			backupCopy, err := syncBackup(backup)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(IsBackupTerminal(backupCopy)).To(BeFalse())
+			Expect(backupCopy.Status.CheckpointName).To(BeNil())
+			Expect(progressingReason(backupCopy)).To(Equal(backupv1.ReasonInitializing))
+		})
+
+		It("should fail with SourceLost when it had started, leaving the other status in place", func() {
+			controller.vmiStore.Add(vmi)
+			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
+			backup.Finalizers = []string{backupv1.VirtualMachineBackupFinalizer}
+			backup.Status = &backupv1.VirtualMachineBackupStatus{
+				StartTimestamp: new(metav1.Now()),
+			}
+
+			backupCopy, err := syncBackup(backup)
+			Expect(err).ToNot(HaveOccurred())
+			failedCond := meta.FindStatusCondition(backupCopy.Status.Conditions, string(backupv1.ConditionFailed))
+			Expect(failedCond).NotTo(BeNil())
+			Expect(failedCond.Reason).To(Equal(backupv1.ReasonSourceLost))
+		})
+
+		It("should fail with DeletedDuringInit when deleted before it started, leaving the other status in place", func() {
+			controller.vmiStore.Add(vmi)
+			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
+			backup.Finalizers = []string{backupv1.VirtualMachineBackupFinalizer}
+			backup.DeletionTimestamp = new(metav1.Now())
+
+			backupCopy, err := syncBackup(backup)
+			Expect(err).ToNot(HaveOccurred())
+			failedCond := meta.FindStatusCondition(backupCopy.Status.Conditions, string(backupv1.ConditionFailed))
+			Expect(failedCond).NotTo(BeNil())
+			Expect(failedCond.Reason).To(Equal(backupv1.ReasonDeletedDuringInit))
+		})
+
+		It("should treat a same-named status with a different start time as another backup's", func() {
+			vmi.Status.ChangedBlockTracking.BackupStatus.BackupName = backupName
+			vmi.Status.ChangedBlockTracking.BackupStatus.StartTimestamp = new(metav1.NewTime(time.Now().Add(-time.Hour)))
+			controller.vmiStore.Add(vmi)
+			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
+			backup.CreationTimestamp = metav1.Now()
+
+			backupCopy, err := syncBackup(backup)
+			Expect(err).ToNot(HaveOccurred())
+			cond := meta.FindStatusCondition(backupCopy.Status.Conditions, string(backupv1.ConditionProgressing))
+			Expect(cond).NotTo(BeNil())
+			Expect(cond.Message).To(Equal(fmt.Sprintf(anotherBackupInProgressMsg, backupName)))
+		})
+	})
+
 	Context("Backup deletion cleanup", func() {
 		It("should populate includedVolumes early when backup in progress and volumes available", func() {
 			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)

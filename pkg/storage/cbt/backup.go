@@ -73,6 +73,7 @@ const (
 	trackerDeletingMsg            = "tracker %s is being deleted"
 	invalidBackupModeMsg          = "invalid backup mode: %s"
 	vmMigrationInProgressMsg      = "vm %s is currently migrating, waiting for migration to complete before starting backup"
+	anotherBackupInProgressMsg    = "another backup %s is in progress on the VM"
 )
 
 var (
@@ -486,7 +487,7 @@ func (ctrl *VMBackupController) sync(backup *backupv1.VirtualMachineBackup) erro
 		return ctrl.reconcileOffline(backup, vm, backupTracker, backupDeleting)
 	}
 
-	backupStatus := getBackupStatus(vmi)
+	backupStatus := getOwnBackupStatus(vmi, backup)
 
 	switch {
 	case backupStatus != nil && backupStatus.Completed:
@@ -591,6 +592,9 @@ func (ctrl *VMBackupController) checkPrerequisites(backup *backupv1.VirtualMachi
 		// The VM is held by another operation (backup, snapshot or restore) or set to start. No VM
 		// event handler re-drives this backup, so poll until the VM is free to hold.
 		return fmt.Sprintf(vmNotRunningMsg, sourceName), errOfflineWaiting
+	}
+	if backupStatus := getBackupStatus(vmi); backupStatus != nil && !ownsBackupStatus(backupStatus, backup) {
+		return fmt.Sprintf(anotherBackupInProgressMsg, backupStatus.BackupName), nil
 	}
 	if reason := ctrl.verifyVMIEligibleForBackup(vmi); reason != "" {
 		return reason, nil
@@ -939,6 +943,14 @@ func (ctrl *VMBackupController) verifyVMIEligibleForBackup(vmi *v1.VirtualMachin
 		return fmt.Sprintf(vmNoChangedBlockTrackingMsg, vmi.Name)
 	}
 	return ""
+}
+
+func getOwnBackupStatus(vmi *v1.VirtualMachineInstance, backup *backupv1.VirtualMachineBackup) *v1.VirtualMachineInstanceBackupStatus {
+	backupStatus := getBackupStatus(vmi)
+	if !ownsBackupStatus(backupStatus, backup) {
+		return nil
+	}
+	return backupStatus
 }
 
 func ownsBackupStatus(status *v1.VirtualMachineInstanceBackupStatus, backup *backupv1.VirtualMachineBackup) bool {
