@@ -97,11 +97,12 @@ func (o *scp) run(cmd *cobra.Command, args []string) error {
 
 	clientArgs := o.BuildSCPTarget(local, remote, toRemote)
 	return ssh.LocalClientCmd("scp", ssh.LocalClientCmdOptions{
-		Kind:       remote.Kind,
-		Namespace:  remote.Namespace,
-		Name:       remote.Name,
-		SSHOptions: o.options,
-		ClientArgs: clientArgs,
+		Kind:        remote.Kind,
+		Namespace:   remote.Namespace,
+		Name:        remote.Name,
+		SSHOptions:  o.options,
+		ClientArgs:  clientArgs,
+		GlobalFlags: ssh.GlobalFlagsFromCmd(cmd),
 	}).Run()
 }
 

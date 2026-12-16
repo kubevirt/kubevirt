@@ -20,11 +20,14 @@
 package portforward
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -71,7 +74,8 @@ func NewCommand() *cobra.Command {
 			}
 			return nil
 		},
-		RunE: c.Run,
+		PreRunE: applyProxyFlags,
+		RunE:    c.Run,
 	}
 	cmd.Flags().BoolVar(&forwardToStdio, forwardToStdioFlag, forwardToStdio,
 		fmt.Sprintf("--%s=true: Set this to true to forward the tunnel to stdout/stdin; Only works with a single port", forwardToStdioFlag))
@@ -84,6 +88,45 @@ func NewCommand() *cobra.Command {
 			`the VSOCK port to support KubeVirt's TLS handshake`, vsockTLSFlag, vsockFlag))
 	cmd.SetUsageTemplate(templates.UsageTemplate())
 	return cmd
+}
+
+// ProxyFlagsEnv transports global flags from ssh/scp to the port-forward proxy command.
+// It can carry credentials and is visible to every process the local ssh client spawns.
+const ProxyFlagsEnv = "VIRTCTL_PROXY_FLAGS"
+
+// applyProxyFlags restores inherited global flags. It must run before the client config
+// is first loaded, as the deferred loading client config caches its result.
+func applyProxyFlags(cmd *cobra.Command, _ []string) error {
+	raw, present := os.LookupEnv(ProxyFlagsEnv)
+	if !present {
+		return nil
+	}
+	if err := os.Unsetenv(ProxyFlagsEnv); err != nil {
+		return err
+	}
+	var payload map[string][]string
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+		return fmt.Errorf("invalid %s: expected a JSON object of flag names to values", ProxyFlagsEnv)
+	}
+	flags := cmd.InheritedFlags()
+	// Sorted for a deterministic application order.
+	for _, name := range slices.Sorted(maps.Keys(payload)) {
+		flag := flags.Lookup(name)
+		if flag == nil {
+			return fmt.Errorf("invalid %s: unknown flag --%s", ProxyFlagsEnv, name)
+		}
+		// Explicit flags on the command line win over the payload.
+		if flag.Changed {
+			continue
+		}
+		for _, value := range payload[name] {
+			if err := flags.Set(name, value); err != nil {
+				// Flag parsers may include the value in their errors.
+				return fmt.Errorf("invalid %s: invalid value for --%s", ProxyFlagsEnv, name)
+			}
+		}
+	}
+	return nil
 }
 
 type PortForward struct {

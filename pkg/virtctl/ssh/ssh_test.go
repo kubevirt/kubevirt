@@ -6,7 +6,10 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/spf13/cobra"
 
+	"kubevirt.io/kubevirt/pkg/virtctl"
+	"kubevirt.io/kubevirt/pkg/virtctl/portforward"
 	"kubevirt.io/kubevirt/pkg/virtctl/ssh"
 )
 
@@ -72,6 +75,30 @@ var _ = Describe("SSH", func() {
 		Entry("kind vm with name with dot and username", "user@vm/testvm.default", "", "testvm.default", "vm", "user", ""),
 	)
 
+	DescribeTable("GlobalFlagsFromCmd", func(args []string, expected map[string][]string) {
+		root := virtctl.NewVirtctlCommand()
+		sshCmd, _, err := root.Find([]string{"ssh"})
+		Expect(err).ToNot(HaveOccurred())
+		var flags map[string][]string
+		sshCmd.RunE = func(cmd *cobra.Command, _ []string) error {
+			flags = ssh.GlobalFlagsFromCmd(cmd)
+			return nil
+		}
+		root.SetArgs(append(args, "vmi/test"))
+		Expect(root.Execute()).To(Succeed())
+		Expect(flags).To(Equal(expected))
+	},
+		Entry("omits unset flags", []string{"ssh"}, map[string][]string{}),
+		Entry("omits local flags", []string{"ssh", "--username=user", "--vsock"}, map[string][]string{}),
+		Entry("flag before subcommand", []string{"--context=selected", "ssh"}, map[string][]string{"context": {"selected"}}),
+		Entry("flag after subcommand", []string{"ssh", "--kubeconfig=config"}, map[string][]string{"kubeconfig": {"config"}}),
+		Entry("impersonation", []string{"ssh", "--as=test-user"}, map[string][]string{"as": {"test-user"}}),
+		Entry("empty value", []string{"ssh", "--token="}, map[string][]string{"token": {""}}),
+		Entry("boolean", []string{"ssh", "--insecure-skip-tls-verify"}, map[string][]string{"insecure-skip-tls-verify": {"true"}}),
+		Entry("explicit false", []string{"--insecure-skip-tls-verify=false", "ssh"}, map[string][]string{"insecure-skip-tls-verify": {"false"}}),
+		Entry("string array", []string{"ssh", "--as-group=one,two", "--as-group=three"}, map[string][]string{"as-group": {"one,two", "three"}}),
+	)
+
 	Context("Wrapped SSH", func() {
 		const (
 			fakeKind      = "fake-kind"
@@ -88,36 +115,45 @@ var _ = Describe("SSH", func() {
 			Entry("without SSH username", ssh.SSHOptions{}, "fake-kind.fake-name.fake-ns"),
 		)
 
+		const commandSSH = "ssh"
 		DescribeTable("LocalClientCmd",
-			func(kind string, opts ssh.SSHOptions, expectedProxyCmd string) {
+			func(kind string, opts ssh.SSHOptions, expectedProxyCmd string, globalFlags map[string][]string, expectedPayload string) {
+				// A stale payload inherited from the environment must always be replaced.
+				GinkgoT().Setenv(portforward.ProxyFlagsEnv, `{"token":["stale"]}`)
 				c := ssh.NewSSH(&opts)
 				clientArgs := c.BuildSSHTarget(kind, fakeNamespace, fakeName)
-				cmd := ssh.LocalClientCmd("ssh", ssh.LocalClientCmdOptions{
-					Kind:       kind,
-					Namespace:  fakeNamespace,
-					Name:       fakeName,
-					SSHOptions: &opts,
-					ClientArgs: clientArgs,
+				cmd := ssh.LocalClientCmd(commandSSH, ssh.LocalClientCmdOptions{
+					Kind:        kind,
+					Namespace:   fakeNamespace,
+					Name:        fakeName,
+					SSHOptions:  &opts,
+					ClientArgs:  clientArgs,
+					GlobalFlags: globalFlags,
 				})
 				Expect(cmd).ToNot(BeNil())
-				Expect(cmd.Args).To(HaveLen(4))
-				Expect(cmd.Args[0]).To(Equal("ssh"))
-				Expect(cmd.Args[1]).To(Equal("-o"))
-				Expect(cmd.Args[2]).To(Equal(expectedProxyCmd))
-				Expect(cmd.Args[3]).To(Equal(clientArgs[0]))
+				Expect(cmd.Args).To(HaveExactElements(commandSSH, "-o", expectedProxyCmd, clientArgs[0]))
+				var payloadEnv []string
+				Expect(cmd.Env).To(ContainElement(HavePrefix(portforward.ProxyFlagsEnv+"="), &payloadEnv))
+				Expect(payloadEnv).To(HaveExactElements(portforward.ProxyFlagsEnv + "=" + expectedPayload))
 			},
+			Entry("with global flags",
+				fakeKind, ssh.SSHOptions{SSHPort: 12345},
+				fmt.Sprintf("ProxyCommand=%s port-forward --stdio=true %s/%s/%s %d",
+					os.Args[0], fakeKind, fakeName, fakeNamespace, 12345),
+				map[string][]string{"context": {"selected"}, "as": {"test-user"}},
+				`{"as":["test-user"],"context":["selected"]}`),
 			Entry("without vsock",
 				fakeKind, ssh.SSHOptions{SSHPort: 12345},
 				fmt.Sprintf("ProxyCommand=%s port-forward --stdio=true %s/%s/%s %d",
-					os.Args[0], fakeKind, fakeName, fakeNamespace, 12345)),
+					os.Args[0], fakeKind, fakeName, fakeNamespace, 12345), map[string][]string{}, "{}"),
 			Entry("with vsock and vmi kind",
 				"vmi", ssh.SSHOptions{SSHPort: 12345, UseVsock: true},
 				fmt.Sprintf("ProxyCommand=%s port-forward --stdio=true --vsock --vsock-tls=false vmi/%s/%s %d",
-					os.Args[0], fakeName, fakeNamespace, 12345)),
+					os.Args[0], fakeName, fakeNamespace, 12345), map[string][]string{}, "{}"),
 			Entry("with vsock and vm kind",
 				"vm", ssh.SSHOptions{SSHPort: 12345, UseVsock: true},
 				fmt.Sprintf("ProxyCommand=%s port-forward --stdio=true --vsock --vsock-tls=false vm/%s/%s %d",
-					os.Args[0], fakeName, fakeNamespace, 12345)),
+					os.Args[0], fakeName, fakeNamespace, 12345), map[string][]string{}, "{}"),
 		)
 	})
 })

@@ -63,6 +63,27 @@ var _ = Describe(SIG("[sig-compute]SSH and SCP", decorators.SigCompute, decorato
 			Entry("[test_id:?]over VSOCK", true),
 		)
 
+		DescribeTable("should apply global flags like --as to the proxy command", func(scp, vsock bool, subresource string) {
+			// The view role lacks the subresource, so impersonation must reach port-forward to fail.
+			namespace := testsuite.GetTestNamespace(nil)
+			args := sshArgs(vmi.Name, "root", keyFile, vsock)
+			if scp {
+				args = scpArgs(keyFile, "vmi/"+vmi.Name+":./as-test", keyFile, false, vsock)
+			}
+			args = append(args, "--as=system:serviceaccount:"+namespace+":"+testsuite.ViewServiceAccountName)
+			_, cmd, err := clientcmd.CreateCommandWithNS(namespace, "virtctl", args...)
+			Expect(err).ToNot(HaveOccurred())
+			out, err := cmd.CombinedOutput()
+			Expect(err).To(HaveOccurred())
+			Expect(string(out)).To(ContainSubstring("forbidden"))
+			Expect(string(out)).To(ContainSubstring("virtualmachineinstances/" + subresource))
+		},
+			Entry("[test_id:?]ssh over TCP port-forward", false, false, "portforward"),
+			Entry("[test_id:?]ssh over VSOCK", false, true, "vsock"),
+			Entry("[test_id:?]scp over TCP port-forward", true, false, "portforward"),
+			Entry("[test_id:?]scp over VSOCK", true, true, "vsock"),
+		)
+
 		DescribeTable("should copy a local file back and forth", func(vsock bool) {
 			remoteFile := "vmi/" + vmi.Name + ":./keyfile-" + rand.String(randSuffixLen)
 
@@ -132,6 +153,10 @@ func createVMWithPublicKey() (vmi *v1.VirtualMachineInstance, keyFile string) {
 }
 
 func runSSHCommand(name, user, keyFile string, vsock bool) {
+	runVirtctlBinary(sshArgs(name, user, keyFile, vsock))
+}
+
+func sshArgs(name, user, keyFile string, vsock bool) []string {
 	libssh.DisableSSHAgent()
 	args := []string{
 		"ssh",
@@ -145,12 +170,14 @@ func runSSHCommand(name, user, keyFile string, vsock bool) {
 	if vsock {
 		args = append(args, "--vsock")
 	}
-	args = append(args, "vmi/"+name)
-
-	runVirtctlBinary(args)
+	return append(args, "vmi/"+name)
 }
 
 func runSCPCommand(src, dst, keyFile string, recursive, vsock bool) {
+	runVirtctlBinary(scpArgs(src, dst, keyFile, recursive, vsock))
+}
+
+func scpArgs(src, dst, keyFile string, recursive, vsock bool) []string {
 	libssh.DisableSSHAgent()
 	args := []string{
 		"scp",
@@ -166,9 +193,7 @@ func runSCPCommand(src, dst, keyFile string, recursive, vsock bool) {
 	if vsock {
 		args = append(args, "--vsock")
 	}
-	args = append(args, src, dst)
-
-	runVirtctlBinary(args)
+	return append(args, src, dst)
 }
 
 func runVirtctlBinary(args []string) {
