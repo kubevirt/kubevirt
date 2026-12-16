@@ -215,16 +215,41 @@ func (h *HeartBeat) schedulableLabel() string {
 }
 
 // includeHeartbeatAnnotation reports whether this tick must still write
-// kubevirt.io/heartbeat. The annotation stays until the first renew in this
-// process succeeds, so a missing permission cannot take a live node dark.
-// After that, the annotation is left to age out. Gate off always writes it.
+// kubevirt.io/heartbeat. The current flow, without leases, always writes it.
+// With heartbeat leases, the annotation stays until the first renew in this
+// process succeeds, and it stays while a rollout is in progress. A missing
+// permission, or a rollout whose state is not known yet, cannot take a live
+// node dark.
 func (h *HeartBeat) includeHeartbeatAnnotation() bool {
 	if !h.clusterConfig.HeartbeatLeaseEnabled() {
+		return true
+	}
+	if h.rolloutKeepsHeartbeatAnnotation() {
 		return true
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return !h.leaseRenewed
+}
+
+// rolloutKeepsHeartbeatAnnotation is true until KubeVirt status shows the
+// rollout is finished. An empty observed id, an empty target id, or a missing
+// CR means the state is unknown, so the annotation stays. The check runs on
+// every tick. A renew that already succeeded does not stick through a new
+// rollout. Status.Phase stays Deployed across an upgrade, so it is not the
+// signal. The ids come from the KubeVirt object, not from the cached
+// configuration, which does not carry them.
+func (h *HeartBeat) rolloutKeepsHeartbeatAnnotation() bool {
+	if h.clusterConfig == nil {
+		return true
+	}
+	kv := h.clusterConfig.GetConfigFromKubeVirtCR()
+	if kv == nil {
+		return true
+	}
+	observed := kv.Status.ObservedDeploymentID
+	target := kv.Status.TargetDeploymentID
+	return observed == "" || target == "" || observed != target
 }
 
 func (h *HeartBeat) cpuManagerEnabled() bool {
@@ -292,6 +317,10 @@ func (h *HeartBeat) patchNode(schedulable string, cpuManagerEnabled bool, includ
 	return nil
 }
 
+// errNodeNotCached means this tick did not create the Lease because the Node
+// UID is not in the cache yet. The owner reference is set only on create.
+var errNodeNotCached = fmt.Errorf("heartbeat node is not cached")
+
 // renewLease writes this node's heartbeat Lease. A name that fits is
 // kubevirt-heartbeat-<node>. A name that does not fit is one kubevirt-hb-
 // Lease, created once and then reused. A later failure does not resume the
@@ -327,6 +356,12 @@ func (h *HeartBeat) renewLease() {
 		name, err = h.renewOverflowLease(data, spec)
 	}
 	if err != nil {
+		if err == errNodeNotCached {
+			// The annotation stays until a later tick can create the Lease
+			// with the Node owner. This is not a failed renew.
+			log.DefaultLogger().Infof("Heartbeat lease for node %s waits until the node is cached", h.host)
+			return
+		}
 		log.DefaultLogger().Reason(err).Errorf("Can't renew heartbeat lease %s/%s", h.namespace, name)
 		metrics.IncHeartbeatLeaseRenewal(metrics.HeartbeatLeaseRenewalError)
 		return
@@ -355,7 +390,11 @@ func heartbeatLeasePatch(nodeName string, spec coordinationv1.LeaseSpec) ([]byte
 	})
 }
 
-func (h *HeartBeat) newHeartbeatLease(name, generateName string, spec coordinationv1.LeaseSpec) *coordinationv1.Lease {
+func (h *HeartBeat) newHeartbeatLease(name, generateName string, spec coordinationv1.LeaseSpec) (*coordinationv1.Lease, bool) {
+	owner, ok := h.heartbeatNodeOwner()
+	if !ok {
+		return nil, false
+	}
 	return &coordinationv1.Lease{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:         name,
@@ -367,15 +406,39 @@ func (h *HeartBeat) newHeartbeatLease(name, generateName string, spec coordinati
 			Annotations: map[string]string{
 				heartbeatlease.NodeAnnotation: h.host,
 			},
+			OwnerReferences: []metav1.OwnerReference{owner},
 		},
 		Spec: spec,
+	}, true
+}
+
+// heartbeatNodeOwner is the Node reference set on create. controller is true
+// so garbage collection deletes the Lease with the Node. blockOwnerDeletion
+// is false so the create does not edit the Node. The renew patch must not
+// carry this reference: changing ownerReferences needs delete on the Lease.
+func (h *HeartBeat) heartbeatNodeOwner() (metav1.OwnerReference, bool) {
+	node, ok := h.cachedNode()
+	if !ok || node.UID == "" {
+		return metav1.OwnerReference{}, false
 	}
+	return metav1.OwnerReference{
+		APIVersion:         "v1",
+		Kind:               "Node",
+		Name:               node.Name,
+		UID:                node.UID,
+		Controller:         pointer.P(true),
+		BlockOwnerDeletion: pointer.P(false),
+	}, true
 }
 
 func (h *HeartBeat) patchOrCreateLease(name string, data []byte, spec coordinationv1.LeaseSpec) error {
 	_, err := h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
 	if errors.IsNotFound(err) {
-		_, err = h.leases.Create(context.Background(), h.newHeartbeatLease(name, "", spec), metav1.CreateOptions{})
+		lease, ok := h.newHeartbeatLease(name, "", spec)
+		if !ok {
+			return errNodeNotCached
+		}
+		_, err = h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
 		if errors.IsAlreadyExists(err) {
 			_, err = h.leases.Patch(context.Background(), name, types.MergePatchType, data, metav1.PatchOptions{})
 		}
@@ -415,10 +478,16 @@ func (h *HeartBeat) renewOverflowLease(data []byte, spec coordinationv1.LeaseSpe
 }
 
 func (h *HeartBeat) createOverflowLease(spec coordinationv1.LeaseSpec) (*coordinationv1.Lease, error) {
-	lease := h.newHeartbeatLease("", heartbeatlease.LongNamePrefix, spec)
+	lease, ok := h.newHeartbeatLease("", heartbeatlease.LongNamePrefix, spec)
+	if !ok {
+		return nil, errNodeNotCached
+	}
 	created, err := h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
 	if errors.IsAlreadyExists(err) {
-		lease = h.newHeartbeatLease("", heartbeatlease.LongNamePrefix, spec)
+		lease, ok = h.newHeartbeatLease("", heartbeatlease.LongNamePrefix, spec)
+		if !ok {
+			return nil, errNodeNotCached
+		}
 		created, err = h.leases.Create(context.Background(), lease, metav1.CreateOptions{})
 	}
 	if err != nil {

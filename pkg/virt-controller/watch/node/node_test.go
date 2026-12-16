@@ -638,6 +638,36 @@ var _ = Describe("Node controller with", func() {
 			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeNumerically(">", 0))
 		})
 
+		It("should keep a fresh lease in use when a new leader fails to store the suppression deadline", func() {
+			node := NewHealthyNode("testnode")
+			node.Annotations[v1.VirtHandlerHeartbeat] = nowAsJSONWithOffset(-10 * time.Minute)
+			now := time.Now()
+			addLease(node.Name, &now)
+			addNode(node)
+			kubeClient.Fake.PrependReactor("patch", "leases", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, fmt.Errorf("injected lease write failure")
+			})
+			kubeClient.Fake.PrependReactor("create", "leases", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, fmt.Errorf("injected lease write failure")
+			})
+
+			cfg := &v1.KubeVirtConfiguration{
+				DeveloperConfiguration: &v1.DeveloperConfiguration{},
+			}
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			controller.clusterConfig = clusterConfig
+			// The gate is already off in this process. This is not the
+			// same-process transition that enableGate covers.
+			controller.leaseGate = false
+			controller.leaseSynced = func() bool { return true }
+			DeferCleanup(func() { controller.stopSuppressionRetry() })
+			controller.onConfigChange()
+
+			Expect(controller.useLeaseSignals()).To(BeTrue())
+			Expect(controller.suppressed()).To(BeFalse())
+			sanityExecute()
+		})
+
 		It("should keep a fresh lease in use when storing the suppression deadline fails", func() {
 			enableGate()
 			node := NewHealthyNode("testnode")

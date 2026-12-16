@@ -54,7 +54,9 @@ const (
 )
 
 func newHeartBeat(client *fake.Clientset, devices device_manager.DeviceControllerInterface, cfg *virtconfig.ClusterConfig, host, kubeletRoot string) *HeartBeat {
-	return NewHeartBeat(client.CoreV1(), devices, cfg, host, kubeletRoot, client.CoordinationV1().Leases(heartbeatNamespace), heartbeatNamespace, nil)
+	store := cache.NewStore(cache.MetaNamespaceKeyFunc)
+	Expect(store.Add(&v1.Node{ObjectMeta: metav1.ObjectMeta{Name: host, UID: "node-uid"}})).To(Succeed())
+	return NewHeartBeat(client.CoreV1(), devices, cfg, host, kubeletRoot, client.CoordinationV1().Leases(heartbeatNamespace), heartbeatNamespace, store)
 }
 
 var _ = Describe("Heartbeat", func() {
@@ -314,6 +316,7 @@ var _ = Describe("Heartbeat", func() {
 				},
 			}
 			clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			setDeploymentIDs(store, steadyDeploymentID, steadyDeploymentID)
 			heartbeat := newHeartBeat(fakeClient, deviceController(true), clusterConfig, "mynode", "/var/lib/kubelet")
 			heartbeat.do()
 			lease, err := getLease()
@@ -338,6 +341,7 @@ var _ = Describe("Heartbeat", func() {
 				},
 			}
 			clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			setDeploymentIDs(store, steadyDeploymentID, steadyDeploymentID)
 			heartbeat := newHeartBeat(fakeClient, deviceController(true), clusterConfig, "mynode", "/var/lib/kubelet")
 			heartbeat.do()
 			Expect(nodeAnnotation()).To(BeEmpty())
@@ -411,6 +415,9 @@ var _ = Describe("Heartbeat", func() {
 			Expect(list.Items).To(HaveLen(1))
 			Expect(list.Items[0].Name).To(HavePrefix(heartbeatlease.LongNamePrefix))
 			Expect(list.Items[0].Annotations).To(HaveKeyWithValue(heartbeatlease.NodeAnnotation, host))
+			Expect(list.Items[0].OwnerReferences).To(HaveLen(1))
+			Expect(list.Items[0].OwnerReferences[0].Name).To(Equal(host))
+			Expect(string(list.Items[0].OwnerReferences[0].UID)).To(Equal("node-uid"))
 			firstRenew := list.Items[0].Spec.RenewTime.Time
 			firstName := list.Items[0].Name
 
@@ -473,6 +480,99 @@ var _ = Describe("Heartbeat", func() {
 			later, err := fakeClient.CoordinationV1().Leases(heartbeatNamespace).Get(context.Background(), laterName, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(later.Spec.RenewTime).To(BeNil())
+		})
+
+		It("should name the node as owner on create and leave it off the renew patch", func() {
+			var renewPatch []byte
+			fakeClient.PrependReactor("patch", "leases", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				renewPatch = action.(k8stesting.PatchAction).GetPatch()
+				return false, nil, nil
+			})
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.do()
+
+			lease, err := getLease()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(lease.OwnerReferences).To(HaveLen(1))
+			ref := lease.OwnerReferences[0]
+			Expect(ref.APIVersion).To(Equal("v1"))
+			Expect(ref.Kind).To(Equal("Node"))
+			Expect(ref.Name).To(Equal("mynode"))
+			Expect(string(ref.UID)).To(Equal("node-uid"))
+			Expect(ref.Controller).NotTo(BeNil())
+			Expect(*ref.Controller).To(BeTrue())
+			Expect(ref.BlockOwnerDeletion).NotTo(BeNil())
+			Expect(*ref.BlockOwnerDeletion).To(BeFalse())
+
+			time.Sleep(2 * time.Millisecond)
+			heartbeat.do()
+			Expect(string(renewPatch)).NotTo(ContainSubstring("ownerReferences"))
+			lease, err = getLease()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(lease.OwnerReferences).To(HaveLen(1))
+		})
+
+		It("should not create the lease until the node uid is cached", func() {
+			success := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)
+			failed := heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), config(featuregate.HeartbeatLease), "mynode", "/var/lib/kubelet")
+			heartbeat.nodeStore = cache.NewStore(cache.MetaNamespaceKeyFunc)
+			heartbeat.do()
+
+			_, err := getLease()
+			Expect(err).To(HaveOccurred())
+			Expect(nodeAnnotation()).NotTo(BeEmpty())
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalSuccess)).To(Equal(success))
+			Expect(heartbeatLeaseRenewalCount(metrics.HeartbeatLeaseRenewalError)).To(Equal(failed))
+		})
+
+		It("should keep the annotation while the rollout ids do not match", func() {
+			cfg := &virtv1.KubeVirtConfiguration{
+				DeveloperConfiguration: &virtv1.DeveloperConfiguration{
+					FeatureGates: []string{featuregate.HeartbeatLease},
+				},
+			}
+			clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			setDeploymentIDs(store, "old", "new")
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), clusterConfig, "mynode", "/var/lib/kubelet")
+			heartbeat.do()
+
+			Expect(nodeAnnotation()).NotTo(BeEmpty())
+			_, err := getLease()
+			Expect(err).ToNot(HaveOccurred())
+
+			clearHeartbeatAnnotation(fakeClient)
+			heartbeat.do()
+			Expect(nodeAnnotation()).NotTo(BeEmpty())
+
+			setDeploymentIDs(store, "new", "new")
+			clearHeartbeatAnnotation(fakeClient)
+			heartbeat.do()
+			Expect(nodeAnnotation()).To(BeEmpty())
+
+			setDeploymentIDs(store, "new", "newer")
+			heartbeat.do()
+			Expect(nodeAnnotation()).NotTo(BeEmpty())
+		})
+
+		It("should keep the annotation when the observed deployment id is empty", func() {
+			cfg := &virtv1.KubeVirtConfiguration{
+				DeveloperConfiguration: &virtv1.DeveloperConfiguration{
+					FeatureGates: []string{featuregate.HeartbeatLease},
+				},
+			}
+			clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+			setDeploymentIDs(store, "", "new")
+			heartbeat := newHeartBeat(fakeClient, deviceController(true), clusterConfig, "mynode", "/var/lib/kubelet")
+			heartbeat.do()
+
+			Expect(nodeAnnotation()).NotTo(BeEmpty())
+			_, err := getLease()
+			Expect(err).ToNot(HaveOccurred())
+
+			clearHeartbeatAnnotation(fakeClient)
+			heartbeat.do()
+			Expect(nodeAnnotation()).NotTo(BeEmpty())
 		})
 
 		It("should refresh the annotation on stop while the gate is off", func() {
@@ -635,9 +735,30 @@ func setNodeLabels(client *fake.Clientset, labels map[string]string) *v1.Node {
 }
 
 func storeWithNode(node *v1.Node) cache.Store {
+	copied := node.DeepCopy()
+	if copied.UID == "" {
+		copied.UID = "node-uid"
+	}
 	store := cache.NewStore(cache.MetaNamespaceKeyFunc)
-	Expect(store.Add(node)).To(Succeed())
+	Expect(store.Add(copied)).To(Succeed())
 	return store
+}
+
+func clearHeartbeatAnnotation(client *fake.Clientset) {
+	node, err := client.CoreV1().Nodes().Get(context.Background(), "mynode", metav1.GetOptions{})
+	Expect(err).ToNot(HaveOccurred())
+	delete(node.Annotations, virtv1.VirtHandlerHeartbeat)
+	_, err = client.CoreV1().Nodes().Update(context.Background(), node, metav1.UpdateOptions{})
+	Expect(err).ToNot(HaveOccurred())
+}
+
+const steadyDeploymentID = "deploy-1"
+
+func setDeploymentIDs(store cache.Store, observed, target string) {
+	kv := testutils.GetFakeKubeVirtClusterConfig(store)
+	kv.Status.ObservedDeploymentID = observed
+	kv.Status.TargetDeploymentID = target
+	testutils.UpdateFakeKubeVirtClusterConfig(store, kv)
 }
 
 func countNodePatches(client *fake.Clientset) func() int {
@@ -673,7 +794,8 @@ func config(featuregates ...string) *virtconfig.ClusterConfig {
 			FeatureGates: featuregates,
 		},
 	}
-	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+	clusterConfig, _, store := testutils.NewFakeClusterConfigUsingKVConfig(cfg)
+	setDeploymentIDs(store, steadyDeploymentID, steadyDeploymentID)
 	return clusterConfig
 }
 
