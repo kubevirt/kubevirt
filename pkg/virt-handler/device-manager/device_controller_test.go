@@ -265,6 +265,25 @@ var _ = Describe("Device Controller", func() {
 
 		})
 
+		It("should start the device plugin once a start error clears", func() {
+			plugin := &flakyPlugin{name: deviceName2}
+			plugin.fail.Store(true)
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, fakeConfigMap, fakeNodeInformer)
+			deviceController.backoff = []time.Duration{10 * time.Millisecond}
+			deviceController.startDevice(deviceName2, plugin)
+			DeferCleanup(func() { deviceController.stopDevice(deviceName2) })
+
+			Eventually(func() int32 {
+				return atomic.LoadInt32(&plugin.Starts)
+			}, time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 2))
+			Expect(plugin.successes.Load()).To(Equal(int32(0)))
+
+			plugin.fail.Store(false)
+			Eventually(func() int32 {
+				return plugin.successes.Load()
+			}, time.Second, 10*time.Millisecond).Should(BeNumerically(">=", 1))
+		})
+
 		It("Should not block on other plugins", func() {
 			initialDevices := []Device{plugin1, plugin2}
 			deviceController := NewDeviceController(host, maxDevices, permissions, initialDevices, fakeConfigMap, fakeNodeInformer)
@@ -393,5 +412,104 @@ var _ = Describe("Device Controller", func() {
 				return deviceController.mdevRefreshCalls.Load()
 			}, time.Second, 5*time.Millisecond).Should(BeNumerically(">", int64(0)))
 		})
+
+		It("notices a mediated device type that appears with no CR or label change", func() {
+			isolateMDEVHostPaths()
+			Expect(fakeNodeStore.Add(&k8sv1.Node{ObjectMeta: metav1.ObjectMeta{Name: host}})).To(Succeed())
+			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+				MediatedDevicesConfiguration: &v1.MediatedDevicesConfiguration{
+					MediatedDeviceTypes: []string{"nvidia-223"},
+				},
+			})
+			var reads atomic.Int32
+			mockPCI.EXPECT().ReadMDEVAvailableInstances(gomock.Any(), gomock.Any()).DoAndReturn(
+				func(string, string) (int, error) {
+					reads.Add(1)
+					return 0, nil
+				},
+			).AnyTimes()
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, config, fakeNodeInformer)
+			deviceController.mdevBurstInterval = 5 * time.Millisecond
+			deviceController.mdevBurstDuration = time.Second
+			deviceController.mdevSlowInterval = time.Hour
+			runMediatedRefreshLoop(deviceController)
+
+			Eventually(func() int64 {
+				return deviceController.mdevRefreshCalls.Load()
+			}, time.Second, 5*time.Millisecond).Should(BeNumerically(">", int64(0)))
+			Consistently(func() int32 {
+				return reads.Load()
+			}, 40*time.Millisecond, 5*time.Millisecond).Should(Equal(int32(0)))
+
+			writeSupportedMDEVType("0000:00:02.0", "nvidia-223")
+			Eventually(func() int32 {
+				return reads.Load()
+			}, time.Second, 5*time.Millisecond).Should(BeNumerically(">", int32(0)))
+		})
+
+		It("retries a mediated device type after configuration fails", func() {
+			isolateMDEVHostPaths()
+			Expect(fakeNodeStore.Add(&k8sv1.Node{ObjectMeta: metav1.ObjectMeta{Name: host}})).To(Succeed())
+			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+				MediatedDevicesConfiguration: &v1.MediatedDevicesConfiguration{
+					MediatedDeviceTypes: []string{"nvidia-223"},
+				},
+			})
+			var reads atomic.Int32
+			var created atomic.Int32
+			mockPCI.EXPECT().ReadMDEVAvailableInstances("nvidia-223", "0000:00:02.0").DoAndReturn(
+				func(string, string) (int, error) {
+					n := reads.Add(1)
+					if n < 3 {
+						return 0, fmt.Errorf("transient mdev read failure")
+					}
+					return 1, nil
+				},
+			).AnyTimes()
+			mockPCI.EXPECT().CreateMDEVType("nvidia-223", "0000:00:02.0").DoAndReturn(
+				func(string, string) error {
+					created.Add(1)
+					return nil
+				},
+			).AnyTimes()
+			writeSupportedMDEVType("0000:00:02.0", "nvidia-223")
+			deviceController := NewDeviceController(host, maxDevices, permissions, []Device{}, config, fakeNodeInformer)
+			deviceController.mdevBurstInterval = 5 * time.Millisecond
+			deviceController.mdevBurstDuration = time.Second
+			deviceController.mdevSlowInterval = time.Hour
+			runMediatedRefreshLoop(deviceController)
+
+			Eventually(func() int32 {
+				return created.Load()
+			}, time.Second, 5*time.Millisecond).Should(BeNumerically(">=", int32(1)))
+			Expect(reads.Load()).To(BeNumerically(">=", int32(3)))
+		})
 	})
 })
+
+func writeSupportedMDEVType(parent, typeID string) {
+	dir := filepath.Join(mdevClassBusPath, parent, "mdev_supported_types", typeID)
+	Expect(os.MkdirAll(dir, 0o755)).To(Succeed())
+	Expect(os.WriteFile(filepath.Join(dir, "name"), []byte(typeID+"\n"), 0o644)).To(Succeed())
+	Expect(os.WriteFile(filepath.Join(dir, "available_instances"), []byte("1\n"), 0o644)).To(Succeed())
+}
+
+type flakyPlugin struct {
+	FakePlugin
+	fail      atomic.Bool
+	successes atomic.Int32
+	name      string
+}
+
+func (p *flakyPlugin) Start(<-chan struct{}) error {
+	atomic.AddInt32(&p.Starts, 1)
+	if p.fail.Load() {
+		return fmt.Errorf("failing")
+	}
+	p.successes.Add(1)
+	return nil
+}
+
+func (p *flakyPlugin) GetDeviceName() string {
+	return p.name
+}
