@@ -304,23 +304,11 @@ var _ = Describe("Install Strategy", func() {
 		)
 	})
 
-	Context("VMStatsCollector", func() {
-		It("should not generate PrometheusRules when VMStatsCollector feature gate is enabled", func() {
-			vmStatsConfig := getConfigWith(v1.KubeVirtConfiguration{
-				DeveloperConfiguration: &v1.DeveloperConfiguration{
-					FeatureGates: []string{"VMStatsCollector"},
-				},
-			})
-
-			strategy, err := GenerateCurrentInstallStrategy(vmStatsConfig, "openshift-monitoring", namespace)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(strategy.prometheusRules).To(BeEmpty())
-		})
-
-		It("should generate PrometheusRules by default", func() {
+	Context("PrometheusRules", func() {
+		It("should not generate PrometheusRules", func() {
 			strategy, err := GenerateCurrentInstallStrategy(config, "openshift-monitoring", namespace)
 			Expect(err).ToNot(HaveOccurred())
-			Expect(strategy.prometheusRules).ToNot(BeEmpty())
+			Expect(strategy.prometheusRules).To(BeEmpty())
 		})
 	})
 
