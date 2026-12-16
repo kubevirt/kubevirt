@@ -134,7 +134,8 @@ var _ = Describe(SIG("GuestAgent probe pause", decorators.GuestAgentProbes, deco
 			Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceReady))
 	})
 
-	It("[test_id:CNV82132-004] should keep guest-agent probes paused on the migration target", decorators.SigComputeMigrations, decorators.RequiresTwoSchedulableNodes, func() {
+	It("[test_id:CNV82132-004] should keep guest-agent probes paused on the "+
+		"migration target", decorators.SigComputeMigrations, decorators.RequiresTwoSchedulableNodes, func() {
 		vmi := runFedoraWithGuestAgentPingLiveness(
 			libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate))
 
