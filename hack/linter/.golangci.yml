@@ -193,7 +193,6 @@ linters:
       - tests/compute/domain_resilience\.go$
       - tests/compute/dra\.go$
       - tests/compute/eviction\.go$
-      - tests/compute/guest_agent\.go$
       - tests/compute/guest_agent_probe_pause\.go$
       - tests/compute/memory\.go$
       - tests/compute/pcihole64\.go$
@@ -231,7 +230,6 @@ formatters:
       - tests/compute/domain_resilience\.go$
       - tests/compute/dra\.go$
       - tests/compute/eviction\.go$
-      - tests/compute/guest_agent\.go$
       - tests/compute/guest_agent_probe_pause\.go$
       - tests/compute/memory\.go$
       - tests/compute/pcihole64\.go$
