@@ -1361,14 +1361,14 @@ var _ = Describe("Backup Controller", func() {
 				CheckpointName: pointer.P("other-checkpoint"),
 			}
 
-			err := controller.updateSourceBackupInProgress(vmi, backupName, metav1.Now())
+			err := controller.updateSourceBackupInProgress(vmi, createBackup(backupName, vmName, pvcName, backupv1.PushMode))
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("another backup"))
 			Expect(err.Error()).To(ContainSubstring("other-backup"))
 			Expect(err.Error()).To(ContainSubstring("already in progress"))
 		})
 
-		It("should successfully patch VMI to add backup status", func() {
+		It("should claim only a VMI with no backup status", func() {
 			vmi := createVMI()
 			vmi.Status.ChangedBlockTracking.BackupStatus = nil
 
@@ -1377,12 +1377,12 @@ var _ = Describe("Backup Controller", func() {
 				Patch(gomock.Any(), vmName, types.JSONPatchType, gomock.Any(), gomock.Any()).
 				DoAndReturn(func(ctx context.Context, name string, patchType types.PatchType, patchBytes []byte, opts metav1.PatchOptions, subresources ...string) (*v1.VirtualMachineInstance, error) {
 					patched = true
-					Expect(string(patchBytes)).To(ContainSubstring("backupStatus"))
+					Expect(string(patchBytes)).To(ContainSubstring(`{"op":"test","path":"/status/changedBlockTracking/backupStatus","value":null}`))
 					Expect(string(patchBytes)).To(ContainSubstring(backupName))
 					return vmi, nil
 				})
 
-			err := controller.updateSourceBackupInProgress(vmi, backupName, metav1.Now())
+			err := controller.updateSourceBackupInProgress(vmi, createBackup(backupName, vmName, pvcName, backupv1.PushMode))
 			Expect(err).ToNot(HaveOccurred())
 			Expect(patched).To(BeTrue())
 		})
@@ -1399,7 +1399,7 @@ var _ = Describe("Backup Controller", func() {
 				Patch(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Times(0)
 
-			err := controller.updateSourceBackupInProgress(vmi, backupName, metav1.Now())
+			err := controller.updateSourceBackupInProgress(vmi, createBackup(backupName, vmName, pvcName, backupv1.PushMode))
 			Expect(err).ToNot(HaveOccurred())
 		})
 	})
