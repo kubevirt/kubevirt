@@ -25,14 +25,69 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/client-go/tools/cache"
 
 	v1 "kubevirt.io/api/core/v1"
 
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
+
+var _ = Describe("getVMIFromCache", func() {
+	const (
+		host      = "node-a"
+		namespace = "default"
+		name      = "testvmi"
+	)
+
+	var controller *BaseController
+	var vmiStore cache.Store
+
+	BeforeEach(func() {
+		vmiStore = cache.NewIndexer(cache.MetaNamespaceKeyFunc, cache.Indexers{})
+		controller = &BaseController{
+			host:     host,
+			vmiStore: vmiStore,
+		}
+	})
+
+	It("should return a VMI that runs on this node as existing", func() {
+		vmi := libvmi.New(libvmi.WithNamespace(namespace), libvmi.WithName(name))
+		vmi.Status.NodeName = host
+		Expect(vmiStore.Add(vmi)).To(Succeed())
+
+		returned, exists, err := controller.getVMIFromCache(namespace + "/" + name)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exists).To(BeTrue())
+		Expect(returned).To(Equal(vmi))
+	})
+
+	It("should report a VMI running on another node as not existing", func() {
+		vmi := libvmi.New(libvmi.WithNamespace(namespace), libvmi.WithName(name))
+		vmi.Status.NodeName = "node-b"
+		Expect(vmiStore.Add(vmi)).To(Succeed())
+
+		returned, exists, err := controller.getVMIFromCache(namespace + "/" + name)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exists).To(BeFalse())
+		Expect(returned).To(Equal(vmi))
+	})
+
+	It("should return a stub VMI when the store has no object for the key", func() {
+		returned, exists, err := controller.getVMIFromCache(namespace + "/" + name)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(exists).To(BeFalse())
+		Expect(returned).To(Equal(libvmi.New(libvmi.WithNamespace(namespace), libvmi.WithName(name))))
+	})
+
+	It("should fail on an invalid key", func() {
+		_, _, err := controller.getVMIFromCache("too/many/slashes")
+		Expect(err).To(HaveOccurred())
+	})
+})
 
 var _ = Describe("claimDeviceOwnership", func() {
 	var controller *BaseController

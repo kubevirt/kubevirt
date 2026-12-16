@@ -20,6 +20,7 @@ package gpuinfo
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/gpuinfo/podresources"
 	"kubevirt.io/kubevirt/pkg/util"
 	kvgrpc "kubevirt.io/kubevirt/pkg/util/net/grpc"
@@ -102,6 +104,13 @@ func (c *gpuInfoCache) fetchGPUAllocations() ([]GPUAllocation, error) {
 		return nil, nil
 	}
 
+	// The node's VMIs are listed once per refresh and shared by every
+	// namespace lookup below, instead of querying the informer index per pod.
+	nodeVMIs, err := controller.VMIsOnNode(c.vmiInformer.GetIndexer(), c.nodeName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list this node's VMIs: %w", err)
+	}
+
 	conn, err := kvgrpc.DialSocketWithTimeout(podResourcesSocket, int(grpcTimeout.Seconds()))
 	if err != nil {
 		return nil, err
@@ -120,7 +129,7 @@ func (c *gpuInfoCache) fetchGPUAllocations() ([]GPUAllocation, error) {
 			continue
 		}
 
-		vmiName := resolveVMIName(pod.Namespace, pod.Name, c.vmisInNamespace(pod.Namespace))
+		vmiName := resolveVMIName(pod.Namespace, pod.Name, vmisInNamespace(nodeVMIs, pod.Namespace))
 
 		for _, container := range pod.Containers {
 			for _, device := range container.Devices {
@@ -143,19 +152,13 @@ func (c *gpuInfoCache) fetchGPUAllocations() ([]GPUAllocation, error) {
 	return allocations, nil
 }
 
-// vmisInNamespace returns the node-local VMIs in the given namespace, using the
-// informer's namespace index to avoid scanning the whole store. The returned
-// values are pointers into the shared informer cache and must not be mutated.
-func (c *gpuInfoCache) vmisInNamespace(namespace string) []*v1.VirtualMachineInstance {
-	objs, err := c.vmiInformer.GetIndexer().ByIndex(cache.NamespaceIndex, namespace)
-	if err != nil {
-		log.Log.Warningf("Failed to look up VMIs in namespace %s: %v", namespace, err)
-		return nil
-	}
-
-	vmis := make([]*v1.VirtualMachineInstance, 0, len(objs))
-	for _, obj := range objs {
-		if vmi, ok := obj.(*v1.VirtualMachineInstance); ok {
+// vmisInNamespace filters nodeVMIs, the VMIs running on this node, down to the
+// given namespace. The returned values are pointers into the shared informer
+// cache and must not be mutated.
+func vmisInNamespace(nodeVMIs []*v1.VirtualMachineInstance, namespace string) []*v1.VirtualMachineInstance {
+	vmis := make([]*v1.VirtualMachineInstance, 0, len(nodeVMIs))
+	for _, vmi := range nodeVMIs {
+		if vmi.Namespace == namespace {
 			vmis = append(vmis, vmi)
 		}
 	}
