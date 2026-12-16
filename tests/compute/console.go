@@ -83,7 +83,8 @@ var _ = Describe(SIG("[rfe_id:127][posneg:negative][crit:medium][vendor:cnv-qe@r
 				outReader, outWriter := io.Pipe()
 				inReader, _ := io.Pipe()
 				go func() {
-					io.Copy(io.Discard, outReader)
+					// Drain output on a best-effort basis; the stream error is checked separately.
+					_, _ = io.Copy(io.Discard, outReader)
 				}()
 				go func() {
 					firstConsoleErrChan <- stream.Stream(kvcorev1.StreamOptions{
