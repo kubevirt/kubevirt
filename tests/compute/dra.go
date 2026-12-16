@@ -444,14 +444,6 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 	})
 })
 
-func createVFIOGPUResourceClaimTemplate(opts ...vfioGPUResourceClaimTemplateOption) {
-	resourceClaimTemplate := vfioGPUResourceClaimTemplate(opts...)
-	_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
-		context.Background(), resourceClaimTemplate, metav1.CreateOptions{},
-	)
-	Expect(err).ToNot(HaveOccurred())
-}
-
 type vfioGPUResourceClaimTemplateOption func(*resourcev1.ResourceClaimTemplate)
 
 func vfioGPUResourceClaimTemplate(opts ...vfioGPUResourceClaimTemplateOption) *resourcev1.ResourceClaimTemplate {
