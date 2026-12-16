@@ -57,6 +57,7 @@ var _ = Describe(SIG("VMI Memory Overhead Reporting", decorators.RequiresTwoSche
 
 	DescribeTable("memory overhead after CPU hotplug and migration", func(migrationShouldFail bool) {
 		const maxSockets uint32 = 2
+		const hotpluggedSocketCount = 2
 
 		By("Creating a VM with 1 socket, 1 core and maxSockets=2")
 		vmiOpts := []libvmi.Option{
@@ -85,7 +86,7 @@ var _ = Describe(SIG("VMI Memory Overhead Reporting", decorators.RequiresTwoSche
 		By("Hotplugging a CPU socket (1 -> 2 sockets)")
 		patchData, err := patch.New(
 			patch.WithTest("/spec/template/spec/domain/cpu/sockets", 1),
-			patch.WithReplace("/spec/template/spec/domain/cpu/sockets", 2),
+			patch.WithReplace("/spec/template/spec/domain/cpu/sockets", hotpluggedSocketCount),
 		).GeneratePayload()
 		Expect(err).NotTo(HaveOccurred())
 		_, err = virtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
