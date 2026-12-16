@@ -51,6 +51,31 @@ var _ = Describe("prepareVFIO", func() {
 		return root
 	}
 
+	mockOwnershipManager := func() *diskutils.MockOwnershipManagerInterface {
+		originalOwnershipManager := diskutils.DefaultOwnershipManager
+		DeferCleanup(func() {
+			diskutils.DefaultOwnershipManager = originalOwnershipManager
+		})
+		ownershipManager := diskutils.NewMockOwnershipManagerInterface(gomock.NewController(GinkgoT()))
+		diskutils.DefaultOwnershipManager = ownershipManager
+		return ownershipManager
+	}
+
+	// createVFIOTree creates dev/vfio with the control device, the given legacy groups and cdevs (mode 0600).
+	createVFIOTree := func(groups, cdevs []string) (tempDir, vfioDir string) {
+		tempDir = GinkgoT().TempDir()
+		vfioDir = filepath.Join(tempDir, "dev", "vfio")
+		Expect(os.MkdirAll(filepath.Join(vfioDir, "devices"), 0777)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(vfioDir, "vfio"), nil, 0666)).To(Succeed())
+		for _, group := range groups {
+			Expect(os.WriteFile(filepath.Join(vfioDir, group), nil, 0600)).To(Succeed())
+		}
+		for _, cdev := range cdevs {
+			Expect(os.WriteFile(filepath.Join(vfioDir, "devices", cdev), nil, 0600)).To(Succeed())
+		}
+		return tempDir, vfioDir
+	}
+
 	It("returns the error when the mount root cannot be resolved", func() {
 		res.EXPECT().MountRoot().Return(nil, errors.New("mount root is unavailable"))
 
@@ -90,12 +115,7 @@ var _ = Describe("prepareVFIO", func() {
 		mountRoot := mountRootOf(tempDir)
 		res.EXPECT().MountRoot().Return(mountRoot, nil)
 
-		originalOwnershipManager := diskutils.DefaultOwnershipManager
-		DeferCleanup(func() {
-			diskutils.DefaultOwnershipManager = originalOwnershipManager
-		})
-		ownershipManager := diskutils.NewMockOwnershipManagerInterface(gomock.NewController(GinkgoT()))
-		diskutils.DefaultOwnershipManager = ownershipManager
+		ownershipManager := mockOwnershipManager()
 
 		vfioBasePath, err := mountRoot.AppendAndResolveWithRelativeRoot("dev", "vfio")
 		Expect(err).ToNot(HaveOccurred())
@@ -109,5 +129,56 @@ var _ = Describe("prepareVFIO", func() {
 		})
 
 		Expect(controller.prepareVFIO(res)).To(Succeed())
+	})
+
+	It("chowns both legacy VFIO groups and cdevs when both are present", func() {
+		tempDir, _ := createVFIOTree([]string{"42"}, []string{"vfio0", "vfio1"})
+		mountRoot := mountRootOf(tempDir)
+		res.EXPECT().MountRoot().Return(mountRoot, nil)
+		ownershipManager := mockOwnershipManager()
+
+		vfioBasePath, err := mountRoot.AppendAndResolveWithRelativeRoot("dev", "vfio")
+		Expect(err).ToNot(HaveOccurred())
+		devicesPath, err := safepath.JoinNoFollow(vfioBasePath, "devices")
+		Expect(err).ToNot(HaveOccurred())
+		var expected []string
+		for _, p := range []struct {
+			parent *safepath.Path
+			name   string
+		}{{vfioBasePath, "42"}, {devicesPath, "vfio0"}, {devicesPath, "vfio1"}} {
+			path, err := safepath.JoinNoFollow(p.parent, p.name)
+			Expect(err).ToNot(HaveOccurred())
+			expected = append(expected, path.String())
+		}
+
+		var chowned []string
+		ownershipManager.EXPECT().SetFileOwnership(gomock.Any()).Times(3).DoAndReturn(func(path *safepath.Path) error {
+			chowned = append(chowned, path.String())
+			return nil
+		})
+
+		Expect(controller.prepareVFIO(res)).To(Succeed())
+		Expect(chowned).To(ConsistOf(expected))
+	})
+
+	It("returns the error when setting ownership on a VFIO cdev fails", func() {
+		tempDir, _ := createVFIOTree(nil, []string{"vfio1"})
+		res.EXPECT().MountRoot().Return(mountRootOf(tempDir), nil)
+		ownershipManager := mockOwnershipManager()
+		ownershipManager.EXPECT().SetFileOwnership(gomock.Any()).Return(syscall.EPERM)
+
+		Expect(controller.prepareVFIO(res)).To(MatchError(syscall.EPERM))
+	})
+
+	It("preserves the 0600 mode of VFIO cdevs", func() {
+		tempDir, vfioDir := createVFIOTree(nil, []string{"vfio1"})
+		res.EXPECT().MountRoot().Return(mountRootOf(tempDir), nil)
+		ownershipManager := mockOwnershipManager()
+		ownershipManager.EXPECT().SetFileOwnership(gomock.Any()).Return(nil)
+
+		Expect(controller.prepareVFIO(res)).To(Succeed())
+		info, err := os.Stat(filepath.Join(vfioDir, "devices", "vfio1"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0600)))
 	})
 })
