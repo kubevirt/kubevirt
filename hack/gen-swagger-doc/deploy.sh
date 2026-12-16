@@ -18,7 +18,6 @@ git clone \
 rm -rf "${API_REF_DIR}/${TARGET_DIR:?}/"*
 mkdir -p ${API_REF_DIR}/${TARGET_DIR}
 cp -f _out/apidocs/html/*.html "${API_REF_DIR}/${TARGET_DIR}/"
-
 cd "${API_REF_DIR}"
 
 # Generate README.md file
