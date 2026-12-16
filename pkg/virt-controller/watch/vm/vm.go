@@ -33,6 +33,8 @@ import (
 	"sync"
 	"time"
 
+	"k8s.io/utils/ptr"
+
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
 	"kubevirt.io/kubevirt/pkg/render"
@@ -2896,6 +2898,32 @@ func (c *Controller) trimDoneVolumeRequests(vm *virtv1.VirtualMachine) {
 	vm.Status.VolumeRequests = tmpVolRequests
 }
 
+func validLiveUpdateResourceClaims(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.VirtualMachine) bool {
+
+	oldClaims := map[string]*virtv1.VirtualMachineInstanceResourceClaim{}
+	for rc := range slices.Values(oldVMSpec.Template.Spec.ResourceClaims) {
+		oldClaims[rc.Name] = rc.DeepCopy()
+	}
+
+	for rc := range slices.Values(vm.Spec.Template.Spec.ResourceClaims) {
+		old, oldExists := oldClaims[rc.Name]
+		switch {
+		case !oldExists:
+			return false // claim entry added: restart
+		case !ptr.Equal(old.ResourceClaimName, rc.ResourceClaimName):
+			return false // claim changed: restart
+		case !ptr.Equal(old.ResourceClaimTemplateName, rc.ResourceClaimTemplateName):
+			delete(oldClaims, rc.Name) // template swap: live, delivered by migration
+		case !equality.Semantic.DeepEqual(*old, rc):
+			return false // anything else changed: restart
+		default:
+			delete(oldClaims, rc.Name) // unchanged claim
+		}
+	}
+	// any leftover claim was removed: restart
+	return len(oldClaims) == 0
+}
+
 func validLiveUpdateVolumes(oldVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.VirtualMachine) bool {
 	oldVols := storagetypes.GetVolumesByName(&oldVMSpec.Template.Spec)
 	// Evaluate if any volume has changed or has been added
@@ -3007,6 +3035,9 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 	}
 	if validLiveUpdateDisks(&lastSeenVM.Spec, currentVM) {
 		lastSeenVM.Spec.Template.Spec.Domain.Devices.Disks = currentVM.Spec.Template.Spec.Domain.Devices.Disks
+	}
+	if validLiveUpdateResourceClaims(&lastSeenVM.Spec, currentVM) {
+		lastSeenVM.Spec.Template.Spec.ResourceClaims = currentVM.Spec.Template.Spec.ResourceClaims
 	}
 
 	// Ignore all the live-updatable fields by copying them over. (If the feature gate is disabled, nothing is live-updatable)
