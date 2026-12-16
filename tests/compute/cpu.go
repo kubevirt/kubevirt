@@ -188,14 +188,14 @@ var _ = Describe(SIG("CPU", func() {
 		var nodes *k8sv1.NodeList
 
 		parseCPUNiceName := func(name string) string {
-			updatedCPUName := strings.Replace(name, "\n", "", -1)
+			updatedCPUName := strings.ReplaceAll(name, "\n", "")
 			if strings.Contains(updatedCPUName, ":") {
 				updatedCPUName = strings.Split(name, ":")[1]
 
 			}
 			updatedCPUName = strings.Replace(updatedCPUName, " ", "", 1)
-			updatedCPUName = strings.Replace(updatedCPUName, "(", "", -1)
-			updatedCPUName = strings.Replace(updatedCPUName, ")", "", -1)
+			updatedCPUName = strings.ReplaceAll(updatedCPUName, "(", "")
+			updatedCPUName = strings.ReplaceAll(updatedCPUName, ")", "")
 
 			updatedCPUName = strings.Split(updatedCPUName, "-")[0]
 			updatedCPUName = strings.Split(updatedCPUName, "_")[0]
