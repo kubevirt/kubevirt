@@ -17,7 +17,7 @@
  *
  */
 
-package rest
+package vmstats
 
 import (
 	"fmt"
