@@ -199,7 +199,8 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 		waitForVMIToBeRunning(createdVMI)
 	})
 
-	// TODO: Add a test that is matching two devices from different drivers. However it requires a fake network device driver. Until then, this test simulates the match attribute scenario by matching two devices with the same vendorID.
+	// TODO: Test matching two devices from different drivers once a fake network device driver is available.
+	// Until then, this test matches two devices with the same vendorID.
 	It("should allocate vfio-gpu devices sharing vendorID via matchAttribute", func() {
 		By("creating the ResourceClaimTemplate with matchAttribute on vendorID across two requests")
 		_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
@@ -626,7 +627,8 @@ func waitForVMIToBeRunning(vmi *v1.VirtualMachineInstance) {
 func waitForVMIsToBeRunning(vmiNames ...string) {
 	Eventually(func(g Gomega) {
 		for _, vmiName := range vmiNames {
-			vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vmiName, metav1.GetOptions{})
+			vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).
+				Get(context.Background(), vmiName, metav1.GetOptions{})
 			g.Expect(err).ToNot(HaveOccurred())
 			g.Expect(vmi).To(matcher.BeRunning(), "VMI %s", vmiName)
 		}
@@ -655,7 +657,8 @@ func resourceClaimBelongsToVMI(claim resourcev1.ResourceClaim, vmiName string) b
 }
 
 func listResourceClaimsForVMIs(vmiNames ...string) ([]resourcev1.ResourceClaim, error) {
-	resourceClaimList, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).List(context.Background(), metav1.ListOptions{})
+	resourceClaimList, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).
+		List(context.Background(), metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -720,7 +723,8 @@ func vfioGPUResourceClaim() *resourcev1.ResourceClaim {
 
 func waitForResourceClaimsToBeCreated(count int) {
 	Eventually(func(g Gomega) {
-		claims, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).List(context.Background(), metav1.ListOptions{})
+		claims, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).
+			List(context.Background(), metav1.ListOptions{})
 		g.Expect(err).ToNot(HaveOccurred())
 		g.Expect(claims.Items).To(HaveLen(count))
 	}, timeout, pollingInterval).Should(Succeed())
