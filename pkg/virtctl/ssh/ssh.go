@@ -21,11 +21,13 @@ package ssh
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -142,11 +144,12 @@ func (o *ssh) run(cmd *cobra.Command, args []string) error {
 
 	clientArgs := o.BuildSSHTarget(kind, namespace, name)
 	return LocalClientCmd("ssh", LocalClientCmdOptions{
-		Kind:       kind,
-		Namespace:  namespace,
-		Name:       name,
-		SSHOptions: o.options,
-		ClientArgs: clientArgs,
+		Kind:        kind,
+		Namespace:   namespace,
+		Name:        name,
+		SSHOptions:  o.options,
+		ClientArgs:  clientArgs,
+		GlobalFlags: GlobalFlagsFromCmd(cmd),
 	}).Run()
 }
 
@@ -256,6 +259,8 @@ type LocalClientCmdOptions struct {
 	Name       string
 	SSHOptions *SSHOptions
 	ClientArgs []string
+	// GlobalFlags are passed to the port-forward proxy command via portforward.ProxyFlagsEnv.
+	GlobalFlags map[string][]string
 }
 
 func LocalClientCmd(command string, opts LocalClientCmdOptions) *exec.Cmd {
@@ -275,6 +280,13 @@ func LocalClientCmd(command string, opts LocalClientCmdOptions) *exec.Cmd {
 	args = append(args, opts.ClientArgs...)
 
 	cmd := exec.CommandContext(context.Background(), command, args...)
+	// Always replace an inherited payload, including when no flags were set.
+	payload, _ := json.Marshal(opts.GlobalFlags) // map[string][]string cannot fail to marshal.
+	// Drop an inherited payload instead of relying on os/exec keeping the last duplicate.
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(e string) bool {
+		return strings.HasPrefix(e, portforward.ProxyFlagsEnv+"=")
+	})
+	cmd.Env = append(cmd.Env, portforward.ProxyFlagsEnv+"="+string(payload))
 	const logLevel = 3
 	log.Log.V(logLevel).Infof("running: %v", cmd)
 	cmd.Stdout = os.Stdout
@@ -282,6 +294,24 @@ func LocalClientCmd(command string, opts LocalClientCmdOptions) *exec.Cmd {
 	cmd.Stdin = os.Stdin
 
 	return cmd
+}
+
+// GlobalFlagsFromCmd returns explicitly set inherited flags for the proxy process.
+func GlobalFlagsFromCmd(cmd *cobra.Command) map[string][]string {
+	flags := map[string][]string{}
+	// InheritedFlags().Visit does not track flags parsed by the child command;
+	// the shared Changed state does, including flags before the subcommand.
+	cmd.InheritedFlags().VisitAll(func(flag *pflag.Flag) {
+		if !flag.Changed {
+			return
+		}
+		if slice, ok := flag.Value.(pflag.SliceValue); ok {
+			flags[flag.Name] = slice.GetSlice()
+			return
+		}
+		flags[flag.Name] = []string{flag.Value.String()}
+	})
+	return flags
 }
 
 func BuildProxyCommandOption(subcommand, kind, namespace, name string, port int) string {
