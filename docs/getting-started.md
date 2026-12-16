@@ -196,6 +196,18 @@ We have a check in our CI system so that you do not miss when `make generate` ne
  * Another case is when kubevirtci is updated, in order to vendor cluster-up run `hack/bump-kubevirtci.sh` and then
    `make generate`
 
+By default `make generate` runs every generator each time. To skip it when
+nothing changed since the last successful run, set
+`KUBEVIRT_GENERATE_INCREMENTAL=true`:
+
+```bash
+export KUBEVIRT_GENERATE_INCREMENTAL=true
+make generate
+```
+
+Any change to the working tree triggers a full run. `make generate-full` always
+runs the full workflow, and `make generate-verify` uses it.
+
 ### Testing
 
 After a successful build you can run the *unit tests*:
