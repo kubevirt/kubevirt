@@ -28,6 +28,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	gomegatypes "github.com/onsi/gomega/types"
 
 	k8sv1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
@@ -133,37 +134,44 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 		waitForVMIsToBeRunning(vmiNames...)
 	})
 
-	It("should allocate a vfio-gpu device matching the vendorID", func() {
-		By("creating the ResourceClaimTemplate with a strict CEL based selector")
-		_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			vfioGPUResourceClaimTemplate(
-				WithVfioGPUSelectors(vfioGPUVendorIDSelector("e1a5")),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
+	DescribeTable("allocating a vfio-gpu device with a ResourceClaimTemplate selector",
+		func(selector string, createTemplateResult gomegatypes.GomegaMatcher) {
+			By("creating the ResourceClaimTemplate with a CEL based selector")
+			_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(),
+				vfioGPUResourceClaimTemplate(WithVfioGPUSelectors(selector)),
+				metav1.CreateOptions{},
+			)
+			Expect(err).To(createTemplateResult)
 
-		By("creating the VMI")
-		createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			libvmifact.NewAlpine(
-				libvmi.WithMemoryRequest("32Mi"),
-				WithVfioGPUResourceClaimTemplate(draVfioClaimTemplateName),
-				WithVfioGPUDevice(),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-		By("Waiting for the ResourceClaim to be created")
-		waitForResourceClaimsToBeCreated(1)
+			By("creating the VMI")
+			createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(),
+				libvmifact.NewAlpine(
+					libvmi.WithMemoryRequest("32Mi"),
+					WithVfioGPUResourceClaimTemplate(draVfioClaimTemplateName),
+					WithVfioGPUDevice(),
+				),
+				metav1.CreateOptions{},
+			)
+			Expect(err).ToNot(HaveOccurred())
 
-		By("Fetch the ResourceClaim and check that it is bound")
-		waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
+			By("Waiting for the ResourceClaim to be created")
+			waitForResourceClaimsToBeCreated(1)
 
-		By("Waiting for the VMI to reach Running")
-		waitForVMIToBeRunning(createdVMI)
-	})
+			By("Fetch the ResourceClaim and check that it is bound")
+			waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
+
+			By("Waiting for the VMI to reach Running")
+			waitForVMIToBeRunning(createdVMI)
+		},
+		Entry("should allocate a vfio-gpu device matching the vendorID",
+			vfioGPUVendorIDSelector("e1a5"), Succeed(),
+		),
+		Entry("should allocate a vfio-gpu device matching the standardized pciBusId attribute",
+			vfioGPUPCIBusIDSelector("faca:00:05.0"), Succeed(),
+		),
+	)
 
 	It("should create a VMI with a pre-created ResourceClaim and allocate a vfio-gpu device matching the vendorID", func() {
 		By("creating the ResourceClaim")
@@ -183,39 +191,6 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 			metav1.CreateOptions{},
 		)
 		Expect(err).ToNot(HaveOccurred())
-
-		By("Fetch the ResourceClaim and check that it is bound")
-		waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
-
-		By("Waiting for the VMI to reach Running")
-		waitForVMIToBeRunning(createdVMI)
-	})
-
-	It("should allocate a vfio-gpu device matching the standardized pciBusId attribute", func() {
-		By("creating the ResourceClaimTemplate with a CEL based selector")
-		_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			vfioGPUResourceClaimTemplate(
-				WithVfioGPUSelectors(vfioGPUPCIBusIDSelector("faca:00:05.0")),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-
-		By("creating the VMI")
-		createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			libvmifact.NewAlpine(
-				libvmi.WithMemoryRequest("32Mi"),
-				WithVfioGPUResourceClaimTemplate(draVfioClaimTemplateName),
-				WithVfioGPUDevice(),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-
-		By("Waiting for the ResourceClaim to be created")
-		waitForResourceClaimsToBeCreated(1)
 
 		By("Fetch the ResourceClaim and check that it is bound")
 		waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
