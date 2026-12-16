@@ -193,7 +193,6 @@ var _ = Describe(SIG("CPU", func() {
 			updatedCPUName := strings.ReplaceAll(name, "\n", "")
 			if strings.Contains(updatedCPUName, ":") {
 				updatedCPUName = strings.Split(name, ":")[1]
-
 			}
 			updatedCPUName = strings.Replace(updatedCPUName, " ", "", 1)
 			updatedCPUName = strings.ReplaceAll(updatedCPUName, "(", "")
@@ -308,7 +307,6 @@ var _ = Describe(SIG("CPU", func() {
 	})
 
 	Context("[rfe_id:140][crit:medium][vendor:cnv-qe@redhat.com][level:component]with CPU request settings", func() {
-
 		It("[test_id:3127]should set CPU request from VMI spec", func() {
 			vmi := libvmi.New(
 				libvmi.WithMemoryRequest(enoughMemForSafeBiosEmulation),
