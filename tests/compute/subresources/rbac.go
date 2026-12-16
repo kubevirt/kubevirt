@@ -40,7 +40,8 @@ import (
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
-var _ = Describe(compute.SIG("[rfe_id:1195][crit:medium][vendor:cnv-qe@redhat.com][level:component] Rbac authorization", decorators.WgS390x, func() {
+var _ = Describe(compute.SIG(
+	"[rfe_id:1195][crit:medium][vendor:cnv-qe@redhat.com][level:component] Rbac authorization", decorators.WgS390x, func() {
 	var saClient kubecli.KubevirtClient
 
 	When("correct permissions are provided", func() {
