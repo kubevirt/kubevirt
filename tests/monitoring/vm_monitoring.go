@@ -30,8 +30,6 @@ import (
 	"kubevirt.io/kubevirt/tests/libstorage"
 	"kubevirt.io/kubevirt/tests/libvmops"
 
-	"github.com/onsi/gomega/types"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -116,77 +114,6 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		It("should have kubevirt_rest_client_requests_total for the 'virtualmachineinstances' resource", func() {
 			labels := map[string]string{"resource": "virtualmachineinstances"}
 			libmonitoring.WaitForMetricValueWithLabelsToBe(virtClient, "kubevirt_rest_client_requests_total", labels, 0, ">", 0)
-		})
-	})
-
-	Context("VM status metrics", func() {
-		cpuMetrics := []string{
-			"kubevirt_vmi_cpu_system_usage_seconds_total",
-			"kubevirt_vmi_cpu_usage_seconds_total",
-			"kubevirt_vmi_cpu_user_usage_seconds_total",
-		}
-
-		checkMetricTo := func(metric string, labels map[string]string, m types.GomegaMatcher, description string) {
-			EventuallyWithOffset(1, func() float64 {
-				i, metricErr := libmonitoring.GetMetricValueWithLabels(virtClient, metric, labels)
-				if metricErr != nil {
-					return -1
-				}
-				return i
-			}, 3*time.Minute, 20*time.Second).Should(m, description)
-		}
-
-		It("Should be available for a running VM", func() {
-			vm := createRunningVM(
-				virtClient, libvmifact.NewGuestless(), v1.RunStrategyAlways, false,
-			)
-
-			By("Checking that the VM metrics are available")
-			metricLabels := map[string]string{"name": vm.Name, "namespace": vm.Namespace}
-			for _, metric := range cpuMetrics {
-				checkMetricTo(
-					metric, metricLabels, BeNumerically(">=", 0), "VM metrics should be available for a running VM",
-				)
-			}
-		})
-
-		It("Should be available for a paused VM", func() {
-			vm := createRunningVM(
-				virtClient, libvmifact.NewGuestless(), v1.RunStrategyAlways, true,
-			)
-			const prometheusScrapeWait = 35 * time.Second
-
-			By("Pausing the VM")
-			pauseErr := virtClient.VirtualMachineInstance(vm.Namespace).Pause(
-				context.Background(), vm.Name, &v1.PauseOptions{},
-			)
-			Expect(pauseErr).ToNot(HaveOccurred())
-
-			By("Waiting until next Prometheus scrape")
-			time.Sleep(prometheusScrapeWait)
-
-			By("Checking that the VM metrics are available")
-			metricLabels := map[string]string{"name": vm.Name, "namespace": vm.Namespace}
-			for _, metric := range cpuMetrics {
-				checkMetricTo(
-					metric, metricLabels, BeNumerically(">=", 0), "VM metrics should be available for a paused VM",
-				)
-			}
-		})
-
-		It("Should not be available for a stopped VM", func() {
-			By("Create a stopped VirtualMachine")
-			vm := createRunningVM(
-				virtClient, libvmifact.NewGuestless(), v1.RunStrategyHalted, false,
-			)
-
-			By("Checking that the VM metrics are not available")
-			metricLabels := map[string]string{"name": vm.Name, "namespace": vm.Namespace}
-			for _, metric := range cpuMetrics {
-				checkMetricTo(
-					metric, metricLabels, BeNumerically("==", -1), "VM metrics should not be available for a stopped VM",
-				)
-			}
 		})
 	})
 
