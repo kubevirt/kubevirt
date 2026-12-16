@@ -66,7 +66,6 @@ func SetupMetrics(
 
 	return operatormetrics.RegisterCollector(
 		domainstats.Collector,
-		domainstats.DomainDirtyRateStatsCollector,
 		migrationdomainstats.MigrationStatsCollector,
 		gpuinfo.Collector,
 	)

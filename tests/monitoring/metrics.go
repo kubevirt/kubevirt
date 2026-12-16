@@ -266,10 +266,10 @@ func setupSharedVM(virtClient kubecli.KubevirtClient) *v1.VirtualMachine {
 
 	vm := createRunningVM(virtClient, vmi, v1.RunStrategyAlways, true)
 
-	By("Waiting for the VM domainstats metrics to be reported")
-	fsLabels := map[string]string{"namespace": vm.Namespace, "name": vm.Name}
+	By("Waiting for the VM domain stats to be reported")
+	netLabels := map[string]string{"namespace": vm.Namespace, "name": vm.Name}
 	libmonitoring.WaitForMetricValueWithLabelsToBe(
-		virtClient, "kubevirt_vmi_filesystem_capacity_bytes", fsLabels, 0, ">", 0,
+		virtClient, "kubevirt_vmi_network_traffic_bytes_total", netLabels, 0, ">=", 0,
 	)
 
 	return vm
