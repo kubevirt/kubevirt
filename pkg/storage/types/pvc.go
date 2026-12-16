@@ -97,12 +97,16 @@ func IsReadWriteOnceAccessMode(accessModes []k8sv1.PersistentVolumeAccessMode) b
 	return true
 }
 
+// IsPreallocated reports whether the volume was actually preallocated or is
+// thick provisioned. Keys are matched by suffix, under any API group, so that
+// CDI's "storage.preallocation.requested", which is also set on smart clones
+// CDI never preallocates, does not count as "storage.preallocation".
 func IsPreallocated(annotations map[string]string) bool {
 	for a, value := range annotations {
-		if strings.Contains(a, "/storage.preallocation") && value == "true" {
+		if strings.HasSuffix(a, "/storage.preallocation") && value == "true" {
 			return true
 		}
-		if strings.Contains(a, "/storage.thick-provisioned") && value == "true" {
+		if strings.HasSuffix(a, "/storage.thick-provisioned") && value == "true" {
 			return true
 		}
 	}
