@@ -33,7 +33,7 @@ const (
 
 type PromResult struct {
 	Metric map[string]string `json:"metric"`
-	Value  []interface{}     `json:"value"`
+	Value  []any             `json:"value"`
 }
 
 type MetricMatcher struct {
@@ -41,7 +41,7 @@ type MetricMatcher struct {
 	Labels map[string]string
 }
 
-func (matcher *MetricMatcher) FailureMessage(actual interface{}) (message string) {
+func (matcher *MetricMatcher) FailureMessage(actual any) (message string) {
 	msg := format.Message(actual, "to contain metric", matcher.Metric.GetOpts().Name)
 
 	if matcher.Labels != nil {
@@ -51,7 +51,7 @@ func (matcher *MetricMatcher) FailureMessage(actual interface{}) (message string
 	return msg
 }
 
-func (matcher *MetricMatcher) NegatedFailureMessage(actual interface{}) (message string) {
+func (matcher *MetricMatcher) NegatedFailureMessage(actual any) (message string) {
 	msg := format.Message(actual, "not to contain metric", matcher.Metric.GetOpts().Name)
 
 	if matcher.Labels != nil {
@@ -61,7 +61,7 @@ func (matcher *MetricMatcher) NegatedFailureMessage(actual interface{}) (message
 	return msg
 }
 
-func (matcher *MetricMatcher) Match(actual interface{}) (success bool, err error) {
+func (matcher *MetricMatcher) Match(actual any) (success bool, err error) {
 	actualMetric, ok := actual.(PromResult)
 	if !ok {
 		return false, fmt.Errorf("metric matcher requires a libmonitoring.PromResult")

@@ -24,7 +24,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k6tv1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/testing"
@@ -34,10 +33,8 @@ import (
 var _ = Describe("CPU Metrics", func() {
 	Context("CPU time stats", func() {
 		vmi := &k6tv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-vmi-1",
-				Namespace: "test-ns-1",
-			},
+			Name:      "test-vmi-1",
+			Namespace: "test-ns-1",
 		}
 
 		vmiStats := &VirtualMachineInstanceStats{
@@ -75,10 +72,8 @@ var _ = Describe("CPU Metrics", func() {
 		Context("CPU load", func() {
 			BeforeEach(func() {
 				vmi = &k6tv1.VirtualMachineInstance{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-vmi-load",
-						Namespace: "test-ns-load",
-					},
+					Name:      "test-vmi-load",
+					Namespace: "test-ns-load",
 				}
 			})
 

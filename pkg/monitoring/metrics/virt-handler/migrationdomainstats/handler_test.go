@@ -52,7 +52,7 @@ func completedMigrationDomain(downtime uint64, migrationUID string) *api.Domain 
 
 func completedMigrationDomainAt(downtime uint64, migrationUID string, start time.Time) *api.Domain {
 	return &api.Domain{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-vmi", Namespace: "default", UID: "vmi-uid"},
+		Name: "test-vmi", Namespace: "default", UID: "vmi-uid",
 		Spec: api.DomainSpec{
 			Metadata: api.Metadata{KubeVirt: api.KubeVirtMetadata{
 				UID: "vmi-uid",
@@ -110,7 +110,7 @@ var _ = Describe("Handler", func() {
 		BeforeEach(func() {
 			vmiStore = cache.NewStore(cache.MetaNamespaceKeyFunc)
 			vmi = &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-vmi", Namespace: "default", UID: "vmi-uid"},
+				Name: "test-vmi", Namespace: "default", UID: "vmi-uid",
 				Status: v1.VirtualMachineInstanceStatus{
 					MigrationState: &v1.VirtualMachineInstanceMigrationState{
 						MigrationUID:   "migration-1",
@@ -261,7 +261,7 @@ var _ = Describe("Handler", func() {
 			h.handleDomainCompletedMigrationStats(domain)
 
 			Expect(vmiStore.Update(&v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-vmi", Namespace: "default", UID: "new-vmi-uid"},
+				Name: "test-vmi", Namespace: "default", UID: "new-vmi-uid",
 			})).To(Succeed())
 
 			Expect(h.Collect()).To(BeEmpty())
