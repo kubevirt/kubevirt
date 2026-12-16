@@ -160,6 +160,12 @@ var _ = Describe("Disk expansion", func() {
 		Expect(manager.guestDiskSizes).To(BeEmpty())
 	})
 
+	It("should skip read-only disks", func() {
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{ReadOnly: &api.ReadOnly{}, Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", 2*gb))
+
+		Expect(manager.guestDiskSizes).To(BeEmpty())
+	})
+
 	It("should skip disks without PVC backing", func() {
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), api2.NewMinimalVMI("test-vmi"))
 

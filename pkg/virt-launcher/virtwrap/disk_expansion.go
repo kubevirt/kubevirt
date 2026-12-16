@@ -67,7 +67,7 @@ func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, spec *api.Do
 }
 
 func expandablePVC(disk api.Disk, vmi *v1.VirtualMachineInstance) *v1.PersistentVolumeClaimInfo {
-	if disk.Alias == nil || disk.Device == "cdrom" {
+	if disk.Alias == nil || disk.Device == "cdrom" || disk.ReadOnly != nil {
 		return nil
 	}
 	for _, vs := range vmi.Status.VolumeStatus {
