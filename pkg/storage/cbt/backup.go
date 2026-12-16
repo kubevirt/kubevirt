@@ -729,14 +729,16 @@ func (ctrl *VMBackupController) startBackup(backup *backupv1.VirtualMachineBacku
 		log.Log.Object(backup).Infof("Setting incremental backup from checkpoint: %s", backupTracker.Status.LatestCheckpoint.Name)
 	}
 
-	if err := ctrl.client.VirtualMachineInstance(vmi.Namespace).Backup(context.Background(), vmi.Name, &backupOptions); err != nil {
-		return fmt.Errorf("failed to send Start backup command: %w", err)
-	}
-	log.Log.Object(backup).Infof("Started backup for VMI %s successfully", vmi.Name)
-
 	if err := ctrl.updateSourceBackupInProgress(vmi, backup); err != nil {
 		return fmt.Errorf("failed to update source backup in progress: %w", err)
 	}
+
+	if err := ctrl.client.VirtualMachineInstance(vmi.Namespace).Backup(context.Background(), vmi.Name, &backupOptions); err != nil {
+		err = fmt.Errorf("failed to send Start backup command: %w", err)
+		setInitializing(backup, err.Error())
+		return err
+	}
+	log.Log.Object(backup).Infof("Started backup for VMI %s successfully", vmi.Name)
 
 	setProgressing(backup)
 	backup.Status.StartTimestamp = new(metav1.Now())

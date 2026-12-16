@@ -800,6 +800,33 @@ var _ = Describe("Backup Controller", func() {
 			controller.pvcStore.Add(createPVC(pvcName))
 		})
 
+		It("should claim the VMI before sending Start", func() {
+			vmi := createVMIWithPVCAttached()
+			controller.vmiStore.Add(vmi)
+			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
+			backup.CreationTimestamp = metav1.Now()
+			backup.Finalizers = []string{backupv1.VirtualMachineBackupFinalizer}
+
+			gomock.InOrder(
+				vmiInterface.EXPECT().
+					Patch(gomock.Any(), vmName, types.JSONPatchType, gomock.Any(), gomock.Any()).
+					DoAndReturn(func(ctx context.Context, name string, patchType types.PatchType, patchBytes []byte, opts metav1.PatchOptions, subresources ...string) (*v1.VirtualMachineInstance, error) {
+						Expect(string(patchBytes)).To(And(
+							ContainSubstring(`"backupName":"`+backupName+`"`),
+							ContainSubstring(`"startTimestamp":"`+backup.CreationTimestamp.UTC().Format(time.RFC3339)+`"`),
+						))
+						return vmi, nil
+					}),
+				vmiInterface.EXPECT().
+					Backup(gomock.Any(), vmName, gomock.Any()).
+					Return(nil),
+			)
+
+			backupCopy, err := syncBackup(backup)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(backupCopy.Status.StartTimestamp).ToNot(BeNil())
+		})
+
 		It("should send Start again when the VMI is claimed but the backup has not started", func() {
 			controller.vmiStore.Add(createInitializedVMI())
 			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
@@ -1469,7 +1496,7 @@ var _ = Describe("Backup Controller", func() {
 	})
 
 	Context("startBackup", func() {
-		It("should return error if updateSourceBackupInProgress fails", func() {
+		It("should not send Start when claiming the VMI fails", func() {
 			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
 			backup.Finalizers = []string{backupv1.VirtualMachineBackupFinalizer}
 			backup.Status = &backupv1.VirtualMachineBackupStatus{}
@@ -1482,9 +1509,6 @@ var _ = Describe("Backup Controller", func() {
 			controller.pvcStore.Add(pvc)
 
 			vmiInterface.EXPECT().
-				Backup(gomock.Any(), vmName, gomock.Any()).
-				Return(nil)
-			vmiInterface.EXPECT().
 				Patch(gomock.Any(), vmName, types.JSONPatchType, gomock.Any(), gomock.Any()).
 				Return(nil, fmt.Errorf("patch failed"))
 
@@ -1493,7 +1517,7 @@ var _ = Describe("Backup Controller", func() {
 			Expect(err.Error()).To(ContainSubstring("failed to update source backup in progress"))
 		})
 
-		It("should return error if Start backup command fails", func() {
+		It("should return and report the error when Start fails", func() {
 			backup := createBackup(backupName, vmName, pvcName, backupv1.PushMode)
 			backup.Finalizers = []string{backupv1.VirtualMachineBackupFinalizer}
 			backup.Status = &backupv1.VirtualMachineBackupStatus{}
@@ -1512,6 +1536,11 @@ var _ = Describe("Backup Controller", func() {
 			err := controller.startBackup(backup, vmi, nil)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("failed to send Start backup command"))
+			Expect(backup.Status.StartTimestamp).To(BeNil())
+			cond := meta.FindStatusCondition(backup.Status.Conditions, string(backupv1.ConditionProgressing))
+			Expect(cond).NotTo(BeNil())
+			Expect(cond.Reason).To(Equal(backupv1.ReasonInitializing))
+			Expect(cond.Message).To(Equal(err.Error()))
 		})
 
 		It("should add tracker finalizer when starting backup with tracker", func() {
