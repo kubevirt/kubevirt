@@ -96,6 +96,7 @@ var _ = Describe(compute.SIG("Migrate subresource", func() {
 			_, err = virtClient.VirtualMachineInstanceMigration(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			return err
 		}, 60*time.Second, 1*time.Second).Should(
-			MatchError(errors.IsNotFound, "k8serrors.IsNotFound"), "migration should not be created in a dry run mode")
+			MatchError(errors.IsNotFound, "k8serrors.IsNotFound"), "migration should not be created in a dry run mode",
+		)
 	})
 }))
