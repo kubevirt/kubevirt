@@ -73,6 +73,7 @@ var _ = Describe("Migration watcher", func() {
 	var (
 		controller    *Controller
 		recorder      *record.FakeRecorder
+		virtClient    *kubecli.MockKubevirtClient
 		virtClientset *kubevirtfake.Clientset
 		kubeClient    *fake.Clientset
 		networkClient *fakenetworkclient.Clientset
@@ -220,7 +221,7 @@ var _ = Describe("Migration watcher", func() {
 	}
 
 	BeforeEach(func() {
-		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+		virtClient = kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
 		virtClientset = kubevirtfake.NewSimpleClientset()
 
 		vmiInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachineInstance{})
@@ -2004,6 +2005,47 @@ var _ = Describe("Migration watcher", func() {
 
 			testutils.ExpectEvent(recorder, virtcontroller.SuccessfulMigrationReason)
 			expectPodAnnotationTimestamp(targetPod.Namespace, targetPod.Name, vmi.Status.MigrationState.TargetNodeDomainReadyTimestamp.String())
+			expectMigrationCompletedState(migration.Namespace, migration.Name)
+		})
+
+		It("should keep a state PVC migration running until the VM reports the target claim", func() {
+			const sourcePVC, targetPVC = "source-pvc", "target-pvc"
+			vmi := newVirtualMachine("testvmi", v1.Running)
+			migration := newMigration("testmigration", vmi.Name, v1.MigrationRunning)
+			migration.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				SourcePersistentStatePVCName: sourcePVC,
+				TargetPersistentStatePVCName: targetPVC,
+			}
+			vmi.Status.MigrationState = migration.Status.MigrationState.DeepCopy()
+			vmi.Status.MigrationState.MigrationUID = migration.UID
+			vmi.Status.MigrationState.Completed = true
+			vmi.Status.VirtualMachineStateVolume = &v1.VolumeStatus{
+				Name:                      backendstorage.VolumeName,
+				PersistentVolumeClaimInfo: &v1.PersistentVolumeClaimInfo{ClaimName: targetPVC},
+			}
+			vm := &v1.VirtualMachine{Name: vmi.Name, Namespace: vmi.Namespace, UID: "vm-uid"}
+			vmi.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)}
+			vm.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
+			vm.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName = sourcePVC
+			vmClient := virtClientset.KubevirtV1().VirtualMachines(vm.Namespace)
+			_, err := vmClient.Create(context.Background(), vm, metav1.CreateOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			virtClient.EXPECT().VirtualMachine(vm.Namespace).Return(vmClient).Times(2)
+
+			targetPod := newTargetPodForVirtualMachine(vmi, migration, k8sv1.PodRunning)
+			targetPod.Annotations[v1.MigrationTargetReadyTimestamp] = metav1.Now().String()
+			addMigration(migration)
+			addVirtualMachineInstance(vmi)
+			addPod(targetPod)
+			sanityExecute()
+			expectMigrationRunningState(migration.Namespace, migration.Name)
+
+			vm.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
+			_, err = vmClient.UpdateStatus(context.Background(), vm, metav1.UpdateOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Eventually(controller.Queue.Len).WithTimeout(3 * time.Second).Should(Equal(1))
+			sanityExecute()
+			testutils.ExpectEvent(recorder, virtcontroller.SuccessfulMigrationReason)
 			expectMigrationCompletedState(migration.Namespace, migration.Name)
 		})
 

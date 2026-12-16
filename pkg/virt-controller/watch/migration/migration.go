@@ -854,11 +854,46 @@ func (c *Controller) processMigrationPhase(
 			!vmiConditionManager.HasCondition(vmi, virtv1.VirtualMachineInstanceVCPUChange) &&
 			!vmiConditionManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMemoryChange, k8sv1.ConditionTrue) &&
 			!vmiConditionManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMigrationRequired, k8sv1.ConditionTrue) {
+			stateReady, err := c.vmStateVolumeReady(migration, vmi)
+			if err != nil {
+				return err
+			}
+			if !stateReady {
+				// The VM controller mirrors the VMI status asynchronously.
+				c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning), After: time.Second}, controller.MigrationKey(migration))
+				return nil
+			}
 			migrationCopy.Status.Phase = virtv1.MigrationSucceeded
 			c.recorder.Eventf(migration, k8sv1.EventTypeNormal, controller.SuccessfulMigrationReason, "Source node reported migration succeeded")
 		}
 	}
 	return nil
+}
+
+func (c *Controller) vmStateVolumeReady(migration *virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) (bool, error) {
+	state := migration.Status.MigrationState
+	if migration.IsDecentralized() || state == nil || state.TargetPersistentStatePVCName == "" ||
+		state.TargetPersistentStatePVCName == state.SourcePersistentStatePVCName {
+		return true, nil
+	}
+
+	owner := metav1.GetControllerOf(vmi)
+	if owner == nil || owner.Kind != virtv1.VirtualMachineGroupVersionKind.Kind {
+		return true, nil
+	}
+	vm, err := c.clientset.VirtualMachine(vmi.Namespace).Get(context.Background(), owner.Name, metav1.GetOptions{})
+	if k8serrors.IsNotFound(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("get VM %s/%s to verify the target state PVC: %w", vmi.Namespace, owner.Name, err)
+	}
+	if vm.UID != owner.UID || vm.DeletionTimestamp != nil {
+		return true, nil
+	}
+	volume := vm.Status.VirtualMachineStateVolume
+	return volume != nil && volume.PersistentVolumeClaimInfo != nil &&
+		volume.PersistentVolumeClaimInfo.ClaimName == state.TargetPersistentStatePVCName, nil
 }
 
 func setTargetPodSELinuxLevel(pod *k8sv1.Pod, vmiSeContext string) error {
