@@ -29,19 +29,19 @@ const metadataSyncWildcard = "*"
 // match no pattern are left untouched. dst must not be nil. It reports whether
 // dst was modified.
 //
-// A pattern is either an exact key ("vendor.io/key") or a prefix wildcard
-// ("vendor.io/*"). Empty patterns, the bare "*" and wildcards that are not
-// trailing are ignored, so that a misconfiguration never turns into a sync-all
-// that would strip from dst the keys other components own.
+// A pattern is either an exact key ("vendor.io/key") or a glob with exactly
+// one '*', which matches any characters: "vendor.io/*", "*.vendor.io/key",
+// "net-*.vendor.io/key". Empty patterns, a bare "*" and patterns with more
+// than one '*' are ignored.
 func SyncMetadataKeys(patterns []string, src, dst map[string]string) bool {
 	changed := false
 	for _, pattern := range patterns {
 		prefix, suffix, isGlob := strings.Cut(pattern, metadataSyncWildcard)
 		switch {
-		case pattern == "", pattern == metadataSyncWildcard, isGlob && suffix != "":
+		case pattern == "", pattern == metadataSyncWildcard, strings.Contains(suffix, metadataSyncWildcard):
 			continue
 		case isGlob:
-			changed = syncMatchingKeys(prefix, src, dst) || changed
+			changed = syncMatchingKeys(prefix, suffix, src, dst) || changed
 		default:
 			changed = syncKey(pattern, src, dst) || changed
 		}
@@ -63,18 +63,22 @@ func syncKey(key string, src, dst map[string]string) bool {
 	return true
 }
 
-func syncMatchingKeys(prefix string, src, dst map[string]string) bool {
+func syncMatchingKeys(prefix, suffix string, src, dst map[string]string) bool {
 	changed := false
 	for key := range src {
-		if strings.HasPrefix(key, prefix) {
+		if matchesGlob(key, prefix, suffix) {
 			changed = syncKey(key, src, dst) || changed
 		}
 	}
 	for key := range dst {
-		if _, inSrc := src[key]; !inSrc && strings.HasPrefix(key, prefix) {
+		if _, inSrc := src[key]; !inSrc && matchesGlob(key, prefix, suffix) {
 			delete(dst, key)
 			changed = true
 		}
 	}
 	return changed
+}
+
+func matchesGlob(key, prefix, suffix string) bool {
+	return len(key) >= len(prefix)+len(suffix) && strings.HasPrefix(key, prefix) && strings.HasSuffix(key, suffix)
 }

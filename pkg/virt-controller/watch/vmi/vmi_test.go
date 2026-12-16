@@ -2442,6 +2442,10 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			const (
 				wildcardAnnotationPrefix = "custom/wildcard-annotation/"
 				wildcardLabelPrefix      = "custom/wildcard-label/"
+				wildcardAnnotationSuffix = ".custom.io/security_groups"
+				wildcardAnnotationNetA   = "net-a.ns1" + wildcardAnnotationSuffix
+				wildcardAnnotationNetB   = "net-b.ns1" + wildcardAnnotationSuffix
+				foreignNetAnnotation     = "net-a.ns1.custom.io/mac_address"
 			)
 			DescribeTable("when VMI dynamic annotations and label sets changes", func(td *testData) {
 				vmi := newPendingVirtualMachine("testvmi")
@@ -2804,6 +2808,30 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 						},
 						expectedPatch:                true,
 						additionalLauncherLabelsSync: []string{wildcardLabelPrefix + "*"},
+					},
+				),
+				Entry("when VMI and pod wildcard-suffix annotations differ",
+					&testData{
+						vmiAnnotations: map[string]string{
+							wildcardAnnotationNetA: "sg-new",
+						},
+						podAnnotations: map[string]string{
+							wildcardAnnotationNetA: "sg-old",
+							wildcardAnnotationNetB: "sg-stale",
+							foreignNetAnnotation:   "00:00:00:00:00:01",
+						},
+						expectedLabels: map[string]string{
+							"kubevirt.io":            "virt-launcher",
+							"kubevirt.io/created-by": "1234",
+						},
+						expectedAnnotations: map[string]string{
+							"kubevirt.io/domain":            "testvmi",
+							descheduler.EvictOnlyAnnotation: "",
+							wildcardAnnotationNetA:          "sg-new",
+							foreignNetAnnotation:            "00:00:00:00:00:01",
+						},
+						expectedPatch:                     true,
+						additionalLauncherAnnotationsSync: []string{"*" + wildcardAnnotationSuffix},
 					},
 				),
 				Entry("when bare '*' annotation pattern is used it should be ignored",
