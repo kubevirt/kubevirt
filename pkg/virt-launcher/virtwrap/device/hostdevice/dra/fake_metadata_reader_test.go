@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  */
 
-package dra
+package dra_test
 
 import (
 	"fmt"

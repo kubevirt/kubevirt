@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  */
 
-package dra
+package dra_test
 
 import (
 	"encoding/json"
@@ -28,6 +28,7 @@ import (
 
 	resourcev1 "k8s.io/api/resource/v1"
 
+	"kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/dra/metadata"
 )
 
@@ -86,12 +87,12 @@ func templateClaimDir(root, podClaimName, requestName string) string {
 var _ = Describe("DRA device metadata files", func() {
 	var (
 		root   string
-		reader ContainerMetadataReader
+		reader dra.ContainerMetadataReader
 	)
 
 	BeforeEach(func() {
 		root = GinkgoT().TempDir()
-		reader = ContainerMetadataReader{root: root}
+		reader = dra.NewContainerMetadataReaderAt(root)
 	})
 
 	It("reads a ResourceClaim's file from resourceclaims/<claim>/<request>", func() {

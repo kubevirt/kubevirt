@@ -1,4 +1,4 @@
-package dra
+package dra_test
 
 /*
 These unit tests verify the behaviour of CreateDRAGPUHostDevices,
@@ -14,6 +14,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device/hostdevice/dra"
 )
 
 var _ = Describe("CreateDRAGPUHostDevices", func() {
@@ -27,7 +28,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, fakeMetadataReader{})
+			hostDevices, err := dra.CreateDRAGPUHostDevices(vmi, fakeMetadataReader{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(BeEmpty())
 		})
@@ -60,7 +61,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
+			hostDevices, err := dra.CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -69,7 +70,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			Expect(dev.Managed).To(Equal("no"))
 			Expect(dev.Mode).To(Equal("subsystem"))
 			Expect(dev.Alias).ToNot(BeNil())
-			Expect(dev.Alias.GetName()).To(Equal(AliasPrefix + "gpu1"))
+			Expect(dev.Alias.GetName()).To(Equal(dra.AliasPrefix + "gpu1"))
 			Expect(dev.Source.Address).ToNot(BeNil())
 			Expect(dev.Source.Address.Type).To(Equal(api.AddressPCI))
 		})
@@ -102,7 +103,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
+			hostDevices, err := dra.CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -110,7 +111,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			Expect(dev.Type).To(Equal(api.HostDeviceMDev))
 			Expect(dev.Display).To(Equal("on"))
 			Expect(dev.RamFB).To(Equal("on"))
-			Expect(dev.Alias.GetName()).To(Equal(AliasPrefix + "vgpu1"))
+			Expect(dev.Alias.GetName()).To(Equal(dra.AliasPrefix + "vgpu1"))
 			Expect(dev.Source.Address).ToNot(BeNil())
 			Expect(dev.Source.Address.UUID).To(Equal(uuid))
 		})
@@ -144,14 +145,14 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
+			hostDevices, err := dra.CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
 			dev := hostDevices[0]
 			Expect(dev.Type).To(Equal(api.HostDeviceMDev), "device with both pciBusID and mdevUUID should be treated as mdev")
 			Expect(dev.Source.Address.UUID).To(Equal(mdevUUID))
-			Expect(dev.Alias.GetName()).To(Equal(AliasPrefix + "vgpu1"))
+			Expect(dev.Alias.GetName()).To(Equal(dra.AliasPrefix + "vgpu1"))
 			Expect(dev.Display).To(Equal("on"))
 			Expect(dev.RamFB).To(Equal("on"))
 		})
@@ -198,7 +199,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
+			hostDevices, err := dra.CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(2))
 
@@ -213,12 +214,12 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			}
 
 			Expect(pciDev).ToNot(BeNil(), "expected a PCI host device for the pGPU")
-			Expect(pciDev.Alias.GetName()).To(Equal(AliasPrefix + "pgpu0"))
+			Expect(pciDev.Alias.GetName()).To(Equal(dra.AliasPrefix + "pgpu0"))
 			Expect(pciDev.Managed).To(Equal("no"))
 			Expect(pciDev.Mode).To(Equal("subsystem"))
 
 			Expect(mdevDev).ToNot(BeNil(), "expected an mdev host device for the vGPU")
-			Expect(mdevDev.Alias.GetName()).To(Equal(AliasPrefix + "vgpu0"))
+			Expect(mdevDev.Alias.GetName()).To(Equal(dra.AliasPrefix + "vgpu0"))
 			Expect(mdevDev.Source.Address.UUID).To(Equal(mdevUUID))
 			Expect(mdevDev.Mode).To(Equal("subsystem"))
 		})
@@ -260,7 +261,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
+			hostDevices, err := dra.CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).To(HaveOccurred())
 			Expect(hostDevices).To(BeNil())
 		})

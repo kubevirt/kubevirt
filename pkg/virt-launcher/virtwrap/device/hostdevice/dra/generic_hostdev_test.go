@@ -1,4 +1,4 @@
-package dra
+package dra_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -7,6 +7,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device/hostdevice/dra"
 )
 
 var _ = Describe("CreateDRAHostDevices", func() {
@@ -17,7 +18,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{}},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, fakeMetadataReader{})
+			hostDevs, err := dra.CreateDRAHostDevices(vmi, fakeMetadataReader{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(BeEmpty())
 		})
@@ -46,7 +47,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, reader)
+			hostDevs, err := dra.CreateDRAHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(HaveLen(1))
 
@@ -54,7 +55,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			Expect(dev.Type).To(Equal(api.HostDevicePCI))
 			Expect(dev.Managed).To(Equal("no"))
 			Expect(dev.Mode).To(Equal("subsystem"))
-			Expect(dev.Alias.GetName()).To(Equal(DRAHostDeviceAliasPrefix + "hd1"))
+			Expect(dev.Alias.GetName()).To(Equal(dra.DRAHostDeviceAliasPrefix + "hd1"))
 			Expect(dev.Source.Address.Type).To(Equal(api.AddressPCI))
 		})
 	})
@@ -82,12 +83,12 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, reader)
+			hostDevs, err := dra.CreateDRAHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(HaveLen(1))
 			dev := hostDevs[0]
 			Expect(dev.Type).To(Equal(api.HostDeviceMDev))
-			Expect(dev.Alias.GetName()).To(Equal(DRAHostDeviceAliasPrefix + "vhd1"))
+			Expect(dev.Alias.GetName()).To(Equal(dra.DRAHostDeviceAliasPrefix + "vhd1"))
 			Expect(dev.Source.Address.UUID).To(Equal(uuid))
 			Expect(dev.Source.Address.Type).To(Equal(""))
 			Expect(dev.Source.Address.Bus).To(Equal(""))
@@ -120,12 +121,12 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, reader)
+			hostDevs, err := dra.CreateDRAHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(HaveLen(1))
 			dev := hostDevs[0]
 			Expect(dev.Type).To(Equal(api.HostDeviceMDev))
-			Expect(dev.Alias.GetName()).To(Equal(DRAHostDeviceAliasPrefix + "vhd1"))
+			Expect(dev.Alias.GetName()).To(Equal(dra.DRAHostDeviceAliasPrefix + "vhd1"))
 			Expect(dev.Source.Address.UUID).To(Equal(uuid))
 			Expect(dev.Source.Address.Type).To(Equal(""))
 			Expect(dev.Source.Address.Bus).To(Equal(""))
@@ -160,7 +161,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, reader)
+			hostDevs, err := dra.CreateDRAHostDevices(vmi, reader)
 			Expect(err).To(HaveOccurred())
 			Expect(hostDevs).To(BeNil())
 		})
