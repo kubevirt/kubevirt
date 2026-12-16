@@ -110,6 +110,8 @@ type smapsRegion struct {
 }
 
 func largeSmapsRegions(content string, minSizeKiB int64) []smapsRegion {
+	const smapsSizeMinFields = 2
+
 	var regions []smapsRegion
 	var current smapsRegion
 
@@ -117,7 +119,7 @@ func largeSmapsRegions(content string, minSizeKiB int64) []smapsRegion {
 		switch {
 		case strings.HasPrefix(line, "Size:"):
 			fields := strings.Fields(line)
-			if len(fields) >= 2 {
+			if len(fields) >= smapsSizeMinFields {
 				current.sizeKiB, _ = strconv.ParseInt(fields[1], 10, 64)
 			}
 		case strings.HasPrefix(line, "VmFlags:"):

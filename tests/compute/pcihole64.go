@@ -94,6 +94,8 @@ func runGuestCommands(vmi *v1.VirtualMachineInstance, commands ...string) string
 // hasRangeAbove4Gi reports whether /proc/iomem has a range of the given resource
 // in the 64-bit address space. Lines look like "100000000-13fffffff : System RAM".
 func hasRangeAbove4Gi(iomem, resource string) bool {
+	const max32BitAddress = 0xFFFFFFFF
+
 	ranges := regexp.MustCompile(`(?im)^([0-9a-f]+)-([0-9a-f]+) : `+resource).FindAllStringSubmatch(iomem, -1)
 
 	found := false
@@ -106,7 +108,7 @@ func hasRangeAbove4Gi(iomem, resource string) bool {
 		// Ensure that we have got a valid reading from iomem, with insufficient
 		// privileges reading from iomem will return only zero ranges.
 		ExpectWithOffset(1, end).To(BeNumerically(">", start))
-		if start > 0xFFFFFFFF {
+		if start > max32BitAddress {
 			found = true
 		}
 	}
