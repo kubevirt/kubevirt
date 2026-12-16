@@ -26,7 +26,7 @@ KUBEVIRT_NO_BAZEL=${KUBEVIRT_NO_BAZEL:-false}
 HOST_ARCHITECTURE="$(uname -m)"
 
 sandbox_root=${SANDBOX_DIR}/default/root
-sandbox_hash="fd7ea2e65b3aa7a9b139d51f61740418ded165af"
+sandbox_hash="c6639bc39f1d55a40855eb142dbc6e3fd01eed83"
 
 function kubevirt::bootstrap::regenerate() {
     (
