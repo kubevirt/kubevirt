@@ -21,48 +21,22 @@ package virtwrap
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"os"
+	"strconv"
+	"syscall"
 
 	"libvirt.org/go/libvirt"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/storage/disksize"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
 )
-
-type blockResizeArgs struct {
-	size  uint64
-	flags libvirt.DomainBlockResizeFlags
-}
-
-// getBlockResizeArgs returns the arguments to pass to dom.BlockResize.
-// For direct block devices, size is 0 with DOMAIN_BLOCK_RESIZE_CAPACITY
-// so libvirt queries the real device size (handles LUKS headers correctly).
-// For file-backed and overlay disks, size is the computed guest-visible size.
-func getBlockResizeArgs(disk api.Disk, ds disksource.ResolvedDiskSource) (blockResizeArgs, bool) {
-	if ds.BackendIsBlock() && !ds.HasOverlay() {
-		return blockResizeArgs{
-			size:  0,
-			flags: libvirt.DOMAIN_BLOCK_RESIZE_BYTES | libvirt.DOMAIN_BLOCK_RESIZE_CAPACITY,
-		}, true
-	}
-	if _, err := os.Stat(ds.BackendPath()); errors.Is(err, os.ErrNotExist) {
-		return blockResizeArgs{}, false
-	}
-	guestSize, ok := possibleGuestSize(disk, ds)
-	if !ok || guestSize == 0 {
-		// only good reason to pass 0 as size is block device and no overlay
-		// https://libvirt.org/html/libvirt-libvirt-domain.html#virDomainBlockResize
-		return blockResizeArgs{}, false
-	}
-	return blockResizeArgs{
-		size:  uint64(guestSize),
-		flags: libvirt.DOMAIN_BLOCK_RESIZE_BYTES,
-	}, true
-}
 
 func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, domain *api.Domain, vmi *v1.VirtualMachineInstance) {
 	logger := log.Log.Object(vmi)
@@ -72,27 +46,81 @@ func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, domain *api.
 			continue
 		}
 		ds := disksource.Resolve(disk)
-		rszArgs, ok := getBlockResizeArgs(disk, ds)
-		if !ok {
-			logger.V(3).Infof("skipping resize of disk %s: unable to determine guest size", name)
+		if _, err := os.Stat(ds.BackendPath()); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		trackSize := *disk.Capacity
+		capacity := *disk.Capacity
 		size, seen := l.guestDiskSizes[name]
 		if !seen {
-			logger.V(1).Infof("tracking disk %s with initial size %d", name, trackSize)
-			l.guestDiskSizes[name] = trackSize
+			l.guestDiskSizes[name] = capacity
 			continue
 		}
-		if size >= trackSize {
+		if size >= capacity {
 			continue
 		}
-		logger.V(3).Infof("disk %s size changed from %d to %d", name, size, trackSize)
-		logger.V(1).Infof("resizing disk %s with flags %d with size %d", name, rszArgs.flags, rszArgs.size)
-		if err := dom.BlockResize(ds.SourcePath(), rszArgs.size, rszArgs.flags); err != nil {
-			logger.Reason(err).Errorf("libvirt failed to expand disk image %v", disk)
+		if err := expandDisk(dom, ds, capacity, disk.FilesystemOverhead); err != nil {
+			logger.Reason(err).Errorf("failed to expand disk %s", name)
 			continue
 		}
-		l.guestDiskSizes[name] = trackSize
+		l.guestDiskSizes[name] = capacity
 	}
+}
+
+func expandDisk(dom cli.VirDomain, ds disksource.ResolvedDiskSource, capacity int64, overhead *v1.Percent) error {
+	size, err := sizeLimit(ds, capacity, overhead)
+	if err != nil {
+		return err
+	}
+	return dom.BlockResize(ds.SourcePath(), uint64(size), libvirt.DOMAIN_BLOCK_RESIZE_BYTES)
+}
+
+func sizeLimit(ds disksource.ResolvedDiskSource, capacity int64, overhead *v1.Percent) (int64, error) {
+	if ds.BackendIsBlock() {
+		return deviceSize(ds.BackendPath())
+	}
+	return imageSizeLimit(ds.BackendPath(), capacity, overhead)
+}
+
+func deviceSize(path string) (int64, error) {
+	device, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer device.Close()
+	return device.Seek(0, io.SeekEnd)
+}
+
+func imageSizeLimit(path string, capacity int64, filesystemOverhead *v1.Percent) (int64, error) {
+	if filesystemOverhead == nil {
+		return 0, fmt.Errorf("no filesystem overhead for %s", path)
+	}
+	overhead, err := strconv.ParseFloat(string(*filesystemOverhead), 64)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse filesystem overhead: %w", err)
+	}
+	if overhead < 0 || overhead > 1 {
+		return 0, fmt.Errorf("invalid filesystem overhead %f (must be between 0 and 1)", overhead)
+	}
+
+	available := capacity
+	if usable, err := usableSize(path); err == nil {
+		available = min(usable, available)
+	}
+	size := disksize.AlignImageSizeTo1MiB(int64((1-overhead)*float64(available)), nil)
+	if size == 0 {
+		return 0, fmt.Errorf("the volume of %s is too small for an image", path)
+	}
+	return size, nil
+}
+
+func usableSize(path string) (int64, error) {
+	var statfs syscall.Statfs_t
+	if err := syscall.Statfs(path, &statfs); err != nil {
+		return 0, err
+	}
+	var stat syscall.Stat_t
+	if err := syscall.Stat(path, &stat); err != nil {
+		return 0, err
+	}
+	return stat.Blocks*syscall.S_BLKSIZE + int64(statfs.Bavail)*int64(statfs.Bsize), nil
 }
