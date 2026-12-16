@@ -33,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -89,91 +90,49 @@ var _ = Describe(SIG("CPU", func() {
 			Expect(computeContainer.Resources.Requests.Memory().ToDec().ScaledValue(resource.Mega)).To(Equal(int64(396)))
 		})
 
-		It("[test_id:1660]should report 3 sockets under guest OS", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPUCount(2, 0, 3),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
-
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
-
-			By("Checking the number of sockets under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"},
-				&expect.BExp{R: console.RetValue("3")},
-			}, 60)).To(Succeed(), "should report number of sockets")
-		})
-
-		It("[test_id:1661]should report 2 sockets from spec.domain.resources.requests under guest OS ", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPURequest("1200m"),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
+		const (
+			socketCountCommand    = "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"
+			processorCountCommand = "grep -c ^processor /proc/cpuinfo\n"
+		)
+		withoutExplicitCPU := func(vmi *v1.VirtualMachineInstance) {
 			vmi.Spec.Domain.CPU = nil
+		}
+		DescribeTable("CPU topology reported by the guest",
+			func(options []libvmi.Option, command, expectedCount string) {
+				vmi := libvmifact.NewAlpine(options...)
 
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
+				By("Starting a VirtualMachineInstance")
+				vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+					Create(context.Background(), vmi, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred(), "should start vmi")
+				libwait.WaitForSuccessfulVMIStart(vmi)
 
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+				By("Expecting the VirtualMachineInstance console")
+				Expect(console.LoginToAlpine(vmi)).To(Succeed())
 
-			By("Checking the number of sockets under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"},
-				&expect.BExp{R: console.RetValue("2")},
-			}, 60)).To(Succeed(), "should report number of sockets")
-		})
-
-		It("[test_id:1662]should report 2 sockets from spec.domain.resources.limits under guest OS ", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPULimit("1200m"),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
-			vmi.Spec.Domain.CPU = nil
-
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
-
-			By("Checking the number of sockets under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"},
-				&expect.BExp{R: console.RetValue("2")},
-			}, 60)).To(Succeed(), "should report number of sockets")
-		})
-
-		It("[test_id:1663]should report 2 vCPUs under guest OS", decorators.WgS390x, func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPUCount(1, 1, 2),
-				libvmi.WithMemoryRequest("128M"),
-			)
-
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
-
-			By("Checking the number of vCPUs under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep -c ^processor /proc/cpuinfo\n"},
-				&expect.BExp{R: console.RetValue("2")},
-			}, 60)).To(Succeed(), "should report number of threads")
-		})
+				By("Checking the CPU topology under guest OS")
+				Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
+					&expect.BSnd{S: command},
+					&expect.BExp{R: console.RetValue(expectedCount)},
+				}, 60)).To(Succeed(), "should report the expected CPU topology")
+			},
+			Entry("[test_id:1660]should report 3 sockets under guest OS",
+				[]libvmi.Option{libvmi.WithCPUCount(2, 0, 3), libvmi.WithMemoryRequest("128Mi")},
+				socketCountCommand, "3",
+			),
+			Entry("[test_id:1661]should report 2 sockets from spec.domain.resources.requests under guest OS ",
+				[]libvmi.Option{libvmi.WithCPURequest("1200m"), libvmi.WithMemoryRequest("128Mi"), withoutExplicitCPU},
+				socketCountCommand, "2",
+			),
+			Entry("[test_id:1662]should report 2 sockets from spec.domain.resources.limits under guest OS ",
+				[]libvmi.Option{libvmi.WithCPULimit("1200m"), libvmi.WithMemoryRequest("128Mi"), withoutExplicitCPU},
+				socketCountCommand, "2",
+			),
+			Entry("[test_id:1663]should report 2 vCPUs under guest OS", decorators.WgS390x,
+				[]libvmi.Option{libvmi.WithCPUCount(1, 1, 2), libvmi.WithMemoryRequest("128M")},
+				processorCountCommand, "2",
+			),
+		)
 
 		It("[test_id:1665]should map cores to virtio net queues", func() {
 			_false := false
