@@ -141,7 +141,13 @@ func (o *ssh) run(cmd *cobra.Command, args []string) error {
 	}
 
 	clientArgs := o.BuildSSHTarget(kind, namespace, name)
-	return LocalClientCmd("ssh", kind, namespace, name, o.options, clientArgs).Run()
+	return LocalClientCmd("ssh", LocalClientCmdOptions{
+		Kind:       kind,
+		Namespace:  namespace,
+		Name:       name,
+		SSHOptions: o.options,
+		ClientArgs: clientArgs,
+	}).Run()
 }
 
 func (o *ssh) BuildSSHTarget(kind, namespace, name string) []string {
@@ -243,21 +249,30 @@ func ParseTarget(arg string) (kind, namespace, name, username string, err error)
 	return kind, namespace, name, username, err
 }
 
-func LocalClientCmd(command, kind, namespace, name string, options *SSHOptions, clientArgs []string) *exec.Cmd {
+// LocalClientCmdOptions configures the local ssh or scp client command.
+type LocalClientCmdOptions struct {
+	Kind       string
+	Namespace  string
+	Name       string
+	SSHOptions *SSHOptions
+	ClientArgs []string
+}
+
+func LocalClientCmd(command string, opts LocalClientCmdOptions) *exec.Cmd {
 	subcommand := "port-forward --stdio=true"
-	if options.UseVsock {
+	if opts.SSHOptions.UseVsock {
 		// SSH encrypts traffic end-to-end, so VSOCK TLS is not needed
 		subcommand += " --vsock --vsock-tls=false"
 	}
-	proxyCommandOption := BuildProxyCommandOption(subcommand, kind, namespace, name, options.SSHPort)
+	proxyCommandOption := BuildProxyCommandOption(subcommand, opts.Kind, opts.Namespace, opts.Name, opts.SSHOptions.SSHPort)
 	args := []string{"-o", proxyCommandOption}
-	if len(options.AdditionalSSHLocalOptions) > 0 {
-		args = append(args, options.AdditionalSSHLocalOptions...)
+	if len(opts.SSHOptions.AdditionalSSHLocalOptions) > 0 {
+		args = append(args, opts.SSHOptions.AdditionalSSHLocalOptions...)
 	}
-	if options.IdentityFilePathProvided {
-		args = append(args, "-i", options.IdentityFilePath)
+	if opts.SSHOptions.IdentityFilePathProvided {
+		args = append(args, "-i", opts.SSHOptions.IdentityFilePath)
 	}
-	args = append(args, clientArgs...)
+	args = append(args, opts.ClientArgs...)
 
 	cmd := exec.CommandContext(context.Background(), command, args...)
 	const logLevel = 3
