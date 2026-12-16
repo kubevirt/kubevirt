@@ -229,7 +229,6 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 
 			events.ExpectEvent(vmi, k8scorev1.EventTypeWarning, guestAgentPingFailedReason)
 		})
-
 	})
 
 	Context("Liveness probe with guest agent ping and user-paused VMI", func() {
@@ -349,7 +348,6 @@ var _ = Describe(SIG("GuestAgent info", func() {
 					guestInfo.GAVersion != "" &&
 					guestInfo.OS.Name != "" &&
 					len(guestInfo.FSInfo.Filesystems) > 0
-
 			}).WithTimeout(guestAgentConnectTimeout).
 				WithPolling(2*time.Second).
 				Should(BeTrue(), "Should have guest OS Info in subresource")
@@ -366,7 +364,6 @@ var _ = Describe(SIG("GuestAgent info", func() {
 				}
 
 				return len(userList.Items) > 0 && userList.Items[0].UserName == "fedora"
-
 			}).WithTimeout(guestAgentConnectTimeout).
 				WithPolling(2*time.Second).
 				Should(BeTrue(), "Should have fedora users")
@@ -384,7 +381,6 @@ var _ = Describe(SIG("GuestAgent info", func() {
 
 				return len(fsList.Items) > 0 && fsList.Items[0].DiskName != "" && fsList.Items[0].MountPoint != "" &&
 					len(fsList.Items[0].Disk) > 0 && fsList.Items[0].Disk[0].BusType != ""
-
 			}).WithTimeout(guestAgentConnectTimeout).
 				WithPolling(2*time.Second).
 				Should(BeTrue(), "Should have some filesystem")
