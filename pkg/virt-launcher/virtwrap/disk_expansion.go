@@ -20,7 +20,6 @@
 package virtwrap
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -33,37 +32,50 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/storage/disksize"
+	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
 )
 
-func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, domain *api.Domain, vmi *v1.VirtualMachineInstance) {
+func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, spec *api.DomainSpec, vmi *v1.VirtualMachineInstance) {
 	logger := log.Log.Object(vmi)
-	for _, disk := range domain.Spec.Devices.Disks {
+	for _, disk := range spec.Devices.Disks {
+		pvc := expandablePVC(disk, vmi)
+		if pvc == nil {
+			continue
+		}
 		name := disk.Alias.GetName()
-		if !isPVCBacked(name, vmi) || disk.Capacity == nil {
+		capacity := storagetypes.GetDiskCapacity(pvc)
+		if capacity == nil {
 			continue
 		}
-		ds := disksource.Resolve(disk)
-		if _, err := os.Stat(ds.BackendPath()); errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		capacity := *disk.Capacity
 		size, seen := l.guestDiskSizes[name]
 		if !seen {
-			l.guestDiskSizes[name] = capacity
+			l.guestDiskSizes[name] = *capacity
 			continue
 		}
-		if size >= capacity {
+		if size >= *capacity {
 			continue
 		}
-		if err := expandDisk(dom, ds, capacity, disk.FilesystemOverhead); err != nil {
+		if err := expandDisk(dom, disksource.Resolve(disk), *capacity, pvc.FilesystemOverhead); err != nil {
 			logger.Reason(err).Errorf("failed to expand disk %s", name)
 			continue
 		}
-		l.guestDiskSizes[name] = capacity
+		l.guestDiskSizes[name] = *capacity
 	}
+}
+
+func expandablePVC(disk api.Disk, vmi *v1.VirtualMachineInstance) *v1.PersistentVolumeClaimInfo {
+	if disk.Alias == nil || disk.Device == "cdrom" {
+		return nil
+	}
+	for _, vs := range vmi.Status.VolumeStatus {
+		if vs.Name == disk.Alias.GetName() {
+			return vs.PersistentVolumeClaimInfo
+		}
+	}
+	return nil
 }
 
 func expandDisk(dom cli.VirDomain, ds disksource.ResolvedDiskSource, capacity int64, overhead *v1.Percent) error {

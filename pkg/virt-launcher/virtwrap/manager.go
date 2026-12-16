@@ -2015,7 +2015,7 @@ func (l *LibvirtDomainManager) syncDisks(
 
 	// An overlaid disk expands against the scratch volume, not the base image.
 	if !storage.OverlaysActive(l.metadataCache) {
-		l.expandDisksOnline(dom, domain, vmi)
+		l.expandDisksOnline(dom, spec, vmi)
 	}
 
 	return nil
