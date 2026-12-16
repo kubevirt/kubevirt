@@ -273,14 +273,14 @@ var _ = Describe(SIG("[rfe_id:1177][crit:medium] VirtualMachine", func() {
 
 			vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			oldId := vmi.UID
+			oldID := vmi.UID
 
 			By("Restarting the VM")
 			err = virtClient.VirtualMachine(vm.Namespace).Restart(context.Background(), vm.Name, &v1.RestartOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
 			By("Checking VMI is restarted")
-			Eventually(matcher.ThisVMI(vmi)).WithTimeout(240 * time.Second).WithPolling(time.Second).Should(matcher.BeRestarted(oldId))
+			Eventually(matcher.ThisVMI(vmi)).WithTimeout(240 * time.Second).WithPolling(time.Second).Should(matcher.BeRestarted(oldID))
 
 			By("Ensuring unpaused state")
 			Eventually(matcher.ThisVM(vm), 30*time.Second, time.Second).Should(matcher.HaveConditionMissingOrFalse(v1.VirtualMachinePaused))
