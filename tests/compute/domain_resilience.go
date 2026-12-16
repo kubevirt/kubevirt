@@ -72,7 +72,8 @@ var _ = Describe(SIG("Domain resilience", func() {
 			if err != nil {
 				return
 			}
-			exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("test -f %s.bak && rm -f %s && mv %s.bak %s; true", socketPath, socketPath, socketPath, socketPath)})
+			// Cleanup is best effort; the main socket restoration is checked separately.
+			_, _ = exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("test -f %s.bak && rm -f %s && mv %s.bak %s; true", socketPath, socketPath, socketPath, socketPath)})
 		})
 
 		By("Deleting the virt-handler pod to trigger informer restart and listAllKnownDomains")
