@@ -190,7 +190,6 @@ linters:
       - builtin$
       - examples$
       - (^|/)vendor/
-      - tests/network/vmi_multus\.go$
 formatters:
   enable:
     - gofmt
@@ -209,4 +208,3 @@ formatters:
       - builtin$
       - examples$
       - (^|/)vendor/
-      - tests/network/vmi_multus\.go$
