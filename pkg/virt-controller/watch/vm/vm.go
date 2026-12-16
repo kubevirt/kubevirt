@@ -810,6 +810,43 @@ func (c *Controller) handleAffinityChangeRequest(vm *virtv1.VirtualMachine, vmi 
 	return nil
 }
 
+func (c *Controller) handleResourceClaims(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
+	if vm.Spec.Template.Spec.ResourceClaims == nil || vmi.Spec.ResourceClaims == nil {
+		return nil
+	}
+
+	vmiResourceClaims := make(map[string]virtv1.VirtualMachineInstanceResourceClaim)
+	if vmi != nil {
+		for _, rc := range vmi.Spec.ResourceClaims {
+			vmiResourceClaims[rc.Name] = rc
+		}
+	}
+
+	for _, vmRC := range vm.Spec.Template.Spec.ResourceClaims {
+		if vmRC.ResourceClaimTemplateName != vmiResourceClaims[vmRC.Name].ResourceClaimTemplateName {
+			return c.patchResourceClaims(vm, vmi)
+		}
+	}
+	return nil
+}
+
+func (c *Controller) patchResourceClaims(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
+
+	patchset := patch.New()
+
+	patchset.AddOption(
+		patch.WithTest("/spec/resourceClaims", vmi.Spec.ResourceClaims),
+		patch.WithReplace("/spec/resourceClaims", vm.Spec.Template.Spec.ResourceClaims))
+
+	generatedPatch, err := patchset.GeneratePayload()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, generatedPatch, metav1.PatchOptions{})
+	return err
+}
+
 func (c *Controller) handleVolumeRequests(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
 	if len(vm.Status.VolumeRequests) == 0 {
 		return nil
@@ -3335,6 +3372,10 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 		}
 		vmCopy.ObjectMeta = syncedVM.ObjectMeta
 		vmCopy.Spec = syncedVM.Spec
+	}
+
+	if err := c.handleResourceClaims(vmCopy, vmi); err != nil {
+		return vm, vmi, common.NewSyncError(fmt.Errorf("Error encountered while handling resource claims: %v", err), "resourceClaimError"), nil
 	}
 
 	if err := c.handleVolumeRequests(vmCopy, vmi); err != nil {
