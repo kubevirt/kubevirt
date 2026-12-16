@@ -21,6 +21,7 @@ go_test(
     name = "go_default_test",
     srcs = [
         "dra_suite_test.go",
+        "fake_metadata_reader_test.go",
         "generic_hostdev_test.go",
         "gpu_hostdev_test.go",
     ],

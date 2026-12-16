@@ -8,46 +8,15 @@ libvirt domain.
 */
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	resourcev1 "k8s.io/api/resource/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/dra/metadata"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
 var _ = Describe("CreateDRAGPUHostDevices", func() {
-	var (
-		tempDir string
-	)
-
-	BeforeEach(func() {
-		var err error
-		tempDir, err = os.MkdirTemp("", "dra-gpu-test")
-		Expect(err).ToNot(HaveOccurred())
-	})
-
-	AfterEach(func() {
-		os.RemoveAll(tempDir)
-	})
-
-	createMetadataFile := func(claimName, requestName, driver string, md *metadata.DeviceMetadata) {
-		dir := filepath.Join(tempDir, "resourceclaims", claimName, requestName)
-		Expect(os.MkdirAll(dir, 0755)).To(Succeed())
-
-		data, err := json.Marshal(md)
-		Expect(err).ToNot(HaveOccurred())
-
-		Expect(os.WriteFile(filepath.Join(dir, driver+"-metadata.json"), data, 0644)).To(Succeed())
-	}
-
 	Context("when the VMI has no GPUs with DRA", func() {
 		It("should return an empty slice without error", func() {
 			vmi := &v1.VirtualMachineInstance{
@@ -58,7 +27,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, tempDir)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, fakeMetadataReader{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(BeEmpty())
 		})
@@ -67,23 +36,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("when the VMI has a physical GPU (PCI) allocated through DRA", func() {
 		It("should create exactly one PCI host device", func() {
 			pciAddr := "0000:02:00.0"
-
-			createMetadataFile("claim1", "req1", "gpu.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "gpu.example.com",
-						Pool:   "gpu-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &pciAddr},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": pciDevice(pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Name:      "testvmi",
@@ -107,7 +60,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, tempDir)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -125,23 +78,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("when the VMI has a virtual GPU (mdev) allocated through DRA", func() {
 		It("should create exactly one mdev host device with display enabled", func() {
 			uuid := "123e4567-e89b-12d3-a456-426614174000"
-
-			createMetadataFile("claim1", "req1", "gpu.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "gpu.example.com",
-						Pool:   "gpu-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.MDevUUIDAttribute: {StringValue: &uuid},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Name:      "testvmi",
@@ -165,7 +102,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, tempDir)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -183,24 +120,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 		It("should prefer mdevUUID and create an mdev host device", func() {
 			pciAddr := "0000:01:01.0"
 			mdevUUID := "abcd1234-e89b-12d3-a456-426614174000"
-
-			createMetadataFile("claim1", "req1", "gpu.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "gpu.example.com",
-						Pool:   "gpu-pool",
-						Name:   "vgpu-device",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &pciAddr},
-							metadata.MDevUUIDAttribute: {StringValue: &mdevUUID},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": mdevDeviceWithParent(mdevUUID, pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Name:      "testvmi",
@@ -224,7 +144,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, tempDir)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(1))
 
@@ -242,41 +162,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			pciAddr := "0000:00:01.0"
 			vgpuPCIAddr := "0000:01:01.0"
 			mdevUUID := "deadbeef-e89b-12d3-a456-426614174000"
-
-			createMetadataFile("pgpu-claim", "gpu", "gpu.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "pgpu-claim",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "gpu",
-					Devices: []metadata.Device{{
-						Driver: "gpu.example.com",
-						Pool:   "node01",
-						Name:   "gpu-0",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &pciAddr},
-						},
-					}},
-				}},
-			})
-
-			createMetadataFile("vgpu-claim", "vgpu", "gpu.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "vgpu-claim",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "vgpu",
-					Devices: []metadata.Device{{
-						Driver: "gpu.example.com",
-						Pool:   "node01",
-						Name:   "gpu-0-vgpu-0",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &vgpuPCIAddr},
-							metadata.MDevUUIDAttribute: {StringValue: &mdevUUID},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{
+				"pgpu-claim/gpu":  pciDevice(pciAddr),
+				"vgpu-claim/vgpu": mdevDeviceWithParent(mdevUUID, vgpuPCIAddr),
+			}
 
 			vmi := &v1.VirtualMachineInstance{
 				Name:      "testvmi",
@@ -309,7 +198,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, tempDir)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevices).To(HaveLen(2))
 
@@ -338,22 +227,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("validation errors", func() {
 		It("should return an error when metadata is missing for a DRA GPU", func() {
 			pciAddr := "0000:02:00.0"
-			createMetadataFile("claim1", "req1", "gpu.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "gpu.example.com",
-						Pool:   "gpu-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &pciAddr},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": pciDevice(pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Name:      "testvmi",
@@ -386,7 +260,7 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 				},
 			}
 
-			hostDevices, err := CreateDRAGPUHostDevices(vmi, tempDir)
+			hostDevices, err := CreateDRAGPUHostDevices(vmi, reader)
 			Expect(err).To(HaveOccurred())
 			Expect(hostDevices).To(BeNil())
 		})

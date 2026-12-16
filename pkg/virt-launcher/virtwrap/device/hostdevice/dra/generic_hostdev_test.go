@@ -1,46 +1,15 @@
 package dra
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	resourcev1 "k8s.io/api/resource/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/dra/metadata"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
 var _ = Describe("CreateDRAHostDevices", func() {
-	var (
-		tempDir string
-	)
-
-	BeforeEach(func() {
-		var err error
-		tempDir, err = os.MkdirTemp("", "dra-hostdev-test")
-		Expect(err).ToNot(HaveOccurred())
-	})
-
-	AfterEach(func() {
-		os.RemoveAll(tempDir)
-	})
-
-	createMetadataFile := func(claimName, requestName, driver string, md *metadata.DeviceMetadata) {
-		dir := filepath.Join(tempDir, "resourceclaims", claimName, requestName)
-		Expect(os.MkdirAll(dir, 0755)).To(Succeed())
-
-		data, err := json.Marshal(md)
-		Expect(err).ToNot(HaveOccurred())
-
-		Expect(os.WriteFile(filepath.Join(dir, driver+"-metadata.json"), data, 0644)).To(Succeed())
-	}
-
 	Context("when the VMI has no host devices with DRA", func() {
 		It("should return an empty slice without error", func() {
 			vmi := &v1.VirtualMachineInstance{
@@ -48,7 +17,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{}},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, tempDir)
+			hostDevs, err := CreateDRAHostDevices(vmi, fakeMetadataReader{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(BeEmpty())
 		})
@@ -57,23 +26,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 	Context("when the VMI has a PCI host device allocated through DRA", func() {
 		It("should create a PCI HostDevice with correct attributes", func() {
 			pci := "0000:03:00.1"
-
-			createMetadataFile("claim1", "req1", "device.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "device.example.com",
-						Pool:   "device-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &pci},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": pciDevice(pci)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Namespace: "default", Name: "vmi",
@@ -93,7 +46,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, tempDir)
+			hostDevs, err := CreateDRAHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(HaveLen(1))
 
@@ -109,23 +62,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 	Context("when the VMI has an MDEV host device allocated through DRA", func() {
 		It("should create an MDEV HostDevice", func() {
 			uuid := "abcd1234-1111-2222-3333-444455556666"
-
-			createMetadataFile("claim1", "req1", "mdev.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "mdev.example.com",
-						Pool:   "mdev-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.MDevUUIDAttribute: {StringValue: &uuid},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Namespace: "default", Name: "vmi",
@@ -145,7 +82,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, tempDir)
+			hostDevs, err := CreateDRAHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(HaveLen(1))
 			dev := hostDevs[0]
@@ -162,23 +99,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 	Context("when the VMI has an MDEV host device allocated through DRA (s390x)", func() {
 		It("should create an MDEV HostDevice", func() {
 			uuid := "abcd1234-1111-2222-3333-444455556666"
-
-			createMetadataFile("claim1", "req1", "mdev.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "mdev.example.com",
-						Pool:   "mdev-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.MDevUUIDAttribute: {StringValue: &uuid},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Namespace: "default", Name: "vmi",
@@ -199,7 +120,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, tempDir)
+			hostDevs, err := CreateDRAHostDevices(vmi, reader)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(hostDevs).To(HaveLen(1))
 			dev := hostDevs[0]
@@ -216,23 +137,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 	Context("validation mismatch", func() {
 		It("should error when metadata is missing for a DRA host device", func() {
 			pci := "0000:03:00.1"
-
-			createMetadataFile("claim1", "req1", "device.example.com", &metadata.DeviceMetadata{
-				Kind:       "DeviceMetadata",
-				APIVersion: metadata.APIVersionV1Alpha1,
-				Name:       "claim1",
-				Requests: []metadata.DeviceMetadataRequest{{
-					Name: "req1",
-					Devices: []metadata.Device{{
-						Driver: "device.example.com",
-						Pool:   "device-pool",
-						Name:   "device1",
-						Attributes: map[resourcev1.QualifiedName]resourcev1.DeviceAttribute{
-							metadata.PCIBusIDAttribute: {StringValue: &pci},
-						},
-					}},
-				}},
-			})
+			reader := fakeMetadataReader{"claim1/req1": pciDevice(pci)}
 
 			vmi := &v1.VirtualMachineInstance{
 				Namespace: "default", Name: "vmi",
@@ -255,7 +160,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 				},
 			}
 
-			hostDevs, err := CreateDRAHostDevices(vmi, tempDir)
+			hostDevs, err := CreateDRAHostDevices(vmi, reader)
 			Expect(err).To(HaveOccurred())
 			Expect(hostDevs).To(BeNil())
 		})
