@@ -186,19 +186,14 @@ linters:
           - mnd
         source: 'WithPolling\('
     paths:
-      - tests/compute/cex_dra\.go$
       - tests/compute/cpu\.go$
-      - tests/compute/credentials\.go$
       - tests/compute/dra\.go$
-      - tests/compute/eviction\.go$
-      - tests/compute/guest_agent_probe_pause\.go$
       - tests/compute/subresources/migrate\.go$
       - tests/compute/subresources/openapi\.go$
       - tests/compute/subresources/rbac\.go$
       - tests/compute/subresources/reset\.go$
       - tests/compute/subresources/usbredir\.go$
       - tests/compute/vmi_memory_overhead\.go$
-      - tests/compute/vmidefaults\.go$
       - third_party$
       - builtin$
       - examples$
@@ -220,19 +215,14 @@ formatters:
   exclusions:
     generated: lax
     paths:
-      - tests/compute/cex_dra\.go$
       - tests/compute/cpu\.go$
-      - tests/compute/credentials\.go$
       - tests/compute/dra\.go$
-      - tests/compute/eviction\.go$
-      - tests/compute/guest_agent_probe_pause\.go$
       - tests/compute/subresources/migrate\.go$
       - tests/compute/subresources/openapi\.go$
       - tests/compute/subresources/rbac\.go$
       - tests/compute/subresources/reset\.go$
       - tests/compute/subresources/usbredir\.go$
       - tests/compute/vmi_memory_overhead\.go$
-      - tests/compute/vmidefaults\.go$
       - third_party$
       - builtin$
       - examples$
