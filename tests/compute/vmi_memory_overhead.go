@@ -91,7 +91,8 @@ var _ = Describe(SIG("VMI Memory Overhead Reporting", decorators.RequiresTwoSche
 			patch.WithReplace("/spec/template/spec/domain/cpu/sockets", hotpluggedSocketCount),
 		).GeneratePayload()
 		Expect(err).NotTo(HaveOccurred())
-		_, err = virtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
+		_, err = virtClient.VirtualMachine(vm.Namespace).
+			Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Waiting for hot change CPU condition to appear")
