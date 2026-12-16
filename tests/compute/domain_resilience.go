@@ -68,8 +68,8 @@ var _ = Describe(SIG("Domain resilience", func() {
 		_, err = exec.ExecuteCommandOnPod(virtHandlerPod, "virt-handler", []string{"touch", socketPath})
 		Expect(err).ToNot(HaveOccurred())
 		DeferCleanup(func() {
-			vh, err := libnode.GetVirtHandlerPod(virtClient(), nodeName)
-			if err != nil {
+			vh, lookupErr := libnode.GetVirtHandlerPod(virtClient(), nodeName)
+			if lookupErr != nil {
 				return
 			}
 			// Cleanup is best effort; the main socket restoration is checked separately.
@@ -92,12 +92,12 @@ var _ = Describe(SIG("Domain resilience", func() {
 
 		By("Restoring the original launcher socket")
 		Eventually(func() error {
-			vh, err := libnode.GetVirtHandlerPod(virtClient(), nodeName)
-			if err != nil {
-				return err
+			vh, lookupErr := libnode.GetVirtHandlerPod(virtClient(), nodeName)
+			if lookupErr != nil {
+				return lookupErr
 			}
-			_, err = exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("rm -f %s && mv %s.bak %s", socketPath, socketPath, socketPath)})
-			return err
+			_, restoreErr := exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("rm -f %s && mv %s.bak %s", socketPath, socketPath, socketPath)})
+			return restoreErr
 		}).WithTimeout(60 * time.Second).WithPolling(5 * time.Second).Should(Succeed())
 
 		By("Restarting virt-handler to re-discover the restored launcher socket")
