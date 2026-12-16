@@ -25,10 +25,14 @@ import (
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/tools/cache"
+
+	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/client"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/workqueue"
+	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
 
 const (
@@ -46,7 +50,30 @@ var metrics = [][]operatormetrics.Metric{
 	vmSnapshotMetrics,
 }
 
-func SetupMetrics() error {
+// Indexers and Stores keep the SetupMetrics signature virt-controller already
+// calls. The cluster-state collectors that read them are not registered.
+type Indexers struct {
+	VMIMigration cache.Indexer
+	KVPod        cache.Indexer
+}
+
+type Stores struct {
+	VM                    cache.Store
+	VMI                   cache.Store
+	PersistentVolumeClaim cache.Store
+	Instancetype          cache.Store
+	ClusterInstancetype   cache.Store
+	Preference            cache.Store
+	ClusterPreference     cache.Store
+	ControllerRevision    cache.Store
+}
+
+func SetupMetrics(
+	_ *Indexers,
+	_ *Stores,
+	_ *virtconfig.ClusterConfig,
+	_ kubecli.KubevirtClient,
+) error {
 	if err := client.SetupMetrics(); err != nil {
 		return err
 	}
@@ -69,6 +96,10 @@ func RegisterLeaderMetrics() error {
 
 	return nil
 }
+
+// UpdateVMIMigrationInformer keeps the virt-controller call site. The
+// migration-phase collector that used this indexer is not registered.
+func UpdateVMIMigrationInformer(_ cache.Indexer) {}
 
 func ListMetrics() []operatormetrics.Metric {
 	return operatormetrics.ListMetrics()

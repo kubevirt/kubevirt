@@ -114,6 +114,9 @@ const (
 	AdditionalPropertiesOptOutRoleAggregation = "OptOutRoleAggregation"
 
 	// lookup key in AdditionalProperties
+	AdditionalPropertiesVMStatsCollectorEnabled = "VMStatsCollectorEnabled"
+
+	// lookup key in AdditionalProperties
 	AdditionalPropertiesPluginsEnabled = "PluginsEnabled"
 
 	// lookup key in AdditionalProperties
@@ -241,6 +244,10 @@ func GetTargetConfigFromKVWithEnvVarManager(kv *v1.KubeVirt, envVarManager EnvVa
 
 	hypervisor := virtconfig.GetHypervisorFromKvConfig(&kv.Spec.Configuration, isFeatureGateEnabledInKvConfig(&kv.Spec.Configuration, featuregate.ConfigurableHypervisor))
 	additionalProperties[AdditionalPropertiesHypervisorName] = hypervisor.Name
+
+	if isFeatureGateEnabledInKvConfig(&kv.Spec.Configuration, featuregate.VMStatsCollector) {
+		additionalProperties[AdditionalPropertiesVMStatsCollectorEnabled] = ""
+	}
 
 	if isFeatureGateEnabledInKvConfig(&kv.Spec.Configuration, featuregate.PluginsGate) {
 		additionalProperties[AdditionalPropertiesPluginsEnabled] = ""
@@ -620,6 +627,11 @@ func (c *KubeVirtDeploymentConfig) DecentralizedLiveMigrationProxyEnabled() bool
 
 func (c *KubeVirtDeploymentConfig) VirtTemplateDeploymentEnabled() bool {
 	_, enabled := c.AdditionalProperties[AdditionalPropertiesVirtTemplateDeploymentEnabled]
+	return enabled
+}
+
+func (c *KubeVirtDeploymentConfig) VMStatsCollectorEnabled() bool {
+	_, enabled := c.AdditionalProperties[AdditionalPropertiesVMStatsCollectorEnabled]
 	return enabled
 }
 

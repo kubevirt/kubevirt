@@ -53,6 +53,7 @@ import (
 	instancetypev1beta1 "kubevirt.io/api/instancetype/v1beta1"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/monitoring/rules"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 	vap "kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components/validatingadmissionpolicies"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/rbac"
@@ -522,8 +523,19 @@ func GenerateCurrentInstallStrategy(config *operatorutil.KubeVirtDeploymentConfi
 
 		rbaclist = append(rbaclist, rbac.GetAllServiceMonitor(config.GetNamespace(), monitorNamespace, monitorServiceAccount)...)
 		strategy.serviceMonitors = append(strategy.serviceMonitors, components.NewServiceMonitorCR(config.GetNamespace(), serviceMonitorNamespace, true))
-		// PrometheusRule CRs are owned by the observability controller. virt-operator
-		// still deletes rules it previously created once they drop out of the strategy.
+
+		if !config.VMStatsCollectorEnabled() {
+			err := rules.SetupRules(config.GetNamespace())
+			if err != nil {
+				return nil, err
+			}
+
+			prometheusRule, err := rules.BuildPrometheusRule(config.GetNamespace())
+			if err != nil {
+				return nil, err
+			}
+			strategy.prometheusRules = append(strategy.prometheusRules, prometheusRule)
+		}
 	} else {
 		log.Log.Warningf("failed to create ServiceMonitor resources because couldn't find ServiceAccount %v in any monitoring namespaces : %v", monitorServiceAccount, strings.Join(config.GetPotentialMonitorNamespaces(), ", "))
 	}

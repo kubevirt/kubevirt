@@ -1474,10 +1474,14 @@ var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func(
 			}
 		})
 
-		It("[test_id:4614]does not reconcile the kubevirt PrometheusRule", func() {
+		It("[test_id:4614]Checks if the kubevirt PrometheusRule cr exists and verify it's spec", func() {
 			monv1 := virtClient.PrometheusClient().MonitoringV1()
-			_, err := monv1.PrometheusRules(flags.KubeVirtInstallNamespace).Get(context.Background(), components.KUBEVIRT_PROMETHEUS_RULE_NAME, metav1.GetOptions{})
-			Expect(errors.IsNotFound(err)).To(BeTrue())
+			prometheusRule, err := monv1.PrometheusRules(flags.KubeVirtInstallNamespace).Get(context.Background(), components.KUBEVIRT_PROMETHEUS_RULE_NAME, metav1.GetOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			Expect(prometheusRule.Spec).ToNot(BeNil())
+			Expect(prometheusRule.Spec.Groups).ToNot(BeEmpty())
+			Expect(prometheusRule.Spec.Groups[0].Rules).ToNot(BeEmpty())
+
 		})
 	})
 
