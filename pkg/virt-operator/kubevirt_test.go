@@ -73,7 +73,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/certificates/triple/cert"
 	kubecontroller "kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/monitoring/rules"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/apply"
@@ -95,8 +94,9 @@ const (
 	// +1 for ContainerPathVolumes webhook (always enabled in tests)
 	// +1 for virt-exportproxy HPA
 	// +2 for the host-device ValidatingAdmissionPolicy and its binding
-	resourceCount = 97 + virtTemplateResourceCount
-	patchCount    = 65 + virtTemplatePatchCount
+	// PrometheusRule reconciliation moved to the observability controller.
+	resourceCount = 96 + virtTemplateResourceCount
+	patchCount    = 64 + virtTemplatePatchCount
 	updateCount   = 33 + virtTemplateUpdateCount
 
 	// 1 because a temporary validation webhook is created to block new CRDs until api server is deployed
@@ -366,9 +366,6 @@ func (k *KubeVirtTestData) BeforeTest() {
 
 	k.deleteFromCache = true
 	k.addToCache = true
-
-	err = rules.SetupRules(k.defaultConfig.Namespace)
-	Expect(err).ToNot(HaveOccurred())
 }
 
 func defaultSchedulableTestNodes() []k8sv1.Node {
@@ -1329,10 +1326,6 @@ func (k *KubeVirtTestData) addAllWithExclusionMap(config *util.KubeVirtDeploymen
 		}
 		all = append(all, crd)
 	}
-	// cr
-	pr, err := rules.BuildPrometheusRule(config.GetNamespace())
-	Expect(err).ToNot(HaveOccurred())
-	all = append(all, pr)
 	// sccs
 	all = append(all, components.NewKubeVirtControllerSCC(NAMESPACE))
 	all = append(all, components.NewKubeVirtHandlerSCC(NAMESPACE))
@@ -2935,7 +2928,7 @@ var _ = Describe("KubeVirt Operator", func() {
 			Expect(kvTestData.controller.stores.PodDisruptionBudgetCache.List()).To(HaveLen(1))
 			Expect(kvTestData.controller.stores.SCCCache.List()).To(HaveLen(3))
 			Expect(kvTestData.controller.stores.ServiceMonitorCache.List()).To(HaveLen(1))
-			Expect(kvTestData.controller.stores.PrometheusRuleCache.List()).To(HaveLen(1))
+			Expect(kvTestData.controller.stores.PrometheusRuleCache.List()).To(BeEmpty())
 			Expect(kvTestData.controller.stores.MutatingWebhookCache.List()).To(HaveLen(2))
 			Expect(kvTestData.controller.stores.APIServiceCache.List()).To(HaveLen(4))
 
