@@ -92,7 +92,13 @@ var _ = Describe("SSH", func() {
 			func(kind string, opts ssh.SSHOptions, expectedProxyCmd string) {
 				c := ssh.NewSSH(&opts)
 				clientArgs := c.BuildSSHTarget(kind, fakeNamespace, fakeName)
-				cmd := ssh.LocalClientCmd("ssh", kind, fakeNamespace, fakeName, &opts, clientArgs)
+				cmd := ssh.LocalClientCmd("ssh", ssh.LocalClientCmdOptions{
+					Kind:       kind,
+					Namespace:  fakeNamespace,
+					Name:       fakeName,
+					SSHOptions: &opts,
+					ClientArgs: clientArgs,
+				})
 				Expect(cmd).ToNot(BeNil())
 				Expect(cmd.Args).To(HaveLen(4))
 				Expect(cmd.Args[0]).To(Equal("ssh"))
