@@ -5,7 +5,7 @@ set -exo pipefail
 GITHUB_FQDN=github.com
 API_REF_REPO=${API_REF_REPO:-kubevirt/api-reference}
 API_REF_DIR=/tmp/api-reference
-GITHUB_IO_FQDN="https://kubevirt.github.io/api-reference"
+API_REFERENCE_FQDN="https://kubevirt.io/api-reference"
 
 TARGET_DIR="$PULL_BASE_REF"
 if [ -n "${DOCKER_TAG}" ]; then
@@ -30,10 +30,10 @@ Content of this repository is generated from OpenAPI specification of
 
 ## KubeVirt API References
 
-* [main](${GITHUB_IO_FQDN}/main/index.html)
+* [main](${API_REFERENCE_FQDN}/main/index.html)
 __EOF__
 find * -type d -regex "^v[0-9.]*" \
-    -exec echo "* [{}](${GITHUB_IO_FQDN}/{}/index.html)" \; | sort -r --version-sort -t '[' --key 2 >>README.md
+    -exec echo "* [{}](${API_REFERENCE_FQDN}/{}/index.html)" \; | sort -r --version-sort -t '[' --key 2 >>README.md
 
 git config user.email "${GIT_AUTHOR_EMAIL:-kubevirtbot@redhat.com}"
 git config user.name "${GIT_AUTHOR_NAME:-kubevirt-bot}"
