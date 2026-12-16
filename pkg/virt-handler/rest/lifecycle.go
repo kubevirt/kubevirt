@@ -424,6 +424,7 @@ func (lh *LifecycleHandler) BackupHandler(request *restful.Request, response *re
 	if err != nil {
 		return
 	}
+	defer client.Close()
 
 	if request.Request.Body == nil {
 		log.Log.Object(vmi).Reason(err).Error("Request with no body: Backup parameters are required")
