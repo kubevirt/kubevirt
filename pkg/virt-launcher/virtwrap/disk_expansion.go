@@ -24,6 +24,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"sync"
 	"syscall"
 
 	"libvirt.org/go/libvirt"
@@ -40,6 +41,7 @@ import (
 
 func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, spec *api.DomainSpec, vmi *v1.VirtualMachineInstance) {
 	logger := log.Log.Object(vmi)
+	diskSizes := sync.OnceValues(l.virConn.GetDiskSizes)
 	for _, disk := range spec.Devices.Disks {
 		pvc := expandablePVC(disk, vmi)
 		if pvc == nil {
@@ -47,18 +49,15 @@ func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, spec *api.Do
 		}
 		name := disk.Alias.GetName()
 		capacity := storagetypes.GetDiskCapacity(pvc)
-		if capacity == nil {
+		if capacity == nil || l.guestDiskSizes[name] == *capacity {
 			continue
 		}
-		size, seen := l.guestDiskSizes[name]
-		if !seen {
-			l.guestDiskSizes[name] = *capacity
-			continue
+		sizes, err := diskSizes()
+		if err != nil {
+			logger.Reason(err).Error("failed to get the sizes of the disks")
+			return
 		}
-		if size >= *capacity {
-			continue
-		}
-		if err := expandDisk(dom, disksource.Resolve(disk), *capacity, pvc.FilesystemOverhead); err != nil {
+		if err := expandDisk(dom, disksource.Resolve(disk), sizes[disk.Target.Device], *capacity, pvc.FilesystemOverhead); err != nil {
 			logger.Reason(err).Errorf("failed to expand disk %s", name)
 			continue
 		}
@@ -78,10 +77,16 @@ func expandablePVC(disk api.Disk, vmi *v1.VirtualMachineInstance) *v1.Persistent
 	return nil
 }
 
-func expandDisk(dom cli.VirDomain, ds disksource.ResolvedDiskSource, capacity int64, overhead *v1.Percent) error {
+func expandDisk(dom cli.VirDomain, ds disksource.ResolvedDiskSource, current uint64, capacity int64, overhead *v1.Percent) error {
 	size, err := sizeLimit(ds, capacity, overhead)
 	if err != nil {
 		return err
+	}
+	if current == 0 {
+		return fmt.Errorf("libvirt reports no size for %s", ds.SourcePath())
+	}
+	if current >= uint64(size) {
+		return nil
 	}
 	return dom.BlockResize(ds.SourcePath(), uint64(size), libvirt.DOMAIN_BLOCK_RESIZE_BYTES)
 }

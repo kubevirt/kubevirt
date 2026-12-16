@@ -67,6 +67,7 @@ var _ = Describe("Disk expansion", func() {
 
 	specWithDisk := func(disk api.Disk) *api.DomainSpec {
 		disk.Alias = api.NewUserDefinedAlias("disk0")
+		disk.Target.Device = "vda"
 		return &api.DomainSpec{Devices: api.Devices{Disks: []api.Disk{disk}}}
 	}
 
@@ -74,6 +75,7 @@ var _ = Describe("Disk expansion", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockLibvirt = testing.NewLibvirt(ctrl)
 		manager = &LibvirtDomainManager{
+			virConn:        mockLibvirt.VirtConnection,
 			guestDiskSizes: map[string]int64{},
 		}
 		devicePath = filepath.Join(GinkgoT().TempDir(), "device")
@@ -83,8 +85,21 @@ var _ = Describe("Disk expansion", func() {
 		Expect(os.WriteFile(imagePath, nil, 0o600)).To(Succeed())
 	})
 
-	It("should seed map with PVC capacity on first sync without calling BlockResize", func() {
+	It("should not resize a disk that has its volume's size on first sync", func() {
 		capacity := int64(2 * gb)
+
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 2 * gb}, nil)
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", capacity))
+
+		Expect(manager.guestDiskSizes["disk0"]).To(Equal(capacity))
+	})
+
+	It("should resize a disk that is smaller than its volume on first sync", func() {
+		capacity := int64(2 * gb)
+
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1 * gb}, nil)
+		mockLibvirt.DomainEXPECT().BlockResize(devicePath, uint64(2*gb), libvirt.DOMAIN_BLOCK_RESIZE_BYTES).Return(nil)
 
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", capacity))
 
@@ -105,6 +120,7 @@ var _ = Describe("Disk expansion", func() {
 		newCapacity := int64(2*gb + 16<<20)
 		manager.guestDiskSizes["disk0"] = oldCapacity
 
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1 * gb}, nil)
 		mockLibvirt.DomainEXPECT().BlockResize(devicePath, uint64(2*gb), libvirt.DOMAIN_BLOCK_RESIZE_BYTES).Return(nil)
 
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", newCapacity))
@@ -112,14 +128,28 @@ var _ = Describe("Disk expansion", func() {
 		Expect(manager.guestDiskSizes["disk0"]).To(Equal(newCapacity))
 	})
 
-	It("should not call BlockResize when capacity decreases", func() {
+	It("should not resize a disk that already has its volume's size when capacity changes", func() {
+		oldCapacity := int64(1 * gb)
+		newCapacity := int64(2 * gb)
+		manager.guestDiskSizes["disk0"] = oldCapacity
+
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 2 * gb}, nil)
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", newCapacity))
+
+		Expect(manager.guestDiskSizes["disk0"]).To(Equal(newCapacity))
+	})
+
+	It("should not shrink a disk when capacity decreases", func() {
 		oldCapacity := int64(2 * gb)
 		newCapacity := int64(1 * gb)
 		manager.guestDiskSizes["disk0"] = oldCapacity
 
-		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", newCapacity))
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 2 * gb}, nil)
 
-		Expect(manager.guestDiskSizes["disk0"]).To(Equal(oldCapacity))
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{File: imagePath}}), pvcBackedVMI("disk0", newCapacity))
+
+		Expect(manager.guestDiskSizes["disk0"]).To(Equal(newCapacity))
 	})
 
 	It("should not update map when BlockResize fails", func() {
@@ -127,6 +157,7 @@ var _ = Describe("Disk expansion", func() {
 		newCapacity := int64(2 * gb)
 		manager.guestDiskSizes["disk0"] = oldCapacity
 
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1 * gb}, nil)
 		mockLibvirt.DomainEXPECT().BlockResize(gomock.Any(), gomock.Any(), gomock.Any()).
 			Times(1).Return(fmt.Errorf("resize failed"))
 
@@ -135,23 +166,60 @@ var _ = Describe("Disk expansion", func() {
 		Expect(manager.guestDiskSizes["disk0"]).To(Equal(oldCapacity))
 	})
 
-	It("should track PVC capacity for file-backed disks", func() {
+	It("should not shrink a file-backed disk", func() {
 		capacity := int64(42 * gb)
+
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": uint64(capacity)}, nil)
 
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{File: imagePath}}), pvcBackedVMI("disk0", capacity))
 
 		Expect(manager.guestDiskSizes["disk0"]).To(Equal(capacity))
 	})
 
-	It("should resize a file-backed disk when its volume grows", func() {
+	It("should resize a file-backed disk that is smaller than its volume allows", func() {
 		capacity := int64(42 * gb)
-		manager.guestDiskSizes["disk0"] = 1 * gb
 
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1}, nil)
 		mockLibvirt.DomainEXPECT().BlockResize(imagePath, gomock.Not(uint64(0)), libvirt.DOMAIN_BLOCK_RESIZE_BYTES).Return(nil)
 
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{File: imagePath}}), pvcBackedVMI("disk0", capacity))
 
 		Expect(manager.guestDiskSizes["disk0"]).To(Equal(capacity))
+	})
+
+	It("should get the sizes of all the disks at once", func() {
+		capacity := int64(2 * gb)
+		vmi := pvcBackedVMI("disk0", capacity)
+		vmi.Status.VolumeStatus = append(vmi.Status.VolumeStatus, pvcBackedVMI("disk1", capacity).Status.VolumeStatus...)
+		spec := specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}})
+		spec.Devices.Disks = append(spec.Devices.Disks, api.Disk{
+			Alias:  api.NewUserDefinedAlias("disk1"),
+			Target: api.DiskTarget{Device: "vdb"},
+			Source: api.DiskSource{File: imagePath},
+		})
+
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1 * gb, "vdb": 2 * gb}, nil)
+		mockLibvirt.DomainEXPECT().BlockResize(devicePath, uint64(2*gb), libvirt.DOMAIN_BLOCK_RESIZE_BYTES).Return(nil)
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, spec, vmi)
+
+		Expect(manager.guestDiskSizes).To(Equal(map[string]int64{"disk0": capacity, "disk1": capacity}))
+	})
+
+	It("should not update map when libvirt doesn't report the size of a disk", func() {
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(map[string]uint64{}, nil)
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", 2*gb))
+
+		Expect(manager.guestDiskSizes).To(BeEmpty())
+	})
+
+	It("should not update map when getting the sizes fails", func() {
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().Return(nil, fmt.Errorf("stats failed"))
+
+		manager.expandDisksOnline(mockLibvirt.VirtDomain, specWithDisk(api.Disk{Source: api.DiskSource{Dev: devicePath}}), pvcBackedVMI("disk0", 2*gb))
+
+		Expect(manager.guestDiskSizes).To(BeEmpty())
 	})
 
 	It("should skip CD-ROMs", func() {
