@@ -190,7 +190,6 @@ linters:
       - tests/compute/console\.go$
       - tests/compute/cpu\.go$
       - tests/compute/credentials\.go$
-      - tests/compute/domain_resilience\.go$
       - tests/compute/dra\.go$
       - tests/compute/eviction\.go$
       - tests/compute/guest_agent\.go$
@@ -228,7 +227,6 @@ formatters:
       - tests/compute/console\.go$
       - tests/compute/cpu\.go$
       - tests/compute/credentials\.go$
-      - tests/compute/domain_resilience\.go$
       - tests/compute/dra\.go$
       - tests/compute/eviction\.go$
       - tests/compute/guest_agent\.go$
