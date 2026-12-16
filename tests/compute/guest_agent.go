@@ -166,9 +166,9 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 
 			By("Checking that the VMI is still running after a while")
 			Consistently(func() bool {
-				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				currentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				return vmi.IsFinal()
+				return currentVMI.IsFinal()
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(Not(BeTrue()))
@@ -185,9 +185,9 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 
 			By("Checking that the VMI is in a final state after a while")
 			Eventually(func() bool {
-				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				currentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				return vmi.IsFinal()
+				return currentVMI.IsFinal()
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(BeTrue())
@@ -239,7 +239,7 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 				FailureThreshold:    2,
 			}
 			vmi := libvmifact.NewFedora(libnet.WithMasqueradeNetworking(), withLivenessProbe(livenessProbe))
-			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 180)
+			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiStartTimeout)
 
 			By("Waiting for agent to connect")
 			Eventually(matcher.ThisVMI(vmi)).
