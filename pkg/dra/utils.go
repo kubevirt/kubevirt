@@ -22,6 +22,8 @@ package dra
 import (
 	"fmt"
 
+	resourcev1 "k8s.io/api/resource/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	// TODO: Replace with k8s.io types when KEP-5304 is implemented in kubernetes
@@ -38,6 +40,15 @@ func IsHostDeviceDRA(hd v1.HostDevice) bool {
 	return hd.DeviceName == "" && hd.ClaimRequest != nil
 }
 
+// Well-known attribute keys for device identification
+const (
+	// pciBusIDAttribute is the standard attribute for PCI device address (passthrough GPUs)
+	pciBusIDAttribute = resourcev1.QualifiedName("resource.kubernetes.io/pciBusID")
+	// mdevUUIDAttribute is the attribute for mediated device UUID (vGPUs)
+	// Note: This is not yet standardized under resource.kubernetes.io
+	mdevUUIDAttribute = resourcev1.QualifiedName("mdevUUID")
+)
+
 // GetPCIAddressForClaim returns the PCI address for a device in the given claim and request.
 // It reads the KEP-5304 metadata through reader at lookup time.
 func GetPCIAddressForClaim(
@@ -51,7 +62,7 @@ func GetPCIAddressForClaim(
 		return "", err
 	}
 
-	if attr, ok := device.Attributes[metadata.PCIBusIDAttribute]; ok {
+	if attr, ok := device.Attributes[pciBusIDAttribute]; ok {
 		if attr.StringValue != nil && *attr.StringValue != "" {
 			return *attr.StringValue, nil
 		}
@@ -72,7 +83,7 @@ func GetMDevUUIDForClaim(
 		return "", err
 	}
 
-	if attr, ok := device.Attributes[metadata.MDevUUIDAttribute]; ok {
+	if attr, ok := device.Attributes[mdevUUIDAttribute]; ok {
 		if attr.StringValue != nil && *attr.StringValue != "" {
 			return *attr.StringValue, nil
 		}

@@ -51,15 +51,6 @@ type Device struct {
 	NetworkData *resourcev1.NetworkDeviceData                           `json:"networkData,omitempty"`
 }
 
-// Well-known attribute keys for device identification
-const (
-	// PCIBusIDAttribute is the standard attribute for PCI device address (passthrough GPUs)
-	PCIBusIDAttribute = resourcev1.QualifiedName("resource.kubernetes.io/pciBusID")
-	// MDevUUIDAttribute is the attribute for mediated device UUID (vGPUs)
-	// Note: This is not yet standardized under resource.kubernetes.io
-	MDevUUIDAttribute = resourcev1.QualifiedName("mdevUUID")
-)
-
 // APIVersionV1Alpha1 is the JSON apiVersion string for KEP-5304 DRA device
 // metadata files this consumer recognizes. Will be replaced by upstream
 // types once KEP-5304 lands in kubernetes (see TODO in kubevirt.io/kubevirt/pkg/dra).
