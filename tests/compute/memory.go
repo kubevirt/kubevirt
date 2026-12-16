@@ -57,7 +57,8 @@ var _ = Describe(SIG("VMI memory", decorators.WgS390x, func() {
 			libvmi.WithAnnotation(v1.MergeableMemory, "false"),
 		)
 
-		vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), vmi, metav1.CreateOptions{})
+		vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).
+			Create(context.Background(), vmi, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		vmi = libwait.WaitForSuccessfulVMIStart(vmi)
 
