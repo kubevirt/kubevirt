@@ -31,10 +31,13 @@ import (
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/migrationdomainstats"
 )
 
+// SetupMetrics wires up the virt-handler metrics. dirtyRateEnabled reports
+// whether continuous dirty rate collection is enabled; it is consulted on
+// every scrape, and a nil value disables the collection.
 func SetupMetrics(
 	nodeName string, maxRequestsInFlight int,
 	sourceVMIInformer, globalVMIInformer cache.SharedIndexInformer, domainInformer cache.SharedInformer,
-	machines []libvirtxml.CapsGuestMachine,
+	machines []libvirtxml.CapsGuestMachine, dirtyRateEnabled func() bool,
 ) error {
 	if err := workqueue.SetupMetrics(); err != nil {
 		return err
@@ -57,7 +60,7 @@ func SetupMetrics(
 	ReportDeprecatedMachineTypes(machines, nodeName)
 	reportMachineTypeInfo(machines, nodeName)
 
-	domainstats.SetupDomainStatsCollector(maxRequestsInFlight, sourceVMIInformer)
+	domainstats.SetupDomainStatsCollector(maxRequestsInFlight, sourceVMIInformer, dirtyRateEnabled)
 	gpuinfo.Setup(nodeName, sourceVMIInformer)
 
 	if err := migrationdomainstats.SetupMigrationStatsCollector(nodeName, sourceVMIInformer, globalVMIInformer, domainInformer); err != nil {

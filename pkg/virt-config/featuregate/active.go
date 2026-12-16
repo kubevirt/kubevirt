@@ -346,6 +346,31 @@ const (
 	// VMs already created with the field keep using the declarative path even if
 	// the gate is later disabled.
 	DeclarativeVMState = "DeclarativeVMState"
+
+	// Owner: sig-compute
+	// Alpha: v1.10.0
+	//
+	// ContinuousDirtyRateMetric enables continuous collection of
+	// kubevirt_vmi_dirty_rate_bytes_per_second for every running VMI.
+	//
+	// The metric is backed by libvirt's dirty rate calculation, which runs
+	// QEMU's calc-dirty-rate in page-sampling mode. That mode reads random
+	// guest pages, including pages the guest has never touched, which costs
+	// the host: with THP each read installs the huge zero page over the whole
+	// 2 MB region containing it, and on a host under memory pressure every
+	// sampled page that has been swapped out is faulted back in. Because the
+	// metric is collected on an interval, that cost is paid for the lifetime
+	// of every VMI, whether or not it is ever migrated.
+	//
+	// Dirty rate during an actual migration is reported separately by
+	// kubevirt_vmi_migration_dirty_memory_rate_bytes, which is derived from
+	// libvirt's DomainJobInfo and costs nothing extra, so this gate does not
+	// affect migration observability.
+	//
+	// This gate is expected to evolve: a pending QEMU change avoids
+	// populating guest RAM while sampling, and KubeVirt may instead adopt a
+	// mode that does not read guest memory at all, such as dirty-ring.
+	ContinuousDirtyRateMetric = "ContinuousDirtyRateMetric"
 )
 
 func init() {
@@ -399,4 +424,5 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: DeclarativeVMState, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ExternalVMSnapshotGate, State: Alpha})
+	RegisterFeatureGate(FeatureGate{Name: ContinuousDirtyRateMetric, State: Alpha})
 }
