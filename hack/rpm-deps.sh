@@ -2,6 +2,25 @@
 
 set -ex
 
+update_pins=false
+case "${1:-}" in
+    --update-pins) update_pins=true; shift ;;
+    --help) echo "Usage: $0 [--update-pins]"; exit 0 ;;
+esac
+if [ "$#" -ne 0 ]; then
+    echo "Usage: $0 [--update-pins]" >&2
+    exit 1
+fi
+if [ "${update_pins}" = true ]; then
+    if [ -n "${CUSTOM_REPO}" ] || [ -n "${KUBEVIRT_CROSS_ARCH_EMULATION}" ] || [ -n "${SINGLE_ARCH}" ]; then
+        echo "--update-pins requires the standard repositories and all architectures" >&2
+        exit 1
+    fi
+    python3 hack/update-rpm-pins.py --stream "${KUBEVIRT_CENTOS_STREAM_VERSION:-9}"
+    # Reload the updated defaults, then regenerate dependencies as usual.
+    exec bash "$0"
+fi
+
 source hack/common.sh
 # Skip bootstrap and sandbox checks during rpm-deps as we're regenerating the targets
 KUBEVIRT_SKIP_BOOTSTRAP=true

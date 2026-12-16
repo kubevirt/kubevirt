@@ -36,6 +36,7 @@ RUN dnf install -y dnf-plugins-core && \
         qemu-img \
         protobuf-compiler \
         python3 \
+        python3-pyyaml \
         python3-devel \
         python3-pip \
         python3-setuptools \
