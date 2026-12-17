@@ -21,43 +21,28 @@
 
 package nodelabeller
 
-/*
-#include <linux/kvm.h>
-const int IoctlGetMsrIndexList = KVM_GET_MSR_INDEX_LIST;
-const int IoctlCheckExtension = KVM_CHECK_EXTENSION;
-// Capabilities (extensions).
-const int CapHyperv = KVM_CAP_HYPERV;
-const int CapHypervTime = KVM_CAP_HYPERV_TIME;
-const int CapHypervVpIndex = KVM_CAP_HYPERV_VP_INDEX;
-const int CapHypervTlbflush = KVM_CAP_HYPERV_TLBFLUSH;
-const int CapHypervSendIPI = KVM_CAP_HYPERV_SEND_IPI;
-const int CapHypervSynic = KVM_CAP_HYPERV_SYNIC;
-const int CapHypervSynic2 = KVM_CAP_HYPERV_SYNIC2;
-__u32 msr_list_get(void* data, int index) {
-	struct kvm_msr_list *msrs = (struct kvm_msr_list*)data;
-	return msrs->indices[index];
-}
-
-void msr_list_copy_nmsrs(void* old_list, void* new_list) {
-	((struct kvm_msr_list*)new_list)->nmsrs = ((struct kvm_msr_list*)old_list)->nmsrs;
-}
-
-int msr_list_length(void* data) {
-	struct kvm_msr_list *msrs = (struct kvm_msr_list*)data;
-	return msrs->nmsrs;
-}
-
-*/
-import "C"
-
 import (
+	"fmt"
 	"os"
-	"syscall"
 	"unsafe"
 
+	"golang.org/x/sys/unix"
 	"kubevirt.io/client-go/log"
 
 	util "kubevirt.io/kubevirt/pkg/virt-handler/node-labeller/util"
+)
+
+// Linux KVM UAPI (include/uapi/linux/kvm.h), with amd64 ioctl encodings.
+const (
+	kvmGetMSRIndexList   = 0xc004ae02 // KVM_GET_MSR_INDEX_LIST: _IOWR(0xae, 0x02, 4-byte header)
+	kvmCheckExtension    = 0xae03     // KVM_CHECK_EXTENSION: _IO(0xae, 0x03)
+	kvmCapHyperv         = 44         // KVM_CAP_HYPERV
+	kvmCapHypervTime     = 96         // KVM_CAP_HYPERV_TIME
+	kvmCapHypervVpIndex  = 149        // KVM_CAP_HYPERV_VP_INDEX
+	kvmCapHypervTlbflush = 155        // KVM_CAP_HYPERV_TLBFLUSH
+	kvmCapHypervSendIPI  = 161        // KVM_CAP_HYPERV_SEND_IPI
+	kvmCapHypervSynic    = 123        // KVM_CAP_HYPERV_SYNIC
+	kvmCapHypervSynic2   = 148        // KVM_CAP_HYPERV_SYNIC2
 )
 
 const (
@@ -78,33 +63,33 @@ type capability struct {
 
 var CapsDesc = []capability{
 	{
-		Extension: uintptr(C.CapHyperv),
+		Extension: kvmCapHyperv,
 		Name:      "base",
 	},
 	{
-		Extension: uintptr(C.CapHypervTime),
+		Extension: kvmCapHypervTime,
 		Name:      "time",
 	},
 	{
-		Extension: uintptr(C.CapHypervVpIndex),
+		Extension: kvmCapHypervVpIndex,
 		MSR:       HV_X64_MSR_VP_INDEX,
 		Name:      "vpindex",
 	},
 	{
-		Extension: uintptr(C.CapHypervTlbflush),
+		Extension: kvmCapHypervTlbflush,
 		Name:      "tlbflush",
 	},
 	{
-		Extension: uintptr(C.CapHypervSendIPI),
+		Extension: kvmCapHypervSendIPI,
 		Name:      "ipi",
 	},
 	{
-		Extension: uintptr(C.CapHypervSynic),
+		Extension: kvmCapHypervSynic,
 		MSR:       HV_X64_MSR_SCONTROL,
 		Name:      "synic",
 	},
 	{
-		Extension: uintptr(C.CapHypervSynic2),
+		Extension: kvmCapHypervSynic2,
 		MSR:       HV_X64_MSR_SCONTROL,
 		Name:      "synic2",
 	},
@@ -130,65 +115,46 @@ var CapsDesc = []capability{
 	},
 }
 
-func availableMsrs(fd uintptr) ([]uint32, error) {
-	buffer := make([]byte, 8, 8)
-	msrsListPtr := unsafe.Pointer(&buffer[0])
-	_, err := kvmIOCtl(
-		fd,
-		uintptr(C.IoctlGetMsrIndexList),
-		uintptr(msrsListPtr))
-	if err != 0 && err != syscall.E2BIG {
+func availableMSRs(getMSRIndexList func([]uint32) error) ([]uint32, error) {
+	// struct kvm_msr_list is a u32 count followed by that many u32 indices.
+	header := [1]uint32{}
+	if err := getMSRIndexList(header[:]); err != nil && err != unix.E2BIG {
 		return nil, err
 	}
 
-	length := C.msr_list_length(msrsListPtr)
-
-	bufferSize := 4 + 4*length
-
-	newBuffer := make([]byte, bufferSize, bufferSize)
-
-	C.msr_list_copy_nmsrs(unsafe.Pointer(&buffer[0]), unsafe.Pointer(&newBuffer[0]))
-
-	msrsListPtr = unsafe.Pointer(&newBuffer[0])
-
-	_, err = kvmIOCtl(
-		fd,
-		uintptr(C.IoctlGetMsrIndexList),
-		uintptr(msrsListPtr))
-	if err != 0 {
+	msrList := make([]uint32, 1+int(header[0]))
+	msrList[0] = header[0]
+	if err := getMSRIndexList(msrList); err != nil {
 		return nil, err
 	}
-	msrs := make([]uint32, 0, 0)
 
-	for i := 0; i < int(length); i++ {
-		res := C.msr_list_get(
-			msrsListPtr,
-			C.int(i))
-
-		// Add this MSR.
-		msrs = append(msrs, uint32(res))
+	if msrList[0] > header[0] {
+		return nil, fmt.Errorf("KVM returned %d MSRs, exceeding the buffer capacity of %d", msrList[0], header[0])
 	}
-	return msrs, nil
+	return msrList[1 : 1+int(msrList[0])], nil
+}
+
+func readMSRIndexList(fd uintptr, msrList []uint32) error {
+	_, _, errno := unix.Syscall(unix.SYS_IOCTL, fd, kvmGetMSRIndexList, uintptr(unsafe.Pointer(&msrList[0])))
+	if errno != 0 {
+		return errno
+	}
+	return nil
 }
 
 func hasCapExtension(fd uintptr, extension uintptr) bool {
-	res, _ := kvmIOCtl(fd, uintptr(C.IoctlCheckExtension), extension)
-
-	// Returns: 0 if unsupported; 1 (or some other positive integer) if supported
-	// https://www.kernel.org/doc/Documentation/virtual/kvm/api.txt
+	res, _, errno := unix.Syscall(unix.SYS_IOCTL, fd, kvmCheckExtension, extension)
+	if errno != 0 {
+		log.DefaultLogger().Errorf("failed to check KVM capability %d: %v", extension, errno)
+		return false
+	}
 	return res > 0
 }
 
-func kvmIOCtl(fd uintptr, flag, arg uintptr) (res uintptr, err syscall.Errno) {
-	res, _, err = syscall.Syscall(syscall.SYS_IOCTL,
-		fd,
-		flag,
-		arg)
-	return
-}
-
 func populateCaps(fd uintptr) (map[uint32]bool, error) {
-	msrs, err := availableMsrs(fd)
+	msrs, err := availableMSRs(func(msrList []uint32) error {
+		return readMSRIndexList(fd, msrList)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -222,9 +188,9 @@ func exposeCapabilities(fd uintptr, supportedMSRS map[uint32]bool) []string {
 }
 
 func getCapLabels() []string {
-	devkvm, err := os.OpenFile(util.KVMPath, syscall.O_RDWR|syscall.O_CLOEXEC, 0)
+	devkvm, err := os.OpenFile(util.KVMPath, os.O_RDWR, 0)
 	if err != nil {
-		log.DefaultLogger().Errorf("something happened during opening kvm file: %s", err.Error())
+		log.DefaultLogger().Errorf("failed to open %s: %v", util.KVMPath, err)
 		return nil
 	}
 	defer devkvm.Close()
@@ -233,7 +199,7 @@ func getCapLabels() []string {
 
 	supportedMSRS, err := populateCaps(fd)
 	if err != nil {
-		log.DefaultLogger().Errorf("something happened during populating kvm caps: %s", err.Error())
+		log.DefaultLogger().Errorf("failed to get KVM MSR index list: %v", err)
 		return nil
 	}
 
