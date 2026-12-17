@@ -59,6 +59,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	"kubevirt.io/kubevirt/pkg/testutils"
+	"kubevirt.io/kubevirt/pkg/virt-controller/services"
 	virtcache "kubevirt.io/kubevirt/pkg/virt-handler/cache"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	container_disk "kubevirt.io/kubevirt/pkg/virt-handler/container-disk"
@@ -114,6 +115,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		migrationTargetPasstRepairHandler    *stubTargetPasstRepairHandler
 
 		ghostRecordStore *virtcache.GhostRecordStore
+		kubeVirtStore    cache.Store
 	)
 
 	const host = "master"
@@ -193,7 +195,8 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		virtClient.EXPECT().GeneratedKubeVirtClient().Return(virtfakeClient).AnyTimes()
 		kv := &v1.KubeVirtConfiguration{}
 
-		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(kv)
+		config, _, kvStore := testutils.NewFakeClusterConfigUsingKVConfig(kv)
+		kubeVirtStore = kvStore
 
 		Expect(os.MkdirAll(filepath.Join(vmiShareDir, "dev"), 0755)).To(Succeed())
 		f, err := os.OpenFile(filepath.Join(vmiShareDir, "dev", "kvm"), os.O_CREATE, 0755)
@@ -475,6 +478,56 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			Expect(err).To(MatchError(ContainSubstring("exceeds the launcher memory request")))
 			Expect(vmi).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceMemoryChange))
 			Expect(vmi.Status.Memory.GuestRequested).ToNot(Equal(vmi.Spec.Domain.Memory.Guest))
+		})
+
+		Context("with cluster memory overcommit", func() {
+			const memoryOvercommit = 200
+
+			BeforeEach(func() {
+				testutils.UpdateFakeKubeVirtClusterConfig(kubeVirtStore, &v1.KubeVirt{
+					Spec: v1.KubeVirtSpec{
+						Configuration: v1.KubeVirtConfiguration{
+							DeveloperConfiguration: &v1.DeveloperConfiguration{MemoryOvercommit: memoryOvercommit},
+						},
+					},
+				})
+			})
+
+			// The memory request virt-controller renders for the launcher pod of vmi
+			renderedPodMemory := func(vmi *v1.VirtualMachineInstance) resource.Quantity {
+				overhead := hypervisor.NewLauncherHypervisorResources(v1.KvmHypervisorName).GetMemoryOverhead(vmi, runtime.GOARCH, nil)
+				renderer := services.NewResourceRenderer(
+					vmi.Spec.Domain.Resources.Limits,
+					vmi.Spec.Domain.Resources.Requests,
+					services.WithMemoryRequests(vmi, memoryOvercommit),
+					services.WithMemoryOverhead(vmi.Spec.Domain.Resources, overhead),
+				)
+				requests := renderer.Requests()
+				return *requests.Memory()
+			}
+
+			It("should hotplug memory when the target pod is rendered for the new guest memory", func() {
+				vmi := guestOnlyVMI(renderedPodMemory)
+				client.EXPECT().SyncVirtualMachineMemory(vmi, gomock.Any())
+
+				Expect(controller.hotplugMemory(vmi, client)).To(Succeed())
+
+				Expect(vmi.Status.Memory.GuestRequested).To(Equal(vmi.Spec.Domain.Memory.Guest))
+			})
+
+			It("should not hotplug memory when the target pod is rendered for the old guest memory", func() {
+				vmi := guestOnlyVMI(func(vmi *v1.VirtualMachineInstance) resource.Quantity {
+					oldVMI := vmi.DeepCopy()
+					oldVMI.Spec.Domain.Memory.Guest = oldVMI.Status.Memory.GuestCurrent
+					return renderedPodMemory(oldVMI)
+				})
+
+				err := controller.hotplugMemory(vmi, client)
+
+				Expect(err).To(MatchError(ContainSubstring("exceeds the launcher memory request")))
+				Expect(vmi).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceMemoryChange))
+				Expect(vmi.Status.Memory.GuestRequested).ToNot(Equal(vmi.Spec.Domain.Memory.Guest))
+			})
 		})
 	})
 
