@@ -444,7 +444,7 @@ func main() {
 	notifier := notifyclient.NewNotifier(notifyclient.NewGRPCNotifyClient(*virtShareDir))
 	defer notifier.Close()
 
-	metadataCache := metadata.NewCache()
+	metadataCache := metadata.NewCache(types.UID(*uid))
 
 	signalStopChan := make(chan struct{})
 
@@ -480,7 +480,8 @@ func main() {
 		*firmwareAutoSelectionEnabled,
 		*arm64SecureBootEnabled,
 		*allowCrossArchEmulation,
-		notifier)
+		notifier,
+	)
 	if err != nil {
 		panic(err)
 	}

@@ -87,7 +87,7 @@ var _ = Describe("Live migration source", func() {
 		testVirtShareDir := fmt.Sprintf("fake-virt-share-%d", GinkgoRandomSeed())
 		testEphemeralDiskDir := fmt.Sprintf("fake-ephemeral-disk-%d", GinkgoRandomSeed())
 		ephemeralDiskCreatorMock := &fake.MockEphemeralDiskImageCreator{}
-		metadataCache := metadata.NewCache()
+		metadataCache := metadata.NewCache("")
 
 		manager, _ := NewLibvirtDomainManager(
 			mockConn,
@@ -229,7 +229,7 @@ var _ = Describe("Live migration source", func() {
 			testVirtShareDir := fmt.Sprintf("fake-virt-share-%d", GinkgoRandomSeed())
 			testEphemeralDiskDir := fmt.Sprintf("fake-ephemeral-disk-%d", GinkgoRandomSeed())
 			ephemeralDiskCreatorMock := &fake.MockEphemeralDiskImageCreator{}
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 
 			manager, _ := NewLibvirtDomainManager(
 				mockConn,
@@ -1952,7 +1952,7 @@ var _ = Describe("Migration preparation cancellation", func() {
 	BeforeEach(func() {
 		manager = &LibvirtDomainManager{}
 		vmi = &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default"}}
-		manager.metadataCache = metadata.NewCache()
+		manager.metadataCache = metadata.NewCache("")
 		manager.initializeMigrationMetadata(vmi, v1.MigrationPreCopy)
 	})
 
@@ -1974,7 +1974,7 @@ var _ = Describe("Migration preparation cancellation", func() {
 		ctrl := gomock.NewController(GinkgoT())
 		connection := cli.NewMockConnection(ctrl)
 		domain := cli.NewMockVirDomain(ctrl)
-		manager := &LibvirtDomainManager{virConn: connection, metadataCache: metadata.NewCache()}
+		manager := &LibvirtDomainManager{virConn: connection, metadataCache: metadata.NewCache("")}
 		manager.initializeMigrationMetadata(vmi, v1.MigrationPreCopy)
 
 		connection.EXPECT().LookupDomainByName("default_test").Return(domain, nil)
@@ -2146,7 +2146,7 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 			virConn:          connection,
 			ephemeralDiskDir: GinkgoT().TempDir(),
 			virtShareDir:     GinkgoT().TempDir(),
-			metadataCache:    metadata.NewCache(),
+			metadataCache:    metadata.NewCache(""),
 		}
 		manager.initializeMigrationMetadata(vmi, v1.MigrationPreCopy)
 
@@ -2199,7 +2199,7 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 			virConn:          connection,
 			ephemeralDiskDir: GinkgoT().TempDir(),
 			virtShareDir:     GinkgoT().TempDir(),
-			metadataCache:    metadata.NewCache(),
+			metadataCache:    metadata.NewCache(""),
 		}
 		manager.initializeMigrationMetadata(vmi, v1.MigrationPreCopy)
 

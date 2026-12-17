@@ -87,7 +87,7 @@ var _ = Describe("client", func() {
 		mockLibvirt.DomainEXPECT().Free().Return(nil).AnyTimes()
 		vmi := api2.NewMinimalVMI("fake-vmi")
 		domain := api.NewMinimalDomain("test")
-		metadataCache := metadata.NewCache()
+		metadataCache := metadata.NewCache("")
 		monitor := NewTargetMigrationMonitor(mockLibvirt.VirtConnection, log.Log.Object(vmi), domain, metadataCache)
 		monitor.StartMonitor()
 

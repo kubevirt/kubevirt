@@ -64,7 +64,7 @@ var _ = Describe("Backup", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockConn = cli.NewMockConnection(ctrl)
 		mockDomain = cli.NewMockVirDomain(ctrl)
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 		manager = NewStorageManager(mockConn, metadataCache)
 
 		vmi = &v1.VirtualMachineInstance{

@@ -69,7 +69,7 @@ var _ = Describe("AccessCredentials", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockLibvirt = testing.NewLibvirt(ctrl)
 
-		manager = NewManager(mockLibvirt.VirtConnection, &lock, metadata.NewCache(), nil)
+		manager = NewManager(mockLibvirt.VirtConnection, &lock, metadata.NewCache(""), nil)
 		manager.resyncCheckIntervalSeconds = 1
 		tmpDir, err = os.MkdirTemp("", "credential-test")
 		Expect(err).ToNot(HaveOccurred())
