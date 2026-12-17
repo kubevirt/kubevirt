@@ -727,6 +727,28 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		Expect(*(vmiSpec.Domain.Features.Hyperv.SyNICTimer.Enabled)).To(BeTrue())
 	})
 
+	DescribeTable("should handle the hypervclock timer required by synictimer", func(clock *v1.Clock, expectTimer bool) {
+		vmi.Spec.Domain.Clock = clock
+		vmi.Spec.Domain.Features = &v1.Features{
+			Hyperv: &v1.FeatureHyperv{
+				SyNICTimer: &v1.SyNICTimer{Enabled: new(true)},
+			},
+		}
+		_, vmiSpec, _ := getMetaSpecStatusFromAdmit()
+		if expectTimer {
+			Expect(vmiSpec.Domain.Clock).ToNot(BeNil())
+			Expect(vmiSpec.Domain.Clock.Timer).ToNot(BeNil())
+			Expect(vmiSpec.Domain.Clock.Timer.Hyperv).ToNot(BeNil())
+		} else {
+			Expect(vmiSpec.Domain.Clock.Timer.Hyperv).To(Equal(clock.Timer.Hyperv))
+		}
+	},
+		Entry("adds it when there is no clock", nil, true),
+		Entry("adds it when the clock has no timer", &v1.Clock{}, true),
+		Entry("adds it when the timer has no hyperv entry", &v1.Clock{Timer: &v1.Timer{RTC: &v1.RTCTimer{}}}, true),
+		Entry("keeps an explicit hyperv timer untouched", &v1.Clock{Timer: &v1.Timer{Hyperv: &v1.HypervTimer{Enabled: new(false)}}}, false),
+	)
+
 	It("Should not mutate VMIs without HyperV configuration", func() {
 		vmi := api.NewMinimalVMI("testvmi")
 		Expect(vmi.Spec.Domain.Features).To(BeNil())
