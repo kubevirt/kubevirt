@@ -110,6 +110,93 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		disableFeatureGates()
 	})
 
+	Context("core and default-stack spec validation", func() {
+		It("should preserve error ordering while retaining the core part of mixed checks", func() {
+			vmi := newBaseVmi()
+			vmi.Spec.Hostname = "invalid_hostname"
+			vmi.Spec.Domain.Machine = &v1.Machine{Type: "alternative-stack-machine"}
+			vmi.Spec.Domain.CPU = &v1.CPU{Features: []v1.CPUFeature{{Name: "custom-feature", Policy: "custom-policy"}}}
+			vmi.Spec.Domain.Devices.Sound = &v1.SoundDevice{Model: "custom-model"}
+			field := k8sfield.NewPath("spec")
+
+			causes := ValidateVirtualMachineInstanceSpec(field, &vmi.Spec, config)
+			Expect(causes).To(HaveLen(5))
+			Expect(causes[0].Field).To(Equal("spec.hostname"))
+			Expect(causes[1].Field).To(Equal("spec.domain.machine.type"))
+			Expect(causes[2].Field).To(Equal("spec.domain.cpu.features[0].policy"))
+			Expect(causes[3].Message).To(Equal("Sound device type is not supported. Options: 'ich9' or 'ac97'"))
+			Expect(causes[4].Message).To(Equal("Sound device requires a name field."))
+
+			coreCauses := ValidateVirtualMachineInstanceSpecCore(field, &vmi.Spec, config)
+			Expect(coreCauses).To(Equal([]metav1.StatusCause{causes[0], causes[4]}))
+		})
+
+		It("should leave extracted device and IOThread allowlists to stack admission", func() {
+			vmi := newBaseVmi()
+			vmi.Spec.Domain.IOThreadsPolicy = pointer.P(v1.IOThreadsPolicy("custom-policy"))
+			vmi.Spec.Domain.Devices.Inputs = []v1.Input{{Name: "input", Type: "keyboard", Bus: "custom-bus"}}
+			vmi.Spec.Domain.Devices.Sound = &v1.SoundDevice{Name: "sound", Model: "custom-model"}
+			field := k8sfield.NewPath("spec")
+
+			causes := ValidateVirtualMachineInstanceSpec(field, &vmi.Spec, config)
+			Expect(causes).To(HaveLen(4))
+			Expect(causes[0].Field).To(Equal("spec.domain.devices.inputs[0].bus"))
+			Expect(causes[1].Field).To(Equal("spec.domain.devices.inputs[0].type"))
+			Expect(causes[2].Field).To(Equal("spec.domain.ioThreadsPolicy"))
+			Expect(causes[3].Field).To(Equal("spec.Sound"))
+			Expect(ValidateVirtualMachineInstanceSpecCore(field, &vmi.Spec, config)).To(BeEmpty())
+		})
+
+		It("should leave emulator isolation requirements to stack admission", func() {
+			vmi := newBaseVmi()
+			vmi.Spec.Domain.CPU = &v1.CPU{IsolateEmulatorThread: true}
+			field := k8sfield.NewPath("spec")
+
+			causes := ValidateVirtualMachineInstanceSpec(field, &vmi.Spec, config)
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("spec.domain.cpu.isolateEmulatorThread"))
+			Expect(ValidateVirtualMachineInstanceSpecCore(field, &vmi.Spec, config)).To(BeEmpty())
+		})
+
+		It("should leave multiple RAMFB display restrictions to stack admission", func() {
+			vmi := newBaseVmi()
+			vmi.Spec.Domain.Devices.GPUs = []v1.GPU{
+				{Name: "gpu0", DeviceName: "example.com/gpu0", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{}}},
+				{Name: "gpu1", DeviceName: "example.com/gpu1", VirtualGPUOptions: &v1.VGPUOptions{Display: &v1.VGPUDisplayOptions{}}},
+			}
+			field := k8sfield.NewPath("spec")
+
+			causes := ValidateVirtualMachineInstanceSpec(field, &vmi.Spec, config)
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("spec.GPUs"))
+			Expect(ValidateVirtualMachineInstanceSpecCore(field, &vmi.Spec, config)).To(BeEmpty())
+		})
+
+		It("should retain positive supplemental IOThread count validation in core admission", func() {
+			vmi := newBaseVmi()
+			vmi.Spec.Domain.IOThreadsPolicy = pointer.P(v1.IOThreadsPolicySupplementalPool)
+			field := k8sfield.NewPath("spec")
+
+			causes := ValidateVirtualMachineInstanceSpecCore(field, &vmi.Spec, config)
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("spec.domain.ioThreads.count"))
+			Expect(causes[0].Message).To(Equal("the number of iothreads needs to be set and positive for the dedicated policy"))
+			Expect(ValidateVirtualMachineInstanceSpec(field, &vmi.Spec, config)).To(Equal(causes))
+		})
+
+		It("should retain full validation when no spec composition is selected", func() {
+			vmi := newBaseVmi()
+			vmi.Spec.Domain.Machine = &v1.Machine{Type: "alternative-stack-machine"}
+			ar, err := newAdmissionReviewForVMICreation(vmi)
+			Expect(err).NotTo(HaveOccurred())
+
+			admitter := &VMICreateAdmitter{ClusterConfig: config}
+			Expect(admitter.Admit(context.Background(), ar).Allowed).To(BeFalse())
+			admitter.SpecValidation = ValidateVirtualMachineInstanceSpecCore
+			Expect(admitter.Admit(context.Background(), ar).Allowed).To(BeTrue())
+		})
+	})
+
 	DescribeTable("ContainerPath feature gate on VMI creation", func(enabled, allowed bool) {
 		if enabled {
 			enableFeatureGates(featuregate.ContainerPathVolumesGate)
