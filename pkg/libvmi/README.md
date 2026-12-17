@@ -43,6 +43,12 @@ and should not be overused. It would be better to just ask to change the rules.
   path to the relevant fields).
   In practice, this implies that even builders that are used by a small amount
   of callers can be added, as long as they do not possess logic.
+- Avoid adding unit tests in `libvmi` by default. Most builders only set fields
+  or initialize the path to them, so testing each assignment adds little
+  coverage. Test the behavior of the resulting manifest where it is used.
+  A focused unit test may make sense for nontrivial behavior owned by `libvmi`
+  that is difficult to cover through its callers. Explain why when proposing
+  an exception.
 - Do **not** add commands on objects, e.g. calls through clients.
 - Building general annotations or labels which have special meaning are a fit
   if they related to VM or VMI objects.
