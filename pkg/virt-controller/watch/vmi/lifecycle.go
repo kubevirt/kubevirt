@@ -527,6 +527,10 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 
 		c.syncMigrationRequiredCondition(vmiCopy, pod)
 
+		if c.requireResourceClaimUpdate(vmiCopy, pod) {
+			c.syncResourceClaimUpdate(vmiCopy)
+		}
+
 	case vmi.IsScheduled():
 		if !vmiPodExists || (vmiCopy.IsMigrationTarget() && controller.PodIsDown(pod)) || migrationTargetFailed {
 			if vmiCopy.IsMigrationTarget() {
