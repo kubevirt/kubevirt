@@ -149,7 +149,7 @@ var _ = Describe("Overlay recovery", func() {
 		)
 
 		BeforeEach(func() {
-			cache = metadata.NewCache()
+			cache = metadata.NewCache("")
 			manager = NewStorageManager(nil, cache)
 
 			reference, err := json.Marshal(storagetypes.SnapshotOverlayReference{ContentUID: "content", ScratchPVCUID: "scratch"})
