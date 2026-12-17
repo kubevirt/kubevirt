@@ -17,7 +17,7 @@
  *
  */
 
-package nodelabeller
+package kvm
 
 import (
 	"errors"
@@ -28,7 +28,7 @@ import (
 )
 
 func TestAvailableMSRsReadsKernelSizedBuffer(t *testing.T) {
-	want := []uint32{HV_X64_MSR_VP_INDEX, HV_X64_MSR_SCONTROL}
+	want := []uint32{hvMSRVPIndex, hvMSRSControl}
 	calls := 0
 	got, err := availableMSRs(func(buf []uint32) error {
 		calls++

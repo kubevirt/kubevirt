@@ -69,6 +69,7 @@ import (
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
 	"kubevirt.io/kubevirt/pkg/certificates/bootstrap"
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	clientmetrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/client"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/collector"
@@ -389,7 +390,9 @@ func (app *virtHandlerApp) Run() {
 	machines := getMachines(capabilities)
 
 	nodeLabellerrecorder := broadcaster.NewRecorder(scheme.Scheme, k8sv1.EventSource{Component: "node-labeller", Host: app.HostOverride})
+	nodeLabellerRuntime := hypervisor.GetVirtRuntime(podIsolationDetector, app.clusterConfig.GetHypervisor().Name)
 	nodeLabellerController, err := nodelabeller.NewNodeLabeller(app.clusterConfig,
+		nodeLabellerRuntime,
 		app.k8sClient.CoreV1().Nodes(),
 		nodeInformer.GetStore(),
 		app.HostOverride,

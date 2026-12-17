@@ -19,7 +19,7 @@
  *
  */
 
-package nodelabeller
+package kvm
 
 import (
 	"fmt"
@@ -29,8 +29,10 @@ import (
 	"golang.org/x/sys/unix"
 	"kubevirt.io/client-go/log"
 
-	util "kubevirt.io/kubevirt/pkg/virt-handler/node-labeller/util"
+	"kubevirt.io/kubevirt/pkg/hypervisor/common"
 )
+
+const kvmDevicePath = "/dev/kvm"
 
 // Linux KVM UAPI (include/uapi/linux/kvm.h), with amd64 ioctl encodings.
 const (
@@ -46,72 +48,72 @@ const (
 )
 
 const (
-	HV_X64_MSR_RESET                   = 0x40000003
-	HV_X64_MSR_VP_INDEX                = 0x40000002
-	HV_X64_MSR_VP_RUNTIME              = 0x40000010
-	HV_X64_MSR_SCONTROL                = 0x40000080
-	HV_X64_MSR_STIMER0_CONFIG          = 0x400000B0
-	HV_X64_MSR_TSC_FREQUENCY           = 0x40000022
-	HV_X64_MSR_REENLIGHTENMENT_CONTROL = 0x40000106
+	hvMSRReset                  = 0x40000003
+	hvMSRVPIndex                = 0x40000002
+	hvMSRVPRuntime              = 0x40000010
+	hvMSRSControl               = 0x40000080
+	hvMSRSTimer0Config          = 0x400000B0
+	hvMSRTSCFrequency           = 0x40000022
+	hvMSRReenlightenmentControl = 0x40000106
 )
 
 type capability struct {
 	Name      string
 	Extension uintptr
-	MSR       int
+	MSR       uint32
 }
 
-var CapsDesc = []capability{
+var capsDesc = []capability{
 	{
 		Extension: kvmCapHyperv,
-		Name:      "base",
+		Name:      common.HypervFeatureBase,
 	},
 	{
 		Extension: kvmCapHypervTime,
-		Name:      "time",
+		Name:      common.HypervFeatureTime,
 	},
 	{
 		Extension: kvmCapHypervVpIndex,
-		MSR:       HV_X64_MSR_VP_INDEX,
-		Name:      "vpindex",
+		MSR:       hvMSRVPIndex,
+		Name:      common.HypervFeatureVPIndex,
 	},
 	{
 		Extension: kvmCapHypervTlbflush,
-		Name:      "tlbflush",
+		Name:      common.HypervFeatureTLBFlush,
 	},
 	{
 		Extension: kvmCapHypervSendIPI,
-		Name:      "ipi",
+		Name:      common.HypervFeatureIPI,
 	},
 	{
 		Extension: kvmCapHypervSynic,
-		MSR:       HV_X64_MSR_SCONTROL,
-		Name:      "synic",
+		MSR:       hvMSRSControl,
+		Name:      common.HypervFeatureSynIC,
 	},
 	{
 		Extension: kvmCapHypervSynic2,
-		MSR:       HV_X64_MSR_SCONTROL,
-		Name:      "synic2",
+		MSR:       hvMSRSControl,
+		Name:      common.HypervFeatureSynIC2,
 	},
 	{
-		MSR:  HV_X64_MSR_TSC_FREQUENCY,
-		Name: "frequencies",
+		MSR:  hvMSRTSCFrequency,
+		Name: common.HypervFeatureFrequencies,
 	},
 	{
-		MSR:  HV_X64_MSR_RESET,
-		Name: "reset",
+		MSR:  hvMSRReset,
+		Name: common.HypervFeatureReset,
 	},
 	{
-		MSR:  HV_X64_MSR_VP_RUNTIME,
-		Name: "runtime",
+		MSR:  hvMSRVPRuntime,
+		Name: common.HypervFeatureRuntime,
 	},
 	{
-		MSR:  HV_X64_MSR_STIMER0_CONFIG,
-		Name: "synictimer",
+		MSR:  hvMSRSTimer0Config,
+		Name: common.HypervFeatureSynICTimer,
 	},
 	{
-		MSR:  HV_X64_MSR_REENLIGHTENMENT_CONTROL,
-		Name: "reenlightenment",
+		MSR:  hvMSRReenlightenmentControl,
+		Name: common.HypervFeatureReenlightenment,
 	},
 }
 
@@ -168,15 +170,14 @@ func populateCaps(fd uintptr) (map[uint32]bool, error) {
 
 func exposeCapabilities(fd uintptr, supportedMSRS map[uint32]bool) []string {
 	exposedCaps := []string{}
-	for _, capb := range CapsDesc {
+	for _, capb := range capsDesc {
 		shouldExpose := false
 		if capb.MSR != 0 {
-			_, isEnabled := supportedMSRS[uint32(capb.MSR)]
-			shouldExpose = isEnabled
+			shouldExpose = supportedMSRS[capb.MSR]
 		}
 		if capb.Extension != 0 {
-			res := hasCapExtension(fd, capb.Extension)
-			shouldExpose = res
+			// The extension check takes precedence when a feature has both signals.
+			shouldExpose = hasCapExtension(fd, capb.Extension)
 		}
 
 		if shouldExpose {
@@ -184,13 +185,12 @@ func exposeCapabilities(fd uintptr, supportedMSRS map[uint32]bool) []string {
 		}
 	}
 	return exposedCaps
-
 }
 
-func getCapLabels() []string {
-	devkvm, err := os.OpenFile(util.KVMPath, os.O_RDWR, 0)
+func getHypervFeatures() []string {
+	devkvm, err := os.OpenFile(kvmDevicePath, os.O_RDWR, 0)
 	if err != nil {
-		log.DefaultLogger().Errorf("failed to open %s: %v", util.KVMPath, err)
+		log.DefaultLogger().Errorf("failed to open %s: %v", kvmDevicePath, err)
 		return nil
 	}
 	defer devkvm.Close()
