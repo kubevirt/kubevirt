@@ -70,7 +70,7 @@ fi
 # as with sig-compute-serial lane all sig-compute periodic lanes need to
 # have the Plugins feature gate enabled as well, since the Serial tests are not
 # split out from the sig-compute as in presubmit jobs
-if [[ $JOB_NAME =~ ^periodic-kubevirt-e2e-k8s-.*-sig-compute(-root)?$ ]]; then
+if [[ $JOB_NAME =~ ^(rehearsal-)?periodic-kubevirt-e2e-k8s-.*-sig-compute(-root)?$ ]]; then
   add_feature_gate "Plugins"
 fi
 
@@ -97,7 +97,7 @@ case "$TARGET" in
       export KUBEVIRT_DEPLOY_NET_DRA_DRIVER=true
     fi
     export KUBEVIRT_PROVIDER=${TARGET/-sig-network*/}
-    if [[ "${KUBEVIRT_PROVIDER}" == "${SRIOV_TEST_LANE}" && $JOB_NAME =~ ^(pull|periodic)-kubevirt-e2e-${SRIOV_TEST_LANE}-sig-network$ ]]; then
+    if [[ "${KUBEVIRT_PROVIDER}" == "${SRIOV_TEST_LANE}" && $JOB_NAME =~ ^(rehearsal-)?(pull|periodic)-kubevirt-e2e-${SRIOV_TEST_LANE}-sig-network$ ]]; then
       export KUBEVIRT_WITH_SRIOV=true
       export KUBEVIRT_FUNC_TEST_SUITE_ARGS="${KUBEVIRT_FUNC_TEST_SUITE_ARGS} -emulated-sriov=true"
     fi
@@ -224,7 +224,7 @@ fi
 
 set_lane_push_targets() {
   local -r BASE_PUSH_TARGETS="virt-api virt-controller virt-handler virt-launcher virt-operator virt-synchronization-controller vm-killer"
-  local -r JOB_PREFIX_PATTERN="@(pull|periodic)-kubevirt-e2e-k8s-[0-9].[0-9][0-9]-"
+  local -r JOB_PREFIX_PATTERN="?(rehearsal-)@(pull|periodic)-kubevirt-e2e-k8s-[0-9].[0-9][0-9]-"
 
   if [[ $TARGET =~ .*kind.* ]] || [[ $TARGET =~ .*arm64.* ]] || [[ $BUILD_ARCH == "crossbuild-s390x" ]]; then
     echo "Skipping lane-specific PUSH_TARGETS on kind/arm64/s390x lanes ${TARGET}"
@@ -260,7 +260,7 @@ set_lane_push_targets() {
     sig-compute)
       export PUSH_TARGETS="${BASE_PUSH_TARGETS} alpine-container-disk-demo alpine-ext-kernel-boot-demo alpine-with-test-tooling-container-disk cirros-container-disk-demo cirros-custom-container-disk-demo disks-images-provider example-cloudinit-hook-sidecar example-hook-sidecar fedora-with-test-tooling-container-disk sidecar-shim virt-exportproxy virtio-container-disk"
       # Periodic jobs execute both serial and parallel tests, they need additional targets
-      if [[ $JOB_NAME == periodic-* ]]; then
+      if [[ $JOB_NAME == ?(rehearsal-)periodic-* ]]; then
         export PUSH_TARGETS="${PUSH_TARGETS} example-node-hook-plugin test-launcher-hook-sidecar"
       fi
       ;;
@@ -675,7 +675,7 @@ if [[ -z ${KUBEVIRT_E2E_FOCUS} && -z ${KUBEVIRT_E2E_SKIP} && -z ${label_filter} 
     label_filter="(sig-network && (${NETWORK_SMOKE_LABELS}))"
   elif [[ $TARGET =~ sig-network ]]; then
     label_filter='(sig-network,netCustomBindingPlugins)'
-    if [[ ! $JOB_NAME =~ ^(pull|periodic)-kubevirt-e2e-${SRIOV_TEST_LANE}-sig-network$ ]]; then
+    if [[ ! $JOB_NAME =~ ^(rehearsal-)?(pull|periodic)-kubevirt-e2e-${SRIOV_TEST_LANE}-sig-network$ ]]; then
       add_to_label_filter "(!SRIOV)" "&&"
     fi
     if [[ $KUBEVIRT_WITH_DYN_NET_CTRL == "true" ]]; then
