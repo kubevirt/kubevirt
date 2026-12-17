@@ -20,9 +20,9 @@
 package libvmi
 
 import (
+	"crypto/rand"
 	"strings"
 
-	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -57,7 +57,7 @@ func randName() string {
 	const randomPostfixLen = 5
 	const prefix = "testvmi-"
 	const xLen = validation.DNS1035LabelMaxLength - randomPostfixLen - len(prefix) - 1
-	return prefix + rand.String(randomPostfixLen) + "-" + strings.Repeat("x", xLen)
+	return prefix + strings.ToLower(rand.Text()[:randomPostfixLen]) + "-" + strings.Repeat("x", xLen)
 }
 
 func baseVmi(name string) *v1.VirtualMachineInstance {
