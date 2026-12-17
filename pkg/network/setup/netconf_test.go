@@ -212,6 +212,8 @@ func (c cConfigStub) GetNetworkBindings() map[string]v1.InterfaceBindingPlugin {
 	return map[string]v1.InterfaceBindingPlugin{}
 }
 
+func (c cConfigStub) IstioMasqueradeUDPForwardingEnabled() bool { return false }
+
 func (c cConfigStub) PortRangesSpecGateEnabled() bool {
 	return false
 }

@@ -47,6 +47,7 @@ type cacheCreator interface {
 type clusterConfigurer interface {
 	GetNetworkBindings() map[string]v1.InterfaceBindingPlugin
 	PortRangesSpecGateEnabled() bool
+	IstioMasqueradeUDPForwardingEnabled() bool
 }
 
 type NetConf struct {
@@ -108,7 +109,7 @@ func (c *NetConf) Setup(vmi *v1.VirtualMachineInstance, networks []v1.Network, l
 		ownerID,
 		queuesCapacity,
 		state,
-		netpod.WithMasqueradeAdapter(newMasqueradeAdapter(vmi, c.clusterConfigurer.PortRangesSpecGateEnabled())),
+		netpod.WithMasqueradeAdapter(newMasqueradeAdapter(vmi, c.clusterConfigurer)),
 		netpod.WithCacheCreator(c.cacheCreator),
 		netpod.WithBindingPlugins(c.clusterConfigurer.GetNetworkBindings()),
 		netpod.WithLogger(log.Log.Object(vmi)),
@@ -133,9 +134,10 @@ func (c *NetConf) Teardown(vmi *v1.VirtualMachineInstance) error {
 	return nil
 }
 
-func newMasqueradeAdapter(vmi *v1.VirtualMachineInstance, portRangesSpecGateEnabled bool) masquerade.MasqPod {
+func newMasqueradeAdapter(vmi *v1.VirtualMachineInstance, config clusterConfigurer) masquerade.MasqPod {
 	return masquerade.New(
 		masquerade.WithIstio(istio.ProxyInjectionEnabled(vmi)),
-		masquerade.WithPortRangesSpecGateEnabled(portRangesSpecGateEnabled),
+		masquerade.WithPortRangesSpecGateEnabled(config.PortRangesSpecGateEnabled()),
+		masquerade.WithIstioUDPForwarding(config.IstioMasqueradeUDPForwardingEnabled()),
 	)
 }
