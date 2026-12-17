@@ -33,6 +33,7 @@ import (
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/network/vmispec"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/tests/console"
 	"kubevirt.io/kubevirt/tests/decorators"
@@ -112,7 +113,9 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, Serial, func(
 		clientVMI = libwait.WaitUntilVMIReady(clientVMI, console.LoginToAlpine)
 		serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToAlpine)
 		Expect(serverVMI.Status.Interfaces).To(HaveLen(1))
-		Expect(serverVMI.Status.Interfaces[0].IPs).NotTo(BeEmpty())
+		serverIface := vmispec.LookupInterfaceStatusByName(serverVMI.Status.Interfaces, v1.DefaultPodNetwork().Name)
+		Expect(serverIface).NotTo(BeNil())
+		Expect(serverIface.IPs).NotTo(BeEmpty())
 
 		By("Starting TCP servers on forwarded and non-forwarded ports")
 		for _, allowedPort := range allowedPorts {
@@ -151,7 +154,9 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, Serial, func(
 		clientVMI = libwait.WaitUntilVMIReady(clientVMI, console.LoginToFedora)
 		serverVMI = libwait.WaitUntilVMIReady(serverVMI, console.LoginToFedora)
 		Expect(serverVMI.Status.Interfaces).To(HaveLen(1))
-		Expect(serverVMI.Status.Interfaces[0].IPs).NotTo(BeEmpty())
+		serverIface := vmispec.LookupInterfaceStatusByName(serverVMI.Status.Interfaces, v1.DefaultPodNetwork().Name)
+		Expect(serverIface).NotTo(BeNil())
+		Expect(serverIface.IPs).NotTo(BeEmpty())
 
 		allowedPorts := []int{8081}
 		const deniedPort = 9091
