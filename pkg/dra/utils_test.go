@@ -52,14 +52,8 @@ func (r fakeMetadataReader) ResourceClaimTemplateMetadata(podClaimName, requestN
 	return lookupMetadata(r.templates, podClaimName, requestName)
 }
 
-// attributeGetter is the signature of GetPCIAddressForClaim and
-// GetMDevUUIDForClaim.
-type attributeGetter func(
-	reader dra.MetadataReader,
-	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
-	claimRefName,
-	requestName string,
-) (string, error)
+// attributeGetter is the signature of GetPCIAddress and GetMDevUUID.
+type attributeGetter func(device metadata.Device) (string, bool)
 
 func lookupMetadata(mds map[claimRequest]*metadata.DeviceMetadata, name, requestName string) (*metadata.DeviceMetadata, error) {
 	md, ok := mds[claimRequest{name: name, request: requestName}]
@@ -126,9 +120,9 @@ var _ = Describe("DRA device metadata", func() {
 				},
 			}
 
-			addr, err := dra.GetPCIAddressForClaim(reader, directClaim("claim-ref", "allocated-claim"), "claim-ref", "gpu")
+			device, err := dra.ResolveDevice(reader, directClaim("claim-ref", "allocated-claim"), "claim-ref", "gpu")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(addr).To(Equal(pciAddress))
+			Expect(device).To(Equal(pciDevice(pciAddress)))
 		})
 
 		It("reads a template claim by its pod-local claim name", func() {
@@ -138,45 +132,58 @@ var _ = Describe("DRA device metadata", func() {
 				},
 			}
 
-			addr, err := dra.GetPCIAddressForClaim(reader, templateClaim("claim-ref"), "claim-ref", "gpu")
+			device, err := dra.ResolveDevice(reader, templateClaim("claim-ref"), "claim-ref", "gpu")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(addr).To(Equal(pciAddress))
+			Expect(device).To(Equal(pciDevice(pciAddress)))
 		})
 
 		It("returns an error when the claim reference is missing", func() {
-			_, err := dra.GetPCIAddressForClaim(fakeMetadataReader{}, nil, "missing", "gpu")
+			_, err := dra.ResolveDevice(fakeMetadataReader{}, nil, "missing", "gpu")
 			Expect(err).To(MatchError(`metadata not found for claim "missing"`))
 		})
 
 		It("returns the reader's error", func() {
-			_, err := dra.GetPCIAddressForClaim(fakeMetadataReader{}, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+			_, err := dra.ResolveDevice(fakeMetadataReader{}, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
 			Expect(err).To(MatchError(`no metadata for claim "claim" request "gpu"`))
 		})
 	})
 
+	Context("device resolution", func() {
+		DescribeTable("rejects unsupported metadata",
+			func(md *metadata.DeviceMetadata, expectedError string) {
+				_, err := dra.ResolveDevice(directReader(md), directClaim("claim-ref", "claim"), "claim-ref", "gpu")
+				Expect(err).To(MatchError(ContainSubstring(expectedError)))
+			},
+			Entry("missing request", newMetadata("other"), `request "gpu" not found in metadata`),
+			Entry("no devices", newMetadata("gpu"), `request "gpu" has no devices`),
+			Entry("multiple devices", newMetadata("gpu", metadata.Device{}, metadata.Device{}), "count > 1 is not supported"),
+		)
+	})
+
 	Context("attribute extraction", func() {
+		It("extracts a PCI address", func() {
+			addr, ok := dra.GetPCIAddress(pciDevice(pciAddress))
+			Expect(ok).To(BeTrue())
+			Expect(addr).To(Equal(pciAddress))
+		})
+
 		It("extracts an mdev UUID", func() {
 			uuid := "123e4567-e89b-12d3-a456-426614174000"
-			reader := directReader(newMetadata("gpu", mdevDevice(uuid)))
 
-			result, err := dra.GetMDevUUIDForClaim(reader, directClaim("claim-ref", "claim"), "claim-ref", "gpu")
-			Expect(err).ToNot(HaveOccurred())
+			result, ok := dra.GetMDevUUID(mdevDevice(uuid))
+			Expect(ok).To(BeTrue())
 			Expect(result).To(Equal(uuid))
 		})
 
-		DescribeTable("rejects unsupported metadata",
-			func(getAttribute attributeGetter, md *metadata.DeviceMetadata, expectedError string) {
-				_, err := getAttribute(directReader(md), directClaim("claim-ref", "claim"), "claim-ref", "gpu")
-				Expect(err).To(MatchError(ContainSubstring(expectedError)))
+		DescribeTable("reports a missing or empty attribute",
+			func(getAttribute attributeGetter, device metadata.Device) {
+				_, ok := getAttribute(device)
+				Expect(ok).To(BeFalse())
 			},
-			Entry("missing request", dra.GetPCIAddressForClaim, newMetadata("other"), `request "gpu" not found in metadata`),
-			Entry("no devices", dra.GetPCIAddressForClaim, newMetadata("gpu"), `request "gpu" has no devices`),
-			Entry("multiple devices", dra.GetPCIAddressForClaim,
-				newMetadata("gpu", metadata.Device{}, metadata.Device{}), "count > 1 is not supported"),
-			Entry("missing PCI attribute", dra.GetPCIAddressForClaim, newMetadata("gpu", metadata.Device{}), "pciBusID not found"),
-			Entry("empty PCI attribute", dra.GetPCIAddressForClaim, newMetadata("gpu", pciDevice("")), "pciBusID not found"),
-			Entry("missing mdevUUID attribute", dra.GetMDevUUIDForClaim, newMetadata("gpu", metadata.Device{}), "mdevUUID not found"),
-			Entry("empty mdevUUID attribute", dra.GetMDevUUIDForClaim, newMetadata("gpu", mdevDevice("")), "mdevUUID not found"),
+			Entry("missing PCI attribute", dra.GetPCIAddress, metadata.Device{}),
+			Entry("empty PCI attribute", dra.GetPCIAddress, pciDevice("")),
+			Entry("missing mdevUUID attribute", dra.GetMDevUUID, metadata.Device{}),
+			Entry("empty mdevUUID attribute", dra.GetMDevUUID, mdevDevice("")),
 		)
 	})
 })

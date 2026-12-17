@@ -49,77 +49,55 @@ const (
 	mdevUUIDAttribute = resourcev1.QualifiedName("mdevUUID")
 )
 
-// GetPCIAddressForClaim returns the PCI address for a device in the given claim and request.
-// It reads the KEP-5304 metadata through reader at lookup time.
-func GetPCIAddressForClaim(
-	reader MetadataReader,
-	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
-	claimRefName,
-	requestName string,
-) (string, error) {
-	device, err := resolveDevice(reader, resourceClaims, claimRefName, requestName)
-	if err != nil {
-		return "", err
-	}
-
-	if attr, ok := device.Attributes[pciBusIDAttribute]; ok {
-		if attr.StringValue != nil && *attr.StringValue != "" {
-			return *attr.StringValue, nil
-		}
-	}
-	return "", fmt.Errorf("pciBusID not found for claim %q request %q", claimRefName, requestName)
+// GetPCIAddress returns the PCI address of device. It returns false if the
+// device has no pciBusID attribute or its value is empty.
+func GetPCIAddress(device metadata.Device) (string, bool) {
+	return stringAttribute(device, pciBusIDAttribute)
 }
 
-// GetMDevUUIDForClaim returns the mdev UUID for a device in the given claim and request.
-// It reads the KEP-5304 metadata through reader at lookup time.
-func GetMDevUUIDForClaim(
-	reader MetadataReader,
-	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
-	claimRefName,
-	requestName string,
-) (string, error) {
-	device, err := resolveDevice(reader, resourceClaims, claimRefName, requestName)
-	if err != nil {
-		return "", err
-	}
-
-	if attr, ok := device.Attributes[mdevUUIDAttribute]; ok {
-		if attr.StringValue != nil && *attr.StringValue != "" {
-			return *attr.StringValue, nil
-		}
-	}
-	return "", fmt.Errorf("mdevUUID not found for claim %q request %q", claimRefName, requestName)
+// GetMDevUUID returns the mdev UUID of device. It returns false if the
+// device has no mdevUUID attribute or its value is empty.
+func GetMDevUUID(device metadata.Device) (string, bool) {
+	return stringAttribute(device, mdevUUIDAttribute)
 }
 
-// resolveDevice reads the metadata for a claim ref and request and returns the
-// single device of that request.
-func resolveDevice(
+func stringAttribute(device metadata.Device, name resourcev1.QualifiedName) (string, bool) {
+	attr, ok := device.Attributes[name]
+	if !ok || attr.StringValue == nil || *attr.StringValue == "" {
+		return "", false
+	}
+	return *attr.StringValue, true
+}
+
+// ResolveDevice reads the KEP-5304 metadata for a claim ref and request
+// through reader and returns the single device of that request.
+func ResolveDevice(
 	reader MetadataReader,
 	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
 	claimRefName,
 	requestName string,
-) (*metadata.Device, error) {
+) (metadata.Device, error) {
 	md, err := resolveClaimMetadata(reader, resourceClaims, claimRefName, requestName)
 	if err != nil {
-		return nil, err
+		return metadata.Device{}, err
 	}
 
 	for _, req := range md.Requests {
 		if req.Name == requestName {
 			if len(req.Devices) == 0 {
-				return nil, fmt.Errorf("request %q has no devices", requestName)
+				return metadata.Device{}, fmt.Errorf("request %q has no devices", requestName)
 			}
 			if len(req.Devices) > 1 {
-				return nil, fmt.Errorf(
+				return metadata.Device{}, fmt.Errorf(
 					"request %q has %d devices but KubeVirt only supports exactly one device per request (count > 1 is not supported)",
 					requestName,
 					len(req.Devices),
 				)
 			}
-			return &req.Devices[0], nil
+			return req.Devices[0], nil
 		}
 	}
-	return nil, fmt.Errorf(
+	return metadata.Device{}, fmt.Errorf(
 		"request %q not found in metadata for claim %q (available requests: %v)",
 		requestName,
 		md.Name,
