@@ -1010,7 +1010,12 @@ func (c *MigrationTargetController) hotplugMemory(vmi *v1.VirtualMachineInstance
 		}
 	}
 
-	requiredMemory.Add(*vmi.Spec.Domain.Resources.Requests.Memory())
+	vmiMemoryReq := vmi.Spec.Domain.Resources.Requests.Memory()
+	// A VMI can set its guest memory and no memory request
+	if vmiMemoryReq.IsZero() {
+		vmiMemoryReq = vmi.Spec.Domain.Memory.Guest
+	}
+	requiredMemory.Add(*vmiMemoryReq)
 
 	if podMemReq.Cmp(requiredMemory) < 0 {
 		vmiConditions.RemoveCondition(vmi, v1.VirtualMachineInstanceMemoryChange)

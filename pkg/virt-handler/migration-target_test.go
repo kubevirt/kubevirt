@@ -428,6 +428,56 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		Expect(vmi.Status.Memory.GuestRequested).ToNot(Equal(vmi.Spec.Domain.Memory.Guest))
 	})
 
+	Context("where the VMI sets guest memory and no memory request", func() {
+		guestOnlyVMI := func(targetPodMemory func(*v1.VirtualMachineInstance) resource.Quantity) *v1.VirtualMachineInstance {
+			initialMemory := resource.MustParse("512Mi")
+			requestedMemory := resource.MustParse("1Gi")
+
+			vmi := api2.NewMinimalVMI("testvmi")
+			vmi.Spec.Domain.Memory = &v1.Memory{Guest: &requestedMemory}
+			delete(vmi.Spec.Domain.Resources.Requests, k8sv1.ResourceMemory)
+			vmi.Status.Memory = &v1.MemoryStatus{
+				GuestAtBoot:    &initialMemory,
+				GuestCurrent:   &initialMemory,
+				GuestRequested: &initialMemory,
+			}
+			podMemory := targetPodMemory(vmi)
+			vmi.Labels = map[string]string{v1.VirtualMachinePodMemoryRequestsLabel: podMemory.String()}
+			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceMemoryChange,
+				Status: k8sv1.ConditionTrue,
+			})
+			return vmi
+		}
+
+		It("should hotplug memory when the target pod holds the guest memory", func() {
+			vmi := guestOnlyVMI(func(vmi *v1.VirtualMachineInstance) resource.Quantity {
+				podMemory := hypervisor.NewLauncherHypervisorResources(v1.KvmHypervisorName).GetMemoryOverhead(vmi, runtime.GOARCH, nil)
+				podMemory.Add(*vmi.Spec.Domain.Memory.Guest)
+				return podMemory
+			})
+			client.EXPECT().SyncVirtualMachineMemory(vmi, gomock.Any())
+
+			Expect(controller.hotplugMemory(vmi, client)).To(Succeed())
+
+			Expect(vmi.Status.Memory.GuestRequested).To(Equal(vmi.Spec.Domain.Memory.Guest))
+		})
+
+		It("should not hotplug memory when the target pod holds only the old guest memory", func() {
+			vmi := guestOnlyVMI(func(vmi *v1.VirtualMachineInstance) resource.Quantity {
+				podMemory := hypervisor.NewLauncherHypervisorResources(v1.KvmHypervisorName).GetMemoryOverhead(vmi, runtime.GOARCH, nil)
+				podMemory.Add(*vmi.Status.Memory.GuestCurrent)
+				return podMemory
+			})
+
+			err := controller.hotplugMemory(vmi, client)
+
+			Expect(err).To(MatchError(ContainSubstring("exceeds the launcher memory request")))
+			Expect(vmi).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceMemoryChange))
+			Expect(vmi.Status.Memory.GuestRequested).ToNot(Equal(vmi.Spec.Domain.Memory.Guest))
+		})
+	})
+
 	It("should set HotMemoryChange condition to False if memory hotplug fails", func() {
 		conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
 
