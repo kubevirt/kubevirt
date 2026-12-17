@@ -227,6 +227,9 @@ func getOptimalBlockIOForFile(path string) (*api.BlockIO, error) {
 	if err := unix.Statfs(path, &statfs); err != nil {
 		return nil, fmt.Errorf("failed to stat file %v: %v", path, err)
 	}
+	if statfs.Bsize < 0 {
+		return nil, fmt.Errorf("invalid block size %d for file %v", statfs.Bsize, path)
+	}
 	blockSize := uint(statfs.Bsize)
 	return &api.BlockIO{
 		LogicalBlockSize:   blockSize,
