@@ -1091,6 +1091,134 @@ var _ = Describe("Manager", func() {
 			Expect(newspec).ToNot(BeNil())
 		})
 
+		It("should detach the outgoing hotplug disk, not the incoming one, when their targets collide", func() {
+			// Reproduces a race where a hotplug volume was attached to the domain
+			// but its target was not yet persisted in the VMI status, while another
+			// hotplug volume was removed from the VMI spec. The converter then
+			// assigns the incoming volume the outgoing volume's target.
+			vmi := newVMI(testNamespace, testVmName)
+			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
+				{
+					Name: "permvolume1",
+					DiskDevice: v1.DiskDevice{
+						Disk: &v1.DiskTarget{
+							Bus: v1.DiskBusVirtio,
+						},
+					},
+					Cache: "none",
+				},
+				{
+					Name: "incoming",
+					DiskDevice: v1.DiskDevice{
+						Disk: &v1.DiskTarget{
+							Bus: "scsi",
+						},
+					},
+					Cache: "none",
+				},
+			}
+			vmi.Spec.Volumes = []v1.Volume{
+				{
+					Name: "permvolume1",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv1",
+						},
+					},
+				},
+				{
+					Name: "incoming",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv-incoming",
+						},
+					},
+				},
+			}
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{
+				{
+					Name:  "permvolume1",
+					Phase: v1.VolumeReady,
+				},
+				{
+					// Attached to the domain at sdb, target not yet persisted.
+					Name:  "incoming",
+					Phase: v1.HotplugVolumeMounted,
+					HotplugVolume: &v1.HotplugVolumeStatus{
+						AttachPodName: "testpod2",
+						AttachPodUID:  "efgh",
+					},
+				},
+				{
+					// Removed from the spec, still attached to the domain at sda.
+					Name:   "outgoing",
+					Phase:  v1.VolumeReady,
+					Target: "sda",
+					HotplugVolume: &v1.HotplugVolumeStatus{
+						AttachPodName: "testpod1",
+						AttachPodUID:  "abcd",
+					},
+				},
+			}
+			isBlockDeviceVolume = func(volumeName string) (bool, error) {
+				if volumeName == "dv1" {
+					return true, nil
+				}
+				return false, nil
+			}
+			checkIfDiskReadyToUse = func(filename string) (bool, error) {
+				Fail(fmt.Sprintf("no disk should be attached, got %s", filename))
+				return false, nil
+			}
+			newHotplugDisk := func(name, device, unit string) api.Disk {
+				return api.Disk{
+					Device: "disk",
+					Type:   "file",
+					Source: api.DiskSource{
+						File: filepath.Join(v1.HotplugDiskDir, name+".img"),
+					},
+					Target: api.DiskTarget{
+						Bus:    "scsi",
+						Device: device,
+					},
+					Driver: &api.DiskDriver{
+						Cache:       "none",
+						Name:        "qemu",
+						Type:        "raw",
+						ErrorPolicy: "stop",
+						Discard:     "unmap",
+					},
+					Alias: api.NewUserDefinedAlias(name),
+					Address: &api.Address{
+						Type:       "drive",
+						Bus:        "0",
+						Controller: "0",
+						Unit:       unit,
+					},
+				}
+			}
+			outgoingDisk := newHotplugDisk("outgoing", "sda", "0")
+			incomingDisk := newHotplugDisk("incoming", "sdb", "1")
+
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
+			domainSpec := expectedDomainFor(vmi)
+			domainSpec.Devices.Disks = append(domainSpec.Devices.Disks[:1], outgoingDisk, incomingDisk)
+			xmlDomain, err := xml.MarshalIndent(domainSpec, "", "\t")
+			Expect(err).ToNot(HaveOccurred())
+			detachBytes, err := xml.Marshal(outgoingDisk)
+			Expect(err).ToNot(HaveOccurred())
+
+			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			// Only the outgoing disk may be detached; the incoming disk must stay.
+			mockLibvirt.DomainEXPECT().DetachDeviceFlags(strings.ToLower(string(detachBytes)), affectDeviceLiveAndConfigLibvirtFlags).Times(1)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(xmlDomain), nil)
+			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
+			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(newspec).ToNot(BeNil())
+		})
 		It("should not plug/unplug a disk if nothing changed", func() {
 			vmi := newVMI(testNamespace, testVmName)
 			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
@@ -5808,5 +5936,89 @@ var _ = Describe("VMState layout normalization", func() {
 			err := (&LibvirtDomainManager{}).prepareVMStateLayoutAt(logger, vmi, &api.Domain{}, root, swtpmRoot, localca)
 			Expect(err).To(HaveOccurred())
 		})
+	})
+})
+
+var _ = Describe("hotplug disk target collisions", func() {
+	newHotplugDisk := func(name, device, unit string) api.Disk {
+		return api.Disk{
+			Device: "disk",
+			Type:   "file",
+			Source: api.DiskSource{
+				File: filepath.Join(v1.HotplugDiskDir, name+".img"),
+			},
+			Target: api.DiskTarget{
+				Bus:    "scsi",
+				Device: device,
+			},
+			Alias: api.NewUserDefinedAlias(name),
+			Address: &api.Address{
+				Type:       "drive",
+				Bus:        "0",
+				Controller: "0",
+				Unit:       unit,
+			},
+		}
+	}
+
+	It("should keep an attached hotplug disk at its live target and detach only the outgoing disk", func() {
+		liveDisks := []api.Disk{
+			newHotplugDisk("outgoing", "sdd", "3"),
+			newHotplugDisk("incoming", "sde", "4"),
+		}
+		// The converter reassigned the outgoing disk's target to the incoming one.
+		desiredDisks := []api.Disk{
+			newHotplugDisk("incoming", "sdd", "3"),
+		}
+
+		alignHotplugDiskTargets(liveDisks, desiredDisks)
+
+		Expect(desiredDisks[0].Target.Device).To(Equal("sde"))
+		Expect(desiredDisks[0].Address.Unit).To(Equal("4"))
+		Expect(getDetachedDisks(liveDisks, desiredDisks)).To(Equal([]api.Disk{liveDisks[0]}))
+		Expect(getAttachedDisks(liveDisks, desiredDisks)).To(BeEmpty())
+	})
+
+	It("should detach an outgoing hotplug disk whose target was given to a new volume", func() {
+		liveDisks := []api.Disk{
+			newHotplugDisk("outgoing", "sda", "0"),
+		}
+		desiredDisks := []api.Disk{
+			newHotplugDisk("new", "sda", "0"),
+		}
+
+		alignHotplugDiskTargets(liveDisks, desiredDisks)
+
+		Expect(getDetachedDisks(liveDisks, desiredDisks)).To(Equal([]api.Disk{liveDisks[0]}))
+		// The new volume is attached once the target is free.
+		Expect(getAttachedDisks(liveDisks, desiredDisks)).To(BeEmpty())
+		Expect(getAttachedDisks(nil, desiredDisks)).To(Equal(desiredDisks))
+	})
+
+	It("should not detach a retained hotplug disk when a new volume was given its live target", func() {
+		liveDisks := []api.Disk{
+			newHotplugDisk("retained", "sdb", "1"),
+		}
+		desiredDisks := []api.Disk{
+			newHotplugDisk("retained", "sda", "0"),
+			newHotplugDisk("new", "sdb", "1"),
+		}
+
+		alignHotplugDiskTargets(liveDisks, desiredDisks)
+
+		Expect(desiredDisks[0].Target.Device).To(Equal("sdb"))
+		Expect(getDetachedDisks(liveDisks, desiredDisks)).To(BeEmpty())
+		Expect(getAttachedDisks(liveDisks, desiredDisks)).To(BeEmpty())
+	})
+
+	It("should not change targets of hotplug disks that are not attached", func() {
+		desiredDisks := []api.Disk{
+			newHotplugDisk("new", "sda", "0"),
+		}
+
+		alignHotplugDiskTargets(nil, desiredDisks)
+
+		Expect(desiredDisks[0].Target.Device).To(Equal("sda"))
+		Expect(desiredDisks[0].Address.Unit).To(Equal("0"))
 	})
 })
