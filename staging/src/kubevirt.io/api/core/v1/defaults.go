@@ -121,11 +121,17 @@ func setDefaults_Disk(obj *VirtualMachineInstance) {
 }
 
 func setDefaults_Input(obj *VirtualMachineInstance) {
+	// s390x has no USB bus, so input devices default to virtio there.
+	defaultBus := InputBusUSB
+	if obj.Spec.Architecture == "s390x" {
+		defaultBus = InputBusVirtio
+	}
+
 	for i := range obj.Spec.Domain.Devices.Inputs {
 		input := &obj.Spec.Domain.Devices.Inputs[i]
 
 		if input.Bus == "" {
-			input.Bus = InputBusUSB
+			input.Bus = defaultBus
 		}
 
 		if input.Type == "" {

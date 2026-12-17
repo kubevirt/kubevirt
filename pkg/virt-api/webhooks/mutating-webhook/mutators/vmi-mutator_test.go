@@ -497,16 +497,31 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		Expect(vmiSpec.Domain.Devices.Disks[1].Name).To(Equal(missingVolumeName))
 	})
 
-	It("should set defaults for input devices", func() {
+	DescribeTable("should set defaults for input devices", func(arch string, expectedBus v1.InputBus) {
 		vmi.Spec.Domain.Devices.Inputs = []v1.Input{{
 			Name: "default-0",
 		}}
 
-		_, vmiSpec, _ := getMetaSpecStatusFromAdmit()
+		_, vmiSpec, _ := getMetaSpecStatusFromAdmitWithArch(arch)
 		Expect(vmiSpec.Domain.Devices.Inputs).To(HaveLen(1))
 		Expect(vmiSpec.Domain.Devices.Inputs[0].Name).To(Equal("default-0"))
-		Expect(vmiSpec.Domain.Devices.Inputs[0].Bus).To(Equal(v1.InputBusUSB))
+		Expect(vmiSpec.Domain.Devices.Inputs[0].Bus).To(Equal(expectedBus))
 		Expect(vmiSpec.Domain.Devices.Inputs[0].Type).To(Equal(v1.InputTypeTablet))
+	},
+		Entry("on amd64", "amd64", v1.InputBusUSB),
+		Entry("on arm64", "arm64", v1.InputBusUSB),
+		Entry("on s390x", "s390x", v1.InputBusVirtio),
+	)
+
+	It("should keep an explicitly set input bus on s390x", func() {
+		vmi.Spec.Domain.Devices.Inputs = []v1.Input{{
+			Name: "tablet0",
+			Bus:  v1.InputBusUSB,
+		}}
+
+		_, vmiSpec, _ := getMetaSpecStatusFromAdmitWithArch("s390x")
+		Expect(vmiSpec.Domain.Devices.Inputs).To(HaveLen(1))
+		Expect(vmiSpec.Domain.Devices.Inputs[0].Bus).To(Equal(v1.InputBusUSB))
 	})
 
 	It("should not override specified properties with defaults on VMI create", func() {
