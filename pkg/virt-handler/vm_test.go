@@ -204,6 +204,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			10,
 			config,
 			mockIsolationDetector,
+			hypervisor.GetVirtRuntime(mockIsolationDetector, config.GetHypervisor().Name),
 			migrationProxy,
 			fakeDownwardMetricsManager,
 			nil, // capabilities

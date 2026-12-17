@@ -390,9 +390,9 @@ func (app *virtHandlerApp) Run() {
 	machines := getMachines(capabilities)
 
 	nodeLabellerrecorder := broadcaster.NewRecorder(scheme.Scheme, k8sv1.EventSource{Component: "node-labeller", Host: app.HostOverride})
-	nodeLabellerRuntime := hypervisor.GetVirtRuntime(podIsolationDetector, app.clusterConfig.GetHypervisor().Name)
+	virtRuntime := hypervisor.GetVirtRuntime(podIsolationDetector, app.clusterConfig.GetHypervisor().Name)
 	nodeLabellerController, err := nodelabeller.NewNodeLabeller(app.clusterConfig,
-		nodeLabellerRuntime,
+		virtRuntime,
 		app.k8sClient.CoreV1().Nodes(),
 		nodeInformer.GetStore(),
 		app.HostOverride,
@@ -445,6 +445,7 @@ func (app *virtHandlerApp) Run() {
 		domainSharedInformer,
 		app.clusterConfig,
 		podIsolationDetector,
+		virtRuntime,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		netStat,
@@ -497,6 +498,7 @@ func (app *virtHandlerApp) Run() {
 		domainSharedInformer,
 		app.clusterConfig,
 		podIsolationDetector,
+		virtRuntime,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		&capabilities,
@@ -531,6 +533,7 @@ func (app *virtHandlerApp) Run() {
 		app.MaxDevices,
 		app.clusterConfig,
 		podIsolationDetector,
+		virtRuntime,
 		migrationProxy,
 		downwardMetricsManager,
 		&capabilities,
