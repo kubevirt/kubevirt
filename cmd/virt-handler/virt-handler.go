@@ -347,8 +347,35 @@ func (app *virtHandlerApp) Run() {
 
 	ksmHandler := ksm.NewHandler(app.HostOverride, app.k8sClient.CoreV1(), nodeInformer.GetStore(), app.clusterConfig)
 
+	downwardMetricsManager := dmetricsmanager.NewDownwardMetricsManager(app.HostOverride)
+
+	notifyManager := notifymanager.NewPipeManager(podIsolationDetector, app.VirtShareDir)
+	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
+
+	netConf := netsetup.NewNetConf(app.clusterConfig)
+	netStat := netsetup.NewNetStat(app.clusterConfig)
+	passtRepairHandler := passt.NewRepairManager()
+
+	// Bootstrapping. From here on the startup order matters
+
+	factory.Start(stop)
+	go domainSharedInformer.Run(stop)
+	go nodeInformer.Run(stop)
+	if !cache.WaitForCacheSync(
+		stop,
+		vmiInformer.HasSynced,
+		vmiSourceInformer.HasSynced,
+		vmiTargetInformer.HasSynced,
+		domainSharedInformer.HasSynced,
+		factory.CRD().HasSynced,
+		factory.KubeVirt().HasSynced,
+		nodeInformer.HasSynced,
+		pluginInformer.HasSynced,
+	) {
+		panic("failed to sync virt-handler informer caches")
+	}
+
 	var capabilities libvirtxml.Caps
-	var hostCpuModel string
 
 	hostCapsFile, err := os.ReadFile(filepath.Join(nodelabeller.NodeLabellerVolumePath, "capabilities.xml"))
 	if err != nil {
@@ -374,37 +401,11 @@ func (app *virtHandlerApp) Run() {
 		panic(err)
 	}
 
-	hostCpuModel = nodeLabellerController.GetHostCpuModel().Name
+	hostCpuModel := nodeLabellerController.GetHostCpuModel().Name
 
 	if app.enableNodeLabeller {
 		go nodeLabellerController.Run(stop)
 	}
-
-	downwardMetricsManager := dmetricsmanager.NewDownwardMetricsManager(app.HostOverride)
-
-	notifyManager := notifymanager.NewPipeManager(podIsolationDetector, app.VirtShareDir)
-	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
-
-	netConf := netsetup.NewNetConf(app.clusterConfig)
-	netStat := netsetup.NewNetStat(app.clusterConfig)
-	passtRepairHandler := passt.NewRepairManager()
-
-	// Bootstrapping. From here on the startup order matters
-
-	factory.Start(stop)
-	go domainSharedInformer.Run(stop)
-	go nodeInformer.Run(stop)
-	cache.WaitForCacheSync(
-		stop,
-		vmiInformer.HasSynced,
-		vmiSourceInformer.HasSynced,
-		vmiTargetInformer.HasSynced,
-		domainSharedInformer.HasSynced,
-		factory.CRD().HasSynced,
-		factory.KubeVirt().HasSynced,
-		nodeInformer.HasSynced,
-		pluginInformer.HasSynced,
-	)
 
 	nodeHookManager, err := virthandlerplugins.NewNodeHookManager(pluginInformer.GetStore(), app.clusterConfig)
 	if err != nil {
