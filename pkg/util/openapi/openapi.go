@@ -360,12 +360,12 @@ func (v *Validator) Validate(gvk schema.GroupVersionKind, obj map[string]interfa
 
 func (v *Validator) ValidateSpec(gvk schema.GroupVersionKind, obj map[string]interface{}) []error {
 	schema := v.specSchemes.Definitions["v1."+gvk.Kind+"Spec"]
-	result := openapi_validate.NewSchemaValidator(&schema, nil, "spec", strfmt.Default).Validate(obj["spec"])
+	result := openapi_validate.NewSchemaValidator(&schema, nil, "spec", strfmt.Default, openapi_validate.WithSkipSchemataResult(true)).Validate(obj["spec"])
 	return result.Errors
 }
 
 func (v *Validator) ValidateStatus(gvk schema.GroupVersionKind, obj map[string]interface{}) []error {
 	schema := v.statusSchemes.Definitions["v1."+gvk.Kind+"Status"]
-	result := openapi_validate.NewSchemaValidator(&schema, nil, "status", strfmt.Default).Validate(obj["status"])
+	result := openapi_validate.NewSchemaValidator(&schema, nil, "status", strfmt.Default, openapi_validate.WithSkipSchemataResult(true)).Validate(obj["status"])
 	return result.Errors
 }
