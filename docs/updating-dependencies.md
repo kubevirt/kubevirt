@@ -14,43 +14,47 @@ To update k8s dependencies please follow [update-k8s-dependencies](update-k8s-de
 ## Updating RPM test dependencies
 
 We can build our own base images for various architectures with bazel without
-the need of machines of that architecture. Out test container base images is
-defined at this [BUILD.bazel](../images/BUILD.bazel). If you need to add new RPMs
-into the  test base image, you can simply add the RPM package to
+the need of machines of that architecture. Our test container base images are
+defined in [images/BUILD.bazel](../images/BUILD.bazel). If you need to add new
+RPMs into the test base image, you can simply add the RPM package to
 [hack/rpm-deps.sh](../hack/rpm-deps.sh) and run `make rpm-deps` afterwards.
 
 `make rpm-deps` can periodically be run to just update to the latest RPM
-packages. The resolved RPMs are then added to the [WORKSPACE](../WORKSPACE) and
-the `rpmtree` targets in [rpm/BUILD.bazel](../rpm/BUILD.bazel) are updated.
-Finally no longer needed RPM definitions are removed from the WORKSPACE.  The
-updated `rpmtree` dependencies are the base for the test image containers.
+packages. The resolved RPMs are recorded in [rpms.json](../rpms.json), which
+Bazel consumes through [MODULE.bazel](../MODULE.bazel), and the `rpmtree`
+targets in [rpm/BUILD.bazel](../rpm/BUILD.bazel) are updated. RPM definitions
+that are no longer needed are pruned from `rpms.json`. The updated `rpmtree`
+dependencies are the base for the test image containers.
 
-To update the RPM repositories in use, change [repo.yaml](../repo.yaml).
+RPMs are resolved against CentOS Stream 9 by default. `make rpm-deps-cs9` and
+`make rpm-deps-cs10` resolve against a specific CentOS Stream version, and
+`make rpm-deps-all` runs both.
 
-This is an example entry for Fedora 32 on `aarch64`:
+To update the RPM repositories in use, change
+[rpm/repo-cs9.yaml](../rpm/repo-cs9.yaml) or
+[rpm/repo-cs10.yaml](../rpm/repo-cs10.yaml), depending on the CentOS Stream
+version.
+
+This is an example entry for CentOS Stream 9 BaseOS on `aarch64`:
 
 ```yaml
 - arch: aarch64
-  metalink: https://mirrors.fedoraproject.org/metalink?repo=fedora-32&arch=aarch64
-  name: 32-aarch64-primary-repo
+  baseurl: http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/
+  name: centos/stream9-baseos-aarch64
+  gpgkey: https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official
 ```
 
 Here the corresponding entry for `x86_64`:
 
 ```yaml
 - arch: x86_64
-  metalink: https://mirrors.fedoraproject.org/metalink?repo=fedora-32&arch=x86_64
-  name: 32-x86_64-primary-repo
+  baseurl: http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/
+  name: centos/stream9-baseos-x86_64
+  gpgkey: https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official
 ```
 
-Arbitrary RPM repos can be used too. Demonstrated here by referencing a Fedora
-COPR repo:
-
-```yaml
-- arch: x86_64
-  baseurl: https://download.copr.fedorainfracloud.org/results/@kubevirt/libvirt-6.6.0-8.el8/fedora-32-x86_64/
-  name: kubevirt/libvirt-copr-x86_64
-```
+Additional repositories can be passed to `make rpm-deps` with `CUSTOM_REPO`,
+see [custom-rpms.md](custom-rpms.md).
 
 More information can be found at [bazeldnf](https://github.com/rmohr/bazeldnf).
 
@@ -67,27 +71,33 @@ same RPMs available on subsequent runs, it is hard to check based on this the
 validity of the content in CI. RPM repos use therefore GPG signing to verify
 the origin of the content.
 
-Therefore, local and CI verification based on gpg keys can be performend by
+Therefore, local and CI verification based on gpg keys can be performed by
 executing the `make verify-rpm-deps` command.
 
 ## Onboarding new architectures
 
-* Create architecture specific entries in [repo.yaml](../repo.yaml) and
+* Create architecture specific entries in [rpm/repo-cs9.yaml](../rpm/repo-cs9.yaml),
+[rpm/repo-cs10.yaml](../rpm/repo-cs10.yaml) and
 [hack/rpm-deps.sh](../hack/rpm-deps.sh).
 * Adjust the select clauses on all container entries to choose the right
   target architecture and the right base image.
 * Add architecture specific entries to [.bazelrc](../.bazelrc)
-* Running `make rpm-deps` requires a sandbox enviroment, which is also updated from the previous command. You need to either run the command on an already onboarded architecture or updating the sandbox manually, by sourcing the variables from `hack/rpm-deps.sh` and running the bazeldnf command.
-```
-bazeldnf rpmtree \
+* Running `make rpm-deps` requires a sandbox environment, which is also updated from the previous command. You need to either run the command on an already onboarded architecture or updating the sandbox manually, by sourcing the variables from `hack/rpm-deps.sh` and running the bazeldnf command.
+```bash
+bazel run --config=${ARCHITECTURE} \
+        //:bazeldnf -- rpmtree \
+        --lockfile rpms.json --configname kubevirt-rpms \
         --public --nobest \
-        --name sandboxroot_s390x --arch s390x \
+        --name sandboxroot_s390x${TARGET_SUFFIX} --arch s390x \
         --basesystem ${BASESYSTEM} \
         ${bazeldnf_repos} \
         $centos_main \
         $centos_extra \
         $sandboxroot_main
 ```
+
+`TARGET_SUFFIX` is `_cs9` or `_cs10`, depending on
+`KUBEVIRT_CENTOS_STREAM_VERSION`.
 
 For x86_64 libvirt-devel dependencies exist for linking and unit-testing.
 Updating or adding such targets for other architectures is only necessary if
