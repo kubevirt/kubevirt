@@ -475,7 +475,7 @@ var _ = Describe("Apply", func() {
 	})
 
 	Context("operator webhook certificates", func() {
-		DescribeTable("should provision a trusted operator certificate before publishing the webhook CA bundle", func(existing bool, failCertificate bool) {
+		DescribeTable("should reconcile operator webhook trust with its serving certificate", func(existing, failCertificate, failWebhook bool) {
 			const namespace = "operator-namespace"
 			kv := &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: namespace}}
 			strategy := &certificateStrategy{
@@ -509,6 +509,7 @@ var _ = Describe("Apply", func() {
 				Expect(stores.SecretCache.Add(secret.DeepCopy())).To(Succeed())
 				webhook := strategy.webhook.DeepCopy()
 				webhook.Generation = 1
+				webhook.ResourceVersion = "1"
 				injectOperatorMetadata(kv, &webhook.ObjectMeta, "", "", "", true)
 				SetGeneration(&kv.Status.Generations, webhook)
 				for i := range webhook.Webhooks {
@@ -537,6 +538,9 @@ var _ = Describe("Apply", func() {
 				case testing.CreateAction:
 					webhook = a.GetObject().(*admissionregistrationv1.ValidatingWebhookConfiguration)
 				case testing.PatchAction:
+					if failWebhook {
+						return true, nil, fmt.Errorf("webhook update unavailable")
+					}
 					payload, err := jsonpatch.DecodePatch(a.GetPatch())
 					Expect(err).NotTo(HaveOccurred())
 					cached, _, _ := stores.ValidationWebhookCache.Get(strategy.webhook)
@@ -549,7 +553,9 @@ var _ = Describe("Apply", func() {
 				default:
 					return false, nil, nil
 				}
-				Expect(failCertificate).To(BeFalse(), "must not publish a CA bundle if the operator certificate cannot be provisioned")
+				if !existing {
+					Expect(failCertificate).To(BeFalse(), "must not enable a new webhook without a certificate")
+				}
 				obj, err := client.Tracker().Get(corev1.SchemeGroupVersion.WithResource("secrets"), namespace, components.VirtOperatorCertSecretName)
 				Expect(err).NotTo(HaveOccurred(), "the serving secret must exist when the webhook is published")
 				servingCert, err := components.LoadCertificates(obj.(*corev1.Secret))
@@ -567,9 +573,18 @@ var _ = Describe("Apply", func() {
 			queue := workqueue.NewTypedRateLimitingQueue[string](workqueue.DefaultTypedControllerRateLimiter[string]())
 			defer queue.ShutDown()
 			err := r.createOrUpdateComponentsWithCertificates(queue)
-			if failCertificate {
-				Expect(err).To(MatchError(ContainSubstring("operator certificate")))
+			if failWebhook {
+				Expect(err).To(MatchError(ContainSubstring("webhook update unavailable")))
 				Expect(published).To(BeFalse())
+				for _, action := range client.Actions() {
+					if a, ok := action.(testing.PatchAction); ok && a.GetResource().Resource == "secrets" {
+						Expect(a.GetName()).NotTo(Equal(components.VirtOperatorCertSecretName),
+							"the serving secret must not be changed until trust is staged")
+					}
+				}
+			} else if failCertificate {
+				Expect(err).To(MatchError(ContainSubstring("operator certificate")))
+				Expect(published).To(Equal(existing))
 			} else {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(published).To(BeTrue())
@@ -583,12 +598,25 @@ var _ = Describe("Apply", func() {
 					}
 				}
 				Expect(writes).To(Equal(1), "reconcile the operator certificate exactly once per pass")
+				serving, err := client.CoreV1().Secrets(namespace).Get(context.Background(), components.VirtOperatorCertSecretName, metav1.GetOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				active, err := client.AdmissionregistrationV1().ValidatingWebhookConfigurations().Get(context.Background(), strategy.webhook.Name, metav1.GetOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				certPair, err := components.LoadCertificates(serving)
+				Expect(err).NotTo(HaveOccurred())
+				for _, wh := range active.Webhooks {
+					roots := x509.NewCertPool()
+					Expect(roots.AppendCertsFromPEM(wh.ClientConfig.CABundle)).To(BeTrue())
+					_, err := certPair.Leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: components.VirtOperatorServiceName + "." + namespace + ".svc"})
+					Expect(err).NotTo(HaveOccurred(), "the updated serving certificate must remain trusted")
+				}
 			}
 		},
-			Entry("on installation", false, false),
-			Entry("after CA recreation with a stale webhook", true, false),
-			Entry("when certificate creation fails", false, true),
-			Entry("when certificate rotation fails", true, true),
+			Entry("on installation", false, false, false),
+			Entry("after CA recreation with an existing webhook", true, false, false),
+			Entry("when certificate creation fails", false, true, false),
+			Entry("when certificate rotation fails", true, true, false),
+			Entry("when staging webhook trust returns an API error", true, false, true),
 		)
 	})
 

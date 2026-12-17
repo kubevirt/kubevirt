@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"reflect"
@@ -21,9 +22,12 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
-func (r *Reconciler) createOrUpdateValidatingWebhookConfigurations(caBundle []byte) error {
+func (r *Reconciler) createOrUpdateValidatingWebhookConfigurations(caBundle []byte, operatorTrustStaged bool) error {
 
 	for _, webhook := range r.targetStrategy.ValidatingWebhookConfigurations() {
+		if operatorTrustStaged && webhook.Name == components.KubeVirtOperatorValidatingWebhookName {
+			continue
+		}
 		err := r.createOrUpdateValidatingWebhookConfiguration(webhook, caBundle)
 		if err != nil {
 			return err
@@ -31,6 +35,53 @@ func (r *Reconciler) createOrUpdateValidatingWebhookConfigurations(caBundle []by
 	}
 
 	return nil
+}
+
+// stageOperatorWebhookTrust updates only the existing managed webhook's trust
+// roots before replacing its serving secret. Leave its current roots and all
+// other webhook settings untouched so a failed write cannot strand admission.
+func (r *Reconciler) stageOperatorWebhookTrust(caPEM []byte) (bool, error) {
+	client := r.k8sClient.AdmissionregistrationV1().ValidatingWebhookConfigurations()
+	webhook, err := client.Get(context.Background(), components.KubeVirtOperatorValidatingWebhookName, metav1.GetOptions{})
+	if errors.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	ops := []patch.PatchOption{patch.WithTest("/metadata/resourceVersion", webhook.ResourceVersion)}
+	matches := false
+	for i, wh := range webhook.Webhooks {
+		service := wh.ClientConfig.Service
+		if service == nil || service.Name != components.VirtOperatorServiceName || service.Namespace != r.kv.Namespace {
+			continue
+		}
+		matches = true
+		old := wh.ClientConfig.CABundle
+		if bytes.Contains(old, caPEM) {
+			continue
+		}
+		if len(old) == 0 {
+			return false, fmt.Errorf("cannot stage operator webhook CA: existing managed webhook %s has no CA bundle", wh.Name)
+		}
+		path := fmt.Sprintf("/webhooks/%d/clientConfig/caBundle", i)
+		staged := bytes.Join([][]byte{old, caPEM}, []byte("\n"))
+		ops = append(ops, patch.WithTest(path, old), patch.WithReplace(path, staged))
+	}
+	if !matches {
+		return false, nil
+	}
+	if len(ops) <= 1 {
+		return true, nil
+	}
+	payload, err := patch.New(ops...).GeneratePayload()
+	if err != nil {
+		return false, err
+	}
+	if _, err := client.Patch(context.Background(), webhook.Name, types.JSONPatchType, payload, metav1.PatchOptions{}); err != nil {
+		return false, fmt.Errorf("stage operator webhook CA: %w", err)
+	}
+	return true, nil
 }
 
 func convertV1ValidatingWebhookToV1beta1(from *admissionregistrationv1.ValidatingWebhookConfiguration) (*admissionregistrationv1beta1.ValidatingWebhookConfiguration, error) {

@@ -438,21 +438,39 @@ func (r *Reconciler) createOrUpdateComponentsWithCertificates(queue workqueue.Ty
 		return err
 	}
 
-	// Provision the operator's serving certificate before publishing the CA bundle.
-	// After CR recreation the certificate manager may still serve the previous
-	// installation's certificate. Publishing the new CA first would make the
-	// operator's own finalizer patch fail admission.
+	// On fresh installation, provision the certificate before enabling
+	// admission. For rotation to a different CA, first stage overlapping
+	// trust in the existing operator webhook without changing its behavior.
+	operatorTrustStaged := false
 	for _, secret := range r.targetStrategy.CertificateSecrets() {
 		if secret.Name != components.VirtOperatorCertSecretName {
 			continue
+		}
+		cached, exists, err := r.getSecret(secret)
+		if err != nil {
+			return err
+		}
+		if exists && certificationNeedsRotation(cached, certDuration, caCert, certRenewBefore, caRenewBefore) {
+			old, loadErr := components.LoadCertificates(cached)
+			if loadErr != nil || old.Leaf.CheckSignatureFrom(caCert.Leaf) != nil {
+				operatorTrustStaged, err = r.stageOperatorWebhookTrust(cert.EncodeCertPEM(caCert.Leaf))
+				if err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := r.createOrUpdateCertificateSecret(queue, caCert, secret, certDuration, certRenewBefore, caRenewBefore); err != nil {
 			return err
 		}
 	}
+	if operatorTrustStaged {
+		// Leave the overlapping bundle in place for this pass. The standard
+		// bundle and webhook metadata are reconciled on a later pass.
+		queue.AddAfter(r.kvKey, certRenewBefore.Duration)
+	}
 
 	// create/update ValidatingWebhookConfiguration
-	err = r.createOrUpdateValidatingWebhookConfigurations(caBundle)
+	err = r.createOrUpdateValidatingWebhookConfigurations(caBundle, operatorTrustStaged)
 	if err != nil {
 		return err
 	}
