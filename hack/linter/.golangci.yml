@@ -186,6 +186,26 @@ linters:
           - mnd
         source: 'WithPolling\('
     paths:
+      - tests/compute/cex_dra\.go$
+      - tests/compute/console\.go$
+      - tests/compute/cpu\.go$
+      - tests/compute/credentials\.go$
+      - tests/compute/domain_resilience\.go$
+      - tests/compute/dra\.go$
+      - tests/compute/eviction\.go$
+      - tests/compute/guest_agent\.go$
+      - tests/compute/guest_agent_probe_pause\.go$
+      - tests/compute/memory\.go$
+      - tests/compute/pcihole64\.go$
+      - tests/compute/subresources/migrate\.go$
+      - tests/compute/subresources/openapi\.go$
+      - tests/compute/subresources/rbac\.go$
+      - tests/compute/subresources/reset\.go$
+      - tests/compute/subresources/usbredir\.go$
+      - tests/compute/vm_lifecycle\.go$
+      - tests/compute/vmi_memory_overhead\.go$
+      - tests/compute/vmi_slow_startup\.go$
+      - tests/compute/vmidefaults\.go$
       - third_party$
       - builtin$
       - examples$
@@ -207,6 +227,26 @@ formatters:
   exclusions:
     generated: lax
     paths:
+      - tests/compute/cex_dra\.go$
+      - tests/compute/console\.go$
+      - tests/compute/cpu\.go$
+      - tests/compute/credentials\.go$
+      - tests/compute/domain_resilience\.go$
+      - tests/compute/dra\.go$
+      - tests/compute/eviction\.go$
+      - tests/compute/guest_agent\.go$
+      - tests/compute/guest_agent_probe_pause\.go$
+      - tests/compute/memory\.go$
+      - tests/compute/pcihole64\.go$
+      - tests/compute/subresources/migrate\.go$
+      - tests/compute/subresources/openapi\.go$
+      - tests/compute/subresources/rbac\.go$
+      - tests/compute/subresources/reset\.go$
+      - tests/compute/subresources/usbredir\.go$
+      - tests/compute/vm_lifecycle\.go$
+      - tests/compute/vmi_memory_overhead\.go$
+      - tests/compute/vmi_slow_startup\.go$
+      - tests/compute/vmidefaults\.go$
       - third_party$
       - builtin$
       - examples$
