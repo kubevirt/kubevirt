@@ -100,11 +100,37 @@ func (d DiskConfigurator) Configure(vmi *v1.VirtualMachineInstance, domain *api.
 	}
 
 	prefixMap := newDeviceNamer(vmi.Status.VolumeStatus, vmi.Spec.Domain.Devices.Disks)
-	currentAutoThread := uint(1)
-	currentDedicatedThread := uint(autoThreads + 1)
+	ioThreadPool, currentDedicatedThread, currentAutoThread, useSupplementalPool := d.buildIOThreadPool(vmi, autoThreads, vcpus)
 
-	var ioThreadPool *api.DiskIOThreads
-	useSupplementalPool := false
+	for _, disk := range vmi.Spec.Domain.Devices.Disks {
+		newDisk, shouldAppend, err := d.buildDisk(&disk, volumes, volumeIndices, prefixMap, numBlkQueues, volumeStatusMap, vmi)
+		if err != nil {
+			return err
+		}
+
+		if shouldAppend {
+			domain.Spec.Devices.Disks = append(domain.Spec.Devices.Disks, newDisk)
+		}
+		if err := setErrorPolicy(&disk, &newDisk); err != nil {
+			return err
+		}
+		if hasIOThreads {
+			currentDedicatedThread, currentAutoThread = assignDiskIOThread(
+				&disk, &newDisk, ioThreadPool, autoThreads,
+				currentDedicatedThread, currentAutoThread, useSupplementalPool,
+			)
+		}
+	}
+
+	return nil
+}
+
+func (d DiskConfigurator) buildIOThreadPool(
+	vmi *v1.VirtualMachineInstance, autoThreads int, vcpus uint,
+) (ioThreadPool *api.DiskIOThreads, currentDedicatedThread, currentAutoThread uint, useSupplementalPool bool) {
+	currentAutoThread = uint(1)
+	currentDedicatedThread = uint(autoThreads + 1)
+
 	// SCSIMultiIOThread feature gate and MultiIOThreadAutoPolicy kubevirt config
 	// must be both enabled to take advantage of allocating entire auto thread pool to each disk
 	useMultiIOAuto := d.scsiMultiIOThreadEnabled && d.multiIOThreadAutoPolicyEnabled
@@ -123,67 +149,67 @@ func (d DiskConfigurator) Configure(vmi *v1.VirtualMachineInstance, domain *api.
 			currentDedicatedThread = uint(autoPoolSize + 1)
 		}
 	}
-	for _, disk := range vmi.Spec.Domain.Devices.Disks {
-		newDisk := api.Disk{}
-		emptyCDRom := false
+	return ioThreadPool, currentDedicatedThread, currentAutoThread, useSupplementalPool
+}
 
-		err := d.convertV1DiskToAPIDisk(&disk, &newDisk, prefixMap, numBlkQueues, volumeStatusMap)
-		if err != nil {
-			return err
-		}
-		volume := volumes[disk.Name]
-		if volume == nil {
-			if disk.CDRom == nil {
-				return fmt.Errorf("no matching volume with name %s found", disk.Name)
-			}
-			emptyCDRom = true
-		}
+func (d DiskConfigurator) shouldAppendDisk(diskName string, hpOk, emptyCDRom bool, hpStatus v1.VolumeStatus) bool {
+	_, isPermVolume := d.permanentVolumes[diskName]
+	// if len(d.permanentVolumes) == 0, it means the vmi is not ready yet, add all disks
+	permReady := isPermVolume || len(d.permanentVolumes) == 0
+	hotplugReady := hpOk && (hpStatus.Phase == v1.HotplugVolumeMounted || hpStatus.Phase == v1.VolumeReady)
+	return permReady || hotplugReady || emptyCDRom
+}
 
-		hpStatus, hpOk := d.hotplugVolumes[disk.Name]
-		switch {
-		case emptyCDRom:
-			err = convertV1MissingVolumeToAPIDisk(&newDisk)
-		case hpOk:
-			err = d.convertV1HotplugVolumeToAPIDisk(volume, &newDisk)
-		default:
-			err = d.convertV1VolumeToAPIDisk(volume, &newDisk, volumeIndices[disk.Name], vmi.Namespace, vmi.Name)
-		}
+func (d DiskConfigurator) buildDisk(
+	diskDevice *v1.Disk,
+	volumes map[string]*v1.Volume,
+	volumeIndices map[string]int,
+	prefixMap map[string]deviceNamer,
+	numBlkQueues *uint,
+	volumeStatusMap map[string]v1.VolumeStatus,
+	vmi *v1.VirtualMachineInstance,
+) (api.Disk, bool, error) {
+	newDisk := api.Disk{}
+	emptyCDRom := false
 
-		if err != nil {
-			return err
+	err := d.convertV1DiskToAPIDisk(diskDevice, &newDisk, prefixMap, numBlkQueues, volumeStatusMap)
+	if err != nil {
+		return newDisk, false, err
+	}
+	volume := volumes[diskDevice.Name]
+	if volume == nil {
+		if diskDevice.CDRom == nil {
+			return newDisk, false, fmt.Errorf("no matching volume with name %s found", diskDevice.Name)
 		}
-		newDisk.Driver.Statistics = getDefaultDiskDriverStatistics()
-
-		// Volume conversion may replace the driver. Apply the explicit opt-out
-		// afterwards so every virtio-blk disk gets a single request queue.
-		if multiQueue := vmi.Spec.Domain.Devices.BlockMultiQueue; multiQueue != nil && !*multiQueue && newDisk.Target.Bus == v1.DiskBusVirtio {
-			newDisk.Driver.Queues = new(uint(1))
-		}
-
-		if err := convertV1BlockSizeToAPIBlockIO(&disk, &newDisk, d.architecture, d.detectOptimalBlockIO); err != nil {
-			return err
-		}
-
-		_, isPermVolume := d.permanentVolumes[disk.Name]
-		// if len(d.permanentVolumes) == 0, it means the vmi is not ready yet, add all disks
-		permReady := isPermVolume || len(d.permanentVolumes) == 0
-		hotplugReady := hpOk && (hpStatus.Phase == v1.HotplugVolumeMounted || hpStatus.Phase == v1.VolumeReady)
-
-		if permReady || hotplugReady || emptyCDRom {
-			domain.Spec.Devices.Disks = append(domain.Spec.Devices.Disks, newDisk)
-		}
-		if err := setErrorPolicy(&disk, &newDisk); err != nil {
-			return err
-		}
-		if hasIOThreads {
-			currentDedicatedThread, currentAutoThread = assignDiskIOThread(
-				&disk, &newDisk, ioThreadPool, autoThreads,
-				currentDedicatedThread, currentAutoThread, useSupplementalPool,
-			)
-		}
+		emptyCDRom = true
 	}
 
-	return nil
+	hpStatus, hpOk := d.hotplugVolumes[diskDevice.Name]
+	switch {
+	case emptyCDRom:
+		err = convertV1MissingVolumeToAPIDisk(&newDisk)
+	case hpOk:
+		err = d.convertV1HotplugVolumeToAPIDisk(volume, &newDisk)
+	default:
+		err = d.convertV1VolumeToAPIDisk(volume, &newDisk, volumeIndices[diskDevice.Name], vmi.Namespace, vmi.Name)
+	}
+
+	if err != nil {
+		return newDisk, false, err
+	}
+	newDisk.Driver.Statistics = getDefaultDiskDriverStatistics()
+
+	// Volume conversion may replace the driver. Apply the explicit opt-out
+	// afterwards so every virtio-blk disk gets a single request queue.
+	if multiQueue := vmi.Spec.Domain.Devices.BlockMultiQueue; multiQueue != nil && !*multiQueue && newDisk.Target.Bus == v1.DiskBusVirtio {
+		newDisk.Driver.Queues = new(uint(1))
+	}
+
+	if err := convertV1BlockSizeToAPIBlockIO(diskDevice, &newDisk, d.architecture, d.detectOptimalBlockIO); err != nil {
+		return newDisk, false, err
+	}
+
+	return newDisk, d.shouldAppendDisk(diskDevice.Name, hpOk, emptyCDRom, hpStatus), nil
 }
 
 func (d DiskConfigurator) convertV1DiskToAPIDisk(
@@ -194,78 +220,20 @@ func (d DiskConfigurator) convertV1DiskToAPIDisk(
 	volumeStatusMap map[string]v1.VolumeStatus,
 ) error {
 	if diskDevice.Disk != nil {
-		var unit int
-		disk.Device = "disk"
-		disk.Target.Bus = diskDevice.Disk.Bus
-		disk.Target.Device, unit = makeDeviceName(diskDevice.Name, diskDevice.Disk.Bus, prefixMap)
-		if diskDevice.Disk.Bus == "scsi" {
-			assignDiskToSCSIController(disk, unit)
-		}
-		if diskDevice.Disk.PciAddress != "" {
-			if diskDevice.Disk.Bus != v1.DiskBusVirtio {
-				return fmt.Errorf("setting a pci address is not allowed for non-virtio bus types, for disk %s", diskDevice.Name)
-			}
-			addr, err := device.NewPciAddressField(diskDevice.Disk.PciAddress)
-			if err != nil {
-				return fmt.Errorf("failed to configure disk %s: %v", diskDevice.Name, err)
-			}
-			disk.Address = addr
-		}
-		if diskDevice.Disk.Bus == v1.DiskBusVirtio {
-			disk.Model = d.virtioModel
-		}
-		disk.ReadOnly = toAPIReadOnly(diskDevice.Disk.ReadOnly)
-		disk.Serial = diskDevice.Serial
-		if diskDevice.Shareable != nil {
-			if *diskDevice.Shareable {
-				if diskDevice.Cache == "" {
-					diskDevice.Cache = v1.CacheNone
-				}
-				if diskDevice.Cache != v1.CacheNone && diskDevice.Cache != v1.CacheDirectSync {
-					return fmt.Errorf("a sharable disk requires cache mode none or directsync, got: %v", diskDevice.Cache)
-				}
-				disk.Shareable = &api.Shareable{}
-			}
+		if err := d.configureDiskDevice(diskDevice, disk, prefixMap); err != nil {
+			return err
 		}
 	} else if diskDevice.LUN != nil {
-		var unit int
-		disk.Device = "lun"
-		disk.Target.Bus = diskDevice.LUN.Bus
-		disk.Target.Device, unit = makeDeviceName(diskDevice.Name, diskDevice.LUN.Bus, prefixMap)
-		if diskDevice.LUN.Bus == "scsi" {
-			assignDiskToSCSIController(disk, unit)
-		}
-		disk.ReadOnly = toAPIReadOnly(diskDevice.LUN.ReadOnly)
-		if diskDevice.LUN.Reservation {
-			setReservation(disk)
-		}
+		configureLUNDevice(diskDevice, disk, prefixMap)
 	} else if diskDevice.CDRom != nil {
-		disk.Device = "cdrom"
-		disk.Target.Tray = string(diskDevice.CDRom.Tray)
-		disk.Target.Bus = diskDevice.CDRom.Bus
-		disk.Target.Device, _ = makeDeviceName(diskDevice.Name, diskDevice.CDRom.Bus, prefixMap)
-		if diskDevice.CDRom.ReadOnly != nil {
-			disk.ReadOnly = toAPIReadOnly(*diskDevice.CDRom.ReadOnly)
-		} else {
-			disk.ReadOnly = toAPIReadOnly(true)
-		}
+		configureCDRomDevice(diskDevice, disk, prefixMap)
 	}
 	disk.Driver = &api.DiskDriver{
 		Name:  "qemu",
 		Cache: string(diskDevice.Cache),
 		IO:    diskDevice.IO,
 	}
-
-	if diskDevice.Disk != nil || diskDevice.LUN != nil {
-		if !slices.Contains(d.volumesDiscardIgnore, diskDevice.Name) {
-			disk.Driver.Discard = "unmap"
-		}
-		volumeStatus, ok := volumeStatusMap[diskDevice.Name]
-		if ok && volumeStatus.PersistentVolumeClaimInfo != nil {
-			disk.FilesystemOverhead = volumeStatus.PersistentVolumeClaimInfo.FilesystemOverhead
-			disk.Capacity = storagetypes.GetDiskCapacity(volumeStatus.PersistentVolumeClaimInfo)
-		}
-	}
+	d.applyDiscardAndPVCInfo(diskDevice, disk, volumeStatusMap)
 	if numQueues != nil && disk.Target.Bus == v1.DiskBusVirtio {
 		disk.Driver.Queues = numQueues
 	}
@@ -278,6 +246,82 @@ func (d DiskConfigurator) convertV1DiskToAPIDisk(
 	}
 
 	return nil
+}
+
+func (d DiskConfigurator) applyDiscardAndPVCInfo(diskDevice *v1.Disk, disk *api.Disk, volumeStatusMap map[string]v1.VolumeStatus) {
+	if diskDevice.Disk != nil || diskDevice.LUN != nil {
+		if !slices.Contains(d.volumesDiscardIgnore, diskDevice.Name) {
+			disk.Driver.Discard = "unmap"
+		}
+		volumeStatus, ok := volumeStatusMap[diskDevice.Name]
+		if ok && volumeStatus.PersistentVolumeClaimInfo != nil {
+			disk.FilesystemOverhead = volumeStatus.PersistentVolumeClaimInfo.FilesystemOverhead
+			disk.Capacity = storagetypes.GetDiskCapacity(volumeStatus.PersistentVolumeClaimInfo)
+		}
+	}
+}
+
+func (d DiskConfigurator) configureDiskDevice(diskDevice *v1.Disk, disk *api.Disk, prefixMap map[string]deviceNamer) error {
+	var unit int
+	disk.Device = "disk"
+	disk.Target.Bus = diskDevice.Disk.Bus
+	disk.Target.Device, unit = makeDeviceName(diskDevice.Name, diskDevice.Disk.Bus, prefixMap)
+	if diskDevice.Disk.Bus == "scsi" {
+		assignDiskToSCSIController(disk, unit)
+	}
+	if diskDevice.Disk.PciAddress != "" {
+		if diskDevice.Disk.Bus != v1.DiskBusVirtio {
+			return fmt.Errorf("setting a pci address is not allowed for non-virtio bus types, for disk %s", diskDevice.Name)
+		}
+		addr, err := device.NewPciAddressField(diskDevice.Disk.PciAddress)
+		if err != nil {
+			return fmt.Errorf("failed to configure disk %s: %v", diskDevice.Name, err)
+		}
+		disk.Address = addr
+	}
+	if diskDevice.Disk.Bus == v1.DiskBusVirtio {
+		disk.Model = d.virtioModel
+	}
+	disk.ReadOnly = toAPIReadOnly(diskDevice.Disk.ReadOnly)
+	disk.Serial = diskDevice.Serial
+	if diskDevice.Shareable != nil {
+		if *diskDevice.Shareable {
+			if diskDevice.Cache == "" {
+				diskDevice.Cache = v1.CacheNone
+			}
+			if diskDevice.Cache != v1.CacheNone && diskDevice.Cache != v1.CacheDirectSync {
+				return fmt.Errorf("a sharable disk requires cache mode none or directsync, got: %v", diskDevice.Cache)
+			}
+			disk.Shareable = &api.Shareable{}
+		}
+	}
+	return nil
+}
+
+func configureLUNDevice(diskDevice *v1.Disk, disk *api.Disk, prefixMap map[string]deviceNamer) {
+	var unit int
+	disk.Device = "lun"
+	disk.Target.Bus = diskDevice.LUN.Bus
+	disk.Target.Device, unit = makeDeviceName(diskDevice.Name, diskDevice.LUN.Bus, prefixMap)
+	if diskDevice.LUN.Bus == "scsi" {
+		assignDiskToSCSIController(disk, unit)
+	}
+	disk.ReadOnly = toAPIReadOnly(diskDevice.LUN.ReadOnly)
+	if diskDevice.LUN.Reservation {
+		setReservation(disk)
+	}
+}
+
+func configureCDRomDevice(diskDevice *v1.Disk, disk *api.Disk, prefixMap map[string]deviceNamer) {
+	disk.Device = "cdrom"
+	disk.Target.Tray = string(diskDevice.CDRom.Tray)
+	disk.Target.Bus = diskDevice.CDRom.Bus
+	disk.Target.Device, _ = makeDeviceName(diskDevice.Name, diskDevice.CDRom.Bus, prefixMap)
+	if diskDevice.CDRom.ReadOnly != nil {
+		disk.ReadOnly = toAPIReadOnly(*diskDevice.CDRom.ReadOnly)
+	} else {
+		disk.ReadOnly = toAPIReadOnly(true)
+	}
 }
 
 func getDefaultDiskDriverStatistics() *api.DiskDriverStatistics {
@@ -377,23 +421,28 @@ func (d DiskConfigurator) convertV1VolumeToAPIDisk(
 	if source.EmptyDisk != nil {
 		return convertV1EmptyDiskSourceToAPIDisk(source.Name, source.EmptyDisk, disk)
 	}
-	if source.ConfigMap != nil {
-		return convertV1ConfigToAPIDisk(source.Name, disk, config.ConfigMap)
-	}
-	if source.Secret != nil {
-		return convertV1ConfigToAPIDisk(source.Name, disk, config.Secret)
-	}
-	if source.DownwardAPI != nil {
-		return convertV1ConfigToAPIDisk(source.Name, disk, config.DownwardAPI)
-	}
-	if source.ServiceAccount != nil {
-		return convertV1ConfigToAPIDisk(source.Name, disk, config.ServiceAccount)
+	if configType, ok := configVolumeType(source); ok {
+		return convertV1ConfigToAPIDisk(source.Name, disk, configType)
 	}
 	if source.DownwardMetrics != nil {
 		return convertV1DownwardMetricSourceToAPIDisk(disk, d.virtioModel)
 	}
 
 	return fmt.Errorf("disk %s references an unsupported source", disk.Alias.GetName())
+}
+
+func configVolumeType(source *v1.Volume) (config.Type, bool) {
+	switch {
+	case source.ConfigMap != nil:
+		return config.ConfigMap, true
+	case source.Secret != nil:
+		return config.Secret, true
+	case source.DownwardAPI != nil:
+		return config.DownwardAPI, true
+	case source.ServiceAccount != nil:
+		return config.ServiceAccount, true
+	}
+	return "", false
 }
 
 func (d DiskConfigurator) convertV1HotplugVolumeToAPIDisk(source *v1.Volume, disk *api.Disk) error {
