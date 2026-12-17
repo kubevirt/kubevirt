@@ -88,13 +88,8 @@ func (mutator *VMsMutator) Mutate(ar *admissionv1.AdmissionReview) *admissionv1.
 	// Set VM defaults
 	log.Log.Object(vm).V(4).Info("Apply defaults")
 
-	defaults.SetVirtualMachineDefaults(vm, mutator.ClusterConfig, mutator.virtClient)
-
-	if ar.Request.Operation == admissionv1.Create {
-		if defaults.SupportsPCIeHotplug(&vm.Spec.Template.Spec) {
-			setDefaultPciTopologyVersion(&vm.Spec.Template.ObjectMeta)
-		}
-	}
+	defaults.SetVirtualMachineCoreDefaults(vm, mutator.ClusterConfig, mutator.virtClient)
+	applyDefaultStackVMMutations(vm, mutator.ClusterConfig, ar.Request.Operation)
 
 	patchBytes, err := patch.New(
 		patch.WithReplace("/spec", vm.Spec),
@@ -116,6 +111,15 @@ func (mutator *VMsMutator) Mutate(ar *admissionv1.AdmissionReview) *admissionv1.
 		Allowed:   true,
 		Patch:     patchBytes,
 		PatchType: &jsonPatchType,
+	}
+}
+
+// applyDefaultStackVMMutations keeps the machine type and its dependent PCI
+// topology annotation together. Core mutation must resolve architecture first.
+func applyDefaultStackVMMutations(vm *v1.VirtualMachine, config *virtconfig.ClusterConfig, operation admissionv1.Operation) {
+	defaults.SetVirtualMachineDefaultStackDefaults(vm, config)
+	if operation == admissionv1.Create && defaults.SupportsPCIeHotplug(&vm.Spec.Template.Spec) {
+		setDefaultPciTopologyVersion(&vm.Spec.Template.ObjectMeta)
 	}
 }
 
