@@ -186,9 +186,8 @@ func getCpuSetPath(manager Manager, cpusetFile string) (string, error) {
 // Socket is optional and makes the execution faster
 func detectVMIsolation(vm *v1.VirtualMachineInstance) (isolationRes isolation.IsolationResult, err error) {
 	const detectionErrFormat = "cannot detect vm \"%s\", err: %v"
-	detector := isolation.NewSocketBasedIsolationDetector()
 
-	isolationRes, err = detector.Detect(vm)
+	isolationRes, err = isolation.Detect(vm)
 
 	if err != nil {
 		return nil, fmt.Errorf(detectionErrFormat, vm.Name, err)

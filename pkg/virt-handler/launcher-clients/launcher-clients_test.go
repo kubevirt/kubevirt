@@ -116,7 +116,7 @@ var _ = Describe("GetVerifiedLauncherClient FindSocket check", func() {
 			_ = os.Unsetenv("NODE_NAME")
 		})
 
-		manager = NewLauncherClientsManager(nil, nil, nil)
+		manager = NewLauncherClientsManager(nil, nil)
 	})
 
 	It("should succeed when Ping succeed without checking the socket", func() {
@@ -204,7 +204,7 @@ var _ = Describe("LastKnownUID", func() {
 			virtcache.NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()),
 		)
 
-		manager := NewLauncherClientsManager(nil, nil, ghostRecordStore)
+		manager := NewLauncherClientsManager(nil, ghostRecordStore)
 
 		Expect(ghostRecordStore.Add("testNS", "test", "test", "uid")).To(Succeed())
 		Expect(manager.LastKnownUID("testNS", "test")).To(Equal(types.UID("uid")))
@@ -215,7 +215,7 @@ var _ = Describe("LastKnownUID", func() {
 			virtcache.NewIterableCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()),
 		)
 
-		manager := NewLauncherClientsManager(nil, nil, ghostRecordStore)
+		manager := NewLauncherClientsManager(nil, ghostRecordStore)
 
 		Expect(manager.LastKnownUID("testNS", "test")).To(Equal(types.UID("")))
 	})

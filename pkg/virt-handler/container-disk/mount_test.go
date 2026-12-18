@@ -36,7 +36,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	gomega_types "github.com/onsi/gomega/types"
-	gomock "go.uber.org/mock/gomock"
 
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 
@@ -78,16 +77,19 @@ var _ = Describe("ContainerDisk", func() {
 		})
 	})
 
-	detectsSocket := func(detector *isolation.MockPodIsolationDetector) {
-		detector.EXPECT().DetectForSocket("someting").Return(nil, nil)
+	detectsSocket := func(socket string) (*isolation.RealIsolationResult, error) {
+		Expect(socket).To(Equal("someting"))
+		return nil, nil
 	}
 
-	noSocketDetected := func(detector *isolation.MockPodIsolationDetector) {
-		detector.EXPECT().DetectForSocket("someting").Return(nil, fmt.Errorf("Not Found"))
+	noSocketDetected := func(socket string) (*isolation.RealIsolationResult, error) {
+		Expect(socket).To(Equal("someting"))
+		return nil, fmt.Errorf("Not Found")
 	}
 
-	detectForSocketNotCalled := func(detector *isolation.MockPodIsolationDetector) {
-		detector.EXPECT().DetectForSocket(gomock.Any()).Times(0)
+	detectForSocketNotCalled := func(_ string) (*isolation.RealIsolationResult, error) {
+		Fail("socket detection should not be called")
+		return nil, nil
 	}
 
 	Context("checking if containerDisks are ready", func() {
@@ -102,15 +104,12 @@ var _ = Describe("ContainerDisk", func() {
 
 		DescribeTable("should", func(
 			pathGetter containerdisk.SocketPathGetter,
-			mockSetup func(*isolation.MockPodIsolationDetector),
+			detectForSocket SocketIsolationDetector,
 			addedDelay time.Duration,
 			errorMatcher gomega_types.GomegaMatcher,
 			shouldBeReady bool,
 		) {
-			ctrl := gomock.NewController(GinkgoT())
-			mockIsolationDetector := isolation.NewMockPodIsolationDetector(ctrl)
-			m.podIsolationDetector = mockIsolationDetector
-			mockSetup(mockIsolationDetector)
+			m.detectForSocket = detectForSocket
 
 			m.socketPathGetter = pathGetter
 			ready, err := m.ContainerDisksReady(vmi, time.Now().Add(addedDelay))
@@ -178,15 +177,12 @@ var _ = Describe("ContainerDisk", func() {
 
 			DescribeTable("should", func(
 				pathGetter containerdisk.KernelBootSocketPathGetter,
-				mockSetup func(*isolation.MockPodIsolationDetector),
+				detectForSocket SocketIsolationDetector,
 				addedDelay time.Duration,
 				errorMatcher gomega_types.GomegaMatcher,
 				shouldBeReady bool,
 			) {
-				ctrl := gomock.NewController(GinkgoT())
-				mockIsolationDetector := isolation.NewMockPodIsolationDetector(ctrl)
-				m.podIsolationDetector = mockIsolationDetector
-				mockSetup(mockIsolationDetector)
+				m.detectForSocket = detectForSocket
 
 				m.kernelBootSocketPathGetter = pathGetter
 				ready, err := m.ContainerDisksReady(vmi, time.Now().Add(addedDelay))

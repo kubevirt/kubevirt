@@ -164,14 +164,12 @@ var _ = Describe("VirtualMachineInstance", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(f.Close()).To(Succeed())
 
-		mockIsolationResult := isolation.NewMockIsolationResult(ctrl)
-		mockIsolationResult.EXPECT().Pid().Return(1).AnyTimes()
 		rootDir, err := safepath.JoinAndResolveWithRelativeRoot(vmiShareDir)
 		Expect(err).ToNot(HaveOccurred())
-		mockIsolationResult.EXPECT().MountRoot().Return(rootDir, nil).AnyTimes()
 
-		mockIsolationDetector := isolation.NewMockPodIsolationDetector(ctrl)
-		mockIsolationDetector.EXPECT().Detect(gomock.Any()).Return(mockIsolationResult, nil).AnyTimes()
+		detect := func(_ *v1.VirtualMachineInstance) (*isolation.RealIsolationResult, error) {
+			return isolation.NewIsolationResult(1, 0).(*isolation.RealIsolationResult), nil
+		}
 
 		mockContainerDiskMounter = containerdisk.NewMockMounter(ctrl)
 		mockHotplugVolumeMounter = hotplugvolume.NewMockVolumeMounter(ctrl)
@@ -203,7 +201,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			domainInformer,
 			10,
 			config,
-			mockIsolationDetector,
+			detect,
 			migrationProxy,
 			fakeDownwardMetricsManager,
 			nil, // capabilities
@@ -213,11 +211,14 @@ var _ = Describe("VirtualMachineInstance", func() {
 			cbtHandler,
 			nil,
 			&noopNodeHookExecutor{},
-			container_disk.NewMounter(mockIsolationDetector, checkpoint.NewSimpleCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()), config),
+			container_disk.NewMounter(checkpoint.NewSimpleCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()), config),
 			mockHotplugVolumeMounter,
 		)
 		controller.getCgroupManager = func(_ *v1.VirtualMachineInstance, _ string, _ hypervisor.HypervisorNodeInformation, _ bool) (cgroup.Manager, error) {
 			return mockCgroupManager, nil
+		}
+		controller.mountRoot = func(_ *isolation.RealIsolationResult) (*safepath.Path, error) {
+			return rootDir, nil
 		}
 		arbiter = newTestArbiter(controller.BaseController, map[role]vmiController{roleVM: controller})
 
@@ -1598,14 +1599,14 @@ var _ = Describe("VirtualMachineInstance", func() {
 			const fsName = "test-fs"
 
 			var (
-				isolationResult isolation.IsolationResult
+				isolationResult *isolation.RealIsolationResult
 				vmi             *v1.VirtualMachineInstance
 			)
 
 			BeforeEach(func() {
 				vmi = libvmi.New(withFilesystemDevice(fsName))
 				var err error
-				isolationResult, err = controller.podIsolationDetector.Detect(vmi)
+				isolationResult, err = controller.detect(vmi)
 				Expect(err).ToNot(HaveOccurred())
 			})
 

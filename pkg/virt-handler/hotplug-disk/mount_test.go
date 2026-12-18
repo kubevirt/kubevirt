@@ -753,10 +753,8 @@ var _ = Describe("HotplugVolume", func() {
 			deviceBasePath = func(podUID types.UID, kubeletPodDir string) (*safepath.Path, error) {
 				return volumeDir, nil
 			}
-			isolationDetector = func() isolation.PodIsolationDetector {
-				return &mockIsolationDetector{
-					pid: os.Getpid(),
-				}
+			isolationDetector = func(_ string) (isolation.IsolationResult, error) {
+				return isolation.NewIsolationResult(os.Getpid(), 0), nil
 			}
 		})
 
@@ -797,10 +795,8 @@ var _ = Describe("HotplugVolume", func() {
 		It("getSourcePodFile should return error if iso detection returns error", func() {
 			_, err := newDir(tempDir, "ghfjk", "volumes")
 			Expect(err).ToNot(HaveOccurred())
-			isolationDetector = func() isolation.PodIsolationDetector {
-				return &mockIsolationDetector{
-					pid: 9999,
-				}
+			isolationDetector = func(_ string) (isolation.IsolationResult, error) {
+				return nil, fmt.Errorf("isolation error")
 			}
 			_, err = m.getSourcePodFilePath("ghfjk", vmi, "")
 			Expect(err).To(HaveOccurred())
@@ -877,10 +873,8 @@ var _ = Describe("HotplugVolume", func() {
 		})
 
 		It("mountFileSystemHotplugVolume should return error if getSourcePodFilePath fails", func() {
-			isolationDetector = func() isolation.PodIsolationDetector {
-				return &mockIsolationDetector{
-					pid: 9999,
-				}
+			isolationDetector = func(_ string) (isolation.IsolationResult, error) {
+				return nil, fmt.Errorf("isolation error")
 			}
 
 			err = m.mountFileSystemHotplugVolume(vmi, "testvolume", types.UID("ghfjk"), record, false)
@@ -1009,10 +1003,8 @@ var _ = Describe("HotplugVolume", func() {
 			statDevice = func(fileName *safepath.Path) (os.FileInfo, error) {
 				return fakeStat(true, 0777, 123456), nil
 			}
-			isolationDetector = func() isolation.PodIsolationDetector {
-				return &mockIsolationDetector{
-					pid: os.Getpid(),
-				}
+			isolationDetector = func(_ string) (isolation.IsolationResult, error) {
+				return isolation.NewIsolationResult(os.Getpid(), 0), nil
 			}
 		})
 
@@ -1377,31 +1369,6 @@ var _ = Describe("HotplugVolume", func() {
 	})
 
 })
-
-type mockIsolationDetector struct {
-	pid  int
-	ppid int
-	err  error
-}
-
-func (i *mockIsolationDetector) Detect(_ *v1.VirtualMachineInstance) (isolation.IsolationResult, error) {
-	return isolation.NewIsolationResult(i.pid, i.ppid), i.err
-}
-
-func (i *mockIsolationDetector) DetectForSocket(_ string) (isolation.IsolationResult, error) {
-	if i.pid != 9999 {
-		return isolation.NewIsolationResult(i.pid, i.ppid), nil
-	}
-	return nil, fmt.Errorf("isolation error")
-}
-
-func (i *mockIsolationDetector) Allowlist(_ []string) isolation.PodIsolationDetector {
-	return i
-}
-
-func (i *mockIsolationDetector) AdjustResources(_ *v1.VirtualMachineInstance, _ *string) error {
-	return nil
-}
 
 func newFile(baseDir string, elems ...string) (*safepath.Path, error) {
 	targetPath := filepath.Join(append([]string{baseDir}, elems...)...)
