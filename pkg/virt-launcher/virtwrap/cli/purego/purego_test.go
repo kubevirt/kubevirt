@@ -297,15 +297,17 @@ func domainRecord(name string, id uint32) []byte {
 }
 
 func writeScreenshot(conn net.Conn, proc, serial uint32) bool {
-	if _, err := conn.Write(packet(proc, serial, statusOK, nil)); err != nil {
+	// virtqemud sends the MIME type in the procedure reply, then the image
+	// as stream packets, then an empty stream terminator.
+	mime := xdrU32(1)
+	mime = append(mime, xdrString("image/png")...)
+	if _, err := conn.Write(packet(proc, serial, statusOK, mime)); err != nil {
 		return false
 	}
 	if _, err := conn.Write(typedPacket(proc, serial, streamType, statusContinue, []byte("PNG"))); err != nil {
 		return false
 	}
-	mime := xdrU32(1)
-	mime = append(mime, xdrString("image/png")...)
-	_, err := conn.Write(packet(proc, serial, statusOK, mime))
+	_, err := conn.Write(typedPacket(proc, serial, streamType, statusOK, nil))
 	return err == nil
 }
 

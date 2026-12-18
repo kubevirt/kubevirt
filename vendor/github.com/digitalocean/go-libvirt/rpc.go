@@ -261,6 +261,70 @@ func (l *Libvirt) deregisterAll() {
 	}
 }
 
+// ReadDomainScreenshot takes a screenshot. virtqemud sends the MIME type in
+// the procedure reply and the image bytes as following stream packets. The
+// generated DomainScreenshot decodes the MIME type from the stream terminator,
+// which is empty.
+func (l *Libvirt) ReadDomainScreenshot(dom Domain, screen, flags uint32, dst io.Writer) (string, error) {
+	buf, err := encode(&DomainScreenshotArgs{Dom: dom, Screen: screen, Flags: flags})
+	if err != nil {
+		return "", err
+	}
+	serial := l.serial()
+	c := make(chan response)
+	l.register(serial, c)
+	defer func() {
+		l.cmux.Lock()
+		defer l.cmux.Unlock()
+		l.deregister(serial)
+	}()
+	if err := l.socket.SendPacket(serial, constants.ProcDomainScreenshot, constants.Program, buf, socket.Call, socket.StatusOK); err != nil {
+		return "", err
+	}
+	first, err := l.getResponse(c)
+	if err != nil {
+		return "", err
+	}
+	mime := ""
+	if first.Status == socket.StatusContinue {
+		if dst != nil && len(first.Payload) > 0 {
+			if _, err := dst.Write(first.Payload); err != nil {
+				return "", err
+			}
+		}
+	} else {
+		mime, err = optStringPayload(first.Payload)
+		if err != nil {
+			return "", err
+		}
+	}
+	final, err := l.processIncomingStream(c, dst)
+	if err != nil {
+		return "", err
+	}
+	if mime == "" {
+		mime, err = optStringPayload(final.Payload)
+		if err != nil {
+			return "", err
+		}
+	}
+	return mime, nil
+}
+
+func optStringPayload(payload []byte) (string, error) {
+	if len(payload) == 0 {
+		return "", nil
+	}
+	var value OptString
+	if _, err := xdr.NewDecoder(bytes.NewReader(payload)).Decode(&value); err != nil {
+		return "", err
+	}
+	if len(value) == 0 {
+		return "", nil
+	}
+	return value[0], nil
+}
+
 // DomainFdAssociateFiles sends REMOTE_PROC_DOMAIN_FD_ASSOCIATE together with
 // the file descriptors. The generated DomainFdAssociate method cannot, because
 // its arguments do not include the descriptors.
