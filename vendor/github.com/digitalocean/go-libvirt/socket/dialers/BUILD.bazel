@@ -11,7 +11,7 @@ go_library(
     ],
     importmap = "kubevirt.io/kubevirt/vendor/github.com/digitalocean/go-libvirt/socket/dialers",
     importpath = "github.com/digitalocean/go-libvirt/socket/dialers",
-    visibility = ["//vendor/github.com/digitalocean/go-libvirt:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = [
         "//vendor/golang.org/x/crypto/ssh:go_default_library",
         "//vendor/golang.org/x/crypto/ssh/agent:go_default_library",
