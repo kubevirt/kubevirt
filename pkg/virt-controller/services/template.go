@@ -526,6 +526,9 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 		if t.clusterConfig.IsFeatureGateEnabled(featuregate.ARM64SecureBoot) {
 			args = append(args, "--arm64-secure-boot")
 		}
+		if t.clusterConfig.IsFeatureGateEnabled(featuregate.LibvirtGoClient) {
+			args = append(args, "--libvirt-client=go")
+		}
 		if customDebugFilters, exists := vmi.Annotations[v1.CustomLibvirtLogFiltersAnnotation]; exists {
 			log.Log.Object(vmi).Infof("Applying custom debug filters for vmi %s: %s", vmi.Name, customDebugFilters)
 			args = append(args, "--libvirt-log-filters", customDebugFilters)
