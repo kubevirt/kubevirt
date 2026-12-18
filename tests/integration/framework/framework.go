@@ -41,6 +41,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-controller/services"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/vm"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/vmi"
+	workloadupdater "kubevirt.io/kubevirt/pkg/virt-controller/watch/workload-updater"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
 )
@@ -51,6 +52,7 @@ const (
 
 	launcherQemuTimeout = 240
 	launcherSubGID      = 107
+	launcherImage       = "virt-launcher:latest"
 	controllerWorkers   = 3
 	namespaceSuffixLen  = 8
 	startupTimeout      = time.Minute
@@ -86,14 +88,16 @@ type Framework struct {
 	k8sClient     kubernetes.Interface
 	dynamicClient dynamic.Interface
 
-	vmController  *vm.Controller
-	vmiController *vmi.Controller
+	vmController    *vm.Controller
+	vmiController   *vmi.Controller
+	workloadUpdater *workloadupdater.WorkloadUpdateController
 
 	podSimulator    *PodSimulator
 	kvConfig        *v1.KubeVirtConfiguration
 	webhooksEnabled bool
 	webhookServer   *http.Server
 	webhookDone     chan struct{}
+	workloadUpdates bool
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -149,6 +153,9 @@ func (f *Framework) Start(ctx context.Context) {
 
 	f.vmiController = buildVMIController(f.virtClient, factory, clusterConfig, recorder)
 	f.vmController = buildVMController(f.virtClient, factory, clusterConfig, recorder)
+	if f.workloadUpdates {
+		f.startWorkloadUpdater(factory, clusterConfig, recorder)
+	}
 	f.podSimulator = NewPodSimulator(f.k8sClient, factory.KubeVirtPod(), testNodeName)
 
 	var syncs []cache.InformerSynced
@@ -343,7 +350,7 @@ func buildVMIController(
 ) *vmi.Controller {
 	GinkgoHelper()
 	templateService := services.NewTemplateService(
-		"virt-launcher:latest",
+		launcherImage,
 		launcherQemuTimeout,
 		"/var/run/kubevirt",
 		"/var/run/kubevirt-ephemeral-disks",
@@ -456,6 +463,9 @@ func (f *Framework) createSeedData(ctx context.Context) {
 		},
 	}, metav1.CreateOptions{})
 	Expect(err).NotTo(HaveOccurred(), "failed to create node")
+	if f.workloadUpdates {
+		f.createWorkloadUpdateKubeVirt(ctx)
+	}
 }
 
 func loadCRDs() ([]*extv1.CustomResourceDefinition, error) {
