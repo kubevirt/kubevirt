@@ -22,6 +22,7 @@ go_library(
         "//pkg/storage/backend-storage:go_default_library",
         "//pkg/storage/snapshotoverlay:go_default_library",
         "//pkg/storage/types:go_default_library",
+        "//pkg/storage/types/dvtemplate:go_default_library",
         "//pkg/storage/utilityvolume:go_default_library",
         "//pkg/storage/utils:go_default_library",
         "//pkg/util/gvk:go_default_library",
