@@ -21,6 +21,7 @@ package purego
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	golibvirt "github.com/digitalocean/go-libvirt"
@@ -176,8 +177,9 @@ func (d *Domain) MigrateSetMaxDowntime(downtime uint64, flags uint32) error {
 	return asLibvirtError(d.conn.lv.DomainMigrateSetMaxDowntime(d.dom, downtime, flags))
 }
 
-func (d *Domain) MigrateToURI3(string, *libvirt.DomainMigrateParameters, libvirt.DomainMigrateFlags) error {
-	return unsupported("MigrateToURI3")
+func (d *Domain) MigrateToURI3(uri string, params *libvirt.DomainMigrateParameters, flags libvirt.DomainMigrateFlags) error {
+	_, err := d.conn.lv.DomainMigratePerform3Params(d.dom, golibvirt.OptString{uri}, migrateTypedParams(params), nil, golibvirt.DomainMigrateFlags(flags))
+	return asLibvirtError(err)
 }
 
 func (d *Domain) FSFreeze(mounts []string, flags uint32) error {
@@ -283,38 +285,82 @@ func optString(value string) golibvirt.OptString {
 	return golibvirt.OptString{value}
 }
 
-func (d *Domain) GetBlockInfo(string, uint32) (*libvirt.DomainBlockInfo, error) {
-	return nil, unsupported("GetBlockInfo")
+func (d *Domain) GetBlockInfo(disk string, flags uint32) (*libvirt.DomainBlockInfo, error) {
+	allocation, capacity, physical, err := d.conn.lv.DomainGetBlockInfo(d.dom, disk, flags)
+	if err != nil {
+		return nil, asLibvirtError(err)
+	}
+	return &libvirt.DomainBlockInfo{Allocation: allocation, Capacity: capacity, Physical: physical}, nil
 }
 
-func (d *Domain) GetGuestInfo(libvirt.DomainGuestInfoTypes, uint32) (*libvirt.DomainGuestInfo, error) {
-	return nil, unsupported("GetGuestInfo")
+func (d *Domain) GetGuestInfo(types libvirt.DomainGuestInfoTypes, flags uint32) (*libvirt.DomainGuestInfo, error) {
+	params, err := d.conn.lv.DomainGetGuestInfo(d.dom, uint32(types), flags)
+	if err != nil {
+		return nil, asLibvirtError(err)
+	}
+	return guestInfoFromParams(params), nil
 }
 
-func (d *Domain) GetDiskErrors(uint32) ([]libvirt.DomainDiskError, error) {
-	return nil, unsupported("GetDiskErrors")
+func (d *Domain) GetDiskErrors(flags uint32) ([]libvirt.DomainDiskError, error) {
+	const maxErrors = 256
+	found, _, err := d.conn.lv.DomainGetDiskErrors(d.dom, maxErrors, flags)
+	if err != nil {
+		return nil, asLibvirtError(err)
+	}
+	out := make([]libvirt.DomainDiskError, len(found))
+	for i, diskErr := range found {
+		out[i] = libvirt.DomainDiskError{
+			Disk:  diskErr.Disk,
+			Error: libvirt.DomainDiskErrorCode(diskErr.RemoteError),
+		}
+	}
+	return out, nil
 }
 
-func (d *Domain) GetLaunchSecurityInfo(uint32) (*libvirt.DomainLaunchSecurityParameters, error) {
-	return nil, unsupported("GetLaunchSecurityInfo")
+func (d *Domain) GetLaunchSecurityInfo(flags uint32) (*libvirt.DomainLaunchSecurityParameters, error) {
+	params, err := d.conn.lv.DomainGetLaunchSecurityInfo(d.dom, flags)
+	if err != nil {
+		return nil, asLibvirtError(err)
+	}
+	return launchSecurityFromParams(params), nil
 }
 
-func (d *Domain) SetLaunchSecurityState(*libvirt.DomainLaunchSecurityStateParameters, uint32) error {
-	return unsupported("SetLaunchSecurityState")
+func (d *Domain) SetLaunchSecurityState(params *libvirt.DomainLaunchSecurityStateParameters, flags uint32) error {
+	return asLibvirtError(d.conn.lv.DomainSetLaunchSecurityState(d.dom, launchSecurityStateParams(params), flags))
 }
 
-func (d *Domain) FDAssociate(string, []os.File, libvirt.DomainFDAssociateFlags) error {
-	return unsupported("FDAssociate")
+func (d *Domain) FDAssociate(name string, files []os.File, flags libvirt.DomainFDAssociateFlags) error {
+	return asLibvirtError(d.conn.lv.DomainFdAssociateFiles(d.dom, name, uint32(flags), files))
 }
 
-func (d *Domain) Screenshot(*libvirt.Stream, uint32, uint32) (string, error) {
-	return "", unsupported("Screenshot")
+func (d *Domain) Screenshot(stream cli.Stream, screen, flags uint32) (string, error) {
+	writer, ok := stream.(interface {
+		io.Writer
+	})
+	if stream == nil || !ok {
+		return "", fmt.Errorf("pure-go libvirt client: screenshot stream is not writable")
+	}
+	mime, err := d.conn.lv.DomainScreenshot(d.dom, writer, screen, flags)
+	if err != nil {
+		return "", asLibvirtError(err)
+	}
+	if len(mime) == 0 {
+		return "", nil
+	}
+	return mime[0], nil
 }
 
-func (d *Domain) CreateCheckpointXML(string, libvirt.DomainCheckpointCreateFlags) (*libvirt.DomainCheckpoint, error) {
-	return nil, unsupported("CreateCheckpointXML")
+func (d *Domain) CreateCheckpointXML(xmlConfig string, flags libvirt.DomainCheckpointCreateFlags) (*libvirt.DomainCheckpoint, error) {
+	// Callers free the returned cgo object. This client has nothing to free.
+	if _, err := d.conn.lv.DomainCheckpointCreateXML(d.dom, xmlConfig, uint32(flags)); err != nil {
+		return nil, asLibvirtError(err)
+	}
+	return nil, nil
 }
 
-func (d *Domain) CreateSnapshotXML(string, libvirt.DomainSnapshotCreateFlags) (*libvirt.DomainSnapshot, error) {
-	return nil, unsupported("CreateSnapshotXML")
+func (d *Domain) CreateSnapshotXML(xmlConfig string, flags libvirt.DomainSnapshotCreateFlags) (*libvirt.DomainSnapshot, error) {
+	if _, err := d.conn.lv.DomainSnapshotCreateXML(d.dom, xmlConfig, uint32(flags)); err != nil {
+		return nil, asLibvirtError(err)
+	}
+	return nil, nil
 }

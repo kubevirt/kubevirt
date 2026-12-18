@@ -332,8 +332,7 @@ const (
 	//
 	// LibvirtGoClient makes virt-launcher talk to virtqemud with a pure-Go
 	// RPC client instead of the cgo libvirt bindings. The cgo client remains
-	// the default. Live migration, domain stats, screenshots, and FDAssociate
-	// are not implemented on the pure-Go client yet.
+	// the default.
 	LibvirtGoClient = "LibvirtGoClient"
 
 	// Owner: sig-compute / @lyarwood
