@@ -2,6 +2,31 @@
 
 set -ex
 
+update_pins=false
+case "${1:-}" in
+--update-pins)
+    update_pins=true
+    shift
+    ;;
+--help)
+    echo "Usage: $0 [--update-pins]"
+    exit 0
+    ;;
+esac
+if [ "$#" -ne 0 ]; then
+    echo "Usage: $0 [--update-pins]" >&2
+    exit 1
+fi
+if [ "${update_pins}" = true ]; then
+    if [ -n "${CUSTOM_REPO}" ] || [ -n "${KUBEVIRT_CROSS_ARCH_EMULATION}" ] || [ -n "${SINGLE_ARCH}" ]; then
+        echo "--update-pins requires the standard repositories and all architectures" >&2
+        exit 1
+    fi
+    python3 hack/update-rpm-pins.py --stream "${KUBEVIRT_CENTOS_STREAM_VERSION:-9}"
+    # Reload the updated defaults, then regenerate dependencies as usual.
+    exec bash "$0"
+fi
+
 source hack/common.sh
 # Skip bootstrap and sandbox checks during rpm-deps as we're regenerating the targets
 KUBEVIRT_SKIP_BOOTSTRAP=true
@@ -18,26 +43,26 @@ CS_CONFIG="cs${KUBEVIRT_CENTOS_STREAM_VERSION}"
 # Version-specific package versions
 if [ "${KUBEVIRT_CENTOS_STREAM_VERSION}" = "10" ]; then
     # CS10 pinned versions
-    LIBVIRT_VERSION=${LIBVIRT_VERSION:-0:12.5.0-4.el10}
-    QEMU_VERSION=${QEMU_VERSION:-18:10.1.0-28.el10}
+    LIBVIRT_VERSION=${LIBVIRT_VERSION:-0:12.10.0-1.el10}
+    QEMU_VERSION=${QEMU_VERSION:-18:11.1.0-4.el10}
     SEABIOS_VERSION=${SEABIOS_VERSION:-0:1.17.0-1.el10}
-    EDK2_VERSION=${EDK2_VERSION:-0:20260221-6.el10}
-    LIBGUESTFS_VERSION=${LIBGUESTFS_VERSION:-1:1.60.1-1.el10}
-    GUESTFSTOOLS_VERSION=${GUESTFSTOOLS_VERSION:-0:1.56.0-1.el10}
+    EDK2_VERSION=${EDK2_VERSION:-0:20260821-6.el10}
+    LIBGUESTFS_VERSION=${LIBGUESTFS_VERSION:-1:1.61.6-1.el10}
+    GUESTFSTOOLS_VERSION=${GUESTFSTOOLS_VERSION:-0:1.57.6-1.el10}
     PASST_VERSION=${PASST_VERSION:-0:0^20260728.gf8df3f1-1.el10}
     VIRTIOFSD_VERSION=${VIRTIOFSD_VERSION:-0:1.13.3-2.el10}
-    SWTPM_VERSION=${SWTPM_VERSION:-0:0.9.0-6.el10}
-    LIBNBD_VERSION=${LIBNBD_VERSION:-0:1.25.7-1.el10}
+    SWTPM_VERSION=${SWTPM_VERSION:-0:0.9.1-1.el10}
+    LIBNBD_VERSION=${LIBNBD_VERSION:-0:1.25.8-1.el10}
 else
     # CS9 pinned versions
-    LIBVIRT_VERSION=${LIBVIRT_VERSION:-0:11.10.0-19.el9}
-    QEMU_VERSION=${QEMU_VERSION:-17:10.1.0-25.el9}
+    LIBVIRT_VERSION=${LIBVIRT_VERSION:-0:11.10.0-21.el9}
+    QEMU_VERSION=${QEMU_VERSION:-17:10.1.0-28.el9}
     SEABIOS_VERSION=${SEABIOS_VERSION:-0:1.16.3-6.el9}
-    EDK2_VERSION=${EDK2_VERSION:-0:20241117-8.el9}
-    LIBGUESTFS_VERSION=${LIBGUESTFS_VERSION:-1:1.54.0-9.el9}
-    GUESTFSTOOLS_VERSION=${GUESTFSTOOLS_VERSION:-0:1.52.2-5.el9}
+    EDK2_VERSION=${EDK2_VERSION:-0:20241117-11.el9}
+    LIBGUESTFS_VERSION=${LIBGUESTFS_VERSION:-1:1.54.0-11.el9}
+    GUESTFSTOOLS_VERSION=${GUESTFSTOOLS_VERSION:-0:1.52.2-6.el9}
     PASST_VERSION=${PASST_VERSION:-0:0^20260728.gf8df3f1-1.el9}
-    VIRTIOFSD_VERSION=${VIRTIOFSD_VERSION:-0:1.13.0-1.el9}
+    VIRTIOFSD_VERSION=${VIRTIOFSD_VERSION:-0:1.13.3-1.el9}
     SWTPM_VERSION=${SWTPM_VERSION:-0:0.8.0-2.el9}
     LIBNBD_VERSION=${LIBNBD_VERSION:-0:1.20.3-4.el9}
 fi
