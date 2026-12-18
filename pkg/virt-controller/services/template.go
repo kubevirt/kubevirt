@@ -88,7 +88,7 @@ type clusterConfigProvider interface {
 	GetImagePullPolicy() k8sv1.PullPolicy
 	GetNetworkBindings() map[string]v1.InterfaceBindingPlugin
 	GetMemoryOvercommit() int
-	GetCPUAllocationRatio() int
+	GetCPUAllocationRatio() float64
 	GetClusterCPUArch() string
 	GetSupportContainerRequest(typeName v1.SupportContainerType, resourceName k8sv1.ResourceName) *resource.Quantity
 	GetSupportContainerLimit(typeName v1.SupportContainerType, resourceName k8sv1.ResourceName) *resource.Quantity

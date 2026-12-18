@@ -118,14 +118,14 @@ func WithEphemeralStorageRequest() ResourceRendererOption {
 	}
 }
 
-func WithoutDedicatedCPU(vmi *v1.VirtualMachineInstance, cpuAllocationRatio int, withCPULimits bool) ResourceRendererOption {
+func WithoutDedicatedCPU(vmi *v1.VirtualMachineInstance, cpuAllocationRatio float64, withCPULimits bool) ResourceRendererOption {
 	return func(renderer *ResourceRenderer) {
 		cpu := vmi.Spec.Domain.CPU
 		vcpus := calcVCPUs(cpu)
 		ioThreadCPUs := hardware.GetIOThreadsCount(vmi)
 		totalCPUs := vcpus + ioThreadCPUs // Include IO threads
 		if totalCPUs != 0 && cpuAllocationRatio > 0 {
-			val := float64(totalCPUs) / float64(cpuAllocationRatio)
+			val := float64(totalCPUs) / cpuAllocationRatio
 			vcpusStr := fmt.Sprintf("%g", val)
 			if val < 1 {
 				val *= 1000

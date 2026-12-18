@@ -1048,7 +1048,7 @@ var CRDsValidation map[string]string = map[string]string{
                     This option has no effect on VMIs that request dedicated CPUs. More information at:
                     https://kubevirt.io/user-guide/operations/node_overcommit/#node-cpu-allocation-ratio
                     Defaults to 10
-                  type: integer
+                  type: number
                 disabledFeatureGates:
                   description: |-
                     DisabledFeatureGates specifies a list of experimental feature gates to disable.

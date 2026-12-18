@@ -21067,8 +21067,8 @@ func schema_kubevirtio_api_core_v1_DeveloperConfiguration(ref common.ReferenceCa
 					"pvcTolerateLessSpaceUpToPercent": {
 						SchemaProps: spec.SchemaProps{
 							Description: "LessPVCSpaceToleration determines how much smaller, in percentage, disk PVCs are allowed to be compared to the requested size (to account for various overheads). Defaults to 10",
-							Type:        []string{"integer"},
-							Format:      "int32",
+							Type:        []string{"number"},
+							Format:      "double",
 						},
 					},
 					"minimumReservePVCBytes": {
