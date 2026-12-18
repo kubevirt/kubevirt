@@ -21,18 +21,18 @@ package purego
 
 import (
 	golibvirt "github.com/digitalocean/go-libvirt"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
-func guestInfoFromParams(params []golibvirt.TypedParam) *libvirt.DomainGuestInfo {
-	info := &libvirt.DomainGuestInfo{}
+func guestInfoFromParams(params []golibvirt.TypedParam) *lv.DomainGuestInfo {
+	info := &lv.DomainGuestInfo{}
 	userCount := indexedCount(params, golibvirt.DomainGuestInfoUserCount)
 	ifCount := indexedCount(params, golibvirt.DomainGuestInfoIfCount)
 	if userCount > 0 {
-		info.Users = make([]libvirt.DomainGuestInfoUser, userCount)
+		info.Users = make([]lv.DomainGuestInfoUser, userCount)
 	}
 	if ifCount > 0 {
-		info.Interfaces = make([]libvirt.DomainGuestInfoInterface, ifCount)
+		info.Interfaces = make([]lv.DomainGuestInfoInterface, ifCount)
 	}
 	addrCounts := map[int]int{}
 	for _, param := range params {
@@ -44,7 +44,7 @@ func guestInfoFromParams(params []golibvirt.TypedParam) *libvirt.DomainGuestInfo
 	}
 	for n, count := range addrCounts {
 		info.Interfaces = grow(info.Interfaces, n)
-		info.Interfaces[n].Addrs = make([]libvirt.DomainGuestInfoIPAddress, count)
+		info.Interfaces[n].Addrs = make([]lv.DomainGuestInfoIPAddress, count)
 	}
 
 	for _, param := range params {
@@ -53,53 +53,53 @@ func guestInfoFromParams(params []golibvirt.TypedParam) *libvirt.DomainGuestInfo
 	return info
 }
 
-func applyGuestInfo(info *libvirt.DomainGuestInfo, param golibvirt.TypedParam) {
+func applyGuestInfo(info *lv.DomainGuestInfo, param golibvirt.TypedParam) {
 	switch param.Field {
 	case golibvirt.DomainGuestInfoHostnameHostname:
 		info.Hostname, info.HostnameSet = stringParam(param.Value)
 		return
 	case golibvirt.DomainGuestInfoOsID:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.ID, os.IDSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.ID, os.IDSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsName:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.Name, os.NameSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.Name, os.NameSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsPrettyName:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.PrettyName, os.PrettyNameSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.PrettyName, os.PrettyNameSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsVersion:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.Version, os.VersionSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.Version, os.VersionSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsVersionID:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.VersionID, os.VersionIDSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.VersionID, os.VersionIDSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsKernelRelease:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.KernelRelease, os.KernelReleaseSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.KernelRelease, os.KernelReleaseSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsKernelVersion:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.KernelVersion, os.KernelVersionSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.KernelVersion, os.KernelVersionSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoOsMachine:
-		setOS(info, func(os *libvirt.DomainGuestInfoOS) { os.Machine, os.MachineSet = stringParam(param.Value) })
+		setOS(info, func(os *lv.DomainGuestInfoOS) { os.Machine, os.MachineSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoTimezoneName:
-		setTimeZone(info, func(zone *libvirt.DomainGuestInfoTimeZone) { zone.Name, zone.NameSet = stringParam(param.Value) })
+		setTimeZone(info, func(zone *lv.DomainGuestInfoTimeZone) { zone.Name, zone.NameSet = stringParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoTimezoneOffset:
-		setTimeZone(info, func(zone *libvirt.DomainGuestInfoTimeZone) {
+		setTimeZone(info, func(zone *lv.DomainGuestInfoTimeZone) {
 			if value, ok := intParam(param.Value); ok {
 				zone.Offset, zone.OffsetSet = value, true
 			}
 		})
 		return
 	case golibvirt.DomainGuestInfoLoad1m:
-		setLoad(info, func(load *libvirt.DomainGuestInfoLoad) { load.Load1M, load.Load1MSet = floatParam(param.Value) })
+		setLoad(info, func(load *lv.DomainGuestInfoLoad) { load.Load1M, load.Load1MSet = floatParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoLoad5m:
-		setLoad(info, func(load *libvirt.DomainGuestInfoLoad) { load.Load5M, load.Load5MSet = floatParam(param.Value) })
+		setLoad(info, func(load *lv.DomainGuestInfoLoad) { load.Load5M, load.Load5MSet = floatParam(param.Value) })
 		return
 	case golibvirt.DomainGuestInfoLoad15m:
-		setLoad(info, func(load *libvirt.DomainGuestInfoLoad) { load.Load15M, load.Load15MSet = floatParam(param.Value) })
+		setLoad(info, func(load *lv.DomainGuestInfoLoad) { load.Load15M, load.Load15MSet = floatParam(param.Value) })
 		return
 	}
 	if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoUserPrefix, golibvirt.DomainGuestInfoUserSuffixName); ok {
@@ -206,29 +206,29 @@ type errorString string
 
 func (e errorString) Error() string { return string(e) }
 
-func setOS(info *libvirt.DomainGuestInfo, set func(*libvirt.DomainGuestInfoOS)) {
+func setOS(info *lv.DomainGuestInfo, set func(*lv.DomainGuestInfoOS)) {
 	if info.OS == nil {
-		info.OS = &libvirt.DomainGuestInfoOS{}
+		info.OS = &lv.DomainGuestInfoOS{}
 	}
 	set(info.OS)
 }
 
-func setTimeZone(info *libvirt.DomainGuestInfo, set func(*libvirt.DomainGuestInfoTimeZone)) {
+func setTimeZone(info *lv.DomainGuestInfo, set func(*lv.DomainGuestInfoTimeZone)) {
 	if info.TimeZone == nil {
-		info.TimeZone = &libvirt.DomainGuestInfoTimeZone{}
+		info.TimeZone = &lv.DomainGuestInfoTimeZone{}
 	}
 	set(info.TimeZone)
 }
 
-func setLoad(info *libvirt.DomainGuestInfo, set func(*libvirt.DomainGuestInfoLoad)) {
+func setLoad(info *lv.DomainGuestInfo, set func(*lv.DomainGuestInfoLoad)) {
 	if info.Load == nil {
-		info.Load = &libvirt.DomainGuestInfoLoad{}
+		info.Load = &lv.DomainGuestInfoLoad{}
 	}
 	set(info.Load)
 }
 
-func launchSecurityFromParams(params []golibvirt.TypedParam) *libvirt.DomainLaunchSecurityParameters {
-	info := &libvirt.DomainLaunchSecurityParameters{}
+func launchSecurityFromParams(params []golibvirt.TypedParam) *lv.DomainLaunchSecurityParameters {
+	info := &lv.DomainLaunchSecurityParameters{}
 	for _, param := range params {
 		switch param.Field {
 		case golibvirt.DomainLaunchSecuritySevMeasurement:
@@ -258,7 +258,7 @@ func launchSecurityFromParams(params []golibvirt.TypedParam) *libvirt.DomainLaun
 	return info
 }
 
-func launchSecurityStateParams(params *libvirt.DomainLaunchSecurityStateParameters) []golibvirt.TypedParam {
+func launchSecurityStateParams(params *lv.DomainLaunchSecurityStateParameters) []golibvirt.TypedParam {
 	if params == nil {
 		return nil
 	}

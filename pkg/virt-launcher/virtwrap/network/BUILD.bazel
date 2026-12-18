@@ -21,7 +21,7 @@ go_test(
         "//vendor/github.com/onsi/ginkgo/v2:go_default_library",
         "//vendor/github.com/onsi/gomega:go_default_library",
         "//vendor/go.uber.org/mock/gomock:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
     ],
 )
 
@@ -45,6 +45,6 @@ go_library(
         "//pkg/virt-launcher/virtwrap/util:go_default_library",
         "//staging/src/kubevirt.io/api/core/v1:go_default_library",
         "//staging/src/kubevirt.io/client-go/log:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
     ],
 )

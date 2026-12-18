@@ -26,7 +26,7 @@ import (
 	"time"
 
 	golibvirt "github.com/digitalocean/go-libvirt"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/client-go/log"
 
@@ -34,12 +34,12 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/statsconv"
 )
 
-func (c *Connection) GetAllDomainStats(statsTypes libvirt.DomainStatsTypes, flags libvirt.ConnectGetAllDomainStatsFlags) ([]libvirt.DomainStats, error) {
+func (c *Connection) GetAllDomainStats(statsTypes lv.DomainStatsTypes, flags lv.ConnectGetAllDomainStatsFlags) ([]lv.DomainStats, error) {
 	records, err := c.domainStatRecords(statsTypes, flags)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]libvirt.DomainStats, len(records))
+	out := make([]lv.DomainStats, len(records))
 	for i, record := range records {
 		// The cgo *Domain handle is not available on this client. Callers that
 		// need the name, memory stats, or CPU pin map use GetDomainStats.
@@ -48,7 +48,7 @@ func (c *Connection) GetAllDomainStats(statsTypes libvirt.DomainStatsTypes, flag
 	return out, nil
 }
 
-func (c *Connection) GetDomainStats(statsTypes libvirt.DomainStatsTypes, migrateJobInfo *stats.DomainJobInfo, flags libvirt.ConnectGetAllDomainStatsFlags) ([]*stats.DomainStats, error) {
+func (c *Connection) GetDomainStats(statsTypes lv.DomainStatsTypes, migrateJobInfo *stats.DomainJobInfo, flags lv.ConnectGetAllDomainStatsFlags) ([]*stats.DomainStats, error) {
 	records, err := c.domainStatRecords(statsTypes, flags)
 	if err != nil {
 		return nil, err
@@ -65,7 +65,7 @@ func (c *Connection) GetDomainStats(statsTypes libvirt.DomainStatsTypes, migrate
 	for _, record := range records {
 		dom := &Domain{conn: c, dom: record.Dom}
 		parsed := domainStatsFromParams(record.Params)
-		memStats, err := dom.MemoryStats(uint32(libvirt.DOMAIN_MEMORY_STAT_NR), 0)
+		memStats, err := dom.MemoryStats(uint32(lv.DOMAIN_MEMORY_STAT_NR), 0)
 		if err != nil {
 			return list, err
 		}
@@ -84,9 +84,9 @@ func (c *Connection) GetDomainStats(statsTypes libvirt.DomainStatsTypes, migrate
 	return list, nil
 }
 
-func (c *Connection) GetDomainDirtyRate(calculationDuration time.Duration, flags libvirt.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
-	statsFlags := libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED
-	records, err := c.domainStatRecords(libvirt.DOMAIN_STATS_DIRTYRATE, statsFlags)
+func (c *Connection) GetDomainDirtyRate(calculationDuration time.Duration, flags lv.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
+	statsFlags := lv.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | lv.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED
+	records, err := c.domainStatRecords(lv.DOMAIN_STATS_DIRTYRATE, statsFlags)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ func (c *Connection) GetDomainDirtyRate(calculationDuration time.Duration, flags
 	deadline := time.Now().Add(time.Second)
 	var lastErr error
 	for {
-		records, err = c.domainStatRecords(libvirt.DOMAIN_STATS_DIRTYRATE, statsFlags)
+		records, err = c.domainStatRecords(lv.DOMAIN_STATS_DIRTYRATE, statsFlags)
 		if err != nil {
 			return nil, err
 		}
@@ -127,7 +127,7 @@ func (c *Connection) GetDomainDirtyRate(calculationDuration time.Duration, flags
 	return nil, fmt.Errorf("failed to get dirty rate stats: %w", lastErr)
 }
 
-func (c *Connection) domainStatRecords(statsTypes libvirt.DomainStatsTypes, flags libvirt.ConnectGetAllDomainStatsFlags) ([]golibvirt.DomainStatsRecord, error) {
+func (c *Connection) domainStatRecords(statsTypes lv.DomainStatsTypes, flags lv.ConnectGetAllDomainStatsFlags) ([]golibvirt.DomainStatsRecord, error) {
 	records, err := c.lv.ConnectGetAllDomainStats(nil, uint32(statsTypes), uint32(flags))
 	if err != nil {
 		return nil, asLibvirtError(err)
@@ -157,7 +157,7 @@ func (c *Connection) vcpuPinMap(dom golibvirt.Domain, hostCPUs int) ([][]bool, e
 		return [][]bool{}, nil
 	}
 	maplen := int32((hostCPUs + 7) / 8)
-	raw, _, err := c.lv.DomainGetVcpuPinInfo(dom, int32(nvcpus), maplen, uint32(libvirt.DOMAIN_AFFECT_CURRENT))
+	raw, _, err := c.lv.DomainGetVcpuPinInfo(dom, int32(nvcpus), maplen, uint32(lv.DOMAIN_AFFECT_CURRENT))
 	if err != nil {
 		return nil, asLibvirtError(err)
 	}
@@ -192,7 +192,7 @@ func measuredDirtyRates(records []golibvirt.DomainStatsRecord) ([]*stats.DomainS
 		if !info.CalcStatusSet {
 			return nil, fmt.Errorf("dirty rate stats calculation status is not set")
 		}
-		if info.CalcStatus != int(libvirt.DOMAIN_DIRTYRATE_MEASURED) {
+		if info.CalcStatus != int(lv.DOMAIN_DIRTYRATE_MEASURED) {
 			return nil, fmt.Errorf("dirty calc status is %d", info.CalcStatus)
 		}
 		rates = append(rates, statsconv.Convert_libvirt_DomainStatsDirtyRate_To_stats_DomainStatsDirtyRate(info))
@@ -203,19 +203,19 @@ func measuredDirtyRates(records []golibvirt.DomainStatsRecord) ([]*stats.DomainS
 	return rates, nil
 }
 
-func domainStatsFromParams(params []golibvirt.TypedParam) *libvirt.DomainStats {
-	stats := &libvirt.DomainStats{}
+func domainStatsFromParams(params []golibvirt.TypedParam) *lv.DomainStats {
+	stats := &lv.DomainStats{}
 	vcpuCount := indexedCount(params, golibvirt.DomainStatsVCPUCurrent)
 	netCount := indexedCount(params, golibvirt.DomainStatsNetCount)
 	blockCount := indexedCount(params, golibvirt.DomainStatsBlockCount)
 	if vcpuCount > 0 {
-		stats.Vcpu = make([]libvirt.DomainStatsVcpu, vcpuCount)
+		stats.Vcpu = make([]lv.DomainStatsVcpu, vcpuCount)
 	}
 	if netCount > 0 {
-		stats.Net = make([]libvirt.DomainStatsNet, netCount)
+		stats.Net = make([]lv.DomainStatsNet, netCount)
 	}
 	if blockCount > 0 {
-		stats.Block = make([]libvirt.DomainStatsBlock, blockCount)
+		stats.Block = make([]lv.DomainStatsBlock, blockCount)
 	}
 	for _, param := range params {
 		applyDomainStat(stats, param)
@@ -234,16 +234,16 @@ func indexedCount(params []golibvirt.TypedParam, field string) int {
 	return 0
 }
 
-func applyDomainStat(stats *libvirt.DomainStats, param golibvirt.TypedParam) {
+func applyDomainStat(stats *lv.DomainStats, param golibvirt.TypedParam) {
 	switch param.Field {
 	case golibvirt.DomainStatsCPUTime:
-		setU64(&stats.Cpu, func(cpu *libvirt.DomainStatsCPU) { cpu.Time, cpu.TimeSet = mustU64(param.Value) })
+		setU64(&stats.Cpu, func(cpu *lv.DomainStatsCPU) { cpu.Time, cpu.TimeSet = mustU64(param.Value) })
 	case golibvirt.DomainStatsCPUUser:
-		setU64(&stats.Cpu, func(cpu *libvirt.DomainStatsCPU) { cpu.User, cpu.UserSet = mustU64(param.Value) })
+		setU64(&stats.Cpu, func(cpu *lv.DomainStatsCPU) { cpu.User, cpu.UserSet = mustU64(param.Value) })
 	case golibvirt.DomainStatsCPUSystem:
-		setU64(&stats.Cpu, func(cpu *libvirt.DomainStatsCPU) { cpu.System, cpu.SystemSet = mustU64(param.Value) })
+		setU64(&stats.Cpu, func(cpu *lv.DomainStatsCPU) { cpu.System, cpu.SystemSet = mustU64(param.Value) })
 	case golibvirt.DomainStatsBalloonCurrent:
-		setBalloon(stats, func(balloon *libvirt.DomainStatsBalloon) { balloon.Current, balloon.CurrentSet = mustU64(param.Value) })
+		setBalloon(stats, func(balloon *lv.DomainStatsBalloon) { balloon.Current, balloon.CurrentSet = mustU64(param.Value) })
 	default:
 		if applyIndexedStat(stats, param) {
 			return
@@ -252,11 +252,11 @@ func applyDomainStat(stats *libvirt.DomainStats, param golibvirt.TypedParam) {
 	}
 }
 
-func applyIndexedStat(stats *libvirt.DomainStats, param golibvirt.TypedParam) bool {
+func applyIndexedStat(stats *lv.DomainStats, param golibvirt.TypedParam) bool {
 	if n, ok := indexOf(param.Field, golibvirt.DomainStatsVCPUPrefix, golibvirt.DomainStatsVCPUSuffixState); ok {
 		stats.Vcpu = grow(stats.Vcpu, n)
 		if value, ok := intParam(param.Value); ok {
-			stats.Vcpu[n].State = libvirt.VcpuState(value)
+			stats.Vcpu[n].State = lv.VcpuState(value)
 			stats.Vcpu[n].StateSet = true
 		}
 		return true
@@ -287,19 +287,19 @@ func applyIndexedStat(stats *libvirt.DomainStats, param golibvirt.TypedParam) bo
 	return false
 }
 
-func assignNet(stats *libvirt.DomainStats, param golibvirt.TypedParam) bool {
+func assignNet(stats *lv.DomainStats, param golibvirt.TypedParam) bool {
 	fields := []struct {
 		suffix string
-		set    func(*libvirt.DomainStatsNet, uint64)
+		set    func(*lv.DomainStatsNet, uint64)
 	}{
-		{golibvirt.DomainStatsNetSuffixRxBytes, func(n *libvirt.DomainStatsNet, v uint64) { n.RxBytes, n.RxBytesSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixRxPkts, func(n *libvirt.DomainStatsNet, v uint64) { n.RxPkts, n.RxPktsSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixRxErrs, func(n *libvirt.DomainStatsNet, v uint64) { n.RxErrs, n.RxErrsSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixRxDrop, func(n *libvirt.DomainStatsNet, v uint64) { n.RxDrop, n.RxDropSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixTxBytes, func(n *libvirt.DomainStatsNet, v uint64) { n.TxBytes, n.TxBytesSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixTxPkts, func(n *libvirt.DomainStatsNet, v uint64) { n.TxPkts, n.TxPktsSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixTxErrs, func(n *libvirt.DomainStatsNet, v uint64) { n.TxErrs, n.TxErrsSet = v, true }},
-		{golibvirt.DomainStatsNetSuffixTxDrop, func(n *libvirt.DomainStatsNet, v uint64) { n.TxDrop, n.TxDropSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixRxBytes, func(n *lv.DomainStatsNet, v uint64) { n.RxBytes, n.RxBytesSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixRxPkts, func(n *lv.DomainStatsNet, v uint64) { n.RxPkts, n.RxPktsSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixRxErrs, func(n *lv.DomainStatsNet, v uint64) { n.RxErrs, n.RxErrsSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixRxDrop, func(n *lv.DomainStatsNet, v uint64) { n.RxDrop, n.RxDropSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixTxBytes, func(n *lv.DomainStatsNet, v uint64) { n.TxBytes, n.TxBytesSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixTxPkts, func(n *lv.DomainStatsNet, v uint64) { n.TxPkts, n.TxPktsSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixTxErrs, func(n *lv.DomainStatsNet, v uint64) { n.TxErrs, n.TxErrsSet = v, true }},
+		{golibvirt.DomainStatsNetSuffixTxDrop, func(n *lv.DomainStatsNet, v uint64) { n.TxDrop, n.TxDropSet = v, true }},
 	}
 	for _, field := range fields {
 		n, ok := indexOf(param.Field, golibvirt.DomainStatsNetPrefix, field.suffix)
@@ -317,7 +317,7 @@ func assignNet(stats *libvirt.DomainStats, param golibvirt.TypedParam) bool {
 	return false
 }
 
-func assignBlock(stats *libvirt.DomainStats, param golibvirt.TypedParam) bool {
+func assignBlock(stats *lv.DomainStats, param golibvirt.TypedParam) bool {
 	if n, ok := indexOf(param.Field, golibvirt.DomainStatsBlockPrefix, golibvirt.DomainStatsBlockSuffixName); ok {
 		stats.Block = grow(stats.Block, n)
 		stats.Block[n].Name, stats.Block[n].NameSet = stringParam(param.Value)
@@ -338,20 +338,20 @@ func assignBlock(stats *libvirt.DomainStats, param golibvirt.TypedParam) bool {
 	}
 	u64Fields := []struct {
 		suffix string
-		set    func(*libvirt.DomainStatsBlock, uint64)
+		set    func(*lv.DomainStatsBlock, uint64)
 	}{
-		{golibvirt.DomainStatsBlockSuffixRdReqs, func(b *libvirt.DomainStatsBlock, v uint64) { b.RdReqs, b.RdReqsSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixRdBytes, func(b *libvirt.DomainStatsBlock, v uint64) { b.RdBytes, b.RdBytesSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixRdTimes, func(b *libvirt.DomainStatsBlock, v uint64) { b.RdTimes, b.RdTimesSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixWrReqs, func(b *libvirt.DomainStatsBlock, v uint64) { b.WrReqs, b.WrReqsSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixWrBytes, func(b *libvirt.DomainStatsBlock, v uint64) { b.WrBytes, b.WrBytesSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixWrTimes, func(b *libvirt.DomainStatsBlock, v uint64) { b.WrTimes, b.WrTimesSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixFlReqs, func(b *libvirt.DomainStatsBlock, v uint64) { b.FlReqs, b.FlReqsSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixFlTimes, func(b *libvirt.DomainStatsBlock, v uint64) { b.FlTimes, b.FlTimesSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixErrors, func(b *libvirt.DomainStatsBlock, v uint64) { b.Errors, b.ErrorsSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixAllocation, func(b *libvirt.DomainStatsBlock, v uint64) { b.Allocation, b.AllocationSet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixCapacity, func(b *libvirt.DomainStatsBlock, v uint64) { b.Capacity, b.CapacitySet = v, true }},
-		{golibvirt.DomainStatsBlockSuffixPhysical, func(b *libvirt.DomainStatsBlock, v uint64) { b.Physical, b.PhysicalSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixRdReqs, func(b *lv.DomainStatsBlock, v uint64) { b.RdReqs, b.RdReqsSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixRdBytes, func(b *lv.DomainStatsBlock, v uint64) { b.RdBytes, b.RdBytesSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixRdTimes, func(b *lv.DomainStatsBlock, v uint64) { b.RdTimes, b.RdTimesSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixWrReqs, func(b *lv.DomainStatsBlock, v uint64) { b.WrReqs, b.WrReqsSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixWrBytes, func(b *lv.DomainStatsBlock, v uint64) { b.WrBytes, b.WrBytesSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixWrTimes, func(b *lv.DomainStatsBlock, v uint64) { b.WrTimes, b.WrTimesSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixFlReqs, func(b *lv.DomainStatsBlock, v uint64) { b.FlReqs, b.FlReqsSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixFlTimes, func(b *lv.DomainStatsBlock, v uint64) { b.FlTimes, b.FlTimesSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixErrors, func(b *lv.DomainStatsBlock, v uint64) { b.Errors, b.ErrorsSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixAllocation, func(b *lv.DomainStatsBlock, v uint64) { b.Allocation, b.AllocationSet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixCapacity, func(b *lv.DomainStatsBlock, v uint64) { b.Capacity, b.CapacitySet = v, true }},
+		{golibvirt.DomainStatsBlockSuffixPhysical, func(b *lv.DomainStatsBlock, v uint64) { b.Physical, b.PhysicalSet = v, true }},
 	}
 	for _, field := range u64Fields {
 		n, ok := indexOf(param.Field, golibvirt.DomainStatsBlockPrefix, field.suffix)
@@ -369,10 +369,10 @@ func assignBlock(stats *libvirt.DomainStats, param golibvirt.TypedParam) bool {
 	return false
 }
 
-func applyDirtyRate(stats *libvirt.DomainStats, param golibvirt.TypedParam) {
-	ensureDirty := func() *libvirt.DomainStatsDirtyRate {
+func applyDirtyRate(stats *lv.DomainStats, param golibvirt.TypedParam) {
+	ensureDirty := func() *lv.DomainStatsDirtyRate {
 		if stats.DirtyRate == nil {
-			stats.DirtyRate = &libvirt.DomainStatsDirtyRate{}
+			stats.DirtyRate = &lv.DomainStatsDirtyRate{}
 		}
 		return stats.DirtyRate
 	}
@@ -400,16 +400,16 @@ func applyDirtyRate(stats *libvirt.DomainStats, param golibvirt.TypedParam) {
 	}
 }
 
-func setU64(cpu **libvirt.DomainStatsCPU, set func(*libvirt.DomainStatsCPU)) {
+func setU64(cpu **lv.DomainStatsCPU, set func(*lv.DomainStatsCPU)) {
 	if *cpu == nil {
-		*cpu = &libvirt.DomainStatsCPU{}
+		*cpu = &lv.DomainStatsCPU{}
 	}
 	set(*cpu)
 }
 
-func setBalloon(stats *libvirt.DomainStats, set func(*libvirt.DomainStatsBalloon)) {
+func setBalloon(stats *lv.DomainStats, set func(*lv.DomainStatsBalloon)) {
 	if stats.Balloon == nil {
-		stats.Balloon = &libvirt.DomainStatsBalloon{}
+		stats.Balloon = &lv.DomainStatsBalloon{}
 	}
 	set(stats.Balloon)
 }

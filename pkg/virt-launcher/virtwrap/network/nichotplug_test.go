@@ -26,7 +26,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -308,7 +308,7 @@ var _ = Describe("domain network interfaces resources", func() {
 		mockLibvirt := testing.NewLibvirt(ctrl)
 		domxml, err := xml.MarshalIndent(domainSpec, "", "\t")
 		Expect(err).ToNot(HaveOccurred())
-		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).Return(string(domxml), nil)
+		mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_INACTIVE).Return(string(domxml), nil)
 		mockLibvirt.DomainEXPECT().Free()
 
 		originalDomainSpec := domainSpec.DeepCopy()

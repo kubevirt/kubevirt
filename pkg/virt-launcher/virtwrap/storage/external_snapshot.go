@@ -29,7 +29,7 @@ import (
 	"syscall"
 	"time"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -252,7 +252,7 @@ func (m *StorageManager) commitAllDisks(vmi *v1.VirtualMachineInstance, dom cli.
 	return nil
 }
 
-func (m *StorageManager) commitDisk(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, disk api.Disk, overlayDir string, events <-chan libvirt.DomainEventBlockJob) error {
+func (m *StorageManager) commitDisk(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, disk api.Disk, overlayDir string, events <-chan lv.DomainEventBlockJob) error {
 	target := disk.Target.Device
 	if !onOverlay(disk, overlayDir) {
 		log.Log.Object(vmi).V(3).Infof("Disk %s is already on its base image, nothing to commit", target)
@@ -265,7 +265,7 @@ func (m *StorageManager) commitDisk(vmi *v1.VirtualMachineInstance, dom cli.VirD
 	}
 	if running {
 		log.Log.Object(vmi).Infof("Disk %s already has a block commit running, waiting for it to converge", target)
-	} else if err := dom.BlockCommit(target, "", "", 0, libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE); err != nil {
+	} else if err := dom.BlockCommit(target, "", "", 0, lv.DOMAIN_BLOCK_COMMIT_ACTIVE); err != nil {
 		return fmt.Errorf("failed to start the block commit of disk %s: %w", target, err)
 	}
 
@@ -324,7 +324,7 @@ var syncOverlayDir = func(dir string) error {
 
 // waitForCommitReady blocks until the block commit of one disk has drained its
 // overlay, driven by block job events with a domain XML poll as a fallback
-func (m *StorageManager) waitForCommitReady(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, target string, events <-chan libvirt.DomainEventBlockJob, paused *guestPause) error {
+func (m *StorageManager) waitForCommitReady(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, target string, events <-chan lv.DomainEventBlockJob, paused *guestPause) error {
 	// The job may already be ready on a retry, with no event left to come
 	ready, err := blockCommitReady(dom, target)
 	if err != nil {
@@ -349,9 +349,9 @@ func (m *StorageManager) waitForCommitReady(vmi *v1.VirtualMachineInstance, dom 
 				continue
 			}
 			switch event.Status {
-			case libvirt.DOMAIN_BLOCK_JOB_READY, libvirt.DOMAIN_BLOCK_JOB_COMPLETED:
+			case lv.DOMAIN_BLOCK_JOB_READY, lv.DOMAIN_BLOCK_JOB_COMPLETED:
 				return nil
-			case libvirt.DOMAIN_BLOCK_JOB_FAILED, libvirt.DOMAIN_BLOCK_JOB_CANCELED:
+			case lv.DOMAIN_BLOCK_JOB_FAILED, lv.DOMAIN_BLOCK_JOB_CANCELED:
 				return fmt.Errorf("the block commit of disk %s ended with status %d", target, event.Status)
 			}
 		case <-poll.C:
@@ -407,7 +407,7 @@ func (p *guestPause) pause(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, re
 	if err != nil {
 		return fmt.Errorf("failed to get the state of the domain: %w", err)
 	}
-	if state != libvirt.DOMAIN_RUNNING {
+	if state != lv.DOMAIN_RUNNING {
 		return nil
 	}
 
@@ -459,7 +459,7 @@ func (m *StorageManager) reportLongPause(reason string) (stopReport func()) {
 
 // pivotDisk ends the block job and switches the domain back to its base image
 func pivotDisk(vmi *v1.VirtualMachineInstance, dom cli.VirDomain, target, overlayDir string, commitStart time.Time) error {
-	if err := dom.BlockJobAbort(target, libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT); err != nil {
+	if err := dom.BlockJobAbort(target, lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT); err != nil {
 		// The job can pivot itself before this call, so check the domain rather
 		// than parse the error
 		if onBase, baseErr := diskOnBase(dom, target, overlayDir); baseErr == nil && onBase {
@@ -484,17 +484,17 @@ func (m *StorageManager) failCommitSnapshot(vmi *v1.VirtualMachineInstance, caus
 type blockJobEventStream struct {
 	conn           cli.Connection
 	registrationID int
-	events         chan libvirt.DomainEventBlockJob
+	events         chan lv.DomainEventBlockJob
 }
 
 func subscribeBlockJobEvents(conn cli.Connection) (*blockJobEventStream, error) {
 	stream := &blockJobEventStream{
 		conn:   conn,
-		events: make(chan libvirt.DomainEventBlockJob, blockJobEventBuffer),
+		events: make(chan lv.DomainEventBlockJob, blockJobEventBuffer),
 	}
 
 	registrationID, err := conn.VolatileDomainEventBlockJobRegister(
-		func(_ string, event *libvirt.DomainEventBlockJob) {
+		func(_ string, event *lv.DomainEventBlockJob) {
 			// runs on the libvirt event loop, which must never block
 			select {
 			case stream.events <- *event:
@@ -522,10 +522,10 @@ func blockCommitRunning(dom cli.VirDomain, target string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("failed to get the block job info of disk %s: %w", target, err)
 	}
-	if info == nil || info.Type == libvirt.DOMAIN_BLOCK_JOB_TYPE_UNKNOWN {
+	if info == nil || info.Type == lv.DOMAIN_BLOCK_JOB_TYPE_UNKNOWN {
 		return false, nil
 	}
-	if info.Type != libvirt.DOMAIN_BLOCK_JOB_TYPE_ACTIVE_COMMIT {
+	if info.Type != lv.DOMAIN_BLOCK_JOB_TYPE_ACTIVE_COMMIT {
 		return false, fmt.Errorf("disk %s is busy with a block job of type %d", target, info.Type)
 	}
 	return true, nil
@@ -734,9 +734,9 @@ func (m *StorageManager) createSnapshotQuiesced(vmi *v1.VirtualMachineInstance, 
 		return fmt.Errorf("cannot create snapshot overlays during graceful shutdown")
 	}
 	snapshot, err := dom.CreateSnapshotXML(snapshotXML,
-		libvirt.DOMAIN_SNAPSHOT_CREATE_DISK_ONLY|
-			libvirt.DOMAIN_SNAPSHOT_CREATE_ATOMIC|
-			libvirt.DOMAIN_SNAPSHOT_CREATE_NO_METADATA)
+		lv.DOMAIN_SNAPSHOT_CREATE_DISK_ONLY|
+			lv.DOMAIN_SNAPSHOT_CREATE_ATOMIC|
+			lv.DOMAIN_SNAPSHOT_CREATE_NO_METADATA)
 	if err != nil {
 		return fmt.Errorf("failed to create the external snapshot: %w", err)
 	}
@@ -755,7 +755,7 @@ func (m *StorageManager) freezeForSnapshot(vmi *v1.VirtualMachineInstance, dom c
 	if err != nil {
 		return fmt.Errorf("failed to get the state of the domain: %w", err)
 	}
-	if state == libvirt.DOMAIN_PAUSED {
+	if state == lv.DOMAIN_PAUSED {
 		return fmt.Errorf("cannot take an external snapshot of a paused domain, its filesystems cannot be quiesced" + quiesceHint)
 	}
 	if err := m.FreezeVMI(vmi, 0); err != nil {

@@ -327,14 +327,6 @@ const (
 	// by leveraging IOThreadsPolicy to allocate thread pools to the SCSI Controller Driver.
 	SCSIMultiIOThread = "SCSIMultiIOThread"
 
-	// Owner: @vladikr
-	// Alpha: v1.11.0
-	//
-	// LibvirtGoClient makes virt-launcher talk to virtqemud with a pure-Go
-	// RPC client instead of the cgo libvirt bindings. The cgo client remains
-	// the default.
-	LibvirtGoClient = "LibvirtGoClient"
-
 	// Owner: sig-compute / @lyarwood
 	// Alpha: v1.10.0
 	//
@@ -408,5 +400,4 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: DeclarativeVMState, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ExternalVMSnapshotGate, State: Alpha})
-	RegisterFeatureGate(FeatureGate{Name: LibvirtGoClient, State: Alpha})
 }

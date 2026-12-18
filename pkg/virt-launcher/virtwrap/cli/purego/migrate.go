@@ -21,12 +21,12 @@ package purego
 
 import (
 	golibvirt "github.com/digitalocean/go-libvirt"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 // migrateTypedParams is the parameter list for virDomainMigratePerform3Params.
 // KubeVirt always sets MIGRATE_PEER2PEER, so MigrateToURI3 is this one RPC.
-func migrateTypedParams(params *libvirt.DomainMigrateParameters) []golibvirt.TypedParam {
+func migrateTypedParams(params *lv.DomainMigrateParameters) []golibvirt.TypedParam {
 	if params == nil {
 		return nil
 	}

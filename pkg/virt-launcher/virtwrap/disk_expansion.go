@@ -23,7 +23,7 @@ import (
 	"errors"
 	"os"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
@@ -35,7 +35,7 @@ import (
 
 type blockResizeArgs struct {
 	size  uint64
-	flags libvirt.DomainBlockResizeFlags
+	flags lv.DomainBlockResizeFlags
 }
 
 // getBlockResizeArgs returns the arguments to pass to dom.BlockResize.
@@ -46,7 +46,7 @@ func getBlockResizeArgs(disk api.Disk, ds disksource.ResolvedDiskSource) (blockR
 	if ds.BackendIsBlock() && !ds.HasOverlay() {
 		return blockResizeArgs{
 			size:  0,
-			flags: libvirt.DOMAIN_BLOCK_RESIZE_BYTES | libvirt.DOMAIN_BLOCK_RESIZE_CAPACITY,
+			flags: lv.DOMAIN_BLOCK_RESIZE_BYTES | lv.DOMAIN_BLOCK_RESIZE_CAPACITY,
 		}, true
 	}
 	if _, err := os.Stat(ds.BackendPath()); errors.Is(err, os.ErrNotExist) {
@@ -60,7 +60,7 @@ func getBlockResizeArgs(disk api.Disk, ds disksource.ResolvedDiskSource) (blockR
 	}
 	return blockResizeArgs{
 		size:  uint64(guestSize),
-		flags: libvirt.DOMAIN_BLOCK_RESIZE_BYTES,
+		flags: lv.DOMAIN_BLOCK_RESIZE_BYTES,
 	}, true
 }
 

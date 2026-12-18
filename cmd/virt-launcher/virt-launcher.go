@@ -33,8 +33,6 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
 
-	"libvirt.org/go/libvirt"
-
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
@@ -69,11 +67,6 @@ import (
 )
 
 const defaultStartTimeout = 3 * time.Minute
-
-func init() {
-	// must registry the event impl before doing anything else.
-	libvirt.EventRegisterDefaultImpl()
-}
 
 func markReady() {
 	err := os.Rename(cmdclient.UninitializedSocketOnGuest(), cmdclient.SocketOnGuest())
@@ -122,7 +115,7 @@ func startCmdServer(socketPath string,
 	return done
 }
 
-func createLibvirtConnection(runWithNonRoot bool, client string) virtcli.Connection {
+func createLibvirtConnection(runWithNonRoot bool) virtcli.Connection {
 	libvirtUri := "qemu:///system"
 	user := ""
 	if runWithNonRoot {
@@ -131,22 +124,10 @@ func createLibvirtConnection(runWithNonRoot bool, client string) virtcli.Connect
 		libvirtUri = "qemu+unix:///session?socket=/var/run/libvirt/virtqemud-sock"
 	}
 
-	var (
-		domainConn virtcli.Connection
-		err        error
-	)
-	switch client {
-	case "go":
-		domainConn, err = purego.New(libvirtUri, user, "", 10*time.Second)
-	case "", "cgo":
-		domainConn, err = virtcli.NewConnection(libvirtUri, user, "", 10*time.Second)
-	default:
-		panic(fmt.Sprintf("unknown --libvirt-client value %q", client))
-	}
+	domainConn, err := purego.New(libvirtUri, user, "", 10*time.Second)
 	if err != nil {
 		panic(fmt.Sprintf("failed to connect to virtqemud: %v", err))
 	}
-
 	return domainConn
 }
 
@@ -164,21 +145,7 @@ func startDomainEventMonitoring(
 	qemuAgentFSFreezeStatusInterval time.Duration,
 	metadataCache *metadata.Cache,
 	nonRoot bool,
-	pureGoClient bool,
 ) {
-	// The pure-Go client reads events on its RPC socket. The cgo client needs
-	// libvirt's event loop, and running that loop without a cgo connection spins.
-	if !pureGoClient {
-		go func() {
-			for {
-				if res := libvirt.EventRunDefaultImpl(); res != nil {
-					log.Log.Reason(res).Error("Listening to libvirt events failed, retrying.")
-					time.Sleep(time.Second)
-				}
-			}
-		}()
-	}
-
 	err := notifier.StartDomainNotifier(domainConn, deleteNotificationSent, vmi, domainName, agentStore, qemuAgentSysInterval, qemuAgentFileInterval, qemuAgentUserInterval, qemuAgentVersionInterval, qemuAgentFSFreezeStatusInterval, metadataCache, nonRoot)
 	if err != nil {
 		panic(err)
@@ -392,7 +359,6 @@ func main() {
 	simulateCrash := pflag.Bool("simulate-crash", false, "Causes virt-launcher to immediately crash. This is used by functional tests to simulate crash loop scenarios.")
 	libvirtLogFilters := pflag.String("libvirt-log-filters", "", "Set custom log filters for libvirt")
 	hypervisor := pflag.String("hypervisor", v1.KvmHypervisorName, "Hypervisor to be used by the VMI")
-	libvirtClient := pflag.String("libvirt-client", "cgo", "Libvirt client implementation: cgo or go")
 
 	pflag.CommandLine.AddGoFlag(log.VerbosityFlag())
 	pflag.Parse()
@@ -454,7 +420,7 @@ func main() {
 
 	util.StartVirtlog(stopChan, domainName, *runWithNonRoot)
 
-	domainConn := createLibvirtConnection(*runWithNonRoot, *libvirtClient)
+	domainConn := createLibvirtConnection(*runWithNonRoot)
 	defer domainConn.Close()
 
 	var agentStore = agentpoller.NewAsyncAgentStore()
@@ -530,7 +496,7 @@ func main() {
 
 	events := make(chan watch.Event, 2)
 	// Send domain notifications to virt-handler
-	startDomainEventMonitoring(notifier, domainConn, events, vmi, domainName, &agentStore, *qemuAgentSysInterval, *qemuAgentFileInterval, *qemuAgentUserInterval, *qemuAgentVersionInterval, *qemuAgentFSFreezeStatusInterval, metadataCache, *runWithNonRoot, *libvirtClient == "go")
+	startDomainEventMonitoring(notifier, domainConn, events, vmi, domainName, &agentStore, *qemuAgentSysInterval, *qemuAgentFileInterval, *qemuAgentUserInterval, *qemuAgentVersionInterval, *qemuAgentFSFreezeStatusInterval, metadataCache, *runWithNonRoot)
 
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt,

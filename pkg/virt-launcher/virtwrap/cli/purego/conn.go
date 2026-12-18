@@ -29,7 +29,7 @@ import (
 
 	golibvirt "github.com/digitalocean/go-libvirt"
 	"github.com/digitalocean/go-libvirt/socket/dialers"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/client-go/log"
 
@@ -167,7 +167,7 @@ func (c *Connection) DomainDefineXML(xml string) (cli.VirDomain, error) {
 	return &Domain{conn: c, dom: dom}, nil
 }
 
-func (c *Connection) ListAllDomains(flags libvirt.ConnectListAllDomainsFlags) ([]cli.VirDomain, error) {
+func (c *Connection) ListAllDomains(flags lv.ConnectListAllDomainsFlags) ([]cli.VirDomain, error) {
 	doms, _, err := c.lv.ConnectListAllDomains(1, golibvirt.ConnectListAllDomainsFlags(flags))
 	if err != nil {
 		return nil, asLibvirtError(err)

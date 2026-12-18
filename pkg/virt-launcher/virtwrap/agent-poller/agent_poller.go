@@ -25,7 +25,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/types"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/client-go/log"
 
@@ -82,7 +82,7 @@ func (s *AsyncAgentStore) Store(key, value any) {
 
 	domainInfo := api.DomainGuestInfo{}
 	switch key {
-	case libvirt.DOMAIN_GUEST_INFO_OS, libvirt.DOMAIN_GUEST_INFO_INTERFACES, GetFSFreezeStatus:
+	case lv.DOMAIN_GUEST_INFO_OS, lv.DOMAIN_GUEST_INFO_INTERFACES, GetFSFreezeStatus:
 		updated := (oldData == nil) || !equality.Semantic.DeepEqual(oldData, value)
 		if !updated {
 			return
@@ -103,19 +103,19 @@ func (s *AsyncAgentStore) Store(key, value any) {
 //   - Guest OS version and architecture
 //   - Guest Timezone
 func (s *AsyncAgentStore) GetSysInfo() api.DomainSysInfo {
-	data, ok := s.store.Load(libvirt.DOMAIN_GUEST_INFO_OS)
+	data, ok := s.store.Load(lv.DOMAIN_GUEST_INFO_OS)
 	osinfo := api.GuestOSInfo{}
 	if ok {
 		osinfo = data.(api.GuestOSInfo)
 	}
 
-	data, ok = s.store.Load(libvirt.DOMAIN_GUEST_INFO_HOSTNAME)
+	data, ok = s.store.Load(lv.DOMAIN_GUEST_INFO_HOSTNAME)
 	hostname := ""
 	if ok {
 		hostname = data.(string)
 	}
 
-	data, ok = s.store.Load(libvirt.DOMAIN_GUEST_INFO_TIMEZONE)
+	data, ok = s.store.Load(lv.DOMAIN_GUEST_INFO_TIMEZONE)
 	timezone := api.Timezone{}
 	if ok {
 		timezone = data.(api.Timezone)
@@ -130,7 +130,7 @@ func (s *AsyncAgentStore) GetSysInfo() api.DomainSysInfo {
 
 // GetInterfaceStatus returns the interfaces Guest Agent reported
 func (s *AsyncAgentStore) GetInterfaceStatus() []api.InterfaceStatus {
-	data, ok := s.store.Load(libvirt.DOMAIN_GUEST_INFO_INTERFACES)
+	data, ok := s.store.Load(lv.DOMAIN_GUEST_INFO_INTERFACES)
 	if ok {
 		return data.([]api.InterfaceStatus)
 	}
@@ -140,7 +140,7 @@ func (s *AsyncAgentStore) GetInterfaceStatus() []api.InterfaceStatus {
 
 // GetGuestOSInfo returns the Guest OS version and architecture
 func (s *AsyncAgentStore) GetGuestOSInfo() *api.GuestOSInfo {
-	data, ok := s.store.Load(libvirt.DOMAIN_GUEST_INFO_OS)
+	data, ok := s.store.Load(lv.DOMAIN_GUEST_INFO_OS)
 	if ok {
 		osInfo := data.(api.GuestOSInfo)
 		return &osInfo
@@ -194,7 +194,7 @@ func (s *AsyncAgentStore) GetFS(limit int) []api.Filesystem {
 // GetUsers return the use list limited to the limit set
 // set limit to -1 to return all users
 func (s *AsyncAgentStore) GetUsers(limit int) []api.User {
-	data, ok := s.store.Load(libvirt.DOMAIN_GUEST_INFO_USERS)
+	data, ok := s.store.Load(lv.DOMAIN_GUEST_INFO_USERS)
 	users := []api.User{}
 	if !ok {
 		return users
@@ -211,7 +211,7 @@ func (s *AsyncAgentStore) GetUsers(limit int) []api.User {
 }
 
 func (s *AsyncAgentStore) GetLoad() *stats.DomainStatsLoad {
-	data, ok := s.store.Load(libvirt.DOMAIN_GUEST_INFO_LOAD)
+	data, ok := s.store.Load(lv.DOMAIN_GUEST_INFO_LOAD)
 
 	load := stats.DomainStatsLoad{}
 	if !ok {
@@ -229,7 +229,7 @@ type PollerWorker struct {
 	AgentCommands []AgentCommand
 
 	// InfoTypes defines the type of guest info to fetch (if applicable)
-	InfoTypes libvirt.DomainGuestInfoTypes
+	InfoTypes lv.DomainGuestInfoTypes
 
 	// CallTick is how often to call this set of commands
 	CallTick time.Duration
@@ -316,18 +316,18 @@ func CreatePoller(
 			// Polling for guest info API
 			{
 				CallTick: qemuAgentSysInterval,
-				InfoTypes: libvirt.DOMAIN_GUEST_INFO_INTERFACES |
-					libvirt.DOMAIN_GUEST_INFO_OS |
-					libvirt.DOMAIN_GUEST_INFO_HOSTNAME |
-					libvirt.DOMAIN_GUEST_INFO_TIMEZONE,
+				InfoTypes: lv.DOMAIN_GUEST_INFO_INTERFACES |
+					lv.DOMAIN_GUEST_INFO_OS |
+					lv.DOMAIN_GUEST_INFO_HOSTNAME |
+					lv.DOMAIN_GUEST_INFO_TIMEZONE,
 			},
 			{
 				CallTick:  qemuAgentUserInterval,
-				InfoTypes: libvirt.DOMAIN_GUEST_INFO_USERS,
+				InfoTypes: lv.DOMAIN_GUEST_INFO_USERS,
 			},
 			{
 				CallTick:  qemuAgentSysInterval,
-				InfoTypes: libvirt.DOMAIN_GUEST_INFO_LOAD,
+				InfoTypes: lv.DOMAIN_GUEST_INFO_LOAD,
 			},
 		},
 	}
@@ -366,15 +366,15 @@ func (p *AgentPoller) Stop() {
 }
 
 // UpdateFromEvent updates the agent poller state based on domain and agent lifecycle events
-func (p *AgentPoller) UpdateFromEvent(domainEvent *libvirt.DomainEventLifecycle, agentEvent *libvirt.DomainEventAgentLifecycle) {
+func (p *AgentPoller) UpdateFromEvent(domainEvent *lv.DomainEventLifecycle, agentEvent *lv.DomainEventAgentLifecycle) {
 	switch {
 	case domainEvent != nil:
-		if domainEvent.Event == libvirt.DOMAIN_EVENT_SUSPENDED {
+		if domainEvent.Event == lv.DOMAIN_EVENT_SUSPENDED {
 			log.Log.Infof("Stopping agent poller for %s due to domain suspend", p.domainName)
 			p.Stop()
 			return
 		}
-		if domainEvent.Event == libvirt.DOMAIN_EVENT_RESUMED {
+		if domainEvent.Event == lv.DOMAIN_EVENT_RESUMED {
 			// Only start poller on domain resume if agent is still connected
 			// This prevents starting the poller before agent is ready
 			if p.agentConnected {
@@ -384,13 +384,13 @@ func (p *AgentPoller) UpdateFromEvent(domainEvent *libvirt.DomainEventLifecycle,
 			return
 		}
 	case agentEvent != nil:
-		if agentEvent.State == libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_DISCONNECTED {
+		if agentEvent.State == lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_DISCONNECTED {
 			log.Log.Infof("Stopping agent poller for %s due to agent disconnect", p.domainName)
 			p.agentConnected = false
 			p.Stop()
 			return
 		}
-		if agentEvent.State == libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED {
+		if agentEvent.State == lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED {
 			log.Log.Infof("Starting agent poller for %s due to agent connect", p.domainName)
 			p.agentConnected = true
 			p.Start()
@@ -445,7 +445,7 @@ func executeAgentCommands(commands []AgentCommand, agentPoller *AgentPoller) {
 	}
 }
 
-func fetchAndStoreGuestInfo(infoTypes libvirt.DomainGuestInfoTypes, agentPoller *AgentPoller) {
+func fetchAndStoreGuestInfo(infoTypes lv.DomainGuestInfoTypes, agentPoller *AgentPoller) {
 	log.Log.Infof("Polling API operations: %v", infoTypes)
 
 	domain, err := agentPoller.Connection.LookupDomainByName(agentPoller.domainName)
@@ -465,32 +465,32 @@ func fetchAndStoreGuestInfo(infoTypes libvirt.DomainGuestInfoTypes, agentPoller 
 		return
 	}
 
-	if infoTypes&libvirt.DOMAIN_GUEST_INFO_INTERFACES != 0 {
-		agentPoller.agentStore.Store(libvirt.DOMAIN_GUEST_INFO_INTERFACES, convertToInterfaces(guestInfo))
+	if infoTypes&lv.DOMAIN_GUEST_INFO_INTERFACES != 0 {
+		agentPoller.agentStore.Store(lv.DOMAIN_GUEST_INFO_INTERFACES, convertToInterfaces(guestInfo))
 	}
 
-	if infoTypes&libvirt.DOMAIN_GUEST_INFO_OS != 0 {
-		agentPoller.agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, convertToOSInfo(guestInfo))
+	if infoTypes&lv.DOMAIN_GUEST_INFO_OS != 0 {
+		agentPoller.agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, convertToOSInfo(guestInfo))
 	}
 
-	if infoTypes&libvirt.DOMAIN_GUEST_INFO_HOSTNAME != 0 {
-		agentPoller.agentStore.Store(libvirt.DOMAIN_GUEST_INFO_HOSTNAME, guestInfo.Hostname)
+	if infoTypes&lv.DOMAIN_GUEST_INFO_HOSTNAME != 0 {
+		agentPoller.agentStore.Store(lv.DOMAIN_GUEST_INFO_HOSTNAME, guestInfo.Hostname)
 	}
 
-	if infoTypes&libvirt.DOMAIN_GUEST_INFO_TIMEZONE != 0 {
-		agentPoller.agentStore.Store(libvirt.DOMAIN_GUEST_INFO_TIMEZONE, convertToTimezone(guestInfo))
+	if infoTypes&lv.DOMAIN_GUEST_INFO_TIMEZONE != 0 {
+		agentPoller.agentStore.Store(lv.DOMAIN_GUEST_INFO_TIMEZONE, convertToTimezone(guestInfo))
 	}
 
-	if infoTypes&libvirt.DOMAIN_GUEST_INFO_LOAD != 0 {
-		agentPoller.agentStore.Store(libvirt.DOMAIN_GUEST_INFO_LOAD, convertToLoad(guestInfo))
+	if infoTypes&lv.DOMAIN_GUEST_INFO_LOAD != 0 {
+		agentPoller.agentStore.Store(lv.DOMAIN_GUEST_INFO_LOAD, convertToLoad(guestInfo))
 	}
 
-	if infoTypes&libvirt.DOMAIN_GUEST_INFO_USERS != 0 {
-		agentPoller.agentStore.Store(libvirt.DOMAIN_GUEST_INFO_USERS, convertToUsers(guestInfo))
+	if infoTypes&lv.DOMAIN_GUEST_INFO_USERS != 0 {
+		agentPoller.agentStore.Store(lv.DOMAIN_GUEST_INFO_USERS, convertToUsers(guestInfo))
 	}
 }
 
-func convertToInterfaces(guestInfo *libvirt.DomainGuestInfo) []api.InterfaceStatus {
+func convertToInterfaces(guestInfo *lv.DomainGuestInfo) []api.InterfaceStatus {
 	var interfaceStatuses []api.InterfaceStatus
 	if guestInfo.Interfaces != nil {
 		for _, netInterface := range guestInfo.Interfaces {
@@ -510,7 +510,7 @@ func convertToInterfaces(guestInfo *libvirt.DomainGuestInfo) []api.InterfaceStat
 	return interfaceStatuses
 }
 
-func convertToIPAddresses(ipAddresses []libvirt.DomainGuestInfoIPAddress) (primaryIP string, allIPs []string) {
+func convertToIPAddresses(ipAddresses []lv.DomainGuestInfoIPAddress) (primaryIP string, allIPs []string) {
 	var interfaceIPs []string
 	var interfaceIP string
 
@@ -532,7 +532,7 @@ func convertToIPAddresses(ipAddresses []libvirt.DomainGuestInfoIPAddress) (prima
 	return interfaceIP, interfaceIPs
 }
 
-func convertToOSInfo(guestInfo *libvirt.DomainGuestInfo) api.GuestOSInfo {
+func convertToOSInfo(guestInfo *lv.DomainGuestInfo) api.GuestOSInfo {
 	guestInfoOS := api.GuestOSInfo{}
 	if guestInfo.OS != nil {
 		guestInfoOS = api.GuestOSInfo{
@@ -549,7 +549,7 @@ func convertToOSInfo(guestInfo *libvirt.DomainGuestInfo) api.GuestOSInfo {
 	return guestInfoOS
 }
 
-func convertToTimezone(guestInfo *libvirt.DomainGuestInfo) api.Timezone {
+func convertToTimezone(guestInfo *lv.DomainGuestInfo) api.Timezone {
 	timezone := api.Timezone{}
 	if guestInfo.TimeZone != nil {
 		timezone = api.Timezone{
@@ -560,7 +560,7 @@ func convertToTimezone(guestInfo *libvirt.DomainGuestInfo) api.Timezone {
 	return timezone
 }
 
-func convertToLoad(guestInfo *libvirt.DomainGuestInfo) stats.DomainStatsLoad {
+func convertToLoad(guestInfo *lv.DomainGuestInfo) stats.DomainStatsLoad {
 	load := stats.DomainStatsLoad{}
 
 	if guestInfo.Load != nil {
@@ -576,7 +576,7 @@ func convertToLoad(guestInfo *libvirt.DomainGuestInfo) stats.DomainStatsLoad {
 	return load
 }
 
-func convertToUsers(guestInfo *libvirt.DomainGuestInfo) []api.User {
+func convertToUsers(guestInfo *lv.DomainGuestInfo) []api.User {
 	var users []api.User
 	if guestInfo.Users != nil {
 		for _, user := range guestInfo.Users {

@@ -30,7 +30,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -58,7 +58,7 @@ var _ = Describe("Backup", func() {
 	)
 
 	const backupName = "test-backup"
-	runningBackupJob := &libvirt.DomainJobInfo{Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP, Type: libvirt.DOMAIN_JOB_UNBOUNDED}
+	runningBackupJob := &lv.DomainJobInfo{Operation: lv.DOMAIN_JOB_OPERATION_BACKUP, Type: lv.DOMAIN_JOB_UNBOUNDED}
 
 	BeforeEach(func() {
 		ctrl = gomock.NewController(GinkgoT())
@@ -178,7 +178,7 @@ var _ = Describe("Backup", func() {
 			mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(domainXML, nil)
 			mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-			mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+			mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 			mockDomain.EXPECT().Free().Return(nil)
 
 			err := manager.BackupVirtualMachine(vmi, backupOptions)
@@ -221,8 +221,8 @@ var _ = Describe("Backup", func() {
 			</domain>`
 
 			expectBaseRedefinition := func(withoutBitmap ...string) {
-				mockDomain.EXPECT().CreateCheckpointXML(gomock.Any(), libvirt.DOMAIN_CHECKPOINT_CREATE_REDEFINE|libvirt.DOMAIN_CHECKPOINT_CREATE_REDEFINE_VALIDATE).
-					DoAndReturn(func(checkpointXML string, _ libvirt.DomainCheckpointCreateFlags) (*libvirt.DomainCheckpoint, error) {
+				mockDomain.EXPECT().CreateCheckpointXML(gomock.Any(), lv.DOMAIN_CHECKPOINT_CREATE_REDEFINE|lv.DOMAIN_CHECKPOINT_CREATE_REDEFINE_VALIDATE).
+					DoAndReturn(func(checkpointXML string, _ lv.DomainCheckpointCreateFlags) (*lv.DomainCheckpoint, error) {
 						def := &api.DomainCheckpoint{}
 						Expect(xml.Unmarshal([]byte(checkpointXML), def)).To(Succeed())
 						Expect(def.Name).To(Equal(baseCheckpoint))
@@ -234,7 +234,7 @@ var _ = Describe("Backup", func() {
 						redefinedDisks = append(redefinedDisks, disks)
 						for _, d := range disks {
 							if slices.Contains(withoutBitmap, d) {
-								return nil, libvirt.Error{Code: libvirt.ERR_CHECKPOINT_INCONSISTENT}
+								return nil, lv.Error{Code: lv.ERR_CHECKPOINT_INCONSISTENT}
 							}
 						}
 						return nil, nil
@@ -244,10 +244,10 @@ var _ = Describe("Backup", func() {
 			captureBackupXML := func() *api.DomainBackup {
 				domainBackup := &api.DomainBackup{}
 				mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).
-					DoAndReturn(func(backupXML, _ string, _ libvirt.DomainBackupBeginFlags) error {
+					DoAndReturn(func(backupXML, _ string, _ lv.DomainBackupBeginFlags) error {
 						return xml.Unmarshal([]byte(backupXML), domainBackup)
 					})
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 				return domainBackup
 			}
 
@@ -315,7 +315,7 @@ var _ = Describe("Backup", func() {
 
 			It("should fail without starting a backup when the base cannot be redefined", func() {
 				mockDomain.EXPECT().CreateCheckpointXML(gomock.Any(), gomock.Any()).
-					Return(nil, libvirt.Error{Code: libvirt.ERR_OPERATION_INVALID, Message: "domain is not running"})
+					Return(nil, lv.Error{Code: lv.ERR_OPERATION_INVALID, Message: "domain is not running"})
 
 				Expect(manager.BackupVirtualMachine(vmi, backupOptions)).To(MatchError(ContainSubstring("domain is not running")))
 			})
@@ -331,7 +331,7 @@ var _ = Describe("Backup", func() {
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(domainXML, nil)
 
 			mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-			mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+			mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 			mockDomain.EXPECT().Free().Return(nil)
 
 			err := manager.BackupVirtualMachine(vmi, backupOptions)
@@ -372,7 +372,7 @@ var _ = Describe("Backup", func() {
 				mockDomain.EXPECT().FSFreeze(gomock.Any(), gomock.Any()).Return(nil)
 				mockDomain.EXPECT().Free().Return(nil)
 				mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), gomock.Any()).Return(`{"return":"frozen"}`, nil)
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
 				mockDomain.EXPECT().FSThaw(gomock.Any(), gomock.Any()).Return(nil)
@@ -404,7 +404,7 @@ var _ = Describe("Backup", func() {
 				mockDomain.EXPECT().FSFreeze(gomock.Any(), gomock.Any()).Return(fmt.Errorf("freeze error"))
 				mockDomain.EXPECT().Free().Return(nil)
 				mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), gomock.Any()).Return(`{"return":"thawed"}`, nil)
 				mockDomain.EXPECT().Free().Return(nil)
 
@@ -426,7 +426,7 @@ var _ = Describe("Backup", func() {
 				mockDomain.EXPECT().FSFreeze(gomock.Any(), gomock.Any()).Return(nil)
 				mockDomain.EXPECT().Free().Return(nil)
 				mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), gomock.Any()).Return(`{"return":"frozen"}`, nil)
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
 				mockDomain.EXPECT().FSThaw(gomock.Any(), gomock.Any()).Return(fmt.Errorf("thaw error"))
@@ -477,7 +477,7 @@ var _ = Describe("Backup", func() {
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(domainXML, nil)
 				// FSFreeze and FSThaw should NOT be called
 				mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
 				mockDomain.EXPECT().Free().Return(nil)
 
 				err := manager.BackupVirtualMachine(vmi, backupOptions)
@@ -490,10 +490,10 @@ var _ = Describe("Backup", func() {
 			mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(domainXML, nil)
 			mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-			mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE}, nil)
-			mockDomain.EXPECT().GetJobStats(libvirt.DOMAIN_JOB_STATS_COMPLETED|libvirt.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&libvirt.DomainJobInfo{
-				Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP,
-				Type:      libvirt.DOMAIN_JOB_COMPLETED,
+			mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_NONE}, nil)
+			mockDomain.EXPECT().GetJobStats(lv.DOMAIN_JOB_STATS_COMPLETED|lv.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&lv.DomainJobInfo{
+				Operation: lv.DOMAIN_JOB_OPERATION_BACKUP,
+				Type:      lv.DOMAIN_JOB_COMPLETED,
 			}, nil)
 			mockDomain.EXPECT().Free().Return(nil)
 
@@ -758,8 +758,8 @@ var _ = Describe("Backup", func() {
 
 	Describe("SyncBackupResult", func() {
 		const earlierWarning = "quiesce warning"
-		completedJobStatsFlags := libvirt.DOMAIN_JOB_STATS_COMPLETED | libvirt.DOMAIN_JOB_STATS_KEEP_COMPLETED
-		currentJobStatsFlags := libvirt.DomainGetJobStatsFlags(0)
+		completedJobStatsFlags := lv.DOMAIN_JOB_STATS_COMPLETED | lv.DOMAIN_JOB_STATS_KEEP_COMPLETED
+		currentJobStatsFlags := lv.DomainGetJobStatsFlags(0)
 
 		BeforeEach(func() {
 			metadataCache.Backup.Store(api.BackupMetadata{
@@ -770,8 +770,8 @@ var _ = Describe("Backup", func() {
 			})
 		})
 
-		DescribeTable("should record the result of an ended backup job", func(completedJob libvirt.DomainJobInfo, expectFailed bool, expectMsg string) {
-			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE}, nil)
+		DescribeTable("should record the result of an ended backup job", func(completedJob lv.DomainJobInfo, expectFailed bool, expectMsg string) {
+			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_NONE}, nil)
 			mockDomain.EXPECT().GetJobStats(completedJobStatsFlags).Return(&completedJob, nil)
 
 			SyncBackupResult(mockDomain, metadataCache)
@@ -784,23 +784,23 @@ var _ = Describe("Backup", func() {
 			Expect(backupMetadata.BackupMsg).To(Equal(expectMsg))
 		},
 			Entry("as succeeded, keeping an earlier warning, when the job completed",
-				libvirt.DomainJobInfo{Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP, Type: libvirt.DOMAIN_JOB_COMPLETED},
+				lv.DomainJobInfo{Operation: lv.DOMAIN_JOB_OPERATION_BACKUP, Type: lv.DOMAIN_JOB_COMPLETED},
 				false, earlierWarning),
 			Entry("as failed with libvirt's error when the job failed",
-				libvirt.DomainJobInfo{Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP, Type: libvirt.DOMAIN_JOB_FAILED, ErrorMessageSet: true, ErrorMessage: "I/O error"},
+				lv.DomainJobInfo{Operation: lv.DOMAIN_JOB_OPERATION_BACKUP, Type: lv.DOMAIN_JOB_FAILED, ErrorMessageSet: true, ErrorMessage: "I/O error"},
 				true, backupJobFailedMsg+": I/O error"),
 			Entry("as failed when the job was cancelled",
-				libvirt.DomainJobInfo{Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP, Type: libvirt.DOMAIN_JOB_CANCELLED},
+				lv.DomainJobInfo{Operation: lv.DOMAIN_JOB_OPERATION_BACKUP, Type: lv.DOMAIN_JOB_CANCELLED},
 				true, backupAbortedMsg),
 			Entry("as failed when libvirt no longer holds the result",
-				libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE},
+				lv.DomainJobInfo{Type: lv.DOMAIN_JOB_NONE},
 				true, backupResultLostMsg),
 		)
 
 		It("should not record a result while the job is running", func() {
-			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(&libvirt.DomainJobInfo{
-				Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP,
-				Type:      libvirt.DOMAIN_JOB_UNBOUNDED,
+			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(&lv.DomainJobInfo{
+				Operation: lv.DOMAIN_JOB_OPERATION_BACKUP,
+				Type:      lv.DOMAIN_JOB_UNBOUNDED,
 			}, nil)
 
 			SyncBackupResult(mockDomain, metadataCache)
@@ -810,7 +810,7 @@ var _ = Describe("Backup", func() {
 		})
 
 		It("should not record a result when libvirt cannot be queried", func() {
-			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(nil, libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR})
+			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(nil, lv.Error{Code: lv.ERR_INTERNAL_ERROR})
 
 			Expect(SyncBackupResult(mockDomain, metadataCache)).ToNot(Succeed())
 
@@ -819,7 +819,7 @@ var _ = Describe("Backup", func() {
 		})
 
 		It("should record a failure when the job ended and libvirt cannot be queried", func() {
-			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(nil, libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR})
+			mockDomain.EXPECT().GetJobStats(currentJobStatsFlags).Return(nil, lv.Error{Code: lv.ERR_INTERNAL_ERROR})
 
 			SyncEndedBackupResult(mockDomain, metadataCache)
 
@@ -907,7 +907,7 @@ var _ = Describe("Backup", func() {
 				}
 				metadataCache.Backup.Store(backupMetadata)
 
-				noDomainError := libvirt.Error{Code: libvirt.ERR_NO_DOMAIN}
+				noDomainError := lv.Error{Code: lv.ERR_NO_DOMAIN}
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).MaxTimes(1).Return(nil, noDomainError)
 				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
 					MatchError(
@@ -923,9 +923,9 @@ var _ = Describe("Backup", func() {
 				}
 				metadataCache.Backup.Store(backupMetadata)
 
-				jobInfoError := libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}
+				jobInfoError := lv.Error{Code: lv.ERR_INTERNAL_ERROR}
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(nil, jobInfoError)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(nil, jobInfoError)
 				mockDomain.EXPECT().Free().MaxTimes(1).Return(nil)
 				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
 					MatchError(
@@ -934,32 +934,32 @@ var _ = Describe("Backup", func() {
 				)
 			})
 
-			DescribeTable("should return an error when the domain job is wrong", func(jobOperation libvirt.DomainJobOperationType, jobType libvirt.DomainJobType) {
+			DescribeTable("should return an error when the domain job is wrong", func(jobOperation lv.DomainJobOperationType, jobType lv.DomainJobType) {
 				backupMetadata := api.BackupMetadata{
 					Name:           backupOptions.BackupName,
 					StartTimestamp: backupOptions.BackupStartTime,
 				}
 				metadataCache.Backup.Store(backupMetadata)
 
-				wrongJob := &libvirt.DomainJobInfo{
+				wrongJob := &lv.DomainJobInfo{
 					Type:      jobType,
 					Operation: jobOperation,
 				}
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(wrongJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(wrongJob, nil)
 				mockDomain.EXPECT().Free().MaxTimes(1).Return(nil)
 				expectedErr := fmt.Sprintf("cannot abort backup, wrong operation or type: %d, %d", jobOperation, jobType)
 				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
 					MatchError(ContainSubstring(expectedErr)),
 				)
 			},
-				Entry("with wrong job operation", libvirt.DOMAIN_JOB_OPERATION_MIGRATION_IN, libvirt.DOMAIN_JOB_UNBOUNDED),
-				Entry("with wrong job type", libvirt.DOMAIN_JOB_OPERATION_BACKUP, libvirt.DOMAIN_JOB_BOUNDED),
-				Entry("with no job before the backup job started", libvirt.DomainJobOperationType(0), libvirt.DOMAIN_JOB_NONE),
+				Entry("with wrong job operation", lv.DOMAIN_JOB_OPERATION_MIGRATION_IN, lv.DOMAIN_JOB_UNBOUNDED),
+				Entry("with wrong job type", lv.DOMAIN_JOB_OPERATION_BACKUP, lv.DOMAIN_JOB_BOUNDED),
+				Entry("with no job before the backup job started", lv.DomainJobOperationType(0), lv.DOMAIN_JOB_NONE),
 			)
 
 			Context("when the backup job already ended", func() {
-				noJob := &libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE}
+				noJob := &lv.DomainJobInfo{Type: lv.DOMAIN_JOB_NONE}
 
 				BeforeEach(func() {
 					metadataCache.Backup.Store(api.BackupMetadata{
@@ -972,10 +972,10 @@ var _ = Describe("Backup", func() {
 				})
 
 				It("should record its result instead of aborting", func() {
-					mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(noJob, nil).Times(2)
-					mockDomain.EXPECT().GetJobStats(libvirt.DOMAIN_JOB_STATS_COMPLETED|libvirt.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&libvirt.DomainJobInfo{
-						Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP,
-						Type:      libvirt.DOMAIN_JOB_COMPLETED,
+					mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(noJob, nil).Times(2)
+					mockDomain.EXPECT().GetJobStats(lv.DOMAIN_JOB_STATS_COMPLETED|lv.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&lv.DomainJobInfo{
+						Operation: lv.DOMAIN_JOB_OPERATION_BACKUP,
+						Type:      lv.DOMAIN_JOB_COMPLETED,
 					}, nil)
 
 					Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(Succeed())
@@ -986,9 +986,9 @@ var _ = Describe("Backup", func() {
 				})
 
 				It("should return an error when its result cannot be read", func() {
-					queryError := libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}
-					mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(noJob, nil)
-					mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(nil, queryError)
+					queryError := lv.Error{Code: lv.ERR_INTERNAL_ERROR}
+					mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(noJob, nil)
+					mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(nil, queryError)
 
 					Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(MatchError(ContainSubstring(queryError.Error())))
 
@@ -1004,13 +1004,13 @@ var _ = Describe("Backup", func() {
 				}
 				metadataCache.Backup.Store(backupMetadata)
 
-				validJob := &libvirt.DomainJobInfo{
-					Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP,
-					Type:      libvirt.DOMAIN_JOB_UNBOUNDED,
+				validJob := &lv.DomainJobInfo{
+					Operation: lv.DOMAIN_JOB_OPERATION_BACKUP,
+					Type:      lv.DOMAIN_JOB_UNBOUNDED,
 				}
-				abortError := libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}
+				abortError := lv.Error{Code: lv.ERR_INTERNAL_ERROR}
 				mockConn.EXPECT().LookupDomainByName(gomock.Any()).Return(mockDomain, nil)
-				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(validJob, nil)
+				mockDomain.EXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(validJob, nil)
 				mockDomain.EXPECT().AbortJob().Return(abortError)
 				mockDomain.EXPECT().Free().MaxTimes(1).Return(nil)
 				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(

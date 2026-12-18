@@ -19,7 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 	k8sv1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/compute"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/translate"
@@ -45,53 +45,53 @@ const (
 	qemuNonRootConfPath = libvirtHomePath + "/qemu.conf"
 )
 
-var LifeCycleTranslationMap = map[libvirt.DomainState]api.LifeCycle{
-	libvirt.DOMAIN_NOSTATE:     api.NoState,
-	libvirt.DOMAIN_RUNNING:     api.Running,
-	libvirt.DOMAIN_BLOCKED:     api.Blocked,
-	libvirt.DOMAIN_PAUSED:      api.Paused,
-	libvirt.DOMAIN_SHUTDOWN:    api.Shutdown,
-	libvirt.DOMAIN_SHUTOFF:     api.Shutoff,
-	libvirt.DOMAIN_CRASHED:     api.Crashed,
-	libvirt.DOMAIN_PMSUSPENDED: api.PMSuspended,
+var LifeCycleTranslationMap = map[lv.DomainState]api.LifeCycle{
+	lv.DOMAIN_NOSTATE:     api.NoState,
+	lv.DOMAIN_RUNNING:     api.Running,
+	lv.DOMAIN_BLOCKED:     api.Blocked,
+	lv.DOMAIN_PAUSED:      api.Paused,
+	lv.DOMAIN_SHUTDOWN:    api.Shutdown,
+	lv.DOMAIN_SHUTOFF:     api.Shutoff,
+	lv.DOMAIN_CRASHED:     api.Crashed,
+	lv.DOMAIN_PMSUSPENDED: api.PMSuspended,
 }
 
-var ShutdownReasonTranslationMap = map[libvirt.DomainShutdownReason]api.StateChangeReason{
-	libvirt.DOMAIN_SHUTDOWN_UNKNOWN: api.ReasonUnknown,
-	libvirt.DOMAIN_SHUTDOWN_USER:    api.ReasonUser,
+var ShutdownReasonTranslationMap = map[lv.DomainShutdownReason]api.StateChangeReason{
+	lv.DOMAIN_SHUTDOWN_UNKNOWN: api.ReasonUnknown,
+	lv.DOMAIN_SHUTDOWN_USER:    api.ReasonUser,
 }
 
-var ShutoffReasonTranslationMap = map[libvirt.DomainShutoffReason]api.StateChangeReason{
-	libvirt.DOMAIN_SHUTOFF_UNKNOWN:       api.ReasonUnknown,
-	libvirt.DOMAIN_SHUTOFF_SHUTDOWN:      api.ReasonShutdown,
-	libvirt.DOMAIN_SHUTOFF_DESTROYED:     api.ReasonDestroyed,
-	libvirt.DOMAIN_SHUTOFF_CRASHED:       api.ReasonCrashed,
-	libvirt.DOMAIN_SHUTOFF_MIGRATED:      api.ReasonMigrated,
-	libvirt.DOMAIN_SHUTOFF_SAVED:         api.ReasonSaved,
-	libvirt.DOMAIN_SHUTOFF_FAILED:        api.ReasonFailed,
-	libvirt.DOMAIN_SHUTOFF_FROM_SNAPSHOT: api.ReasonFromSnapshot,
+var ShutoffReasonTranslationMap = map[lv.DomainShutoffReason]api.StateChangeReason{
+	lv.DOMAIN_SHUTOFF_UNKNOWN:       api.ReasonUnknown,
+	lv.DOMAIN_SHUTOFF_SHUTDOWN:      api.ReasonShutdown,
+	lv.DOMAIN_SHUTOFF_DESTROYED:     api.ReasonDestroyed,
+	lv.DOMAIN_SHUTOFF_CRASHED:       api.ReasonCrashed,
+	lv.DOMAIN_SHUTOFF_MIGRATED:      api.ReasonMigrated,
+	lv.DOMAIN_SHUTOFF_SAVED:         api.ReasonSaved,
+	lv.DOMAIN_SHUTOFF_FAILED:        api.ReasonFailed,
+	lv.DOMAIN_SHUTOFF_FROM_SNAPSHOT: api.ReasonFromSnapshot,
 }
 
-var CrashedReasonTranslationMap = map[libvirt.DomainCrashedReason]api.StateChangeReason{
-	libvirt.DOMAIN_CRASHED_UNKNOWN:  api.ReasonUnknown,
-	libvirt.DOMAIN_CRASHED_PANICKED: api.ReasonPanicked,
+var CrashedReasonTranslationMap = map[lv.DomainCrashedReason]api.StateChangeReason{
+	lv.DOMAIN_CRASHED_UNKNOWN:  api.ReasonUnknown,
+	lv.DOMAIN_CRASHED_PANICKED: api.ReasonPanicked,
 }
 
-var PausedReasonTranslationMap = map[libvirt.DomainPausedReason]api.StateChangeReason{
-	libvirt.DOMAIN_PAUSED_UNKNOWN:         api.ReasonPausedUnknown,
-	libvirt.DOMAIN_PAUSED_USER:            api.ReasonPausedUser,
-	libvirt.DOMAIN_PAUSED_MIGRATION:       api.ReasonPausedMigration,
-	libvirt.DOMAIN_PAUSED_SAVE:            api.ReasonPausedSave,
-	libvirt.DOMAIN_PAUSED_DUMP:            api.ReasonPausedDump,
-	libvirt.DOMAIN_PAUSED_IOERROR:         api.ReasonPausedIOError,
-	libvirt.DOMAIN_PAUSED_WATCHDOG:        api.ReasonPausedWatchdog,
-	libvirt.DOMAIN_PAUSED_FROM_SNAPSHOT:   api.ReasonPausedFromSnapshot,
-	libvirt.DOMAIN_PAUSED_SHUTTING_DOWN:   api.ReasonPausedShuttingDown,
-	libvirt.DOMAIN_PAUSED_SNAPSHOT:        api.ReasonPausedSnapshot,
-	libvirt.DOMAIN_PAUSED_CRASHED:         api.ReasonPausedCrashed,
-	libvirt.DOMAIN_PAUSED_STARTING_UP:     api.ReasonPausedStartingUp,
-	libvirt.DOMAIN_PAUSED_POSTCOPY:        api.ReasonPausedPostcopy,
-	libvirt.DOMAIN_PAUSED_POSTCOPY_FAILED: api.ReasonPausedPostcopyFailed,
+var PausedReasonTranslationMap = map[lv.DomainPausedReason]api.StateChangeReason{
+	lv.DOMAIN_PAUSED_UNKNOWN:         api.ReasonPausedUnknown,
+	lv.DOMAIN_PAUSED_USER:            api.ReasonPausedUser,
+	lv.DOMAIN_PAUSED_MIGRATION:       api.ReasonPausedMigration,
+	lv.DOMAIN_PAUSED_SAVE:            api.ReasonPausedSave,
+	lv.DOMAIN_PAUSED_DUMP:            api.ReasonPausedDump,
+	lv.DOMAIN_PAUSED_IOERROR:         api.ReasonPausedIOError,
+	lv.DOMAIN_PAUSED_WATCHDOG:        api.ReasonPausedWatchdog,
+	lv.DOMAIN_PAUSED_FROM_SNAPSHOT:   api.ReasonPausedFromSnapshot,
+	lv.DOMAIN_PAUSED_SHUTTING_DOWN:   api.ReasonPausedShuttingDown,
+	lv.DOMAIN_PAUSED_SNAPSHOT:        api.ReasonPausedSnapshot,
+	lv.DOMAIN_PAUSED_CRASHED:         api.ReasonPausedCrashed,
+	lv.DOMAIN_PAUSED_STARTING_UP:     api.ReasonPausedStartingUp,
+	lv.DOMAIN_PAUSED_POSTCOPY:        api.ReasonPausedPostcopy,
+	lv.DOMAIN_PAUSED_POSTCOPY_FAILED: api.ReasonPausedPostcopyFailed,
 }
 
 var getHookManager = hooks.GetManager
@@ -111,20 +111,20 @@ func NewLibvirtWrapper(nonRoot bool) *LibvirtWrapper {
 	}
 }
 
-func ConvState(status libvirt.DomainState) api.LifeCycle {
+func ConvState(status lv.DomainState) api.LifeCycle {
 	return LifeCycleTranslationMap[status]
 }
 
-func ConvReason(status libvirt.DomainState, reason int) api.StateChangeReason {
+func ConvReason(status lv.DomainState, reason int) api.StateChangeReason {
 	switch status {
-	case libvirt.DOMAIN_SHUTDOWN:
-		return ShutdownReasonTranslationMap[libvirt.DomainShutdownReason(reason)]
-	case libvirt.DOMAIN_SHUTOFF:
-		return ShutoffReasonTranslationMap[libvirt.DomainShutoffReason(reason)]
-	case libvirt.DOMAIN_CRASHED:
-		return CrashedReasonTranslationMap[libvirt.DomainCrashedReason(reason)]
-	case libvirt.DOMAIN_PAUSED:
-		return PausedReasonTranslationMap[libvirt.DomainPausedReason(reason)]
+	case lv.DOMAIN_SHUTDOWN:
+		return ShutdownReasonTranslationMap[lv.DomainShutdownReason(reason)]
+	case lv.DOMAIN_SHUTOFF:
+		return ShutoffReasonTranslationMap[lv.DomainShutoffReason(reason)]
+	case lv.DOMAIN_CRASHED:
+		return CrashedReasonTranslationMap[lv.DomainCrashedReason(reason)]
+	case lv.DOMAIN_PAUSED:
+		return PausedReasonTranslationMap[lv.DomainPausedReason(reason)]
 	default:
 		return api.ReasonUnknown
 	}
@@ -201,12 +201,12 @@ func GetDomainSpecWithRuntimeInfo(dom cli.VirDomain) (*api.DomainSpec, error) {
 
 // GetDomainSpec return the domain XML without runtime information.
 // The result XML is merged from inactive XML and migratable XML.
-func GetDomainSpec(status libvirt.DomainState, dom cli.VirDomain) (*api.DomainSpec, error) {
+func GetDomainSpec(status lv.DomainState, dom cli.VirDomain) (*api.DomainSpec, error) {
 
 	var spec, inactiveSpec *api.DomainSpec
 	var err error
 
-	inactiveSpec, err = GetDomainSpecWithFlags(dom, libvirt.DOMAIN_XML_INACTIVE)
+	inactiveSpec, err = GetDomainSpecWithFlags(dom, lv.DOMAIN_XML_INACTIVE)
 
 	if err != nil {
 		return nil, err
@@ -216,7 +216,7 @@ func GetDomainSpec(status libvirt.DomainState, dom cli.VirDomain) (*api.DomainSp
 	// libvirt (the whole server) sometimes block indefinitely if a guest-shutdown was performed
 	// and we immediately ask it after the successful shutdown for a migratable xml.
 	if !cli.IsDown(status) {
-		spec, err = GetDomainSpecWithFlags(dom, libvirt.DOMAIN_XML_MIGRATABLE)
+		spec, err = GetDomainSpecWithFlags(dom, lv.DOMAIN_XML_MIGRATABLE)
 		if err != nil {
 			return nil, err
 		}
@@ -225,7 +225,7 @@ func GetDomainSpec(status libvirt.DomainState, dom cli.VirDomain) (*api.DomainSp
 	return spec, nil
 }
 
-func GetDomainSpecWithFlags(dom cli.VirDomain, flags libvirt.DomainXMLFlags) (*api.DomainSpec, error) {
+func GetDomainSpecWithFlags(dom cli.VirDomain, flags lv.DomainXMLFlags) (*api.DomainSpec, error) {
 	domain := &api.DomainSpec{}
 	domxml, err := dom.GetXMLDesc(flags)
 	if err != nil {

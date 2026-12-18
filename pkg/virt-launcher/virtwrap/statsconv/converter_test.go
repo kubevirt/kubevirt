@@ -30,7 +30,7 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
 	"k8s.io/apimachinery/pkg/api/equality"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/statsconv/util"
@@ -39,7 +39,7 @@ import (
 var _ = Describe("StatsConverter", func() {
 	var mockDomainIdent *MockDomainIdentifier
 	var ctrl *gomock.Controller
-	var testStats []libvirt.DomainStats
+	var testStats []lv.DomainStats
 
 	BeforeEach(func() {
 		ctrl = gomock.NewController(GinkgoT())
@@ -49,14 +49,14 @@ var _ = Describe("StatsConverter", func() {
 
 	Context("on conversion attempt", func() {
 		It("should handle empty input", func() {
-			in := &libvirt.DomainStats{}
-			inMem := []libvirt.DomainMemoryStat{}
+			in := &lv.DomainStats{}
+			inMem := []lv.DomainMemoryStat{}
 			inJobInfo := &stats.DomainJobInfo{MemDirtyRate: 123}
 			out := stats.DomainStats{}
 			mockDomainIdent.EXPECT().GetName().Return("testName", nil)
 			mockDomainIdent.EXPECT().GetUUIDString().Return("testUUID", nil)
 			ident := DomainIdentifier(mockDomainIdent)
-			dirtyRate := &libvirt.DomainStatsDirtyRate{}
+			dirtyRate := &lv.DomainStatsDirtyRate{}
 
 			Expect(Convert_libvirt_DomainStats_to_stats_DomainStats(ident, in, inMem, inJobInfo, dirtyRate, &out)).
 				To(Succeed())
@@ -67,19 +67,19 @@ var _ = Describe("StatsConverter", func() {
 		})
 
 		It("should derive memory total from balloon current", func() {
-			in := &libvirt.DomainStats{
-				Balloon: &libvirt.DomainStatsBalloon{
+			in := &lv.DomainStats{
+				Balloon: &lv.DomainStatsBalloon{
 					CurrentSet: true,
 					Current:    4194304, // 4 GiB in KiB
 				},
 			}
-			inMem := []libvirt.DomainMemoryStat{}
+			inMem := []lv.DomainMemoryStat{}
 			inJobInfo := &stats.DomainJobInfo{}
 			out := stats.DomainStats{}
 			mockDomainIdent.EXPECT().GetName().Return("testName", nil)
 			mockDomainIdent.EXPECT().GetUUIDString().Return("testUUID", nil)
 			ident := DomainIdentifier(mockDomainIdent)
-			dirtyRate := &libvirt.DomainStatsDirtyRate{}
+			dirtyRate := &lv.DomainStatsDirtyRate{}
 
 			Expect(Convert_libvirt_DomainStats_to_stats_DomainStats(ident, in, inMem, inJobInfo, dirtyRate, &out)).
 				To(Succeed())
@@ -90,13 +90,13 @@ var _ = Describe("StatsConverter", func() {
 
 		It("should handle valid input", func() {
 			in := &testStats[0]
-			inMem := []libvirt.DomainMemoryStat{}
+			inMem := []lv.DomainMemoryStat{}
 			inJobInfo := &stats.DomainJobInfo{}
 			out := stats.DomainStats{}
 			mockDomainIdent.EXPECT().GetName().Return("testName", nil)
 			mockDomainIdent.EXPECT().GetUUIDString().Return("testUUID", nil)
 			ident := DomainIdentifier(mockDomainIdent)
-			dirtyRate := &libvirt.DomainStatsDirtyRate{}
+			dirtyRate := &lv.DomainStatsDirtyRate{}
 
 			Expect(Convert_libvirt_DomainStats_to_stats_DomainStats(ident, in, inMem, inJobInfo, dirtyRate, &out)).
 				To(Succeed())
@@ -111,8 +111,8 @@ var _ = Describe("StatsConverter", func() {
 		})
 
 		It("should convert block latency histograms", func() {
-			readHistogram := &libvirt.DomainStatsBlockLatencyHistogram{
-				Bins: []libvirt.DomainStatsBlockLatencyHistogramBin{
+			readHistogram := &lv.DomainStatsBlockLatencyHistogram{
+				Bins: []lv.DomainStatsBlockLatencyHistogramBin{
 					{
 						StartSet: true,
 						Start:    0,
@@ -134,8 +134,8 @@ var _ = Describe("StatsConverter", func() {
 				},
 			}
 
-			writeHistogram := &libvirt.DomainStatsBlockLatencyHistogram{
-				Bins: []libvirt.DomainStatsBlockLatencyHistogramBin{
+			writeHistogram := &lv.DomainStatsBlockLatencyHistogram{
+				Bins: []lv.DomainStatsBlockLatencyHistogramBin{
 					{
 						StartSet: true,
 						Start:    0,
@@ -151,8 +151,8 @@ var _ = Describe("StatsConverter", func() {
 				},
 			}
 
-			flushHistogram := &libvirt.DomainStatsBlockLatencyHistogram{
-				Bins: []libvirt.DomainStatsBlockLatencyHistogramBin{
+			flushHistogram := &lv.DomainStatsBlockLatencyHistogram{
+				Bins: []lv.DomainStatsBlockLatencyHistogramBin{
 					{
 						StartSet: true,
 						Start:    0,
@@ -162,12 +162,12 @@ var _ = Describe("StatsConverter", func() {
 				},
 			}
 
-			in := &libvirt.DomainStats{
-				Block: []libvirt.DomainStatsBlock{
+			in := &lv.DomainStats{
+				Block: []lv.DomainStatsBlock{
 					{
 						NameSet: true,
 						Name:    "vda",
-						LatencyHistograms: libvirt.DomainStatsBlockLatencyHistograms{
+						LatencyHistograms: lv.DomainStatsBlockLatencyHistograms{
 							Read:  readHistogram,
 							Write: writeHistogram,
 							Flush: flushHistogram,
@@ -187,7 +187,7 @@ var _ = Describe("StatsConverter", func() {
 				in,
 				nil,
 				jobInfo,
-				&libvirt.DomainStatsDirtyRate{},
+				&lv.DomainStatsDirtyRate{},
 				&out,
 			)
 			Expect(err).ToNot(HaveOccurred())
@@ -226,13 +226,13 @@ var _ = Describe("StatsConverter", func() {
 
 		It("should convert valid input", func() {
 			in := &testStats[0]
-			inMem := []libvirt.DomainMemoryStat{}
+			inMem := []lv.DomainMemoryStat{}
 			inJobInfo := stats.DomainJobInfo{}
 			out := stats.DomainStats{}
 			mockDomainIdent.EXPECT().GetName().Return("testName", nil)
 			mockDomainIdent.EXPECT().GetUUIDString().Return("testUUID", nil)
 			ident := DomainIdentifier(mockDomainIdent)
-			dirtyRate := &libvirt.DomainStatsDirtyRate{}
+			dirtyRate := &lv.DomainStatsDirtyRate{}
 
 			Expect(Convert_libvirt_DomainStats_to_stats_DomainStats(ident, in, inMem, &inJobInfo, dirtyRate, &out)).
 				To(Succeed())
@@ -251,8 +251,8 @@ var _ = Describe("StatsConverter", func() {
 		})
 
 		It("should not convert incomplete block latency histograms", func() {
-			histogram := &libvirt.DomainStatsBlockLatencyHistogram{
-				Bins: []libvirt.DomainStatsBlockLatencyHistogramBin{
+			histogram := &lv.DomainStatsBlockLatencyHistogram{
+				Bins: []lv.DomainStatsBlockLatencyHistogramBin{
 					{
 						StartSet: true,
 						Start:    0,
