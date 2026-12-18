@@ -22,12 +22,11 @@ import (
 
 var _ = Describe("Pending resource hotplug", func() {
 	type hotplugCase struct {
-		path           string
-		requested      any
-		increased      any
-		condition      virtv1.VirtualMachineInstanceConditionType
-		failureReason  string
-		failureMessage string
+		path            string
+		requested       any
+		increased       any
+		condition       virtv1.VirtualMachineInstanceConditionType
+		restartRequired bool
 	}
 
 	var f *framework.Framework
@@ -39,10 +38,10 @@ var _ = Describe("Pending resource hotplug", func() {
 		f.Start(context.Background())
 	})
 
-	// Document the existing failure when changing a pending increase
+	// Verify changes to a pending increase
 	// that has not reached the guest. No virt-handler or migration controller
 	// runs here, so guest status stays at its boot values throughout the test.
-	DescribeTable("rejects changes while a resource increase is pending",
+	DescribeTable("cancels pending increases when returning to or below the running size",
 		func(ctx SpecContext, tc hotplugCase) {
 			ns := f.CreateNamespace(ctx)
 			vm, vmi := createRunningHotplugVM(ctx, f, ns)
@@ -51,9 +50,6 @@ var _ = Describe("Pending resource hotplug", func() {
 			vm = patchVM(ctx, f, vm, patch.WithReplace("/spec/template"+tc.path, tc.increased))
 			Eventually(ctx, matcher.ThisVMIWith(ns, vm.Name), 10*time.Second, 100*time.Millisecond).
 				Should(matcher.HaveConditionTrue(tc.condition))
-
-			pendingVMI, err := f.VirtClient().VirtualMachineInstance(ns).Get(ctx, vm.Name, metav1.GetOptions{})
-			Expect(err).NotTo(HaveOccurred())
 
 			By("waiting for the workload updater to request a migration")
 			var migration *virtv1.VirtualMachineInstanceMigration
@@ -68,67 +64,59 @@ var _ = Describe("Pending resource hotplug", func() {
 
 			By("requesting the running size or a reduction below it")
 			vm = patchVM(ctx, f, vm, patch.WithReplace("/spec/template"+tc.path, tc.requested))
-			// FIXME: assert the fixed resource and condition behavior as in PR #20439.
 			By("checking the VM outcome and the VMI resource state")
 			Eventually(ctx, func(g Gomega) {
 				currentVM, getErr := f.VirtClient().VirtualMachine(ns).Get(ctx, vm.Name, metav1.GetOptions{})
 				g.Expect(getErr).NotTo(HaveOccurred())
-				g.Expect(currentVM).To(matcher.HaveConditionTrueWithReason(virtv1.VirtualMachineFailure, tc.failureReason))
-				g.Expect(currentVM).To(matcher.HaveConditionTrueWithMessage(virtv1.VirtualMachineFailure, tc.failureMessage))
-				g.Expect(currentVM).To(matcher.HaveConditionMissingOrFalse(virtv1.VirtualMachineRestartRequired))
+				g.Expect(currentVM).To(matcher.HaveConditionMissingOrFalse(virtv1.VirtualMachineFailure))
+				if tc.restartRequired {
+					g.Expect(currentVM).To(matcher.HaveConditionTrue(virtv1.VirtualMachineRestartRequired))
+				} else {
+					g.Expect(currentVM).To(matcher.HaveConditionMissingOrFalse(virtv1.VirtualMachineRestartRequired))
+				}
 
 				currentVMI, getErr := f.VirtClient().VirtualMachineInstance(ns).Get(ctx, vm.Name, metav1.GetOptions{})
 				g.Expect(getErr).NotTo(HaveOccurred())
 				g.Expect(currentVMI.UID).To(Equal(vmi.UID))
 				g.Expect(currentVMI).To(matcher.BeInPhase(virtv1.Running))
-				g.Expect(currentVMI).To(matcher.HaveConditionTrue(tc.condition))
-				g.Expect(currentVMI.Spec.Domain.CPU).To(Equal(pendingVMI.Spec.Domain.CPU))
-				g.Expect(currentVMI.Spec.Domain.Memory).To(Equal(pendingVMI.Spec.Domain.Memory))
-				g.Expect(currentVMI.Spec.Domain.Resources).To(Equal(pendingVMI.Spec.Domain.Resources))
+				g.Expect(currentVMI).To(matcher.HaveConditionMissingOrFalse(tc.condition))
+				g.Expect(currentVMI.Spec.Domain.CPU).To(Equal(vmi.Spec.Domain.CPU))
+				g.Expect(currentVMI.Spec.Domain.Memory).To(Equal(vmi.Spec.Domain.Memory))
+				g.Expect(currentVMI.Spec.Domain.Resources).To(Equal(vmi.Spec.Domain.Resources))
 			}, 10*time.Second, 100*time.Millisecond).Should(Succeed())
 
-			By("retaining the same pending migration across workload-updater reconciliations")
-			// FIXME: expect migration deletion as in PR #20439.
-			// Observe more than two five-second workload-updater throttle intervals.
-			Consistently(ctx, func(g Gomega) {
+			By("deleting the obsolete workload-update migration")
+			Eventually(ctx, func(g Gomega) {
 				migrations, listErr := f.VirtClient().VirtualMachineInstanceMigration(ns).List(ctx, metav1.ListOptions{})
 				g.Expect(listErr).NotTo(HaveOccurred())
-				g.Expect(migrations.Items).To(HaveLen(1))
-				g.Expect(migrations.Items[0].UID).To(Equal(migration.UID))
-				g.Expect(migrations.Items[0].DeletionTimestamp).To(BeNil())
-			}, 12*time.Second, 100*time.Millisecond).Should(Succeed())
+				g.Expect(migrations.Items).To(BeEmpty())
+			}, 15*time.Second, 100*time.Millisecond).Should(Succeed())
 		},
 		Entry("cancel pending CPU increase", hotplugCase{
-			path:           "/spec/domain/cpu/sockets",
-			requested:      uint32(2),
-			increased:      uint32(3),
-			condition:      virtv1.VirtualMachineInstanceVCPUChange,
-			failureReason:  "HotPlugCPUError",
-			failureMessage: "another CPU hotplug is in progress",
+			path:      "/spec/domain/cpu/sockets",
+			requested: uint32(2),
+			increased: uint32(3),
+			condition: virtv1.VirtualMachineInstanceVCPUChange,
 		}),
 		Entry("cancel pending memory increase", hotplugCase{
-			path:           "/spec/domain/memory/guest",
-			requested:      "2Gi",
-			increased:      "3Gi",
-			condition:      virtv1.VirtualMachineInstanceMemoryChange,
-			failureReason:  "HotPlugMemoryError",
-			failureMessage: "another memory hotplug is in progress",
+			path:      "/spec/domain/memory/guest",
+			requested: "2Gi",
+			increased: "3Gi",
+			condition: virtv1.VirtualMachineInstanceMemoryChange,
 		}),
 		Entry("reduce CPU below the running count", hotplugCase{
-			path:           "/spec/domain/cpu/sockets",
-			requested:      uint32(1),
-			increased:      uint32(3),
-			condition:      virtv1.VirtualMachineInstanceVCPUChange,
-			failureReason:  "HotPlugCPUError",
-			failureMessage: "another CPU hotplug is in progress",
+			restartRequired: true,
+			path:            "/spec/domain/cpu/sockets",
+			requested:       uint32(1),
+			increased:       uint32(3),
+			condition:       virtv1.VirtualMachineInstanceVCPUChange,
 		}),
 		Entry("reduce memory below boot memory", hotplugCase{
-			path:           "/spec/domain/memory/guest",
-			requested:      "1Gi",
-			increased:      "3Gi",
-			condition:      virtv1.VirtualMachineInstanceMemoryChange,
-			failureReason:  "HotPlugMemoryError",
-			failureMessage: "another memory hotplug is in progress",
+			restartRequired: true,
+			path:            "/spec/domain/memory/guest",
+			requested:       "1Gi",
+			increased:       "3Gi",
+			condition:       virtv1.VirtualMachineInstanceMemoryChange,
 		}),
 	)
 })
