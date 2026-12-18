@@ -75,18 +75,6 @@ var _ = Describe("Domain informer", func() {
 			Expect(string(uid)).To(Equal("1234-1"))
 		})
 
-		It("Should find ghost record by socket ", func() {
-			err := ghostRecordStore.Add("test1-namespace", "test1", "somefile1", "1234-1")
-			Expect(err).ToNot(HaveOccurred())
-
-			record, exists := ghostRecordStore.findBySocket("somefile1")
-			Expect(exists).To(BeTrue())
-			Expect(record.Name).To(Equal("test1"))
-
-			record, exists = ghostRecordStore.findBySocket("does-not-exist")
-			Expect(exists).To(BeFalse())
-		})
-
 		It("Should initialize cache from disk", func() {
 			err := ghostRecordStore.Add("test1-namespace", "test1", "somefile1", "1234-1")
 			Expect(err).ToNot(HaveOccurred())
@@ -173,7 +161,7 @@ var _ = Describe("Domain informer", func() {
 			Expect(os.MkdirAll(filepath.Dir(socketPath), 0755)).To(Succeed())
 			Expect(ghostRecordStore.Add(domainNamespace, domainName, socketPath, podUID)).To(Succeed())
 
-			informer = NewSharedInformer(shareDir, 10, nil, nil, time.Duration(resyncPeriod)*time.Second, ghostRecordStore)
+			informer = NewSharedInformer(shareDir, 10, nil, nil, time.Duration(resyncPeriod)*time.Second, ghostRecordStore, false)
 			Expect(err).ToNot(HaveOccurred())
 
 			ctrl := gomock.NewController(GinkgoT())
@@ -223,9 +211,7 @@ var _ = Describe("Domain informer", func() {
 			Expect(err).ToNot(HaveOccurred())
 			client.Close()
 
-			listResults := ghostRecordStore.listAllKnownDomains()
-
-			Expect(listResults).To(HaveLen(1))
+			Expect(domainsFrom(ghostRecordSocketSource(ghostRecordStore))).To(HaveLen(1))
 		})
 
 		It("should list current domains including inactive domains with ghost record", func() {
@@ -246,10 +232,8 @@ var _ = Describe("Domain informer", func() {
 			Expect(err).ToNot(HaveOccurred())
 			client.Close()
 
-			listResults := ghostRecordStore.listAllKnownDomains()
-
 			// includes both the domain with an active socket and the ghost record with deleted socket
-			Expect(listResults).To(HaveLen(2))
+			Expect(domainsFrom(ghostRecordSocketSource(ghostRecordStore))).To(HaveLen(2))
 		})
 		It("should detect active domains at startup.", func() {
 			var list []*api.Domain
@@ -329,7 +313,7 @@ var _ = Describe("Domain informer", func() {
 				1*time.Hour,
 				nil,
 				new(int),
-				ghostRecordStore,
+				ghostRecordSocketSource(ghostRecordStore),
 			)
 			defer d.Stop()
 
@@ -373,7 +357,7 @@ var _ = Describe("Domain informer", func() {
 				1*time.Hour,
 				nil,
 				new(int),
-				ghostRecordStore,
+				ghostRecordSocketSource(ghostRecordStore),
 			)
 			defer d.Stop()
 
@@ -458,7 +442,7 @@ var _ = Describe("Domain watcher ListerWatcher", func() {
 			}
 			lw := &cache.ListWatch{
 				WatchFuncWithContext: func(ctx context.Context, _ metav1.ListOptions) (watch.Interface, error) {
-					return newDomainWatcher(ctx, runServer, 10, 1*time.Hour, nil, consecutiveFails, nil), nil
+					return newDomainWatcher(ctx, runServer, 10, 1*time.Hour, nil, consecutiveFails, noSockets), nil
 				},
 			}
 
@@ -509,6 +493,12 @@ var _ = Describe("List", func() {
 		ghostRecordStore = InitializeGhostRecordCache(NewIterableCheckpointManager(ghostCacheDir, GinkgoT().TempDir()))
 	})
 
+	listDomains := func() []api.Domain {
+		list, err := domainList(ghostRecordSocketSource(ghostRecordStore))
+		Expect(err).ToNot(HaveOccurred())
+		return list.(*api.DomainList).Items
+	}
+
 	It("should return domain with Unknown status when socket exists but connection fails", func() {
 		socketDir := GinkgoT().TempDir()
 		socketPath := filepath.Join(socketDir, "cmd.sock")
@@ -519,9 +509,7 @@ var _ = Describe("List", func() {
 		err = ghostRecordStore.Add("test-ns", "test-vmi", socketPath, "uid-1234")
 		Expect(err).ToNot(HaveOccurred())
 
-		list, err := ghostRecordStore.List(context.TODO(), metav1.ListOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		domains := list.(*api.DomainList).Items
+		domains := listDomains()
 		Expect(domains).To(HaveLen(1))
 		Expect(domains[0].ObjectMeta.Namespace).To(Equal("test-ns"))
 		Expect(domains[0].ObjectMeta.Name).To(Equal("test-vmi"))
@@ -536,9 +524,7 @@ var _ = Describe("List", func() {
 		err := ghostRecordStore.Add("test-ns", "test-vmi", socketPath, "uid-1234")
 		Expect(err).ToNot(HaveOccurred())
 
-		list, err := ghostRecordStore.List(context.TODO(), metav1.ListOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		domains := list.(*api.DomainList).Items
+		domains := listDomains()
 		Expect(domains).To(HaveLen(1))
 		Expect(domains[0].ObjectMeta.Namespace).To(Equal("test-ns"))
 		Expect(domains[0].ObjectMeta.Name).To(Equal("test-vmi"))
@@ -559,9 +545,7 @@ var _ = Describe("List", func() {
 		err = ghostRecordStore.Add("ns2", "missing-vmi", missingPath, "uid-2")
 		Expect(err).ToNot(HaveOccurred())
 
-		list, err := ghostRecordStore.List(context.TODO(), metav1.ListOptions{})
-		Expect(err).ToNot(HaveOccurred())
-		domains := list.(*api.DomainList).Items
+		domains := listDomains()
 		Expect(domains).To(HaveLen(2))
 
 		var unknownDomain, deletedDomain *api.Domain
@@ -584,6 +568,16 @@ var _ = Describe("List", func() {
 	// TODO Test with fake server
 
 })
+
+// noSockets is a socket source for watchers that are not expected to
+// discover anything.
+var noSockets socketSource = func() []socketEntry { return nil }
+
+func domainsFrom(sockets socketSource) []api.Domain {
+	list, err := domainList(sockets)
+	Expect(err).ToNot(HaveOccurred())
+	return list.(*api.DomainList).Items
+}
 
 func runCMDServer(wg *sync.WaitGroup, socketPath string,
 	domainManager virtwrap.DomainManager,

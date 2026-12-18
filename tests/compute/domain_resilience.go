@@ -75,7 +75,7 @@ var _ = Describe(SIG("Domain resilience", func() {
 			exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("test -f %s.bak && rm -f %s && mv %s.bak %s; true", socketPath, socketPath, socketPath, socketPath)})
 		})
 
-		By("Deleting the virt-handler pod to trigger informer restart and listAllKnownDomains")
+		By("Deleting the virt-handler pod to trigger informer restart and a domain list")
 		err = virtClient().CoreV1().Pods(virtHandlerPod.Namespace).Delete(context.Background(), virtHandlerPod.Name, metav1.DeleteOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
