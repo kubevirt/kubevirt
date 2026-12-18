@@ -32,6 +32,23 @@ import (
 )
 
 var _ = Describe("VMI traits", func() {
+	DescribeTable("RequiresTunDevice",
+		func(vmi *v1.VirtualMachineInstance, expected bool) {
+			Expect(vmitrait.RequiresTunDevice(vmi)).To(Equal(expected))
+		},
+		Entry("pod interface attachment is unspecified", libvmi.New(), true),
+		Entry("pod interface attachment is enabled",
+			libvmi.New(libvmi.WithAutoAttachPodInterface(true)), true),
+		Entry("pod interface attachment is disabled and no interfaces are specified",
+			libvmi.New(libvmi.WithAutoAttachPodInterface(false)), false),
+		Entry("an interface is specified and pod interface attachment is unspecified",
+			libvmi.New(libvmi.WithInterface(v1.Interface{Name: "mynet"})), true),
+		Entry("an interface is specified and pod interface attachment is enabled",
+			libvmi.New(libvmi.WithInterface(v1.Interface{Name: "mynet"}), libvmi.WithAutoAttachPodInterface(true)), true),
+		Entry("an interface is specified and pod interface attachment is disabled",
+			libvmi.New(libvmi.WithInterface(v1.Interface{Name: "mynet"}), libvmi.WithAutoAttachPodInterface(false)), true),
+	)
+
 	Context("IsNonRoot", func() {
 		It("should return false when annotation is absent and RuntimeUser is 0", func() {
 			Expect(vmitrait.IsNonRoot(&v1.VirtualMachineInstance{})).To(BeFalse())
