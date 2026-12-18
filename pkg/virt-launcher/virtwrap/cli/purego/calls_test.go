@@ -28,7 +28,7 @@ import (
 
 	golibvirt "github.com/digitalocean/go-libvirt"
 	"github.com/digitalocean/go-libvirt/socket/dialers"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 func TestDomainStatsFromParams(t *testing.T) {
@@ -44,7 +44,7 @@ func TestDomainStatsFromParams(t *testing.T) {
 		{Field: "block.0.name", Value: *golibvirt.NewTypedParamValueString("vda")},
 		{Field: "block.0.capacity", Value: *golibvirt.NewTypedParamValueUllong(1000)},
 		{Field: golibvirt.DomainStatsBalloonCurrent, Value: *golibvirt.NewTypedParamValueUllong(2048)},
-		{Field: golibvirt.DomainStatsDirtyrateCalcStatus, Value: *golibvirt.NewTypedParamValueInt(int32(libvirt.DOMAIN_DIRTYRATE_MEASURED))},
+		{Field: golibvirt.DomainStatsDirtyrateCalcStatus, Value: *golibvirt.NewTypedParamValueInt(int32(lv.DOMAIN_DIRTYRATE_MEASURED))},
 		{Field: golibvirt.DomainStatsDirtyrateMegabytesPerSecond, Value: *golibvirt.NewTypedParamValueInt(15)},
 	})
 	if parsed.Cpu == nil || !parsed.Cpu.TimeSet || parsed.Cpu.Time != 42 {
@@ -123,20 +123,20 @@ func TestBlockInfoDiskErrorsSnapshotAndStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(diskErrs) != 1 || diskErrs[0].Disk != "vda" || diskErrs[0].Error != libvirt.DOMAIN_DISK_ERROR_NO_SPACE {
+	if len(diskErrs) != 1 || diskErrs[0].Disk != "vda" || diskErrs[0].Error != lv.DOMAIN_DISK_ERROR_NO_SPACE {
 		t.Fatalf("disk errors = %+v", diskErrs)
 	}
 
-	snap, err := dom.CreateSnapshotXML("<domainsnapshot/>", libvirt.DOMAIN_SNAPSHOT_CREATE_DISK_ONLY)
+	snap, err := dom.CreateSnapshotXML("<domainsnapshot/>", lv.DOMAIN_SNAPSHOT_CREATE_DISK_ONLY)
 	if err != nil || snap != nil {
 		t.Fatalf("snapshot = %v err = %v", snap, err)
 	}
-	chk, err := dom.CreateCheckpointXML("<domaincheckpoint/>", libvirt.DOMAIN_CHECKPOINT_CREATE_REDEFINE)
+	chk, err := dom.CreateCheckpointXML("<domaincheckpoint/>", lv.DOMAIN_CHECKPOINT_CREATE_REDEFINE)
 	if err != nil || chk != nil {
 		t.Fatalf("checkpoint = %v err = %v", chk, err)
 	}
 
-	domStats, err := conn.GetDomainStats(libvirt.DOMAIN_STATS_STATE, nil, 0)
+	domStats, err := conn.GetDomainStats(lv.DOMAIN_STATS_STATE, nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestBlockInfoDiskErrorsSnapshotAndStats(t *testing.T) {
 		t.Fatal("expected dirty rate error with no domains")
 	}
 
-	if err := dom.SetLaunchSecurityState(&libvirt.DomainLaunchSecurityStateParameters{
+	if err := dom.SetLaunchSecurityState(&lv.DomainLaunchSecurityStateParameters{
 		SEVSecretSet:       true,
 		SEVSecret:          "secret",
 		SEVSecretHeaderSet: true,

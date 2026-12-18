@@ -26,7 +26,7 @@ import (
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 )
@@ -149,7 +149,7 @@ func (c *virtConnection) DomainDefineXML(xml string) (cli.VirDomain, error) {
 	return val, nil
 }
 
-func (c *virtConnection) ListAllDomains(flags libvirt.ConnectListAllDomainsFlags) ([]cli.VirDomain, error) {
+func (c *virtConnection) ListAllDomains(flags lv.ConnectListAllDomainsFlags) ([]cli.VirDomain, error) {
 	val, err := c.MockConnection.ListAllDomains(flags)
 	if err != nil {
 		return nil, err
@@ -166,18 +166,12 @@ func (c *virtConnection) DomainEventMigrationIterationRegister(callback cli.Migr
 	return c.MockConnection.DomainEventMigrationIterationRegister(callback)
 }
 
-func (c *virtConnection) GetAllDomainStats(statsTypes libvirt.DomainStatsTypes, flags libvirt.ConnectGetAllDomainStatsFlags) ([]libvirt.DomainStats, error) {
+func (c *virtConnection) GetAllDomainStats(statsTypes lv.DomainStatsTypes, flags lv.ConnectGetAllDomainStatsFlags) ([]lv.DomainStats, error) {
 	val, err := c.MockConnection.GetAllDomainStats(statsTypes, flags)
 	if err != nil {
 		return nil, err
 	}
 	c.callStack.mutex.Lock()
 	defer c.callStack.mutex.Unlock()
-	for _, domainStats := range val {
-		if domainStats.Domain == nil {
-			continue
-		}
-		c.callStack.stack[cli.WrapDomain(domainStats.Domain)]++
-	}
 	return val, nil
 }

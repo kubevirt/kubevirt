@@ -26,7 +26,7 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/testing"
@@ -67,23 +67,23 @@ var _ = Describe("Qemu agent poller", func() {
 
 	Context("with libvirt API", func() {
 		It("should store the retrieved guest info when requested", func() {
-			guestInfo := &libvirt.DomainGuestInfo{
-				Interfaces: []libvirt.DomainGuestInfoInterface{{Name: "net0"}},
-				OS:         &libvirt.DomainGuestInfoOS{Name: "fedora"},
+			guestInfo := &lv.DomainGuestInfo{
+				Interfaces: []lv.DomainGuestInfoInterface{{Name: "net0"}},
+				OS:         &lv.DomainGuestInfoOS{Name: "fedora"},
 				Hostname:   "test-host",
-				TimeZone:   &libvirt.DomainGuestInfoTimeZone{Name: "EST"},
-				Users:      []libvirt.DomainGuestInfoUser{{Name: "admin"}},
+				TimeZone:   &lv.DomainGuestInfoTimeZone{Name: "EST"},
+				Users:      []lv.DomainGuestInfoUser{{Name: "admin"}},
 			}
 			agentPoller := &AgentPoller{
 				Connection: mockLibvirt.VirtConnection,
 				domainName: "fake",
 				agentStore: &agentStore,
 			}
-			libvirtTypes := libvirt.DOMAIN_GUEST_INFO_INTERFACES |
-				libvirt.DOMAIN_GUEST_INFO_OS |
-				libvirt.DOMAIN_GUEST_INFO_HOSTNAME |
-				libvirt.DOMAIN_GUEST_INFO_TIMEZONE |
-				libvirt.DOMAIN_GUEST_INFO_USERS
+			libvirtTypes := lv.DOMAIN_GUEST_INFO_INTERFACES |
+				lv.DOMAIN_GUEST_INFO_OS |
+				lv.DOMAIN_GUEST_INFO_HOSTNAME |
+				lv.DOMAIN_GUEST_INFO_TIMEZONE |
+				lv.DOMAIN_GUEST_INFO_USERS
 
 			mockLibvirt.DomainEXPECT().Free()
 			mockLibvirt.DomainEXPECT().GetGuestInfo(libvirtTypes, uint32(0)).Return(guestInfo, nil)
@@ -142,24 +142,24 @@ var _ = Describe("Qemu agent poller", func() {
 		})
 
 		It("should fire an event for new sysinfo data", func() {
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, fakeInfo)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, fakeInfo)
 			Expect(agentStore.AgentUpdated).To(Receive(Equal(AgentUpdatedEvent{
 				DomainInfo: api.DomainGuestInfo{OSInfo: &fakeInfo},
 			})))
 		})
 
 		It("should not fire an event for the same sysinfo data", func() {
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, fakeInfo)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, fakeInfo)
 			Expect(agentStore.AgentUpdated).To(Receive(Equal(AgentUpdatedEvent{
 				DomainInfo: api.DomainGuestInfo{OSInfo: &fakeInfo},
 			})))
 
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, fakeInfo)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, fakeInfo)
 			Expect(agentStore.AgentUpdated).ToNot(Receive())
 		})
 
 		It("should fire an event with new updated key and old non updated keys", func() {
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_INTERFACES, fakeInterfaces)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_INTERFACES, fakeInterfaces)
 			Expect(agentStore.AgentUpdated).To(Receive(Equal(AgentUpdatedEvent{
 				DomainInfo: api.DomainGuestInfo{
 					Interfaces: fakeInterfaces,
@@ -174,7 +174,7 @@ var _ = Describe("Qemu agent poller", func() {
 				},
 			})))
 
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, fakeInfo)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, fakeInfo)
 			Expect(agentStore.AgentUpdated).To(Receive(Equal(AgentUpdatedEvent{
 				DomainInfo: api.DomainGuestInfo{
 					Interfaces:     fakeInterfaces,
@@ -191,7 +191,7 @@ var _ = Describe("Qemu agent poller", func() {
 		})
 
 		It("should report interfaces info when interfaces exists", func() {
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_INTERFACES, fakeInterfaces)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_INTERFACES, fakeInterfaces)
 			interfacesStatus := agentStore.GetInterfaceStatus()
 
 			Expect(interfacesStatus).To(Equal(fakeInterfaces))
@@ -204,7 +204,7 @@ var _ = Describe("Qemu agent poller", func() {
 		})
 
 		It("should report osInfo when osInfo exists", func() {
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, fakeInfo)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, fakeInfo)
 			osInfo := agentStore.GetGuestOSInfo()
 
 			Expect(*osInfo).To(Equal(fakeInfo))
@@ -216,7 +216,7 @@ var _ = Describe("Qemu agent poller", func() {
 					Name: "test",
 				},
 			}
-			agentStore.Store(libvirt.DOMAIN_GUEST_INFO_FILESYSTEM, fakeFileSystemInfo)
+			agentStore.Store(lv.DOMAIN_GUEST_INFO_FILESYSTEM, fakeFileSystemInfo)
 
 			Expect(agentStore.AgentUpdated).NotTo(Receive(Equal(AgentUpdatedEvent{
 				DomainInfo: api.DomainGuestInfo{},
@@ -273,9 +273,9 @@ var _ = Describe("Qemu agent poller", func() {
 			agentPoller.Start()
 			Expect(agentPoller.agentDone).ToNot(BeNil())
 
-			domainEvent := &libvirt.DomainEventLifecycle{
-				Event:  libvirt.DOMAIN_EVENT_SUSPENDED,
-				Detail: int(libvirt.DOMAIN_EVENT_SUSPENDED_PAUSED),
+			domainEvent := &lv.DomainEventLifecycle{
+				Event:  lv.DOMAIN_EVENT_SUSPENDED,
+				Detail: int(lv.DOMAIN_EVENT_SUSPENDED_PAUSED),
 			}
 			agentPoller.UpdateFromEvent(domainEvent, nil)
 
@@ -285,9 +285,9 @@ var _ = Describe("Qemu agent poller", func() {
 		It("should start agent poller on domain resume event when agent is connected", func() {
 			Expect(agentPoller.agentDone).To(BeNil())
 
-			agentConnectEvent := &libvirt.DomainEventAgentLifecycle{
-				State:  libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED,
-				Reason: libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
+			agentConnectEvent := &lv.DomainEventAgentLifecycle{
+				State:  lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED,
+				Reason: lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
 			}
 			agentPoller.UpdateFromEvent(nil, agentConnectEvent)
 
@@ -295,9 +295,9 @@ var _ = Describe("Qemu agent poller", func() {
 			agentPoller.Stop()
 			Expect(agentPoller.agentDone).To(BeNil())
 
-			domainEvent := &libvirt.DomainEventLifecycle{
-				Event:  libvirt.DOMAIN_EVENT_RESUMED,
-				Detail: int(libvirt.DOMAIN_EVENT_RESUMED_UNPAUSED),
+			domainEvent := &lv.DomainEventLifecycle{
+				Event:  lv.DOMAIN_EVENT_RESUMED,
+				Detail: int(lv.DOMAIN_EVENT_RESUMED_UNPAUSED),
 			}
 			agentPoller.UpdateFromEvent(domainEvent, nil)
 
@@ -309,9 +309,9 @@ var _ = Describe("Qemu agent poller", func() {
 
 			Expect(agentPoller.agentConnected).To(BeFalse())
 
-			domainEvent := &libvirt.DomainEventLifecycle{
-				Event:  libvirt.DOMAIN_EVENT_RESUMED,
-				Detail: int(libvirt.DOMAIN_EVENT_RESUMED_UNPAUSED),
+			domainEvent := &lv.DomainEventLifecycle{
+				Event:  lv.DOMAIN_EVENT_RESUMED,
+				Detail: int(lv.DOMAIN_EVENT_RESUMED_UNPAUSED),
 			}
 			agentPoller.UpdateFromEvent(domainEvent, nil)
 
@@ -319,17 +319,17 @@ var _ = Describe("Qemu agent poller", func() {
 		})
 
 		It("should stop agent poller on agent disconnect event", func() {
-			agentConnectEvent := &libvirt.DomainEventAgentLifecycle{
-				State:  libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED,
-				Reason: libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
+			agentConnectEvent := &lv.DomainEventAgentLifecycle{
+				State:  lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED,
+				Reason: lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
 			}
 			agentPoller.UpdateFromEvent(nil, agentConnectEvent)
 			Expect(agentPoller.agentDone).ToNot(BeNil())
 			Expect(agentPoller.agentConnected).To(BeTrue())
 
-			agentDisconnectEvent := &libvirt.DomainEventAgentLifecycle{
-				State:  libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_DISCONNECTED,
-				Reason: libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
+			agentDisconnectEvent := &lv.DomainEventAgentLifecycle{
+				State:  lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_DISCONNECTED,
+				Reason: lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
 			}
 			agentPoller.UpdateFromEvent(nil, agentDisconnectEvent)
 
@@ -341,9 +341,9 @@ var _ = Describe("Qemu agent poller", func() {
 			Expect(agentPoller.agentDone).To(BeNil())
 			Expect(agentPoller.agentConnected).To(BeFalse())
 
-			agentEvent := &libvirt.DomainEventAgentLifecycle{
-				State:  libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED,
-				Reason: libvirt.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
+			agentEvent := &lv.DomainEventAgentLifecycle{
+				State:  lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_STATE_CONNECTED,
+				Reason: lv.CONNECT_DOMAIN_EVENT_AGENT_LIFECYCLE_REASON_CHANNEL,
 			}
 			agentPoller.UpdateFromEvent(nil, agentEvent)
 
@@ -356,18 +356,18 @@ var _ = Describe("Qemu agent poller", func() {
 			originalState := agentPoller.agentDone
 			Expect(originalState).ToNot(BeNil())
 
-			unrelatedDomainEvent := &libvirt.DomainEventLifecycle{
-				Event:  libvirt.DOMAIN_EVENT_STARTED, // Different event
-				Detail: int(libvirt.DOMAIN_EVENT_STARTED_BOOTED),
+			unrelatedDomainEvent := &lv.DomainEventLifecycle{
+				Event:  lv.DOMAIN_EVENT_STARTED, // Different event
+				Detail: int(lv.DOMAIN_EVENT_STARTED_BOOTED),
 			}
 			agentPoller.UpdateFromEvent(unrelatedDomainEvent, nil)
 
 			// State should remain unchanged
 			Expect(agentPoller.agentDone).To(Equal(originalState))
 
-			anotherUnrelatedEvent := &libvirt.DomainEventLifecycle{
-				Event:  libvirt.DOMAIN_EVENT_STOPPED,
-				Detail: int(libvirt.DOMAIN_EVENT_STOPPED_SHUTDOWN),
+			anotherUnrelatedEvent := &lv.DomainEventLifecycle{
+				Event:  lv.DOMAIN_EVENT_STOPPED,
+				Detail: int(lv.DOMAIN_EVENT_STOPPED_SHUTDOWN),
 			}
 			agentPoller.UpdateFromEvent(anotherUnrelatedEvent, nil)
 

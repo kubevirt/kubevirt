@@ -23,7 +23,7 @@ import (
 	"bytes"
 	"io"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 )
@@ -35,7 +35,7 @@ type memStream struct {
 	off int
 }
 
-func (c *Connection) NewStream(libvirt.StreamFlags) (cli.Stream, error) {
+func (c *Connection) NewStream(lv.StreamFlags) (cli.Stream, error) {
 	return &memStream{}, nil
 }
 
@@ -53,9 +53,5 @@ func (s *memStream) Write(p []byte) (int, error) {
 }
 
 func (s *memStream) Close() error {
-	return nil
-}
-
-func (s *memStream) UnderlyingStream() *libvirt.Stream {
 	return nil
 }

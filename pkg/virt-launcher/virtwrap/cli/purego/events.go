@@ -23,7 +23,7 @@ import (
 	"context"
 
 	golibvirt "github.com/digitalocean/go-libvirt"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/client-go/log"
 
@@ -40,8 +40,8 @@ func (c *Connection) DomainEventLifecycleRegister(callback cli.LifecycleEventCal
 		}
 		go func() {
 			for event := range ch {
-				callback(event.Dom.Name, &libvirt.DomainEventLifecycle{
-					Event:  libvirt.DomainEventType(event.Event),
+				callback(event.Dom.Name, &lv.DomainEventLifecycle{
+					Event:  lv.DomainEventType(event.Event),
 					Detail: int(event.Detail),
 				})
 			}
@@ -68,7 +68,7 @@ func (c *Connection) DomainEventDeviceAddedRegister(callback cli.DeviceAddedEven
 			logUnexpectedEvent("device-added", event)
 			return
 		}
-		callback(msg.Dom.Name, &libvirt.DomainEventDeviceAdded{DevAlias: msg.DevAlias})
+		callback(msg.Dom.Name, &lv.DomainEventDeviceAdded{DevAlias: msg.DevAlias})
 	})
 }
 
@@ -79,7 +79,7 @@ func (c *Connection) DomainEventDeviceRemovedRegister(callback cli.DeviceRemoved
 			logUnexpectedEvent("device-removed", event)
 			return
 		}
-		callback(msg.Msg.Dom.Name, &libvirt.DomainEventDeviceRemoved{DevAlias: msg.Msg.DevAlias})
+		callback(msg.Msg.Dom.Name, &lv.DomainEventDeviceRemoved{DevAlias: msg.Msg.DevAlias})
 	})
 }
 
@@ -90,7 +90,7 @@ func (c *Connection) DomainEventMemoryDeviceSizeChangeRegister(callback cli.Memo
 			logUnexpectedEvent("memory-device-size-change", event)
 			return
 		}
-		callback(msg.Dom.Name, &libvirt.DomainEventMemoryDeviceSizeChange{
+		callback(msg.Dom.Name, &lv.DomainEventMemoryDeviceSizeChange{
 			Alias: msg.Alias,
 			Size:  msg.Size,
 		})
@@ -105,7 +105,7 @@ func (c *Connection) DomainEventJobCompletedRegister(callback cli.JobCompletedEv
 			return
 		}
 		info := jobInfoFromParams(msg.Params)
-		callback(msg.Dom.Name, &libvirt.DomainEventJobCompleted{Info: *info})
+		callback(msg.Dom.Name, &lv.DomainEventJobCompleted{Info: *info})
 	})
 }
 
@@ -116,9 +116,9 @@ func (c *Connection) AgentEventLifecycleRegister(callback cli.AgentLifecycleEven
 			logUnexpectedEvent("agent-lifecycle", event)
 			return
 		}
-		callback(msg.Dom.Name, &libvirt.DomainEventAgentLifecycle{
-			State:  libvirt.ConnectDomainEventAgentLifecycleState(msg.State),
-			Reason: libvirt.ConnectDomainEventAgentLifecycleReason(msg.Reason),
+		callback(msg.Dom.Name, &lv.DomainEventAgentLifecycle{
+			State:  lv.ConnectDomainEventAgentLifecycleState(msg.State),
+			Reason: lv.ConnectDomainEventAgentLifecycleReason(msg.Reason),
 		})
 	})
 }
@@ -130,7 +130,7 @@ func (c *Connection) DomainEventMigrationIterationRegister(callback cli.Migratio
 			logUnexpectedEvent("migration-iteration", event)
 			return
 		}
-		callback(msg.Dom.Name, &libvirt.DomainEventMigrationIteration{Iteration: int(msg.Iteration)})
+		callback(msg.Dom.Name, &lv.DomainEventMigrationIteration{Iteration: int(msg.Iteration)})
 	})
 }
 
@@ -153,7 +153,7 @@ func (c *Connection) VolatileDomainEventDeviceRemovedRegister(domain cli.VirDoma
 		if only != "" && name != only {
 			return
 		}
-		callback(name, &libvirt.DomainEventDeviceRemoved{DevAlias: msg.Msg.DevAlias})
+		callback(name, &lv.DomainEventDeviceRemoved{DevAlias: msg.Msg.DevAlias})
 	})
 }
 
@@ -164,10 +164,10 @@ func (c *Connection) VolatileDomainEventBlockJobRegister(callback cli.BlockJobEv
 			logUnexpectedEvent("block-job-2", event)
 			return
 		}
-		callback(msg.Dom.Name, &libvirt.DomainEventBlockJob{
+		callback(msg.Dom.Name, &lv.DomainEventBlockJob{
 			Disk:   msg.Dst,
-			Type:   libvirt.DomainBlockJobType(msg.Type),
-			Status: libvirt.ConnectDomainEventBlockJobStatus(msg.Status),
+			Type:   lv.DomainBlockJobType(msg.Type),
+			Status: lv.ConnectDomainEventBlockJobStatus(msg.Status),
 		})
 	})
 }
@@ -227,8 +227,8 @@ const (
 	jobErrorMessage  = "errmsg"
 )
 
-func jobInfoFromParams(params []golibvirt.TypedParam) *libvirt.DomainJobInfo {
-	info := &libvirt.DomainJobInfo{}
+func jobInfoFromParams(params []golibvirt.TypedParam) *lv.DomainJobInfo {
+	info := &lv.DomainJobInfo{}
 	for _, param := range params {
 		switch param.Field {
 		case jobTimeElapsed:
@@ -281,7 +281,7 @@ func jobInfoFromParams(params []golibvirt.TypedParam) *libvirt.DomainJobInfo {
 			}
 		case jobOperation:
 			if value, ok := uintParam(param.Value); ok {
-				info.Operation, info.OperationSet = libvirt.DomainJobOperationType(value), true
+				info.Operation, info.OperationSet = lv.DomainJobOperationType(value), true
 			}
 		case jobSuccess:
 			if value, ok := uintParam(param.Value); ok {

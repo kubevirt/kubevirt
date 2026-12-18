@@ -26,7 +26,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -84,7 +84,7 @@ var _ = Describe("MemoryDump", func() {
 
 	It("should update domain with memory dump info when completed successfully", func() {
 		mockConn.EXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-		mockDomain.EXPECT().CoreDumpWithFormat(testDumpPath, libvirt.DOMAIN_CORE_DUMP_FORMAT_RAW, libvirt.DUMP_MEMORY_ONLY).Return(nil)
+		mockDomain.EXPECT().CoreDumpWithFormat(testDumpPath, lv.DOMAIN_CORE_DUMP_FORMAT_RAW, lv.DUMP_MEMORY_ONLY).Return(nil)
 
 		vmi := newVMI(testNamespace, testVmName)
 		Expect(manager.MemoryDump(vmi, testDumpPath)).To(Succeed())
@@ -99,7 +99,7 @@ var _ = Describe("MemoryDump", func() {
 
 	It("should skip memory dump if the same dump command already completed successfully", func() {
 		mockConn.EXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-		mockDomain.EXPECT().CoreDumpWithFormat(testDumpPath, libvirt.DOMAIN_CORE_DUMP_FORMAT_RAW, libvirt.DUMP_MEMORY_ONLY).Times(1).Return(nil)
+		mockDomain.EXPECT().CoreDumpWithFormat(testDumpPath, lv.DOMAIN_CORE_DUMP_FORMAT_RAW, lv.DUMP_MEMORY_ONLY).Times(1).Return(nil)
 
 		vmi := newVMI(testNamespace, testVmName)
 		Expect(manager.MemoryDump(vmi, testDumpPath)).To(Succeed())
@@ -118,7 +118,7 @@ var _ = Describe("MemoryDump", func() {
 	It("should update domain with memory dump info if memory dump failed", func() {
 		mockConn.EXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
 		dumpFailure := fmt.Errorf("Memory dump failed!!")
-		mockDomain.EXPECT().CoreDumpWithFormat(testDumpPath, libvirt.DOMAIN_CORE_DUMP_FORMAT_RAW, libvirt.DUMP_MEMORY_ONLY).Return(dumpFailure)
+		mockDomain.EXPECT().CoreDumpWithFormat(testDumpPath, lv.DOMAIN_CORE_DUMP_FORMAT_RAW, lv.DUMP_MEMORY_ONLY).Return(dumpFailure)
 
 		vmi := newVMI(testNamespace, testVmName)
 		err := manager.MemoryDump(vmi, testDumpPath)

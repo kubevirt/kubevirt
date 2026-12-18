@@ -6199,27 +6199,6 @@ var _ = Describe("Template", func() {
 		})
 	})
 
-	Context("LibvirtGoClient feature gate", func() {
-		It("should pass --libvirt-client=go when the gate is enabled", func() {
-			config, kvStore, svc = configFactory(defaultArch)
-			enableFeatureGate(featuregate.LibvirtGoClient)
-
-			vmi := libvmi.New(libvmi.WithNamespace("default"))
-			pod, err := svc.RenderLaunchManifest(vmi)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(pod.Spec.Containers[0].Args).To(ContainElement("--libvirt-client=go"))
-		})
-
-		It("should keep the cgo libvirt client when the gate is disabled", func() {
-			config, kvStore, svc = configFactory(defaultArch)
-
-			vmi := libvmi.New(libvmi.WithNamespace("default"))
-			pod, err := svc.RenderLaunchManifest(vmi)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(pod.Spec.Containers[0].Args).ToNot(ContainElement("--libvirt-client=go"))
-		})
-	})
-
 	Context("FirmwareAutoSelection feature gate", func() {
 		It("should pass --firmware-auto-selection flag to virt-launcher when enabled", func() {
 			config, kvStore, svc = configFactory(defaultArch)

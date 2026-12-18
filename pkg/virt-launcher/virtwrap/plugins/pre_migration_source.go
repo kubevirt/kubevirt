@@ -24,7 +24,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
@@ -35,7 +35,7 @@ import (
 // ApplyPreMigrationSourceHooks lets plugins change the migration flags and
 // parameters before they are handed to libvirt. An ignored failure leaves the
 // last successful configuration intact.
-func ApplyPreMigrationSourceHooks(ctx context.Context, plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineInstance, flags libvirt.DomainMigrateFlags, params *libvirt.DomainMigrateParameters) (libvirt.DomainMigrateFlags, *libvirt.DomainMigrateParameters, error) {
+func ApplyPreMigrationSourceHooks(ctx context.Context, plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineInstance, flags lv.DomainMigrateFlags, params *lv.DomainMigrateParameters) (lv.DomainMigrateFlags, *lv.DomainMigrateParameters, error) {
 	return applyPreMigrationSourceHooks(ctx, plugins, vmi, flags, params, defaultSidecarCallOptions())
 }
 
@@ -52,7 +52,7 @@ func PreMigrationSourceHooksSelected(vmi *v1.VirtualMachineInstance) bool {
 	return err == nil && len(hooks) > 0
 }
 
-func applyPreMigrationSourceHooks(ctx context.Context, plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineInstance, flags libvirt.DomainMigrateFlags, params *libvirt.DomainMigrateParameters, opts sidecarCallOptions) (libvirt.DomainMigrateFlags, *libvirt.DomainMigrateParameters, error) {
+func applyPreMigrationSourceHooks(ctx context.Context, plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineInstance, flags lv.DomainMigrateFlags, params *lv.DomainMigrateParameters, opts sidecarCallOptions) (lv.DomainMigrateFlags, *lv.DomainMigrateParameters, error) {
 	if len(plugins) == 0 {
 		return flags, params, nil
 	}
@@ -87,7 +87,7 @@ func applyPreMigrationSourceHooks(ctx context.Context, plugins []pluginv1alpha1.
 
 // applyPreMigrationSourceHook sends one PreMigrationSource RPC carrying the current
 // configuration and returns the configuration with the hook's response applied to it.
-func applyPreMigrationSourceHook(ctx context.Context, hook resolvedHook, vmiJSON []byte, flags libvirt.DomainMigrateFlags, params *libvirt.DomainMigrateParameters, opts sidecarCallOptions) (libvirt.DomainMigrateFlags, *libvirt.DomainMigrateParameters, error) {
+func applyPreMigrationSourceHook(ctx context.Context, hook resolvedHook, vmiJSON []byte, flags lv.DomainMigrateFlags, params *lv.DomainMigrateParameters, opts sidecarCallOptions) (lv.DomainMigrateFlags, *lv.DomainMigrateParameters, error) {
 	conn, err := dialSidecar(ctx, hook, opts)
 	if err != nil {
 		return flags, params, err
@@ -125,7 +125,7 @@ func applyPreMigrationSourceHook(ctx context.Context, hook resolvedHook, vmiJSON
 
 // libvirtConfigToProto converts libvirt's migration flags and parameters to the
 // protobuf shape exchanged with PreMigrationSource hooks.
-func libvirtConfigToProto(flags libvirt.DomainMigrateFlags, params *libvirt.DomainMigrateParameters) *pluginsv1alpha1.LibvirtMigrationConfig {
+func libvirtConfigToProto(flags lv.DomainMigrateFlags, params *lv.DomainMigrateParameters) *pluginsv1alpha1.LibvirtMigrationConfig {
 	return &pluginsv1alpha1.LibvirtMigrationConfig{
 		Flags:  uint64(flags),
 		Params: migrateParamsToProto(params),
@@ -136,7 +136,7 @@ func libvirtConfigToProto(flags libvirt.DomainMigrateFlags, params *libvirt.Doma
 // translating libvirt's XxxSet presence flags into set wrapper messages, so
 // hooks may also set parameters KubeVirt itself never sets. The exhaustiveness
 // test in pre_migration_source_test.go keeps the field list explicit.
-func migrateParamsToProto(params *libvirt.DomainMigrateParameters) *pluginsv1alpha1.LibvirtDomainMigrateParameters {
+func migrateParamsToProto(params *lv.DomainMigrateParameters) *pluginsv1alpha1.LibvirtDomainMigrateParameters {
 	if params == nil {
 		return &pluginsv1alpha1.LibvirtDomainMigrateParameters{}
 	}
@@ -172,13 +172,13 @@ func migrateParamsToProto(params *libvirt.DomainMigrateParameters) *pluginsv1alp
 // bits to the flags and clear_flags removes them (a bit present in both is invalid); for
 // the parameters, an unset field keeps the current value, a set wrapper overrides it and
 // an empty wrapper removes it.
-func mergeLibvirtConfig(flags libvirt.DomainMigrateFlags, params *libvirt.DomainMigrateParameters, changes *pluginsv1alpha1.LibvirtMigrationConfigChanges) (libvirt.DomainMigrateFlags, *libvirt.DomainMigrateParameters, error) {
+func mergeLibvirtConfig(flags lv.DomainMigrateFlags, params *lv.DomainMigrateParameters, changes *pluginsv1alpha1.LibvirtMigrationConfigChanges) (lv.DomainMigrateFlags, *lv.DomainMigrateParameters, error) {
 	if changes.GetSetFlags()&changes.GetClearFlags() != 0 {
 		return flags, params, fmt.Errorf("invalid migration flag change: bits 0b%b are both set and cleared", changes.GetSetFlags()&changes.GetClearFlags())
 	}
-	flags = (flags | libvirt.DomainMigrateFlags(changes.GetSetFlags())) &^ libvirt.DomainMigrateFlags(changes.GetClearFlags())
+	flags = (flags | lv.DomainMigrateFlags(changes.GetSetFlags())) &^ lv.DomainMigrateFlags(changes.GetClearFlags())
 
-	merged := libvirt.DomainMigrateParameters{}
+	merged := lv.DomainMigrateParameters{}
 	if params != nil {
 		merged = *params
 	}

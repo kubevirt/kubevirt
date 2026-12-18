@@ -34,7 +34,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -688,7 +688,7 @@ var _ = Describe("Live migration source", func() {
 			networkData := "FakeNetwork"
 			addCloudInitDisk(vmi, userData, networkData)
 
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(embedMigrationDomain, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).Return(embedMigrationDomain, nil)
 
 			copyDisks := getDiskTargetsForMigration(mockLibvirt.VirtDomain, vmi)
 			Expect(copyDisks).Should(ConsistOf("vdb", "vdd"))
@@ -713,24 +713,24 @@ var _ = Describe("Live migration source", func() {
 				}
 
 				flags := generateMigrationFlags(isBlockMigration, isVmiPaused, options)
-				expectedMigrateFlags := libvirt.MIGRATE_LIVE | libvirt.MIGRATE_PEER2PEER | libvirt.MIGRATE_PERSIST_DEST
+				expectedMigrateFlags := lv.MIGRATE_LIVE | lv.MIGRATE_PEER2PEER | lv.MIGRATE_PERSIST_DEST
 
 				if isBlockMigration {
-					expectedMigrateFlags |= libvirt.MIGRATE_NON_SHARED_INC
+					expectedMigrateFlags |= lv.MIGRATE_NON_SHARED_INC
 				} else if migrationType == "unsafe" {
-					expectedMigrateFlags |= libvirt.MIGRATE_UNSAFE
+					expectedMigrateFlags |= lv.MIGRATE_UNSAFE
 				}
 				if options.AllowAutoConverge {
-					expectedMigrateFlags |= libvirt.MIGRATE_AUTO_CONVERGE
+					expectedMigrateFlags |= lv.MIGRATE_AUTO_CONVERGE
 				}
 				if migrationType == "postCopy" {
-					expectedMigrateFlags |= libvirt.MIGRATE_POSTCOPY
+					expectedMigrateFlags |= lv.MIGRATE_POSTCOPY
 				}
 				if migrationType == "paused" {
-					expectedMigrateFlags |= libvirt.MIGRATE_PAUSED
+					expectedMigrateFlags |= lv.MIGRATE_PAUSED
 				}
 				if shouldConfigureParallel {
-					expectedMigrateFlags |= libvirt.MIGRATE_PARALLEL
+					expectedMigrateFlags |= lv.MIGRATE_PARALLEL
 				}
 				Expect(flags).To(Equal(expectedMigrateFlags), "libvirt migration flags are not set as expected")
 			},
@@ -760,7 +760,7 @@ var _ = Describe("Live migration source", func() {
 
 		setupSuccessfulAbortContext := func(mockDomain *cli.MockVirDomain) {
 			mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil)
-			mockDomain.EXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil)
+			mockDomain.EXPECT().GetJobInfo().Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil)
 			mockDomain.EXPECT().AbortJob().Return(nil)
 			mockDomain.EXPECT().Free()
 		}
@@ -815,7 +815,7 @@ var _ = Describe("Live migration source", func() {
 			It("should not panic when job stats are unavailable", func() {
 				monitor.stallDetector.initialMaxDowntimeSet = true
 
-				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 
 				Expect(func() {
 					monitor.processInflightMigration(mockDomain, nil, false, monitor.logger)
@@ -826,10 +826,10 @@ var _ = Describe("Live migration source", func() {
 				monitor.options.MaxDowntimeMs = 150
 				monitor.stallDetector.initialMaxDowntimeSet = false
 
-				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(150), uint32(0)).Times(1).Return(nil)
 
-				stats := &libvirt.DomainJobInfo{}
+				stats := &lv.DomainJobInfo{}
 				monitor.processInflightMigration(mockDomain, stats, false, monitor.logger)
 				Expect(monitor.stallDetector.initialMaxDowntimeSet).To(BeTrue())
 			})
@@ -838,10 +838,10 @@ var _ = Describe("Live migration source", func() {
 				monitor.options.MaxDowntimeMs = 5000
 				monitor.stallDetector.initialMaxDowntimeSet = false
 
-				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(300), uint32(0)).Times(1).Return(nil)
 
-				stats := &libvirt.DomainJobInfo{}
+				stats := &lv.DomainJobInfo{}
 				monitor.processInflightMigration(mockDomain, stats, false, monitor.logger)
 				Expect(monitor.stallDetector.initialMaxDowntimeSet).To(BeTrue())
 			})
@@ -853,11 +853,11 @@ var _ = Describe("Live migration source", func() {
 				sd.ewmaBandwidthBps = 1000
 				sd.minRecordOutsideWindow = iterationRecord{remainingBytes: 1000}
 
-				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 				mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(migrationutils.QEMUMaxMigrationDowntimeMS), uint32(0)).Times(1).Return(nil)
 
-				stats := &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				stats := &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemainingSet: true,
 					DataRemaining:    1000,
 					TimeElapsedSet:   true,
@@ -878,12 +878,12 @@ var _ = Describe("Live migration source", func() {
 				sd.ewmaBandwidthBps = 1000
 				sd.minRecordOutsideWindow = iterationRecord{remainingBytes: 1000}
 
-				mockDomain.EXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 				mockDomain.EXPECT().MigrateSetMaxDowntime(gomock.Any(), gomock.Any()).Times(0)
 				mockDomain.EXPECT().MigrateStartPostCopy(gomock.Any()).Times(0)
 
-				stats := &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				stats := &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemainingSet: true,
 					DataRemaining:    1000,
 					TimeElapsedSet:   true,
@@ -1377,14 +1377,14 @@ var _ = Describe("Live migration source", func() {
 			})
 
 			It("should transition to MigrationPaused when domain is paused for migration", func() {
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_MIGRATION), nil)
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_MIGRATION), nil)
 
 				monitor.reconcilePauseState(mockDomain, monitor.logger)
 				Expect(monitor.isPausedMigration()).To(BeTrue())
 			})
 
 			It("should not transition when paused for a reason other than migration", func() {
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_USER), nil)
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_USER), nil)
 
 				monitor.reconcilePauseState(mockDomain, monitor.logger)
 				Expect(monitor.isPausedMigration()).To(BeFalse())
@@ -1392,7 +1392,7 @@ var _ = Describe("Live migration source", func() {
 
 			It("should not transition when already in post-copy mode even if libvirt briefly reports DOMAIN_PAUSED_MIGRATION", func() {
 				monitor.l.updateVMIMigrationMode(v1.MigrationPostCopy)
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_MIGRATION), nil)
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_MIGRATION), nil)
 
 				monitor.reconcilePauseState(mockDomain, monitor.logger)
 				Expect(monitor.isMigrationPostCopy()).To(BeTrue())
@@ -1400,7 +1400,7 @@ var _ = Describe("Live migration source", func() {
 			})
 
 			It("should not panic when GetState returns an error", func() {
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_NOSTATE, 0, fmt.Errorf("connection lost"))
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_NOSTATE, 0, fmt.Errorf("connection lost"))
 
 				Expect(func() {
 					monitor.reconcilePauseState(mockDomain, monitor.logger)
@@ -1676,7 +1676,7 @@ var _ = Describe("migratableDomXML", func() {
    </metadata>
 </domain>`
 		vmi := newVMI("testns", "kubevirt")
-		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
+		mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
 		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
@@ -1698,7 +1698,7 @@ var _ = Describe("migratableDomXML", func() {
 			DedicatedCPUPlacement: true,
 		}
 
-		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
+		mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
 		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
@@ -1753,7 +1753,7 @@ var _ = Describe("migratableDomXML", func() {
 				},
 			},
 		}
-		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
+		mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
 		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
@@ -1820,7 +1820,7 @@ var _ = Describe("migratableDomXML", func() {
 		userData := "fake\nuser\ndata\n"
 		networkData := "FakeNetwork"
 		addCloudInitDisk(vmi, userData, networkData)
-		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
+		mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
 		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
@@ -1883,7 +1883,7 @@ var _ = Describe("tuneDowntime", func() {
 		monitor.currentDowntimeMs = 100
 		monitor.nextTuneIteration = uint64(cfg.StartAfterIteration)
 		monitor.lastTunedAt = time.Now().Add(-time.Hour) // cooldown expired; only iteration gate should block
-		stats := &libvirt.DomainJobInfo{MemIterationSet: true, MemIteration: 1}
+		stats := &lv.DomainJobInfo{MemIterationSet: true, MemIteration: 1}
 		monitor.tuneDowntime(mockDomain, stats, logger)
 		Expect(monitor.currentDowntimeMs).To(Equal(uint64(100)))
 	})
@@ -1896,7 +1896,7 @@ var _ = Describe("tuneDowntime", func() {
 
 		for i := uint64(0); i < 5; i++ {
 			monitor.lastTunedAt = time.Now().Add(-time.Hour)
-			stats := &libvirt.DomainJobInfo{MemIterationSet: true, MemIteration: 5 + i}
+			stats := &lv.DomainJobInfo{MemIterationSet: true, MemIteration: 5 + i}
 			monitor.tuneDowntime(mockDomain, stats, logger)
 		}
 		Expect(monitor.currentDowntimeMs).To(Equal(uint64(1000)))
@@ -1906,7 +1906,7 @@ var _ = Describe("tuneDowntime", func() {
 		monitor.currentDowntimeMs = 100
 		monitor.nextTuneIteration = uint64(cfg.StartAfterIteration)
 		monitor.lastTunedAt = time.Now()
-		stats := &libvirt.DomainJobInfo{MemIterationSet: true, MemIteration: 5}
+		stats := &lv.DomainJobInfo{MemIterationSet: true, MemIteration: 5}
 		monitor.tuneDowntime(mockDomain, stats, logger)
 		Expect(monitor.currentDowntimeMs).To(Equal(uint64(100)))
 	})
@@ -1915,7 +1915,7 @@ var _ = Describe("tuneDowntime", func() {
 		monitor.currentDowntimeMs = 100
 		monitor.nextTuneIteration = uint64(cfg.StartAfterIteration)
 		monitor.lastTunedAt = time.Now().Add(-time.Hour)
-		stats := &libvirt.DomainJobInfo{MemIterationSet: true, MemIteration: 5}
+		stats := &lv.DomainJobInfo{MemIterationSet: true, MemIteration: 5}
 
 		mockDomain.EXPECT().MigrateSetMaxDowntime(uint64(400), uint32(0)).Return(nil)
 		monitor.tuneDowntime(mockDomain, stats, logger)
@@ -1979,7 +1979,7 @@ var _ = Describe("Migration preparation cancellation", func() {
 
 		connection.EXPECT().LookupDomainByName("default_test").Return(domain, nil)
 		domain.EXPECT().Free().Return(nil)
-		domain.EXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{}, nil)
+		domain.EXPECT().GetJobInfo().Return(&lv.DomainJobInfo{}, nil)
 
 		manager.CancelVMIMigration(vmi)
 
@@ -2054,9 +2054,9 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 			domainFreed <- struct{}{}
 			return nil
 		}).Times(2)
-		domain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 0, nil)
+		domain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 0, nil)
 		domain.EXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(domainXML, nil)
-		domain.EXPECT().GetJobStats(gomock.Any()).AnyTimes().Return(&libvirt.DomainJobInfo{}, nil)
+		domain.EXPECT().GetJobStats(gomock.Any()).AnyTimes().Return(&lv.DomainJobInfo{}, nil)
 
 		migrationDone := make(chan struct{})
 		DeferCleanup(func() {
@@ -2086,10 +2086,10 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 			domainFreed <- struct{}{}
 			return nil
 		}).Times(2)
-		domain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 0, nil)
+		domain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 0, nil)
 		domain.EXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(domainXML, nil)
-		domain.EXPECT().GetJobStats(gomock.Any()).AnyTimes().Return(&libvirt.DomainJobInfo{}, nil)
-		domain.EXPECT().MigrateToURI3(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ string, _ *libvirt.DomainMigrateParameters, _ libvirt.DomainMigrateFlags) error {
+		domain.EXPECT().GetJobStats(gomock.Any()).AnyTimes().Return(&lv.DomainJobInfo{}, nil)
+		domain.EXPECT().MigrateToURI3(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ string, _ *lv.DomainMigrateParameters, _ lv.DomainMigrateFlags) error {
 			Expect(lookups.Load()).To(Equal(int32(2)), "the monitor must be running before MigrateToURI3")
 			return nil
 		})
@@ -2123,7 +2123,7 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 
 		connection.EXPECT().LookupDomainByName("default_test").Return(domain, nil).Times(1)
 		domain.EXPECT().Free().Return(nil).Times(1)
-		domain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 0, nil)
+		domain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 0, nil)
 		domain.EXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(domainXML, nil)
 		domain.EXPECT().MigrateToURI3(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
@@ -2159,7 +2159,7 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 			return domain, nil
 		}).Times(1)
 		domain.EXPECT().Free().Return(nil).Times(1)
-		domain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 0, nil)
+		domain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 0, nil)
 		domain.EXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(domainXML, nil)
 		domain.EXPECT().MigrateToURI3(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 

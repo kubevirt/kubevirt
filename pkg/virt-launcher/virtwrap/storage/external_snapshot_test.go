@@ -33,7 +33,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -58,9 +58,9 @@ var _ = Describe("External snapshot", func() {
 	)
 
 	var overlayDir string
-	snapshotFlags := libvirt.DOMAIN_SNAPSHOT_CREATE_DISK_ONLY |
-		libvirt.DOMAIN_SNAPSHOT_CREATE_ATOMIC |
-		libvirt.DOMAIN_SNAPSHOT_CREATE_NO_METADATA
+	snapshotFlags := lv.DOMAIN_SNAPSHOT_CREATE_DISK_ONLY |
+		lv.DOMAIN_SNAPSHOT_CREATE_ATOMIC |
+		lv.DOMAIN_SNAPSHOT_CREATE_NO_METADATA
 
 	// The domain as virt-launcher renders it: the two disks the snapshot captures,
 	// a container disk it does not, and the scratch volume.
@@ -165,7 +165,7 @@ var _ = Describe("External snapshot", func() {
 
 		It("should abort preparation and thaw when shutdown starts during freeze", func() {
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil).Times(2)
-			mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			gomock.InOrder(
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).DoAndReturn(func([]string, uint32) error {
@@ -184,11 +184,11 @@ var _ = Describe("External snapshot", func() {
 			var snapshotXML string
 			gomock.InOrder(
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
 				mockDomain.EXPECT().CreateSnapshotXML(gomock.Any(), snapshotFlags).
-					DoAndReturn(func(createdXML string, _ libvirt.DomainSnapshotCreateFlags) (*libvirt.DomainSnapshot, error) {
+					DoAndReturn(func(createdXML string, _ lv.DomainSnapshotCreateFlags) (*lv.DomainSnapshot, error) {
 						snapshotXML = createdXML
 						return nil, nil
 					}),
@@ -206,7 +206,7 @@ var _ = Describe("External snapshot", func() {
 		It("should report Ready only once the domain is confirmed to be on the overlays", func() {
 			gomock.InOrder(
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
 				mockDomain.EXPECT().CreateSnapshotXML(gomock.Any(), snapshotFlags).Return(nil, nil),
@@ -223,12 +223,12 @@ var _ = Describe("External snapshot", func() {
 
 		It("should thaw a stalled snapshot and reject capture after the freeze timeout", func() {
 			thawed := make(chan struct{})
-			mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			gomock.InOrder(
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
 				mockDomain.EXPECT().CreateSnapshotXML(gomock.Any(), snapshotFlags).
-					DoAndReturn(func(string, libvirt.DomainSnapshotCreateFlags) (*libvirt.DomainSnapshot, error) {
+					DoAndReturn(func(string, lv.DomainSnapshotCreateFlags) (*lv.DomainSnapshot, error) {
 						select {
 						case <-thawed:
 							return nil, nil
@@ -250,7 +250,7 @@ var _ = Describe("External snapshot", func() {
 
 		It("should retry thaw after an external snapshot when the first attempt fails", func() {
 			thawed := make(chan struct{})
-			mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			gomock.InOrder(
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
@@ -283,10 +283,10 @@ var _ = Describe("External snapshot", func() {
 			Expect(overlay.Message).To(ContainSubstring(quiesceHint))
 		},
 			Entry("because the domain is paused", func() {
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
 			}, "paused domain"),
 			Entry("because no guest agent is connected", func() {
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return("", fmt.Errorf("QEMU guest agent is not connected"))
 			}, "QEMU guest agent is not connected"),
 		)
@@ -338,7 +338,7 @@ var _ = Describe("External snapshot", func() {
 		It("should report SnapshotFailed when the guest cannot be frozen", func() {
 			gomock.InOrder(
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(fmt.Errorf("guest agent timed out")),
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
@@ -363,7 +363,7 @@ var _ = Describe("External snapshot", func() {
 		It("should report CommitFailed when a disk is left on an overlay", func() {
 			gomock.InOrder(
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
 				mockDomain.EXPECT().CreateSnapshotXML(gomock.Any(), snapshotFlags).
@@ -381,7 +381,7 @@ var _ = Describe("External snapshot", func() {
 		It("should report CommitFailed when the domain cannot be inspected", func() {
 			gomock.InOrder(
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
 				mockDomain.EXPECT().CreateSnapshotXML(gomock.Any(), snapshotFlags).
@@ -418,7 +418,7 @@ var _ = Describe("External snapshot", func() {
 			})
 			gomock.InOrder(
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
-				mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+				mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 				mockConn.EXPECT().QemuAgentCommand(gomock.Any(), domainName).Return(`{"return":"thawed"}`, nil),
 				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(nil),
 				mockDomain.EXPECT().CreateSnapshotXML(gomock.Any(), snapshotFlags).Return(nil, nil),
@@ -556,10 +556,10 @@ var _ = Describe("Snapshot overlay commit", func() {
 	// fireEvent delivers an event to it the way the libvirt event loop would.
 	// Held atomically because the commit registers it from its own goroutine.
 	blockJobCallback := &atomic.Pointer[cli.BlockJobEventCallback]{}
-	fireEvent := func(disk string, status libvirt.ConnectDomainEventBlockJobStatus) {
+	fireEvent := func(disk string, status lv.ConnectDomainEventBlockJobStatus) {
 		callback := blockJobCallback.Load()
 		Expect(callback).ToNot(BeNil())
-		(*callback)("", &libvirt.DomainEventBlockJob{Disk: disk, Status: status})
+		(*callback)("", &lv.DomainEventBlockJob{Disk: disk, Status: status})
 	}
 
 	removeFile, syncDir, statFile := removeOverlayFile, syncOverlayDir, statOverlayFile
@@ -579,7 +579,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 
 	// expectPivotPauses sets up a running guest paused and resumed around each pivot
 	expectPivotPauses := func(pivots int) {
-		mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil).Times(pivots)
+		mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil).Times(pivots)
 		mockDomain.EXPECT().Suspend().Return(nil).Times(pivots)
 		mockDomain.EXPECT().Resume().Return(nil).Times(pivots)
 	}
@@ -587,10 +587,10 @@ var _ = Describe("Snapshot overlay commit", func() {
 	// expectCommitOf sets up the block job calls of a disk that commits cleanly:
 	// no job running, a commit started with ACTIVE alone, and a paused pivot.
 	expectCommitOf := func(target string) {
-		mockDomain.EXPECT().GetBlockJobInfo(target, libvirt.DomainBlockJobInfoFlags(0)).
-			Return(&libvirt.DomainBlockJobInfo{}, nil)
-		mockDomain.EXPECT().BlockCommit(target, "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil)
-		mockDomain.EXPECT().BlockJobAbort(target, libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil)
+		mockDomain.EXPECT().GetBlockJobInfo(target, lv.DomainBlockJobInfoFlags(0)).
+			Return(&lv.DomainBlockJobInfo{}, nil)
+		mockDomain.EXPECT().BlockCommit(target, "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil)
+		mockDomain.EXPECT().BlockJobAbort(target, lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil)
 		expectPivotPauses(1)
 	}
 
@@ -700,9 +700,9 @@ var _ = Describe("Snapshot overlay commit", func() {
 			expectCommitOf("vda")
 
 			// vdb never starts, so it stays on its overlay.
-			mockDomain.EXPECT().GetBlockJobInfo("vdb", libvirt.DomainBlockJobInfoFlags(0)).
-				Return(&libvirt.DomainBlockJobInfo{}, nil)
-			mockDomain.EXPECT().BlockCommit("vdb", "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).
+			mockDomain.EXPECT().GetBlockJobInfo("vdb", lv.DomainBlockJobInfoFlags(0)).
+				Return(&lv.DomainBlockJobInfo{}, nil)
+			mockDomain.EXPECT().BlockCommit("vdb", "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).
 				Return(fmt.Errorf("no space left on device"))
 
 			Expect(manager.CommitSnapshot(vmi, overlayDir)).To(Succeed())
@@ -720,13 +720,13 @@ var _ = Describe("Snapshot overlay commit", func() {
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
 			)
-			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&libvirt.DomainBlockJobInfo{}, nil).Times(2)
-			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil).Times(2)
+			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&lv.DomainBlockJobInfo{}, nil).Times(2)
+			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil).Times(2)
 			for i, target := range []string{"vda", "vdb"} {
 				gomock.InOrder(
-					mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil),
+					mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil),
 					mockDomain.EXPECT().Suspend().Return(nil),
-					mockDomain.EXPECT().BlockJobAbort(target, libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil),
+					mockDomain.EXPECT().BlockJobAbort(target, lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil),
 					mockDomain.EXPECT().Resume().DoAndReturn(func() error {
 						Expect(removed).To(HaveLen(i + 1))
 						Expect(removed[i]).To(Equal(overlayPaths[i]))
@@ -757,8 +757,8 @@ var _ = Describe("Snapshot overlay commit", func() {
 			expectCommitOf("vda")
 			// vdb never starts, the commit stops right after vda resumed
 			var messageAfterResume string
-			mockDomain.EXPECT().GetBlockJobInfo("vdb", libvirt.DomainBlockJobInfoFlags(0)).
-				DoAndReturn(func(string, libvirt.DomainBlockJobInfoFlags) (*libvirt.DomainBlockJobInfo, error) {
+			mockDomain.EXPECT().GetBlockJobInfo("vdb", lv.DomainBlockJobInfoFlags(0)).
+				DoAndReturn(func(string, lv.DomainBlockJobInfoFlags) (*lv.DomainBlockJobInfo, error) {
 					messageAfterResume = overlayMessage()
 					return nil, fmt.Errorf("stop after vda")
 				})
@@ -806,8 +806,8 @@ var _ = Describe("Snapshot overlay commit", func() {
 
 			Eventually(blockJobCallback.Load).ShouldNot(BeNil())
 			Eventually(func() api.SnapshotOverlayPhase {
-				fireEvent("vda", libvirt.DOMAIN_BLOCK_JOB_READY)
-				fireEvent("vdb", libvirt.DOMAIN_BLOCK_JOB_READY)
+				fireEvent("vda", lv.DOMAIN_BLOCK_JOB_READY)
+				fireEvent("vdb", lv.DOMAIN_BLOCK_JOB_READY)
 				return overlayPhase()
 			}).Should(Equal(api.SnapshotOverlayCommitted))
 		})
@@ -832,13 +832,13 @@ var _ = Describe("Snapshot overlay commit", func() {
 
 			running := map[string]bool{}
 			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).
-				DoAndReturn(func(target string, _ libvirt.DomainBlockJobInfoFlags) (*libvirt.DomainBlockJobInfo, error) {
+				DoAndReturn(func(target string, _ lv.DomainBlockJobInfoFlags) (*lv.DomainBlockJobInfo, error) {
 					if !running[target] {
-						return &libvirt.DomainBlockJobInfo{}, nil
+						return &lv.DomainBlockJobInfo{}, nil
 					}
 					polls++
-					info := &libvirt.DomainBlockJobInfo{
-						Type: libvirt.DOMAIN_BLOCK_JOB_TYPE_ACTIVE_COMMIT,
+					info := &lv.DomainBlockJobInfo{
+						Type: lv.DOMAIN_BLOCK_JOB_TYPE_ACTIVE_COMMIT,
 						Cur:  storagetypes.MiB,
 						End:  2 * storagetypes.MiB,
 					}
@@ -847,13 +847,13 @@ var _ = Describe("Snapshot overlay commit", func() {
 					}
 					return info, nil
 				}).AnyTimes()
-			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).
-				DoAndReturn(func(target, _, _ string, _ uint64, _ libvirt.DomainBlockCommitFlags) error {
+			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).
+				DoAndReturn(func(target, _, _ string, _ uint64, _ lv.DomainBlockCommitFlags) error {
 					running[target] = true
 					return nil
 				}).Times(2)
-			mockDomain.EXPECT().BlockJobAbort(gomock.Any(), libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).
-				DoAndReturn(func(target string, _ libvirt.DomainBlockJobAbortFlags) error {
+			mockDomain.EXPECT().BlockJobAbort(gomock.Any(), lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).
+				DoAndReturn(func(target string, _ lv.DomainBlockJobAbortFlags) error {
 					delete(running, target)
 					return nil
 				}).Times(2)
@@ -913,9 +913,9 @@ var _ = Describe("Snapshot overlay commit", func() {
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
 			)
 			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).
-				Return(&libvirt.DomainBlockJobInfo{Type: libvirt.DOMAIN_BLOCK_JOB_TYPE_ACTIVE_COMMIT}, nil).Times(2)
+				Return(&lv.DomainBlockJobInfo{Type: lv.DOMAIN_BLOCK_JOB_TYPE_ACTIVE_COMMIT}, nil).Times(2)
 			mockDomain.EXPECT().BlockCommit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-			mockDomain.EXPECT().BlockJobAbort(gomock.Any(), libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil).Times(2)
+			mockDomain.EXPECT().BlockJobAbort(gomock.Any(), lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil).Times(2)
 			expectPivotPauses(2)
 
 			Expect(manager.CommitSnapshot(vmi, overlayDir)).To(Succeed())
@@ -934,12 +934,12 @@ var _ = Describe("Snapshot overlay commit", func() {
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onBaseXML, nil),
 			)
-			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&libvirt.DomainBlockJobInfo{}, nil).Times(2)
-			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil).Times(2)
+			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&lv.DomainBlockJobInfo{}, nil).Times(2)
+			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil).Times(2)
 			gomock.InOrder(
-				mockDomain.EXPECT().BlockJobAbort("vda", libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).
+				mockDomain.EXPECT().BlockJobAbort("vda", lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).
 					Return(fmt.Errorf("domain does not have an active block job")),
-				mockDomain.EXPECT().BlockJobAbort("vdb", libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil),
+				mockDomain.EXPECT().BlockJobAbort("vdb", lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).Return(nil),
 			)
 			expectPivotPauses(2)
 
@@ -956,7 +956,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 		// read back on base once both have pivoted.
 		convergesWhenPaused := func(converged *bool) *atomic.Int32 {
 			pivots := 0
-			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).DoAndReturn(func(libvirt.DomainXMLFlags) (string, error) {
+			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).DoAndReturn(func(lv.DomainXMLFlags) (string, error) {
 				switch {
 				case pivots == len(overlayPaths):
 					return onBaseXML, nil
@@ -973,11 +973,11 @@ var _ = Describe("Snapshot overlay commit", func() {
 			// Not Times(2): the progress log queries the job on every poll too.
 			jobInfoCalls := &atomic.Int32{}
 			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).
-				Do(func(string, libvirt.DomainBlockJobInfoFlags) { jobInfoCalls.Add(1) }).
-				Return(&libvirt.DomainBlockJobInfo{}, nil).AnyTimes()
-			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil).Times(2)
-			mockDomain.EXPECT().BlockJobAbort(gomock.Any(), libvirt.DOMAIN_BLOCK_JOB_ABORT_PIVOT).
-				DoAndReturn(func(string, libvirt.DomainBlockJobAbortFlags) error {
+				Do(func(string, lv.DomainBlockJobInfoFlags) { jobInfoCalls.Add(1) }).
+				Return(&lv.DomainBlockJobInfo{}, nil).AnyTimes()
+			mockDomain.EXPECT().BlockCommit(gomock.Any(), "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil).Times(2)
+			mockDomain.EXPECT().BlockJobAbort(gomock.Any(), lv.DOMAIN_BLOCK_JOB_ABORT_PIVOT).
+				DoAndReturn(func(string, lv.DomainBlockJobAbortFlags) error {
 					pivots++
 					return nil
 				}).Times(2)
@@ -989,7 +989,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 			metadataCache.GracePeriod.Store(api.GracePeriodMetadata{MarkedForGracefulShutdown: &shutdown})
 			converged := false
 			convergesWhenPaused(&converged)
-			mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil).Times(2)
+			mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil).Times(2)
 			mockDomain.EXPECT().Suspend().DoAndReturn(func() error { converged = true; return nil }).Times(2)
 			mockDomain.EXPECT().Resume().Return(nil).Times(2)
 			Expect(manager.CommitOverlaysBeforeShutdown(vmi)).To(BeTrue())
@@ -999,7 +999,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 		It("should notice graceful shutdown during an existing commit", func() {
 			converged := false
 			jobInfoCalls := convergesWhenPaused(&converged)
-			mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil).Times(2)
+			mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil).Times(2)
 			mockDomain.EXPECT().Suspend().DoAndReturn(func() error { converged = true; return nil }).Times(2)
 			mockDomain.EXPECT().Resume().Return(nil).Times(2)
 			Expect(manager.CommitSnapshot(vmi, overlayDir)).To(Succeed())
@@ -1016,7 +1016,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 			convergesWhenPaused(&converged)
 
 			resumes := &atomic.Int32{}
-			mockDomain.EXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil).Times(2)
+			mockDomain.EXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil).Times(2)
 			mockDomain.EXPECT().Suspend().DoAndReturn(func() error { converged = true; return nil }).Times(2)
 			mockDomain.EXPECT().Resume().DoAndReturn(func() error { resumes.Add(1); return nil }).Times(2)
 
@@ -1034,9 +1034,9 @@ var _ = Describe("Snapshot overlay commit", func() {
 			convergesWhenPaused(&converged)
 
 			mockDomain.EXPECT().GetState().
-				DoAndReturn(func() (libvirt.DomainState, int, error) {
+				DoAndReturn(func() (lv.DomainState, int, error) {
 					converged = true
-					return libvirt.DOMAIN_PAUSED, 1, nil
+					return lv.DOMAIN_PAUSED, 1, nil
 				}).MinTimes(1)
 			mockDomain.EXPECT().Suspend().Times(0)
 			mockDomain.EXPECT().Resume().Times(0)
@@ -1051,8 +1051,8 @@ var _ = Describe("Snapshot overlay commit", func() {
 			commitConvergenceGracePeriod = time.Hour
 
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onOverlayXML, nil).MinTimes(1)
-			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&libvirt.DomainBlockJobInfo{}, nil).AnyTimes()
-			mockDomain.EXPECT().BlockCommit("vda", "", "", uint64(0), libvirt.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil)
+			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&lv.DomainBlockJobInfo{}, nil).AnyTimes()
+			mockDomain.EXPECT().BlockCommit("vda", "", "", uint64(0), lv.DOMAIN_BLOCK_COMMIT_ACTIVE).Return(nil)
 
 			Expect(manager.CommitSnapshot(vmi, overlayDir)).To(Succeed())
 
@@ -1064,7 +1064,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 	Context("a failed commit", func() {
 		It("should report CommitFailed when the block commit cannot be started", func() {
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onOverlayXML, nil)
-			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&libvirt.DomainBlockJobInfo{}, nil)
+			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&lv.DomainBlockJobInfo{}, nil)
 			mockDomain.EXPECT().BlockCommit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 				Return(fmt.Errorf("no space left on device"))
 
@@ -1080,14 +1080,14 @@ var _ = Describe("Snapshot overlay commit", func() {
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onOverlayXML, nil),
 				mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onOverlayXML, nil),
 			)
-			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&libvirt.DomainBlockJobInfo{}, nil)
+			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).Return(&lv.DomainBlockJobInfo{}, nil)
 			mockDomain.EXPECT().BlockCommit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
 			Expect(manager.CommitSnapshot(vmi, overlayDir)).To(Succeed())
 
 			Eventually(blockJobCallback.Load).ShouldNot(BeNil())
 			Eventually(func() api.SnapshotOverlayPhase {
-				fireEvent("vda", libvirt.DOMAIN_BLOCK_JOB_FAILED)
+				fireEvent("vda", lv.DOMAIN_BLOCK_JOB_FAILED)
 				return overlayPhase()
 			}).Should(Equal(api.SnapshotOverlayCommitFailed))
 		})
@@ -1095,7 +1095,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 		It("should refuse a disk that is busy with an unrelated block job", func() {
 			mockDomain.EXPECT().GetXMLDesc(gomock.Any()).Return(onOverlayXML, nil)
 			mockDomain.EXPECT().GetBlockJobInfo(gomock.Any(), gomock.Any()).
-				Return(&libvirt.DomainBlockJobInfo{Type: libvirt.DOMAIN_BLOCK_JOB_TYPE_COPY}, nil)
+				Return(&lv.DomainBlockJobInfo{Type: lv.DOMAIN_BLOCK_JOB_TYPE_COPY}, nil)
 			mockDomain.EXPECT().BlockCommit(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 			Expect(manager.CommitSnapshot(vmi, overlayDir)).To(Succeed())

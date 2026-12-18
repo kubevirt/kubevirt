@@ -10,7 +10,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 
 	"k8s.io/apimachinery/pkg/runtime"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -46,9 +46,9 @@ type Notifier struct {
 
 type libvirtEvent struct {
 	Domain            string
-	Event             *libvirt.DomainEventLifecycle
-	AgentEvent        *libvirt.DomainEventAgentLifecycle
-	JobCompletedEvent *libvirt.DomainEventJobCompleted
+	Event             *lv.DomainEventLifecycle
+	AgentEvent        *lv.DomainEventAgentLifecycle
+	JobCompletedEvent *lv.DomainEventJobCompleted
 }
 
 func NewNotifier(client notifierClient) *Notifier {
@@ -100,8 +100,8 @@ func (e *eventCaller) updateStatus(status *api.DomainStatus) {
 	e.domainStatusChangeReason = status.Reason
 }
 
-func isGuestPanicEvent(event *libvirt.DomainEventLifecycle) bool {
-	return event != nil && event.Event == libvirt.DOMAIN_EVENT_CRASHED
+func isGuestPanicEvent(event *lv.DomainEventLifecycle) bool {
+	return event != nil && event.Event == lv.DOMAIN_EVENT_CRASHED
 }
 
 func (e *eventCaller) handleGuestPanicEvent(client *Notifier, vmi *v1.VirtualMachineInstance, metadataCache *metadata.Cache, eventDetail int, nonRoot bool) *api.GuestPanicInfo {
@@ -135,7 +135,7 @@ func (e *eventCaller) handleGuestPanicEvent(client *Notifier, vmi *v1.VirtualMac
 
 	// Only mark as handled for PANICKED events. CRASHLOADED indicates kdump-based
 	// recovery where the guest reboots, so subsequent panic events should still fire.
-	if libvirt.DomainEventCrashedDetailType(eventDetail) == libvirt.DOMAIN_EVENT_CRASHED_PANICKED {
+	if lv.DomainEventCrashedDetailType(eventDetail) == lv.DOMAIN_EVENT_CRASHED_PANICKED {
 		metadataCache.GuestPanicHandled.Set(true)
 	}
 
@@ -215,11 +215,11 @@ func (e *eventCaller) eventCallback(c cli.Connection, domain *api.Domain, libvir
 			volumeName := getVolumeNameByTarget(domain, disk.Disk)
 			var reasonError string
 			switch disk.Error {
-			case libvirt.DOMAIN_DISK_ERROR_NONE:
+			case lv.DOMAIN_DISK_ERROR_NONE:
 				continue
-			case libvirt.DOMAIN_DISK_ERROR_UNSPEC:
+			case lv.DOMAIN_DISK_ERROR_UNSPEC:
 				reasonError = fmt.Sprintf("VM Paused due to IO error at the volume: %s", volumeName)
-			case libvirt.DOMAIN_DISK_ERROR_NO_SPACE:
+			case lv.DOMAIN_DISK_ERROR_NO_SPACE:
 				reasonError = fmt.Sprintf("VM Paused due to not enough space on volume: %s", volumeName)
 			}
 			err = client.SendK8sEvent(vmi, "Warning", "IOerror", reasonError)
@@ -305,7 +305,7 @@ func (n *Notifier) StartDomainNotifier(
 }
 
 func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metadata.Cache, domainName string, domainConn cli.Connection) error {
-	domainEventLifecycleCallback := func(name string, event *libvirt.DomainEventLifecycle) {
+	domainEventLifecycleCallback := func(name string, event *lv.DomainEventLifecycle) {
 
 		log.Log.Infof("DomainLifecycle event %s with event id %d reason %d received", event.String(), event.Event, event.Detail)
 		select {
@@ -315,7 +315,7 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		}
 	}
 
-	domainEventDeviceAddedCallback := func(name string, _ *libvirt.DomainEventDeviceAdded) {
+	domainEventDeviceAddedCallback := func(name string, _ *lv.DomainEventDeviceAdded) {
 		log.Log.Infof("Domain Device Added event received")
 		select {
 		case eventChan <- libvirtEvent{Domain: name}:
@@ -324,7 +324,7 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		}
 	}
 
-	domainEventDeviceRemovedCallback := func(name string, _ *libvirt.DomainEventDeviceRemoved) {
+	domainEventDeviceRemovedCallback := func(name string, _ *lv.DomainEventDeviceRemoved) {
 		log.Log.Infof("Domain Device Removed event received")
 		select {
 		case eventChan <- libvirtEvent{Domain: name}:
@@ -333,7 +333,7 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		}
 	}
 
-	domainEventMemoryDeviceSizeChange := func(name string, _ *libvirt.DomainEventMemoryDeviceSizeChange) {
+	domainEventMemoryDeviceSizeChange := func(name string, _ *lv.DomainEventMemoryDeviceSizeChange) {
 		log.Log.Infof("Domain Memory Device size-change event received")
 		select {
 		case eventChan <- libvirtEvent{Domain: name}:
@@ -341,9 +341,9 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 			log.Log.Infof(libvirtEventChannelFull)
 		}
 	}
-	domainEventJobCompletedCallback := func(_ string, event *libvirt.DomainEventJobCompleted) {
+	domainEventJobCompletedCallback := func(_ string, event *lv.DomainEventJobCompleted) {
 		log.Log.Infof("Domain Job Completed event type %v received. Job operation: %v, success reported: %t, succeeded: %t", event.Info.Type, event.Info.Operation, event.Info.JobSuccessSet, event.Info.JobSuccess)
-		if event.Info.Operation == libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT {
+		if event.Info.Operation == lv.DOMAIN_JOB_OPERATION_MIGRATION_OUT {
 			storeCompletedMigrationStats(&event.Info, metadataCache)
 		}
 		// The domain may already be gone when the terminal callback runs, so use the name captured when callbacks were registered.
@@ -381,7 +381,7 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		return err
 	}
 
-	agentEventLifecycleCallback := func(name string, event *libvirt.DomainEventAgentLifecycle) {
+	agentEventLifecycleCallback := func(name string, event *lv.DomainEventAgentLifecycle) {
 		log.Log.Infof("GuestAgentLifecycle event state %d with reason %d received", event.State, event.Reason)
 		select {
 		case eventChan <- libvirtEvent{AgentEvent: event, Domain: name}:
@@ -420,16 +420,16 @@ func (n *Notifier) Close() {
 	n.client.Close()
 }
 
-func processJobCompletedEvent(domain *api.Domain, d cli.VirDomain, jobCompletedEvent *libvirt.DomainEventJobCompleted, metadataCache *metadata.Cache) bool {
+func processJobCompletedEvent(domain *api.Domain, d cli.VirDomain, jobCompletedEvent *lv.DomainEventJobCompleted, metadataCache *metadata.Cache) bool {
 	switch jobCompletedEvent.Info.Operation {
-	case libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT:
+	case lv.DOMAIN_JOB_OPERATION_MIGRATION_OUT:
 		if migration, exists := metadataCache.Migration.Load(); exists {
 			virtwrap.LogMigrationInfo(log.Log, migration.UID, &jobCompletedEvent.Info)
 		} else {
 			log.Log.Warning("Received migration completed event, but no migration is being tracked")
 		}
 		return false
-	case libvirt.DOMAIN_JOB_OPERATION_BACKUP:
+	case lv.DOMAIN_JOB_OPERATION_BACKUP:
 		if d == nil {
 			return false
 		}
@@ -444,7 +444,7 @@ func processJobCompletedEvent(domain *api.Domain, d cli.VirDomain, jobCompletedE
 	}
 }
 
-func storeCompletedMigrationStats(jobInfo *libvirt.DomainJobInfo, metadataCache *metadata.Cache) {
+func storeCompletedMigrationStats(jobInfo *lv.DomainJobInfo, metadataCache *metadata.Cache) {
 	// Migration-out completion is emitted only on success; JobSuccess is not emitted for migration stats.
 	if !jobInfo.DowntimeSet {
 		log.Log.Warning("Ignoring completed migration stats because libvirt did not report a downtime")
@@ -481,30 +481,30 @@ func applyCompletedMigrationStats(domain *api.Domain, metadataCache *metadata.Ca
 	domain.Status.CompletedMigrationStats = &completedMigration.Stats
 }
 
-func processLifecycleEvent(domain *api.Domain, lifecycleEvent *libvirt.DomainEventLifecycle, metadataCache *metadata.Cache, c cli.Connection, vmi *v1.VirtualMachineInstance) bool {
+func processLifecycleEvent(domain *api.Domain, lifecycleEvent *lv.DomainEventLifecycle, metadataCache *metadata.Cache, c cli.Connection, vmi *v1.VirtualMachineInstance) bool {
 	// Set DeletionTimestamp when the domain is truly gone from libvirt.
 	// Undefined is terminal for persistent domains (emitted by explicit undefine).
 	// Stopped is terminal for transient domains (e.g. migration target).
 	// Stopped(Migrated) is excluded because it only fires on the persistent source
 	// after a successful outbound migration, where Undefined follows.
-	if (lifecycleEvent.Event == libvirt.DOMAIN_EVENT_UNDEFINED) ||
-		(lifecycleEvent.Event == libvirt.DOMAIN_EVENT_STOPPED && libvirt.DomainEventStoppedDetailType(lifecycleEvent.Detail) != libvirt.DOMAIN_EVENT_STOPPED_MIGRATED) {
+	if (lifecycleEvent.Event == lv.DOMAIN_EVENT_UNDEFINED) ||
+		(lifecycleEvent.Event == lv.DOMAIN_EVENT_STOPPED && lv.DomainEventStoppedDetailType(lifecycleEvent.Detail) != lv.DOMAIN_EVENT_STOPPED_MIGRATED) {
 		if domain.Status.Reason == api.ReasonNonExistent {
 			now := metav1.Now()
 			domain.ObjectMeta.DeletionTimestamp = &now
 		}
 		return false
 	}
-	if lifecycleEvent.Event == libvirt.DOMAIN_EVENT_DEFINED &&
-		libvirt.DomainEventDefinedDetailType(lifecycleEvent.Detail) == libvirt.DOMAIN_EVENT_DEFINED_ADDED {
+	if lifecycleEvent.Event == lv.DOMAIN_EVENT_DEFINED &&
+		lv.DomainEventDefinedDetailType(lifecycleEvent.Detail) == lv.DOMAIN_EVENT_DEFINED_ADDED {
 		return true
 	}
-	if lifecycleEvent.Event == libvirt.DOMAIN_EVENT_STARTED &&
-		libvirt.DomainEventStartedDetailType(lifecycleEvent.Detail) == libvirt.DOMAIN_EVENT_STARTED_MIGRATED {
+	if lifecycleEvent.Event == lv.DOMAIN_EVENT_STARTED &&
+		lv.DomainEventStartedDetailType(lifecycleEvent.Detail) == lv.DOMAIN_EVENT_STARTED_MIGRATED {
 		return true
 	}
-	if (lifecycleEvent.Event == libvirt.DOMAIN_EVENT_RESUMED && libvirt.DomainEventResumedDetailType(lifecycleEvent.Detail) == libvirt.DOMAIN_EVENT_RESUMED_MIGRATED) ||
-		(lifecycleEvent.Event == libvirt.DOMAIN_EVENT_SUSPENDED && libvirt.DomainEventSuspendedDetailType(lifecycleEvent.Detail) == libvirt.DOMAIN_EVENT_SUSPENDED_PAUSED) {
+	if (lifecycleEvent.Event == lv.DOMAIN_EVENT_RESUMED && lv.DomainEventResumedDetailType(lifecycleEvent.Detail) == lv.DOMAIN_EVENT_RESUMED_MIGRATED) ||
+		(lifecycleEvent.Event == lv.DOMAIN_EVENT_SUSPENDED && lv.DomainEventSuspendedDetailType(lifecycleEvent.Detail) == lv.DOMAIN_EVENT_SUSPENDED_PAUSED) {
 		// This is a libvirt event that only the target can see, and it means that the migration has completed
 		// we just set the EndTimestamp here so that the source can finalize the migration.
 		// Usually this is performed by the source launcher/handler. However, in case of upgrade, this is not

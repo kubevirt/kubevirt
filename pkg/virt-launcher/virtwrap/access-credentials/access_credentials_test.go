@@ -41,7 +41,7 @@ import (
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
 	k8sv1 "k8s.io/api/core/v1"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -154,7 +154,7 @@ var _ = Describe("AccessCredentials", func() {
 
 		mockLibvirt.ConnectionEXPECT().LookupDomainByName(domName).Return(mockLibvirt.VirtDomain, nil).Times(1)
 		mockLibvirt.DomainEXPECT().Free()
-		mockLibvirt.DomainEXPECT().SetUserPassword(user, password, libvirt.DomainSetUserPasswordFlags(0)).Times(1)
+		mockLibvirt.DomainEXPECT().SetUserPassword(user, password, lv.DomainSetUserPasswordFlags(0)).Times(1)
 
 		Expect(manager.agentSetUserPassword(domName, user, password)).To(Succeed())
 	})
@@ -183,7 +183,7 @@ var _ = Describe("AccessCredentials", func() {
 
 		mockLibvirt.ConnectionEXPECT().LookupDomainByName(domName).Return(mockLibvirt.VirtDomain, nil).Times(1)
 		// The AuthorizedSSHKeysSet method fails so a backward compatible code will be used.
-		mockLibvirt.DomainEXPECT().AuthorizedSSHKeysSet(user, authorizedKeys, gomock.Any()).Return(libvirt.ERR_INTERNAL_ERROR).Times(1)
+		mockLibvirt.DomainEXPECT().AuthorizedSSHKeysSet(user, authorizedKeys, gomock.Any()).Return(lv.ERR_INTERNAL_ERROR).Times(1)
 		mockLibvirt.DomainEXPECT().Free().Times(1)
 
 		expectedOpenCmd := fmt.Sprintf(`{"execute": "guest-file-open", "arguments": { "path": "%s/authorized_keys", "mode":"r" } }`, filePath)
@@ -265,11 +265,11 @@ var _ = Describe("AccessCredentials", func() {
 
 		mockLibvirt.ConnectionEXPECT().LookupDomainByName(domName).Return(mockLibvirt.VirtDomain, nil).Times(1)
 		// The AuthorizedSSHKeysSet method fails so a backward compatible code will be used.
-		mockLibvirt.DomainEXPECT().AuthorizedSSHKeysSet(user, authorizedKeys, gomock.Any()).Return(libvirt.ERR_INTERNAL_ERROR).Times(1)
+		mockLibvirt.DomainEXPECT().AuthorizedSSHKeysSet(user, authorizedKeys, gomock.Any()).Return(lv.ERR_INTERNAL_ERROR).Times(1)
 		mockLibvirt.DomainEXPECT().Free().Times(1)
 
 		// Detect user home dir
-		mockLibvirt.ConnectionEXPECT().QemuAgentCommand(gomock.Any(), gomock.Any()).Return("", libvirt.ERR_INTERNAL_ERROR).AnyTimes()
+		mockLibvirt.ConnectionEXPECT().QemuAgentCommand(gomock.Any(), gomock.Any()).Return("", lv.ERR_INTERNAL_ERROR).AnyTimes()
 
 		deprecated, err := manager.agentSetAuthorizedKeys(domName, user, authorizedKeys)
 		Expect(deprecated).To(BeFalse())
@@ -379,7 +379,7 @@ var _ = Describe("AccessCredentials", func() {
 
 		mockLibvirt.DomainEXPECT().Free().AnyTimes()
 		mockLibvirt.ConnectionEXPECT().LookupDomainByName(domName).AnyTimes().Return(mockLibvirt.VirtDomain, nil)
-		mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+		mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 		mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(string(xml), nil)
 
 		mockLibvirt.ConnectionEXPECT().DomainDefineXML(gomock.Any()).AnyTimes().DoAndReturn(func(xml string) (cli.VirDomain, error) {
@@ -390,7 +390,7 @@ var _ = Describe("AccessCredentials", func() {
 			return mockLibvirt.VirtDomain, nil
 		})
 
-		mockLibvirt.DomainEXPECT().SetUserPassword(user, password, libvirt.DomainSetUserPasswordFlags(0)).MinTimes(1)
+		mockLibvirt.DomainEXPECT().SetUserPassword(user, password, lv.DomainSetUserPasswordFlags(0)).MinTimes(1)
 
 		// and wait
 		go func() {
@@ -409,7 +409,7 @@ var _ = Describe("AccessCredentials", func() {
 		password += "morefake"
 		Expect(os.WriteFile(filepath.Join(secretDirs[0], user), []byte(password), 0o600)).To(Succeed())
 
-		mockLibvirt.DomainEXPECT().SetUserPassword(user, password, libvirt.DomainSetUserPasswordFlags(0)).MinTimes(1).Return(nil)
+		mockLibvirt.DomainEXPECT().SetUserPassword(user, password, lv.DomainSetUserPasswordFlags(0)).MinTimes(1).Return(nil)
 
 		go func() {
 			watchTimeout := time.NewTicker(2 * time.Second)

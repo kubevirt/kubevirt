@@ -27,7 +27,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 	"libvirt.org/go/libvirtxml"
 
 	k8sv1 "k8s.io/api/core/v1"
@@ -140,29 +140,29 @@ func shouldCompressMigration(options *cmdclient.MigrationOptions) (bool, string)
 	return true, method
 }
 
-func generateMigrationFlags(isBlockMigration, migratePaused bool, options *cmdclient.MigrationOptions) libvirt.DomainMigrateFlags {
-	migrateFlags := libvirt.MIGRATE_LIVE | libvirt.MIGRATE_PEER2PEER | libvirt.MIGRATE_PERSIST_DEST
+func generateMigrationFlags(isBlockMigration, migratePaused bool, options *cmdclient.MigrationOptions) lv.DomainMigrateFlags {
+	migrateFlags := lv.MIGRATE_LIVE | lv.MIGRATE_PEER2PEER | lv.MIGRATE_PERSIST_DEST
 
 	if isBlockMigration {
-		migrateFlags |= libvirt.MIGRATE_NON_SHARED_INC
+		migrateFlags |= lv.MIGRATE_NON_SHARED_INC
 	}
 	if options.UnsafeMigration {
-		migrateFlags |= libvirt.MIGRATE_UNSAFE
+		migrateFlags |= lv.MIGRATE_UNSAFE
 	}
 	if options.AllowAutoConverge {
-		migrateFlags |= libvirt.MIGRATE_AUTO_CONVERGE
+		migrateFlags |= lv.MIGRATE_AUTO_CONVERGE
 	}
 	if options.AllowPostCopy {
-		migrateFlags |= libvirt.MIGRATE_POSTCOPY
+		migrateFlags |= lv.MIGRATE_POSTCOPY
 	}
 	if migratePaused {
-		migrateFlags |= libvirt.MIGRATE_PAUSED
+		migrateFlags |= lv.MIGRATE_PAUSED
 	}
 	if shouldConfigureParallel, _ := shouldConfigureParallelMigration(options); shouldConfigureParallel {
-		migrateFlags |= libvirt.MIGRATE_PARALLEL
+		migrateFlags |= lv.MIGRATE_PARALLEL
 	}
 	if shouldCompress, _ := shouldCompressMigration(options); shouldCompress {
-		migrateFlags |= libvirt.MIGRATE_COMPRESSED
+		migrateFlags |= lv.MIGRATE_COMPRESSED
 	}
 
 	return migrateFlags
@@ -176,7 +176,7 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 	}
 
 	eventChan := make(chan interface{}, hostdevice.MaxConcurrentHotPlugDevicesEvents)
-	callback := func(_ string, event *libvirt.DomainEventDeviceRemoved) {
+	callback := func(_ string, event *lv.DomainEventDeviceRemoved) {
 		eventChan <- event.DevAlias
 	}
 
@@ -193,7 +193,7 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 // This returns domain xml without the metadata section, as it is only relevant to the source domain
 // Note: Unfortunately we can't just use UnMarshall + Marshall here, as that leads to unwanted XML alterations
 func migratableDomXML(dom cli.VirDomain, vmi *v1.VirtualMachineInstance) (string, error) {
-	xmlstr, err := dom.GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE)
+	xmlstr, err := dom.GetXMLDesc(lv.DOMAIN_XML_MIGRATABLE)
 	if err != nil {
 		log.Log.Object(vmi).Reason(err).Error("Live migration failed. Failed to get XML.")
 		return "", err
@@ -550,7 +550,7 @@ func newDowntimeTuningConfig(maxDowntimeMs uint64, dt *v1.DowntimeTuningOptions)
 	return cfg
 }
 
-func (m *migrationMonitor) tuneDowntime(dom cli.VirDomain, stats *libvirt.DomainJobInfo, logger *log.FilteredLogger) {
+func (m *migrationMonitor) tuneDowntime(dom cli.VirDomain, stats *lv.DomainJobInfo, logger *log.FilteredLogger) {
 	cfg := m.downtimeTuning
 	if cfg == nil {
 		return
@@ -762,15 +762,15 @@ func (m *migrationMonitor) reconcilePauseState(dom cli.VirDomain, logger *log.Fi
 	// internal state, however, can briefly be stale since LibVirt does not internally update it until QEMU itself
 	// reports the VM has entered post-copy.
 	if !m.isPausedMigration() && !m.isMigrationPostCopy() &&
-		migrationState == libvirt.DOMAIN_PAUSED &&
-		stateReason == int(libvirt.DOMAIN_PAUSED_MIGRATION) {
+		migrationState == lv.DOMAIN_PAUSED &&
+		stateReason == int(lv.DOMAIN_PAUSED_MIGRATION) {
 		logger.V(3).Infof("reconciling VM pause state")
 		m.l.paused.add(m.vmi.UID)
 		m.l.updateVMIMigrationMode(v1.MigrationPaused)
 	}
 }
 
-func (m *migrationMonitor) handleStallDetection(dom cli.VirDomain, stats *libvirt.DomainJobInfo, elapsedNs int64, isIterationBoundary bool, logger *log.FilteredLogger) {
+func (m *migrationMonitor) handleStallDetection(dom cli.VirDomain, stats *lv.DomainJobInfo, elapsedNs int64, isIterationBoundary bool, logger *log.FilteredLogger) {
 
 	// This stall detection mechanism implements VEP 248. In each iteration, pre-copy tries to transfer VM state data (i.e.
 	// memory) from source to target. Multiple iterations are required because as the VM transfers data it is
@@ -795,7 +795,7 @@ func (m *migrationMonitor) handleStallDetection(dom cli.VirDomain, stats *libvir
 	m.reconcilePauseState(dom, logger)
 
 	if !m.isAbortInProgress() {
-		if stats != nil && stats.Type == libvirt.DOMAIN_JOB_UNBOUNDED &&
+		if stats != nil && stats.Type == lv.DOMAIN_JOB_UNBOUNDED &&
 			stats.DataRemainingSet && stats.TimeElapsedSet && stats.MemIterationSet {
 			// the value in m.iterationRecord is accurate only when (1) we are the start an iteration or (2) if the
 			//  VM is paused or (3) if the VM is in post-copy.
@@ -917,12 +917,12 @@ func (m *migrationMonitor) handleLegacyConvergence(dom cli.VirDomain, elapsedNs 
 	}
 }
 
-func (m *migrationMonitor) processInflightMigration(dom cli.VirDomain, stats *libvirt.DomainJobInfo, isIterationBoundary bool, logger *log.FilteredLogger) {
+func (m *migrationMonitor) processInflightMigration(dom cli.VirDomain, stats *lv.DomainJobInfo, isIterationBoundary bool, logger *log.FilteredLogger) {
 	// Migration is running
 	now := time.Now().UTC().UnixNano()
 	elapsedNs := now - m.start
 
-	if stats != nil && stats.Type == libvirt.DOMAIN_JOB_UNBOUNDED {
+	if stats != nil && stats.Type == lv.DOMAIN_JOB_UNBOUNDED {
 		m.l.domainInfoStats = statsconv.Convert_libvirt_DomainJobInfo_To_stats_DomainJobInfo(stats)
 		if stats.DataRemainingSet {
 			m.remainingData = stats.DataRemaining
@@ -946,7 +946,7 @@ func (m *migrationMonitor) processInflightMigration(dom cli.VirDomain, stats *li
 }
 
 func (m *migrationMonitor) registerIterationCallback(domName string) (int, error) {
-	return m.l.virConn.DomainEventMigrationIterationRegister(func(name string, event *libvirt.DomainEventMigrationIteration) {
+	return m.l.virConn.DomainEventMigrationIterationRegister(func(name string, event *lv.DomainEventMigrationIteration) {
 		if name != domName {
 			return
 		}
@@ -1027,7 +1027,7 @@ func (m *migrationMonitor) startMonitor(ready chan<- error) {
 
 		m.processInflightMigration(dom, jobStats, isIterationBoundary, loopLogger)
 
-		if jobStats != nil && jobStats.Type == libvirt.DOMAIN_JOB_UNBOUNDED {
+		if jobStats != nil && jobStats.Type == lv.DOMAIN_JOB_UNBOUNDED {
 			if !isIterationBoundary {
 				logInterval++
 			}
@@ -1049,7 +1049,7 @@ func MigrationUID(vmi *v1.VirtualMachineInstance) types.UID {
 }
 
 // LogMigrationInfo logs the same migration info as `virsh -r domjobinfo`
-func LogMigrationInfo(logger *log.FilteredLogger, uid types.UID, info *libvirt.DomainJobInfo) {
+func LogMigrationInfo(logger *log.FilteredLogger, uid types.UID, info *lv.DomainJobInfo) {
 	bToMiB := func(bytes uint64) uint64 {
 		return bytes / 1024 / 1024
 	}
@@ -1108,7 +1108,7 @@ func (l *LibvirtDomainManager) asyncMigrationAbort(vmi *v1.VirtualMachineInstanc
 				l.setMigrationAbortStatus(v1.MigrationAbortFailed)
 				return
 			}
-			if jobInfo.Type == libvirt.DOMAIN_JOB_UNBOUNDED {
+			if jobInfo.Type == lv.DOMAIN_JOB_UNBOUNDED {
 				if err := dom.AbortJob(); err != nil {
 					log.Log.Object(vmi).Reason(err).Error("failed to cancel migration")
 					l.setMigrationAbortStatus(v1.MigrationAbortFailed)
@@ -1148,7 +1148,7 @@ func generateDomainName(vmi *v1.VirtualMachineInstance) string {
 	return domainName
 }
 
-func generateMigrationParams(dom cli.VirDomain, vmi *v1.VirtualMachineInstance, options *cmdclient.MigrationOptions, virtShareDir string) (*libvirt.DomainMigrateParameters, error) {
+func generateMigrationParams(dom cli.VirDomain, vmi *v1.VirtualMachineInstance, options *cmdclient.MigrationOptions, virtShareDir string) (*lv.DomainMigrateParameters, error) {
 	bandwidth, err := vcpu.QuantityToMebiByte(options.Bandwidth)
 	if err != nil {
 		return nil, err
@@ -1170,7 +1170,7 @@ func generateMigrationParams(dom cli.VirDomain, vmi *v1.VirtualMachineInstance, 
 	key := migrationproxy.ConstructProxyKey(string(vmi.UID), migrationproxy.LibvirtDirectMigrationPort)
 	migrURI := fmt.Sprintf("unix://%s", migrationproxy.SourceUnixFile(virtShareDir, key))
 	log.Log.Object(vmi).V(5).Infof("migration URI: %s", migrURI)
-	params := &libvirt.DomainMigrateParameters{
+	params := &lv.DomainMigrateParameters{
 		URI:                    migrURI,
 		URISet:                 true,
 		Bandwidth:              bandwidth, // MiB/s
@@ -1398,7 +1398,7 @@ func configureLocalDiskToMigrate(dom *libvirtxml.Domain, vmi *v1.VirtualMachineI
 func (l *LibvirtDomainManager) migrateHelper(prep *migrationPreparation, vmi *v1.VirtualMachineInstance, options *cmdclient.MigrationOptions, migrationDone <-chan struct{}) error {
 
 	var err error
-	var params *libvirt.DomainMigrateParameters
+	var params *lv.DomainMigrateParameters
 
 	domName := api.VMINamespaceKeyFunc(vmi)
 	dom, err := l.virConn.LookupDomainByName(domName)
@@ -1442,7 +1442,7 @@ func (l *LibvirtDomainManager) migrateHelper(prep *migrationPreparation, vmi *v1
 	// The monitor starts only after the hooks returned, so it always sees the flags libvirt
 	// gets and hook time does not count towards the migration timeouts.
 	if err == nil {
-		allowPostCopy := migrateFlags&libvirt.MIGRATE_POSTCOPY != 0
+		allowPostCopy := migrateFlags&lv.MIGRATE_POSTCOPY != 0
 		monitor := newMigrationMonitor(vmi, l, options, migrationDone, allowPostCopy)
 		monitorReady := make(chan error, 1)
 		go monitor.startMonitor(monitorReady)

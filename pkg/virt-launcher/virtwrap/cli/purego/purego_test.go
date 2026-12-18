@@ -29,7 +29,7 @@ import (
 
 	golibvirt "github.com/digitalocean/go-libvirt"
 	"github.com/digitalocean/go-libvirt/socket/dialers"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/errors"
 )
@@ -90,14 +90,14 @@ func TestDefineStartAndState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := dom.CreateWithFlags(libvirt.DOMAIN_NONE); err != nil {
+	if err := dom.CreateWithFlags(lv.DOMAIN_NONE); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	state, reason, err := dom.GetState()
 	if err != nil {
 		t.Fatalf("state: %v", err)
 	}
-	if state != libvirt.DOMAIN_RUNNING || reason != 1 {
+	if state != lv.DOMAIN_RUNNING || reason != 1 {
 		t.Fatalf("state = %d reason = %d", state, reason)
 	}
 
@@ -109,14 +109,14 @@ func TestDefineStartAndState(t *testing.T) {
 		t.Fatalf("xml = %q", xml)
 	}
 
-	doms, err := conn.ListAllDomains(libvirt.CONNECT_LIST_DOMAINS_ACTIVE)
+	doms, err := conn.ListAllDomains(lv.CONNECT_LIST_DOMAINS_ACTIVE)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
 	if len(doms) != 1 {
 		t.Fatalf("list len = %d", len(doms))
 	}
-	if err := dom.DestroyFlags(libvirt.DOMAIN_DESTROY_GRACEFUL); err != nil {
+	if err := dom.DestroyFlags(lv.DOMAIN_DESTROY_GRACEFUL); err != nil {
 		t.Fatalf("destroy: %v", err)
 	}
 }
@@ -143,7 +143,7 @@ func TestMigrateToURI3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	params := &libvirt.DomainMigrateParameters{
+	params := &lv.DomainMigrateParameters{
 		URISet:          true,
 		URI:             "unix:///tmp/migrate.sock",
 		DestNameSet:     true,
@@ -153,7 +153,7 @@ func TestMigrateToURI3(t *testing.T) {
 		MigrateDisksSet: true,
 		MigrateDisks:    []string{"disk0", "disk1"},
 	}
-	if err := dom.MigrateToURI3("qemu+tcp://dest/system", params, libvirt.MIGRATE_LIVE|libvirt.MIGRATE_PEER2PEER); err != nil {
+	if err := dom.MigrateToURI3("qemu+tcp://dest/system", params, lv.MIGRATE_LIVE|lv.MIGRATE_PEER2PEER); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 }
@@ -244,13 +244,13 @@ func responseFor(proc, serial uint32, payload []byte) []byte {
 	case procLookup:
 		name, _ := readXDRString(payload)
 		if name == "missing" {
-			return packet(proc, serial, statusError, xdrError(uint32(libvirt.ERR_NO_DOMAIN), "Domain not found"))
+			return packet(proc, serial, statusError, xdrError(uint32(lv.ERR_NO_DOMAIN), "Domain not found"))
 		}
 		return packet(proc, serial, statusOK, domainRecord("test", 7))
 	case procDefine, procCreate:
 		return packet(proc, serial, statusOK, domainRecord("test", 7))
 	case procGetState:
-		return packet(proc, serial, statusOK, xdrU32(uint32(libvirt.DOMAIN_RUNNING), 1))
+		return packet(proc, serial, statusOK, xdrU32(uint32(lv.DOMAIN_RUNNING), 1))
 	case procGetXML:
 		return packet(proc, serial, statusOK, xdrString("<domain type='qemu'><name>test</name></domain>"))
 	case procList:
@@ -268,11 +268,11 @@ func responseFor(proc, serial uint32, payload []byte) []byte {
 	case procDiskErr:
 		body := xdrU32(1)
 		body = append(body, xdrString("vda")...)
-		body = append(body, xdrU32(uint32(libvirt.DOMAIN_DISK_ERROR_NO_SPACE))...)
+		body = append(body, xdrU32(uint32(lv.DOMAIN_DISK_ERROR_NO_SPACE))...)
 		body = append(body, xdrU32(1)...)
 		return packet(proc, serial, statusOK, body)
 	default:
-		return packet(proc, serial, statusError, xdrError(uint32(libvirt.ERR_NO_DOMAIN), "domain not found"))
+		return packet(proc, serial, statusError, xdrError(uint32(lv.ERR_NO_DOMAIN), "domain not found"))
 	}
 }
 

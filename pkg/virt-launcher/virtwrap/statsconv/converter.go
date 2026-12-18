@@ -22,7 +22,7 @@ package statsconv
 //go:generate mockgen -source $GOFILE -imports "libvirt=libvirt.org/go/libvirt" -package=$GOPACKAGE -destination=generated_mock_$GOFILE
 
 import (
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 )
@@ -32,8 +32,8 @@ type DomainIdentifier interface {
 	GetUUIDString() (string, error)
 }
 
-func Convert_libvirt_DomainStats_to_stats_DomainStats(ident DomainIdentifier, in *libvirt.DomainStats, inMem []libvirt.DomainMemoryStat,
-	inJobInfo *stats.DomainJobInfo, dirtyRate *libvirt.DomainStatsDirtyRate, out *stats.DomainStats) error {
+func Convert_libvirt_DomainStats_to_stats_DomainStats(ident DomainIdentifier, in *lv.DomainStats, inMem []lv.DomainMemoryStat,
+	inJobInfo *stats.DomainJobInfo, dirtyRate *lv.DomainStatsDirtyRate, out *stats.DomainStats) error {
 	name, err := ident.GetName()
 	if err != nil {
 		return err
@@ -57,7 +57,7 @@ func Convert_libvirt_DomainStats_to_stats_DomainStats(ident DomainIdentifier, in
 	return nil
 }
 
-func Convert_libvirt_DomainStatsCpu_To_stats_DomainStatsCpu(in *libvirt.DomainStatsCPU) *stats.DomainStatsCPU {
+func Convert_libvirt_DomainStatsCpu_To_stats_DomainStatsCpu(in *lv.DomainStatsCPU) *stats.DomainStatsCPU {
 	if in == nil {
 		return &stats.DomainStatsCPU{}
 	}
@@ -72,7 +72,7 @@ func Convert_libvirt_DomainStatsCpu_To_stats_DomainStatsCpu(in *libvirt.DomainSt
 	}
 }
 
-func Convert_libvirt_MemoryStat_to_stats_DomainStatsMemory(inMem []libvirt.DomainMemoryStat, balloon *libvirt.DomainStatsBalloon) *stats.DomainStatsMemory {
+func Convert_libvirt_MemoryStat_to_stats_DomainStatsMemory(inMem []lv.DomainMemoryStat, balloon *lv.DomainStatsBalloon) *stats.DomainStatsMemory {
 	ret := &stats.DomainStatsMemory{}
 
 	if balloon != nil && balloon.CurrentSet {
@@ -81,36 +81,36 @@ func Convert_libvirt_MemoryStat_to_stats_DomainStatsMemory(inMem []libvirt.Domai
 	}
 
 	for _, stat := range inMem {
-		tag := libvirt.DomainMemoryStatTags(stat.Tag)
+		tag := lv.DomainMemoryStatTags(stat.Tag)
 		switch tag {
-		case libvirt.DOMAIN_MEMORY_STAT_UNUSED:
+		case lv.DOMAIN_MEMORY_STAT_UNUSED:
 			ret.UnusedSet = true
 			ret.Unused = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_DISK_CACHES:
+		case lv.DOMAIN_MEMORY_STAT_DISK_CACHES:
 			ret.CachedSet = true
 			ret.Cached = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_AVAILABLE:
+		case lv.DOMAIN_MEMORY_STAT_AVAILABLE:
 			ret.AvailableSet = true
 			ret.Available = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_ACTUAL_BALLOON:
+		case lv.DOMAIN_MEMORY_STAT_ACTUAL_BALLOON:
 			ret.ActualBalloonSet = true
 			ret.ActualBalloon = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_RSS:
+		case lv.DOMAIN_MEMORY_STAT_RSS:
 			ret.RSSSet = true
 			ret.RSS = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_SWAP_IN:
+		case lv.DOMAIN_MEMORY_STAT_SWAP_IN:
 			ret.SwapInSet = true
 			ret.SwapIn = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_SWAP_OUT:
+		case lv.DOMAIN_MEMORY_STAT_SWAP_OUT:
 			ret.SwapOutSet = true
 			ret.SwapOut = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_MAJOR_FAULT:
+		case lv.DOMAIN_MEMORY_STAT_MAJOR_FAULT:
 			ret.MajorFaultSet = true
 			ret.MajorFault = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_MINOR_FAULT:
+		case lv.DOMAIN_MEMORY_STAT_MINOR_FAULT:
 			ret.MinorFaultSet = true
 			ret.MinorFault = stat.Val
-		case libvirt.DOMAIN_MEMORY_STAT_USABLE:
+		case lv.DOMAIN_MEMORY_STAT_USABLE:
 			ret.UsableSet = true
 			ret.Usable = stat.Val
 		}
@@ -118,7 +118,7 @@ func Convert_libvirt_MemoryStat_to_stats_DomainStatsMemory(inMem []libvirt.Domai
 	return ret
 }
 
-func Convert_libvirt_DomainStatsVcpu_To_stats_DomainStatsVcpu(in []libvirt.DomainStatsVcpu) []stats.DomainStatsVcpu {
+func Convert_libvirt_DomainStatsVcpu_To_stats_DomainStatsVcpu(in []lv.DomainStatsVcpu) []stats.DomainStatsVcpu {
 	ret := make([]stats.DomainStatsVcpu, 0, len(in))
 	for _, inItem := range in {
 		ret = append(ret, stats.DomainStatsVcpu{
@@ -135,7 +135,7 @@ func Convert_libvirt_DomainStatsVcpu_To_stats_DomainStatsVcpu(in []libvirt.Domai
 	return ret
 }
 
-func Convert_libvirt_DomainStatsNet_To_stats_DomainStatsNet(in []libvirt.DomainStatsNet) []stats.DomainStatsNet {
+func Convert_libvirt_DomainStatsNet_To_stats_DomainStatsNet(in []lv.DomainStatsNet) []stats.DomainStatsNet {
 	ret := make([]stats.DomainStatsNet, 0, len(in))
 	for _, inItem := range in {
 		ret = append(ret, stats.DomainStatsNet{
@@ -162,7 +162,7 @@ func Convert_libvirt_DomainStatsNet_To_stats_DomainStatsNet(in []libvirt.DomainS
 	return ret
 }
 
-func Convert_libvirt_DomainStatsBlock_To_stats_DomainStatsBlock(in []libvirt.DomainStatsBlock) []stats.DomainStatsBlock {
+func Convert_libvirt_DomainStatsBlock_To_stats_DomainStatsBlock(in []lv.DomainStatsBlock) []stats.DomainStatsBlock {
 	ret := make([]stats.DomainStatsBlock, 0, len(in))
 	for _, inItem := range in {
 		ret = append(ret, stats.DomainStatsBlock{
@@ -212,7 +212,7 @@ func Convert_libvirt_DomainStatsBlock_To_stats_DomainStatsBlock(in []libvirt.Dom
 // Finite bounds are the next bin's start in nanoseconds and remain exclusive.
 // Prometheus le bounds are inclusive, so using these same bounds there differs
 // for observations exactly on a boundary.
-func convertLatencyHistogram(in *libvirt.DomainStatsBlockLatencyHistogram) *stats.Histogram {
+func convertLatencyHistogram(in *lv.DomainStatsBlockLatencyHistogram) *stats.Histogram {
 	if in == nil {
 		return nil
 	}
@@ -248,7 +248,7 @@ func convertLatencyHistogram(in *libvirt.DomainStatsBlockLatencyHistogram) *stat
 	return histogram
 }
 
-func Convert_libvirt_DomainJobInfo_To_stats_DomainJobInfo(info *libvirt.DomainJobInfo) *stats.DomainJobInfo {
+func Convert_libvirt_DomainJobInfo_To_stats_DomainJobInfo(info *lv.DomainJobInfo) *stats.DomainJobInfo {
 	if info == nil {
 		return &stats.DomainJobInfo{}
 	}
@@ -267,7 +267,7 @@ func Convert_libvirt_DomainJobInfo_To_stats_DomainJobInfo(info *libvirt.DomainJo
 	}
 }
 
-func Convert_libvirt_DomainStatsDirtyRate_To_stats_DomainStatsDirtyRate(in *libvirt.DomainStatsDirtyRate) *stats.DomainStatsDirtyRate {
+func Convert_libvirt_DomainStatsDirtyRate_To_stats_DomainStatsDirtyRate(in *lv.DomainStatsDirtyRate) *stats.DomainStatsDirtyRate {
 	if in == nil {
 		return &stats.DomainStatsDirtyRate{}
 	}

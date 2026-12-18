@@ -23,7 +23,7 @@ go_library(
         "//staging/src/kubevirt.io/client-go/log:go_default_library",
         "//vendor/github.com/digitalocean/go-libvirt:go_default_library",
         "//vendor/github.com/digitalocean/go-libvirt/socket/dialers:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
     ],
 )
 
@@ -40,6 +40,6 @@ go_test(
         "//pkg/virt-launcher/virtwrap/errors:go_default_library",
         "//vendor/github.com/digitalocean/go-libvirt:go_default_library",
         "//vendor/github.com/digitalocean/go-libvirt/socket/dialers:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
     ],
 )

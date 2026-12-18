@@ -33,7 +33,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 
@@ -360,7 +360,7 @@ func (m *TargetMigrationMonitor) StartMonitor() {
 					// This can happen if the current job doesn't support `GetJobInfo()`, let's try again
 					return false, nil
 				}
-				if jobInfo.Type == libvirt.DOMAIN_JOB_NONE || jobInfo.Operation != libvirt.DOMAIN_JOB_OPERATION_MIGRATION_IN {
+				if jobInfo.Type == lv.DOMAIN_JOB_NONE || jobInfo.Operation != lv.DOMAIN_JOB_OPERATION_MIGRATION_IN {
 					// No migration job is currently running
 					return true, nil
 				}

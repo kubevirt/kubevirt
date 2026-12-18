@@ -32,7 +32,7 @@ import (
 	"github.com/opencontainers/selinux/go-selinux"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/sets"
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	v1 "kubevirt.io/api/core/v1"
@@ -405,30 +405,30 @@ func backupJobOutcome(dom cli.VirDomain) (ended bool, failure string, err error)
 	if err != nil {
 		return false, "", err
 	}
-	if current.Type != libvirt.DOMAIN_JOB_NONE {
+	if current.Type != lv.DOMAIN_JOB_NONE {
 		return false, "", nil
 	}
 
-	completed, err := dom.GetJobStats(libvirt.DOMAIN_JOB_STATS_COMPLETED | libvirt.DOMAIN_JOB_STATS_KEEP_COMPLETED)
+	completed, err := dom.GetJobStats(lv.DOMAIN_JOB_STATS_COMPLETED | lv.DOMAIN_JOB_STATS_KEEP_COMPLETED)
 	if err != nil {
 		return false, "", err
 	}
-	if completed.Operation != libvirt.DOMAIN_JOB_OPERATION_BACKUP {
+	if completed.Operation != lv.DOMAIN_JOB_OPERATION_BACKUP {
 		return true, backupResultLostMsg, nil
 	}
 	switch completed.Type {
-	case libvirt.DOMAIN_JOB_COMPLETED:
+	case lv.DOMAIN_JOB_COMPLETED:
 		return true, "", nil
-	case libvirt.DOMAIN_JOB_CANCELLED:
+	case lv.DOMAIN_JOB_CANCELLED:
 		return true, jobFailure(backupAbortedMsg, completed), nil
-	case libvirt.DOMAIN_JOB_FAILED:
+	case lv.DOMAIN_JOB_FAILED:
 		return true, jobFailure(backupJobFailedMsg, completed), nil
 	default:
 		return true, backupResultLostMsg, nil
 	}
 }
 
-func jobFailure(reason string, job *libvirt.DomainJobInfo) string {
+func jobFailure(reason string, job *lv.DomainJobInfo) string {
 	if job.ErrorMessageSet {
 		return fmt.Sprintf("%s: %s", reason, job.ErrorMessage)
 	}
@@ -457,10 +457,10 @@ func (m *StorageManager) abortBackup(vmi *v1.VirtualMachineInstance, backupMetad
 		log.Log.Object(vmi).Reason(err).Error("failed to get domain job stats")
 		return err
 	}
-	if stats.Type == libvirt.DOMAIN_JOB_NONE && backupMetadata.JobStarted {
+	if stats.Type == lv.DOMAIN_JOB_NONE && backupMetadata.JobStarted {
 		return SyncBackupResult(dom, m.metadataCache)
 	}
-	if stats.Operation != libvirt.DOMAIN_JOB_OPERATION_BACKUP || stats.Type != libvirt.DOMAIN_JOB_UNBOUNDED {
+	if stats.Operation != lv.DOMAIN_JOB_OPERATION_BACKUP || stats.Type != lv.DOMAIN_JOB_UNBOUNDED {
 		return fmt.Errorf("cannot abort backup, wrong operation or type: %d, %d", stats.Operation, stats.Type)
 	}
 
@@ -510,12 +510,12 @@ func relabelWithoutCategories(path string) error {
 }
 
 func isLibvirtCheckpointInvalidError(err error) bool {
-	var libvirtErr libvirt.Error
+	var libvirtErr lv.Error
 	if errors.As(err, &libvirtErr) {
 		switch libvirtErr.Code {
-		case libvirt.ERR_INVALID_DOMAIN_CHECKPOINT,
-			libvirt.ERR_NO_DOMAIN_CHECKPOINT,
-			libvirt.ERR_CHECKPOINT_INCONSISTENT:
+		case lv.ERR_INVALID_DOMAIN_CHECKPOINT,
+			lv.ERR_NO_DOMAIN_CHECKPOINT,
+			lv.ERR_CHECKPOINT_INCONSISTENT:
 			return true
 		}
 	}
@@ -591,7 +591,7 @@ func redefineCheckpoint(dom cli.VirDomain, domainCheckpoint *api.DomainCheckpoin
 
 	log.Log.V(3).Infof("Checkpoint XML for redefinition: %s", string(checkpointXML))
 
-	redefineFlags := libvirt.DOMAIN_CHECKPOINT_CREATE_REDEFINE | libvirt.DOMAIN_CHECKPOINT_CREATE_REDEFINE_VALIDATE
+	redefineFlags := lv.DOMAIN_CHECKPOINT_CREATE_REDEFINE | lv.DOMAIN_CHECKPOINT_CREATE_REDEFINE_VALIDATE
 	chk, err := dom.CreateCheckpointXML(string(checkpointXML), redefineFlags)
 	if err != nil {
 		return err
