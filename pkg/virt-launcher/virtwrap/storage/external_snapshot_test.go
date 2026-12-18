@@ -118,7 +118,7 @@ var _ = Describe("External snapshot", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockConn = cli.NewMockConnection(ctrl)
 		mockDomain = cli.NewMockVirDomain(ctrl)
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 		manager = NewStorageManager(mockConn, metadataCache)
 		overlayDir = GinkgoT().TempDir()
 		reference := storagetypes.SnapshotOverlayReference{ContentUID: "content", ScratchPVCUID: "scratch"}
@@ -598,7 +598,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockConn = cli.NewMockConnection(ctrl)
 		mockDomain = cli.NewMockVirDomain(ctrl)
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 		manager = NewStorageManager(mockConn, metadataCache)
 
 		vmi = libvmi.New(
@@ -1253,7 +1253,7 @@ var _ = Describe("Overlay usage monitor", func() {
 	BeforeEach(func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockConn = cli.NewMockConnection(ctrl)
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 		manager = NewStorageManager(mockConn, metadataCache)
 		overlayDir = GinkgoT().TempDir()
 		reference := storagetypes.SnapshotOverlayReference{ContentUID: "content", ScratchPVCUID: "scratch"}
@@ -1409,7 +1409,7 @@ var _ = Describe("Overlay usage monitor", func() {
 func TestTerminalOverlayTransactionIsNotReactivated(t *testing.T) {
 	reference := storagetypes.SnapshotOverlayReference{ContentUID: "content", ScratchPVCUID: "scratch"}
 	for _, phase := range []api.SnapshotOverlayPhase{api.SnapshotOverlaySnapshotFailed, api.SnapshotOverlayCommitted} {
-		cache := metadata.NewCache()
+		cache := metadata.NewCache("")
 		cache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: phase, ContentUID: reference.ContentUID, ScratchPVCUID: reference.ScratchPVCUID})
 		manager := NewStorageManager(nil, cache)
 		if refused := manager.claimSnapshotOverlay(reference); refused != phase {
@@ -1444,7 +1444,7 @@ func TestEmptyOverlayScratch(t *testing.T) {
 }
 
 func TestOverlayCommitRejectsOtherTransaction(t *testing.T) {
-	cache := metadata.NewCache()
+	cache := metadata.NewCache("")
 	cache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: api.SnapshotOverlayReady, ContentUID: "new-content", ScratchPVCUID: "new-scratch"})
 	manager := NewStorageManager(nil, cache)
 	old := storagetypes.SnapshotOverlayReference{ContentUID: "old-content", ScratchPVCUID: "old-scratch"}

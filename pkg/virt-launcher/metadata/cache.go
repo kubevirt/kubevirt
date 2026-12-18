@@ -32,7 +32,7 @@ type CompletedMigrationData struct {
 }
 
 type Cache struct {
-	UID                SafeData[types.UID]
+	UID                types.UID
 	Migration          SafeData[api.MigrationMetadata]
 	GracePeriod        SafeData[api.GracePeriodMetadata]
 	AccessCredential   SafeData[api.AccessCredentialMetadata]
@@ -45,11 +45,11 @@ type Cache struct {
 	notificationSignal chan struct{}
 }
 
-func NewCache() *Cache {
+func NewCache(uid types.UID) *Cache {
 	cache := &Cache{
+		UID:                uid,
 		notificationSignal: make(chan struct{}, 1),
 	}
-	cache.UID.dirtyChannel = cache.notificationSignal
 	cache.Migration.dirtyChannel = cache.notificationSignal
 	cache.GracePeriod.dirtyChannel = cache.notificationSignal
 	cache.AccessCredential.dirtyChannel = cache.notificationSignal
