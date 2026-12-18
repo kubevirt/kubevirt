@@ -98,6 +98,7 @@ pkg/virt-launcher/virtwrap/statsconv/util
 pkg/virt-launcher/virtwrap/storage/diskdriver
 pkg/vmitrait
 pkg/vsock
+staging/src/kubevirt.io/client-go/subresources
 tests/compute
 tests/conformance
 tests/console
