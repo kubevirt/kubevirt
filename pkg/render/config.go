@@ -254,7 +254,7 @@ func (c *offlineConfig) GetMemoryOvercommit() int {
 	return c.config.DeveloperConfiguration.MemoryOvercommit
 }
 
-func (c *offlineConfig) GetCPUAllocationRatio() int {
+func (c *offlineConfig) GetCPUAllocationRatio() float64 {
 	return c.config.DeveloperConfiguration.CPUAllocationRatio
 }
 
