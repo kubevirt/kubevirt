@@ -2,10 +2,12 @@ package socket
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"io"
 	"net"
+	"os"
 	"sync"
 	"syscall"
 	"time"
@@ -341,6 +343,68 @@ func (s *Socket) SendPacket(
 	}
 
 	return s.writer.Flush()
+}
+
+// SendPacketWithFDs sends one RPC packet and any file descriptors in the same
+// sendmsg. Libvirt uses this for REMOTE_PROC_DOMAIN_FD_ASSOCIATE.
+func (s *Socket) SendPacketWithFDs(
+	serial int32,
+	proc uint32,
+	program uint32,
+	payload []byte,
+	typ uint32,
+	status uint32,
+	files []os.File,
+) error {
+	p := packet{
+		Header: Header{
+			Program:   program,
+			Version:   constants.ProtocolVersion,
+			Procedure: proc,
+			Type:      typ,
+			Serial:    serial,
+			Status:    status,
+		},
+	}
+	size := int(unsafe.Sizeof(p.Len)) + int(unsafe.Sizeof(p.Header))
+	if payload != nil {
+		size += len(payload)
+	}
+	p.Len = uint32(size)
+
+	if s.isDisconnected() {
+		return syscall.EINVAL
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.writer.Flush(); err != nil {
+		return err
+	}
+	uc, ok := s.conn.(*net.UnixConn)
+	if !ok {
+		return errors.New("passing file descriptors requires a unix socket")
+	}
+
+	var buf bytes.Buffer
+	if err := binary.Write(&buf, binary.BigEndian, p); err != nil {
+		return err
+	}
+	if payload != nil {
+		if _, err := buf.Write(payload); err != nil {
+			return err
+		}
+	}
+	var oob []byte
+	if len(files) > 0 {
+		fds := make([]int, 0, len(files))
+		for i := range files {
+			fds = append(fds, int(files[i].Fd()))
+		}
+		oob = syscall.UnixRights(fds...)
+	}
+	_, _, err := uc.WriteMsgUnix(buf.Bytes(), oob, nil)
+	return err
 }
 
 // SendStream sends a stream of packets to libvirt on the socket connection.
