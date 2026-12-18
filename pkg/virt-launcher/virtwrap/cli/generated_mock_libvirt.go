@@ -46,7 +46,7 @@ func (m *MockConnection) EXPECT() *MockConnectionMockRecorder {
 }
 
 // AgentEventLifecycleRegister mocks base method.
-func (m *MockConnection) AgentEventLifecycleRegister(callback libvirt.DomainEventAgentLifecycleCallback) error {
+func (m *MockConnection) AgentEventLifecycleRegister(callback AgentLifecycleEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "AgentEventLifecycleRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -104,7 +104,7 @@ func (mr *MockConnectionMockRecorder) DomainEventDeregister(registrationID any) 
 }
 
 // DomainEventDeviceAddedRegister mocks base method.
-func (m *MockConnection) DomainEventDeviceAddedRegister(callback libvirt.DomainEventDeviceAddedCallback) error {
+func (m *MockConnection) DomainEventDeviceAddedRegister(callback DeviceAddedEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventDeviceAddedRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -118,7 +118,7 @@ func (mr *MockConnectionMockRecorder) DomainEventDeviceAddedRegister(callback an
 }
 
 // DomainEventDeviceRemovedRegister mocks base method.
-func (m *MockConnection) DomainEventDeviceRemovedRegister(callback libvirt.DomainEventDeviceRemovedCallback) error {
+func (m *MockConnection) DomainEventDeviceRemovedRegister(callback DeviceRemovedEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventDeviceRemovedRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -132,7 +132,7 @@ func (mr *MockConnectionMockRecorder) DomainEventDeviceRemovedRegister(callback 
 }
 
 // DomainEventJobCompletedRegister mocks base method.
-func (m *MockConnection) DomainEventJobCompletedRegister(callback libvirt.DomainEventJobCompletedCallback) error {
+func (m *MockConnection) DomainEventJobCompletedRegister(callback JobCompletedEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventJobCompletedRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -146,7 +146,7 @@ func (mr *MockConnectionMockRecorder) DomainEventJobCompletedRegister(callback a
 }
 
 // DomainEventLifecycleRegister mocks base method.
-func (m *MockConnection) DomainEventLifecycleRegister(callback libvirt.DomainEventLifecycleCallback) error {
+func (m *MockConnection) DomainEventLifecycleRegister(callback LifecycleEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventLifecycleRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -160,7 +160,7 @@ func (mr *MockConnectionMockRecorder) DomainEventLifecycleRegister(callback any)
 }
 
 // DomainEventMemoryDeviceSizeChangeRegister mocks base method.
-func (m *MockConnection) DomainEventMemoryDeviceSizeChangeRegister(callback libvirt.DomainEventMemoryDeviceSizeChangeCallback) error {
+func (m *MockConnection) DomainEventMemoryDeviceSizeChangeRegister(callback MemoryDeviceSizeChangeEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventMemoryDeviceSizeChangeRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -174,7 +174,7 @@ func (mr *MockConnectionMockRecorder) DomainEventMemoryDeviceSizeChangeRegister(
 }
 
 // DomainEventMigrationIterationRegister mocks base method.
-func (m *MockConnection) DomainEventMigrationIterationRegister(callback libvirt.DomainEventMigrationIterationCallback) (int, error) {
+func (m *MockConnection) DomainEventMigrationIterationRegister(callback MigrationIterationEventCallback) (int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventMigrationIterationRegister", callback)
 	ret0, _ := ret[0].(int)
@@ -189,7 +189,7 @@ func (mr *MockConnectionMockRecorder) DomainEventMigrationIterationRegister(call
 }
 
 // DomainEventRebootRegister mocks base method.
-func (m *MockConnection) DomainEventRebootRegister(callback libvirt.DomainEventGenericCallback) error {
+func (m *MockConnection) DomainEventRebootRegister(callback RebootEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventRebootRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -350,7 +350,7 @@ func (mr *MockConnectionMockRecorder) SetReconnectChan(reconnect any) *gomock.Ca
 }
 
 // VolatileDomainEventBlockJobRegister mocks base method.
-func (m *MockConnection) VolatileDomainEventBlockJobRegister(callback libvirt.DomainEventBlockJobCallback) (int, error) {
+func (m *MockConnection) VolatileDomainEventBlockJobRegister(callback BlockJobEventCallback) (int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "VolatileDomainEventBlockJobRegister", callback)
 	ret0, _ := ret[0].(int)
@@ -365,7 +365,7 @@ func (mr *MockConnectionMockRecorder) VolatileDomainEventBlockJobRegister(callba
 }
 
 // VolatileDomainEventDeviceRemovedRegister mocks base method.
-func (m *MockConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback libvirt.DomainEventDeviceRemovedCallback) (int, error) {
+func (m *MockConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback DeviceRemovedEventCallback) (int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "VolatileDomainEventDeviceRemovedRegister", domain, callback)
 	ret0, _ := ret[0].(int)

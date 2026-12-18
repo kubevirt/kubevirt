@@ -28,8 +28,7 @@ import (
 )
 
 const (
-	cantDetermineLibvirtDomainName = "Could not determine name of libvirt domain in event callback."
-	libvirtEventChannelFull        = "Libvirt event channel is full, dropping event."
+	libvirtEventChannelFull = "Libvirt event channel is full, dropping event."
 )
 
 var (
@@ -306,13 +305,9 @@ func (n *Notifier) StartDomainNotifier(
 }
 
 func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metadata.Cache, domainName string, domainConn cli.Connection) error {
-	domainEventLifecycleCallback := func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventLifecycle) {
+	domainEventLifecycleCallback := func(name string, event *libvirt.DomainEventLifecycle) {
 
 		log.Log.Infof("DomainLifecycle event %s with event id %d reason %d received", event.String(), event.Event, event.Detail)
-		name, err := d.GetName()
-		if err != nil {
-			log.Log.Reason(err).Info(cantDetermineLibvirtDomainName)
-		}
 		select {
 		case eventChan <- libvirtEvent{Event: event, Domain: name}:
 		default:
@@ -320,12 +315,8 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		}
 	}
 
-	domainEventDeviceAddedCallback := func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventDeviceAdded) {
+	domainEventDeviceAddedCallback := func(name string, _ *libvirt.DomainEventDeviceAdded) {
 		log.Log.Infof("Domain Device Added event received")
-		name, err := d.GetName()
-		if err != nil {
-			log.Log.Reason(err).Info(cantDetermineLibvirtDomainName)
-		}
 		select {
 		case eventChan <- libvirtEvent{Domain: name}:
 		default:
@@ -333,13 +324,8 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		}
 	}
 
-	domainEventDeviceRemovedCallback := func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventDeviceRemoved) {
+	domainEventDeviceRemovedCallback := func(name string, _ *libvirt.DomainEventDeviceRemoved) {
 		log.Log.Infof("Domain Device Removed event received")
-		name, err := d.GetName()
-		if err != nil {
-			log.Log.Reason(err).Info(cantDetermineLibvirtDomainName)
-		}
-
 		select {
 		case eventChan <- libvirtEvent{Domain: name}:
 		default:
@@ -347,20 +333,15 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		}
 	}
 
-	domainEventMemoryDeviceSizeChange := func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventMemoryDeviceSizeChange) {
+	domainEventMemoryDeviceSizeChange := func(name string, _ *libvirt.DomainEventMemoryDeviceSizeChange) {
 		log.Log.Infof("Domain Memory Device size-change event received")
-		name, err := d.GetName()
-		if err != nil {
-			log.Log.Reason(err).Info(cantDetermineLibvirtDomainName)
-		}
-
 		select {
 		case eventChan <- libvirtEvent{Domain: name}:
 		default:
 			log.Log.Infof(libvirtEventChannelFull)
 		}
 	}
-	domainEventJobCompletedCallback := func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventJobCompleted) {
+	domainEventJobCompletedCallback := func(_ string, event *libvirt.DomainEventJobCompleted) {
 		log.Log.Infof("Domain Job Completed event type %v received. Job operation: %v, success reported: %t, succeeded: %t", event.Info.Type, event.Info.Operation, event.Info.JobSuccessSet, event.Info.JobSuccess)
 		if event.Info.Operation == libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT {
 			storeCompletedMigrationStats(&event.Info, metadataCache)
@@ -400,12 +381,8 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 		return err
 	}
 
-	agentEventLifecycleCallback := func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventAgentLifecycle) {
+	agentEventLifecycleCallback := func(name string, event *libvirt.DomainEventAgentLifecycle) {
 		log.Log.Infof("GuestAgentLifecycle event state %d with reason %d received", event.State, event.Reason)
-		name, err := d.GetName()
-		if err != nil {
-			log.Log.Reason(err).Info(cantDetermineLibvirtDomainName)
-		}
 		select {
 		case eventChan <- libvirtEvent{AgentEvent: event, Domain: name}:
 		default:

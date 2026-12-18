@@ -176,7 +176,7 @@ func hotUnplugHostDevices(virConn cli.Connection, dom cli.VirDomain) error {
 	}
 
 	eventChan := make(chan interface{}, hostdevice.MaxConcurrentHotPlugDevicesEvents)
-	var callback libvirt.DomainEventDeviceRemovedCallback = func(c *libvirt.Connect, d *libvirt.Domain, event *libvirt.DomainEventDeviceRemoved) {
+	callback := func(_ string, event *libvirt.DomainEventDeviceRemoved) {
 		eventChan <- event.DevAlias
 	}
 
@@ -946,9 +946,8 @@ func (m *migrationMonitor) processInflightMigration(dom cli.VirDomain, stats *li
 }
 
 func (m *migrationMonitor) registerIterationCallback(domName string) (int, error) {
-	return m.l.virConn.DomainEventMigrationIterationRegister(func(_ *libvirt.Connect, domain *libvirt.Domain, event *libvirt.DomainEventMigrationIteration) {
-		name, err := domain.GetName()
-		if err != nil || name != domName {
+	return m.l.virConn.DomainEventMigrationIterationRegister(func(name string, event *libvirt.DomainEventMigrationIteration) {
+		if name != domName {
 			return
 		}
 
