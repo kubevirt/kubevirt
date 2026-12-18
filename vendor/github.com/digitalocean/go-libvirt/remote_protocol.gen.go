@@ -191,7 +191,9 @@ type NodeGetMemoryStats struct {
 // DomainDiskError is libvirt's remote_domain_disk_error
 type DomainDiskError struct {
 	Disk string
-	remote_error int32
+	// RemoteError is libvirt's remote_domain_disk_error.error. Exported so
+	// callers can read the code. The XDR field order is unchanged.
+	RemoteError int32
 }
 
 // ConnectOpenArgs is libvirt's remote_connect_open_args

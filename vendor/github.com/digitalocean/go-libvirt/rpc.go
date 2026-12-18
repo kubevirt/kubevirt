@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -258,6 +259,35 @@ func (l *Libvirt) deregisterAll() {
 	for id := range l.callbacks {
 		l.deregister(id)
 	}
+}
+
+// DomainFdAssociateFiles sends REMOTE_PROC_DOMAIN_FD_ASSOCIATE together with
+// the file descriptors. The generated DomainFdAssociate method cannot, because
+// its arguments do not include the descriptors.
+func (l *Libvirt) DomainFdAssociateFiles(dom Domain, name string, flags uint32, files []os.File) error {
+	buf, err := encode(&DomainFdAssociateArgs{Dom: dom, Name: name, Flags: flags})
+	if err != nil {
+		return err
+	}
+	_, err = l.requestWithFDs(constants.ProcDomainFdAssociate, constants.Program, buf, files)
+	return err
+}
+
+func (l *Libvirt) requestWithFDs(proc uint32, program uint32, payload []byte, files []os.File) (response, error) {
+	serial := l.serial()
+	c := make(chan response)
+	l.register(serial, c)
+	defer func() {
+		l.cmux.Lock()
+		defer l.cmux.Unlock()
+		l.deregister(serial)
+	}()
+
+	err := l.socket.SendPacketWithFDs(serial, proc, program, payload, socket.CallWithFDs, socket.StatusOK, files)
+	if err != nil {
+		return response{}, err
+	}
+	return l.getResponse(c)
 }
 
 // request performs a libvirt RPC request.
