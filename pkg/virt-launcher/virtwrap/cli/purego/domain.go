@@ -340,14 +340,11 @@ func (d *Domain) Screenshot(stream cli.Stream, screen, flags uint32) (string, er
 	if stream == nil || !ok {
 		return "", fmt.Errorf("pure-go libvirt client: screenshot stream is not writable")
 	}
-	mime, err := d.conn.lv.DomainScreenshot(d.dom, writer, screen, flags)
+	mime, err := d.conn.lv.ReadDomainScreenshot(d.dom, screen, flags, writer)
 	if err != nil {
 		return "", asLibvirtError(err)
 	}
-	if len(mime) == 0 {
-		return "", nil
-	}
-	return mime[0], nil
+	return mime, nil
 }
 
 func (d *Domain) CreateCheckpointXML(xmlConfig string, flags libvirt.DomainCheckpointCreateFlags) (*libvirt.DomainCheckpoint, error) {
