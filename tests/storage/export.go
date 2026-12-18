@@ -2365,7 +2365,7 @@ var _ = Describe(SIG("Export", func() {
 		})
 	})
 
-	Context("OCI export", decorators.RequiresOCIExport, func() {
+	Context("OCI export", decorators.RequiresOCIExport, decorators.RequiresBlockStorage, func() {
 		const (
 			reasonDigestsComputed = "DigestsComputed"
 		)
