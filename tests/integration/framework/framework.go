@@ -310,9 +310,22 @@ func (f *Framework) initClients(cfg *rest.Config) {
 	Expect(err).NotTo(HaveOccurred(), "failed to create kubevirt client")
 	f.k8sClient, err = kubecli.GetK8sClientFromRESTConfig(cfg)
 	Expect(err).NotTo(HaveOccurred(), "failed to create k8s client")
-	f.dynamicClient, err = dynamic.NewForConfig(cfg)
+	cleanupConfig := rest.CopyConfig(cfg)
+	cleanupConfig.WarningHandlerWithContext = namespaceCleanupWarningHandler{}
+	f.dynamicClient, err = dynamic.NewForConfig(cleanupConfig)
 	Expect(err).NotTo(HaveOccurred(), "failed to create dynamic client")
 	matcher.SetClient(func() kubecli.KubevirtClient { return f.virtClient })
+}
+
+type namespaceCleanupWarningHandler struct{}
+
+func (namespaceCleanupWarningHandler) HandleWarningHeaderWithContext(ctx context.Context, code int, agent, message string) {
+	// Generic namespace cleanup must still list legacy Endpoints, even when empty.
+	// Keep this expected deprecation quiet without hiding other API warnings.
+	if code == 299 && message == "v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice" {
+		return
+	}
+	rest.WarningLogger{}.HandleWarningHeaderWithContext(ctx, code, agent, message)
 }
 
 func frameworkInformers(factory controller.KubeInformerFactory) []cache.SharedIndexInformer {
