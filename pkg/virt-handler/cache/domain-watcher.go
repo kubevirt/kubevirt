@@ -57,7 +57,9 @@ type domainWatcher struct {
 	ghostRecordStore    *GhostRecordStore
 }
 
-func newDomainWatcher(ctx context.Context, runNotifyServer runServerFunc, watchdogTimeout int, resyncPeriod time.Duration, recorder record.EventRecorder, consecutiveFails *int, ghostRecordStore *GhostRecordStore) *domainWatcher {
+func newDomainWatcher(ctx context.Context, runNotifyServer runServerFunc,
+	watchdogTimeout int, resyncPeriod time.Duration, recorder record.EventRecorder,
+	consecutiveFails *int, ghostRecordStore *GhostRecordStore, directChan <-chan watch.Event) *domainWatcher {
 	ctx, cancel := context.WithCancel(ctx)
 	d := &domainWatcher{
 		recorder:            recorder,
@@ -67,13 +69,32 @@ func newDomainWatcher(ctx context.Context, runNotifyServer runServerFunc, watchd
 		cancel:              cancel,
 		ghostRecordStore:    ghostRecordStore,
 	}
-	d.wg.Add(1)
-	go d.worker(ctx, runNotifyServer, resyncPeriod, watchdogTimeout)
+
+	d.wg.Go(func() {
+		d.worker(ctx, runNotifyServer, resyncPeriod, watchdogTimeout)
+	})
+	d.wg.Go(func() {
+		for {
+			select {
+			// We need to return with worker
+			case <-ctx.Done():
+				log.Log.Info("Direct channel processor exiting")
+				return
+			// TODO make sure we synchronize closure of result
+			case event, ok := <-directChan:
+				if !ok {
+					log.Log.Info("Direct channel processor was closed")
+					return
+				}
+				d.send(ctx, event)
+			}
+		}
+
+	})
 	return d
 }
 
 func (d *domainWatcher) worker(ctx context.Context, runServer runServerFunc, resyncPeriod time.Duration, watchdogTimeoutSeconds int) {
-	defer d.wg.Done()
 	defer close(d.result)
 
 	resyncTicker := time.NewTicker(resyncPeriod)
