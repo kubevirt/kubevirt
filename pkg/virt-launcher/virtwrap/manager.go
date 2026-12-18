@@ -3145,7 +3145,7 @@ func (l *LibvirtDomainManager) GetScreenshot(vmi *v1.VirtualMachineInstance) (*c
 
 	// Primary display only; Flags are unused
 	// https://libvirt.org/html/libvirt-libvirt-domain.html#virDomainScreenshot
-	mime, err := dom.Screenshot(stream.UnderlyingStream(), 0, 0)
+	mime, err := dom.Screenshot(stream, 0, 0)
 	if err != nil {
 		log.Log.Object(vmi).Reason(err).Error("Failed to call libvirt's Screenshot API")
 		return nil, err

@@ -36,7 +36,6 @@ import (
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 )
 
 // virtqemudSocket is the socket KubeVirt's monolithic virtqemud listens on.
@@ -208,24 +207,25 @@ func (c *Connection) QemuAgentCommand(command string, domainName string) (string
 	return result[0], nil
 }
 
-func (c *Connection) NewStream(libvirt.StreamFlags) (cli.Stream, error) {
-	return nil, unsupported("NewStream")
-}
-
-func (c *Connection) GetAllDomainStats(libvirt.DomainStatsTypes, libvirt.ConnectGetAllDomainStatsFlags) ([]libvirt.DomainStats, error) {
-	return nil, unsupported("GetAllDomainStats")
-}
-
-func (c *Connection) GetDomainStats(libvirt.DomainStatsTypes, *stats.DomainJobInfo, libvirt.ConnectGetAllDomainStatsFlags) ([]*stats.DomainStats, error) {
-	return nil, unsupported("GetDomainStats")
-}
-
-func (c *Connection) GetDomainDirtyRate(time.Duration, libvirt.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
-	return nil, unsupported("GetDomainDirtyRate")
-}
-
 func (c *Connection) GetSEVInfo() (*api.SEVNodeParameters, error) {
-	return nil, unsupported("GetSEVInfo")
+	params, _, err := c.lv.NodeGetSevInfo(16, 0)
+	if err != nil {
+		return nil, asLibvirtError(err)
+	}
+	info := &api.SEVNodeParameters{}
+	for _, param := range params {
+		value, ok := stringParam(param.Value)
+		if !ok {
+			continue
+		}
+		switch param.Field {
+		case golibvirt.NodeSevPdh:
+			info.PDH = value
+		case golibvirt.NodeSevCertChain:
+			info.CertChain = value
+		}
+	}
+	return info, nil
 }
 
 func (c *Connection) installWatchdog(checkInterval time.Duration) {

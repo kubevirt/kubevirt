@@ -1019,7 +1019,7 @@ func (mr *MockVirDomainMockRecorder) Resume() *gomock.Call {
 }
 
 // Screenshot mocks base method.
-func (m *MockVirDomain) Screenshot(stream *libvirt.Stream, screen, flags uint32) (string, error) {
+func (m *MockVirDomain) Screenshot(stream Stream, screen, flags uint32) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Screenshot", stream, screen, flags)
 	ret0, _ := ret[0].(string)

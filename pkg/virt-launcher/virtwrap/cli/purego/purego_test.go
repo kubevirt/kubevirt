@@ -35,17 +35,26 @@ import (
 )
 
 const (
-	remoteProgram = 0x20008086
-	procAuthList  = 66
-	procOpen      = 1
-	procClose     = 2
-	procDefine    = 350
-	procCreate    = 196
-	procGetState  = 212
-	procLookup    = 23
-	procGetXML    = 14
-	procList      = 273
-	procDestroy   = 234
+	remoteProgram   = 0x20008086
+	procAuthList    = 66
+	procOpen        = 1
+	procClose       = 2
+	procDefine      = 350
+	procCreate      = 196
+	procGetState    = 212
+	procLookup      = 23
+	procGetXML      = 14
+	procList        = 273
+	procDestroy     = 234
+	procScreenshot  = 211
+	procBlockInfo   = 194
+	procSnap        = 185
+	procMigrate     = 305
+	procStats       = 344
+	procCheckpoint  = 411
+	procDiskErr     = 263
+	procLaunchSet   = 439
+	procFDAssociate = 443
 
 	statusOK    = 0
 	statusError = 1
@@ -124,7 +133,7 @@ func TestLookupMissingDomain(t *testing.T) {
 	}
 }
 
-func TestMigrateToURI3IsExplicitlyUnsupported(t *testing.T) {
+func TestMigrateToURI3(t *testing.T) {
 	server := newRPCServer(t)
 	defer server.close()
 	conn := dialClient(t, server)
@@ -134,9 +143,18 @@ func TestMigrateToURI3IsExplicitlyUnsupported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = dom.MigrateToURI3("qemu:///system", nil, libvirt.MIGRATE_LIVE)
-	if err == nil || err.Error() != "pure-go libvirt client: MigrateToURI3 is not implemented" {
-		t.Fatalf("migrate error = %v", err)
+	params := &libvirt.DomainMigrateParameters{
+		URISet:          true,
+		URI:             "unix:///tmp/migrate.sock",
+		DestNameSet:     true,
+		DestName:        "target",
+		BandwidthSet:    true,
+		Bandwidth:       64,
+		MigrateDisksSet: true,
+		MigrateDisks:    []string{"disk0", "disk1"},
+	}
+	if err := dom.MigrateToURI3("qemu+tcp://dest/system", params, libvirt.MIGRATE_LIVE|libvirt.MIGRATE_PEER2PEER); err != nil {
+		t.Fatalf("migrate: %v", err)
 	}
 }
 
@@ -205,6 +223,12 @@ func (s *rpcServer) serve(conn net.Conn) {
 		packet := append(lengthBuf[:], rest...)
 		proc := binary.BigEndian.Uint32(packet[12:16])
 		serial := binary.BigEndian.Uint32(packet[20:24])
+		if proc == procScreenshot {
+			if !writeScreenshot(conn, proc, serial) {
+				return
+			}
+			continue
+		}
 		if _, err := conn.Write(responseFor(proc, serial, packet[28:])); err != nil {
 			return
 		}
@@ -233,6 +257,20 @@ func responseFor(proc, serial uint32, payload []byte) []byte {
 		payload := append(xdrU32(1), domainRecord("test", 7)...)
 		payload = append(payload, xdrU32(1)...)
 		return packet(proc, serial, statusOK, payload)
+	case procBlockInfo:
+		return packet(proc, serial, statusOK, xdrU64(10, 20, 30))
+	case procStats:
+		return packet(proc, serial, statusOK, xdrU32(0))
+	case procMigrate, procLaunchSet, procFDAssociate:
+		return packet(proc, serial, statusOK, xdrU32(0))
+	case procSnap, procCheckpoint:
+		return packet(proc, serial, statusOK, append(xdrString("snap"), domainRecord("test", 7)...))
+	case procDiskErr:
+		body := xdrU32(1)
+		body = append(body, xdrString("vda")...)
+		body = append(body, xdrU32(uint32(libvirt.DOMAIN_DISK_ERROR_NO_SPACE))...)
+		body = append(body, xdrU32(1)...)
+		return packet(proc, serial, statusOK, body)
 	default:
 		return packet(proc, serial, statusError, xdrError(uint32(libvirt.ERR_NO_DOMAIN), "domain not found"))
 	}
@@ -256,6 +294,38 @@ func domainRecord(name string, id uint32) []byte {
 	buf := append([]byte{}, xdrString(name)...)
 	buf = append(buf, bytes.Repeat([]byte{0x11}, 16)...)
 	return append(buf, xdrU32(id)...)
+}
+
+func writeScreenshot(conn net.Conn, proc, serial uint32) bool {
+	if _, err := conn.Write(packet(proc, serial, statusOK, nil)); err != nil {
+		return false
+	}
+	if _, err := conn.Write(typedPacket(proc, serial, streamType, statusContinue, []byte("PNG"))); err != nil {
+		return false
+	}
+	mime := xdrU32(1)
+	mime = append(mime, xdrString("image/png")...)
+	_, err := conn.Write(packet(proc, serial, statusOK, mime))
+	return err == nil
+}
+
+const (
+	streamType     = 3
+	statusContinue = 2
+)
+
+func typedPacket(proc, serial, kind, status uint32, payload []byte) []byte {
+	buf := packet(proc, serial, status, payload)
+	binary.BigEndian.PutUint32(buf[16:20], kind)
+	return buf
+}
+
+func xdrU64(values ...uint64) []byte {
+	buf := make([]byte, 8*len(values))
+	for i, value := range values {
+		binary.BigEndian.PutUint64(buf[i*8:], value)
+	}
+	return buf
 }
 
 func xdrU32(values ...uint32) []byte {

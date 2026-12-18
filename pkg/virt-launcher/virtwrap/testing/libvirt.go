@@ -174,7 +174,10 @@ func (c *virtConnection) GetAllDomainStats(statsTypes libvirt.DomainStatsTypes, 
 	c.callStack.mutex.Lock()
 	defer c.callStack.mutex.Unlock()
 	for _, domainStats := range val {
-		c.callStack.stack[domainStats.Domain]++
+		if domainStats.Domain == nil {
+			continue
+		}
+		c.callStack.stack[cli.WrapDomain(domainStats.Domain)]++
 	}
 	return val, nil
 }

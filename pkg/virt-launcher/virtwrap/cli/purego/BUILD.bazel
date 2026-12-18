@@ -7,6 +7,10 @@ go_library(
         "domain.go",
         "errors.go",
         "events.go",
+        "guest.go",
+        "migrate.go",
+        "stats.go",
+        "stream.go",
     ],
     importpath = "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/purego",
     visibility = ["//visibility:public"],
@@ -15,6 +19,7 @@ go_library(
         "//pkg/virt-launcher/virtwrap/api:go_default_library",
         "//pkg/virt-launcher/virtwrap/cli:go_default_library",
         "//pkg/virt-launcher/virtwrap/stats:go_default_library",
+        "//pkg/virt-launcher/virtwrap/statsconv:go_default_library",
         "//staging/src/kubevirt.io/client-go/log:go_default_library",
         "//vendor/github.com/digitalocean/go-libvirt:go_default_library",
         "//vendor/github.com/digitalocean/go-libvirt/socket/dialers:go_default_library",
@@ -24,7 +29,11 @@ go_library(
 
 go_test(
     name = "go_default_test",
-    srcs = ["purego_test.go"],
+    srcs = [
+        "calls_test.go",
+        "purego_test.go",
+        "unix_test.go",
+    ],
     embed = [":go_default_library"],
     race = "on",
     deps = [

@@ -316,3 +316,34 @@ func uintParam(value golibvirt.TypedParamValue) (uint64, bool) {
 		return 0, false
 	}
 }
+
+func intParam(value golibvirt.TypedParamValue) (int, bool) {
+	switch typed := value.I.(type) {
+	case int32:
+		return int(typed), true
+	case int64:
+		return int(typed), true
+	case uint32:
+		return int(typed), true
+	case uint64:
+		return int(typed), true
+	default:
+		return 0, false
+	}
+}
+
+func stringParam(value golibvirt.TypedParamValue) (string, bool) {
+	typed, ok := value.I.(string)
+	return typed, ok
+}
+
+func floatParam(value golibvirt.TypedParamValue) (float64, bool) {
+	switch typed := value.I.(type) {
+	case float64:
+		return typed, true
+	case float32:
+		return float64(typed), true
+	default:
+		return 0, false
+	}
+}

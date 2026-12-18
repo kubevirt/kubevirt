@@ -128,6 +128,27 @@ func (s *VirStream) UnderlyingStream() *libvirt.Stream {
 	return s.Stream
 }
 
+// cgoDomain keeps *libvirt.Domain as a VirDomain after Screenshot stopped
+// taking the cgo stream type.
+type cgoDomain struct {
+	*libvirt.Domain
+}
+
+// WrapDomain adapts a cgo domain to VirDomain.
+func WrapDomain(domain *libvirt.Domain) VirDomain {
+	if domain == nil {
+		return nil
+	}
+	return cgoDomain{Domain: domain}
+}
+
+func (d cgoDomain) Screenshot(stream Stream, screen, flags uint32) (string, error) {
+	if stream == nil {
+		return "", fmt.Errorf("screenshot stream is nil")
+	}
+	return d.Domain.Screenshot(stream.UnderlyingStream(), screen, flags)
+}
+
 func (l *LibvirtConnection) NewStream(flags libvirt.StreamFlags) (Stream, error) {
 	if err := l.reconnectIfNecessary(); err != nil {
 		return nil, err
@@ -228,11 +249,11 @@ func (l *LibvirtConnection) AgentEventLifecycleRegister(callback AgentLifecycleE
 func (l *LibvirtConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback DeviceRemovedEventCallback) (int, error) {
 	var dom *libvirt.Domain
 	if domain != nil {
-		concrete, ok := domain.(*libvirt.Domain)
+		concrete, ok := domain.(cgoDomain)
 		if !ok {
 			return 0, fmt.Errorf("cgo libvirt connection cannot register events on a non-cgo domain")
 		}
-		dom = concrete
+		dom = concrete.Domain
 	}
 	return l.Connect.DomainEventDeviceRemovedRegister(dom, adaptDeviceRemoved(callback))
 }
@@ -268,7 +289,7 @@ func (l *LibvirtConnection) LookupDomainByName(name string) (dom VirDomain, err 
 
 	domain, err := l.Connect.LookupDomainByName(name)
 	l.checkConnectionLost(err)
-	return domain, err
+	return WrapDomain(domain), err
 }
 
 func (l *LibvirtConnection) DomainDefineXML(xml string) (dom VirDomain, err error) {
@@ -276,9 +297,9 @@ func (l *LibvirtConnection) DomainDefineXML(xml string) (dom VirDomain, err erro
 		return
 	}
 
-	dom, err = l.Connect.DomainDefineXML(xml)
+	domain, err := l.Connect.DomainDefineXML(xml)
 	l.checkConnectionLost(err)
-	return
+	return WrapDomain(domain), err
 }
 
 func (l *LibvirtConnection) ListAllDomains(flags libvirt.ConnectListAllDomainsFlags) ([]VirDomain, error) {
@@ -293,7 +314,7 @@ func (l *LibvirtConnection) ListAllDomains(flags libvirt.ConnectListAllDomainsFl
 	}
 	doms := make([]VirDomain, len(virDoms))
 	for i := range virDoms {
-		doms[i] = &virDoms[i]
+		doms[i] = WrapDomain(&virDoms[i])
 	}
 	return doms, nil
 }
@@ -707,7 +728,7 @@ type VirDomain interface {
 	FDAssociate(name string, files []os.File, flags libvirt.DomainFDAssociateFlags) error
 	FSFreeze(mounts []string, flags uint32) error
 	FSThaw(mounts []string, flags uint32) error
-	Screenshot(stream *libvirt.Stream, screen, flags uint32) (string, error)
+	Screenshot(stream Stream, screen, flags uint32) (string, error)
 	BackupBegin(backupXML string, checkpointXML string, flags libvirt.DomainBackupBeginFlags) error
 	CreateCheckpointXML(xmlConfig string, flags libvirt.DomainCheckpointCreateFlags) (*libvirt.DomainCheckpoint, error)
 	CreateSnapshotXML(xmlConfig string, flags libvirt.DomainSnapshotCreateFlags) (*libvirt.DomainSnapshot, error)
