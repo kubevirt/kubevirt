@@ -76,6 +76,7 @@ import (
 	"kubevirt.io/virt-template-api/core/v1beta1"
 	templateclient "kubevirt.io/virt-template-client-go/virttemplate"
 
+	"kubevirt.io/kubevirt/pkg/controller/index"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
 
@@ -90,9 +91,9 @@ const (
 )
 
 const (
-	ByVMINameIndex      = "byVMIName"
-	ByMigrationUIDIndex = "byMigrationUID"
-	UnfinishedIndex     = "unfinished"
+	ByVMINameIndex      = index.ByVMINameIndex
+	ByMigrationUIDIndex = index.ByMigrationUIDIndex
+	UnfinishedIndex     = index.UnfinishedIndex
 )
 
 var unexpectedObjectError = errors.New("unexpected object")

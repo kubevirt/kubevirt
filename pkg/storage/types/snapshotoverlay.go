@@ -28,7 +28,7 @@ import (
 
 	virtv1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 )
 
 // OverlayScratchPVCPrefix names the volume holding the qcow2 overlays of one
@@ -74,7 +74,7 @@ func HasSnapshotOverlayState(vmi *virtv1.VirtualMachineInstance) bool {
 			return true
 		}
 	}
-	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceOverlaySnapshotActive, k8sv1.ConditionTrue)
+	return vmicondition.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceOverlaySnapshotActive, k8sv1.ConditionTrue)
 }
 
 // GetOverlaySnapshotReference returns nil when the VMI carries no reference.
