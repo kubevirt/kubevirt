@@ -3838,11 +3838,11 @@ var _ = Describe("Manager", func() {
 	Context("on GetAgentData", func() {
 		const devicesCmd = `{"execute":"guest-get-devices"}`
 
-		var rebootCallback libvirt.DomainEventGenericCallback
+		var rebootCallback cli.RebootEventCallback
 
 		newVMStatsCollectorManager := func() DomainManager {
 			mockLibvirt.ConnectionEXPECT().DomainEventRebootRegister(gomock.Any()).DoAndReturn(
-				func(callback libvirt.DomainEventGenericCallback) error {
+				func(callback cli.RebootEventCallback) error {
 					rebootCallback = callback
 					return nil
 				})
@@ -3923,7 +3923,7 @@ var _ = Describe("Manager", func() {
 			}
 
 			Expect(rebootCallback).ToNot(BeNil())
-			rebootCallback(nil, nil)
+			rebootCallback("")
 
 			for cmd := range agentDataCommandTTLs {
 				expectAgentCommand(cmd, cmd+after)

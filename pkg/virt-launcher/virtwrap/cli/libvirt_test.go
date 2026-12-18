@@ -26,8 +26,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	"libvirt.org/go/libvirt"
 )
 
 var _ = Describe("Libvirt Suite", func() {
@@ -43,7 +41,7 @@ var _ = Describe("Libvirt Suite", func() {
 
 		var conn *LibvirtConnection
 
-		noopCallback := func(_ *libvirt.Connect, _ *libvirt.Domain) {}
+		noopCallback := func(string) {}
 
 		BeforeEach(func() {
 			conn = &LibvirtConnection{
@@ -54,7 +52,7 @@ var _ = Describe("Libvirt Suite", func() {
 
 		It("should store the callback before registering it and hold the reconnect lock for both", func() {
 			registerErr := fmt.Errorf("register failed")
-			register := func(_ libvirt.DomainEventGenericCallback) (int, error) {
+			register := func(_ RebootEventCallback) (int, error) {
 				Expect(conn.reconnectLock.TryLock()).To(BeFalse())
 				Expect(conn.domainRebootEventCallbacks).To(HaveLen(1))
 				return 0, registerErr
@@ -65,7 +63,7 @@ var _ = Describe("Libvirt Suite", func() {
 		})
 
 		It("should not race with callback replay", func() {
-			register := func(_ libvirt.DomainEventGenericCallback) (int, error) {
+			register := func(_ RebootEventCallback) (int, error) {
 				return 0, nil
 			}
 

@@ -470,7 +470,7 @@ func newLibvirtDomainManager(
 
 		// A guest OS reboot does not recreate virt-launcher, so drop cached
 		// agent data to not serve stale data from before the reboot.
-		err = connection.DomainEventRebootRegister(func(_ *libvirt.Connect, _ *libvirt.Domain) {
+		err = connection.DomainEventRebootRegister(func(string) {
 			log.Log.Infof("Domain %s rebooted, resetting agent data caches", domainName)
 			manager.resetAgentDataCaches()
 		})

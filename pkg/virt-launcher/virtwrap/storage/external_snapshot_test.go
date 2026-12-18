@@ -555,11 +555,11 @@ var _ = Describe("Snapshot overlay commit", func() {
 	// blockJobCallback is what the running commit registered with libvirt, and
 	// fireEvent delivers an event to it the way the libvirt event loop would.
 	// Held atomically because the commit registers it from its own goroutine.
-	blockJobCallback := &atomic.Pointer[libvirt.DomainEventBlockJobCallback]{}
+	blockJobCallback := &atomic.Pointer[cli.BlockJobEventCallback]{}
 	fireEvent := func(disk string, status libvirt.ConnectDomainEventBlockJobStatus) {
 		callback := blockJobCallback.Load()
 		Expect(callback).ToNot(BeNil())
-		(*callback)(nil, nil, &libvirt.DomainEventBlockJob{Disk: disk, Status: status})
+		(*callback)("", &libvirt.DomainEventBlockJob{Disk: disk, Status: status})
 	}
 
 	removeFile, syncDir, statFile := removeOverlayFile, syncOverlayDir, statOverlayFile
@@ -623,7 +623,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 
 		blockJobCallback.Store(nil)
 		mockConn.EXPECT().VolatileDomainEventBlockJobRegister(gomock.Any()).
-			DoAndReturn(func(callback libvirt.DomainEventBlockJobCallback) (int, error) {
+			DoAndReturn(func(callback cli.BlockJobEventCallback) (int, error) {
 				blockJobCallback.Store(&callback)
 				return registrationID, nil
 			}).AnyTimes()

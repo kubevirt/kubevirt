@@ -494,7 +494,7 @@ func subscribeBlockJobEvents(conn cli.Connection) (*blockJobEventStream, error) 
 	}
 
 	registrationID, err := conn.VolatileDomainEventBlockJobRegister(
-		func(_ *libvirt.Connect, _ *libvirt.Domain, event *libvirt.DomainEventBlockJob) {
+		func(_ string, event *libvirt.DomainEventBlockJob) {
 			// runs on the libvirt event loop, which must never block
 			select {
 			case stream.events <- *event:

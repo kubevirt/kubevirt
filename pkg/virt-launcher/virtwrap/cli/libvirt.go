@@ -49,16 +49,16 @@ type Connection interface {
 	LookupDomainByName(name string) (VirDomain, error)
 	DomainDefineXML(xml string) (VirDomain, error)
 	Close() (int, error)
-	DomainEventJobCompletedRegister(callback libvirt.DomainEventJobCompletedCallback) error
-	DomainEventLifecycleRegister(callback libvirt.DomainEventLifecycleCallback) error
-	DomainEventRebootRegister(callback libvirt.DomainEventGenericCallback) error
-	DomainEventDeviceAddedRegister(callback libvirt.DomainEventDeviceAddedCallback) error
-	DomainEventDeviceRemovedRegister(callback libvirt.DomainEventDeviceRemovedCallback) error
-	DomainEventMigrationIterationRegister(callback libvirt.DomainEventMigrationIterationCallback) (int, error)
-	AgentEventLifecycleRegister(callback libvirt.DomainEventAgentLifecycleCallback) error
-	VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback libvirt.DomainEventDeviceRemovedCallback) (int, error)
-	VolatileDomainEventBlockJobRegister(callback libvirt.DomainEventBlockJobCallback) (int, error)
-	DomainEventMemoryDeviceSizeChangeRegister(callback libvirt.DomainEventMemoryDeviceSizeChangeCallback) error
+	DomainEventJobCompletedRegister(callback JobCompletedEventCallback) error
+	DomainEventLifecycleRegister(callback LifecycleEventCallback) error
+	DomainEventRebootRegister(callback RebootEventCallback) error
+	DomainEventDeviceAddedRegister(callback DeviceAddedEventCallback) error
+	DomainEventDeviceRemovedRegister(callback DeviceRemovedEventCallback) error
+	DomainEventMigrationIterationRegister(callback MigrationIterationEventCallback) (int, error)
+	AgentEventLifecycleRegister(callback AgentLifecycleEventCallback) error
+	VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback DeviceRemovedEventCallback) (int, error)
+	VolatileDomainEventBlockJobRegister(callback BlockJobEventCallback) (int, error)
+	DomainEventMemoryDeviceSizeChangeRegister(callback MemoryDeviceSizeChangeEventCallback) error
 	DomainEventDeregister(registrationID int) error
 	ListAllDomains(flags libvirt.ConnectListAllDomainsFlags) ([]VirDomain, error)
 	NewStream(flags libvirt.StreamFlags) (Stream, error)
@@ -94,13 +94,13 @@ type LibvirtConnection struct {
 	reconnect     chan bool
 	reconnectLock *sync.Mutex
 
-	domainEventCallbacks                        []libvirt.DomainEventLifecycleCallback
-	domainRebootEventCallbacks                  []libvirt.DomainEventGenericCallback
-	domainEventJobCompletedCallbacks            []libvirt.DomainEventJobCompletedCallback
-	domainDeviceAddedEventCallbacks             []libvirt.DomainEventDeviceAddedCallback
-	domainDeviceRemovedEventCallbacks           []libvirt.DomainEventDeviceRemovedCallback
-	agentEventCallbacks                         []libvirt.DomainEventAgentLifecycleCallback
-	domainDeviceMemoryDeviceSizeChangeCallbacks []libvirt.DomainEventMemoryDeviceSizeChangeCallback
+	domainEventCallbacks                        []LifecycleEventCallback
+	domainRebootEventCallbacks                  []RebootEventCallback
+	domainEventJobCompletedCallbacks            []JobCompletedEventCallback
+	domainDeviceAddedEventCallbacks             []DeviceAddedEventCallback
+	domainDeviceRemovedEventCallbacks           []DeviceRemovedEventCallback
+	agentEventCallbacks                         []AgentLifecycleEventCallback
+	domainDeviceMemoryDeviceSizeChangeCallbacks []MemoryDeviceSizeChangeEventCallback
 }
 
 func (s *VirStream) Write(p []byte) (n int, err error) {
@@ -168,44 +168,44 @@ func registerEventCallback[T any](l *LibvirtConnection, callbacks *[]T, callback
 	return err
 }
 
-func (l *LibvirtConnection) DomainEventJobCompletedRegister(callback libvirt.DomainEventJobCompletedCallback) error {
+func (l *LibvirtConnection) DomainEventJobCompletedRegister(callback JobCompletedEventCallback) error {
 	return registerEventCallback(l, &l.domainEventJobCompletedCallbacks, callback,
-		func(cb libvirt.DomainEventJobCompletedCallback) (int, error) {
-			return l.Connect.DomainEventJobCompletedRegister(nil, cb)
+		func(cb JobCompletedEventCallback) (int, error) {
+			return l.Connect.DomainEventJobCompletedRegister(nil, adaptJobCompleted(cb))
 		})
 }
 
-func (l *LibvirtConnection) DomainEventLifecycleRegister(callback libvirt.DomainEventLifecycleCallback) error {
+func (l *LibvirtConnection) DomainEventLifecycleRegister(callback LifecycleEventCallback) error {
 	return registerEventCallback(l, &l.domainEventCallbacks, callback,
-		func(cb libvirt.DomainEventLifecycleCallback) (int, error) {
-			return l.Connect.DomainEventLifecycleRegister(nil, cb)
+		func(cb LifecycleEventCallback) (int, error) {
+			return l.Connect.DomainEventLifecycleRegister(nil, adaptLifecycle(cb))
 		})
 }
 
-func (l *LibvirtConnection) DomainEventRebootRegister(callback libvirt.DomainEventGenericCallback) error {
+func (l *LibvirtConnection) DomainEventRebootRegister(callback RebootEventCallback) error {
 	return registerEventCallback(l, &l.domainRebootEventCallbacks, callback,
-		func(cb libvirt.DomainEventGenericCallback) (int, error) {
-			return l.Connect.DomainEventRebootRegister(nil, cb)
+		func(cb RebootEventCallback) (int, error) {
+			return l.Connect.DomainEventRebootRegister(nil, adaptReboot(cb))
 		})
 }
 
-func (l *LibvirtConnection) DomainEventDeviceAddedRegister(callback libvirt.DomainEventDeviceAddedCallback) error {
+func (l *LibvirtConnection) DomainEventDeviceAddedRegister(callback DeviceAddedEventCallback) error {
 	return registerEventCallback(l, &l.domainDeviceAddedEventCallbacks, callback,
-		func(cb libvirt.DomainEventDeviceAddedCallback) (int, error) {
-			return l.Connect.DomainEventDeviceAddedRegister(nil, cb)
+		func(cb DeviceAddedEventCallback) (int, error) {
+			return l.Connect.DomainEventDeviceAddedRegister(nil, adaptDeviceAdded(cb))
 		})
 }
 
-func (l *LibvirtConnection) DomainEventDeviceRemovedRegister(callback libvirt.DomainEventDeviceRemovedCallback) error {
+func (l *LibvirtConnection) DomainEventDeviceRemovedRegister(callback DeviceRemovedEventCallback) error {
 	return registerEventCallback(l, &l.domainDeviceRemovedEventCallbacks, callback,
-		func(cb libvirt.DomainEventDeviceRemovedCallback) (int, error) {
-			return l.Connect.DomainEventDeviceRemovedRegister(nil, cb)
+		func(cb DeviceRemovedEventCallback) (int, error) {
+			return l.Connect.DomainEventDeviceRemovedRegister(nil, adaptDeviceRemoved(cb))
 		})
 }
 
 // The registration ID is only valid on the connection the callback was
 // registered on, so the callback is not stored for replay after a reconnect.
-func (l *LibvirtConnection) DomainEventMigrationIterationRegister(callback libvirt.DomainEventMigrationIterationCallback) (int, error) {
+func (l *LibvirtConnection) DomainEventMigrationIterationRegister(callback MigrationIterationEventCallback) (int, error) {
 	l.reconnectLock.Lock()
 	defer l.reconnectLock.Unlock()
 
@@ -213,27 +213,31 @@ func (l *LibvirtConnection) DomainEventMigrationIterationRegister(callback libvi
 		return 0, err
 	}
 
-	registrationID, err := l.Connect.DomainEventMigrationIterationRegister(nil, callback)
+	registrationID, err := l.Connect.DomainEventMigrationIterationRegister(nil, adaptMigrationIteration(callback))
 	l.checkConnectionLostLocked(err)
 	return registrationID, err
 }
 
-func (l *LibvirtConnection) AgentEventLifecycleRegister(callback libvirt.DomainEventAgentLifecycleCallback) error {
+func (l *LibvirtConnection) AgentEventLifecycleRegister(callback AgentLifecycleEventCallback) error {
 	return registerEventCallback(l, &l.agentEventCallbacks, callback,
-		func(cb libvirt.DomainEventAgentLifecycleCallback) (int, error) {
-			return l.Connect.DomainEventAgentLifecycleRegister(nil, cb)
+		func(cb AgentLifecycleEventCallback) (int, error) {
+			return l.Connect.DomainEventAgentLifecycleRegister(nil, adaptAgentLifecycle(cb))
 		})
 }
 
-func (l *LibvirtConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback libvirt.DomainEventDeviceRemovedCallback) (int, error) {
+func (l *LibvirtConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback DeviceRemovedEventCallback) (int, error) {
 	var dom *libvirt.Domain
 	if domain != nil {
-		dom = domain.(*libvirt.Domain)
+		concrete, ok := domain.(*libvirt.Domain)
+		if !ok {
+			return 0, fmt.Errorf("cgo libvirt connection cannot register events on a non-cgo domain")
+		}
+		dom = concrete
 	}
-	return l.Connect.DomainEventDeviceRemovedRegister(dom, callback)
+	return l.Connect.DomainEventDeviceRemovedRegister(dom, adaptDeviceRemoved(callback))
 }
 
-func (l *LibvirtConnection) VolatileDomainEventBlockJobRegister(callback libvirt.DomainEventBlockJobCallback) (int, error) {
+func (l *LibvirtConnection) VolatileDomainEventBlockJobRegister(callback BlockJobEventCallback) (int, error) {
 	l.reconnectLock.Lock()
 	defer l.reconnectLock.Unlock()
 
@@ -241,15 +245,15 @@ func (l *LibvirtConnection) VolatileDomainEventBlockJobRegister(callback libvirt
 		return 0, err
 	}
 
-	registrationID, err := l.Connect.DomainEventBlockJob2Register(nil, callback)
+	registrationID, err := l.Connect.DomainEventBlockJob2Register(nil, adaptBlockJob(callback))
 	l.checkConnectionLostLocked(err)
 	return registrationID, err
 }
 
-func (l *LibvirtConnection) DomainEventMemoryDeviceSizeChangeRegister(callback libvirt.DomainEventMemoryDeviceSizeChangeCallback) error {
+func (l *LibvirtConnection) DomainEventMemoryDeviceSizeChangeRegister(callback MemoryDeviceSizeChangeEventCallback) error {
 	return registerEventCallback(l, &l.domainDeviceMemoryDeviceSizeChangeCallbacks, callback,
-		func(cb libvirt.DomainEventMemoryDeviceSizeChangeCallback) (int, error) {
-			return l.Connect.DomainEventMemoryDeviceSizeChangeRegister(nil, cb)
+		func(cb MemoryDeviceSizeChangeEventCallback) (int, error) {
+			return l.Connect.DomainEventMemoryDeviceSizeChangeRegister(nil, adaptMemoryDeviceSizeChange(cb))
 		})
 }
 
@@ -576,43 +580,43 @@ func (l *LibvirtConnection) reconnectIfNecessaryLocked() (err error) {
 
 	for _, callback := range l.domainEventCallbacks {
 		log.Log.Infof("Re-registered domain callback: %p", callback)
-		if _, err = l.Connect.DomainEventLifecycleRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventLifecycleRegister(nil, adaptLifecycle(callback)); err != nil {
 			return err
 		}
 	}
 	for _, callback := range l.domainRebootEventCallbacks {
 		log.Log.Infof("Re-registered domain reboot callback: %p", callback)
-		if _, err = l.Connect.DomainEventRebootRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventRebootRegister(nil, adaptReboot(callback)); err != nil {
 			return err
 		}
 	}
 	for _, callback := range l.domainEventJobCompletedCallbacks {
 		log.Log.Infof("Re-registered job completed callback: %p", callback)
-		if _, err = l.Connect.DomainEventJobCompletedRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventJobCompletedRegister(nil, adaptJobCompleted(callback)); err != nil {
 			return err
 		}
 	}
 	for _, callback := range l.agentEventCallbacks {
 		log.Log.Infof("Re-registered agent callback: %p", callback)
-		if _, err = l.Connect.DomainEventAgentLifecycleRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventAgentLifecycleRegister(nil, adaptAgentLifecycle(callback)); err != nil {
 			return err
 		}
 	}
 	for _, callback := range l.domainDeviceAddedEventCallbacks {
 		log.Log.Infof("Re-registered domain device added callback: %p", callback)
-		if _, err = l.Connect.DomainEventDeviceAddedRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventDeviceAddedRegister(nil, adaptDeviceAdded(callback)); err != nil {
 			return err
 		}
 	}
 	for _, callback := range l.domainDeviceRemovedEventCallbacks {
 		log.Log.Infof("Re-registered domain device removed callback: %p", callback)
-		if _, err = l.Connect.DomainEventDeviceRemovedRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventDeviceRemovedRegister(nil, adaptDeviceRemoved(callback)); err != nil {
 			return err
 		}
 	}
 	for _, callback := range l.domainDeviceMemoryDeviceSizeChangeCallbacks {
 		log.Log.Infof("Re-registered domain memory device size change callback: %p", callback)
-		if _, err = l.Connect.DomainEventMemoryDeviceSizeChangeRegister(nil, callback); err != nil {
+		if _, err = l.Connect.DomainEventMemoryDeviceSizeChangeRegister(nil, adaptMemoryDeviceSizeChange(callback)); err != nil {
 			return err
 		}
 	}
