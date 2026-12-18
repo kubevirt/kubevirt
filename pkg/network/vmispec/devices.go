@@ -26,9 +26,3 @@ import v1 "kubevirt.io/api/core/v1"
 func RequiresVirtioNetDevice(vmi *v1.VirtualMachineInstance, allowEmulation bool) bool {
 	return hasVirtioIface(vmi) && !allowEmulation
 }
-
-func RequiresTunDevice(vmi *v1.VirtualMachineInstance) bool {
-	return (len(vmi.Spec.Domain.Devices.Interfaces) > 0) ||
-		(vmi.Spec.Domain.Devices.AutoattachPodInterface == nil) ||
-		(*vmi.Spec.Domain.Devices.AutoattachPodInterface)
-}

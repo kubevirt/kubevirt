@@ -423,7 +423,7 @@ func calcVCPUs(cpu *v1.CPU) int64 {
 
 func getRequiredResources(vmi *v1.VirtualMachineInstance, hypervisorResource k8sv1.ResourceName, allowEmulation bool) k8sv1.ResourceList {
 	res := k8sv1.ResourceList{}
-	if netvmispec.RequiresTunDevice(vmi) {
+	if vmitrait.RequiresTunDevice(vmi) {
 		res[TunDevice] = resource.MustParse("1")
 	}
 	if netvmispec.RequiresVirtioNetDevice(vmi, allowEmulation) {
