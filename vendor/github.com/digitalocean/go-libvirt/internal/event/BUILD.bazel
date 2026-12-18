@@ -1,0 +1,12 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "event.go",
+        "stream.go",
+    ],
+    importmap = "kubevirt.io/kubevirt/vendor/github.com/digitalocean/go-libvirt/internal/event",
+    importpath = "github.com/digitalocean/go-libvirt/internal/event",
+    visibility = ["//vendor/github.com/digitalocean/go-libvirt:__subpackages__"],
+)

@@ -11,6 +11,7 @@ require (
 	github.com/containernetworking/plugins v1.7.1
 	github.com/containers/common v0.64.2
 	github.com/coreos/go-semver v0.3.1
+	github.com/digitalocean/go-libvirt v0.0.0-20250918173720-37cf9ecd3897
 	github.com/emicklei/go-restful/v3 v3.13.0
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-kit/log v0.2.1

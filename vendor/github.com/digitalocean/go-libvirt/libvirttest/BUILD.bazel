@@ -1,0 +1,10 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = ["libvirt.go"],
+    importmap = "kubevirt.io/kubevirt/vendor/github.com/digitalocean/go-libvirt/libvirttest",
+    importpath = "github.com/digitalocean/go-libvirt/libvirttest",
+    visibility = ["//visibility:public"],
+    deps = ["//vendor/github.com/digitalocean/go-libvirt/internal/constants:go_default_library"],
+)
