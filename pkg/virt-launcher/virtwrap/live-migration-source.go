@@ -27,8 +27,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 	"libvirt.org/go/libvirtxml"
+
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
