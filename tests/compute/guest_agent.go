@@ -119,7 +119,8 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 			vmi = libvmifact.NewFedora(libnet.WithMasqueradeNetworking(), withReadinessProbe(createGuestAgentPingProbe(period, initialSeconds)))
 			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiStartTimeout)
 			By("Waiting for agent to connect")
-			Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 			Eventually(matcher.ThisVMI(vmi), 2*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceReady))
 			By("Disabling the guest-agent")
@@ -166,9 +167,10 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 
 			By("Checking that the VMI is still running after a while")
 			Consistently(func() bool {
-				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				currentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+					Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				return vmi.IsFinal()
+				return currentVMI.IsFinal()
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(Not(BeTrue()))
@@ -185,9 +187,10 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 
 			By("Checking that the VMI is in a final state after a while")
 			Eventually(func() bool {
-				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				currentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+					Get(context.Background(), vmi.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				return vmi.IsFinal()
+				return currentVMI.IsFinal()
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(BeTrue())
@@ -218,14 +221,14 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 			Expect(stopGuestAgent(vmi)).To(Succeed())
 
 			Eventually(func() (*v1.VirtualMachineInstance, error) {
-				return kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				return kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+					Get(context.Background(), vmi.Name, metav1.GetOptions{})
 			}).WithTimeout(2 * time.Minute).
 				WithPolling(1 * time.Second).
 				Should(Or(matcher.BeInPhase(v1.Failed), matcher.HaveSucceeded()))
 
 			events.ExpectEvent(vmi, k8scorev1.EventTypeWarning, guestAgentPingFailedReason)
 		})
-
 	})
 
 	Context("Liveness probe with guest agent ping and user-paused VMI", func() {
@@ -239,7 +242,7 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 				FailureThreshold:    2,
 			}
 			vmi := libvmifact.NewFedora(libnet.WithMasqueradeNetworking(), withLivenessProbe(livenessProbe))
-			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, 180)
+			vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, vmiStartTimeout)
 
 			By("Waiting for agent to connect")
 			Eventually(matcher.ThisVMI(vmi)).
@@ -248,7 +251,8 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 			By("Pausing the VMI")
-			Expect(kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Pause(context.Background(), vmi.Name, &v1.PauseOptions{})).To(Succeed())
+			Expect(kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+				Pause(context.Background(), vmi.Name, &v1.PauseOptions{})).To(Succeed())
 			Eventually(matcher.ThisVMI(vmi)).
 				WithTimeout(30 * time.Second).
 				WithPolling(2 * time.Second).
@@ -262,7 +266,8 @@ var _ = Describe(SIG("GuestAgent", decorators.GuestAgentProbes, decorators.WgS39
 				Should(Not(matcher.BeInPhase(v1.Failed)))
 
 			By("Unpausing the VMI")
-			Expect(kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Unpause(context.Background(), vmi.Name, &v1.UnpauseOptions{})).To(Succeed())
+			Expect(kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+				Unpause(context.Background(), vmi.Name, &v1.UnpauseOptions{})).To(Succeed())
 			Eventually(matcher.ThisVMI(vmi)).
 				WithTimeout(30 * time.Second).
 				WithPolling(2 * time.Second).
@@ -280,7 +285,8 @@ var _ = Describe(SIG("GuestAgent info", func() {
 
 			By("Starting a VirtualMachineInstance")
 			var err error
-			agentVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Create(context.Background(), agentVMI, metav1.CreateOptions{})
+			agentVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+				Create(context.Background(), agentVMI, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
 			libwait.WaitForSuccessfulVMIStart(agentVMI)
 
@@ -303,7 +309,8 @@ var _ = Describe(SIG("GuestAgent info", func() {
 		})
 
 		It("[test_id:1677]VMI condition should signal agent presence", func() {
-			Expect(matcher.ThisVMI(agentVMI)()).To(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected), "agent should already be connected")
+			Expect(matcher.ThisVMI(agentVMI)()).
+				To(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected), "agent should already be connected")
 		})
 
 		It("[test_id:4626]should have guestosinfo in status when agent is present", func() {
@@ -312,7 +319,8 @@ var _ = Describe(SIG("GuestAgent info", func() {
 
 			By("Expecting the Guest VM information")
 			Eventually(func() bool {
-				updatedVmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Get(context.Background(), agentVMI.Name, metav1.GetOptions{})
+				updatedVmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+					Get(context.Background(), agentVMI.Name, metav1.GetOptions{})
 				if err != nil {
 					return false
 				}
@@ -328,7 +336,8 @@ var _ = Describe(SIG("GuestAgent info", func() {
 		It("[test_id:4627]should return the whole data when agent is present", func() {
 			By("Expecting the Guest VM information")
 			Eventually(func() bool {
-				guestInfo, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).GuestOsInfo(context.Background(), agentVMI.Name)
+				guestInfo, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+					GuestOsInfo(context.Background(), agentVMI.Name)
 				if err != nil {
 					// invalid request, retry
 					return false
@@ -339,7 +348,6 @@ var _ = Describe(SIG("GuestAgent info", func() {
 					guestInfo.GAVersion != "" &&
 					guestInfo.OS.Name != "" &&
 					len(guestInfo.FSInfo.Filesystems) > 0
-
 			}).WithTimeout(guestAgentConnectTimeout).
 				WithPolling(2*time.Second).
 				Should(BeTrue(), "Should have guest OS Info in subresource")
@@ -348,14 +356,14 @@ var _ = Describe(SIG("GuestAgent info", func() {
 		It("[test_id:4629]should return user list", func() {
 			By("Expecting the Guest VM information")
 			Eventually(func() bool {
-				userList, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).UserList(context.Background(), agentVMI.Name)
+				userList, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+					UserList(context.Background(), agentVMI.Name)
 				if err != nil {
 					// invalid request, retry
 					return false
 				}
 
 				return len(userList.Items) > 0 && userList.Items[0].UserName == "fedora"
-
 			}).WithTimeout(guestAgentConnectTimeout).
 				WithPolling(2*time.Second).
 				Should(BeTrue(), "Should have fedora users")
@@ -364,7 +372,8 @@ var _ = Describe(SIG("GuestAgent info", func() {
 		It("[test_id:4630]should return filesystem list", func() {
 			By("Expecting the Guest VM information")
 			Eventually(func() bool {
-				fsList, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).FilesystemList(context.Background(), agentVMI.Name)
+				fsList, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+					FilesystemList(context.Background(), agentVMI.Name)
 				if err != nil {
 					// invalid request, retry
 					return false
@@ -372,7 +381,6 @@ var _ = Describe(SIG("GuestAgent info", func() {
 
 				return len(fsList.Items) > 0 && fsList.Items[0].DiskName != "" && fsList.Items[0].MountPoint != "" &&
 					len(fsList.Items[0].Disk) > 0 && fsList.Items[0].Disk[0].BusType != ""
-
 			}).WithTimeout(guestAgentConnectTimeout).
 				WithPolling(2*time.Second).
 				Should(BeTrue(), "Should have some filesystem")
@@ -387,19 +395,22 @@ var _ = Describe(SIG("GuestAgent info", func() {
 
 			By("Starting a VirtualMachineInstance")
 			var err error
-			agentVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Create(context.Background(), agentVMI, metav1.CreateOptions{})
+			agentVMI, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+				Create(context.Background(), agentVMI, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
 			libwait.WaitForSuccessfulVMIStart(agentVMI)
 
 			By("Waiting for the guest agent to connect")
-			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 			By("Expecting the VirtualMachineInstance console")
 			Expect(console.LoginToFedora(agentVMI)).To(Succeed())
 
 			By("Terminating guest agent and waiting for it to disappear.")
 			Expect(stopGuestAgent(agentVMI)).To(Succeed())
-			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceAgentConnected))
+			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceAgentConnected))
 		})
 
 		It("[test_id:4625]should remove condition when agent is off", func() {
@@ -409,7 +420,8 @@ var _ = Describe(SIG("GuestAgent info", func() {
 		It("[test_id:4628]should not return the whole data when agent is not present", func() {
 			By("Expecting the Guest VM information")
 			Eventually(func() string {
-				_, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).GuestOsInfo(context.Background(), agentVMI.Name)
+				_, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+					GuestOsInfo(context.Background(), agentVMI.Name)
 				if err != nil {
 					return err.Error()
 				}
@@ -437,11 +449,13 @@ var _ = Describe(SIG("GuestAgent info", func() {
 				),
 			)
 			By("Starting a VirtualMachineInstance")
-			agentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Create(context.Background(), agentVMI, metav1.CreateOptions{})
+			agentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+				Create(context.Background(), agentVMI, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
 			libwait.WaitForSuccessfulVMIStart(agentVMI)
 
-			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceUnsupportedAgent))
+			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceUnsupportedAgent))
 		})
 
 		It("[test_id:6958]VMI condition should not signal unsupported agent presence for optional commands", func() {
@@ -452,12 +466,14 @@ var _ = Describe(SIG("GuestAgent info", func() {
 				),
 			)
 			By("Starting a VirtualMachineInstance")
-			agentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).Create(context.Background(), agentVMI, metav1.CreateOptions{})
+			agentVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(agentVMI)).
+				Create(context.Background(), agentVMI, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred(), "Should create VMI successfully")
 			libwait.WaitForSuccessfulVMIStart(agentVMI)
 
 			By("VMI has the guest agent connected condition")
-			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			Eventually(matcher.ThisVMI(agentVMI), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 			By("fetching the VMI after agent has connected")
 			Expect(matcher.ThisVMI(agentVMI)()).To(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceUnsupportedAgent))
