@@ -47,7 +47,7 @@ virtual disk.
 ## API
 
 The general API to use PersistentVolume claims as virtual disk backends was
-introduced with [direct PV proposal](direct-pv-disks.md).
+introduced with the direct PV proposal.
 
 The change suggested by this proposal, does not require any API change.
 
