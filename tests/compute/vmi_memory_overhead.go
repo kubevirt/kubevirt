@@ -38,7 +38,7 @@ import (
 	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/flags"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
-	. "kubevirt.io/kubevirt/tests/framework/matcher"
+	"kubevirt.io/kubevirt/tests/framework/matcher"
 	kvconfig "kubevirt.io/kubevirt/tests/libkubevirt/config"
 	"kubevirt.io/kubevirt/tests/libmigration"
 	"kubevirt.io/kubevirt/tests/libnet"
@@ -57,6 +57,7 @@ var _ = Describe(SIG("VMI Memory Overhead Reporting", decorators.RequiresTwoSche
 
 	DescribeTable("memory overhead after CPU hotplug and migration", func(migrationShouldFail bool) {
 		const maxSockets uint32 = 2
+		const hotpluggedSocketCount = 2
 
 		By("Creating a VM with 1 socket, 1 core and maxSockets=2")
 		vmiOpts := []libvmi.Option{
@@ -73,7 +74,7 @@ var _ = Describe(SIG("VMI Memory Overhead Reporting", decorators.RequiresTwoSche
 
 		vm, err := virtClient.VirtualMachine(vmi.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		Eventually(ThisVMIWith(vm.Namespace, vm.Name), 360*time.Second, 1*time.Second).Should(BeRunning())
+		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 360*time.Second, 1*time.Second).Should(matcher.BeRunning())
 		vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -85,14 +86,15 @@ var _ = Describe(SIG("VMI Memory Overhead Reporting", decorators.RequiresTwoSche
 		By("Hotplugging a CPU socket (1 -> 2 sockets)")
 		patchData, err := patch.New(
 			patch.WithTest("/spec/template/spec/domain/cpu/sockets", 1),
-			patch.WithReplace("/spec/template/spec/domain/cpu/sockets", 2),
+			patch.WithReplace("/spec/template/spec/domain/cpu/sockets", hotpluggedSocketCount),
 		).GeneratePayload()
 		Expect(err).NotTo(HaveOccurred())
-		_, err = virtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
+		_, err = virtClient.VirtualMachine(vm.Namespace).
+			Patch(context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Waiting for hot change CPU condition to appear")
-		Eventually(ThisVMI(vmi), 1*time.Minute, 2*time.Second).Should(HaveConditionTrue(v1.VirtualMachineInstanceVCPUChange))
+		Eventually(matcher.ThisVMI(vmi), 1*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceVCPUChange))
 
 		By("Triggering a live migration")
 		migration := libmigration.New(vmi.Name, vmi.Namespace)
