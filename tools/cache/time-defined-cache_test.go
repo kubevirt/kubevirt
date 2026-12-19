@@ -101,6 +101,90 @@ var _ = Describe("time defined cache", func() {
 		Expect(value).To(BeZero())
 	})
 
+	Context("error backoff", func() {
+		const (
+			goodValue      = 42
+			recoveredValue = 73
+			backoffBase    = 100 * time.Millisecond
+		)
+
+		var (
+			calls     int
+			recovered bool
+		)
+
+		recalcFunc := func() (int, error) {
+			calls++
+			switch {
+			case calls == 1:
+				return goodValue, nil
+			case recovered:
+				return recoveredValue, nil
+			default:
+				return 0, fmt.Errorf("mock error")
+			}
+		}
+
+		BeforeEach(func() {
+			calls, recovered = 0, false
+		})
+
+		newCache := func(minRefreshDuration, base, maxBackoff time.Duration) *virtcache.TimeDefinedCache[int] {
+			cache, err := virtcache.NewTimeDefinedCache(minRefreshDuration, true, recalcFunc, virtcache.WithErrorBackoff(base, maxBackoff))
+			Expect(err).ToNot(HaveOccurred())
+
+			return cache
+		}
+
+		It("should serve the last successful value alongside the cached error without re-calculating", func() {
+			cache := newCache(0, time.Hour, time.Hour)
+
+			value, err := cache.Get()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(value).To(Equal(goodValue))
+
+			for range 3 {
+				value, err = cache.Get()
+				Expect(err).To(HaveOccurred(), "the failure is expected to stay visible to the caller")
+				Expect(value).To(Equal(goodValue), "the last successful value is expected to be served alongside the error")
+			}
+			Expect(calls).To(Equal(2), "only the first of the failing Get() calls is expected to be re-calculated")
+		})
+
+		It("should double the backoff for every consecutive failure", func() {
+			cache := newCache(0, backoffBase, time.Hour)
+
+			_, err := cache.Get()
+			Expect(err).ToNot(HaveOccurred())
+
+			start := time.Now()
+			Eventually(func() int {
+				_, _ = cache.Get()
+				return calls
+			}).WithTimeout(10*time.Second).WithPolling(time.Millisecond).Should(Equal(4), "the first call succeeded, so the three after it are failures")
+
+			Expect(time.Since(start)).To(BeNumerically(">=", 3*backoffBase), "consecutive failures are expected to be cached for longer and longer")
+		})
+
+		It("should clear the backoff once the re-calculation succeeds again", func() {
+			cache := newCache(10*time.Millisecond, backoffBase, backoffBase)
+
+			_, err := cache.Get()
+			Expect(err).ToNot(HaveOccurred())
+
+			By("letting the refresh duration elapse so that the next re-calculation fails")
+			Eventually(func() error {
+				_, err := cache.Get()
+				return err
+			}).WithTimeout(10 * time.Second).WithPolling(time.Millisecond).Should(HaveOccurred())
+
+			By("recovering once the backoff elapsed")
+			recovered = true
+			Eventually(cache.Get).WithTimeout(10*time.Second).WithPolling(time.Millisecond).Should(Equal(recoveredValue),
+				"a successful re-calculation is expected to clear the cached error")
+		})
+	})
+
 	It("should return an error if the re-calculation function is not set", func() {
 		var dummyFunc func() (int, error)
 		dummyFunc = nil
