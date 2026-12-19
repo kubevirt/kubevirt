@@ -1977,15 +1977,30 @@ var _ = Describe("Migration preparation cancellation", func() {
 		manager := &LibvirtDomainManager{virConn: connection, metadataCache: metadata.NewCache()}
 		manager.initializeMigrationMetadata(vmi, v1.MigrationPreCopy)
 
+		// Hold GetJobInfo so the async abort cannot reach Failed before the
+		// synchronous InProgress check. The mock returns immediately otherwise,
+		// and that race fails the check.
+		releaseJobInfo := make(chan struct{})
+		DeferCleanup(func() {
+			select {
+			case <-releaseJobInfo:
+			default:
+				close(releaseJobInfo)
+			}
+		})
 		connection.EXPECT().LookupDomainByName("default_test").Return(domain, nil)
 		domain.EXPECT().Free().Return(nil)
-		domain.EXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{}, nil)
+		domain.EXPECT().GetJobInfo().DoAndReturn(func() (*libvirt.DomainJobInfo, error) {
+			<-releaseJobInfo
+			return &libvirt.DomainJobInfo{}, nil
+		})
 
 		manager.CancelVMIMigration(vmi)
 
 		migration, exists := manager.metadataCache.Migration.Load()
 		Expect(exists).To(BeTrue())
 		Expect(migration.AbortStatus).To(Equal(string(v1.MigrationAbortInProgress)), "cancelMigration must not report success before the abort ran")
+		close(releaseJobInfo)
 		Eventually(func() string {
 			migration, _ := manager.metadataCache.Migration.Load()
 			return migration.AbortStatus

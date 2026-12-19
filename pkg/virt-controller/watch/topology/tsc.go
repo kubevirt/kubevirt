@@ -9,20 +9,19 @@ import (
 
 	k6tv1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
+
+	"kubevirt.io/kubevirt/pkg/tsc"
 )
 
-type TscFrequencyRequirementType int
+type TscFrequencyRequirementType = tsc.RequirementType
+
+type TscFrequencyRequirement = tsc.Requirement
 
 const (
-	RequiredForBoot TscFrequencyRequirementType = iota
-	RequiredForMigration
-	NotRequired
+	RequiredForBoot      = tsc.RequiredForBoot
+	RequiredForMigration = tsc.RequiredForMigration
+	NotRequired          = tsc.NotRequired
 )
-
-type TscFrequencyRequirement struct {
-	Type   TscFrequencyRequirementType
-	Reason string
-}
 
 func LowestTSCFrequency(nodes []*v1.Node) int64 {
 	var lowest int64
@@ -118,57 +117,13 @@ func ToTSCSchedulableLabel(frequency int64) string {
 }
 
 func AreTSCFrequencyTopologyHintsDefined(vmi *k6tv1.VirtualMachineInstance) bool {
-	if vmi == nil {
-		return false
-	}
-
-	topologyHints := vmi.Status.TopologyHints
-	return topologyHints != nil && topologyHints.TSCFrequency != nil && *topologyHints.TSCFrequency > 0
+	return tsc.AreFrequencyTopologyHintsDefined(vmi)
 }
 
 func IsManualTSCFrequencyRequired(vmi *k6tv1.VirtualMachineInstance) bool {
-	return vmi != nil &&
-		GetTscFrequencyRequirement(vmi).Type != NotRequired &&
-		AreTSCFrequencyTopologyHintsDefined(vmi)
+	return tsc.IsManualFrequencyRequired(vmi)
 }
 
 func GetTscFrequencyRequirement(vmi *k6tv1.VirtualMachineInstance) TscFrequencyRequirement {
-	newRequirement := func(reqType TscFrequencyRequirementType, reason string) TscFrequencyRequirement {
-		return TscFrequencyRequirement{Type: reqType, Reason: reason}
-	}
-
-	if vmiHasInvTSCFeature(vmi) {
-		return newRequirement(RequiredForBoot, "VMI with invtsc CPU feature must have tsc frequency defined in order to boot")
-	}
-	if isVmiUsingHyperVReenlightenment(vmi) {
-		return newRequirement(RequiredForMigration, "HyperV Reenlightenment VMIs cannot migrate when TSC Frequency is not exposed on the cluster: guest timers might be inconsistent")
-	}
-
-	return newRequirement(NotRequired, "")
-}
-
-func vmiHasInvTSCFeature(vmi *k6tv1.VirtualMachineInstance) bool {
-	if cpu := vmi.Spec.Domain.CPU; cpu != nil {
-		for _, f := range cpu.Features {
-			if f.Name != "invtsc" {
-				continue
-			}
-			switch f.Policy {
-			case "require", "force":
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func isVmiUsingHyperVReenlightenment(vmi *k6tv1.VirtualMachineInstance) bool {
-	if vmi == nil {
-		return false
-	}
-
-	domainFeatures := vmi.Spec.Domain.Features
-
-	return domainFeatures != nil && domainFeatures.Hyperv != nil && domainFeatures.Hyperv.Reenlightenment != nil &&
-		domainFeatures.Hyperv.Reenlightenment.Enabled != nil && *domainFeatures.Hyperv.Reenlightenment.Enabled
+	return tsc.FrequencyRequirement(vmi)
 }

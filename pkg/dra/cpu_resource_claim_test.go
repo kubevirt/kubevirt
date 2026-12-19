@@ -26,7 +26,6 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"go.uber.org/mock/gomock"
 
 	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
@@ -38,10 +37,25 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 
 	v1 "kubevirt.io/api/core/v1"
-	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 )
+
+type fakeResourceClaims struct {
+	client *k8sfake.Clientset
+}
+
+func (f fakeResourceClaims) Create(
+	ctx context.Context,
+	namespace string,
+	claim *resourcev1.ResourceClaim,
+) (*resourcev1.ResourceClaim, error) {
+	return f.client.ResourceV1().ResourceClaims(namespace).Create(ctx, claim, metav1.CreateOptions{})
+}
+
+func (f fakeResourceClaims) Get(ctx context.Context, namespace, name string) (*resourcev1.ResourceClaim, error) {
+	return f.client.ResourceV1().ResourceClaims(namespace).Get(ctx, name, metav1.GetOptions{})
+}
 
 var _ = Describe("CPU ResourceClaim generation", func() {
 	withSupplementalPool := func(opts ...libvmi.Option) []libvmi.Option {
@@ -96,10 +110,8 @@ var _ = Describe("CPU ResourceClaim creation", func() {
 		return vmi
 	}
 
-	newClient := func(k8sClient *k8sfake.Clientset) *kubecli.MockKubevirtClient {
-		client := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
-		client.EXPECT().ResourceV1().Return(k8sClient.ResourceV1()).AnyTimes()
-		return client
+	newClient := func(k8sClient *k8sfake.Clientset) ResourceClaimClient {
+		return fakeResourceClaims{client: k8sClient}
 	}
 
 	storedClaim := func(k8sClient *k8sfake.Clientset, vmi *v1.VirtualMachineInstance) *resourcev1.ResourceClaim {

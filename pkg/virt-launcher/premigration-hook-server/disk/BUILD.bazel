@@ -11,7 +11,7 @@ go_library(
     importpath = "kubevirt.io/kubevirt/pkg/virt-launcher/premigration-hook-server/disk",
     visibility = ["//visibility:public"],
     deps = [
-        "//pkg/storage/cbt:go_default_library",
+        "//pkg/storage/cbtpaths:go_default_library",
         "//pkg/virt-launcher/virtwrap/api:go_default_library",
         "//pkg/virt-launcher/virtwrap/converter/storage:go_default_library",
         "//pkg/virt-launcher/virtwrap/converter/types:go_default_library",

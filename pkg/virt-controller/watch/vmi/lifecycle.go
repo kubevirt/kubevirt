@@ -181,7 +181,7 @@ func (c *Controller) sync(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, da
 		// temporary pod is deleted before the real pod is created. Migration targets are rendered
 		// on another path and cannot share the claim.
 		if dra.CPUsFromDRA(vmi, c.clusterConfig.CPUsWithDRAGateEnabled()) {
-			if err := dra.CreateCPUResourceClaim(context.Background(), vmi, c.clientset); err != nil {
+			if err := dra.CreateCPUResourceClaim(context.Background(), vmi, cpuClaimClient{c.clientset}); err != nil {
 				c.recorder.Eventf(vmi, k8sv1.EventTypeWarning, controller.FailedCreatePodReason, "Error creating CPU ResourceClaim: %v", err)
 				return common.NewSyncError(fmt.Errorf("failed to create CPU ResourceClaim: %v", err), controller.FailedCreatePodReason), pod
 			}

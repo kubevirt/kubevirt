@@ -33,6 +33,8 @@ import (
 	cdifake "kubevirt.io/client-go/containerizeddataimporter/fake"
 	"kubevirt.io/client-go/kubecli"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
+
+	"kubevirt.io/kubevirt/pkg/storage/types/dvtemplate"
 )
 
 var _ = Describe("DataVolume utils test", func() {
@@ -59,7 +61,7 @@ var _ = Describe("DataVolume utils test", func() {
 				},
 			}
 
-			cs, err := GetResolvedCloneSource(context.TODO(), createClient(), vm.Namespace, dv)
+			cs, err := dvtemplate.GetResolvedCloneSource(context.TODO(), createClient(), vm.Namespace, dv)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(cs).To(BeNil())
 		})
@@ -75,7 +77,7 @@ var _ = Describe("DataVolume utils test", func() {
 				},
 			}
 
-			cs, err := GetResolvedCloneSource(context.TODO(), createClient(), vm.Namespace, dv)
+			cs, err := dvtemplate.GetResolvedCloneSource(context.TODO(), createClient(), vm.Namespace, dv)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(cs).ToNot(BeNil())
 			Expect(cs.PVC.Namespace).To(Equal(expectedNamespace))
@@ -95,7 +97,7 @@ var _ = Describe("DataVolume utils test", func() {
 				},
 			}
 
-			cs, err := GetResolvedCloneSource(context.TODO(), createClient(), vm.Namespace, dv)
+			cs, err := dvtemplate.GetResolvedCloneSource(context.TODO(), createClient(), vm.Namespace, dv)
 			Expect(err).To(HaveOccurred())
 			Expect(cs).To(BeNil())
 		})
@@ -131,7 +133,7 @@ var _ = Describe("DataVolume utils test", func() {
 				dv.SourceRef.Namespace = &sourceRefNamespace
 			}
 
-			cs, err := GetResolvedCloneSource(context.TODO(), createClient(ref), vm.Namespace, dv)
+			cs, err := dvtemplate.GetResolvedCloneSource(context.TODO(), createClient(ref), vm.Namespace, dv)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(cs).ToNot(BeNil())
 			Expect(cs.PVC.Namespace).To(Equal(expectedNamespace))
@@ -178,7 +180,7 @@ var _ = Describe("DataVolume utils test", func() {
 				},
 			}
 
-			cs, err := GetResolvedCloneSource(context.TODO(), createClient(pointerRef), vm.Namespace, dv)
+			cs, err := dvtemplate.GetResolvedCloneSource(context.TODO(), createClient(pointerRef), vm.Namespace, dv)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(cs).ToNot(BeNil())
 			Expect(cs.PVC.Namespace).To(Equal(vm.Namespace))
