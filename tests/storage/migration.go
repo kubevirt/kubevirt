@@ -175,7 +175,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
 				libvmi.WithMemoryRequest("128Mi"),
-				libvmi.WithDataVolume(volName, dv.Name),
+				libvmi.WithDataVolume(volName, dv.Name, libvmi.WithDiskSerial(volName)),
 				libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
 			)
 			vm := libvmi.NewVirtualMachine(vmi,
@@ -378,6 +378,42 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 		},
 			Entry("with pre-copy", false),
 			Entry("with post-copy", true),
+		)
+
+		DescribeTable("should show the guest the size of a larger destination volume", func(mode string) {
+			volName := "disk0"
+			vm := createVMWithDV(createDV(), volName)
+			var destDV *cdiv1.DataVolume
+			switch mode {
+			case fsPVC:
+				destDV = createBlankDV(virtClient, ns, "2Gi")
+			case blockPVC:
+				destDV = libstorage.CreateBlankBlockDataVolume(destPVC, ns, "2Gi")
+			default:
+				Fail("Unrecognized mode")
+			}
+			By("Update volumes")
+			updateVMWithDV(vm, volName, destDV.Name)
+			waitForMigrationToSucceed(virtClient, vm.Name, ns)
+
+			vmi, err := virtClient.VirtualMachineInstance(ns).Get(context.Background(), vm.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+
+			// fs overhead could get in the way, assert that the size is greater than the source's
+			sizeThreshold := resource.MustParse("1536Mi")
+			Eventually(func() error {
+				return console.SafeExpectBatch(vmi, []expect.Batcher{
+					&expect.BSnd{S: "\n"},
+					&expect.BExp{R: ""},
+					&expect.BSnd{S: fmt.Sprintf("[ $(lsblk /dev/disk/by-id/virtio-%s -b -d -n -o SIZE) -gt %d ]; echo $?\n",
+						volName, sizeThreshold.Value())},
+					&expect.BExp{R: "0"},
+				}, 10)
+			}, 120).Should(Succeed())
+		},
+			Entry("to a filesystem volume", fsPVC),
+			Entry("to a block volume", decorators.RequiresBlockStorage, blockPVC),
 		)
 
 		It("should continously report storage migration metrics", func() {
