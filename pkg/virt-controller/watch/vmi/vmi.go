@@ -91,6 +91,7 @@ func NewController(config ControllerConfig) (*Controller, error) {
 		additionalLauncherAnnotationsSync: config.AdditionalLauncherAnnotationsSync,
 		additionalLauncherLabelsSync:      config.AdditionalLauncherLabelsSync,
 		hasSynced:                         hasSynced,
+		launchDataIndexer:                 informers.LaunchData.GetIndexer(),
 	}
 
 	_, err = informers.VMI.AddEventHandler(cache.ResourceEventHandlerFuncs{
@@ -130,6 +131,14 @@ func NewController(config ControllerConfig) (*Controller, error) {
 
 	_, err = informers.KubeVirt.AddEventHandler(cache.ResourceEventHandlerFuncs{
 		UpdateFunc: c.updateKubeVirt,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = informers.LaunchData.AddEventHandler(cache.ResourceEventHandlerFuncs{
+		AddFunc:    c.addLaunchData,
+		DeleteFunc: c.deleteLaunchData,
 	})
 	if err != nil {
 		return nil, err
@@ -222,6 +231,7 @@ type Controller struct {
 	netMigrationEvaluator             migrationEvaluator
 	additionalLauncherAnnotationsSync []string
 	additionalLauncherLabelsSync      []string
+	launchDataIndexer                 cache.Indexer
 }
 
 func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {

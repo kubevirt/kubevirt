@@ -57,9 +57,15 @@ var _ = Describe("LaunchSecurityTypes", func() {
 
 		var fieldNames []string
 
-		// Set every field in launchSec, so LaunchSecurityTypes has to report every type back.
+		// Fields that configure launch security instead of selecting a type.
+		nonTypeFields := map[string]bool{"LaunchDataRef": true}
+
+		// Set every type field in launchSec, so LaunchSecurityTypes has to report every type back.
 		for i := range launchSecType.NumField() {
 			field := launchSecType.Field(i)
+			if nonTypeFields[field.Name] {
+				continue
+			}
 
 			Expect(field.Type.Kind()).To(Equal(reflect.Pointer),
 				"v1.LaunchSecurity.%s must be a pointer: LaunchSecurityTypes reports a "+

@@ -64,6 +64,7 @@ type Informers struct {
 	CDI            cache.SharedIndexInformer
 	CDIConfig      cache.SharedIndexInformer
 	KubeVirt       cache.SharedIndexInformer
+	LaunchData     cache.SharedIndexInformer
 }
 
 // syncFunc validates the informers and builds their cache synchronization check.
@@ -83,6 +84,7 @@ func (i Informers) syncFunc() (cache.InformerSynced, error) {
 		{"CDI", i.CDI},
 		{"CDIConfig", i.CDIConfig},
 		{"KubeVirt", i.KubeVirt},
+		{"LaunchData", i.LaunchData},
 	}
 	syncs := make([]cache.InformerSynced, 0, len(informers))
 	for _, entry := range informers {
