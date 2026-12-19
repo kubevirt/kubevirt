@@ -24,6 +24,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 
 	vishnetlink "github.com/vishvananda/netlink"
@@ -40,6 +41,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/network/driver/nmstate"
 	"kubevirt.io/kubevirt/pkg/network/driver/procsys"
 	neterrors "kubevirt.io/kubevirt/pkg/network/errors"
+	"kubevirt.io/kubevirt/pkg/network/namescheme"
 	"kubevirt.io/kubevirt/pkg/network/setup/netpod"
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 )
@@ -1930,6 +1932,92 @@ var _ = Describe("netpod", func() {
 				PodIP:  primaryIPv4Address,
 				PodIPs: []string{primaryIPv4Address, primaryIPv6Address},
 			}))
+		})
+	})
+
+	Context("live update with bridge binding", func() {
+		It("assigns a distinct fake IP to each interface hotplugged in separate live updates", func() {
+			const (
+				testNet1 = "testnet1"
+				testNet2 = "testnet2"
+			)
+			podIfaceName1 := namescheme.GenerateHashedInterfaceName(testNet1)
+			podIfaceName2 := namescheme.GenerateHashedInterfaceName(testNet2)
+
+			nmstatestub := &nmstateStub{status: nmstate.Status{
+				Interfaces: []nmstate.Interface{
+					{
+						Name:       podIfaceName1,
+						Index:      1,
+						TypeName:   nmstate.TypeVETH,
+						State:      nmstate.IfaceStateUp,
+						MacAddress: "22:34:56:78:90:ab",
+						MTU:        1500,
+						IPv4: nmstate.IP{
+							Enabled: new(true),
+							Address: []nmstate.IPAddress{{IP: "10.0.0.2", PrefixLen: 24}},
+						},
+					},
+					{
+						Name:       podIfaceName2,
+						Index:      2,
+						TypeName:   nmstate.TypeVETH,
+						State:      nmstate.IfaceStateUp,
+						MacAddress: "32:34:56:78:90:ab",
+						MTU:        1500,
+						IPv4: nmstate.IP{
+							Enabled: new(true),
+							Address: []nmstate.IPAddress{{IP: "10.0.0.3", PrefixLen: 24}},
+						},
+					},
+				},
+				Routes: nmstate.Routes{Running: []nmstate.Route{
+					{Destination: "0.0.0.0/0", NextHopInterface: podIfaceName1, NextHopAddress: "10.0.0.1"},
+					{Destination: "0.0.0.0/0", NextHopInterface: podIfaceName2, NextHopAddress: "10.0.0.1"},
+				}},
+			}}
+
+			allIfaces := []v1.Interface{
+				{Name: "primary-net", Masquerade: &v1.InterfaceMasquerade{}},
+				{Name: testNet1, Bridge: &v1.InterfaceBridge{}},
+				{Name: testNet2, Bridge: &v1.InterfaceBridge{}},
+			}
+
+			// Virt-handler passes only the networks involved in the current live update,
+			// while the full VMI interface list preserves the interface index.
+			setupForSingleHotpluggedNetwork := func(netName string) {
+				net := v1.Network{Name: netName, Multus: &v1.MultusNetwork{NetworkName: "nad"}}
+				iface := v1.Interface{Name: netName, Bridge: &v1.InterfaceBridge{}}
+				netPod := netpod.NewNetPod(
+					[]v1.Network{net},
+					[]v1.Interface{iface},
+					vmiUID, 0, 0, 0, state,
+					netpod.WithNMStateAdapter(nmstatestub),
+					netpod.WithCacheCreator(&baseCacheCreator),
+					netpod.WithAllVMIInterfaces(allIfaces),
+				)
+				ExpectWithOffset(1, netPod.Setup()).To(Succeed())
+			}
+
+			bridgeFakeIP := func(podIfaceName string) string {
+				bridgeName := "k6t-" + strings.TrimPrefix(podIfaceName, namescheme.HashedIfacePrefix)
+				idx := slices.IndexFunc(nmstatestub.spec.Interfaces, func(iface nmstate.Interface) bool {
+					return iface.Name == bridgeName
+				})
+				ExpectWithOffset(1, idx).NotTo(Equal(-1), "bridge %s not found in desired spec", bridgeName)
+				addrs := nmstatestub.spec.Interfaces[idx].IPv4.Address
+				ExpectWithOffset(1, addrs).To(HaveLen(1))
+				return addrs[0].IP
+			}
+
+			setupForSingleHotpluggedNetwork(testNet1)
+			firstFakeIP := bridgeFakeIP(podIfaceName1)
+
+			setupForSingleHotpluggedNetwork(testNet2)
+			secondFakeIP := bridgeFakeIP(podIfaceName2)
+
+			Expect(firstFakeIP).To(Equal("169.254.75.11"))
+			Expect(secondFakeIP).To(Equal("169.254.75.12"))
 		})
 	})
 })
