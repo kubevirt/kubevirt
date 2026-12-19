@@ -80,3 +80,4 @@ tests/compute
 tests/integration
 tests/libnet
 tests/network
+tests/storage
