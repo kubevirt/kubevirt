@@ -3012,6 +3012,36 @@ var _ = Describe("Migration watcher", func() {
 		})
 	})
 
+	Context("ResourceQuota deletion", func() {
+		addMigrationRejectedByQuota := func() {
+			migration := newMigration("testmigration", "testvmi", v1.MigrationPending)
+			migration.Status.Conditions = []v1.VirtualMachineInstanceMigrationCondition{{
+				Type:   v1.VirtualMachineInstanceMigrationRejectedByResourceQuota,
+				Status: k8sv1.ConditionTrue,
+			}}
+			Expect(controller.migrationIndexer.Add(migration)).To(Succeed())
+		}
+		resourceQuota := &k8sv1.ResourceQuota{ObjectMeta: metav1.ObjectMeta{Name: "quota", Namespace: k8sv1.NamespaceDefault}}
+
+		It("should enqueue migrations rejected by the quota when the delete arrives as a tombstone", func() {
+			addMigrationRejectedByQuota()
+
+			controller.deleteResourceQuota(cache.DeletedFinalStateUnknown{Key: "default/quota", Obj: resourceQuota})
+
+			Eventually(controller.Queue.Len, 2*time.Second, 20*time.Millisecond).Should(Equal(1))
+		})
+
+		It("should ignore a tombstone that does not hold a resource quota", func() {
+			addMigrationRejectedByQuota()
+
+			Expect(func() {
+				controller.deleteResourceQuota(cache.DeletedFinalStateUnknown{Key: "default/quota", Obj: &k8sv1.Pod{}})
+			}).ToNot(Panic())
+
+			Consistently(controller.Queue.Len, 200*time.Millisecond, 20*time.Millisecond).Should(BeZero())
+		})
+	})
+
 	Context("Priority queue", func() {
 		It("new items should have a priority strictly lower than active and higher than default", func() {
 			controller.Queue.Add("default/testmigrationpending")
