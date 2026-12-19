@@ -69,17 +69,21 @@ func SingleClientDHCPServer(
 		return fmt.Errorf("reading the pods hostname failed: %v", err)
 	}
 
-	options, err := prepareDHCPOptions(clientMask, routerIP, dnsIPs, routes, searchDomains, mtu, hostname, customDHCPOptions)
+	handler, err := NewDHCPHandler(DHCPHandlerConfig{
+		ClientMAC:         clientMAC,
+		ClientIP:          clientIP,
+		ClientMask:        clientMask,
+		ServerIP:          serverIP,
+		RouterIP:          routerIP,
+		DNSIPs:            dnsIPs,
+		Routes:            routes,
+		SearchDomains:     searchDomains,
+		MTU:               mtu,
+		Hostname:          hostname,
+		CustomDHCPOptions: customDHCPOptions,
+	})
 	if err != nil {
 		return err
-	}
-
-	handler := &DHCPHandler{
-		clientIP:      clientIP,
-		clientMAC:     clientMAC,
-		serverIP:      serverIP.To4(),
-		leaseDuration: infiniteLease,
-		options:       options,
 	}
 
 	l, err := NewUDP4FilterListener(serverIface, ":67")
@@ -184,6 +188,46 @@ func prepareDHCPOptions(
 	}
 
 	return dhcpOptions, nil
+}
+
+// DHCPHandlerConfig contains the inputs needed to build a DHCPHandler.
+type DHCPHandlerConfig struct {
+	ClientMAC         net.HardwareAddr
+	ClientIP          net.IP
+	ClientMask        net.IPMask
+	ServerIP          net.IP
+	RouterIP          net.IP
+	DNSIPs            [][]byte
+	Routes            *[]netlink.Route
+	SearchDomains     []string
+	MTU               uint16
+	Hostname          string
+	CustomDHCPOptions *v1.DHCPOptions
+}
+
+// NewDHCPHandler builds a single-client DHCP handler without starting a listener.
+func NewDHCPHandler(config DHCPHandlerConfig) (*DHCPHandler, error) {
+	options, err := prepareDHCPOptions(
+		config.ClientMask,
+		config.RouterIP,
+		config.DNSIPs,
+		config.Routes,
+		config.SearchDomains,
+		config.MTU,
+		config.Hostname,
+		config.CustomDHCPOptions,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return &DHCPHandler{
+		clientIP:      config.ClientIP,
+		clientMAC:     config.ClientMAC,
+		serverIP:      config.ServerIP.To4(),
+		leaseDuration: infiniteLease,
+		options:       options,
+	}, nil
 }
 
 type DHCPHandler struct {
