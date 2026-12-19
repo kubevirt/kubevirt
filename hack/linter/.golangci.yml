@@ -195,8 +195,6 @@ linters:
       - tests/compute/eviction\.go$
       - tests/compute/guest_agent\.go$
       - tests/compute/guest_agent_probe_pause\.go$
-      - tests/compute/memory\.go$
-      - tests/compute/pcihole64\.go$
       - tests/compute/subresources/migrate\.go$
       - tests/compute/subresources/openapi\.go$
       - tests/compute/subresources/rbac\.go$
@@ -204,7 +202,6 @@ linters:
       - tests/compute/subresources/usbredir\.go$
       - tests/compute/vm_lifecycle\.go$
       - tests/compute/vmi_memory_overhead\.go$
-      - tests/compute/vmi_slow_startup\.go$
       - tests/compute/vmidefaults\.go$
       - third_party$
       - builtin$
@@ -236,8 +233,6 @@ formatters:
       - tests/compute/eviction\.go$
       - tests/compute/guest_agent\.go$
       - tests/compute/guest_agent_probe_pause\.go$
-      - tests/compute/memory\.go$
-      - tests/compute/pcihole64\.go$
       - tests/compute/subresources/migrate\.go$
       - tests/compute/subresources/openapi\.go$
       - tests/compute/subresources/rbac\.go$
@@ -245,7 +240,6 @@ formatters:
       - tests/compute/subresources/usbredir\.go$
       - tests/compute/vm_lifecycle\.go$
       - tests/compute/vmi_memory_overhead\.go$
-      - tests/compute/vmi_slow_startup\.go$
       - tests/compute/vmidefaults\.go$
       - third_party$
       - builtin$
