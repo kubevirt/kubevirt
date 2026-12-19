@@ -67,6 +67,33 @@ func TestDomainStatsFromParams(t *testing.T) {
 	}
 }
 
+func TestJobInfoFromParamsKeepsIterationAndBandwidth(t *testing.T) {
+	info := jobInfoFromParams([]libvirt.Param{
+		{Field: "data_remaining", Value: uint64(50)},
+		{Field: "time_elapsed", Value: uint64(10)},
+		{Field: "memory_iteration", Value: uint64(3)},
+		{Field: "memory_bps", Value: uint64(1000)},
+		{Field: "memory_dirty_rate", Value: uint64(7)},
+		{Field: "auto_converge_throttle", Value: int32(20)},
+		{Field: "vfio_data_transferred", Value: uint64(9)},
+	})
+	if !info.MemIterationSet || info.MemIteration != 3 {
+		t.Fatalf("iteration = %t %d", info.MemIterationSet, info.MemIteration)
+	}
+	if !info.MemBpsSet || info.MemBps != 1000 || !info.DataRemainingSet || !info.TimeElapsedSet {
+		t.Fatalf("progress fields = %+v", info)
+	}
+	if !info.MemDirtyRateSet || info.MemDirtyRate != 7 {
+		t.Fatalf("dirty rate = %t %d", info.MemDirtyRateSet, info.MemDirtyRate)
+	}
+	if !info.AutoConvergeThrottleSet || info.AutoConvergeThrottle != 20 {
+		t.Fatalf("throttle = %t %d", info.AutoConvergeThrottleSet, info.AutoConvergeThrottle)
+	}
+	if !info.VFIODataTransferredSet || info.VFIODataTransferred != 9 {
+		t.Fatalf("vfio = %t %d", info.VFIODataTransferredSet, info.VFIODataTransferred)
+	}
+}
+
 func TestGuestInfoFromParams(t *testing.T) {
 	info := guestInfoFromParams([]libvirt.Param{
 		{Field: "hostname", Value: "guest"},
