@@ -38,6 +38,7 @@ go_test(
         "pipeline_deadline_test.go",
         "pipeline_test.go",
         "plugins_suite_test.go",
+        "pre_boot_test.go",
         "pre_migration_source_test.go",
         "select_test.go",
         "sidecar_test.go",
