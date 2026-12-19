@@ -98,4 +98,34 @@ var _ = Describe("PVC type test", func() {
 		})
 	})
 
+	DescribeTable("IsPreallocated", func(annotations map[string]string, expected bool) {
+		Expect(IsPreallocated(annotations)).To(Equal(expected))
+	},
+		Entry("no annotations", nil, false),
+		Entry("preallocation applied", map[string]string{
+			"cdi.kubevirt.io/storage.preallocation": "true",
+		}, true),
+		Entry("preallocation only requested", map[string]string{
+			"cdi.kubevirt.io/storage.preallocation.requested": "true",
+		}, false),
+		Entry("preallocation requested and applied", map[string]string{
+			"cdi.kubevirt.io/storage.preallocation.requested": "true",
+			"cdi.kubevirt.io/storage.preallocation":           "true",
+		}, true),
+		Entry("thick provisioned", map[string]string{
+			"user.custom.annotation/storage.thick-provisioned": "true",
+		}, true),
+		Entry("preallocation applied under another API group", map[string]string{
+			"example.com/storage.preallocation": "true",
+		}, true),
+		Entry("preallocation applied set to false", map[string]string{
+			"cdi.kubevirt.io/storage.preallocation": "false",
+		}, false),
+		Entry("preallocation requested set to false", map[string]string{
+			"cdi.kubevirt.io/storage.preallocation.requested": "false",
+		}, false),
+		Entry("thick provisioned set to false", map[string]string{
+			"user.custom.annotation/storage.thick-provisioned": "false",
+		}, false),
+	)
 })
