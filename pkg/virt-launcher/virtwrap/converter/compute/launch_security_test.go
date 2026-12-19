@@ -35,24 +35,23 @@ import (
 const QGSTestSocketPath = "/test/qgs.socket"
 
 var _ = Describe("LaunchSecurity Domain Configurator", func() {
-	DescribeTable("Should not configure LaunchSecurity when unspecified in the VMI", func(architecture string) {
-		vmi := libvmi.New()
+	DescribeTable("should leave the launch security domain element unset", func(useDomainElement bool, vmiOptions []libvmi.Option) {
+		vmi := libvmi.New(vmiOptions...)
 		var domain api.Domain
 
-		configurator := compute.NewLaunchSecurityDomainConfigurator(architecture)
+		configurator := compute.NewLaunchSecurityDomainConfigurator(useDomainElement)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 		Expect(domain).To(Equal(api.Domain{}))
 	},
-		Entry("on amd64", "amd64"),
-		Entry("on arm64", "arm64"),
-		Entry("on s390x", "s390x"),
+		Entry("when the VMI leaves launch security unset", true, nil),
+		Entry("when the domain element is disabled for a launch security request", false, []libvmi.Option{libvmi.WithSEV(true, true)}),
 	)
 
-	It("should configure LaunchSecurity when specified in the VMI on amd64", func() {
+	It("should configure LaunchSecurity when SEV is specified", func() {
 		vmi := libvmi.New(libvmi.WithSEV(true, true))
 		var domain api.Domain
 
-		configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+		configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		expectedDomain := api.Domain{
@@ -80,7 +79,7 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 			vmi := libvmi.New(append([]libvmi.Option{libvmi.WithSEV(false, true)}, directKernelBoot...)...)
 			var domain api.Domain
 
-			configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+			configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain.Spec.LaunchSecurity).NotTo(BeNil())
@@ -92,7 +91,7 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 			vmi := libvmi.New(append([]libvmi.Option{launchSecurity}, kernelBoot...)...)
 			var domain api.Domain
 
-			configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+			configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 			Expect(domain.Spec.LaunchSecurity).NotTo(BeNil())
@@ -119,7 +118,7 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 			vmi := libvmi.New(options...)
 			var domain api.Domain
 
-			configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+			configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 			err := configurator.Configure(vmi, &domain)
 
 			Expect(err).To(MatchError(ContainSubstring("only one launchSecurity type may be set")))
@@ -132,7 +131,7 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 	)
 
 	// Fails if a new type is added to v1.LaunchSecurity without a case in
-	// amd64LaunchSecurity and coverage in util.UseLaunchSecurity.
+	// launchSecurityFromVMI and coverage in util.UseLaunchSecurity.
 	It("should convert every launchSecurity type defined in the API", func() {
 		launchSecurityType := reflect.TypeFor[v1.LaunchSecurity]()
 
@@ -140,7 +139,7 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 			field := launchSecurityType.Field(i)
 
 			Expect(field.Type.Kind()).To(Equal(reflect.Pointer),
-				"v1.LaunchSecurity.%s must be a pointer: amd64LaunchSecurity selects a "+
+				"v1.LaunchSecurity.%s must be a pointer: launchSecurityFromVMI selects a "+
 					"type via nil checks", field.Name)
 
 			launchSecurity := &v1.LaunchSecurity{}
@@ -150,22 +149,22 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 			vmi.Spec.Domain.LaunchSecurity = launchSecurity
 			var domain api.Domain
 
-			configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+			configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 			Expect(configurator.Configure(vmi, &domain)).To(Succeed(),
-				"launchSecurity type %s is rejected by amd64LaunchSecurity", field.Name)
+				"launchSecurity type %s is rejected by launchSecurityFromVMI", field.Name)
 			Expect(domain.Spec.LaunchSecurity).NotTo(BeNil(),
 				"launchSecurity type %s produced no domain launch security: add a case to "+
-					"amd64LaunchSecurity and cover it in util.UseLaunchSecurity", field.Name)
+					"launchSecurityFromVMI and cover it in util.UseLaunchSecurity", field.Name)
 			Expect(domain.Spec.LaunchSecurity.Type).NotTo(BeEmpty(),
 				"launchSecurity type %s produced an empty domain type", field.Name)
 		}
 	})
 
-	It("should configure LaunchSecurity when specified in the VMI on intel", func() {
+	It("should configure LaunchSecurity when TDX is specified", func() {
 		vmi := libvmi.New(withTDX())
 		var domain api.Domain
 
-		configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+		configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		expectedDomain := api.Domain{
@@ -185,7 +184,7 @@ var _ = Describe("LaunchSecurity Domain Configurator", func() {
 		vmi := libvmi.New(withTDX())
 		var domain api.Domain
 
-		configurator := compute.NewLaunchSecurityDomainConfigurator("amd64")
+		configurator := compute.NewLaunchSecurityDomainConfigurator(true)
 		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
 
 		Expect(domain.Spec.LaunchSecurity).NotTo(BeNil())
