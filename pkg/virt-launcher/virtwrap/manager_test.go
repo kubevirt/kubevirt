@@ -35,7 +35,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
@@ -150,7 +151,7 @@ var _ = Describe("Manager", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockLibvirt = testing.NewLibvirt(ctrl)
 		metadataCache = metadata.NewCache()
-		mockLibvirt.DomainEXPECT().GetBlockInfo(gomock.Any(), gomock.Any()).AnyTimes().Return(&libvirt.DomainBlockInfo{Capacity: 0}, nil)
+		mockLibvirt.DomainEXPECT().GetBlockInfo(gomock.Any(), gomock.Any()).AnyTimes().Return(&lv.DomainBlockInfo{Capacity: 0}, nil)
 		topology = &cmdv1.Topology{
 			NumaCells: []*cmdv1.Cell{
 				{
@@ -488,7 +489,7 @@ var _ = Describe("Manager", func() {
 			if placeholderCount == 0 {
 				domainXML, err := xml.MarshalIndent(domainSpec, "", "\t")
 				Expect(err).ToNot(HaveOccurred())
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(domainXML), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(domainXML), nil)
 			}
 			if extraControllers > 0 {
 				appendPCIeRootPortControllers(domainSpec, extraControllers)
@@ -532,20 +533,20 @@ var _ = Describe("Manager", func() {
 				Expect(err).ToNot(HaveOccurred())
 				mockLibvirt.ConnectionEXPECT().DomainDefineXML(string(domainXMLWithExtra)).DoAndReturn(mockDomainWithFreeExpectation)
 			}
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(domainXML), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(domainXML), nil)
 			if placeholderCount == 0 {
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(domainXML), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(domainXML), nil)
 			}
 		}
 
 		It("should define and start a new VirtualMachineInstance", func() {
 			vmi := newVMI(testNamespace, testVmName)
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 
 			setDomainExpectations(vmi)
 
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 			Expect(err).ToNot(HaveOccurred())
@@ -556,12 +557,12 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 			strategy := v1.StartStrategyPaused
 			vmi.Spec.StartStrategy = &strategy
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 
 			setDomainExpectations(vmi)
 
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_START_PAUSED).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_START_PAUSED).Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 			Expect(err).ToNot(HaveOccurred())
@@ -575,15 +576,15 @@ var _ = Describe("Manager", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(newspec).ToNot(BeNil())
 		})
 		DescribeTable("should try to start a VirtualMachineInstance in state",
-			func(state libvirt.DomainState) {
+			func(state lv.DomainState) {
 				vmi := newVMI(testNamespace, testVmName)
 				domainSpec := expectedDomainFor(vmi)
 				xml, err := xml.MarshalIndent(domainSpec, "", "\t")
@@ -591,17 +592,17 @@ var _ = Describe("Manager", func() {
 
 				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
 				mockLibvirt.DomainEXPECT().GetState().Return(state, 1, nil)
-				mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
+				mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
 				manager, _ := newLibvirtDomainManagerDefault()
 				newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 				Expect(err).ToNot(HaveOccurred())
 				Expect(newspec).ToNot(BeNil())
 			},
-			Entry("crashed", libvirt.DOMAIN_CRASHED),
-			Entry("shutdown", libvirt.DOMAIN_SHUTDOWN),
-			Entry("shutoff", libvirt.DOMAIN_SHUTOFF),
-			Entry("unknown", libvirt.DOMAIN_NOSTATE),
+			Entry("crashed", lv.DOMAIN_CRASHED),
+			Entry("shutdown", lv.DOMAIN_SHUTDOWN),
+			Entry("shutoff", lv.DOMAIN_SHUTOFF),
+			Entry("unknown", lv.DOMAIN_NOSTATE),
 		)
 		It("should unpause a paused VirtualMachineInstance on SyncVMI, which was not paused by user", func() {
 			vmi := newVMI(testNamespace, testVmName)
@@ -610,9 +611,9 @@ var _ = Describe("Manager", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 			Expect(err).ToNot(HaveOccurred())
@@ -625,15 +626,15 @@ var _ = Describe("Manager", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			mockLibvirt.DomainEXPECT().Suspend().Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 
 			Expect(manager.PauseVMI(vmi)).To(Succeed())
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xml), nil)
 			// no expected call to unpause
 
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -647,8 +648,8 @@ var _ = Describe("Manager", func() {
 			xml, err := xml.MarshalIndent(domainSpec, "", "\t")
 			Expect(err).NotTo(HaveOccurred())
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(3).Return(string(xml), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(3).Return(string(xml), nil)
 			metadataCache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: api.SnapshotOverlayCommitting})
 			if shutdown {
 				now := metav1.Now()
@@ -669,9 +670,9 @@ var _ = Describe("Manager", func() {
 			xml, err := xml.MarshalIndent(domainSpec, "", "\t")
 			Expect(err).NotTo(HaveOccurred())
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_IOERROR), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_IOERROR), nil)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(3).Return(string(xml), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(3).Return(string(xml), nil)
 			metadataCache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: api.SnapshotOverlayCommitting})
 			manager, err := newLibvirtDomainManagerDefault()
 			Expect(err).NotTo(HaveOccurred())
@@ -682,7 +683,7 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			mockLibvirt.DomainEXPECT().Suspend().Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 
@@ -692,7 +693,7 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			// no call to suspend
 
@@ -706,7 +707,7 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).MaxTimes(2).Return(mockLibvirt.VirtDomain, nil)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil)
 			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(interface{}, interface{}, interface{}) {
 				isSetTimeCalled <- true
@@ -746,7 +747,7 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).AnyTimes().Return(mockLibvirt.VirtDomain, nil)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil).Times(2)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil).Times(2)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil).Times(2)
 			mockLibvirt.DomainEXPECT().SetTime(gomock.Any(), gomock.Any(), gomock.Any()).AnyTimes().Do(func(interface{}, interface{}, interface{}) {
 				setTimeCalls <- true
@@ -778,7 +779,7 @@ var _ = Describe("Manager", func() {
 				setTimeCalls <- true
 			})
 			mockLibvirt.DomainEXPECT().Free().AnyTimes().Do(func() { freeCalls <- true })
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, 1, nil)
 			mockLibvirt.DomainEXPECT().Resume().Return(nil)
 
 			manager, _ := NewLibvirtDomainManager(mockLibvirt.VirtConnection, "fake", "fake", nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
@@ -797,7 +798,7 @@ var _ = Describe("Manager", func() {
 			vmi := newVMI(testNamespace, testVmName)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			// no call to unpause
 			Expect(manager.UnpauseVMI(vmi)).To(Succeed())
@@ -832,7 +833,7 @@ var _ = Describe("Manager", func() {
 					Phase: v1.VolumeReady,
 				},
 			}
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 			domainSpec := expectedDomainFor(vmi)
 			domainSpec.Devices.Disks = []api.Disk{
 				{
@@ -861,10 +862,10 @@ var _ = Describe("Manager", func() {
 				Expect(strings.Contains(xml, "discard=\"unmap\"")).To(BeFalse())
 				return mockDomainWithFreeExpectation(xml)
 			})
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain), nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(xmlDomain), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(xmlDomain), nil)
 
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, "fake", "fake", nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{
@@ -934,7 +935,7 @@ var _ = Describe("Manager", func() {
 				}
 				return false, nil
 			}
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 			domainSpec := expectedDomainFor(vmi)
 			addPlaceHolderInterfaces(vmi, domainSpec)
 			mockLibvirt.ConnectionEXPECT().DomainDefineXML(gomock.Any()).DoAndReturn(mockDomainWithFreeExpectation)
@@ -993,10 +994,10 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			attachBytes, err := xml.Marshal(attachDisk)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(attachBytes)), affectDeviceLiveAndConfigLibvirtFlags)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
 
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -1103,11 +1104,11 @@ var _ = Describe("Manager", func() {
 				},
 			}
 
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().DetachDeviceFlags(strings.ToLower(string(detachBytes)), affectDeviceLiveAndConfigLibvirtFlags)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain), nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(xmlDomain), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(xmlDomain), nil)
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 			Expect(err).ToNot(HaveOccurred())
@@ -1174,14 +1175,14 @@ var _ = Describe("Manager", func() {
 				}
 				return false, nil
 			}
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 			setDomainExpectations(vmi)
 			checkIfDiskReadyToUse = func(filename string) (bool, error) {
 				Expect(filename).To(Equal(filepath.Join(v1.HotplugDiskDir, "hpvolume1.img")))
 				return true, nil
 			}
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 			Expect(err).ToNot(HaveOccurred())
@@ -1248,7 +1249,7 @@ var _ = Describe("Manager", func() {
 				}
 				return false, nil
 			}
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 			domainSpec := expectedDomainFor(vmi)
 			addPlaceHolderInterfaces(vmi, domainSpec)
 			checkIfDiskReadyToUse = func(filename string) (bool, error) {
@@ -1279,9 +1280,9 @@ var _ = Describe("Manager", func() {
 			}
 			xmlDomain2, err := xml.MarshalIndent(domainSpec, "", "\t")
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
 
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -1349,7 +1350,7 @@ var _ = Describe("Manager", func() {
 				}
 				return false, nil
 			}
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 			domainSpec := expectedDomainFor(vmi)
 			addPlaceHolderInterfaces(vmi, domainSpec)
 			mockLibvirt.ConnectionEXPECT().DomainDefineXML(gomock.Any()).DoAndReturn(mockDomainWithFreeExpectation)
@@ -1417,10 +1418,10 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			updateBytes, err := xml.Marshal(updateDisk)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().UpdateDeviceFlags(strings.ToLower(string(updateBytes)), affectDeviceLiveAndConfigLibvirtFlags)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
 
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -1479,7 +1480,7 @@ var _ = Describe("Manager", func() {
 				}
 				return false, nil
 			}
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 			domainSpec := expectedDomainFor(vmi)
 			addPlaceHolderInterfaces(vmi, domainSpec)
 			mockLibvirt.ConnectionEXPECT().DomainDefineXML(gomock.Any()).DoAndReturn(mockDomainWithFreeExpectation)
@@ -1547,10 +1548,10 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			updateBytes, err := xml.Marshal(updateDisk)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().UpdateDeviceFlags(strings.ToLower(string(updateBytes)), affectDeviceLiveAndConfigLibvirtFlags)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
 
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -1566,7 +1567,7 @@ var _ = Describe("Manager", func() {
 			vmi.Annotations[v1.FreePageReportingDisabledAnnotation] = annotationValue
 			vmi.Spec.Domain.Memory = memory
 			vmi.Spec.Domain.CPU = cpu
-			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 
 			if clusterFreePageReportingDisabled {
 				clusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
@@ -1576,8 +1577,8 @@ var _ = Describe("Manager", func() {
 				})
 			}
 			setDomainExpectations(vmi)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+			mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}, Topology: topology, ClusterConfig: &cmdv1.ClusterConfig{FreePageReportingDisabled: clusterFreePageReportingDisabled}})
 			Expect(err).ToNot(HaveOccurred())
@@ -1613,7 +1614,7 @@ var _ = Describe("Manager", func() {
 				Skip("Test is specific to amd64 architecture") //nolint:forbidigo
 			}
 
-			domainLaunchSecurityParameters := &libvirt.DomainLaunchSecurityParameters{
+			domainLaunchSecurityParameters := &lv.DomainLaunchSecurityParameters{
 				SEVMeasurementSet: true,
 				SEVMeasurement:    "AAABBBCCC",
 			}
@@ -1646,7 +1647,7 @@ var _ = Describe("Manager", func() {
 				Header: "AAABBB",
 				Secret: "CCCDDD",
 			}
-			domainLaunchSecurityStateParameters := &libvirt.DomainLaunchSecurityStateParameters{
+			domainLaunchSecurityStateParameters := &lv.DomainLaunchSecurityStateParameters{
 				SEVSecret:          sevSecretOptions.Secret,
 				SEVSecretSet:       true,
 				SEVSecretHeader:    sevSecretOptions.Header,
@@ -1699,14 +1700,14 @@ var _ = Describe("Manager", func() {
 				domainSpecXML, err := xml.Marshal(domainSpec)
 				Expect(err).ToNot(HaveOccurred())
 
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(string(domainSpecXML), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).Return(string(domainSpecXML), nil)
 
 				memoryDevice, err := memory.BuildMemoryDevice(vmi)
 				Expect(err).ToNot(HaveOccurred())
 				memoryDeviceXML, err := xml.Marshal(memoryDevice)
 				Expect(err).ToNot(HaveOccurred())
 
-				attachFlags := libvirt.DOMAIN_DEVICE_MODIFY_LIVE | libvirt.DOMAIN_DEVICE_MODIFY_CONFIG
+				attachFlags := lv.DOMAIN_DEVICE_MODIFY_LIVE | lv.DOMAIN_DEVICE_MODIFY_CONFIG
 				mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(memoryDeviceXML)), attachFlags).Return(nil)
 
 				mockLibvirt.DomainEXPECT().Free()
@@ -1750,7 +1751,7 @@ var _ = Describe("Manager", func() {
 				domainSpecXML, err := xml.Marshal(domainSpec)
 				Expect(err).ToNot(HaveOccurred())
 
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(string(domainSpecXML), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).Return(string(domainSpecXML), nil)
 
 				// hotplug to MaxGuest
 				vmi.Spec.Domain.Memory.Guest = virtpointer.P(resource.MustParse("256Mi"))
@@ -1763,7 +1764,7 @@ var _ = Describe("Manager", func() {
 				memoryDeviceXML, err := xml.Marshal(domainSpec.Devices.Memory)
 				Expect(err).ToNot(HaveOccurred())
 
-				attachFlags := libvirt.DOMAIN_DEVICE_MODIFY_LIVE
+				attachFlags := lv.DOMAIN_DEVICE_MODIFY_LIVE
 				mockLibvirt.DomainEXPECT().UpdateDeviceFlags(strings.ToLower(string(memoryDeviceXML)), attachFlags).Return(nil)
 
 				mockLibvirt.DomainEXPECT().Free()
@@ -1815,7 +1816,7 @@ var _ = Describe("Manager", func() {
 				Expect(err).ToNot(HaveOccurred())
 				mockLibvirt.ConnectionEXPECT().DomainDefineXML(string(domainXML)).DoAndReturn(mockDomainWithFreeExpectation)
 				expectExtraControllers(vmi, domainSpec)
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(domainXML), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return(string(domainXML), nil)
 			}
 
 			BeforeEach(func() {
@@ -1852,15 +1853,15 @@ var _ = Describe("Manager", func() {
 
 			It("should call FDAssociate before CreateWithFlags when iommuFD is set", func() {
 				vmi := newVMI(testNamespace, testVmName)
-				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 
 				setDomainExpectationsWithIOMMUFD(vmi)
 
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
 
 				gomock.InOrder(
-					mockLibvirt.DomainEXPECT().FDAssociate("iommu", gomock.Any(), libvirt.DomainFDAssociateFlags(0)).Return(nil),
-					mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil),
+					mockLibvirt.DomainEXPECT().FDAssociate("iommu", gomock.Any(), lv.DomainFDAssociateFlags(0)).Return(nil),
+					mockLibvirt.DomainEXPECT().CreateWithFlags(lv.DOMAIN_NONE).Return(nil),
 				)
 
 				newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -1870,12 +1871,12 @@ var _ = Describe("Manager", func() {
 
 			It("should abort startup when FDAssociate fails", func() {
 				vmi := newVMI(testNamespace, testVmName)
-				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 
 				setDomainExpectationsWithIOMMUFD(vmi)
 
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-				mockLibvirt.DomainEXPECT().FDAssociate("iommu", gomock.Any(), libvirt.DomainFDAssociateFlags(0)).Return(fmt.Errorf("FDAssociate failed"))
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTDOWN, 1, nil)
+				mockLibvirt.DomainEXPECT().FDAssociate("iommu", gomock.Any(), lv.DomainFDAssociateFlags(0)).Return(fmt.Errorf("FDAssociate failed"))
 
 				_, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
 				Expect(err).To(HaveOccurred())
@@ -1896,7 +1897,7 @@ var _ = Describe("Manager", func() {
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(mockLibvirt.VirtDomain, nil)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Any()).MaxTimes(3).Return("<domain></domain>", nil)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 0, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 0, nil)
 			mockLibvirt.DomainEXPECT().Free()
 
 			manager, _ := newLibvirtDomainManagerDefault()
@@ -1939,9 +1940,9 @@ var _ = Describe("Manager", func() {
 				localMockLibvirt.DomainEXPECT().Free()
 				return localMockLibvirt.VirtDomain, nil
 			})
-			localMockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			localMockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Times(2).Return(string(xml), nil)
-			localMockLibvirt.DomainEXPECT().GetBlockInfo(gomock.Any(), gomock.Any()).AnyTimes().Return(&libvirt.DomainBlockInfo{
+			localMockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
+			localMockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).Times(2).Return(string(xml), nil)
+			localMockLibvirt.DomainEXPECT().GetBlockInfo(gomock.Any(), gomock.Any()).AnyTimes().Return(&lv.DomainBlockInfo{
 				Capacity: 10 * 1024 * 1024 * 1024,
 				Physical: 20 * 1024 * 1024 * 1024,
 			}, nil)
@@ -1956,7 +1957,7 @@ var _ = Describe("Manager", func() {
 
 	Context("test marking graceful shutdown", func() {
 		DescribeTable("should defer ACPI while launcher prepares or commits overlays", func(phase api.SnapshotOverlayPhase, graceSeconds int64, elapsed time.Duration) {
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).AnyTimes().DoAndReturn(mockDomainWithFreeExpectation)
 			metadataCache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: phase})
 			manager, err := newLibvirtDomainManagerDefault()
@@ -1976,7 +1977,7 @@ var _ = Describe("Manager", func() {
 			Expect(retried.DeletionTimestamp).To(Equal(grace.DeletionTimestamp))
 
 			metadataCache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: api.SnapshotOverlayCommitted})
-			mockLibvirt.DomainEXPECT().ShutdownFlags(libvirt.DOMAIN_SHUTDOWN_DEFAULT).Return(nil)
+			mockLibvirt.DomainEXPECT().ShutdownFlags(lv.DOMAIN_SHUTDOWN_DEFAULT).Return(nil)
 			Expect(manager.SignalShutdownVMI(vmi)).To(Succeed())
 		},
 			Entry("preparing", api.SnapshotOverlayPreparing, int64(30), time.Duration(0)),
@@ -1986,9 +1987,9 @@ var _ = Describe("Manager", func() {
 		)
 
 		DescribeTable("should proceed with ACPI when waiting cannot help", func(phase api.SnapshotOverlayPhase) {
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().ShutdownFlags(libvirt.DOMAIN_SHUTDOWN_DEFAULT).Return(nil)
+			mockLibvirt.DomainEXPECT().ShutdownFlags(lv.DOMAIN_SHUTDOWN_DEFAULT).Return(nil)
 			metadataCache.SnapshotOverlay.Store(api.SnapshotOverlayMetadata{Phase: phase})
 			started := metav1.NewTime(time.Now().Add(-time.Second))
 			metadataCache.GracePeriod.Store(api.GracePeriodMetadata{DeletionTimestamp: &started})
@@ -2015,9 +2016,9 @@ var _ = Describe("Manager", func() {
 		})
 
 		It("Should signal graceful shutdown after marked for shutdown", func() {
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).AnyTimes().DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().ShutdownFlags(libvirt.DOMAIN_SHUTDOWN_DEFAULT).Return(nil)
+			mockLibvirt.DomainEXPECT().ShutdownFlags(lv.DOMAIN_SHUTDOWN_DEFAULT).Return(nil)
 
 			manager, _ := newLibvirtDomainManagerDefault()
 
@@ -2031,8 +2032,8 @@ var _ = Describe("Manager", func() {
 	Context("test migration monitor", func() {
 		It("migration should be canceled if it's not progressing", func() {
 			migrationDone := make(chan struct{})
-			fake_jobinfo := &libvirt.DomainJobInfo{
-				Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+			fake_jobinfo := &lv.DomainJobInfo{
+				Type:             lv.DOMAIN_JOB_UNBOUNDED,
 				DataRemaining:    32479827394,
 				DataRemainingSet: true,
 			}
@@ -2061,10 +2062,10 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(fake_jobinfo, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(fake_jobinfo, nil)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil)
+			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil)
 			mockLibvirt.DomainEXPECT().AbortJob().DoAndReturn(func() error {
 				go func() {
 					time.Sleep(100 * time.Millisecond)
@@ -2078,8 +2079,8 @@ var _ = Describe("Manager", func() {
 		})
 		It("migration abort should be retried after transient failure", func() {
 			migrationDone := make(chan struct{})
-			fake_jobinfo := &libvirt.DomainJobInfo{
-				Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+			fake_jobinfo := &lv.DomainJobInfo{
+				Type:             lv.DOMAIN_JOB_UNBOUNDED,
 				DataRemaining:    32479827394,
 				DataRemainingSet: true,
 			}
@@ -2115,12 +2116,12 @@ var _ = Describe("Manager", func() {
 			Expect(abortStatus()).To(Equal(""))
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(fake_jobinfo, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(fake_jobinfo, nil)
 
 			// First attempt: cancelMigration sets AbortInProgress, GetJobInfo fails → AbortFailed
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetJobInfo().DoAndReturn(func() (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetJobInfo().DoAndReturn(func() (*lv.DomainJobInfo, error) {
 				Expect(abortStatus()).To(Equal(string(v1.MigrationAbortInProgress)))
 				return nil, fmt.Errorf("transient error")
 			})
@@ -2128,9 +2129,9 @@ var _ = Describe("Manager", func() {
 			// Reaching this point proves the monitor saw AbortFailed and retried.
 			// cancelMigration has already overwritten it back to AbortInProgress.
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetJobInfo().DoAndReturn(func() (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetJobInfo().DoAndReturn(func() (*lv.DomainJobInfo, error) {
 				Expect(abortStatus()).To(Equal(string(v1.MigrationAbortInProgress)))
-				return &libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil
+				return &lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil
 			})
 			mockLibvirt.DomainEXPECT().AbortJob().DoAndReturn(func() error {
 				go func() {
@@ -2176,10 +2177,10 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 			stubGetJobStats()
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil)
+			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil)
 			mockLibvirt.DomainEXPECT().AbortJob().DoAndReturn(func() error {
 				go func() {
 					time.Sleep(100 * time.Millisecond)
@@ -2193,20 +2194,20 @@ var _ = Describe("Manager", func() {
 			Eventually(abortStatus, 500*time.Millisecond, 50*time.Millisecond).Should(Equal(string(v1.MigrationAbortSucceeded)))
 		},
 			Entry("because GetJobStats keeps failing", func() {
-				mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(nil, fmt.Errorf("persistent stats error"))
+				mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(nil, fmt.Errorf("persistent stats error"))
 			}),
 			Entry("because GetJobStats always returns JOB_NONE", func() {
-				mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(
-					&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE}, nil)
+				mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(
+					&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_NONE}, nil)
 			}),
 		)
 		It("migration should be canceled if timeout has been reached", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 				}
@@ -2235,10 +2236,10 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(fake_jobinfo, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(fake_jobinfo, nil)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil)
+			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil)
 			mockLibvirt.DomainEXPECT().AbortJob().DoAndReturn(func() error {
 				go func() {
 					time.Sleep(100 * time.Millisecond)
@@ -2253,17 +2254,17 @@ var _ = Describe("Manager", func() {
 		It("migration should switch to PostCopy", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				// stop decreasing data and close the channel otherwise this
 				// job will run indefinitely until timeout
 				if migrationData <= 32479826519 {
 					close(migrationDone)
-					return &libvirt.DomainJobInfo{}
+					return &lv.DomainJobInfo{}
 				}
 
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 					MemIterationSet:  true,
@@ -2291,8 +2292,8 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 				return fake_jobinfo(), nil
 			})
 			mockLibvirt.DomainEXPECT().MigrateStartPostCopy(gomock.Eq(uint32(0))).Times(1).Return(nil)
@@ -2304,17 +2305,17 @@ var _ = Describe("Manager", func() {
 		It("migration should switch to PostCopy eventually", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				// stop decreasing data and close the channel otherwise this
 				// job will run indefinitely until timeout
 				if migrationData <= 32479826519 {
 					close(migrationDone)
-					return &libvirt.DomainJobInfo{}
+					return &lv.DomainJobInfo{}
 				}
 
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 					MemIterationSet:  true,
@@ -2342,8 +2343,8 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 				return fake_jobinfo(), nil
 			})
 
@@ -2351,12 +2352,12 @@ var _ = Describe("Manager", func() {
 			mockLibvirt.DomainEXPECT().MigrateStartPostCopy(gomock.Eq(uint32(0))).Times(2).DoAndReturn(func(flag uint32) error {
 				if counter == 0 {
 					counter += 1
-					return libvirt.Error{
+					return lv.Error{
 
 						Code:    1,
 						Domain:  1,
 						Message: "internal error: unable to execute QEMU command 'migrate-start-postcopy': Postcopy must be started after migration has been started",
-						Level:   libvirt.ERR_ERROR,
+						Level:   lv.ERR_ERROR,
 					}
 				}
 				return nil
@@ -2368,17 +2369,17 @@ var _ = Describe("Manager", func() {
 		It("migration should switch to Paused if AllowWorkloadDisruption is allowed and PostCopy is not", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				// stop decreasing data and close the channel otherwise this
 				// job will run indefinitely until timeout
 				if migrationData <= 32479826519 {
 					close(migrationDone)
-					return &libvirt.DomainJobInfo{}
+					return &lv.DomainJobInfo{}
 				}
 
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 					MemIterationSet:  true,
@@ -2409,8 +2410,8 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 				return fake_jobinfo(), nil
 			})
 			mockLibvirt.DomainEXPECT().Suspend().Times(1).Return(nil)
@@ -2421,17 +2422,17 @@ var _ = Describe("Manager", func() {
 		It("migration should pause rather than switch to PostCopy when a hook disabled post-copy", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				// stop decreasing data and close the channel otherwise this
 				// job will run indefinitely until timeout
 				if migrationData <= 32479826519 {
 					close(migrationDone)
-					return &libvirt.DomainJobInfo{}
+					return &lv.DomainJobInfo{}
 				}
 
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 					MemIterationSet:  true,
@@ -2462,8 +2463,8 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 				return fake_jobinfo(), nil
 			})
 			mockLibvirt.DomainEXPECT().MigrateStartPostCopy(gomock.Any()).Times(0)
@@ -2476,17 +2477,17 @@ var _ = Describe("Manager", func() {
 		It("migration should switch to PostCopy when a hook enabled post-copy", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				// stop decreasing data and close the channel otherwise this
 				// job will run indefinitely until timeout
 				if migrationData <= 32479826519 {
 					close(migrationDone)
-					return &libvirt.DomainJobInfo{}
+					return &lv.DomainJobInfo{}
 				}
 
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 					MemIterationSet:  true,
@@ -2517,8 +2518,8 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 				return fake_jobinfo(), nil
 			})
 			mockLibvirt.DomainEXPECT().MigrateStartPostCopy(gomock.Any()).Times(1).Return(nil)
@@ -2531,10 +2532,10 @@ var _ = Describe("Manager", func() {
 		It("migration should be canceled if Paused workload didn't migrate until timeout was reached", func() {
 			migrationDone := make(chan struct{})
 			var migrationData = 32479827394
-			fake_jobinfo := func() *libvirt.DomainJobInfo {
+			fake_jobinfo := func() *lv.DomainJobInfo {
 				migrationData -= 125
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(migrationData),
 					DataRemainingSet: true,
 					MemIterationSet:  true,
@@ -2569,13 +2570,13 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().DoAndReturn(func(flag lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 				return fake_jobinfo(), nil
 			})
 			mockLibvirt.DomainEXPECT().Suspend().Times(1).Return(nil)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil)
+			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil)
 			mockLibvirt.DomainEXPECT().AbortJob().DoAndReturn(func() error {
 				go func() {
 					time.Sleep(100 * time.Millisecond)
@@ -2599,13 +2600,13 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 
 			// These lines do not test anything but needs to be here because otherwise test will panic
 			mockLibvirt.DomainEXPECT().AbortJob().MaxTimes(1)
-			migrationInProgress := func() *libvirt.DomainJobInfo {
-				return &libvirt.DomainJobInfo{
-					Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+			migrationInProgress := func() *lv.DomainJobInfo {
+				return &lv.DomainJobInfo{
+					Type:             lv.DOMAIN_JOB_UNBOUNDED,
 					DataRemaining:    uint64(32479827394),
 					DataRemainingSet: true,
 				}
@@ -2644,7 +2645,7 @@ var _ = Describe("Manager", func() {
 			migrationMetadata.StartTimestamp = &secondBefore
 			metadataCache.Migration.Store(migrationMetadata)
 
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
 
 			manager, _ := newLibvirtDomainManagerDefault()
 			manager.CancelVMIMigration(vmi)
@@ -2674,12 +2675,12 @@ var _ = Describe("Manager", func() {
 			}
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).DoAndReturn(
-				func(flags libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).DoAndReturn(
+				func(flags lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 					close(migrationDone)
-					return &libvirt.DomainJobInfo{
-						Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+					return &lv.DomainJobInfo{
+						Type:             lv.DOMAIN_JOB_UNBOUNDED,
 						DataRemainingSet: true,
 						DataRemaining:    uint64(32479827777),
 					}, nil
@@ -2735,8 +2736,8 @@ var _ = Describe("Manager", func() {
 		}
 
 		setupMigrateHelperMocks := func() {
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).AnyTimes().Return(minimalDomainXML, nil)
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).AnyTimes().Return(minimalDomainXML, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).AnyTimes().Return(minimalDomainXML, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DOMAIN_XML_MIGRATABLE).AnyTimes().Return(minimalDomainXML, nil)
 		}
 
 		BeforeEach(func() {
@@ -2759,9 +2760,9 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().Free()
 				return mockLibvirt.VirtDomain, nil
 			})
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(&libvirt.DomainJobInfo{
-				Type: libvirt.DOMAIN_JOB_NONE,
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(&lv.DomainJobInfo{
+				Type: lv.DOMAIN_JOB_NONE,
 			}, nil)
 
 			// migrateHelper: lookup domain
@@ -2789,9 +2790,9 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().Free()
 				return mockLibvirt.VirtDomain, nil
 			})
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(&libvirt.DomainJobInfo{
-				Type: libvirt.DOMAIN_JOB_NONE,
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(&lv.DomainJobInfo{
+				Type: lv.DOMAIN_JOB_NONE,
 			}, nil)
 
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(func(_ string) (cli.VirDomain, error) {
@@ -2824,9 +2825,9 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().Free()
 				return mockLibvirt.VirtDomain, nil
 			})
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(&libvirt.DomainJobInfo{
-				Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(&lv.DomainJobInfo{
+				Type:             lv.DOMAIN_JOB_UNBOUNDED,
 				DataRemaining:    32479827394,
 				DataRemainingSet: true,
 			}, nil)
@@ -2840,7 +2841,7 @@ var _ = Describe("Manager", func() {
 
 			// MigrateToURI3 blocks until abort releases it
 			mockLibvirt.DomainEXPECT().MigrateToURI3(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
-				func(_ string, _ *libvirt.DomainMigrateParameters, _ libvirt.DomainMigrateFlags) error {
+				func(_ string, _ *lv.DomainMigrateParameters, _ lv.DomainMigrateFlags) error {
 					<-migrateBlocking
 					return fmt.Errorf("operation aborted: canceled by client")
 				})
@@ -2850,7 +2851,7 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().Free()
 				return mockLibvirt.VirtDomain, nil
 			})
-			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_UNBOUNDED}, nil)
+			mockLibvirt.DomainEXPECT().GetJobInfo().Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_UNBOUNDED}, nil)
 			mockLibvirt.DomainEXPECT().AbortJob().DoAndReturn(func() error {
 				close(abortOrdered)
 				// Simulate libvirt abort delay: MigrateToURI3 returns after AbortJob
@@ -2888,9 +2889,9 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().Free()
 				return mockLibvirt.VirtDomain, nil
 			})
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(&libvirt.DomainJobInfo{
-				Type:             libvirt.DOMAIN_JOB_UNBOUNDED,
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(&lv.DomainJobInfo{
+				Type:             lv.DOMAIN_JOB_UNBOUNDED,
 				DataRemaining:    32479827394,
 				DataRemainingSet: true,
 			}, nil)
@@ -2903,7 +2904,7 @@ var _ = Describe("Manager", func() {
 			setupMigrateHelperMocks()
 
 			mockLibvirt.DomainEXPECT().MigrateToURI3(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
-				func(_ string, _ *libvirt.DomainMigrateParameters, _ libvirt.DomainMigrateFlags) error {
+				func(_ string, _ *lv.DomainMigrateParameters, _ lv.DomainMigrateFlags) error {
 					<-migrateBlocking
 					return fmt.Errorf("connection reset")
 				})
@@ -2940,9 +2941,9 @@ var _ = Describe("Manager", func() {
 				mockLibvirt.DomainEXPECT().Free()
 				return mockLibvirt.VirtDomain, nil
 			})
-			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(libvirt.DOMAIN_RUNNING, 1, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).AnyTimes().Return(&libvirt.DomainJobInfo{
-				Type: libvirt.DOMAIN_JOB_NONE,
+			mockLibvirt.DomainEXPECT().GetState().AnyTimes().Return(lv.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).AnyTimes().Return(&lv.DomainJobInfo{
+				Type: lv.DOMAIN_JOB_NONE,
 			}, nil)
 
 			// migrateHelper
@@ -3069,30 +3070,30 @@ var _ = Describe("Manager", func() {
 
 	Context("on successful VirtualMachineInstance kill", func() {
 		DescribeTable("should try to undefine a VirtualMachineInstance in state",
-			func(state libvirt.DomainState) {
+			func(state lv.DomainState) {
 				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-				mockLibvirt.DomainEXPECT().UndefineFlags(libvirt.DOMAIN_UNDEFINE_KEEP_NVRAM | libvirt.DOMAIN_UNDEFINE_CHECKPOINTS_METADATA).Return(nil)
+				mockLibvirt.DomainEXPECT().UndefineFlags(lv.DOMAIN_UNDEFINE_KEEP_NVRAM | lv.DOMAIN_UNDEFINE_CHECKPOINTS_METADATA).Return(nil)
 				manager, _ := NewLibvirtDomainManager(mockLibvirt.VirtConnection, "fake", "fake", nil, "/usr/share/", ephemeralDiskCreatorMock, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 				Expect(manager.DeleteVMI(newVMI(testNamespace, testVmName))).To(Succeed())
 			},
-			Entry("crashed", libvirt.DOMAIN_CRASHED),
-			Entry("shutoff", libvirt.DOMAIN_SHUTOFF),
+			Entry("crashed", lv.DOMAIN_CRASHED),
+			Entry("shutoff", lv.DOMAIN_SHUTOFF),
 		)
 		DescribeTable("should try to destroy a VirtualMachineInstance in state",
-			func(state libvirt.DomainState) {
+			func(state lv.DomainState) {
 				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
 				mockLibvirt.DomainEXPECT().GetState().Return(state, 1, nil)
-				mockLibvirt.DomainEXPECT().DestroyFlags(libvirt.DOMAIN_DESTROY_GRACEFUL).Return(nil)
+				mockLibvirt.DomainEXPECT().DestroyFlags(lv.DOMAIN_DESTROY_GRACEFUL).Return(nil)
 				manager, _ := newLibvirtDomainManagerDefault()
 				Expect(manager.KillVMI(newVMI(testNamespace, testVmName))).To(Succeed())
 			},
-			Entry("shuttingDown", libvirt.DOMAIN_SHUTDOWN),
-			Entry("running", libvirt.DOMAIN_RUNNING),
-			Entry("paused", libvirt.DOMAIN_PAUSED),
+			Entry("shuttingDown", lv.DOMAIN_SHUTDOWN),
+			Entry("running", lv.DOMAIN_RUNNING),
+			Entry("paused", lv.DOMAIN_PAUSED),
 		)
 	})
 	DescribeTable("on successful list all domains",
-		func(state libvirt.DomainState, kubevirtState api.LifeCycle, libvirtReason int, kubevirtReason api.StateChangeReason) {
+		func(state lv.DomainState, kubevirtState api.LifeCycle, libvirtReason int, kubevirtReason api.StateChangeReason) {
 
 			// Make sure that we always free the domain after use
 			mockLibvirt.DomainEXPECT().Free()
@@ -3101,8 +3102,8 @@ var _ = Describe("Manager", func() {
 			x, err := xml.MarshalIndent(api.NewMinimalDomainSpec("test"), "", "\t")
 			Expect(err).ToNot(HaveOccurred())
 
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(string(x), nil)
-			mockLibvirt.ConnectionEXPECT().ListAllDomains(gomock.Eq(libvirt.CONNECT_LIST_DOMAINS_ACTIVE|libvirt.CONNECT_LIST_DOMAINS_INACTIVE)).Return([]cli.VirDomain{mockLibvirt.VirtDomain}, nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).Return(string(x), nil)
+			mockLibvirt.ConnectionEXPECT().ListAllDomains(gomock.Eq(lv.CONNECT_LIST_DOMAINS_ACTIVE|lv.CONNECT_LIST_DOMAINS_INACTIVE)).Return([]cli.VirDomain{mockLibvirt.VirtDomain}, nil)
 
 			manager, _ := newLibvirtDomainManagerDefault()
 			doms, err := manager.ListAllDomains()
@@ -3116,24 +3117,24 @@ var _ = Describe("Manager", func() {
 			Expect(domain.Status.Status).To(Equal(kubevirtState))
 			Expect(domain.Status.Reason).To(Equal(kubevirtReason))
 		},
-		Entry("crashed", libvirt.DOMAIN_CRASHED, api.Crashed, int(libvirt.DOMAIN_CRASHED_UNKNOWN), api.ReasonUnknown),
-		Entry("shutoff", libvirt.DOMAIN_SHUTOFF, api.Shutoff, int(libvirt.DOMAIN_SHUTOFF_DESTROYED), api.ReasonDestroyed),
-		Entry("shutdown", libvirt.DOMAIN_SHUTDOWN, api.Shutdown, int(libvirt.DOMAIN_SHUTDOWN_USER), api.ReasonUser),
-		Entry("unknown", libvirt.DOMAIN_NOSTATE, api.NoState, int(libvirt.DOMAIN_NOSTATE_UNKNOWN), api.ReasonUnknown),
-		Entry("running", libvirt.DOMAIN_RUNNING, api.Running, int(libvirt.DOMAIN_RUNNING_UNKNOWN), api.ReasonUnknown),
-		Entry("paused", libvirt.DOMAIN_PAUSED, api.Paused, int(libvirt.DOMAIN_PAUSED_STARTING_UP), api.ReasonPausedStartingUp),
+		Entry("crashed", lv.DOMAIN_CRASHED, api.Crashed, int(lv.DOMAIN_CRASHED_UNKNOWN), api.ReasonUnknown),
+		Entry("shutoff", lv.DOMAIN_SHUTOFF, api.Shutoff, int(lv.DOMAIN_SHUTOFF_DESTROYED), api.ReasonDestroyed),
+		Entry("shutdown", lv.DOMAIN_SHUTDOWN, api.Shutdown, int(lv.DOMAIN_SHUTDOWN_USER), api.ReasonUser),
+		Entry("unknown", lv.DOMAIN_NOSTATE, api.NoState, int(lv.DOMAIN_NOSTATE_UNKNOWN), api.ReasonUnknown),
+		Entry("running", lv.DOMAIN_RUNNING, api.Running, int(lv.DOMAIN_RUNNING_UNKNOWN), api.ReasonUnknown),
+		Entry("paused", lv.DOMAIN_PAUSED, api.Paused, int(lv.DOMAIN_PAUSED_STARTING_UP), api.ReasonPausedStartingUp),
 	)
 
 	Context("on successful GetAllDomainStats", func() {
 		It("should return content", func() {
 			const (
-				domainStats = libvirt.DOMAIN_STATS_BALLOON |
-					libvirt.DOMAIN_STATS_CPU_TOTAL |
-					libvirt.DOMAIN_STATS_VCPU |
-					libvirt.DOMAIN_STATS_INTERFACE |
-					libvirt.DOMAIN_STATS_BLOCK |
-					libvirt.DOMAIN_STATS_DIRTYRATE
-				flags = libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
+				domainStats = lv.DOMAIN_STATS_BALLOON |
+					lv.DOMAIN_STATS_CPU_TOTAL |
+					lv.DOMAIN_STATS_VCPU |
+					lv.DOMAIN_STATS_INTERFACE |
+					lv.DOMAIN_STATS_BLOCK |
+					lv.DOMAIN_STATS_DIRTYRATE
+				flags = lv.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | lv.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | lv.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
 			)
 			fakeDomainStats := []*stats.DomainStats{
 				{},
@@ -3151,13 +3152,13 @@ var _ = Describe("Manager", func() {
 
 	Context("device alias injection in getDomainStats", func() {
 		const (
-			domainStats = libvirt.DOMAIN_STATS_BALLOON |
-				libvirt.DOMAIN_STATS_CPU_TOTAL |
-				libvirt.DOMAIN_STATS_VCPU |
-				libvirt.DOMAIN_STATS_INTERFACE |
-				libvirt.DOMAIN_STATS_BLOCK |
-				libvirt.DOMAIN_STATS_DIRTYRATE
-			flags = libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
+			domainStats = lv.DOMAIN_STATS_BALLOON |
+				lv.DOMAIN_STATS_CPU_TOTAL |
+				lv.DOMAIN_STATS_VCPU |
+				lv.DOMAIN_STATS_INTERFACE |
+				lv.DOMAIN_STATS_BLOCK |
+				lv.DOMAIN_STATS_DIRTYRATE
+			flags = lv.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | lv.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | lv.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
 		)
 
 		It("should inject aliases from cached map into net and block stats", func() {
@@ -3200,13 +3201,13 @@ var _ = Describe("Manager", func() {
 	Context("on failed GetAllDomainStats", func() {
 		It("should return err if domainStats are nil", func() {
 			const (
-				domainStats = libvirt.DOMAIN_STATS_BALLOON |
-					libvirt.DOMAIN_STATS_CPU_TOTAL |
-					libvirt.DOMAIN_STATS_VCPU |
-					libvirt.DOMAIN_STATS_INTERFACE |
-					libvirt.DOMAIN_STATS_BLOCK |
-					libvirt.DOMAIN_STATS_DIRTYRATE
-				flags = libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
+				domainStats = lv.DOMAIN_STATS_BALLOON |
+					lv.DOMAIN_STATS_CPU_TOTAL |
+					lv.DOMAIN_STATS_VCPU |
+					lv.DOMAIN_STATS_INTERFACE |
+					lv.DOMAIN_STATS_BLOCK |
+					lv.DOMAIN_STATS_DIRTYRATE
+				flags = lv.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | lv.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | lv.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
 			)
 			fakeDomainStats := []*stats.DomainStats{}
 
@@ -3222,13 +3223,13 @@ var _ = Describe("Manager", func() {
 	Context("when live migration is in progress", func() {
 		It("should still collect stats using NOWAIT flag", func() {
 			const (
-				domainStats = libvirt.DOMAIN_STATS_BALLOON |
-					libvirt.DOMAIN_STATS_CPU_TOTAL |
-					libvirt.DOMAIN_STATS_VCPU |
-					libvirt.DOMAIN_STATS_INTERFACE |
-					libvirt.DOMAIN_STATS_BLOCK |
-					libvirt.DOMAIN_STATS_DIRTYRATE
-				flags = libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
+				domainStats = lv.DOMAIN_STATS_BALLOON |
+					lv.DOMAIN_STATS_CPU_TOTAL |
+					lv.DOMAIN_STATS_VCPU |
+					lv.DOMAIN_STATS_INTERFACE |
+					lv.DOMAIN_STATS_BLOCK |
+					lv.DOMAIN_STATS_DIRTYRATE
+				flags = lv.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | lv.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | lv.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
 			)
 
 			now := metav1.Now()
@@ -3251,7 +3252,7 @@ var _ = Describe("Manager", func() {
 		It("should fall back to returning domain spec without runtime info", func() {
 			manager, _ := newLibvirtDomainManagerDefault()
 
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 
 			vmi := newVMI(testNamespace, testVmName)
 
@@ -3262,10 +3263,10 @@ var _ = Describe("Manager", func() {
 
 			gomock.InOrder(
 				// First call is via GetDomainSpecWithRuntimeInfo. Force an error
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return("", libvirt.Error{Code: libvirt.ERR_NO_DOMAIN}),
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).MaxTimes(4).Return("", lv.Error{Code: lv.ERR_NO_DOMAIN}),
 				// Subsequent calls are via GetDomainSpec
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(libvirt.DOMAIN_XML_INACTIVE)).MaxTimes(2).Return(string(domainXml), nil),
-				mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(libvirt.DOMAIN_XML_MIGRATABLE)).MaxTimes(2).Return(string(domainXml), nil),
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(lv.DOMAIN_XML_INACTIVE)).MaxTimes(2).Return(string(domainXml), nil),
+				mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(lv.DOMAIN_XML_MIGRATABLE)).MaxTimes(2).Return(string(domainXml), nil),
 			)
 
 			// we need the non-typecast object to make the function we want to test available
@@ -3293,7 +3294,7 @@ var _ = Describe("Manager", func() {
 				fakeInfo := api.GuestOSInfo{
 					Name: "TestGuestOSName",
 				}
-				agentStore.Store(libvirt.DOMAIN_GUEST_INFO_OS, fakeInfo)
+				agentStore.Store(lv.DOMAIN_GUEST_INFO_OS, fakeInfo)
 
 				osInfo := libvirtmanager.GetGuestOSInfo()
 				Expect(*osInfo).To(Equal(fakeInfo))
@@ -3318,7 +3319,7 @@ var _ = Describe("Manager", func() {
 					InterfaceName: "eth1",
 					Mac:           "00:00:00:00:00:01",
 				}}
-				agentStore.Store(libvirt.DOMAIN_GUEST_INFO_INTERFACES, fakeInterfaces)
+				agentStore.Store(lv.DOMAIN_GUEST_INFO_INTERFACES, fakeInterfaces)
 				interfacesStatus := agentStore.GetInterfaceStatus()
 
 				Expect(interfacesStatus).To(Equal(fakeInterfaces))
@@ -3328,7 +3329,7 @@ var _ = Describe("Manager", func() {
 
 	It("executes GetGuestInfo", func() {
 		agentStore := agentpoller.NewAsyncAgentStore()
-		agentStore.Store(libvirt.DOMAIN_GUEST_INFO_USERS, []api.User{
+		agentStore.Store(lv.DOMAIN_GUEST_INFO_USERS, []api.User{
 			{
 				Name:      "test",
 				Domain:    "test",
@@ -3378,7 +3379,7 @@ var _ = Describe("Manager", func() {
 
 	It("executes GetUsers", func() {
 		agentStore := agentpoller.NewAsyncAgentStore()
-		agentStore.Store(libvirt.DOMAIN_GUEST_INFO_USERS, []api.User{
+		agentStore.Store(lv.DOMAIN_GUEST_INFO_USERS, []api.User{
 			{
 				Name:      "test",
 				Domain:    "test",
@@ -3675,7 +3676,7 @@ var _ = Describe("Manager", func() {
 			})
 
 			It("should suppress ERR_AGENT_UNRESPONSIVE on the target pod (VM paused, receiving memory pages)", func() {
-				agentErr := libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}
+				agentErr := lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 				Expect(manager.GuestPing(testDomainName)).To(Succeed())
@@ -3683,12 +3684,12 @@ var _ = Describe("Manager", func() {
 
 			It("should suppress ERR_NO_DOMAIN on the target pod (domain not yet present)", func() {
 				manager, _ := newLibvirtDomainManagerDefault()
-				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", lv.Error{Code: lv.ERR_NO_DOMAIN})
 				Expect(manager.GuestPing(testDomainName)).To(Succeed())
 			})
 
 			It("should still surface unrelated libvirt errors during migration", func() {
-				connErr := libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}
+				connErr := lv.Error{Code: lv.ERR_INTERNAL_ERROR}
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", connErr)
 				Expect(manager.GuestPing(testDomainName)).To(MatchError(connErr))
@@ -3712,7 +3713,7 @@ var _ = Describe("Manager", func() {
 			})
 
 			It("should suppress ERR_AGENT_UNRESPONSIVE on the source pod (VM handed off, no longer accessible)", func() {
-				agentErr := libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}
+				agentErr := lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 				Expect(manager.GuestPing(testDomainName)).To(Succeed())
@@ -3727,11 +3728,11 @@ var _ = Describe("Manager", func() {
 				StartTimestamp: &now,
 				EndTimestamp:   &later,
 			})
-			agentErr := libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}
+			agentErr := lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}
 			manager, _ := newLibvirtDomainManagerDefault()
 			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, int(libvirt.DOMAIN_RUNNING_UNKNOWN), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, int(lv.DOMAIN_RUNNING_UNKNOWN), nil)
 			Expect(manager.GuestPing(testDomainName)).To(MatchError(agentErr))
 		})
 
@@ -3741,64 +3742,64 @@ var _ = Describe("Manager", func() {
 		// snapshot, save, …). It must NOT be suppressed when the domain is paused
 		// due to a fault (IO error, crash, postcopy failure).
 		Context("when the VM is paused but in a healthy state (no migration in progress)", func() {
-			var agentErr libvirt.Error
+			var agentErr lv.Error
 
 			BeforeEach(func() {
-				agentErr = libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}
+				agentErr = lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}
 			})
 
 			DescribeTable("should suppress ERR_AGENT_UNRESPONSIVE for healthy pause reasons",
-				func(pauseReason libvirt.DomainPausedReason) {
+				func(pauseReason lv.DomainPausedReason) {
 					manager, _ := newLibvirtDomainManagerDefault()
 					mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 					mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-					mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(pauseReason), nil)
+					mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(pauseReason), nil)
 					Expect(manager.GuestPing(testDomainName)).To(Succeed())
 				},
-				Entry("paused by user", libvirt.DOMAIN_PAUSED_USER),
-				Entry("paused for migration (pre-copy source)", libvirt.DOMAIN_PAUSED_MIGRATION),
-				Entry("paused for save", libvirt.DOMAIN_PAUSED_SAVE),
-				Entry("paused for dump", libvirt.DOMAIN_PAUSED_DUMP),
-				Entry("paused from snapshot", libvirt.DOMAIN_PAUSED_FROM_SNAPSHOT),
-				Entry("paused while shutting down", libvirt.DOMAIN_PAUSED_SHUTTING_DOWN),
-				Entry("paused for snapshot", libvirt.DOMAIN_PAUSED_SNAPSHOT),
-				Entry("paused while starting up", libvirt.DOMAIN_PAUSED_STARTING_UP),
-				Entry("paused for postcopy migration", libvirt.DOMAIN_PAUSED_POSTCOPY),
+				Entry("paused by user", lv.DOMAIN_PAUSED_USER),
+				Entry("paused for migration (pre-copy source)", lv.DOMAIN_PAUSED_MIGRATION),
+				Entry("paused for save", lv.DOMAIN_PAUSED_SAVE),
+				Entry("paused for dump", lv.DOMAIN_PAUSED_DUMP),
+				Entry("paused from snapshot", lv.DOMAIN_PAUSED_FROM_SNAPSHOT),
+				Entry("paused while shutting down", lv.DOMAIN_PAUSED_SHUTTING_DOWN),
+				Entry("paused for snapshot", lv.DOMAIN_PAUSED_SNAPSHOT),
+				Entry("paused while starting up", lv.DOMAIN_PAUSED_STARTING_UP),
+				Entry("paused for postcopy migration", lv.DOMAIN_PAUSED_POSTCOPY),
 			)
 
 			DescribeTable("should not suppress ERR_AGENT_UNRESPONSIVE for unhealthy pause reasons",
-				func(pauseReason libvirt.DomainPausedReason) {
+				func(pauseReason lv.DomainPausedReason) {
 					manager, _ := newLibvirtDomainManagerDefault()
 					mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 					mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-					mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(pauseReason), nil)
+					mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(pauseReason), nil)
 					Expect(manager.GuestPing(testDomainName)).To(MatchError(agentErr))
 				},
-				Entry("paused due to IO error", libvirt.DOMAIN_PAUSED_IOERROR),
-				Entry("paused due to crash", libvirt.DOMAIN_PAUSED_CRASHED),
-				Entry("postcopy migration failed", libvirt.DOMAIN_PAUSED_POSTCOPY_FAILED),
-				Entry("unknown pause reason", libvirt.DOMAIN_PAUSED_UNKNOWN),
+				Entry("paused due to IO error", lv.DOMAIN_PAUSED_IOERROR),
+				Entry("paused due to crash", lv.DOMAIN_PAUSED_CRASHED),
+				Entry("postcopy migration failed", lv.DOMAIN_PAUSED_POSTCOPY_FAILED),
+				Entry("unknown pause reason", lv.DOMAIN_PAUSED_UNKNOWN),
 			)
 
 			It("should not suppress ERR_AGENT_UNRESPONSIVE when the domain is running (not paused)", func() {
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 0, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 0, nil)
 				Expect(manager.GuestPing(testDomainName)).To(MatchError(agentErr))
 			})
 
 			It("should suppress ERR_AGENT_UNRESPONSIVE when domain is not found (target pod before domain creation)", func() {
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
-				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 				Expect(manager.GuestPing(testDomainName)).To(Succeed())
 			})
 
 			It("should not suppress ERR_AGENT_UNRESPONSIVE when LookupDomainByName fails with an unrelated error", func() {
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
-				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR})
+				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).Return(nil, lv.Error{Code: lv.ERR_INTERNAL_ERROR})
 				Expect(manager.GuestPing(testDomainName)).To(MatchError(agentErr))
 			})
 
@@ -3806,7 +3807,7 @@ var _ = Describe("Manager", func() {
 				manager, _ := newLibvirtDomainManagerDefault()
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_NOSTATE, 0, fmt.Errorf("domain gone"))
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_NOSTATE, 0, fmt.Errorf("domain gone"))
 				Expect(manager.GuestPing(testDomainName)).To(Succeed())
 			})
 		})
@@ -3820,7 +3821,7 @@ var _ = Describe("Manager", func() {
 			})
 
 			It("should resume normal probe behavior when unpaused", func() {
-				agentErr := libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}
+				agentErr := lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}
 				manager, _ := newLibvirtDomainManagerDefault()
 				manager.(*LibvirtDomainManager).guestAgentProbePaused.Store(true)
 				// Paused: no QemuAgentCommand call expected.
@@ -3829,7 +3830,7 @@ var _ = Describe("Manager", func() {
 				manager.(*LibvirtDomainManager).guestAgentProbePaused.Store(false)
 				mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", agentErr)
 				mockLibvirt.ConnectionEXPECT().LookupDomainByName(testDomainName).DoAndReturn(mockDomainWithFreeExpectation)
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, 1, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, 1, nil)
 				Expect(manager.GuestPing(testDomainName)).To(MatchError(agentErr))
 			})
 		})
@@ -3838,11 +3839,11 @@ var _ = Describe("Manager", func() {
 	Context("on GetAgentData", func() {
 		const devicesCmd = `{"execute":"guest-get-devices"}`
 
-		var rebootCallback libvirt.DomainEventGenericCallback
+		var rebootCallback cli.RebootEventCallback
 
 		newVMStatsCollectorManager := func() DomainManager {
 			mockLibvirt.ConnectionEXPECT().DomainEventRebootRegister(gomock.Any()).DoAndReturn(
-				func(callback libvirt.DomainEventGenericCallback) error {
+				func(callback cli.RebootEventCallback) error {
 					rebootCallback = callback
 					return nil
 				})
@@ -3874,11 +3875,11 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(data).To(BeEmpty())
 		},
-			Entry("agent command failed", libvirt.Error{
-				Code:    libvirt.ERR_AGENT_COMMAND_FAILED,
+			Entry("agent command failed", lv.Error{
+				Code:    lv.ERR_AGENT_COMMAND_FAILED,
 				Message: `unable to execute QEMU agent command 'guest-get-devices': The command guest-get-devices has not been found`,
 			}),
-			Entry("no support", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}),
+			Entry("no support", lv.Error{Code: lv.ERR_NO_SUPPORT}),
 		)
 
 		DescribeTable("should surface libvirt errors that did not come from the guest agent", func(agentErr error) {
@@ -3888,9 +3889,9 @@ var _ = Describe("Manager", func() {
 			_, err := manager.GetAgentData("guest-get-devices")
 			Expect(err).To(HaveOccurred())
 		},
-			Entry("internal error", libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}),
-			Entry("agent unresponsive", libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}),
-			Entry("agent command timeout", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_TIMEOUT}),
+			Entry("internal error", lv.Error{Code: lv.ERR_INTERNAL_ERROR}),
+			Entry("agent unresponsive", lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}),
+			Entry("agent command timeout", lv.Error{Code: lv.ERR_AGENT_COMMAND_TIMEOUT}),
 		)
 
 		It("should return an error for an unknown command", func() {
@@ -3923,7 +3924,7 @@ var _ = Describe("Manager", func() {
 			}
 
 			Expect(rebootCallback).ToNot(BeNil())
-			rebootCallback(nil, nil)
+			rebootCallback("")
 
 			for cmd := range agentDataCommandTTLs {
 				expectAgentCommand(cmd, cmd+after)
@@ -3943,13 +3944,13 @@ var _ = Describe("Manager", func() {
 			Expect(isAgentCommandNotSupported(err)).To(Equal(expected))
 		},
 		Entry("nil error", nil, false),
-		Entry("unsupported argument", libvirt.Error{Code: libvirt.ERR_ARGUMENT_UNSUPPORTED}, true),
-		Entry("unsupported operation", libvirt.Error{Code: libvirt.ERR_OPERATION_UNSUPPORTED}, true),
-		Entry("no support", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}, true),
-		Entry("wrapped no support", fmt.Errorf("agent command failed: %w", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}), true),
-		Entry("unrelated libvirt error", libvirt.Error{Code: libvirt.ERR_INTERNAL_ERROR}, false),
+		Entry("unsupported argument", lv.Error{Code: lv.ERR_ARGUMENT_UNSUPPORTED}, true),
+		Entry("unsupported operation", lv.Error{Code: lv.ERR_OPERATION_UNSUPPORTED}, true),
+		Entry("no support", lv.Error{Code: lv.ERR_NO_SUPPORT}, true),
+		Entry("wrapped no support", fmt.Errorf("agent command failed: %w", lv.Error{Code: lv.ERR_NO_SUPPORT}), true),
+		Entry("unrelated libvirt error", lv.Error{Code: lv.ERR_INTERNAL_ERROR}, false),
 		Entry("non-libvirt error", fmt.Errorf("boom"), false),
-		Entry("agent command failed", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}, false),
+		Entry("agent command failed", lv.Error{Code: lv.ERR_AGENT_COMMAND_FAILED}, false),
 	)
 
 	DescribeTable("isAgentCommandFailed",
@@ -3957,17 +3958,17 @@ var _ = Describe("Manager", func() {
 			Expect(isAgentCommandFailed(err)).To(Equal(expected))
 		},
 		Entry("nil error", nil, false),
-		Entry("agent command failed", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}, true),
+		Entry("agent command failed", lv.Error{Code: lv.ERR_AGENT_COMMAND_FAILED}, true),
 		Entry("agent command not found",
-			libvirt.Error{
-				Code:    libvirt.ERR_AGENT_COMMAND_FAILED,
+			lv.Error{
+				Code:    lv.ERR_AGENT_COMMAND_FAILED,
 				Message: `unable to execute QEMU agent command 'guest-get-devices': The command guest-get-devices has not been found`,
 			}, true),
 		Entry("wrapped agent command failed",
-			fmt.Errorf("agent command failed: %w", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}), true),
-		Entry("agent unresponsive", libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}, false),
-		Entry("agent command timeout", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_TIMEOUT}, false),
-		Entry("no support", libvirt.Error{Code: libvirt.ERR_NO_SUPPORT}, false),
+			fmt.Errorf("agent command failed: %w", lv.Error{Code: lv.ERR_AGENT_COMMAND_FAILED}), true),
+		Entry("agent unresponsive", lv.Error{Code: lv.ERR_AGENT_UNRESPONSIVE}, false),
+		Entry("agent command timeout", lv.Error{Code: lv.ERR_AGENT_COMMAND_TIMEOUT}, false),
+		Entry("no support", lv.Error{Code: lv.ERR_NO_SUPPORT}, false),
 		Entry("non-libvirt error", fmt.Errorf("boom"), false),
 	)
 

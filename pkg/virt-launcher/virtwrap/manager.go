@@ -53,7 +53,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/pci"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -124,9 +124,9 @@ const (
 	failedSyncGuestTime                       = "failed to sync guest time"
 	failedGetDomain                           = "Getting the domain failed."
 	failedGetDomainState                      = "Getting the domain state failed."
-	affectDeviceLiveAndConfigLibvirtFlags     = libvirt.DOMAIN_DEVICE_MODIFY_LIVE | libvirt.DOMAIN_DEVICE_MODIFY_CONFIG
-	affectDomainLiveAndConfigLibvirtFlags     = libvirt.DOMAIN_AFFECT_LIVE | libvirt.DOMAIN_AFFECT_CONFIG
-	affectDomainVCPULiveAndConfigLibvirtFlags = libvirt.DOMAIN_VCPU_LIVE | libvirt.DOMAIN_VCPU_CONFIG
+	affectDeviceLiveAndConfigLibvirtFlags     = lv.DOMAIN_DEVICE_MODIFY_LIVE | lv.DOMAIN_DEVICE_MODIFY_CONFIG
+	affectDomainLiveAndConfigLibvirtFlags     = lv.DOMAIN_AFFECT_LIVE | lv.DOMAIN_AFFECT_CONFIG
+	affectDomainVCPULiveAndConfigLibvirtFlags = lv.DOMAIN_VCPU_LIVE | lv.DOMAIN_VCPU_CONFIG
 
 	// parameters for hotplug port count calculation
 	hotplugLargeMemoryThreshold            = 2 * 1024 * 1024 * 1024 // 2GB
@@ -470,7 +470,7 @@ func newLibvirtDomainManager(
 
 		// A guest OS reboot does not recreate virt-launcher, so drop cached
 		// agent data to not serve stale data from before the reboot.
-		err = connection.DomainEventRebootRegister(func(_ *libvirt.Connect, _ *libvirt.Domain) {
+		err = connection.DomainEventRebootRegister(func(string) {
 			log.Log.Infof("Domain %s rebooted, resetting agent data caches", domainName)
 			manager.resetAgentDataCaches()
 		})
@@ -514,7 +514,7 @@ func (l *LibvirtDomainManager) UpdateGuestMemory(vmi *v1.VirtualMachineInstance)
 			return err
 		}
 
-		err = dom.UpdateDeviceFlags(strings.ToLower(string(memoryDeviceXML)), libvirt.DOMAIN_DEVICE_MODIFY_LIVE)
+		err = dom.UpdateDeviceFlags(strings.ToLower(string(memoryDeviceXML)), lv.DOMAIN_DEVICE_MODIFY_LIVE)
 		if err != nil {
 			log.Log.Reason(err).Error("updating virtio-mem device")
 			return err
@@ -582,21 +582,21 @@ func (l *LibvirtDomainManager) setGuestTime(vmi *v1.VirtualMachineInstance) {
 				nsecs := uint(currTime.Nanosecond())
 				err := dom.SetTime(secs, nsecs, 0)
 				if err != nil {
-					libvirtError, ok := err.(libvirt.Error)
+					libvirtError, ok := err.(lv.Error)
 					if !ok {
 						log.Log.Object(vmi).Reason(err).Warning(failedSyncGuestTime)
 						return
 					}
 
 					switch libvirtError.Code {
-					case libvirt.ERR_AGENT_UNRESPONSIVE:
+					case lv.ERR_AGENT_UNRESPONSIVE:
 						const unresponsive = "failed to set time: QEMU agent unresponsive"
 						latestErr = fmt.Errorf("%s, %s", unresponsive, err)
 						log.Log.Object(vmi).Reason(err).V(9).Info(unresponsive)
-					case libvirt.ERR_OPERATION_UNSUPPORTED:
+					case lv.ERR_OPERATION_UNSUPPORTED:
 						log.Log.Object(vmi).Reason(err).Warning("failed to set time: not supported")
 						return
-					case libvirt.ERR_ARGUMENT_UNSUPPORTED:
+					case lv.ERR_ARGUMENT_UNSUPPORTED:
 						log.Log.Object(vmi).Reason(err).Warning("failed to set time: agent not configured")
 						return
 					default:
@@ -810,12 +810,12 @@ func (l *LibvirtDomainManager) GuestPing(domainName string) error {
 // indicates that the guest agent is unreachable rather than a libvirt or
 // connection issue unrelated to the guest state.
 func isGuestAgentUnavailableError(err error) bool {
-	var libvirtErr libvirt.Error
+	var libvirtErr lv.Error
 	if !errors.As(err, &libvirtErr) {
 		return false
 	}
 	switch libvirtErr.Code {
-	case libvirt.ERR_AGENT_UNRESPONSIVE, libvirt.ERR_NO_DOMAIN:
+	case lv.ERR_AGENT_UNRESPONSIVE, lv.ERR_NO_DOMAIN:
 		// ERR_AGENT_UNRESPONSIVE: guest agent not responding (pre-copy target,
 		// post-copy source).
 		// ERR_NO_DOMAIN: domain not yet present on the target before pages start
@@ -864,7 +864,7 @@ func (l *LibvirtDomainManager) isPausedButHealthy(domainName string) bool {
 		api.ReasonPausedPostcopy,
 	}
 
-	return state == libvirt.DOMAIN_PAUSED && slices.Contains(healthyPausedReasons, util.ConvReason(state, reason))
+	return state == lv.DOMAIN_PAUSED && slices.Contains(healthyPausedReasons, util.ConvReason(state, reason))
 }
 
 func getVMIEphemeralDisksTotalSize(ephemeralDiskDir string) *resource.Quantity {
@@ -2149,7 +2149,7 @@ func (l *LibvirtDomainManager) allocateHotplugPorts(
 	// read-back, so domainSpec lacks libvirt-assigned Target.BusNr values
 	// needed by DisableHotplugOnOccupiedRootPorts.
 	if placeholderCount == 0 {
-		readBack, readErr := util.GetDomainSpecWithFlags(dom, libvirt.DOMAIN_XML_INACTIVE)
+		readBack, readErr := util.GetDomainSpecWithFlags(dom, lv.DOMAIN_XML_INACTIVE)
 		if readErr != nil {
 			return nil, readErr
 		}
@@ -2454,7 +2454,7 @@ func (l *LibvirtDomainManager) PauseVMI(vmi *v1.VirtualMachineInstance) error {
 		return err
 	}
 
-	if domState == libvirt.DOMAIN_RUNNING {
+	if domState == lv.DOMAIN_RUNNING {
 		err = dom.Suspend()
 		if err != nil {
 			logger.Reason(err).Error("Signalling suspension failed.")
@@ -2494,7 +2494,7 @@ func (l *LibvirtDomainManager) UnpauseVMI(vmi *v1.VirtualMachineInstance) error 
 		return err
 	}
 
-	if domState == libvirt.DOMAIN_PAUSED {
+	if domState == lv.DOMAIN_PAUSED {
 		err = dom.Resume()
 		if err != nil {
 			logger.Reason(err).Error("Signalling unpause failed.")
@@ -2538,7 +2538,7 @@ func (l *LibvirtDomainManager) ResetVMI(vmi *v1.VirtualMachineInstance) error {
 }
 
 func (l *LibvirtDomainManager) SoftRebootVMI(vmi *v1.VirtualMachineInstance) error {
-	domainRebootFlagValues := libvirt.DOMAIN_REBOOT_GUEST_AGENT
+	domainRebootFlagValues := lv.DOMAIN_REBOOT_GUEST_AGENT
 	condManager := controller.NewVirtualMachineInstanceConditionManager()
 	if !condManager.HasConditionWithStatus(vmi, v1.VirtualMachineInstanceAgentConnected, k8sv1.ConditionTrue) {
 		if features := vmi.Spec.Domain.Features; features != nil && features.ACPI.Enabled != nil && !(*features.ACPI.Enabled) {
@@ -2546,7 +2546,7 @@ func (l *LibvirtDomainManager) SoftRebootVMI(vmi *v1.VirtualMachineInstance) err
 			log.Log.Object(vmi).Reason(err).Error("Setting the domain reboot flag failed.")
 			return err
 		}
-		domainRebootFlagValues = libvirt.DOMAIN_REBOOT_ACPI_POWER_BTN
+		domainRebootFlagValues = lv.DOMAIN_REBOOT_ACPI_POWER_BTN
 	}
 
 	domName := api.VMINamespaceKeyFunc(vmi)
@@ -2558,8 +2558,8 @@ func (l *LibvirtDomainManager) SoftRebootVMI(vmi *v1.VirtualMachineInstance) err
 
 	defer dom.Free()
 	if err = dom.Reboot(domainRebootFlagValues); err != nil {
-		libvirtError, ok := err.(libvirt.Error)
-		if !ok || libvirtError.Code != libvirt.ERR_AGENT_UNRESPONSIVE {
+		libvirtError, ok := err.(lv.Error)
+		if !ok || libvirtError.Code != lv.ERR_AGENT_UNRESPONSIVE {
 			log.Log.Object(vmi).Reason(err).Error("Soft rebooting the domain failed.")
 			return err
 		}
@@ -2598,11 +2598,11 @@ func (l *LibvirtDomainManager) SignalShutdownVMI(vmi *v1.VirtualMachineInstance)
 		return err
 	}
 
-	if domState == libvirt.DOMAIN_RUNNING || domState == libvirt.DOMAIN_PAUSED {
+	if domState == lv.DOMAIN_RUNNING || domState == lv.DOMAIN_PAUSED {
 		if l.storageManager.CommitOverlaysBeforeShutdown(vmi) {
 			return nil
 		}
-		err = dom.ShutdownFlags(libvirt.DOMAIN_SHUTDOWN_DEFAULT)
+		err = dom.ShutdownFlags(lv.DOMAIN_SHUTDOWN_DEFAULT)
 		if err != nil {
 			log.Log.Object(vmi).Reason(err).Error("Signalling graceful shutdown failed.")
 			return err
@@ -2644,8 +2644,8 @@ func (l *LibvirtDomainManager) KillVMI(vmi *v1.VirtualMachineInstance) error {
 		return err
 	}
 
-	if domState == libvirt.DOMAIN_RUNNING || domState == libvirt.DOMAIN_PAUSED || domState == libvirt.DOMAIN_SHUTDOWN {
-		err = dom.DestroyFlags(libvirt.DOMAIN_DESTROY_GRACEFUL)
+	if domState == lv.DOMAIN_RUNNING || domState == lv.DOMAIN_PAUSED || domState == lv.DOMAIN_SHUTDOWN {
+		err = dom.DestroyFlags(lv.DOMAIN_DESTROY_GRACEFUL)
 		if err != nil {
 			if domainerrors.IsNotFound(err) {
 				return nil
@@ -2675,7 +2675,7 @@ func (l *LibvirtDomainManager) DeleteVMI(vmi *v1.VirtualMachineInstance) error {
 	}
 	defer dom.Free()
 
-	err = dom.UndefineFlags(libvirt.DOMAIN_UNDEFINE_KEEP_NVRAM | libvirt.DOMAIN_UNDEFINE_CHECKPOINTS_METADATA)
+	err = dom.UndefineFlags(lv.DOMAIN_UNDEFINE_KEEP_NVRAM | lv.DOMAIN_UNDEFINE_CHECKPOINTS_METADATA)
 	if err != nil {
 		log.Log.Object(vmi).Reason(err).Error("Undefining the domain failed.")
 		return err
@@ -2686,7 +2686,7 @@ func (l *LibvirtDomainManager) DeleteVMI(vmi *v1.VirtualMachineInstance) error {
 
 func (l *LibvirtDomainManager) ListAllDomains() ([]*api.Domain, error) {
 
-	doms, err := l.virConn.ListAllDomains(libvirt.CONNECT_LIST_DOMAINS_ACTIVE | libvirt.CONNECT_LIST_DOMAINS_INACTIVE)
+	doms, err := l.virConn.ListAllDomains(lv.CONNECT_LIST_DOMAINS_ACTIVE | lv.CONNECT_LIST_DOMAINS_INACTIVE)
 	if err != nil {
 		return nil, err
 	}
@@ -2822,8 +2822,8 @@ func (l *LibvirtDomainManager) getDeviceAliasMap() map[string]string {
 }
 
 func (l *LibvirtDomainManager) getDomainStats() ([]*stats.DomainStats, error) {
-	statsTypes := libvirt.DOMAIN_STATS_BALLOON | libvirt.DOMAIN_STATS_CPU_TOTAL | libvirt.DOMAIN_STATS_VCPU | libvirt.DOMAIN_STATS_INTERFACE | libvirt.DOMAIN_STATS_BLOCK | libvirt.DOMAIN_STATS_DIRTYRATE
-	flags := libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | libvirt.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
+	statsTypes := lv.DOMAIN_STATS_BALLOON | lv.DOMAIN_STATS_CPU_TOTAL | lv.DOMAIN_STATS_VCPU | lv.DOMAIN_STATS_INTERFACE | lv.DOMAIN_STATS_BLOCK | lv.DOMAIN_STATS_DIRTYRATE
+	flags := lv.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING | lv.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED | lv.CONNECT_GET_ALL_DOMAINS_STATS_NOWAIT
 
 	domstats, err := l.virConn.GetDomainStats(statsTypes, l.domainInfoStats, flags)
 	if err != nil {
@@ -2856,7 +2856,7 @@ func (l *LibvirtDomainManager) getDomainStats() ([]*stats.DomainStats, error) {
 }
 
 func (l *LibvirtDomainManager) getDomainDirtyRateStats(calculationDuration time.Duration) ([]*stats.DomainStatsDirtyRate, error) {
-	return l.virConn.GetDomainDirtyRate(calculationDuration, libvirt.DOMAIN_DIRTYRATE_MODE_PAGE_SAMPLING)
+	return l.virConn.GetDomainDirtyRate(calculationDuration, lv.DOMAIN_DIRTYRATE_MODE_PAGE_SAMPLING)
 }
 
 func formatPCIAddressStr(address *api.Address) string {
@@ -3145,7 +3145,7 @@ func (l *LibvirtDomainManager) GetScreenshot(vmi *v1.VirtualMachineInstance) (*c
 
 	// Primary display only; Flags are unused
 	// https://libvirt.org/html/libvirt-libvirt-domain.html#virDomainScreenshot
-	mime, err := dom.Screenshot(stream.UnderlyingStream(), 0, 0)
+	mime, err := dom.Screenshot(stream, 0, 0)
 	if err != nil {
 		log.Log.Object(vmi).Reason(err).Error("Failed to call libvirt's Screenshot API")
 		return nil, err
@@ -3243,7 +3243,7 @@ func (l *LibvirtDomainManager) InjectLaunchSecret(vmi *v1.VirtualMachineInstance
 	}
 	defer dom.Free()
 
-	domainLaunchSecurityStateParameters := &libvirt.DomainLaunchSecurityStateParameters{
+	domainLaunchSecurityStateParameters := &lv.DomainLaunchSecurityStateParameters{
 		SEVSecret:          sevSecretOptions.Secret,
 		SEVSecretSet:       true,
 		SEVSecretHeader:    sevSecretOptions.Header,
@@ -3410,14 +3410,14 @@ func isDomainPaused(dom cli.VirDomain) (bool, error) {
 		util.ConvReason(status, reason) == api.ReasonPausedUser, nil
 }
 
-func getDomainCreateFlags(vmi *v1.VirtualMachineInstance) libvirt.DomainCreateFlags {
-	flags := libvirt.DOMAIN_NONE
+func getDomainCreateFlags(vmi *v1.VirtualMachineInstance) lv.DomainCreateFlags {
+	flags := lv.DOMAIN_NONE
 
 	if vmi.ShouldStartPaused() {
-		flags |= libvirt.DOMAIN_START_PAUSED
+		flags |= lv.DOMAIN_START_PAUSED
 	}
 	if vmi.IsCPUDedicated() && vmi.Spec.Domain.CPU.IsolateEmulatorThread {
-		flags |= libvirt.DOMAIN_START_PAUSED
+		flags |= lv.DOMAIN_START_PAUSED
 	}
 	return flags
 }
@@ -3484,20 +3484,20 @@ func AgentDataCommandTTLKeys() []string {
 
 func isAgentCommandNotSupported(err error) bool {
 	return hasLibvirtErrorCode(err,
-		libvirt.ERR_ARGUMENT_UNSUPPORTED,
-		libvirt.ERR_OPERATION_UNSUPPORTED,
-		libvirt.ERR_NO_SUPPORT,
+		lv.ERR_ARGUMENT_UNSUPPORTED,
+		lv.ERR_OPERATION_UNSUPPORTED,
+		lv.ERR_NO_SUPPORT,
 	)
 }
 
 // isAgentCommandFailed detects VIR_ERR_AGENT_COMMAND_FAILED, which libvirt
 // returns whenever the guest agent rejects a command
 func isAgentCommandFailed(err error) bool {
-	return hasLibvirtErrorCode(err, libvirt.ERR_AGENT_COMMAND_FAILED)
+	return hasLibvirtErrorCode(err, lv.ERR_AGENT_COMMAND_FAILED)
 }
 
-func hasLibvirtErrorCode(err error, codes ...libvirt.ErrorNumber) bool {
-	var libvirtErr libvirt.Error
+func hasLibvirtErrorCode(err error, codes ...lv.ErrorNumber) bool {
+	var libvirtErr lv.Error
 	if !errors.As(err, &libvirtErr) {
 		return false
 	}

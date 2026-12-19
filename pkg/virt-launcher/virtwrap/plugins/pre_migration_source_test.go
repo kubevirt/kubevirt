@@ -37,7 +37,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -47,10 +47,10 @@ import (
 	pluginsv1alpha1 "kubevirt.io/kubevirt/pkg/hooks/plugins/v1alpha1"
 )
 
-// exposedParams maps every libvirt.DomainMigrateParameters value field exposed to
+// exposedParams maps every lv.DomainMigrateParameters value field exposed to
 // PreMigrationSource hooks to the proto field it converts to. deniedParams lists
 // the fields deliberately not exposed, with the reason. Together they must cover
-// every field of libvirt.DomainMigrateParameters (the XxxSet presence flags follow
+// every field of lv.DomainMigrateParameters (the XxxSet presence flags follow
 // their value field), so a libvirt-go release adding a field fails the
 // exhaustiveness test below and forces an explicit decision.
 var exposedParams = map[string]string{
@@ -134,7 +134,7 @@ func (s *fakeHookSidecar) PreMigrationSource(ctx context.Context, req *pluginsv1
 }
 
 var _ = Describe("PreMigrationSource hooks", func() {
-	const testFlags = libvirt.DomainMigrateFlags(0b1010)
+	const testFlags = lv.DomainMigrateFlags(0b1010)
 
 	var vmi *v1.VirtualMachineInstance
 
@@ -142,8 +142,8 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		vmi = &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "test-vmi", Namespace: "default"}}
 	})
 
-	baseParams := func() *libvirt.DomainMigrateParameters {
-		return &libvirt.DomainMigrateParameters{
+	baseParams := func() *lv.DomainMigrateParameters {
+		return &lv.DomainMigrateParameters{
 			URI: "unix:///migration-uri", URISet: true,
 			DestName: "dest-name", DestNameSet: true,
 			DestXML: "<domain>dest</domain>", DestXMLSet: true,
@@ -430,7 +430,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 				}, nil
 			})
 
-			params := &libvirt.DomainMigrateParameters{
+			params := &lv.DomainMigrateParameters{
 				URI: "unix:///migration-uri", URISet: true,
 				Compression: "zstd", CompressionSet: true,
 				MigrateDisks: []string{"vda"}, MigrateDisksSet: true,
@@ -448,16 +448,16 @@ var _ = Describe("PreMigrationSource hooks", func() {
 
 	Context("libvirt conversion", func() {
 		DescribeTable("round-trips the libvirt migration configuration",
-			func(params libvirt.DomainMigrateParameters) {
-				flags := libvirt.DomainMigrateFlags(0xdeadbeef)
+			func(params lv.DomainMigrateParameters) {
+				flags := lv.DomainMigrateFlags(0xdeadbeef)
 				request := libvirtConfigToProto(flags, &params)
 				Expect(request.Flags).To(Equal(uint64(flags)))
-				mergedFlags, mergedParams, err := mergeLibvirtConfig(0, &libvirt.DomainMigrateParameters{}, &pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: request.Params})
+				mergedFlags, mergedParams, err := mergeLibvirtConfig(0, &lv.DomainMigrateParameters{}, &pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: request.Params})
 				Expect(err).NotTo(HaveOccurred())
-				Expect(mergedFlags).To(Equal(libvirt.DomainMigrateFlags(0)))
+				Expect(mergedFlags).To(Equal(lv.DomainMigrateFlags(0)))
 				Expect(*mergedParams).To(Equal(params))
 			},
-			Entry("with every exposed field set to a distinct sentinel value", libvirt.DomainMigrateParameters{
+			Entry("with every exposed field set to a distinct sentinel value", lv.DomainMigrateParameters{
 				URI: "unix:///uri", URISet: true,
 				DestName: "dest-name", DestNameSet: true,
 				DestXML: "<domain>dest</domain>", DestXMLSet: true,
@@ -483,110 +483,110 @@ var _ = Describe("PreMigrationSource hooks", func() {
 				BandwidthAvailSwitchover: 5678, BandwidthAvailSwitchoverSet: true,
 				MigrateDisksTargetZero: []string{"vdc"}, MigrateDisksTargetZeroSet: true,
 			}),
-			Entry("with no field set", libvirt.DomainMigrateParameters{}),
+			Entry("with no field set", lv.DomainMigrateParameters{}),
 		)
 
 		DescribeTable("merges a hook response into the current configuration",
-			func(current libvirt.DomainMigrateParameters, response *pluginsv1alpha1.LibvirtMigrationConfigChanges, expected libvirt.DomainMigrateParameters, expectedFlags libvirt.DomainMigrateFlags) {
+			func(current lv.DomainMigrateParameters, response *pluginsv1alpha1.LibvirtMigrationConfigChanges, expected lv.DomainMigrateParameters, expectedFlags lv.DomainMigrateFlags) {
 				flags, merged, err := mergeLibvirtConfig(testFlags, &current, response)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(*merged).To(Equal(expected))
 				Expect(flags).To(Equal(expectedFlags))
 			},
 			Entry("keeps a string parameter the response leaves unset",
-				libvirt.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{},
-				libvirt.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
 				testFlags),
 			Entry("overrides a string parameter",
-				libvirt.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{Compression: testOptionalString("xbzrle")}},
-				libvirt.DomainMigrateParameters{Compression: "xbzrle", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "xbzrle", CompressionSet: true},
 				testFlags),
 			Entry("sets a string parameter to the empty string",
-				libvirt.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{Compression: testOptionalString("")}},
-				libvirt.DomainMigrateParameters{Compression: "", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "", CompressionSet: true},
 				testFlags),
 			Entry("removes a string parameter with an empty wrapper",
-				libvirt.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
+				lv.DomainMigrateParameters{Compression: "zstd", CompressionSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{Compression: testEmptyString()}},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags),
 			Entry("keeps an int parameter the response leaves unset",
-				libvirt.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{},
-				libvirt.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
 				testFlags),
 			Entry("overrides an int parameter",
-				libvirt.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{ParallelConnections: testOptionalInt32(4)}},
-				libvirt.DomainMigrateParameters{ParallelConnections: 4, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 4, ParallelConnectionsSet: true},
 				testFlags),
 			Entry("sets an int parameter to zero",
-				libvirt.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{ParallelConnections: testOptionalInt32(0)}},
-				libvirt.DomainMigrateParameters{ParallelConnections: 0, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 0, ParallelConnectionsSet: true},
 				testFlags),
 			Entry("removes an int parameter with an empty wrapper",
-				libvirt.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
+				lv.DomainMigrateParameters{ParallelConnections: 2, ParallelConnectionsSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{ParallelConnections: testEmptyInt32()}},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags),
 			Entry("keeps a uint64 parameter the response leaves unset",
-				libvirt.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{},
-				libvirt.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
 				testFlags),
 			Entry("overrides a uint64 parameter",
-				libvirt.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{Bandwidth: testOptionalUint64(5678)}},
-				libvirt.DomainMigrateParameters{Bandwidth: 5678, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 5678, BandwidthSet: true},
 				testFlags),
 			Entry("sets a uint64 parameter to zero",
-				libvirt.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{Bandwidth: testOptionalUint64(0)}},
-				libvirt.DomainMigrateParameters{Bandwidth: 0, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 0, BandwidthSet: true},
 				testFlags),
 			Entry("removes a uint64 parameter with an empty wrapper",
-				libvirt.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
+				lv.DomainMigrateParameters{Bandwidth: 1234, BandwidthSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{Bandwidth: testEmptyUint64()}},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags),
 			Entry("keeps a list parameter the response leaves unset",
-				libvirt.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
+				lv.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{},
-				libvirt.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
+				lv.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
 				testFlags),
 			Entry("overrides a list parameter",
-				libvirt.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
+				lv.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{MigrateDisks: testStringList("vdb", "vdc")}},
-				libvirt.DomainMigrateParameters{MigrateDisks: []string{"vdb", "vdc"}, MigrateDisksSet: true},
+				lv.DomainMigrateParameters{MigrateDisks: []string{"vdb", "vdc"}, MigrateDisksSet: true},
 				testFlags),
 			Entry("removes a list parameter with an empty list",
-				libvirt.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
+				lv.DomainMigrateParameters{MigrateDisks: []string{"vda"}, MigrateDisksSet: true},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{Params: &pluginsv1alpha1.LibvirtDomainMigrateParameters{MigrateDisks: testStringList()}},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags),
 			Entry("keeps the flags the response leaves unset",
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags),
 			Entry("sets flag bits",
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{SetFlags: 1 << 5},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags|1<<5),
 			Entry("clears flag bits",
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{ClearFlags: 0b0010},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				testFlags&^0b0010),
 			Entry("sets and clears different bits together",
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				&pluginsv1alpha1.LibvirtMigrationConfigChanges{SetFlags: 1 << 5, ClearFlags: 0b0010},
-				libvirt.DomainMigrateParameters{},
+				lv.DomainMigrateParameters{},
 				(testFlags|1<<5)&^0b0010),
 			Entry("changes nothing on an empty response",
 				*baseParams(),
@@ -596,7 +596,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		)
 
 		It("rejects a response that sets and clears the same flag bit", func() {
-			_, _, err := mergeLibvirtConfig(testFlags, &libvirt.DomainMigrateParameters{}, &pluginsv1alpha1.LibvirtMigrationConfigChanges{SetFlags: 1 << 4, ClearFlags: 1<<4 | 1<<5})
+			_, _, err := mergeLibvirtConfig(testFlags, &lv.DomainMigrateParameters{}, &pluginsv1alpha1.LibvirtMigrationConfigChanges{SetFlags: 1 << 4, ClearFlags: 1<<4 | 1<<5})
 			Expect(err).To(MatchError(ContainSubstring("both set and cleared")))
 		})
 
@@ -631,7 +631,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		})
 
 		It("exposes or denies every libvirt migration parameter field", func() {
-			paramsType := reflect.TypeOf(libvirt.DomainMigrateParameters{})
+			paramsType := reflect.TypeOf(lv.DomainMigrateParameters{})
 			for i := 0; i < paramsType.NumField(); i++ {
 				field := paramsType.Field(i)
 				_, exposed := exposedParams[field.Name]
