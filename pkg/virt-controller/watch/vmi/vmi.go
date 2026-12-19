@@ -600,3 +600,34 @@ func (c *Controller) volumeStatusContainsVolumeAndPod(volumeStatus []virtv1.Volu
 	}
 	return false
 }
+
+func (c *Controller) requireResourceClaimUpdate(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) bool {
+
+	podResourceClaims := make(map[string]k8sv1.PodResourceClaim)
+	for _, podClaim := range pod.Spec.ResourceClaims {
+		podResourceClaims[podClaim.Name] = *podClaim.DeepCopy()
+	}
+	for _, vmiResourceClaims := range vmi.Spec.ResourceClaims {
+		podClaim, ok := podResourceClaims[vmiResourceClaims.Name]
+		if !ok {
+			continue
+		}
+		if podClaim.ResourceClaimTemplateName != nil &&
+			vmiResourceClaims.ResourceClaimTemplateName != nil &&
+			*(podClaim.ResourceClaimTemplateName) != *(vmiResourceClaims.ResourceClaimTemplateName) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Controller) syncResourceClaimUpdate(vmi *virtv1.VirtualMachineInstance) {
+	cm := controller.NewVirtualMachineInstanceConditionManager()
+	existingCondition := cm.GetCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
+
+	if existingCondition != nil && existingCondition.Status == k8sv1.ConditionTrue {
+		return
+	}
+
+	cm.UpdateCondition(vmi, newMigrationRequiredCondition(k8sv1.ConditionTrue))
+}
