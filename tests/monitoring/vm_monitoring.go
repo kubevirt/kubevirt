@@ -47,11 +47,13 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	virtcontroller "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-controller"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/events"
 	"kubevirt.io/kubevirt/tests/flags"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
+	kvconfig "kubevirt.io/kubevirt/tests/libkubevirt/config"
 	"kubevirt.io/kubevirt/tests/libmonitoring"
 	"kubevirt.io/kubevirt/tests/libnet"
 	"kubevirt.io/kubevirt/tests/libnode"
@@ -327,7 +329,13 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 		})
 	})
 
-	Context("VM dirty rate metrics", func() {
+	Context("VM dirty rate metrics", Serial, func() {
+		BeforeEach(func() {
+			// kubevirt_vmi_dirty_rate_bytes_per_second is only collected when
+			// continuous dirty rate sampling has been explicitly opted into.
+			kvconfig.EnableFeatureGate(featuregate.ContinuousDirtyRateMetric)
+		})
+
 		getDirtyRateMetricValue := func(vm *v1.VirtualMachine) float64 {
 			const dirtyRateMetric = "kubevirt_vmi_dirty_rate_bytes_per_second"
 			metricLabels := map[string]string{"name": vm.Name, "namespace": vm.Namespace}
