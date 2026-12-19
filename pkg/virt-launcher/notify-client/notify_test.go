@@ -129,7 +129,7 @@ var _ = Describe("Notify", func() {
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
 				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &libvirt.DomainEventLifecycle{Event: event}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &libvirt.DomainEventLifecycle{Event: event}}, client, deleteNotificationSent, nil, nil, nil, metadataCache(), false)
 
 				var eventReceived watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&eventReceived))
@@ -160,6 +160,7 @@ var _ = Describe("Notify", func() {
 				mockConn.ConnectionEXPECT().DomainEventDeviceRemovedRegister(gomock.Any()).Return(nil)
 				mockConn.ConnectionEXPECT().DomainEventMemoryDeviceSizeChangeRegister(gomock.Any()).Return(nil)
 				mockConn.ConnectionEXPECT().DomainEventJobCompletedRegister(gomock.Any()).Return(nil)
+				mockConn.ConnectionEXPECT().DomainEventRebootRegister(gomock.Any()).Return(nil)
 				mockConn.ConnectionEXPECT().AgentEventLifecycleRegister(gomock.Any()).Return(nil)
 
 				vmi := api2.NewMinimalVMI("test-vmi")
@@ -172,7 +173,6 @@ var _ = Describe("Notify", func() {
 					vmi,
 					"test_domain",
 					&agentStore,
-					10*time.Second,
 					10*time.Second,
 					10*time.Second,
 					10*time.Second,
@@ -201,7 +201,7 @@ var _ = Describe("Notify", func() {
 				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
 
 				// Exercises the reconnect handler's code path when domainCache is non-nil.
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, nil, nil, metadataCache(), false)
 
 				var event watch.Event
 				Eventually(eventChan, 2*time.Second).Should(Receive(&event))
@@ -219,7 +219,7 @@ var _ = Describe("Notify", func() {
 				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_NOSTATE, -1, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &libvirt.DomainEventLifecycle{Event: libvirt.DOMAIN_EVENT_UNDEFINED}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &libvirt.DomainEventLifecycle{Event: libvirt.DOMAIN_EVENT_UNDEFINED}}, client, deleteNotificationSent, nil, nil, nil, metadataCache(), false)
 
 				var event watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&event))
@@ -240,7 +240,7 @@ var _ = Describe("Notify", func() {
 			e.eventCallback(mockLib.VirtConnection, domain, libvirtEvent{Event: &libvirt.DomainEventLifecycle{
 				Event:  libvirt.DOMAIN_EVENT_STOPPED,
 				Detail: int(libvirt.DOMAIN_EVENT_STOPPED_MIGRATED),
-			}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
+			}}, client, deleteNotificationSent, nil, nil, nil, metadataCache(), false)
 
 			Expect(domain.Status.Reason).To(Equal(api.ReasonNonExistent))
 			Expect(domain.ObjectMeta.DeletionTimestamp).To(BeNil())
@@ -263,7 +263,7 @@ var _ = Describe("Notify", func() {
 						Operation: libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
 					},
 				},
-			}, client, deleteNotificationSent, nil, nil, nil, nil, mc, false)
+			}, client, deleteNotificationSent, nil, nil, nil, mc, false)
 
 			Expect(domain.Status.Reason).To(Equal(api.ReasonNonExistent))
 			Expect(domain.ObjectMeta.DeletionTimestamp).To(BeNil())
@@ -286,7 +286,7 @@ var _ = Describe("Notify", func() {
 					},
 				}
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, interfaceStatus, nil, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, interfaceStatus, nil, nil, metadataCache(), false)
 
 				var event watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&event))
@@ -311,7 +311,7 @@ var _ = Describe("Notify", func() {
 					Name: guestOsName,
 				}
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, &osInfoStatus, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, &osInfoStatus, nil, metadataCache(), false)
 
 				var event watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&event))
@@ -320,7 +320,7 @@ var _ = Describe("Notify", func() {
 				Expect(equality.Semantic.DeepEqual(osInfoStatus, newOSStatus)).To(BeTrue())
 			})
 
-		It("should update Guest FSFreeze status",
+		It("should update Guest FSFreeze status as frozen",
 			func() {
 				domain := api.NewMinimalDomain("test")
 				x, err := xml.Marshal(domain.Spec)
@@ -330,19 +330,65 @@ var _ = Describe("Notify", func() {
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
 				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
 
-				fsFrozenStatus := "frozen"
-				fsFreezeStatus := api.FSFreeze{
-					Status: fsFrozenStatus,
-				}
+				cache := metadataCache()
+				cache.FSFreezeStatus.Store(api.FSFreeze{Status: api.FSFrozen})
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, nil, nil, &fsFreezeStatus, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, nil, nil, cache, false)
 
 				var event watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&event))
 				newDomain, _ := event.Object.(*api.Domain)
-				newFSFreezeStatus := newDomain.Status.FSFreezeStatus
-				Expect(equality.Semantic.DeepEqual(fsFreezeStatus, newFSFreezeStatus)).To(BeTrue())
+				Expect(newDomain.Status.FSFreezeStatus.Status).To(Equal(api.FSFrozen))
 			})
+
+		It("should update Guest FSFreeze status as thawed",
+			func() {
+				domain := api.NewMinimalDomain("test")
+				x, err := xml.Marshal(domain.Spec)
+				Expect(err).ToNot(HaveOccurred())
+				mockLibvirt.DomainEXPECT().Free()
+				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, -1, nil)
+				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+
+				cache := metadataCache()
+				cache.FSFreezeStatus.Store(api.FSFreeze{Status: api.FSThawed})
+
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, nil, nil, cache, false)
+
+				var event watch.Event
+				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&event))
+				newDomain, _ := event.Object.(*api.Domain)
+				Expect(newDomain.Status.FSFreezeStatus.Status).To(Equal(api.FSThawed))
+			})
+
+		It("should update Guest FSFreeze status as thawed when the domain reboots", func() {
+			ctrl := gomock.NewController(GinkgoT())
+			mockConn := testing.NewLibvirt(ctrl)
+
+			var rebootCallback libvirt.DomainEventGenericCallback
+			mockConn.ConnectionEXPECT().DomainEventLifecycleRegister(gomock.Any()).Return(nil)
+			mockConn.ConnectionEXPECT().DomainEventDeviceAddedRegister(gomock.Any()).Return(nil)
+			mockConn.ConnectionEXPECT().DomainEventDeviceRemovedRegister(gomock.Any()).Return(nil)
+			mockConn.ConnectionEXPECT().DomainEventMemoryDeviceSizeChangeRegister(gomock.Any()).Return(nil)
+			mockConn.ConnectionEXPECT().DomainEventJobCompletedRegister(gomock.Any()).Return(nil)
+			mockConn.ConnectionEXPECT().DomainEventRebootRegister(gomock.Any()).DoAndReturn(
+				func(callback libvirt.DomainEventGenericCallback) error {
+					rebootCallback = callback
+					return nil
+				})
+			mockConn.ConnectionEXPECT().AgentEventLifecycleRegister(gomock.Any()).Return(nil)
+
+			cache := metadataCache()
+			cache.FSFreezeStatus.Store(api.FSFreeze{Status: api.FSFrozen})
+			Expect(registerLibvirtCallbacks(make(chan libvirtEvent, 1), cache, "test", mockConn.VirtConnection)).To(Succeed())
+
+			Expect(rebootCallback).ToNot(BeNil())
+			rebootCallback(nil, nil)
+
+			fsFreeze, _ := cache.FSFreezeStatus.Load()
+			Expect(fsFreeze.Status).To(Equal(api.FSThawed))
+		})
 
 		It("should consolidate I/O error status and Agent updates into a single watch event", func() {
 			faultDisk := []libvirt.DomainDiskError{
@@ -371,7 +417,7 @@ var _ = Describe("Notify", func() {
 			metadataCache := metadata.NewCache()
 			metadataCache.UID.Set("1234")
 			interfaceStatus := []api.InterfaceStatus{{Ip: "10.0.0.1", InterfaceName: "eth0"}}
-			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent, interfaceStatus, nil, vmi, nil, metadataCache, false)
+			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent, interfaceStatus, nil, vmi, metadataCache, false)
 
 			var event watch.Event
 			Eventually(eventChan, 2*time.Second).Should(Receive(&event))
@@ -420,7 +466,7 @@ var _ = Describe("Notify", func() {
 			vmi.UID = "4321"
 			vmiStore.Add(vmi)
 
-			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent, client, deleteNotificationSent, nil, nil, vmi, nil, metadataCache, false)
+			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent, client, deleteNotificationSent, nil, nil, vmi, metadataCache, false)
 			backupMeta, ok := metadataCache.Backup.Load()
 			Expect(ok).To(BeTrue())
 			Expect(backupMeta.Completed).To(BeTrue())
@@ -547,7 +593,7 @@ var _ = Describe("Notify", func() {
 			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
 
 			e.eventCallback(mockLib.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent,
-				nil, nil, nil, nil, metadataCache, false)
+				nil, nil, nil, metadataCache, false)
 
 			var event watch.Event
 			Eventually(eventChan, 2*time.Second).Should(Receive(&event))
@@ -581,7 +627,7 @@ var _ = Describe("Notify", func() {
 			})
 
 			e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{},
-				client, deleteNotificationSent, nil, nil, nil, nil, metadataCache, false)
+				client, deleteNotificationSent, nil, nil, nil, metadataCache, false)
 
 			var event watch.Event
 			Eventually(eventChan, 2*time.Second).Should(Receive(&event))
@@ -637,7 +683,7 @@ var _ = Describe("Notify", func() {
 
 			for range 2 {
 				e.eventCallback(mockLib.VirtConnection, domain, notification, client, deleteNotificationSent,
-					nil, nil, nil, nil, metadataCache, false)
+					nil, nil, nil, metadataCache, false)
 
 				var event watch.Event
 				Eventually(eventChan, 2*time.Second).Should(Receive(&event))
@@ -757,7 +803,7 @@ var _ = Describe("Notify", func() {
 			eventReason := "IOerror"
 			eventMessage := "VM Paused due to not enough space on volume: "
 			metadataCache := metadata.NewCache()
-			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent, nil, nil, vmi, nil, metadataCache, false)
+			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent, nil, nil, vmi, metadataCache, false)
 			Expect(recorder.Events).To(Receive(Equal(fmt.Sprintf("%s %s %s involvedObject{kind=VirtualMachineInstance,apiVersion=kubevirt.io/v1}", eventType, eventReason, eventMessage))))
 		})
 

@@ -450,7 +450,7 @@ func newLibvirtDomainManager(
 		for cmd, ttl := range agentDataCommandTTLs {
 			reCalcFunc := func() (string, error) {
 				data, err := connection.QemuAgentCommand(`{"execute":"`+cmd+`"}`, domainName)
-				if isAgentCommandNotSupported(err) || isAgentCommandFailed(err) {
+				if isAgentCommandNotSupported(err) || domainerrors.IsAgentCommandFailed(err) {
 					// The guest agent rejected the command, most commonly
 					// because it does not implement it (for example
 					// guest-get-devices on non-Windows guests). Treat it as an
@@ -3007,18 +3007,15 @@ func (l *LibvirtDomainManager) GetGuestInfo() v1.VirtualMachineInstanceGuestAgen
 	sysInfo := l.agentData.GetSysInfo()
 	fsInfo := l.agentData.GetFS(10)
 	userInfo := l.agentData.GetUsers(10)
-	var fsFreezestatus api.FSFreeze
-	if status := l.agentData.GetFSFreezeStatus(); status != nil {
-		fsFreezestatus = *status
-	}
-
 	gaInfo := l.agentData.GetGA()
+
+	fsFreeze, _ := l.metadataCache.FSFreezeStatus.Load()
 
 	guestInfo := v1.VirtualMachineInstanceGuestAgentInfo{
 		GAVersion:         gaInfo.Version,
 		SupportedCommands: gaInfo.SupportedCommands,
 		Hostname:          sysInfo.Hostname,
-		FSFreezeStatus:    fsFreezestatus.Status,
+		FSFreezeStatus:    fsFreeze.Status,
 		OS: v1.VirtualMachineInstanceGuestOSInfo{
 			Name:          sysInfo.OSInfo.Name,
 			KernelRelease: sysInfo.OSInfo.KernelRelease,
@@ -3488,12 +3485,6 @@ func isAgentCommandNotSupported(err error) bool {
 		libvirt.ERR_OPERATION_UNSUPPORTED,
 		libvirt.ERR_NO_SUPPORT,
 	)
-}
-
-// isAgentCommandFailed detects VIR_ERR_AGENT_COMMAND_FAILED, which libvirt
-// returns whenever the guest agent rejects a command
-func isAgentCommandFailed(err error) bool {
-	return hasLibvirtErrorCode(err, libvirt.ERR_AGENT_COMMAND_FAILED)
 }
 
 func hasLibvirtErrorCode(err error, codes ...libvirt.ErrorNumber) bool {
