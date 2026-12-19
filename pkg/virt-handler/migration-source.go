@@ -474,14 +474,10 @@ func (c *MigrationSourceController) migrateVMI(vmi *v1.VirtualMachineInstance, d
 		applyExperimentalMigrationDefaults(migrationConfiguration)
 		stallDetector := migrationConfiguration.ExperimentalMigrationOptions.StallDetector
 		options.StallDetectorOptions = &cmdclient.StallDetectorOptions{
-			StallMargin:               *stallDetector.StallMargin,
-			StallProgressTimeout:      *stallDetector.StallProgressTimeout,
-			SwitchoverTimeout:         *stallDetector.SwitchoverTimeout,
-			EwmaAlpha:                 *stallDetector.EwmaAlpha,
-			PrecopyPossibleFactor:     *stallDetector.PrecopyPossibleFactor,
-			PatienceWindowDecayFactor: *stallDetector.PatienceWindowDecayFactor,
-			SearchLocalMinima:         *stallDetector.SearchLocalMinima,
-			CompletionTimeoutFactor:   *stallDetector.CompletionTimeoutFactor,
+			StallMargin:             *stallDetector.StallMargin,
+			StallProgressTimeout:    *stallDetector.StallProgressTimeout,
+			SearchLocalMinima:       *stallDetector.SearchLocalMinima,
+			CompletionTimeoutFactor: *stallDetector.CompletionTimeoutFactor,
 		}
 	}
 
@@ -581,18 +577,6 @@ func applyStallDetectorDefaults(sd *v1.StallDetectorOptions) *v1.StallDetectorOp
 	}
 	if sd.StallProgressTimeout == nil {
 		sd.StallProgressTimeout = pointer.P(virtconfig.DefaultStallProgressTimeout)
-	}
-	if sd.SwitchoverTimeout == nil {
-		sd.SwitchoverTimeout = pointer.P(virtconfig.DefaultSwitchoverTimeout)
-	}
-	if sd.EwmaAlpha == nil {
-		sd.EwmaAlpha = new(resource.MustParse(virtconfig.DefaultEwmaAlpha))
-	}
-	if sd.PrecopyPossibleFactor == nil {
-		sd.PrecopyPossibleFactor = new(resource.MustParse(virtconfig.DefaultPrecopyPossibleFactor))
-	}
-	if sd.PatienceWindowDecayFactor == nil {
-		sd.PatienceWindowDecayFactor = new(resource.MustParse(virtconfig.DefaultPatienceWindowDecayFactor))
 	}
 	if sd.SearchLocalMinima == nil {
 		sd.SearchLocalMinima = pointer.P(virtconfig.DefaultSearchLocalMinima)
