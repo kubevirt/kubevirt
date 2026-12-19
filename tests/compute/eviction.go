@@ -45,8 +45,12 @@ import (
 )
 
 var _ = Describe(SIG("Eviction", func() {
-
 	It("should not shutdown VM", func() {
+		const (
+			evictionErrorBufferSize = 5
+			evictionRetryInterval   = 500 * time.Millisecond
+		)
+
 		vmi := libvmifact.NewAlpine(
 			libvmi.WithEvictionStrategy(v1.EvictionStrategyExternal),
 			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
@@ -62,7 +66,7 @@ var _ = Describe(SIG("Eviction", func() {
 		_, cancel := context.WithCancel(ctx)
 		defer cancel()
 		errChan := make(chan error)
-		errors := make(chan error, 5)
+		errors := make(chan error, evictionErrorBufferSize)
 
 		go func() {
 			virtClient := kubevirt.Client()
@@ -71,7 +75,7 @@ var _ = Describe(SIG("Eviction", func() {
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(500 * time.Millisecond):
+				case <-time.After(evictionRetryInterval):
 				}
 
 				err := virtClient.CoreV1().Pods(pod.Namespace).EvictV1(ctx, &policy.Eviction{
@@ -94,7 +98,6 @@ var _ = Describe(SIG("Eviction", func() {
 				}
 
 			}
-
 		}()
 		Eventually(matcher.ThisVMI(vmi)).WithTimeout(time.Minute).WithPolling(20 * time.Second).Should(
 			gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
@@ -108,7 +111,6 @@ var _ = Describe(SIG("Eviction", func() {
 		for i := range 3 {
 			Eventually(errors).WithTimeout(3*time.Second).WithPolling(time.Second).
 				Should(Receive(MatchError(ContainSubstring("Evacuation in progress"))), fmt.Sprintf("Failed in iteration %d", i+1))
-
 		}
 
 		Expect(matcher.ThisVMI(vmi)()).To(matcher.BeRunning())

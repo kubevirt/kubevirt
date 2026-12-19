@@ -40,9 +40,7 @@ import (
 )
 
 var _ = Describe(SIG("VMIDefaults", func() {
-
 	Context("Disk defaults", decorators.WgS390x, func() {
-
 		It("[test_id:4115]Should be applied to VMIs", func() {
 			// create VMI with missing disk target
 			vmi := libvmi.New(
@@ -52,21 +50,23 @@ var _ = Describe(SIG("VMIDefaults", func() {
 				libvmi.WithContainerDisk("testdisk", "dummy"),
 			)
 
-			_, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), vmi, metav1.CreateOptions{})
+			_, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(), vmi, metav1.CreateOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 
-			newVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+			newVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(
+				context.Background(), vmi.Name, metav1.GetOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 
 			disk := newVMI.Spec.Domain.Devices.Disks[0]
 			Expect(disk.Disk).ToNot(BeNil(), "DiskTarget should not be nil")
 			Expect(disk.Disk.Bus).ToNot(BeEmpty(), "DiskTarget's bus should not be empty")
 		})
-
 	})
 
 	Context("Runtime defaults", decorators.WgS390x, func() {
-
 		It("[test_id:4556]should apply input, balloon, and mergeable memory defaults", func() {
 			By("Creating a VirtualMachine with default guestless template")
 			vm := libvmi.NewVirtualMachine(
@@ -101,7 +101,5 @@ var _ = Describe(SIG("VMIDefaults", func() {
 			By("Checking that guest RAM is mergeable by default")
 			expectGuestRAMMergeable(vmi, true)
 		})
-
 	})
-
 }))
