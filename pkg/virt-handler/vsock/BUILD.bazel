@@ -47,5 +47,6 @@ go_test(
         "//vendor/github.com/moby/sys/mountinfo:go_default_library",
         "//vendor/github.com/onsi/ginkgo/v2:go_default_library",
         "//vendor/github.com/onsi/gomega:go_default_library",
+        "//vendor/golang.org/x/sys/unix:go_default_library",
     ],
 )
