@@ -19,13 +19,9 @@
 
 set -e
 
-paths=""
-while IFS= read -r line; do
-    # read directory from the file and append a wildcard
-    paths+="${line}/... "
-done <hack/linter/lint-paths.txt
-
-golangci-lint run --timeout 20m --verbose ${paths}
+source hack/linter/lint-paths.sh
+build_lint_paths
+golangci-lint run --timeout 20m --verbose "${lint_paths[@]}"
 golangci-lint run --config hack/linter/.golangci-qemu-monitor.yml --timeout 10m --verbose \
     $(go list -e -f '{{if or .CgoFiles (not .CFiles)}}{{.Dir}}{{end}}' ./cmd/... ./pkg/...)
 golangci-lint run --default=none --enable=ginkgolinter --timeout 10m --verbose --no-config \
