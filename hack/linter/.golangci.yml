@@ -188,7 +188,6 @@ linters:
     paths:
       - tests/compute/cex_dra\.go$
       - tests/compute/console\.go$
-      - tests/compute/cpu\.go$
       - tests/compute/credentials\.go$
       - tests/compute/domain_resilience\.go$
       - tests/compute/dra\.go$
@@ -229,7 +228,6 @@ formatters:
     paths:
       - tests/compute/cex_dra\.go$
       - tests/compute/console\.go$
-      - tests/compute/cpu\.go$
       - tests/compute/credentials\.go$
       - tests/compute/domain_resilience\.go$
       - tests/compute/dra\.go$
