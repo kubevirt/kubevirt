@@ -114,6 +114,16 @@ var _ = Describe("Overlay recovery", func() {
 		expectOnOverlay("data", api.DiskSource{File: "/base/data.img"}, "file")
 	})
 
+	// A crash between the retirement of an overlay and its removal
+	It("should start a disk with a retired overlay on its base image", func() {
+		overlay := overlayPath(dir, "root")
+		Expect(os.Rename(overlay, overlay+retiredOverlaySuffix)).To(Succeed())
+
+		Expect(recoverOverlayDisks(domain, dir)).To(Succeed())
+		Expect(diskOf("root")).To(Equal(fileDisk("root", "vdb", "/base/root.img")))
+		expectOnOverlay("data", api.DiskSource{File: "/base/data.img"}, "file")
+	})
+
 	It("should keep a block device as the backing image of its overlay", func() {
 		domain.Spec.Devices.Disks[0].Type = "block"
 		domain.Spec.Devices.Disks[0].Source = api.DiskSource{Dev: "/dev/data"}
