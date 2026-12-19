@@ -243,7 +243,7 @@ func (admitter *VMRestoreAdmitter) validateVolumeOverrides(ctx context.Context, 
 		if override.RestoreName == "" && override.Annotations == nil && override.Labels == nil {
 			causes = append(causes, metav1.StatusCause{
 				Type:    metav1.CauseTypeFieldValueRequired,
-				Message: fmt.Sprintf("must provide at least one overriden field"),
+				Message: fmt.Sprintf("must provide at least one overridden field"),
 				Field:   k8sfield.NewPath("spec").Child("volumeRestoreOverrides").Index(i).String(),
 			})
 		}
