@@ -19,6 +19,9 @@
 package dhcp
 
 import (
+	"os"
+	"path/filepath"
+
 	"github.com/vishvananda/netlink"
 	"go.uber.org/mock/gomock"
 
@@ -50,6 +53,10 @@ var _ = Describe("Bridge DHCP configurator", func() {
 		dutils.MockDefaultOwnershipManager()
 		ctrl = gomock.NewController(GinkgoT())
 		mockHandler = netdriver.NewMockNetworkHandler(ctrl)
+
+		// The DHCP cache is located beneath the root filesystem of the virt-launcher, which always exists.
+		Expect(cacheCreator.New("")).NotTo(BeNil())
+		Expect(os.MkdirAll(filepath.Join(cacheCreator.tmpDir, "proc", launcherPID, "root"), 0o750)).To(Succeed())
 	})
 
 	AfterEach(func() {
