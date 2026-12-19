@@ -160,6 +160,9 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 			compute.CPUWithCrossArchEmulation(c.AllowCrossArchEmulation),
 			compute.CPUWithMemfdSupported(c.Architecture.IsMemfdSupported()),
 		),
+		compute.NewIOMMUDomainConfigurator(
+			compute.IOMMUWithHotplugSupported(c.Architecture.SupportCPUHotplug()),
+		),
 		compute.NewIOThreadsDomainConfigurator(uint(ioThreadCount)),
 		compute.MemoryConfigurator{},
 		compute.NewMemoryBackingConfigurator(c.Architecture.IsMemfdSupported()),
