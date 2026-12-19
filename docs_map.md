@@ -71,6 +71,7 @@ Index of all documentation files under docs/, grouped by directory.
 
 - [network/network-binding-mechanisms.md](docs/network/network-binding-mechanisms.md)
 - [network/network-binding-plugin.md](docs/network/network-binding-plugin.md)
+- [network/networking-overview.md](docs/network/networking-overview.md)
 - [network/ordinal-naming-scheme-upgrade.md](docs/network/ordinal-naming-scheme-upgrade.md)
 - [network/sriov.md](docs/network/sriov.md)
 
