@@ -20,14 +20,15 @@
 package purego
 
 import (
-	golibvirt "github.com/digitalocean/go-libvirt"
+	libvirt "github.com/vladikr/go-libvirt"
+
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
-func guestInfoFromParams(params []golibvirt.TypedParam) *lv.DomainGuestInfo {
+func guestInfoFromParams(params []libvirt.Param) *lv.DomainGuestInfo {
 	info := &lv.DomainGuestInfo{}
-	userCount := indexedCount(params, golibvirt.DomainGuestInfoUserCount)
-	ifCount := indexedCount(params, golibvirt.DomainGuestInfoIfCount)
+	userCount := indexedCount(params, "user.count")
+	ifCount := indexedCount(params, "if.count")
 	if userCount > 0 {
 		info.Users = make([]lv.DomainGuestInfoUser, userCount)
 	}
@@ -36,7 +37,7 @@ func guestInfoFromParams(params []golibvirt.TypedParam) *lv.DomainGuestInfo {
 	}
 	addrCounts := map[int]int{}
 	for _, param := range params {
-		if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoIfPrefix, golibvirt.DomainGuestInfoIfSuffixAddrCount); ok {
+		if n, ok := indexOf(param.Field, "if.", ".addr.count"); ok {
 			if count, ok := intParam(param.Value); ok && count > 0 {
 				addrCounts[n] = count
 			}
@@ -53,76 +54,76 @@ func guestInfoFromParams(params []golibvirt.TypedParam) *lv.DomainGuestInfo {
 	return info
 }
 
-func applyGuestInfo(info *lv.DomainGuestInfo, param golibvirt.TypedParam) {
+func applyGuestInfo(info *lv.DomainGuestInfo, param libvirt.Param) {
 	switch param.Field {
-	case golibvirt.DomainGuestInfoHostnameHostname:
+	case "hostname":
 		info.Hostname, info.HostnameSet = stringParam(param.Value)
 		return
-	case golibvirt.DomainGuestInfoOsID:
+	case "os.id":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.ID, os.IDSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsName:
+	case "os.name":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.Name, os.NameSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsPrettyName:
+	case "os.pretty-name":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.PrettyName, os.PrettyNameSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsVersion:
+	case "os.version":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.Version, os.VersionSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsVersionID:
+	case "os.version-id":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.VersionID, os.VersionIDSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsKernelRelease:
+	case "os.kernel-release":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.KernelRelease, os.KernelReleaseSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsKernelVersion:
+	case "os.kernel-version":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.KernelVersion, os.KernelVersionSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoOsMachine:
+	case "os.machine":
 		setOS(info, func(os *lv.DomainGuestInfoOS) { os.Machine, os.MachineSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoTimezoneName:
+	case "timezone.name":
 		setTimeZone(info, func(zone *lv.DomainGuestInfoTimeZone) { zone.Name, zone.NameSet = stringParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoTimezoneOffset:
+	case "timezone.offset":
 		setTimeZone(info, func(zone *lv.DomainGuestInfoTimeZone) {
 			if value, ok := intParam(param.Value); ok {
 				zone.Offset, zone.OffsetSet = value, true
 			}
 		})
 		return
-	case golibvirt.DomainGuestInfoLoad1m:
+	case "load.1m":
 		setLoad(info, func(load *lv.DomainGuestInfoLoad) { load.Load1M, load.Load1MSet = floatParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoLoad5m:
+	case "load.5m":
 		setLoad(info, func(load *lv.DomainGuestInfoLoad) { load.Load5M, load.Load5MSet = floatParam(param.Value) })
 		return
-	case golibvirt.DomainGuestInfoLoad15m:
+	case "load.15m":
 		setLoad(info, func(load *lv.DomainGuestInfoLoad) { load.Load15M, load.Load15MSet = floatParam(param.Value) })
 		return
 	}
-	if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoUserPrefix, golibvirt.DomainGuestInfoUserSuffixName); ok {
+	if n, ok := indexOf(param.Field, "user.", ".name"); ok {
 		info.Users = grow(info.Users, n)
 		info.Users[n].Name, info.Users[n].NameSet = stringParam(param.Value)
 		return
 	}
-	if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoUserPrefix, golibvirt.DomainGuestInfoUserSuffixDomain); ok {
+	if n, ok := indexOf(param.Field, "user.", ".domain"); ok {
 		info.Users = grow(info.Users, n)
 		info.Users[n].Domain, info.Users[n].DomainSet = stringParam(param.Value)
 		return
 	}
-	if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoUserPrefix, golibvirt.DomainGuestInfoUserSuffixLoginTime); ok {
+	if n, ok := indexOf(param.Field, "user.", ".login-time"); ok {
 		info.Users = grow(info.Users, n)
 		info.Users[n].LoginTime, info.Users[n].LoginTimeSet = uintParam(param.Value)
 		return
 	}
-	if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoIfPrefix, golibvirt.DomainGuestInfoIfSuffixName); ok {
+	if n, ok := indexOf(param.Field, "if.", ".name"); ok {
 		info.Interfaces = grow(info.Interfaces, n)
 		info.Interfaces[n].Name, info.Interfaces[n].NameSet = stringParam(param.Value)
 		return
 	}
-	if n, ok := indexOf(param.Field, golibvirt.DomainGuestInfoIfPrefix, golibvirt.DomainGuestInfoIfSuffixHwaddr); ok {
+	if n, ok := indexOf(param.Field, "if.", ".hwaddr"); ok {
 		info.Interfaces = grow(info.Interfaces, n)
 		info.Interfaces[n].Hwaddr, info.Interfaces[n].HwaddrSet = stringParam(param.Value)
 		return
@@ -131,11 +132,11 @@ func applyGuestInfo(info *lv.DomainGuestInfo, param golibvirt.TypedParam) {
 		info.Interfaces = grow(info.Interfaces, iface)
 		info.Interfaces[iface].Addrs = grow(info.Interfaces[iface].Addrs, addr)
 		switch {
-		case hasSuffix(param.Field, golibvirt.DomainGuestInfoIfSuffixAddrSuffixType):
+		case hasSuffix(param.Field, ".type"):
 			info.Interfaces[iface].Addrs[addr].Type, info.Interfaces[iface].Addrs[addr].TypeSet = stringParam(param.Value)
-		case hasSuffix(param.Field, golibvirt.DomainGuestInfoIfSuffixAddrSuffixAddr):
+		case hasSuffix(param.Field, ".addr"):
 			info.Interfaces[iface].Addrs[addr].Addr, info.Interfaces[iface].Addrs[addr].AddrSet = stringParam(param.Value)
-		case hasSuffix(param.Field, golibvirt.DomainGuestInfoIfSuffixAddrSuffixPrefix):
+		case hasSuffix(param.Field, ".prefix"):
 			if value, ok := intParam(param.Value); ok && value >= 0 {
 				info.Interfaces[iface].Addrs[addr].Prefix = uint(value)
 				info.Interfaces[iface].Addrs[addr].PrefixSet = true
@@ -145,8 +146,8 @@ func applyGuestInfo(info *lv.DomainGuestInfo, param golibvirt.TypedParam) {
 }
 
 func addressIndex(field string) (int, int, bool) {
-	prefix := golibvirt.DomainGuestInfoIfPrefix
-	marker := golibvirt.DomainGuestInfoIfSuffixAddrPrefix
+	prefix := "if."
+	marker := ".addr."
 	if len(field) < len(prefix)+len(marker) || field[:len(prefix)] != prefix {
 		return 0, 0, false
 	}
@@ -157,9 +158,9 @@ func addressIndex(field string) (int, int, bool) {
 	}
 	addrText := after
 	for _, suffix := range []string{
-		golibvirt.DomainGuestInfoIfSuffixAddrSuffixType,
-		golibvirt.DomainGuestInfoIfSuffixAddrSuffixAddr,
-		golibvirt.DomainGuestInfoIfSuffixAddrSuffixPrefix,
+		".type",
+		".addr",
+		".prefix",
 	} {
 		if hasSuffix(addrText, suffix) {
 			addrText = addrText[:len(addrText)-len(suffix)]
@@ -227,29 +228,29 @@ func setLoad(info *lv.DomainGuestInfo, set func(*lv.DomainGuestInfoLoad)) {
 	set(info.Load)
 }
 
-func launchSecurityFromParams(params []golibvirt.TypedParam) *lv.DomainLaunchSecurityParameters {
+func launchSecurityFromParams(params []libvirt.Param) *lv.DomainLaunchSecurityParameters {
 	info := &lv.DomainLaunchSecurityParameters{}
 	for _, param := range params {
 		switch param.Field {
-		case golibvirt.DomainLaunchSecuritySevMeasurement:
+		case "sev-measurement":
 			info.SEVMeasurement, info.SEVMeasurementSet = stringParam(param.Value)
-		case golibvirt.DomainLaunchSecuritySevAPIMajor:
+		case "sev-api-major":
 			if value, ok := intParam(param.Value); ok && value >= 0 {
 				info.SEVAPIMajor, info.SEVAPIMajorSet = uint(value), true
 			}
-		case golibvirt.DomainLaunchSecuritySevAPIMinor:
+		case "sev-api-minor":
 			if value, ok := intParam(param.Value); ok && value >= 0 {
 				info.SEVAPIMinor, info.SEVAPIMinorSet = uint(value), true
 			}
-		case golibvirt.DomainLaunchSecuritySevBuildID:
+		case "sev-build-id":
 			if value, ok := intParam(param.Value); ok && value >= 0 {
 				info.SEVBuildID, info.SEVBuildIDSet = uint(value), true
 			}
-		case golibvirt.DomainLaunchSecuritySevPolicy:
+		case "sev-policy":
 			if value, ok := intParam(param.Value); ok && value >= 0 {
 				info.SEVPolicy, info.SEVPolicySet = uint(value), true
 			}
-		case golibvirt.DomainLaunchSecuritySevSnpPolicy:
+		case "sev-snp-policy":
 			if value, ok := uintParam(param.Value); ok {
 				info.SEVSNPPolicy, info.SEVSNPPolicySet = value, true
 			}
@@ -258,19 +259,19 @@ func launchSecurityFromParams(params []golibvirt.TypedParam) *lv.DomainLaunchSec
 	return info
 }
 
-func launchSecurityStateParams(params *lv.DomainLaunchSecurityStateParameters) []golibvirt.TypedParam {
+func launchSecurityStateParams(params *lv.DomainLaunchSecurityStateParameters) []libvirt.Param {
 	if params == nil {
 		return nil
 	}
-	var out []golibvirt.TypedParam
+	var out []libvirt.Param
 	if params.SEVSecretHeaderSet {
-		out = append(out, golibvirt.TypedParam{Field: golibvirt.DomainLaunchSecuritySevSecretHeader, Value: *golibvirt.NewTypedParamValueString(params.SEVSecretHeader)})
+		out = append(out, libvirt.Param{Field: "sev-secret-header", Value: params.SEVSecretHeader})
 	}
 	if params.SEVSecretSet {
-		out = append(out, golibvirt.TypedParam{Field: golibvirt.DomainLaunchSecuritySevSecret, Value: *golibvirt.NewTypedParamValueString(params.SEVSecret)})
+		out = append(out, libvirt.Param{Field: "sev-secret", Value: params.SEVSecret})
 	}
 	if params.SEVSecretSetAddressSet {
-		out = append(out, golibvirt.TypedParam{Field: golibvirt.DomainLaunchSecuritySevSecretSetAddress, Value: *golibvirt.NewTypedParamValueUllong(params.SEVSecretSetAddress)})
+		out = append(out, libvirt.Param{Field: "sev-secret-set-address", Value: uint64(params.SEVSecretSetAddress)})
 	}
 	return out
 }

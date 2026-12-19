@@ -23,7 +23,8 @@ import (
 	"errors"
 	"fmt"
 
-	golibvirt "github.com/digitalocean/go-libvirt"
+	libvirt "github.com/vladikr/go-libvirt"
+
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
@@ -39,14 +40,14 @@ func unsupported(method string) error {
 	return unsupportedError(method)
 }
 
-// asLibvirtError converts a go-libvirt RPC error into the lv.Error value
-// virtwrap already type-asserts. Error numbers match the libvirt headers both
-// clients are generated from, so ERR_NO_DOMAIN and the other codes compare equal.
+// asLibvirtError converts an RPC error into the lv.Error value virtwrap
+// already type-asserts. Error numbers match the libvirt headers, so
+// ERR_NO_DOMAIN and the other codes compare equal.
 func asLibvirtError(err error) error {
 	if err == nil {
 		return nil
 	}
-	var rpcErr golibvirt.Error
+	var rpcErr *libvirt.Error
 	if errors.As(err, &rpcErr) {
 		return lv.Error{
 			Code:    lv.ErrorNumber(rpcErr.Code),

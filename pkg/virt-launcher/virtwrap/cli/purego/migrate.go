@@ -20,66 +20,67 @@
 package purego
 
 import (
-	golibvirt "github.com/digitalocean/go-libvirt"
+	libvirt "github.com/vladikr/go-libvirt"
+
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 // migrateTypedParams is the parameter list for virDomainMigratePerform3Params.
 // KubeVirt always sets MIGRATE_PEER2PEER, so MigrateToURI3 is this one RPC.
-func migrateTypedParams(params *lv.DomainMigrateParameters) []golibvirt.TypedParam {
+func migrateTypedParams(params *lv.DomainMigrateParameters) []libvirt.Param {
 	if params == nil {
 		return nil
 	}
-	var out []golibvirt.TypedParam
+	var out []libvirt.Param
 	if params.URISet {
-		out = append(out, stringTyped(golibvirt.MigrateParamURI, params.URI))
+		out = append(out, stringTyped("migrate_uri", params.URI))
 	}
 	if params.DestNameSet {
-		out = append(out, stringTyped(golibvirt.MigrateParamDestName, params.DestName))
+		out = append(out, stringTyped("destination_name", params.DestName))
 	}
 	if params.DestXMLSet {
-		out = append(out, stringTyped(golibvirt.MigrateParamDestXML, params.DestXML))
+		out = append(out, stringTyped("destination_xml", params.DestXML))
 	}
 	if params.PersistXMLSet {
-		out = append(out, stringTyped(golibvirt.MigrateParamPersistXML, params.PersistXML))
+		out = append(out, stringTyped("persistent_xml", params.PersistXML))
 	}
 	if params.BandwidthSet {
-		out = append(out, golibvirt.TypedParam{Field: golibvirt.MigrateParamBandwidth, Value: *golibvirt.NewTypedParamValueUllong(params.Bandwidth)})
+		out = append(out, libvirt.Param{Field: "bandwidth", Value: uint64(params.Bandwidth)})
 	}
 	if params.GraphicsURISet {
-		out = append(out, stringTyped(golibvirt.MigrateParamGraphicsURI, params.GraphicsURI))
+		out = append(out, stringTyped("graphics_uri", params.GraphicsURI))
 	}
 	if params.ListenAddressSet {
-		out = append(out, stringTyped(golibvirt.MigrateParamListenAddress, params.ListenAddress))
+		out = append(out, stringTyped("listen_address", params.ListenAddress))
 	}
 	if params.MigrateDisksSet {
 		for _, disk := range params.MigrateDisks {
-			out = append(out, stringTyped(golibvirt.MigrateParamMigrateDisks, disk))
+			out = append(out, stringTyped("migrate_disks", disk))
 		}
 	}
 	if params.DisksURISet {
-		out = append(out, stringTyped(golibvirt.MigrateParamDisksURI, params.DisksURI))
+		out = append(out, stringTyped("disks_uri", params.DisksURI))
 	}
 	if params.MigrateDisksDetectZeroesSet {
 		for _, disk := range params.MigrateDisksDetectZeroesList {
-			out = append(out, stringTyped(golibvirt.MigrateParamMigrateDisksDetectZeroes, disk))
+			out = append(out, stringTyped("migrate_disks_detect_zeroes", disk))
 		}
 	}
 	if params.CompressionSet {
-		out = append(out, stringTyped(golibvirt.MigrateParamCompression, params.Compression))
+		out = append(out, stringTyped("compression", params.Compression))
 	}
 	if params.ParallelConnectionsSet {
-		out = append(out, golibvirt.TypedParam{Field: golibvirt.MigrateParamParallelConnections, Value: *golibvirt.NewTypedParamValueInt(int32(params.ParallelConnections))})
+		out = append(out, libvirt.Param{Field: "parallel.connections", Value: int32(int32(params.ParallelConnections))})
 	}
 	if params.TLSDestinationSet {
-		out = append(out, stringTyped(golibvirt.MigrateParamTLSDestination, params.TLSDestination))
+		out = append(out, stringTyped("tls.destination", params.TLSDestination))
 	}
 	if params.BandwidthAvailSwitchoverSet {
-		out = append(out, golibvirt.TypedParam{Field: golibvirt.MigrateParamBandwidthAvailSwitchover, Value: *golibvirt.NewTypedParamValueUllong(params.BandwidthAvailSwitchover)})
+		out = append(out, libvirt.Param{Field: "bandwidth.avail.switchover", Value: uint64(params.BandwidthAvailSwitchover)})
 	}
 	return out
 }
 
-func stringTyped(field, value string) golibvirt.TypedParam {
-	return golibvirt.TypedParam{Field: field, Value: *golibvirt.NewTypedParamValueString(value)}
+func stringTyped(field, value string) libvirt.Param {
+	return libvirt.Param{Field: field, Value: value}
 }

@@ -27,10 +27,9 @@ import (
 	"net"
 	"testing"
 
-	golibvirt "github.com/digitalocean/go-libvirt"
-	"github.com/digitalocean/go-libvirt/socket/dialers"
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
+	libvirt "github.com/vladikr/go-libvirt"
 
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/errors"
 )
 
@@ -160,30 +159,33 @@ func TestMigrateToURI3(t *testing.T) {
 
 func TestSocketAndURI(t *testing.T) {
 	socket, uri := socketAndURI("qemu:///system")
-	if socket != virtqemudSocket || uri != golibvirt.QEMUSystem {
+	if socket != virtqemudSocket || uri != qemuSystemURI {
 		t.Fatalf("system uri: socket=%s uri=%s", socket, uri)
 	}
 	socket, uri = socketAndURI("qemu+unix:///session?socket=/var/run/libvirt/virtqemud-sock")
-	if socket != "/var/run/libvirt/virtqemud-sock" || uri != golibvirt.QEMUSession {
+	if socket != "/var/run/libvirt/virtqemud-sock" || uri != qemuSessionURI {
 		t.Fatalf("session uri: socket=%s uri=%s", socket, uri)
 	}
 }
 
 func dialClient(t *testing.T, server *rpcServer) *Connection {
 	t.Helper()
-	lv := golibvirt.NewWithDialer(dialers.NewAlreadyConnected(server.client))
-	if err := lv.ConnectToURI(golibvirt.QEMUSystem); err != nil {
+	client, err := libvirt.New(server.client, qemuSystemURI)
+	if err != nil {
 		t.Fatalf("handshake: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Connection{
-		lv:       lv,
-		uri:      golibvirt.QEMUSystem,
+	conn := &Connection{
+		lv:       client,
+		uri:      qemuSystemURI,
 		stop:     make(chan struct{}),
 		ctx:      ctx,
 		cancel:   cancel,
 		volatile: map[int]context.CancelFunc{},
+		subs:     map[int32]func(libvirt.Event){},
 	}
+	go conn.dispatch(client)
+	return conn
 }
 
 type rpcServer struct {

@@ -11,7 +11,6 @@ require (
 	github.com/containernetworking/plugins v1.7.1
 	github.com/containers/common v0.64.2
 	github.com/coreos/go-semver v0.3.1
-	github.com/digitalocean/go-libvirt v0.0.0-20250918173720-37cf9ecd3897
 	github.com/emicklei/go-restful/v3 v3.13.0
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-kit/log v0.2.1
@@ -58,6 +57,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	github.com/vishvananda/netlink v1.3.1
+	github.com/vladikr/go-libvirt v0.0.0-20261219041535-5824c1531d60
 	go.uber.org/mock v0.5.1
 	golang.org/x/crypto v0.53.0
 	golang.org/x/net v0.56.0
@@ -86,7 +86,6 @@ require (
 	kubevirt.io/virt-template-client-go v0.2.0
 	kubevirt.io/virt-template-engine v0.2.0
 	libguestfs.org/libnbd v1.25.2-5-g48df7c4d2b
-	libvirt.org/go/libvirt v1.12003.0
 	libvirt.org/go/libvirtxml v1.12007.0
 	sigs.k8s.io/controller-runtime v0.24.1
 	sigs.k8s.io/randfill v1.0.0
