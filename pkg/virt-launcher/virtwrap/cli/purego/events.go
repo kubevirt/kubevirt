@@ -22,75 +22,68 @@ package purego
 import (
 	"context"
 
-	golibvirt "github.com/digitalocean/go-libvirt"
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
-
+	libvirt "github.com/vladikr/go-libvirt"
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 func (c *Connection) DomainEventLifecycleRegister(callback cli.LifecycleEventCallback) error {
-	return c.addPersistent(func(parent context.Context) (context.CancelFunc, error) {
-		ctx, cancel := context.WithCancel(parent)
-		ch, err := c.lv.LifecycleEvents(ctx)
-		if err != nil {
-			cancel()
-			return nil, asLibvirtError(err)
+	return c.subscribePersistent(libvirt.EventLifecycle, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.LifecycleEvent)
+		if !ok {
+			logUnexpectedEvent("lifecycle", event)
+			return
 		}
-		go func() {
-			for event := range ch {
-				callback(event.Dom.Name, &lv.DomainEventLifecycle{
-					Event:  lv.DomainEventType(event.Event),
-					Detail: int(event.Detail),
-				})
-			}
-		}()
-		return cancel, nil
+		callback(msg.Domain.Name, &lv.DomainEventLifecycle{
+			Event:  lv.DomainEventType(msg.Event),
+			Detail: int(msg.Detail),
+		})
 	})
 }
 
 func (c *Connection) DomainEventRebootRegister(callback cli.RebootEventCallback) error {
-	return c.subscribePersistent(golibvirt.DomainEventIDReboot, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackRebootMsg)
+	return c.subscribePersistent(libvirt.EventReboot, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.RebootEvent)
 		if !ok {
 			logUnexpectedEvent("reboot", event)
 			return
 		}
-		callback(msg.Msg.Dom.Name)
+		callback(msg.Domain.Name)
 	})
 }
 
 func (c *Connection) DomainEventDeviceAddedRegister(callback cli.DeviceAddedEventCallback) error {
-	return c.subscribePersistent(golibvirt.DomainEventIDDeviceAdded, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackDeviceAddedMsg)
-		if !ok {
+	return c.subscribePersistent(libvirt.EventDeviceAdded, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.DeviceEvent)
+		if !ok || msg.Removed {
 			logUnexpectedEvent("device-added", event)
 			return
 		}
-		callback(msg.Dom.Name, &lv.DomainEventDeviceAdded{DevAlias: msg.DevAlias})
+		callback(msg.Domain.Name, &lv.DomainEventDeviceAdded{DevAlias: msg.Alias})
 	})
 }
 
 func (c *Connection) DomainEventDeviceRemovedRegister(callback cli.DeviceRemovedEventCallback) error {
-	return c.subscribePersistent(golibvirt.DomainEventIDDeviceRemoved, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackDeviceRemovedMsg)
-		if !ok {
+	return c.subscribePersistent(libvirt.EventDeviceRemoved, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.DeviceEvent)
+		if !ok || !msg.Removed {
 			logUnexpectedEvent("device-removed", event)
 			return
 		}
-		callback(msg.Msg.Dom.Name, &lv.DomainEventDeviceRemoved{DevAlias: msg.Msg.DevAlias})
+		callback(msg.Domain.Name, &lv.DomainEventDeviceRemoved{DevAlias: msg.Alias})
 	})
 }
 
 func (c *Connection) DomainEventMemoryDeviceSizeChangeRegister(callback cli.MemoryDeviceSizeChangeEventCallback) error {
-	return c.subscribePersistent(golibvirt.DomainEventIDMemoryDeviceSizeChange, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventMemoryDeviceSizeChangeMsg)
+	return c.subscribePersistent(libvirt.EventMemoryDeviceSizeChange, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.MemoryDeviceSizeEvent)
 		if !ok {
 			logUnexpectedEvent("memory-device-size-change", event)
 			return
 		}
-		callback(msg.Dom.Name, &lv.DomainEventMemoryDeviceSizeChange{
+		callback(msg.Domain.Name, &lv.DomainEventMemoryDeviceSizeChange{
 			Alias: msg.Alias,
 			Size:  msg.Size,
 		})
@@ -98,25 +91,25 @@ func (c *Connection) DomainEventMemoryDeviceSizeChangeRegister(callback cli.Memo
 }
 
 func (c *Connection) DomainEventJobCompletedRegister(callback cli.JobCompletedEventCallback) error {
-	return c.subscribePersistent(golibvirt.DomainEventIDJobCompleted, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackJobCompletedMsg)
+	return c.subscribePersistent(libvirt.EventJobCompleted, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.JobCompletedEvent)
 		if !ok {
 			logUnexpectedEvent("job-completed", event)
 			return
 		}
 		info := jobInfoFromParams(msg.Params)
-		callback(msg.Dom.Name, &lv.DomainEventJobCompleted{Info: *info})
+		callback(msg.Domain.Name, &lv.DomainEventJobCompleted{Info: *info})
 	})
 }
 
 func (c *Connection) AgentEventLifecycleRegister(callback cli.AgentLifecycleEventCallback) error {
-	return c.subscribePersistent(golibvirt.DomainEventIDAgentLifecycle, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackAgentLifecycleMsg)
+	return c.subscribePersistent(libvirt.EventAgentLifecycle, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.AgentEvent)
 		if !ok {
 			logUnexpectedEvent("agent-lifecycle", event)
 			return
 		}
-		callback(msg.Dom.Name, &lv.DomainEventAgentLifecycle{
+		callback(msg.Domain.Name, &lv.DomainEventAgentLifecycle{
 			State:  lv.ConnectDomainEventAgentLifecycleState(msg.State),
 			Reason: lv.ConnectDomainEventAgentLifecycleReason(msg.Reason),
 		})
@@ -124,13 +117,13 @@ func (c *Connection) AgentEventLifecycleRegister(callback cli.AgentLifecycleEven
 }
 
 func (c *Connection) DomainEventMigrationIterationRegister(callback cli.MigrationIterationEventCallback) (int, error) {
-	return c.subscribeVolatile(golibvirt.DomainEventIDMigrationIteration, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackMigrationIterationMsg)
+	return c.subscribeVolatile(libvirt.EventMigrationIteration, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.MigrationIterationEvent)
 		if !ok {
 			logUnexpectedEvent("migration-iteration", event)
 			return
 		}
-		callback(msg.Dom.Name, &lv.DomainEventMigrationIteration{Iteration: int(msg.Iteration)})
+		callback(msg.Domain.Name, &lv.DomainEventMigrationIteration{Iteration: int(msg.Iteration)})
 	})
 }
 
@@ -143,65 +136,87 @@ func (c *Connection) VolatileDomainEventDeviceRemovedRegister(domain cli.VirDoma
 		}
 		only = name
 	}
-	return c.subscribeVolatile(golibvirt.DomainEventIDDeviceRemoved, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventCallbackDeviceRemovedMsg)
-		if !ok {
+	return c.subscribeVolatile(libvirt.EventDeviceRemoved, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.DeviceEvent)
+		if !ok || !msg.Removed {
 			logUnexpectedEvent("device-removed", event)
 			return
 		}
-		name := msg.Msg.Dom.Name
-		if only != "" && name != only {
+		if only != "" && msg.Domain.Name != only {
 			return
 		}
-		callback(name, &lv.DomainEventDeviceRemoved{DevAlias: msg.Msg.DevAlias})
+		callback(msg.Domain.Name, &lv.DomainEventDeviceRemoved{DevAlias: msg.Alias})
 	})
 }
 
 func (c *Connection) VolatileDomainEventBlockJobRegister(callback cli.BlockJobEventCallback) (int, error) {
-	return c.subscribeVolatile(golibvirt.DomainEventIDBlockJob2, func(event any) {
-		msg, ok := event.(*golibvirt.DomainEventBlockJob2Msg)
+	return c.subscribeVolatile(libvirt.EventBlockJob2, func(event libvirt.Event) {
+		msg, ok := event.(libvirt.BlockJobEvent)
 		if !ok {
 			logUnexpectedEvent("block-job-2", event)
 			return
 		}
-		callback(msg.Dom.Name, &lv.DomainEventBlockJob{
-			Disk:   msg.Dst,
+		callback(msg.Domain.Name, &lv.DomainEventBlockJob{
+			Disk:   msg.Disk,
 			Type:   lv.DomainBlockJobType(msg.Type),
 			Status: lv.ConnectDomainEventBlockJobStatus(msg.Status),
 		})
 	})
 }
 
-func (c *Connection) subscribePersistent(eventID golibvirt.DomainEventID, handle func(any)) error {
-	return c.addPersistent(func(parent context.Context) (context.CancelFunc, error) {
-		return c.watch(parent, eventID, handle)
+func (c *Connection) subscribePersistent(eventID int32, handle func(libvirt.Event)) error {
+	return c.addPersistent(func(context.Context) (context.CancelFunc, error) {
+		return c.watch(eventID, handle)
 	})
 }
 
-func (c *Connection) subscribeVolatile(eventID golibvirt.DomainEventID, handle func(any)) (int, error) {
-	c.mu.Lock()
-	parent := c.ctx
-	c.mu.Unlock()
-	cancel, err := c.watch(parent, eventID, handle)
+func (c *Connection) subscribeVolatile(eventID int32, handle func(libvirt.Event)) (int, error) {
+	cancel, err := c.watch(eventID, handle)
 	if err != nil {
 		return 0, err
 	}
 	return c.addVolatile(cancel), nil
 }
 
-func (c *Connection) watch(parent context.Context, eventID golibvirt.DomainEventID, handle func(any)) (context.CancelFunc, error) {
-	ctx, cancel := context.WithCancel(parent)
-	events, err := c.lv.SubscribeEvents(ctx, eventID, nil)
+func (c *Connection) watch(eventID int32, handle func(libvirt.Event)) (context.CancelFunc, error) {
+	id, err := c.rpc().RegisterEvent(eventID, nil)
 	if err != nil {
-		cancel()
 		return nil, asLibvirtError(err)
 	}
-	go func() {
-		for event := range events {
-			handle(event)
-		}
-	}()
-	return cancel, nil
+	c.mu.Lock()
+	if c.subs == nil {
+		c.subs = map[int32]func(libvirt.Event){}
+	}
+	c.subs[id] = handle
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		delete(c.subs, id)
+		c.mu.Unlock()
+	}, nil
+}
+
+func eventCallbackID(event libvirt.Event) (int32, bool) {
+	switch typed := event.(type) {
+	case libvirt.LifecycleEvent:
+		return typed.CallbackID, true
+	case libvirt.RebootEvent:
+		return typed.CallbackID, true
+	case libvirt.DeviceEvent:
+		return typed.CallbackID, true
+	case libvirt.AgentEvent:
+		return typed.CallbackID, true
+	case libvirt.MigrationIterationEvent:
+		return typed.CallbackID, true
+	case libvirt.JobCompletedEvent:
+		return typed.CallbackID, true
+	case libvirt.BlockJobEvent:
+		return typed.CallbackID, true
+	case libvirt.MemoryDeviceSizeEvent:
+		return typed.CallbackID, true
+	default:
+		return 0, false
+	}
 }
 
 func logUnexpectedEvent(kind string, event any) {
@@ -227,7 +242,7 @@ const (
 	jobErrorMessage  = "errmsg"
 )
 
-func jobInfoFromParams(params []golibvirt.TypedParam) *lv.DomainJobInfo {
+func jobInfoFromParams(params []libvirt.Param) *lv.DomainJobInfo {
 	info := &lv.DomainJobInfo{}
 	for _, param := range params {
 		switch param.Field {
@@ -288,7 +303,7 @@ func jobInfoFromParams(params []golibvirt.TypedParam) *lv.DomainJobInfo {
 				info.JobSuccess, info.JobSuccessSet = value != 0, true
 			}
 		case jobErrorMessage:
-			if value, ok := param.Value.I.(string); ok {
+			if value, ok := param.Value.(string); ok {
 				info.ErrorMessage, info.ErrorMessageSet = value, true
 			}
 		}
@@ -296,8 +311,8 @@ func jobInfoFromParams(params []golibvirt.TypedParam) *lv.DomainJobInfo {
 	return info
 }
 
-func uintParam(value golibvirt.TypedParamValue) (uint64, bool) {
-	switch typed := value.I.(type) {
+func uintParam(value any) (uint64, bool) {
+	switch typed := value.(type) {
 	case uint64:
 		return typed, true
 	case uint32:
@@ -317,8 +332,8 @@ func uintParam(value golibvirt.TypedParamValue) (uint64, bool) {
 	}
 }
 
-func intParam(value golibvirt.TypedParamValue) (int, bool) {
-	switch typed := value.I.(type) {
+func intParam(value any) (int, bool) {
+	switch typed := value.(type) {
 	case int32:
 		return int(typed), true
 	case int64:
@@ -332,13 +347,13 @@ func intParam(value golibvirt.TypedParamValue) (int, bool) {
 	}
 }
 
-func stringParam(value golibvirt.TypedParamValue) (string, bool) {
-	typed, ok := value.I.(string)
+func stringParam(value any) (string, bool) {
+	typed, ok := value.(string)
 	return typed, ok
 }
 
-func floatParam(value golibvirt.TypedParamValue) (float64, bool) {
-	switch typed := value.I.(type) {
+func floatParam(value any) (float64, bool) {
+	switch typed := value.(type) {
 	case float64:
 		return typed, true
 	case float32:

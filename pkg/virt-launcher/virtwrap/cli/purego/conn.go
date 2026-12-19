@@ -27,28 +27,31 @@ import (
 	"sync"
 	"time"
 
-	golibvirt "github.com/digitalocean/go-libvirt"
-	"github.com/digitalocean/go-libvirt/socket/dialers"
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
-
+	libvirt "github.com/vladikr/go-libvirt"
 	"kubevirt.io/client-go/log"
 
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 // virtqemudSocket is the socket KubeVirt's monolithic virtqemud listens on.
-// qemu:///system does not name it, and go-libvirt's default is libvirt-sock.
+// qemu:///system does not name that socket.
 const virtqemudSocket = "/var/run/libvirt/virtqemud-sock"
+
+const (
+	qemuSystemURI  = "qemu:///system"
+	qemuSessionURI = "qemu:///session"
+)
 
 // qemuAgentCommandDefault is VIR_DOMAIN_QEMU_AGENT_COMMAND_DEFAULT.
 const qemuAgentCommandDefault int32 = -1
 
 // Connection is a pure-Go client for the libvirt RPC socket.
 type Connection struct {
-	lv         *golibvirt.Libvirt
-	uri        golibvirt.ConnectURI
+	lv         *libvirt.Client
+	uri        string
 	socketPath string
 
 	mu          sync.Mutex
@@ -61,6 +64,7 @@ type Connection struct {
 	nextID      int
 	volatile    map[int]context.CancelFunc
 	persistent  []eventRegistration
+	subs        map[int32]func(libvirt.Event)
 }
 
 type eventRegistration struct {
@@ -82,15 +86,14 @@ func NewWithTimeout(uri string, _ string, _ string, checkInterval, connectionInt
 	socketPath, connectURI := socketAndURI(uri)
 	log.Log.V(1).Infof("Connecting to libvirt daemon via pure-Go client: socket=%s uri=%s", socketPath, connectURI)
 
-	var lv *golibvirt.Libvirt
+	var client *libvirt.Client
 	err := virtwait.PollImmediately(connectionInterval, connectionTimeout, func(_ context.Context) (bool, error) {
-		dialer := dialers.NewLocal(dialers.WithSocket(socketPath), dialers.WithLocalTimeout(connectionInterval))
-		candidate := golibvirt.NewWithDialer(dialer)
-		if err := candidate.ConnectToURI(connectURI); err != nil {
+		candidate, err := libvirt.DialUnix(socketPath, connectURI)
+		if err != nil {
 			log.Log.V(2).Infof("pure-Go libvirt handshake failed: %v", err)
 			return false, nil
 		}
-		lv = candidate
+		client = candidate
 		return true, nil
 	})
 	if err != nil {
@@ -100,23 +103,25 @@ func NewWithTimeout(uri string, _ string, _ string, checkInterval, connectionInt
 
 	ctx, cancel := context.WithCancel(context.Background())
 	conn := &Connection{
-		lv:         lv,
+		lv:         client,
 		uri:        connectURI,
 		socketPath: socketPath,
 		stop:       make(chan struct{}),
 		ctx:        ctx,
 		cancel:     cancel,
 		volatile:   map[int]context.CancelFunc{},
+		subs:       map[int32]func(libvirt.Event){},
 	}
+	go conn.dispatch(client)
 	conn.installWatchdog(checkInterval)
 	return conn, nil
 }
 
-func socketAndURI(raw string) (string, golibvirt.ConnectURI) {
+func socketAndURI(raw string) (string, string) {
 	socketPath := virtqemudSocket
-	connectURI := golibvirt.QEMUSystem
+	connectURI := qemuSystemURI
 	if strings.Contains(raw, "session") {
-		connectURI = golibvirt.QEMUSession
+		connectURI = qemuSessionURI
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil {
@@ -138,10 +143,36 @@ func (c *Connection) Close() (int, error) {
 	if cancel != nil {
 		cancel()
 	}
-	if err := c.lv.Disconnect(); err != nil {
-		return 0, err
+	if client := c.rpc(); client != nil {
+		if err := client.Close(); err != nil {
+			return 0, err
+		}
 	}
 	return 0, nil
+}
+
+func (c *Connection) rpc() *libvirt.Client {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lv
+}
+
+func (c *Connection) dispatch(client *libvirt.Client) {
+	if client == nil {
+		return
+	}
+	for event := range client.Events() {
+		id, ok := eventCallbackID(event)
+		if !ok {
+			continue
+		}
+		c.mu.Lock()
+		handle := c.subs[id]
+		c.mu.Unlock()
+		if handle != nil {
+			handle(event)
+		}
+	}
 }
 
 func (c *Connection) SetReconnectChan(reconnect chan bool) {
@@ -151,7 +182,7 @@ func (c *Connection) SetReconnectChan(reconnect chan bool) {
 }
 
 func (c *Connection) LookupDomainByName(name string) (cli.VirDomain, error) {
-	dom, err := c.lv.DomainLookupByName(name)
+	dom, err := c.rpc().LookupDomain(name)
 	if err != nil {
 		return nil, asLibvirtError(err)
 	}
@@ -160,7 +191,7 @@ func (c *Connection) LookupDomainByName(name string) (cli.VirDomain, error) {
 
 func (c *Connection) DomainDefineXML(xml string) (cli.VirDomain, error) {
 	// Flags 0 is virDomainDefineXML. DefineXMLFlags is the RPC virtqemud implements.
-	dom, err := c.lv.DomainDefineXMLFlags(xml, 0)
+	dom, err := c.rpc().DefineXML(xml)
 	if err != nil {
 		return nil, asLibvirtError(err)
 	}
@@ -168,7 +199,7 @@ func (c *Connection) DomainDefineXML(xml string) (cli.VirDomain, error) {
 }
 
 func (c *Connection) ListAllDomains(flags lv.ConnectListAllDomainsFlags) ([]cli.VirDomain, error) {
-	doms, _, err := c.lv.ConnectListAllDomains(1, golibvirt.ConnectListAllDomainsFlags(flags))
+	doms, err := c.rpc().ListDomains(uint32(flags))
 	if err != nil {
 		return nil, asLibvirtError(err)
 	}
@@ -180,7 +211,7 @@ func (c *Connection) ListAllDomains(flags lv.ConnectListAllDomainsFlags) ([]cli.
 }
 
 func (c *Connection) GetQemuVersion() (string, error) {
-	version, err := c.lv.ConnectGetVersion()
+	version, err := c.rpc().Version()
 	if err != nil {
 		return "", asLibvirtError(err)
 	}
@@ -193,22 +224,19 @@ func (c *Connection) GetQemuVersion() (string, error) {
 }
 
 func (c *Connection) QemuAgentCommand(command string, domainName string) (string, error) {
-	dom, err := c.lv.DomainLookupByName(domainName)
+	dom, err := c.rpc().LookupDomain(domainName)
 	if err != nil {
 		return "", asLibvirtError(err)
 	}
-	result, err := c.lv.QEMUDomainAgentCommand(dom, command, qemuAgentCommandDefault, 0)
+	result, err := c.rpc().AgentCommand(dom, command, qemuAgentCommandDefault, 0)
 	if err != nil {
 		return "", asLibvirtError(err)
 	}
-	if len(result) == 0 {
-		return "", nil
-	}
-	return result[0], nil
+	return result, nil
 }
 
 func (c *Connection) GetSEVInfo() (*api.SEVNodeParameters, error) {
-	params, _, err := c.lv.NodeGetSevInfo(16, 0)
+	params, err := c.rpc().SEVInfo()
 	if err != nil {
 		return nil, asLibvirtError(err)
 	}
@@ -219,9 +247,9 @@ func (c *Connection) GetSEVInfo() (*api.SEVNodeParameters, error) {
 			continue
 		}
 		switch param.Field {
-		case golibvirt.NodeSevPdh:
+		case "pdh":
 			info.PDH = value
-		case golibvirt.NodeSevCertChain:
+		case "cert-chain":
 			info.CertChain = value
 		}
 	}
@@ -240,7 +268,8 @@ func (c *Connection) installWatchdog(checkInterval time.Duration) {
 			case <-c.stop:
 				return
 			case <-ticker.C:
-				if c.lv.IsConnected() {
+				client := c.rpc()
+				if client != nil && client.Connected() {
 					continue
 				}
 				if err := c.reconnect(); err != nil {
@@ -258,10 +287,20 @@ func (c *Connection) reconnect() error {
 		return nil
 	}
 	regs := append([]eventRegistration(nil), c.persistent...)
+	socketPath, uri := c.socketPath, c.uri
 	c.mu.Unlock()
 
-	if err := c.lv.ConnectToURI(c.uri); err != nil {
+	next, err := libvirt.DialUnix(socketPath, uri)
+	if err != nil {
 		return err
+	}
+	c.mu.Lock()
+	old := c.lv
+	c.lv = next
+	c.mu.Unlock()
+	go c.dispatch(next)
+	if old != nil {
+		_ = old.Close()
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

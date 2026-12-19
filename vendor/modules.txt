@@ -93,15 +93,6 @@ github.com/cyphar/filepath-securejoin/pathrs-lite/procfs
 # github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc
 ## explicit
 github.com/davecgh/go-spew/spew
-# github.com/digitalocean/go-libvirt v0.0.0-20250918173720-37cf9ecd3897
-## explicit; go 1.23.0
-github.com/digitalocean/go-libvirt
-github.com/digitalocean/go-libvirt/internal/constants
-github.com/digitalocean/go-libvirt/internal/event
-github.com/digitalocean/go-libvirt/internal/go-xdr/xdr2
-github.com/digitalocean/go-libvirt/libvirttest
-github.com/digitalocean/go-libvirt/socket
-github.com/digitalocean/go-libvirt/socket/dialers
 # github.com/emicklei/go-restful/v3 v3.13.0
 ## explicit; go 1.13
 github.com/emicklei/go-restful/v3
@@ -565,6 +556,9 @@ github.com/vishvananda/netlink/nl
 # github.com/vishvananda/netns v0.0.5
 ## explicit; go 1.17
 github.com/vishvananda/netns
+# github.com/vladikr/go-libvirt v0.0.0-20261219041535-5824c1531d60
+## explicit; go 1.23
+github.com/vladikr/go-libvirt
 # github.com/wadey/gocovmerge v0.0.0-20160331181800-b5bfa59ec0ad
 ## explicit
 github.com/wadey/gocovmerge
@@ -619,9 +613,7 @@ golang.org/x/crypto/curve25519
 golang.org/x/crypto/internal/alias
 golang.org/x/crypto/internal/poly1305
 golang.org/x/crypto/ssh
-golang.org/x/crypto/ssh/agent
 golang.org/x/crypto/ssh/internal/bcrypt_pbkdf
-golang.org/x/crypto/ssh/knownhosts
 # golang.org/x/exp v0.0.0-20260112195511-716be5621a96
 ## explicit; go 1.24.0
 golang.org/x/exp/slices
@@ -1458,9 +1450,6 @@ kubevirt.io/virt-template-engine/template/generator
 # libguestfs.org/libnbd v1.25.2-5-g48df7c4d2b
 ## explicit; go 1.17
 libguestfs.org/libnbd
-# libvirt.org/go/libvirt v1.12003.0
-## explicit; go 1.11
-libvirt.org/go/libvirt
 # libvirt.org/go/libvirtxml v1.12007.0
 ## explicit; go 1.11
 libvirt.org/go/libvirtxml

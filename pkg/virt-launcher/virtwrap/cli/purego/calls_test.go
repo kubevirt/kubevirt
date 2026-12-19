@@ -26,26 +26,26 @@ import (
 	"os"
 	"testing"
 
-	golibvirt "github.com/digitalocean/go-libvirt"
-	"github.com/digitalocean/go-libvirt/socket/dialers"
+	libvirt "github.com/vladikr/go-libvirt"
+
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 func TestDomainStatsFromParams(t *testing.T) {
-	parsed := domainStatsFromParams([]golibvirt.TypedParam{
-		{Field: golibvirt.DomainStatsCPUTime, Value: *golibvirt.NewTypedParamValueUllong(42)},
-		{Field: golibvirt.DomainStatsVCPUCurrent, Value: *golibvirt.NewTypedParamValueUint(1)},
-		{Field: "vcpu.0.state", Value: *golibvirt.NewTypedParamValueInt(1)},
-		{Field: "vcpu.0.time", Value: *golibvirt.NewTypedParamValueUllong(7)},
-		{Field: golibvirt.DomainStatsNetCount, Value: *golibvirt.NewTypedParamValueUint(1)},
-		{Field: "net.0.name", Value: *golibvirt.NewTypedParamValueString("eth0")},
-		{Field: "net.0.rx.bytes", Value: *golibvirt.NewTypedParamValueUllong(99)},
-		{Field: golibvirt.DomainStatsBlockCount, Value: *golibvirt.NewTypedParamValueUint(1)},
-		{Field: "block.0.name", Value: *golibvirt.NewTypedParamValueString("vda")},
-		{Field: "block.0.capacity", Value: *golibvirt.NewTypedParamValueUllong(1000)},
-		{Field: golibvirt.DomainStatsBalloonCurrent, Value: *golibvirt.NewTypedParamValueUllong(2048)},
-		{Field: golibvirt.DomainStatsDirtyrateCalcStatus, Value: *golibvirt.NewTypedParamValueInt(int32(lv.DOMAIN_DIRTYRATE_MEASURED))},
-		{Field: golibvirt.DomainStatsDirtyrateMegabytesPerSecond, Value: *golibvirt.NewTypedParamValueInt(15)},
+	parsed := domainStatsFromParams([]libvirt.Param{
+		{Field: "cpu.time", Value: uint64(42)},
+		{Field: "vcpu.current", Value: uint32(1)},
+		{Field: "vcpu.0.state", Value: int32(1)},
+		{Field: "vcpu.0.time", Value: uint64(7)},
+		{Field: "net.count", Value: uint32(1)},
+		{Field: "net.0.name", Value: "eth0"},
+		{Field: "net.0.rx.bytes", Value: uint64(99)},
+		{Field: "block.count", Value: uint32(1)},
+		{Field: "block.0.name", Value: "vda"},
+		{Field: "block.0.capacity", Value: uint64(1000)},
+		{Field: "balloon.current", Value: uint64(2048)},
+		{Field: "dirtyrate.calc_status", Value: int32(int32(lv.DOMAIN_DIRTYRATE_MEASURED))},
+		{Field: "dirtyrate.megabytes_per_second", Value: int32(15)},
 	})
 	if parsed.Cpu == nil || !parsed.Cpu.TimeSet || parsed.Cpu.Time != 42 {
 		t.Fatalf("cpu = %+v", parsed.Cpu)
@@ -68,16 +68,16 @@ func TestDomainStatsFromParams(t *testing.T) {
 }
 
 func TestGuestInfoFromParams(t *testing.T) {
-	info := guestInfoFromParams([]golibvirt.TypedParam{
-		{Field: golibvirt.DomainGuestInfoHostnameHostname, Value: *golibvirt.NewTypedParamValueString("guest")},
-		{Field: golibvirt.DomainGuestInfoOsName, Value: *golibvirt.NewTypedParamValueString("Fedora")},
-		{Field: golibvirt.DomainGuestInfoIfCount, Value: *golibvirt.NewTypedParamValueUint(1)},
-		{Field: "if.0.name", Value: *golibvirt.NewTypedParamValueString("eth0")},
-		{Field: "if.0.hwaddr", Value: *golibvirt.NewTypedParamValueString("52:54:00:00:00:01")},
-		{Field: "if.0.addr.count", Value: *golibvirt.NewTypedParamValueUint(1)},
-		{Field: "if.0.addr.0.type", Value: *golibvirt.NewTypedParamValueString("ipv4")},
-		{Field: "if.0.addr.0.addr", Value: *golibvirt.NewTypedParamValueString("10.0.0.2")},
-		{Field: golibvirt.DomainGuestInfoLoad1m, Value: *golibvirt.NewTypedParamValueDouble(0.5)},
+	info := guestInfoFromParams([]libvirt.Param{
+		{Field: "hostname", Value: "guest"},
+		{Field: "os.name", Value: "Fedora"},
+		{Field: "if.count", Value: uint32(1)},
+		{Field: "if.0.name", Value: "eth0"},
+		{Field: "if.0.hwaddr", Value: "52:54:00:00:00:01"},
+		{Field: "if.0.addr.count", Value: uint32(1)},
+		{Field: "if.0.addr.0.type", Value: "ipv4"},
+		{Field: "if.0.addr.0.addr", Value: "10.0.0.2"},
+		{Field: "load.1m", Value: float64(0.5)},
 	})
 	if !info.HostnameSet || info.Hostname != "guest" {
 		t.Fatalf("hostname = %+v", info.Hostname)
@@ -187,12 +187,12 @@ func TestFDAssociateSendsTheDescriptor(t *testing.T) {
 	got := make(chan receivedFD, 1)
 	go serveUnix(serverConn, got)
 
-	lv := golibvirt.NewWithDialer(dialers.NewAlreadyConnected(clientConn))
-	if err := lv.ConnectToURI(golibvirt.QEMUSystem); err != nil {
+	client, err := libvirt.New(clientConn, qemuSystemURI)
+	if err != nil {
 		t.Fatalf("handshake: %v", err)
 	}
-	conn := &Connection{lv: lv}
-	dom := &Domain{conn: conn, dom: golibvirt.Domain{Name: "test", ID: 7}}
+	conn := &Connection{lv: client, subs: map[int32]func(libvirt.Event){}}
+	dom := &Domain{conn: conn, dom: libvirt.Domain{Name: "test", ID: 7}}
 	readEnd, writeEnd, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
