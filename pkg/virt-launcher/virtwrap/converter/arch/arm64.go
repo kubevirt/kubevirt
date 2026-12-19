@@ -38,6 +38,11 @@ func (converterARM64) DefaultVideoModel() string {
 	return v1.VirtIO
 }
 
+func (converterARM64) WatchdogModel() string {
+	// KubeVirt does not support watchdog devices on ARM64.
+	return ""
+}
+
 func (converterARM64) IsUSBNeeded(_ *v1.VirtualMachineInstance) bool {
 	return true
 }
