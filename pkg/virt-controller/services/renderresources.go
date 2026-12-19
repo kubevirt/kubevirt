@@ -296,6 +296,17 @@ func WithMemoryRequests(vmi *v1.VirtualMachineInstance, overcommit int) Resource
 	}
 }
 
+// MemoryRequest returns the memory request rendered for the guest of vmi, before the memory overhead:
+// the VMI's memory request, or the request WithMemoryRequests renders when the VMI sets none.
+func MemoryRequest(vmi *v1.VirtualMachineInstance, overcommit int) resource.Quantity {
+	var options []ResourceRendererOption
+	if emptyMemoryRequest(vmi) {
+		options = append(options, WithMemoryRequests(vmi, overcommit))
+	}
+	requests := NewResourceRenderer(vmi.Spec.Domain.Resources.Limits, vmi.Spec.Domain.Resources.Requests, options...).Requests()
+	return *requests.Memory()
+}
+
 func WithMemoryOverhead(guestResourceSpec v1.ResourceRequirements, memoryOverhead resource.Quantity) ResourceRendererOption {
 	return func(renderer *ResourceRenderer) {
 		memoryRequest := renderer.vmRequests[k8sv1.ResourceMemory]

@@ -88,6 +88,26 @@ var _ = Describe("Resource pod spec renderer", func() {
 		})
 	})
 
+	DescribeTable("MemoryRequest returns the memory request rendered for the guest",
+		func(vmi *v1.VirtualMachineInstance, overcommit int, expected string) {
+			request := MemoryRequest(vmi, overcommit)
+			want := resource.MustParse(expected)
+			Expect(request.Value()).To(Equal(want.Value()))
+		},
+		Entry("from the VMI's memory request",
+			libvmi.New(libvmi.WithGuestMemory("2Gi"), libvmi.WithMemoryRequest("1536Mi")), 200, "1536Mi"),
+		Entry("from the VMI's memory limit when it sets no request",
+			libvmi.New(libvmi.WithGuestMemory("1Gi"), libvmi.WithMemoryLimit("2Gi")), 200, "2Gi"),
+		Entry("from the guest memory without memory overcommit",
+			libvmi.New(libvmi.WithGuestMemory("2Gi")), 100, "2Gi"),
+		Entry("from the guest memory reduced by memory overcommit",
+			libvmi.New(libvmi.WithGuestMemory("2Gi")), 200, "1Gi"),
+		Entry("from the full guest memory with hugepages",
+			libvmi.New(libvmi.WithGuestMemory("2Gi"), libvmi.WithHugepages("2Mi")), 200, "2Gi"),
+		Entry("from the full guest memory with dedicated CPUs",
+			libvmi.New(libvmi.WithGuestMemory("2Gi"), libvmi.WithDedicatedCPUPlacement()), 200, "2Gi"),
+	)
+
 	Context("WithMemoryOverhead option", func() {
 		baseMemory := resource.MustParse("64M")
 		memOverhead := resource.MustParse("128M")
