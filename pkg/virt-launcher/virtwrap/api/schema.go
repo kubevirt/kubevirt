@@ -1594,16 +1594,12 @@ func NewMinimalDomainWithNS(namespace string, name string) *Domain {
 
 func NewDomainReferenceFromName(namespace string, name string) *Domain {
 	return &Domain{
-		Spec: DomainSpec{},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
-		Status: DomainStatus{},
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "1.2.2",
-			Kind:       "Domain",
-		},
+		Spec:       DomainSpec{},
+		Name:       name,
+		Namespace:  namespace,
+		Status:     DomainStatus{},
+		APIVersion: "1.2.2",
+		Kind:       "Domain",
 	}
 }
 

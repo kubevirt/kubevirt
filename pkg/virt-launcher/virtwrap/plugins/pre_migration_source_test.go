@@ -39,8 +39,6 @@ import (
 
 	"libvirt.org/go/libvirt"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 
@@ -139,7 +137,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 	var vmi *v1.VirtualMachineInstance
 
 	BeforeEach(func() {
-		vmi = &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "test-vmi", Namespace: "default"}}
+		vmi = &v1.VirtualMachineInstance{Name: "test-vmi", Namespace: "default"}
 	})
 
 	baseParams := func() *libvirt.DomainMigrateParameters {
@@ -152,7 +150,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 
 	migrationSidecarPlugin := func(name, socketPath string, failureStrategy pluginv1alpha1.FailureStrategy) pluginv1alpha1.Plugin {
 		return pluginv1alpha1.Plugin{
-			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Name: name,
 			Spec: pluginv1alpha1.PluginSpec{
 				LauncherHooks: []pluginv1alpha1.LauncherHook{
 					{
@@ -201,7 +199,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 
 		It("returns the configuration unchanged when no plugin declares a PreMigrationSource hook", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "guest-definition-only"},
+				Name: "guest-definition-only",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{Sidecar: &pluginv1alpha1.SidecarLauncherHook{SocketPath: "/var/run/kubevirt-plugin/none/hook.sock", PermittedHooks: []pluginv1alpha1.LauncherHookPoint{pluginv1alpha1.LauncherHookGuestDefinition}}},
@@ -225,7 +223,7 @@ var _ = Describe("PreMigrationSource hooks", func() {
 			Expect(PreMigrationSourceHooksSelected(vmi)).To(BeFalse(), "no plugins means no hooks")
 
 			guestDefinitionOnly := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "guest-definition-only"},
+				Name: "guest-definition-only",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{Sidecar: &pluginv1alpha1.SidecarLauncherHook{SocketPath: "/var/run/kubevirt-plugin/none/hook.sock", PermittedHooks: []pluginv1alpha1.LauncherHookPoint{pluginv1alpha1.LauncherHookGuestDefinition}}},
@@ -631,13 +629,12 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		})
 
 		It("exposes or denies every libvirt migration parameter field", func() {
-			paramsType := reflect.TypeOf(libvirt.DomainMigrateParameters{})
-			for i := 0; i < paramsType.NumField(); i++ {
-				field := paramsType.Field(i)
+			paramsType := reflect.TypeFor[libvirt.DomainMigrateParameters]()
+			for field := range paramsType.Fields() {
 				_, exposed := exposedParams[field.Name]
 				_, denied := deniedParams[field.Name]
-				if strings.HasSuffix(field.Name, "Set") {
-					valueField := strings.TrimSuffix(field.Name, "Set")
+				if before, ok := strings.CutSuffix(field.Name, "Set"); ok {
+					valueField := before
 					_, valueExposed := exposedParams[valueField]
 					_, valueDenied := deniedParams[valueField]
 					Expect(valueExposed || valueDenied).To(BeTrue(), "presence flag %s must follow a classified value field", field.Name)
@@ -649,10 +646,10 @@ var _ = Describe("PreMigrationSource hooks", func() {
 		})
 
 		It("maps every exposed libvirt parameter to a proto field", func() {
-			protoParamsType := reflect.TypeOf(pluginsv1alpha1.LibvirtDomainMigrateParameters{})
+			protoParamsType := reflect.TypeFor[pluginsv1alpha1.LibvirtDomainMigrateParameters]()
 			protoFields := 0
-			for i := 0; i < protoParamsType.NumField(); i++ {
-				if protoParamsType.Field(i).IsExported() {
+			for field := range protoParamsType.Fields() {
+				if field.IsExported() {
 					protoFields++
 				}
 			}

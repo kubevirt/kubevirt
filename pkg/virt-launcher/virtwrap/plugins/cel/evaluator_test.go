@@ -25,8 +25,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 
 	"libvirt.org/go/libvirtxml"
@@ -47,12 +45,10 @@ var _ = Describe("CEL Evaluator", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		vmi = &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-vmi",
-				Namespace: "default",
-				Labels: map[string]string{
-					"app": "test",
-				},
+			Name:      "test-vmi",
+			Namespace: "default",
+			Labels: map[string]string{
+				"app": "test",
 			},
 		}
 

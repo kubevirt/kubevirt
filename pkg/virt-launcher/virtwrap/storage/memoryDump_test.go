@@ -28,8 +28,6 @@ import (
 	"go.uber.org/mock/gomock"
 	"libvirt.org/go/libvirt"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/metadata"
@@ -61,11 +59,9 @@ var _ = Describe("MemoryDump", func() {
 
 	newVMI := func(namespace, name string) *v1.VirtualMachineInstance {
 		return &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: namespace,
-				UID:       "test-uid",
-			},
+			Name:      name,
+			Namespace: namespace,
+			UID:       "test-uid",
 		}
 	}
 
