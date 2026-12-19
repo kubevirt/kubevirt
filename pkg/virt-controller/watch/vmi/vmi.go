@@ -25,6 +25,7 @@ import (
 	"time"
 
 	k8sv1 "k8s.io/api/core/v1"
+	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
@@ -599,4 +600,18 @@ func (c *Controller) volumeStatusContainsVolumeAndPod(volumeStatus []virtv1.Volu
 		}
 	}
 	return false
+}
+
+// cpuClaimClient adapts the KubeVirt client to the small claim interface pkg/dra
+// uses, so virt-launcher does not import the aggregated Kubernetes scheme.
+type cpuClaimClient struct {
+	client kubecli.KubevirtClient
+}
+
+func (c cpuClaimClient) Create(ctx context.Context, namespace string, claim *resourcev1.ResourceClaim) (*resourcev1.ResourceClaim, error) {
+	return c.client.ResourceV1().ResourceClaims(namespace).Create(ctx, claim, v1.CreateOptions{})
+}
+
+func (c cpuClaimClient) Get(ctx context.Context, namespace, name string) (*resourcev1.ResourceClaim, error) {
+	return c.client.ResourceV1().ResourceClaims(namespace).Get(ctx, name, v1.GetOptions{})
 }
