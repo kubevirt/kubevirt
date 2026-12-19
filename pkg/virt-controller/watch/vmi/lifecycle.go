@@ -747,58 +747,7 @@ func (c *Controller) syncDynamicAnnotationsAndLabelsToPod(vmi *virtv1.VirtualMac
 	}
 
 	syncMap := func(patterns []string, vmiMap, podNewMap, podOrigMap map[string]string, subPath string) {
-		changed := false
-
-		syncKey := func(key string) {
-			vmiVal, vmiExists := vmiMap[key]
-			podVal, podExists := podNewMap[key]
-			if vmiExists == podExists && vmiVal == podVal {
-				return
-			}
-			changed = true
-			if !vmiExists {
-				delete(podNewMap, key)
-				return
-			}
-			podNewMap[key] = vmiVal
-		}
-
-		syncPrefix := func(prefix string) {
-			visited := map[string]struct{}{}
-			for key := range vmiMap {
-				if strings.HasPrefix(key, prefix) {
-					visited[key] = struct{}{}
-					syncKey(key)
-				}
-			}
-			for key := range podNewMap {
-				if strings.HasPrefix(key, prefix) {
-					if _, ok := visited[key]; ok {
-						continue
-					}
-					visited[key] = struct{}{}
-					syncKey(key)
-				}
-			}
-		}
-
-		for _, pattern := range patterns {
-			if pattern == "" {
-				continue
-			}
-			if before, ok := strings.CutSuffix(pattern, "*"); ok {
-				prefix := before
-				// Reject bare "*" to prevent accidental sync-all. Only prefix wildcards like "vendor.io/*" are supported.
-				if prefix == "" {
-					continue
-				}
-				syncPrefix(prefix)
-				continue
-			}
-			syncKey(pattern)
-		}
-
-		if !changed {
+		if !common.SyncMetadataKeys(patterns, vmiMap, podNewMap) {
 			return
 		}
 
