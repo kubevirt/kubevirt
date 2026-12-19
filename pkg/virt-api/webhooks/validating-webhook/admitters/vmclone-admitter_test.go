@@ -195,6 +195,26 @@ var _ = Describe("Validating VirtualMachineClone Admitter", func() {
 		)
 	})
 
+	It("should reject a clone with a nil source", func() {
+		ar := &admissionv1.AdmissionReview{
+			Request: &admissionv1.AdmissionRequest{
+				Operation: admissionv1.Create,
+				Resource: metav1.GroupVersionResource{
+					Group:    clone.VirtualMachineCloneKind.Group,
+					Resource: clonebase.ResourceVMClonePlural,
+				},
+				Object: runtime.RawExtension{
+					Raw: []byte(`{"apiVersion":"clone.kubevirt.io/v1beta1","kind":"VirtualMachineClone","metadata":{"name":"clone-test","namespace":"default"},"spec":{}}`),
+				},
+			},
+		}
+
+		resp := admitter.Admit(context.Background(), ar)
+
+		Expect(resp.Allowed).To(BeFalse())
+		Expect(resp.Result.Details.Causes).To(ContainElement(HaveField("Message", "Source cannot be nil")))
+	})
+
 	DescribeTable("newMacAddresses", func(mac string, expectAllowed bool) {
 		vmClone.Spec.NewMacAddresses = map[string]string{
 			"default": mac,
