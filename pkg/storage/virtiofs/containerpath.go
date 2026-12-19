@@ -20,18 +20,12 @@
 package virtiofs
 
 import (
-	"fmt"
 	"strings"
 
 	k8sv1 "k8s.io/api/core/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 )
-
-// ContainerPathVirtiofsContainerName returns the expected container name for a containerPath volume
-func ContainerPathVirtiofsContainerName(volumeName string) string {
-	return fmt.Sprintf("virtiofs-%s", volumeName)
-}
 
 // GetContainerPathVolumesWithFilesystems returns containerPath volumes that have a matching filesystem defined
 func GetContainerPathVolumesWithFilesystems(vmi *v1.VirtualMachineInstance) []v1.Volume {
@@ -73,7 +67,7 @@ func ExpectedContainerPathContainerNames(vmi *v1.VirtualMachineInstance) []strin
 
 	names := make([]string, 0, len(volumes))
 	for _, volume := range volumes {
-		names = append(names, ContainerPathVirtiofsContainerName(volume.Name))
+		names = append(names, ContainerName(volume.Name))
 	}
 	return names
 }
@@ -88,6 +82,9 @@ func MissingContainerPathContainers(vmi *v1.VirtualMachineInstance, pod *k8sv1.P
 	// Build set of existing container names
 	existingContainers := make(map[string]struct{})
 	for _, container := range pod.Spec.Containers {
+		existingContainers[container.Name] = struct{}{}
+	}
+	for _, container := range pod.Spec.InitContainers {
 		existingContainers[container.Name] = struct{}{}
 	}
 

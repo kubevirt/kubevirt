@@ -239,9 +239,10 @@ var _ = Describe("[sig-storage] virtiofs", decorators.SigStorage, decorators.Sto
 			Expect(err).ToNot(HaveOccurred())
 			foundContainer := false
 			virtiofsContainerName := fmt.Sprintf("virtiofs-%s", pvcName)
-			for _, container := range virtlauncherPod.Spec.Containers {
+			for _, container := range virtlauncherPod.Spec.InitContainers {
 				if container.Name == virtiofsContainerName {
 					foundContainer = true
+					Expect(container.RestartPolicy).To(HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways)))
 					Expect(container.Resources.Requests.Cpu().Value()).To(Equal(resources.Requests.Cpu().Value()))
 					Expect(container.Resources.Requests.Memory().Value()).To(Equal(resources.Requests.Memory().Value()))
 					Expect(container.Resources.Limits.Cpu().Value()).To(Equal(resources.Limits.Cpu().Value()))
