@@ -43,98 +43,105 @@ import (
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
-var _ = Describe(SIG("[rfe_id:127][posneg:negative][crit:medium][vendor:cnv-qe@redhat.com][level:component]Console", decorators.WgS390x, func() {
+var _ = Describe(SIG("[rfe_id:127][posneg:negative][crit:medium][vendor:cnv-qe@redhat.com][level:component]Console",
+	decorators.WgS390x, func() {
+		expectConsoleOutput := func(vmi *v1.VirtualMachineInstance, expected string) {
+			By("Checking that the console output equals to expected one")
+			ExpectWithOffset(1, console.ExpectBatch(vmi, []expect.Batcher{
+				&expect.BSnd{S: "\n"},
+				&expect.BExp{R: expected},
+			}, 2*time.Minute)).To(Succeed())
+		}
 
-	expectConsoleOutput := func(vmi *v1.VirtualMachineInstance, expected string) {
-		By("Checking that the console output equals to expected one")
-		ExpectWithOffset(1, console.ExpectBatch(vmi, []expect.Batcher{
-			&expect.BSnd{S: "\n"},
-			&expect.BExp{R: expected},
-		}, 2*time.Minute)).To(Succeed())
-	}
+		Describe("[rfe_id:127][posneg:negative][crit:medium][vendor:cnv-qe@redhat.com][level:component]A new VirtualMachineInstance", func() {
+			Context("with a serial console", Ordered, decorators.OncePerOrderedCleanup, func() {
+				var vmi *v1.VirtualMachineInstance
 
-	Describe("[rfe_id:127][posneg:negative][crit:medium][vendor:cnv-qe@redhat.com][level:component]A new VirtualMachineInstance", func() {
-		Context("with a serial console", Ordered, decorators.OncePerOrderedCleanup, func() {
-			var vmi *v1.VirtualMachineInstance
+				BeforeAll(func() {
+					vmi = libvmops.RunVMIAndExpectLaunch(libvmifact.NewAlpine(), flags.StartupTimeoutSecondsSmall())
+				})
 
-			BeforeAll(func() {
-				vmi = libvmops.RunVMIAndExpectLaunch(libvmifact.NewAlpine(), flags.StartupTimeoutSecondsSmall())
-			})
+				It("[test_id:1588]should return OS login", func() {
+					expectConsoleOutput(vmi, "localhost login:")
+				})
 
-			It("[test_id:1588]should return OS login", func() {
-				expectConsoleOutput(vmi, "localhost login:")
-			})
+				It("[test_id:1590]should be able to reconnect to console multiple times", func() {
+					for range 5 {
+						expectConsoleOutput(vmi, "login")
+					}
+				})
 
-			It("[test_id:1590]should be able to reconnect to console multiple times", func() {
-				for range 5 {
+				It("[test_id:1591]should close console connection when new console connection is opened", decorators.Conformance, func() {
 					expectConsoleOutput(vmi, "login")
-				}
+
+					By("opening 1st console connection")
+					stream, err := kubevirt.Client().VirtualMachineInstance(vmi.Namespace).SerialConsole(vmi.Name, &kvcorev1.SerialConsoleOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					defer stream.AsConn().Close()
+
+					firstConsoleErrChan := make(chan error, 1)
+					outReader, outWriter := io.Pipe()
+					inReader, _ := io.Pipe()
+					go func() {
+						// Drain output on a best-effort basis; the stream error is checked separately.
+						_, _ = io.Copy(io.Discard, outReader)
+					}()
+					go func() {
+						firstConsoleErrChan <- stream.Stream(kvcorev1.StreamOptions{
+							In:  inReader,
+							Out: outWriter,
+						})
+					}()
+
+					By("opening 2nd console connection")
+					expectConsoleOutput(vmi, "login")
+
+					By("expecting error on 1st console connection")
+					Eventually(firstConsoleErrChan, 1*time.Minute, 1*time.Second).Should(Receive(MatchError(ContainSubstring("EOF"))))
+				})
 			})
 
-			It("[test_id:1591]should close console connection when new console connection is opened", decorators.Conformance, func() {
-				expectConsoleOutput(vmi, "login")
+			Context("with a serial console connection", func() {
+				It("[test_id:1592]should wait until the virtual machine is in running state and return a stream interface", func() {
+					vmi := libvmifact.NewAlpine()
+					By("Creating a new VirtualMachineInstance")
+					vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+						Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
 
-				By("opening 1st console connection")
-				stream, err := kubevirt.Client().VirtualMachineInstance(vmi.Namespace).SerialConsole(vmi.Name, &kvcorev1.SerialConsoleOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				defer stream.AsConn().Close()
+					By("and connecting to it very quickly. Hopefully the VM is not yet up")
+					_, err = kubevirt.Client().VirtualMachineInstance(vmi.Namespace).
+						SerialConsole(vmi.Name, &kvcorev1.SerialConsoleOptions{ConnectionTimeout: 30 * time.Second})
+					Expect(err).ToNot(HaveOccurred())
+				})
 
-				firstConsoleErrChan := make(chan error, 1)
-				outReader, outWriter := io.Pipe()
-				inReader, _ := io.Pipe()
-				go func() {
-					io.Copy(io.Discard, outReader)
-				}()
-				go func() {
-					firstConsoleErrChan <- stream.Stream(kvcorev1.StreamOptions{
-						In:  inReader,
-						Out: outWriter,
-					})
-				}()
+				It("[test_id:1593]should not be connected if scheduled to non-existing host", func() {
+					vmi := libvmifact.NewAlpine(
+						libvmi.WithNodeAffinityFor("nonexistent"),
+					)
 
-				By("opening 2nd console connection")
-				expectConsoleOutput(vmi, "login")
+					By("Creating a new VirtualMachineInstance")
+					vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+						Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).ToNot(HaveOccurred())
 
-				By("expecting error on 1st console connection")
-				Eventually(firstConsoleErrChan, 1*time.Minute, 1*time.Second).Should(Receive(MatchError(ContainSubstring("EOF"))))
+					_, err = kubevirt.Client().VirtualMachineInstance(vmi.Namespace).
+						SerialConsole(vmi.Name, &kvcorev1.SerialConsoleOptions{ConnectionTimeout: 30 * time.Second})
+					Expect(err).To(MatchError("Timeout trying to connect to the virtual machine instance"))
+				})
+			})
+
+			Context("without a serial console", func() {
+				It("[test_id:4118]should run but not be connectable via the serial console", decorators.Conformance, func() {
+					vmi := libvmifact.NewAlpine(libvmi.WithAutoattachSerialConsole(false))
+					vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
+
+					By("failing to connect to serial console")
+					_, err := kubevirt.Client().VirtualMachineInstance(vmi.ObjectMeta.Namespace).
+						SerialConsole(vmi.ObjectMeta.Name, &kvcorev1.SerialConsoleOptions{})
+					Expect(err).
+						To(MatchError("No serial consoles are present."), "serial console should not connect if there are no serial consoles present")
+				})
 			})
 		})
-
-		Context("with a serial console connection", func() {
-			It("[test_id:1592]should wait until the virtual machine is in running state and return a stream interface", func() {
-				vmi := libvmifact.NewAlpine()
-				By("Creating a new VirtualMachineInstance")
-				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				By("and connecting to it very quickly. Hopefully the VM is not yet up")
-				_, err = kubevirt.Client().VirtualMachineInstance(vmi.Namespace).SerialConsole(vmi.Name, &kvcorev1.SerialConsoleOptions{ConnectionTimeout: 30 * time.Second})
-				Expect(err).ToNot(HaveOccurred())
-			})
-
-			It("[test_id:1593]should not be connected if scheduled to non-existing host", func() {
-				vmi := libvmifact.NewAlpine(
-					libvmi.WithNodeAffinityFor("nonexistent"),
-				)
-
-				By("Creating a new VirtualMachineInstance")
-				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				_, err = kubevirt.Client().VirtualMachineInstance(vmi.Namespace).SerialConsole(vmi.Name, &kvcorev1.SerialConsoleOptions{ConnectionTimeout: 30 * time.Second})
-				Expect(err).To(MatchError("Timeout trying to connect to the virtual machine instance"))
-			})
-		})
-
-		Context("without a serial console", func() {
-			It("[test_id:4118]should run but not be connectable via the serial console", decorators.Conformance, func() {
-				vmi := libvmifact.NewAlpine(libvmi.WithAutoattachSerialConsole(false))
-				vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
-
-				By("failing to connect to serial console")
-				_, err := kubevirt.Client().VirtualMachineInstance(vmi.ObjectMeta.Namespace).SerialConsole(vmi.ObjectMeta.Name, &kvcorev1.SerialConsoleOptions{})
-				Expect(err).To(MatchError("No serial consoles are present."), "serial console should not connect if there are no serial consoles present")
-			})
-		})
-	})
-}))
+	}))
