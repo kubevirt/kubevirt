@@ -225,21 +225,42 @@ func logUnexpectedEvent(kind string, event any) {
 
 // job stat field names from libvirt's virDomainGetJobStats typed parameters.
 const (
-	jobTimeElapsed   = "time_elapsed"
-	jobTimeRemaining = "time_remaining"
-	jobDowntime      = "downtime"
-	jobDataTotal     = "data_total"
-	jobDataProcessed = "data_processed"
-	jobDataRemaining = "data_remaining"
-	jobMemTotal      = "memory_total"
-	jobMemProcessed  = "memory_processed"
-	jobMemRemaining  = "memory_remaining"
-	jobDiskTotal     = "disk_total"
-	jobDiskProcessed = "disk_processed"
-	jobDiskRemaining = "disk_remaining"
-	jobOperation     = "operation"
-	jobSuccess       = "success"
-	jobErrorMessage  = "errmsg"
+	jobTimeElapsed          = "time_elapsed"
+	jobTimeRemaining        = "time_remaining"
+	jobDowntime             = "downtime"
+	jobDataTotal            = "data_total"
+	jobDataProcessed        = "data_processed"
+	jobDataRemaining        = "data_remaining"
+	jobMemTotal             = "memory_total"
+	jobMemProcessed         = "memory_processed"
+	jobMemRemaining         = "memory_remaining"
+	jobDiskTotal            = "disk_total"
+	jobDiskProcessed        = "disk_processed"
+	jobDiskRemaining        = "disk_remaining"
+	jobOperation            = "operation"
+	jobSuccess              = "success"
+	jobErrorMessage         = "errmsg"
+	jobTimeElapsedNet       = "time_elapsed_net"
+	jobDowntimeNet          = "downtime_net"
+	jobSetupTime            = "setup_time"
+	jobMemConstant          = "memory_constant"
+	jobMemNormal            = "memory_normal"
+	jobMemNormalBytes       = "memory_normal_bytes"
+	jobMemBps               = "memory_bps"
+	jobMemDirtyRate         = "memory_dirty_rate"
+	jobMemPageSize          = "memory_page_size"
+	jobMemIteration         = "memory_iteration"
+	jobMemPostcopyReqs      = "memory_postcopy_requests"
+	jobDiskBps              = "disk_bps"
+	jobDiskTempUsed         = "disk_temp_used"
+	jobDiskTempTotal        = "disk_temp_total"
+	jobCompressionCache     = "compression_cache"
+	jobCompressionBytes     = "compression_bytes"
+	jobCompressionPages     = "compression_pages"
+	jobCompressionMisses    = "compression_cache_misses"
+	jobCompressionOverflow  = "compression_overflow"
+	jobAutoConvergeThrottle = "auto_converge_throttle"
+	jobVFIODataTransferred  = "vfio_data_transferred"
 )
 
 func jobInfoFromParams(params []libvirt.Param) *lv.DomainJobInfo {
@@ -306,9 +327,59 @@ func jobInfoFromParams(params []libvirt.Param) *lv.DomainJobInfo {
 			if value, ok := param.Value.(string); ok {
 				info.ErrorMessage, info.ErrorMessageSet = value, true
 			}
+		case jobTimeElapsedNet:
+			assignU64(&info.TimeElapsedNet, &info.TimeElapsedNetSet, param.Value)
+		case jobDowntimeNet:
+			assignU64(&info.DowntimeNet, &info.DowntimeNetSet, param.Value)
+		case jobSetupTime:
+			assignU64(&info.SetupTime, &info.SetupTimeSet, param.Value)
+		case jobMemConstant:
+			assignU64(&info.MemConstant, &info.MemConstantSet, param.Value)
+		case jobMemNormal:
+			assignU64(&info.MemNormal, &info.MemNormalSet, param.Value)
+		case jobMemNormalBytes:
+			assignU64(&info.MemNormalBytes, &info.MemNormalBytesSet, param.Value)
+		case jobMemBps:
+			assignU64(&info.MemBps, &info.MemBpsSet, param.Value)
+		case jobMemDirtyRate:
+			assignU64(&info.MemDirtyRate, &info.MemDirtyRateSet, param.Value)
+		case jobMemPageSize:
+			assignU64(&info.MemPageSize, &info.MemPageSizeSet, param.Value)
+		case jobMemIteration:
+			assignU64(&info.MemIteration, &info.MemIterationSet, param.Value)
+		case jobMemPostcopyReqs:
+			assignU64(&info.MemPostcopyReqs, &info.MemPostcopyReqsSet, param.Value)
+		case jobDiskBps:
+			assignU64(&info.DiskBps, &info.DiskBpsSet, param.Value)
+		case jobDiskTempUsed:
+			assignU64(&info.DiskTempUsed, &info.DiskTempUsedSet, param.Value)
+		case jobDiskTempTotal:
+			assignU64(&info.DiskTempTotal, &info.DiskTempTotalSet, param.Value)
+		case jobCompressionCache:
+			assignU64(&info.CompressionCache, &info.CompressionCacheSet, param.Value)
+		case jobCompressionBytes:
+			assignU64(&info.CompressionBytes, &info.CompressionBytesSet, param.Value)
+		case jobCompressionPages:
+			assignU64(&info.CompressionPages, &info.CompressionPagesSet, param.Value)
+		case jobCompressionMisses:
+			assignU64(&info.CompressionCacheMisses, &info.CompressionCacheMissesSet, param.Value)
+		case jobCompressionOverflow:
+			assignU64(&info.CompressionOverflow, &info.CompressionOverflowSet, param.Value)
+		case jobAutoConvergeThrottle:
+			if value, ok := intParam(param.Value); ok {
+				info.AutoConvergeThrottle, info.AutoConvergeThrottleSet = value, true
+			}
+		case jobVFIODataTransferred:
+			assignU64(&info.VFIODataTransferred, &info.VFIODataTransferredSet, param.Value)
 		}
 	}
 	return info
+}
+
+func assignU64(dst *uint64, set *bool, value any) {
+	if n, ok := uintParam(value); ok {
+		*dst, *set = n, true
+	}
 }
 
 func uintParam(value any) (uint64, bool) {
