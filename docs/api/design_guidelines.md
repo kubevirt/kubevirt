@@ -464,6 +464,14 @@ needed when using them.
 > must use CEL. Search for `+kubebuilder:validation:XValidation` in
 > `staging/src/kubevirt.io/api/` to identify existing CEL adoption.
 
+CRD CEL rules apply to every object of the CRD and cannot be scoped to a subset
+of objects or disabled. They must therefore only encode constraints that hold
+regardless of the virtualization stack running the VM. Restrictions that stem
+from a specific implementation, such as libvirt/QEMU limitations or supported
+device models, belong in a `ValidatingAdmissionPolicy` instead. It is still
+CEL, but its binding can scope it, so it can be replaced for VMs running on a
+different virtualization stack.
+
 #### 4.2.2 CEL Examples
 
 CEL rules allow immediate server-side rejection at the API boundary before etcd
