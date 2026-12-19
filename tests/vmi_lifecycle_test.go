@@ -984,6 +984,32 @@ var _ = Describe("[rfe_id:273][crit:high][vendor:cnv-qe@redhat.com][level:compon
 		})
 	})
 
+	Describe("Guest reboot", func() {
+		const vmiLaunchTimeout = 360
+
+		It("should emit a GuestRebooted event when the guest OS reboots", func() {
+			vmi := libvmops.RunVMIAndExpectLaunch(libvmifact.NewAlpine(), vmiLaunchTimeout)
+			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+
+			bootID, err := readBootID(vmi, console.LoginToAlpine)
+			Expect(err).ToNot(HaveOccurred())
+
+			By("Triggering a reboot from the guest OS")
+			// The alpine-virt image boots without a serial kernel console, so
+			// wait for the new getty login prompt as proof the guest rebooted.
+			Expect(console.ExpectBatch(vmi, []expect.Batcher{
+				&expect.BSnd{S: "reboot\n"},
+				&expect.BExp{R: "login:"},
+			}, 180*time.Second)).To(Succeed())
+
+			By("Expecting a GuestRebooted event on the VMI")
+			events.ExpectEvent(vmi, k8sv1.EventTypeNormal, "GuestRebooted")
+
+			By("Waiting for the VMI to be rebooted")
+			waitForBootIDChange(vmi, console.LoginToAlpine, bootID)
+		})
+	})
+
 	Describe("Pausing/Unpausing a VirtualMachineInstance", decorators.WgS390x, func() {
 		It("[test_id:4597]should signal paused state with condition", decorators.Conformance, func() {
 			vmi := libvmops.RunVMIAndExpectLaunch(libvmifact.NewGuestless(), flags.StartupTimeoutSecondsMedium())
