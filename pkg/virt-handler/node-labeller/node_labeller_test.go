@@ -41,12 +41,22 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-handler/node-labeller/util"
 )
 
 const nodeName = "testNode"
+
+type fakeVirtRuntime struct {
+	hypervisor.VirtRuntime
+	features []string
+}
+
+func (r fakeVirtRuntime) GetHypervFeatures() []string {
+	return r.features
+}
 
 var _ = Describe("Node-labeller ", func() {
 	var nlController *NodeLabeller
@@ -61,7 +71,7 @@ var _ = Describe("Node-labeller ", func() {
 		recorder.IncludeObject = true
 
 		var err error
-		nlController, err = newNodeLabeller(config, kubeClient.CoreV1().Nodes(), fakeNodeStore, nodeName, "testdata", recorder, cpuCounter, supportedMachines)
+		nlController, err = newNodeLabeller(config, fakeVirtRuntime{}, kubeClient.CoreV1().Nodes(), fakeNodeStore, nodeName, "testdata", recorder, cpuCounter, supportedMachines)
 		Expect(err).ToNot(HaveOccurred())
 	}
 
@@ -136,6 +146,31 @@ var _ = Describe("Node-labeller ", func() {
 		node := retrieveNode(kubeClient)
 		Expect(node.Labels).To(HaveKey(v1.SupportedMachineTypeLabel + "testmachine"))
 	})
+
+	DescribeTable("should label exactly the Hyper-V features reported by the runtime",
+		func(virtRuntime hypervisor.VirtRuntime, features []string) {
+			nlController.virtRuntime = virtRuntime
+			Expect(nlController.loadAll()).To(Succeed())
+			Expect(nlController.execute()).To(BeTrue())
+
+			labels := map[string]string{}
+			for key, value := range retrieveNode(kubeClient).Labels {
+				if feature, ok := strings.CutPrefix(key, v1.HypervLabel); ok {
+					labels[feature] = value
+				}
+			}
+			expected := map[string]string{}
+			for _, feature := range features {
+				expected[feature] = "true"
+			}
+			Expect(labels).To(Equal(expected))
+		},
+		Entry("KVM probe reports a subset", fakeVirtRuntime{features: []string{"base", "vpindex"}}, []string{"base", "vpindex"}),
+		Entry("MSHV reports all enlightenments", hypervisor.GetVirtRuntime(nil, v1.HyperVDirectHypervisorName),
+			[]string{"base", "time", "vpindex", "tlbflush", "ipi", "synic", "synic2",
+				"frequencies", "reset", "runtime", "synictimer", "reenlightenment"}),
+	)
+
 	It("should add host cpu required features", func() {
 		res := nlController.execute()
 		Expect(res).To(BeTrue())

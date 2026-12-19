@@ -47,6 +47,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
 
@@ -76,6 +77,7 @@ type NodeLabeller struct {
 	host                    string
 	logger                  *log.FilteredLogger
 	clusterConfig           *virtconfig.ClusterConfig
+	virtRuntime             hypervisor.VirtRuntime
 	hypervFeatures          supportedFeatures
 	hostCapabilities        supportedModels
 	queue                   workqueue.TypedRateLimitingInterface[string]
@@ -93,11 +95,11 @@ type NodeLabeller struct {
 	supportedCrossArchs     []string
 }
 
-func NewNodeLabeller(clusterConfig *virtconfig.ClusterConfig, nodeClient k8scli.NodeInterface, nodeStore cache.Store, host string, recorder record.EventRecorder, cpuCounter *libvirtxml.CapsHostCPUCounter, supportedMachines []libvirtxml.CapsGuestMachine) (*NodeLabeller, error) {
-	return newNodeLabeller(clusterConfig, nodeClient, nodeStore, host, NodeLabellerVolumePath, recorder, cpuCounter, supportedMachines)
-
+func NewNodeLabeller(clusterConfig *virtconfig.ClusterConfig, virtRuntime hypervisor.VirtRuntime, nodeClient k8scli.NodeInterface, nodeStore cache.Store, host string, recorder record.EventRecorder, cpuCounter *libvirtxml.CapsHostCPUCounter, supportedMachines []libvirtxml.CapsGuestMachine) (*NodeLabeller, error) {
+	return newNodeLabeller(clusterConfig, virtRuntime, nodeClient, nodeStore, host, NodeLabellerVolumePath, recorder, cpuCounter, supportedMachines)
 }
-func newNodeLabeller(clusterConfig *virtconfig.ClusterConfig, nodeClient k8scli.NodeInterface, nodeStore cache.Store, host, volumePath string, recorder record.EventRecorder, cpuCounter *libvirtxml.CapsHostCPUCounter, supportedMachines []libvirtxml.CapsGuestMachine) (*NodeLabeller, error) {
+
+func newNodeLabeller(clusterConfig *virtconfig.ClusterConfig, virtRuntime hypervisor.VirtRuntime, nodeClient k8scli.NodeInterface, nodeStore cache.Store, host, volumePath string, recorder record.EventRecorder, cpuCounter *libvirtxml.CapsHostCPUCounter, supportedMachines []libvirtxml.CapsGuestMachine) (*NodeLabeller, error) {
 	n := &NodeLabeller{
 		recorder:      recorder,
 		nodeClient:    nodeClient,
@@ -105,6 +107,7 @@ func newNodeLabeller(clusterConfig *virtconfig.ClusterConfig, nodeClient k8scli.
 		host:          host,
 		logger:        log.DefaultLogger(),
 		clusterConfig: clusterConfig,
+		virtRuntime:   virtRuntime,
 		queue: workqueue.NewTypedRateLimitingQueueWithConfig[string](
 			workqueue.DefaultTypedControllerRateLimiter[string](),
 			workqueue.TypedRateLimitingQueueConfig[string]{Name: "virt-handler-node-labeller"},
@@ -236,7 +239,7 @@ func (n *NodeLabeller) patchNode(originalNode, node *v1.Node) error {
 }
 
 func (n *NodeLabeller) loadHypervFeatures() {
-	n.hypervFeatures.items = getCapLabels()
+	n.hypervFeatures.items = n.virtRuntime.GetHypervFeatures()
 }
 
 // prepareLabels converts cpu models, features, hyperv features to map[string]string format
