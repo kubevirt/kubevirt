@@ -556,7 +556,7 @@ github.com/vishvananda/netlink/nl
 # github.com/vishvananda/netns v0.0.5
 ## explicit; go 1.17
 github.com/vishvananda/netns
-# github.com/vladikr/go-libvirt v0.0.0-20261219041535-5824c1531d60
+# github.com/vladikr/go-libvirt v0.0.0-20261219133747-fa78e520f26c
 ## explicit; go 1.23
 github.com/vladikr/go-libvirt
 # github.com/wadey/gocovmerge v0.0.0-20160331181800-b5bfa59ec0ad

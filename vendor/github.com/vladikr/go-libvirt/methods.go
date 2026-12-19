@@ -1,6 +1,9 @@
 package libvirt
 
-import "os"
+import (
+	"io"
+	"os"
+)
 
 func (c *Client) CloseConnection() error {
 	_, err := c.call(typeCall, procConnectClose, nil, nil, false)
@@ -396,13 +399,59 @@ func (c *Client) Screenshot(dom Domain, screen, flags uint32) (mime string, imag
 	args.domain(dom)
 	args.u32(screen)
 	args.u32(flags)
-	reply, image, err := c.exchange(Program, typeCall, procDomainScreenshot, args.b, nil, true)
+	serial, ch, err := c.begin(Program, typeCall, procDomainScreenshot, args.b, nil)
 	if err != nil {
 		return "", nil, err
 	}
-	d := buf{b: reply}
-	mime, _, err = d.optStrd()
-	return mime, image, err
+	defer c.end(serial)
+
+	// virtqemud sends the MIME type in the procedure reply when that reply is
+	// OK, and the image as later packets. Those later packets are type Reply,
+	// not Stream. A CONTINUE reply is itself image data. An empty payload or
+	// status OK ends the stream.
+	first, err := readReply(ch)
+	if err != nil {
+		return "", nil, err
+	}
+	if first.status == statusContinue {
+		image = append(image, first.payload...)
+	} else if len(first.payload) > 0 {
+		mime, err = optionalString(first.payload)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	for {
+		pkt, err := readReply(ch)
+		if err != nil {
+			return "", nil, err
+		}
+		if pkt.status == statusOK || len(pkt.payload) == 0 {
+			if mime == "" && len(pkt.payload) > 0 {
+				if parsed, perr := optionalString(pkt.payload); perr == nil {
+					mime = parsed
+				}
+			}
+			return mime, image, nil
+		}
+		image = append(image, pkt.payload...)
+	}
+}
+
+func readReply(ch <-chan packet) (packet, error) {
+	pkt, ok := <-ch
+	if !ok {
+		return packet{}, io.ErrClosedPipe
+	}
+	if pkt.status == statusError {
+		return packet{}, decodeError(pkt.payload)
+	}
+	return pkt, nil
+}
+
+func optionalString(payload []byte) (string, error) {
+	value, _, err := (&buf{b: payload}).optStrd()
+	return value, err
 }
 
 func (c *Client) FDAssociate(dom Domain, name string, flags uint32, files []*os.File) error {

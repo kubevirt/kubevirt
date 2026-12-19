@@ -57,7 +57,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.10
 	github.com/vishvananda/netlink v1.3.1
-	github.com/vladikr/go-libvirt v0.0.0-20261219041535-5824c1531d60
+	github.com/vladikr/go-libvirt v0.0.0-20261219133747-fa78e520f26c
 	go.uber.org/mock v0.5.1
 	golang.org/x/crypto v0.53.0
 	golang.org/x/net v0.56.0
