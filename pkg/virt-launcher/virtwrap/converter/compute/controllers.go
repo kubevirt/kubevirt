@@ -31,14 +31,15 @@ import (
 )
 
 type ControllersDomainConfigurator struct {
-	isUSBNeeded               bool
-	scsiModel                 string
-	totalThreads              uint
-	useLaunchSecuritySEV      bool
-	useLaunchSecurityPV       bool
-	supportPCIHole64Disabling bool
-	virtioSerialModel         string
-	scsiMultiIOThreadEnabled  bool
+	isUSBNeeded                    bool
+	scsiModel                      string
+	totalThreads                   uint
+	useLaunchSecuritySEV           bool
+	useLaunchSecurityPV            bool
+	supportsPCIHole64Configuration bool
+	passthroughPCIHole64KiB        uint
+	virtioSerialModel              string
+	scsiMultiIOThreadEnabled       bool
 }
 
 type controllersOption func(*ControllersDomainConfigurator)
@@ -68,9 +69,11 @@ func (c ControllersDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance,
 		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newSCSIController(c.scsiModel, scsiControllerDriver))
 	}
 
-	if c.supportPCIHole64Disabling && shouldDisablePCIHole64(vmi) {
-		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newPCIControllerWithHole64Disabled())
+	if c.supportsPCIHole64Configuration && shouldDisablePCIHole64(vmi) {
+		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newPCIeRootControllerWithHole64(0))
 		domain.Spec.SysInfo = append(domain.Spec.SysInfo, newSeaBIOSFWCfgWithPCI64Disabled())
+	} else if c.passthroughPCIHole64KiB > 0 {
+		domain.Spec.Devices.Controllers = append(domain.Spec.Devices.Controllers, newPCIeRootControllerWithHole64(c.passthroughPCIHole64KiB))
 	}
 
 	if requiresVirtioSerialController(vmi) {
@@ -119,9 +122,15 @@ func ControllersWithUseLaunchSecurityPV(useLaunchSecurityPV bool) controllersOpt
 	}
 }
 
-func ControllersWithSupportPCIHole64Disabling(support bool) controllersOption {
+func ControllersWithPCIHole64ConfigurationSupport(support bool) controllersOption {
 	return func(c *ControllersDomainConfigurator) {
-		c.supportPCIHole64Disabling = support
+		c.supportsPCIHole64Configuration = support
+	}
+}
+
+func ControllersWithPassthroughPCIHole64KiB(sizeKiB uint) controllersOption {
+	return func(c *ControllersDomainConfigurator) {
+		c.passthroughPCIHole64KiB = sizeKiB
 	}
 }
 
@@ -154,13 +163,13 @@ func newSCSIController(controllerModel string, controllerDriver *api.ControllerD
 	}
 }
 
-func newPCIControllerWithHole64Disabled() api.Controller {
+func newPCIeRootControllerWithHole64(sizeKiB uint) api.Controller {
 	return api.Controller{
 		Type:  "pci",
 		Index: "0",
 		Model: "pcie-root",
 		PCIHole64: &api.PCIHole64{
-			Value: 0,
+			Value: sizeKiB,
 			Unit:  "KiB",
 		},
 	}
