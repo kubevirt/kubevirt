@@ -118,7 +118,8 @@ func (g Generator) generateMultusAnnotation(vmi *v1.VirtualMachineInstance, pod 
 		return "", false
 	}
 
-	podIfaceNamesByNetworkName := namescheme.CreateFromNetworkStatuses(vmiSpecNets, multus.NetworkStatusesFromPod(pod))
+	networkStatuses := multus.NetworkStatusesFromPod(pod)
+	podIfaceNamesByNetworkName := namescheme.CreateFromNetworkStatuses(vmiSpecNets, networkStatuses)
 	updatedMultusAnnotation, err := multus.GenerateCNIAnnotationFromNameScheme(
 		vmi.Namespace,
 		vmiSpecIfaces,
@@ -127,23 +128,59 @@ func (g Generator) generateMultusAnnotation(vmi *v1.VirtualMachineInstance, pod 
 		g.clusterConfigurer.GetNetworkBindings(),
 	)
 	if err != nil {
+		log.Log.Object(pod).Errorf("failed to generate the multus annotation: %v", err)
+		return "", false
+	}
+
+	absentIfaces, absentNets := ifacesAndNetsToHotUnplug(vmi)
+	absentMultusAnnotation, err := multus.GenerateCNIAnnotation(
+		vmi.Namespace,
+		absentIfaces,
+		absentNets,
+		g.clusterConfigurer.GetNetworkBindings(),
+	)
+	if err != nil {
+		log.Log.Object(pod).Errorf("failed to generate the absent interfaces multus annotation: %v", err)
+		return "", false
+	}
+
+	staleNADMultusAnnotationForRemoval, err := multus.GenerateStaleNADAnnotation(
+		vmi.Namespace,
+		vmiSpecNets,
+		podIfaceNamesByNetworkName,
+		networkStatuses,
+	)
+	if err != nil {
+		log.Log.Object(pod).Errorf("failed to generate the stale NAD multus annotation: %v", err)
 		return "", false
 	}
 
 	currentMultusAnnotation := pod.Annotations[networkv1.NetworkAttachmentAnnot]
-
-	const logLevel = 4
-	log.Log.Object(pod).V(logLevel).Infof(
-		"current multus annotation for pod: %s; updated multus annotation for pod with: %s",
+	mergedMultusAnnotation, err := multus.MergeNetworkSelectionAnnotations(
+		vmi.Namespace,
 		currentMultusAnnotation,
 		updatedMultusAnnotation,
+		absentMultusAnnotation,
+		staleNADMultusAnnotationForRemoval,
 	)
-
-	if updatedMultusAnnotation == currentMultusAnnotation {
+	if err != nil {
+		log.Log.Object(pod).Errorf("failed to merge multus annotations: %v", err)
 		return "", false
 	}
 
-	return updatedMultusAnnotation, true
+	const logLevel = 4
+	log.Log.Object(pod).V(logLevel).Infof(
+		"current multus annotation for pod: %s; updated multus annotation for pod with: %s; merged multus annotation for pod with: %s",
+		currentMultusAnnotation,
+		updatedMultusAnnotation,
+		mergedMultusAnnotation,
+	)
+
+	if mergedMultusAnnotation == currentMultusAnnotation {
+		return "", false
+	}
+
+	return mergedMultusAnnotation, true
 }
 
 func (g Generator) generateNetworkInfoAnnotation(vmi *v1.VirtualMachineInstance, pod *k8scorev1.Pod) string {
@@ -198,6 +235,14 @@ func ifacesAndNetsForMultusAnnotationUpdate(vmi *v1.VirtualMachineInstance) ([]v
 		return nil, nil, false
 	}
 	return ifacesToAnnotate, networksToAnnotate, ifaceChangeRequired
+}
+
+func ifacesAndNetsToHotUnplug(vmi *v1.VirtualMachineInstance) ([]v1.Interface, []v1.Network) {
+	absentIfaces := vmispec.FilterInterfacesSpec(vmi.Spec.Domain.Devices.Interfaces, func(iface v1.Interface) bool {
+		return iface.State == v1.InterfaceStateAbsent
+	})
+
+	return absentIfaces, vmispec.FilterNetworksByInterfaces(vmi.Spec.Networks, absentIfaces)
 }
 
 func mapNetworkStatusesByNetworkName(
