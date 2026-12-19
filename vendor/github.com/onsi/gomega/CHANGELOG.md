@@ -1,3 +1,86 @@
+## Unreleased
+
+### Features
+
+### Fixes
+
+### Maintenance
+
+## 1.45.0
+
+### Features
+- `ContainMap(expected)` succeeds if ACTUAL contains every key/value pair in EXPECTED (each entry checked as `HaveKeyWithValue` would, with all missing keys and mismatched values reported together). Thanks @AdamMagued (#762, #935) [25763b8]
+- ghttp: `VerifyForm` and `VerifyFormKV` understand `multipart/form-data`, and new `VerifyFormFile` verifies uploaded files. Thanks @stareezy-1 (#363, #936) [e79118f]
+- ghttp: `OrderedHandlers(handlers...)` responds to successive calls on a route with each handler in turn, and fails once they are all used.  Thanks @AdamMagued (#594, #742, #938) [6fd6de9]
+- `HaveLen` and `HaveCap` accept a matcher as well as a count, e.g. `HaveLen(BeNumerically(">", 5))`.  Note: their parameter is now `any` rather than `int`, so code that stores `HaveLen` in a `func(int) types.GomegaMatcher` or does arithmetic on `HaveLenMatcher.Count` needs a small change.  Thanks @AdamMagued (#767, #939) [6375ae5]
+
+### Fixes
+- format: truncated string diffs are sliced by character rather than by byte, so multi-byte (accented, CJK, emoji) strings are no longer garbled, and `CharactersAroundMismatchToInclude = 0` no longer panics.  Thanks @b84330808 (#940, #941) [e4e2e59]
+- format: formatting a map no longer panics with an index out of range if the map changes while it is being formatted.  Concurrent map access is still a data race in the caller (#855).  Thanks @AdamMagued (#937) [57758f4]
+- gexec: the early-exit specs assert that the wait short-circuited instead of timing child processes, fixing flakes.  Thanks @businessdeveloper69 (#942, #943) [782b8a1]
+- gmeasure: the sampling-duration spec asserts a deterministic bound on the number of samples instead of a timing-sensitive approximation (#942) [ed4bea1]
+- ghttp: `GHTTPWithGomega.RespondWithJSONEncoded` reports failures through its own Gomega instance rather than the global one [820ad4d]
+
+### Maintenance
+- The minimum supported Go is now 1.26, the oldest supported Go release [187ddf0]
+- Update dependencies, notably ginkgo/v2 v2.35.0, golang.org/x/net v0.63.0, google.golang.org/protobuf v1.36.12, and go.yaml.in/yaml/v3 v3.0.6 [1f9f365]
+- Update GitHub Actions to actions/checkout@v7 and actions/setup-go@v7 [287f38b]
+- Remove Dependabot and CodeQL configuration [e992929]
+- Add `make deps-check`, `make deps-update` and `make deps` (scripts/deps.sh) for the dependency refresh [a1185e6]
+- gomega plugin: the ghttp skill corrects `VerifyRequest`'s path argument (a string or matcher, not a regexp) and `WrapHandler`'s ordering, and documents `VerifyHost`, `VerifyMimeType`, `VerifyProtoRepresenting`, `RespondWithProto` and `NewGHTTPWithGomega` [ffdf93e]
+
+## 1.44.0
+
+### Fixes
+- `BeNumerically` compares signed and unsigned integers by value: `-1` no longer equals `uint64(math.MaxUint64)` and `uint(5)` is now greater than `-3` (#925) [26e3c6b]
+- `BeNumerically("~")` no longer overflows when computing the distance between extreme integers (#928) [1955764]
+- `BeNumerically("==", x, threshold)` now honors the threshold for floats, as it already did for integers (#927) [10e2aca]
+- `HaveKeyWithValue` succeeds if any key accepted by the key matcher has a matching value, rather than depending on map iteration order (#929) [ffc577a]
+- `HaveKey` and `HaveKeyWithValue` treat key and value matcher errors like `ContainElement` does: a match wins, and an error is only reported when nothing matches (#926) [dc91598]
+- `MatchJSON` no longer treats numbers too large for a float64 as equal to one another (#930) [9d619a5]
+- `MatchJSON` compares integers beyond ±2^53 exactly, so neighboring large integers (e.g. IDs) no longer match; all other numbers are still compared as float64s (#931) [8ef1aa7, 630fe12]
+- `HaveExactElements` reports missing or extra elements that start at index 0, and reports the first extra element's index rather than the last (#934) [af1b777]
+- `MatchYAML` compares every document in a multi-document stream rather than only the first; empty documents (e.g. a leading or trailing `---`) are ignored (#933) [2773796]
+- `MatchXML` ignores namespace prefixes: elements and attributes are compared by namespace URI, and the URIs declared on each element must match whatever prefix they are bound to (#932) [c0dbd89, 2565350]
+
+## 1.43.1
+
+### Maintenance
+- Update go.yaml.in/yaml/v3 to v3.0.5 [d547015]
+- Releases are now cut by a GitHub Actions workflow (Actions -> Release -> Run workflow) rather than by hand, with changelog entries collected under `## Unreleased` as the work happens.  Releases still ship the stripped-down tree on `master-lite` - tests removed and Ginkgo dropped from `go.mod` - and the workflow now builds it and checks it on every push.  See RELEASING.md. [e9dc84d]
+
+## 1.43.0
+
+### Features
+
+Add gomock adaptor extension for using Gomega matchers with gomock
+
+## 1.42.1
+
+Bump Dependencies
+
+## 1.42.0
+
+Add a set of Claude skill as a marketplace plugin
+
+## 1.41.0
+
+### Features
+
+Add `BeASlice` and `BeAnArray` matchers
+
+### Fixes
+
+Object formatting now detects pointer cycles to avoid runaway formatting output.
+
+## 1.40.0
+
+We're adopting a new release strategy to minimize dependency bloat in projects that consume Gomega.  It is a limitation of the go mod toolchain that _test_ subdependencies of your project's direct dependencies get pulled in as *indirect* dependencies.  In the case of Gomega, this ends up pulling in all of Ginkgo into your `go.mod` even if you are only using Gomega (Gomega uses Ginkgo for its own tests).
+
+Going forward, releases will strip out all tests, tidy up the `go.mod` and then push this stripped down version to a new `master-lite` branch.  These stripped-down versions will receive the `vx.y.z` git tag and will be picked up by the go toolchain.
+
+Please open an issue if this new release process causes unexpected changes for your projects.
+
 ## 1.39.1
 
 Update all dependencies.  This auto-updated the required version of Go to 1.24, consistent with the fact that Go 1.23 has been out of support for almost six months.

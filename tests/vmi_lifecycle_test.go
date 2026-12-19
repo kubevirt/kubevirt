@@ -236,7 +236,7 @@ var _ = Describe("[rfe_id:273][crit:high][vendor:cnv-qe@redhat.com][level:compon
 				vmi := libvmifact.NewAlpine(libvmi.WithName("testvmi" + rand.String(63)))
 				vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred(), "cannot create VirtualMachineInstance %q: %v", vmi.Name, err)
-				Expect(len(vmi.Name)).To(BeNumerically(">", 63), "VirtualMachineInstance %q name is not longer than 63 characters", vmi.Name)
+				Expect(vmi.Name).To(HaveLen(BeNumerically(">", 63)), "VirtualMachineInstance %q name is not longer than 63 characters", vmi.Name)
 
 				By("Waiting until it starts")
 				libwait.WaitForSuccessfulVMIStart(vmi)
@@ -697,7 +697,7 @@ var _ = Describe("[rfe_id:273][crit:high][vendor:cnv-qe@redhat.com][level:compon
 				node = &nodes.Items[0]
 
 				supportedFeatures = libnode.GetSupportedCPUFeatures(*nodes)
-				Expect(len(supportedFeatures)).To(BeNumerically(">=", 2), "There should be at least 2 supported cpu features")
+				Expect(supportedFeatures).To(HaveLen(BeNumerically(">=", 2)), "There should be at least 2 supported cpu features")
 			})
 
 			It("[test_id:1640]the vmi with cpu.model that cannot match an nfd label on node should not be scheduled", decorators.WgS390x, func() {

@@ -38,5 +38,5 @@ const (
 // DescriptionTwoWorkerNodesWCPUManagerRequired is added to the default description via ginkgo.By
 func ExpectAtLeastTwoWorkerNodesWithCPUManager(virtClient kubecli.KubevirtClient) {
 	ginkgo.By(fmt.Sprintf("expect at least 2 nodes - %s", DescriptionTwoWorkerNodesWCPUManagerRequired))
-	_ = gomega.Expect(len(libnode.GetWorkerNodesWithCPUManagerEnabled(virtClient))).To(gomega.BeNumerically(">=", 2), DescriptionTwoWorkerNodesWCPUManagerRequired)
+	_ = gomega.Expect(libnode.GetWorkerNodesWithCPUManagerEnabled(virtClient)).To(gomega.HaveLen(gomega.BeNumerically(">=", 2)), DescriptionTwoWorkerNodesWCPUManagerRequired)
 }

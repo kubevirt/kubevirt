@@ -172,7 +172,7 @@ var _ = Describe(SIG("VM Live Migration", decorators.RequiresTwoSchedulableNodes
 
 			BeforeEach(func() {
 				schedulableNodes := libnode.GetAllSchedulableNodes(kubevirt.Client()).Items
-				Expect(len(schedulableNodes)).To(BeNumerically(">=", 2), "this test requires at least 2 schedulable nodes")
+				Expect(schedulableNodes).To(HaveLen(BeNumerically(">=", 2)), "this test requires at least 2 schedulable nodes")
 				nodes = schedulableNodes
 
 				By("Creating a VMI with default CPU mode")
