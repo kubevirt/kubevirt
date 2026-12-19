@@ -79,6 +79,9 @@ func basePVC(vmi *corev1.VirtualMachineInstance) string {
 }
 
 func PVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.PersistentVolumeClaim {
+	if pvc := pvcForCompletedMigration(pvcStore, vmi); pvc != nil {
+		return pvc
+	}
 	if HasDeclarativeVMState(&vmi.Spec) {
 		return declarativePVCForVMI(pvcStore, vmi)
 	}
@@ -108,23 +111,8 @@ func PVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.Per
 
 // declarativePVCForVMI resolves the live VirtualMachineState PVC: status, then owner label, then source.name.
 func declarativePVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.PersistentVolumeClaim {
-	getByName := func(name string) *v1.PersistentVolumeClaim {
-		if name == "" {
-			return nil
-		}
-		obj, exists, err := pvcStore.GetByKey(controller.NamespacedKey(vmi.Namespace, name))
-		if err != nil || !exists {
-			return nil
-		}
-		pvc := obj.(*v1.PersistentVolumeClaim)
-		if pvc.DeletionTimestamp != nil {
-			return nil
-		}
-		return pvc
-	}
-
 	if vmi.Status.VirtualMachineStateVolume != nil && vmi.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo != nil {
-		if pvc := getByName(vmi.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName); pvc != nil {
+		if pvc := nonTerminatingPVCByName(pvcStore, vmi.Namespace, vmi.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName); pvc != nil {
 			return pvc
 		}
 	}
@@ -157,12 +145,35 @@ func declarativePVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstan
 	}
 
 	if source := vmi.Spec.VirtualMachineState.Source; source != nil {
-		if pvc := getByName(source.Name); pvc != nil {
-			return pvc
-		}
+		return nonTerminatingPVCByName(pvcStore, vmi.Namespace, source.Name)
 	}
 
 	return nil
+}
+
+func pvcForCompletedMigration(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.PersistentVolumeClaim {
+	state := vmi.Status.MigrationState
+	if state == nil || !state.Completed || state.Failed || vmi.IsDecentralizedMigration() ||
+		state.TargetPersistentStatePVCName == state.SourcePersistentStatePVCName {
+		return nil
+	}
+	// The VMI is already using the target PVC, even if the informer still shows the source as current.
+	return nonTerminatingPVCByName(pvcStore, vmi.Namespace, state.TargetPersistentStatePVCName)
+}
+
+func nonTerminatingPVCByName(pvcStore cache.Store, namespace, name string) *v1.PersistentVolumeClaim {
+	if name == "" {
+		return nil
+	}
+	obj, exists, err := pvcStore.GetByKey(controller.NamespacedKey(namespace, name))
+	if err != nil || !exists {
+		return nil
+	}
+	pvc := obj.(*v1.PersistentVolumeClaim)
+	if pvc.DeletionTimestamp != nil {
+		return nil
+	}
+	return pvc
 }
 
 func pvcForMigrationTargetFromStore(pvcStore cache.Store, migration *corev1.VirtualMachineInstanceMigration) *v1.PersistentVolumeClaim {

@@ -231,6 +231,16 @@ var _ = Describe("Backend Storage", func() {
 				},
 			}
 		})
+		It("Should use the target PVC after migration even while the source is still labelled", func() {
+			vmi.Status.MigrationState = migration.Status.MigrationState.DeepCopy()
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", sourcePVCName))
+
+			vmi.Status.MigrationState.Completed = true
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", targetPVCName))
+
+			vmi.Status.MigrationState.Failed = true
+			Expect(PVCForVMI(pvcStore, vmi)).To(HaveField("Name", sourcePVCName))
+		})
 		It("Should label the target PVC and remove the source PVC on migration success", func() {
 			err := MigrationHandoff(virtClient, pvcStore, migration, vmi)
 			Expect(err).NotTo(HaveOccurred())
