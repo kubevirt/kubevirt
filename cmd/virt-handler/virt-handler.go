@@ -517,7 +517,7 @@ func (app *virtHandlerApp) Run() {
 		recorder,
 		app.virtClient,
 		app.k8sClient,
-		nodeInformer.GetStore(),
+		nodeInformer,
 		app.HostOverride,
 		app.KubeletRoot,
 		launcherClientsManager,
