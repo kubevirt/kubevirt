@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1887,16 +1888,8 @@ func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstan
 		c.logger.Object(vmi).Error(err.Error())
 	}
 
-	if err := c.hotplugVolumeMounter.Mount(vmi, cgroupManager); err != nil {
-		switch {
-		case goerror.Is(err, hotplugvolume.ErrWaitingForHotplugMount):
-			c.logger.Object(vmi).V(4).Infof("waiting for hotplug volumes to be mounted: %v", err)
-			c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
-		case goerror.Is(err, os.ErrNotExist):
-			c.recorder.Event(vmi, k8sv1.EventTypeWarning, "HotplugFailed", err.Error())
-		default:
-			return err
-		}
+	if err := c.handleHotplugMountErrors(vmi, c.hotplugVolumeMounter.Mount(vmi, cgroupManager)); err != nil {
+		return err
 	}
 
 	if err := c.getMemoryDump(vmi); err != nil {
@@ -1947,16 +1940,8 @@ func (c *VirtualMachineController) handleStartingVMI(
 		return false, err
 	}
 
-	if err := c.hotplugVolumeMounter.Mount(vmi, cgroupManager); err != nil {
-		switch {
-		case goerror.Is(err, hotplugvolume.ErrWaitingForHotplugMount):
-			c.logger.Object(vmi).V(4).Infof("waiting for hotplug volumes to be mounted: %v", err)
-			c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
-		case goerror.Is(err, os.ErrNotExist):
-			c.recorder.Event(vmi, k8sv1.EventTypeWarning, "HotplugFailed", err.Error())
-		default:
-			return false, err
-		}
+	if err := c.handleHotplugMountErrors(vmi, c.hotplugVolumeMounter.Mount(vmi, cgroupManager)); err != nil {
+		return false, err
 	}
 
 	// The scratch volume is hotplugged after the VMI is created. The domain must
@@ -2132,6 +2117,58 @@ func (c *VirtualMachineController) getMemoryDump(vmi *v1.VirtualMachineInstance)
 	return nil
 }
 
+// handleHotplugMountErrors handles the errors of mounting hotplug volumes, which may contain one error per volume.
+// Volumes still waiting for their attachment pod are retried shortly, volumes without a disk image get a
+// HotplugFailed event and the error on their volume status, other volumes that are not found only get the
+// event, and any other error is returned.
+func (c *VirtualMachineController) handleHotplugMountErrors(vmi *v1.VirtualMachineInstance, err error) error {
+	if err == nil {
+		return nil
+	}
+	errs := []error{err}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		errs = joined.Unwrap()
+	}
+
+	var otherErrs []error
+	waiting := false
+	for _, e := range errs {
+		switch {
+		case goerror.Is(e, hotplugvolume.ErrWaitingForHotplugMount):
+			c.logger.Object(vmi).V(4).Infof("waiting for hotplug volumes to be mounted: %v", e)
+			waiting = true
+		case goerror.Is(e, hotplugvolume.ErrDiskImageNotFound):
+			c.recorder.Event(vmi, k8sv1.EventTypeWarning, "HotplugFailed", e.Error())
+			setHotplugMountFailedStatus(vmi, e)
+		case goerror.Is(e, os.ErrNotExist):
+			c.recorder.Event(vmi, k8sv1.EventTypeWarning, "HotplugFailed", e.Error())
+		default:
+			otherErrs = append(otherErrs, e)
+		}
+	}
+	if waiting {
+		c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
+	}
+	return goerror.Join(otherErrs...)
+}
+
+// setHotplugMountFailedStatus reports the mount error on the status of the volume that failed, since events can be
+// dropped. The reason is replaced by the usual one once the volume is mounted.
+func setHotplugMountFailedStatus(vmi *v1.VirtualMachineInstance, err error) {
+	var mountErr *hotplugvolume.VolumeMountError
+	if !goerror.As(err, &mountErr) {
+		return
+	}
+	for i := range vmi.Status.VolumeStatus {
+		volumeStatus := &vmi.Status.VolumeStatus[i]
+		if volumeStatus.Name == mountErr.Volume && volumeStatus.Phase == v1.HotplugVolumeAttachedToNode {
+			volumeStatus.Reason = HotplugMountFailedReason
+			volumeStatus.Message = err.Error()
+			return
+		}
+	}
+}
+
 func (c *VirtualMachineController) hotplugVolumesReady(vmi *v1.VirtualMachineInstance) bool {
 	hasHotplugVolume := false
 	for _, v := range vmi.Spec.Volumes {
@@ -2150,8 +2187,44 @@ func (c *VirtualMachineController) hotplugVolumesReady(vmi *v1.VirtualMachineIns
 		return false
 	}
 	for _, vs := range vmi.Status.VolumeStatus {
-		if vs.HotplugVolume != nil && !(vs.Phase == v1.VolumeReady || vs.Phase == v1.HotplugVolumeMounted) {
+		if vs.HotplugVolume != nil && !(vs.Phase == v1.VolumeReady || vs.Phase == v1.HotplugVolumeMounted) &&
+			!canStartWithoutVolume(vmi, vs) {
 			// wait for volume to be mounted
+			return false
+		}
+	}
+	return true
+}
+
+// canStartWithoutVolume returns true for a hotplugged disk without a disk.img, unless it is a CD-ROM, the first boot
+// device, or the VMI has only hotplug volumes. virt-launcher would leave such a CD-ROM out of the domain instead of
+// adding it with an empty tray, and adds every disk of a VMI with only hotplug volumes, including this one.
+func canStartWithoutVolume(vmi *v1.VirtualMachineInstance, volumeStatus v1.VolumeStatus) bool {
+	if volumeStatus.Phase != v1.HotplugVolumeAttachedToNode || volumeStatus.Reason != HotplugMountFailedReason {
+		return false
+	}
+	if !slices.ContainsFunc(vmi.Status.VolumeStatus, func(vs v1.VolumeStatus) bool { return vs.HotplugVolume == nil }) {
+		return false
+	}
+	i := slices.IndexFunc(vmi.Spec.Domain.Devices.Disks, func(d v1.Disk) bool { return d.Name == volumeStatus.Name })
+	if i < 0 {
+		return false
+	}
+	disk := vmi.Spec.Domain.Devices.Disks[i]
+	return disk.CDRom == nil && !isFirstBootDevice(vmi, disk.BootOrder)
+}
+
+func isFirstBootDevice(vmi *v1.VirtualMachineInstance, bootOrder *uint) bool {
+	if bootOrder == nil {
+		return false
+	}
+	for _, disk := range vmi.Spec.Domain.Devices.Disks {
+		if disk.BootOrder != nil && *disk.BootOrder < *bootOrder {
+			return false
+		}
+	}
+	for _, iface := range vmi.Spec.Domain.Devices.Interfaces {
+		if iface.BootOrder != nil && *iface.BootOrder < *bootOrder {
 			return false
 		}
 	}

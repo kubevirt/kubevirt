@@ -3805,6 +3805,222 @@ var _ = Describe("VirtualMachineInstance", func() {
 		)
 	})
 
+	Context("handling hotplug volume mount errors", func() {
+		var vmi *v1.VirtualMachineInstance
+
+		notFound := func(volume string) error {
+			return &hotplugvolume.VolumeMountError{
+				Volume: volume,
+				Err:    fmt.Errorf("failed to mount filesystem hotplug volume %s: %w: %w", volume, hotplugvolume.ErrDiskImageNotFound, os.ErrNotExist),
+			}
+		}
+		waiting := func(volume string) error {
+			return &hotplugvolume.VolumeMountError{
+				Volume: volume,
+				Err:    fmt.Errorf("failed to get source path for volume %s: %w", volume, hotplugvolume.ErrWaitingForHotplugMount),
+			}
+		}
+		attachedToNode := func(volume string) v1.VolumeStatus {
+			return v1.VolumeStatus{
+				Name:          volume,
+				Phase:         v1.HotplugVolumeAttachedToNode,
+				Reason:        "SuccessfulCreate",
+				Message:       "Created hotplug attachment pod",
+				HotplugVolume: &v1.HotplugVolumeStatus{AttachPodName: "pod", AttachPodUID: "1234"},
+			}
+		}
+		volumeStatus := func(volume string) v1.VolumeStatus {
+			for _, status := range vmi.Status.VolumeStatus {
+				if status.Name == volume {
+					return status
+				}
+			}
+			Fail("no volume status for " + volume)
+			return v1.VolumeStatus{}
+		}
+
+		BeforeEach(func() {
+			vmi = clientgoapi.NewMinimalVMI("testvmi")
+		})
+
+		It("should do nothing without an error", func() {
+			Expect(controller.handleHotplugMountErrors(vmi, nil)).To(Succeed())
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+		})
+
+		It("should report a volume that cannot be mounted with an event and on its volume status", func() {
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{attachedToNode("empty-a"), attachedToNode("other")}
+
+			Expect(controller.handleHotplugMountErrors(vmi, notFound("empty-a"))).To(Succeed())
+			testutils.ExpectEvent(recorder, "HotplugFailed")
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+
+			Expect(volumeStatus("empty-a").Phase).To(Equal(v1.HotplugVolumeAttachedToNode))
+			Expect(volumeStatus("empty-a").Reason).To(Equal(HotplugMountFailedReason))
+			Expect(volumeStatus("empty-a").Message).To(ContainSubstring("volume has no disk image (disk.img)"))
+			Expect(volumeStatus("other")).To(Equal(attachedToNode("other")))
+		})
+
+		It("should only send an event for a volume that is not found for another reason", func() {
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{attachedToNode("block-a")}
+			blockNotFound := &hotplugvolume.VolumeMountError{
+				Volume: "block-a",
+				Err:    fmt.Errorf("failed to mount block hotplug volume block-a: %w", os.ErrNotExist),
+			}
+
+			Expect(controller.handleHotplugMountErrors(vmi, blockNotFound)).To(Succeed())
+			testutils.ExpectEvent(recorder, "HotplugFailed")
+			Expect(volumeStatus("block-a")).To(Equal(attachedToNode("block-a")))
+		})
+
+		It("should not change the status of a volume that is past AttachedToNode", func() {
+			ready := attachedToNode("empty-a")
+			ready.Phase = v1.VolumeReady
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{ready}
+
+			Expect(controller.handleHotplugMountErrors(vmi, notFound("empty-a"))).To(Succeed())
+			testutils.ExpectEvent(recorder, "HotplugFailed")
+			Expect(volumeStatus("empty-a")).To(Equal(ready))
+		})
+
+		It("should keep the reason while the volume is not mounted and replace it once it is", func() {
+			vmi.Spec.Volumes = []v1.Volume{{Name: "empty-a"}}
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{attachedToNode("empty-a")}
+			Expect(controller.handleHotplugMountErrors(vmi, notFound("empty-a"))).To(Succeed())
+			testutils.ExpectEvent(recorder, "HotplugFailed")
+
+			mockHotplugVolumeMounter.EXPECT().IsMounted(vmi, "empty-a", gomock.Any()).Return(false, nil)
+			controller.updateVolumeStatusesFromDomain(vmi, nil)
+			Expect(volumeStatus("empty-a").Phase).To(Equal(v1.HotplugVolumeAttachedToNode))
+			Expect(volumeStatus("empty-a").Reason).To(Equal(HotplugMountFailedReason))
+
+			mockHotplugVolumeMounter.EXPECT().IsMounted(vmi, "empty-a", gomock.Any()).Return(true, nil)
+			controller.updateVolumeStatusesFromDomain(vmi, nil)
+			Expect(volumeStatus("empty-a").Phase).To(Equal(v1.HotplugVolumeMounted))
+			Expect(volumeStatus("empty-a").Reason).To(Equal(VolumeMountedToPodReason))
+			testutils.ExpectEvent(recorder, VolumeMountedToPodReason)
+		})
+
+		It("should requeue for a volume waiting for its attachment pod", func() {
+			Expect(controller.handleHotplugMountErrors(vmi, waiting("pending"))).To(Succeed())
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+		})
+
+		It("should return any other error", func() {
+			otherErr := errors.New("mount command failed")
+			Expect(controller.handleHotplugMountErrors(vmi, otherErr)).To(MatchError(otherErr))
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+		})
+
+		It("should handle every error when several volumes fail", func() {
+			otherErr := errors.New("mount command failed")
+			err := controller.handleHotplugMountErrors(vmi, errors.Join(notFound("empty-a"), waiting("pending"), otherErr, notFound("empty-b")))
+
+			Expect(err).To(MatchError(otherErr))
+			Expect(err).ToNot(MatchError(os.ErrNotExist))
+			Expect(err).ToNot(MatchError(hotplugvolume.ErrWaitingForHotplugMount))
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+			testutils.ExpectEvent(recorder, "empty-a")
+			testutils.ExpectEvent(recorder, "empty-b")
+		})
+
+		It("should only set the status of the volumes that cannot be mounted when several volumes fail", func() {
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{attachedToNode("empty-a"), attachedToNode("pending"), attachedToNode("empty-b")}
+			err := controller.handleHotplugMountErrors(vmi, errors.Join(notFound("empty-a"), waiting("pending"), notFound("empty-b")))
+
+			Expect(err).ToNot(HaveOccurred())
+			testutils.ExpectEvent(recorder, "empty-a")
+			testutils.ExpectEvent(recorder, "empty-b")
+			Expect(volumeStatus("empty-a").Reason).To(Equal(HotplugMountFailedReason))
+			Expect(volumeStatus("empty-a").Message).To(ContainSubstring("hotplug volume empty-a:"))
+			Expect(volumeStatus("empty-b").Reason).To(Equal(HotplugMountFailedReason))
+			Expect(volumeStatus("empty-b").Message).To(ContainSubstring("hotplug volume empty-b:"))
+			Expect(volumeStatus("pending")).To(Equal(attachedToNode("pending")))
+		})
+	})
+
+	Context("waiting for hotplug volumes before starting", func() {
+		const failedVolume = "failed-disk"
+		var vmi *v1.VirtualMachineInstance
+
+		hotplugStatus := func(name string, phase v1.VolumePhase, reason string) v1.VolumeStatus {
+			return v1.VolumeStatus{
+				Name:          name,
+				Phase:         phase,
+				Reason:        reason,
+				HotplugVolume: &v1.HotplugVolumeStatus{AttachPodName: "pod", AttachPodUID: "1234"},
+			}
+		}
+		failedStatus := func() v1.VolumeStatus {
+			return hotplugStatus(failedVolume, v1.HotplugVolumeAttachedToNode, HotplugMountFailedReason)
+		}
+		withRootdisk := func(statuses ...v1.VolumeStatus) []v1.VolumeStatus {
+			return append([]v1.VolumeStatus{{Name: "rootdisk"}}, statuses...)
+		}
+
+		BeforeEach(func() {
+			vmi = clientgoapi.NewMinimalVMI("testvmi")
+			vmi.Spec.Volumes = []v1.Volume{{
+				Name: failedVolume,
+				VolumeSource: v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: failedVolume},
+					Hotpluggable:                      true,
+				}},
+			}}
+			vmi.Spec.Domain.Devices.Disks = []v1.Disk{{Name: failedVolume}}
+		})
+
+		DescribeTable("with a hotplugged disk", func(phase v1.VolumePhase, reason string, expectedReady bool) {
+			vmi.Status.VolumeStatus = withRootdisk(hotplugStatus(failedVolume, phase, reason))
+			Expect(controller.hotplugVolumesReady(vmi)).To(Equal(expectedReady))
+		},
+			Entry("should start when it is mounted", v1.HotplugVolumeMounted, VolumeMountedToPodReason, true),
+			Entry("should wait while it is being attached", v1.HotplugVolumeAttachedToNode, "SuccessfulCreate", false),
+			Entry("should start without it when it failed to mount", v1.HotplugVolumeAttachedToNode, HotplugMountFailedReason, true),
+		)
+
+		It("should wait for a volume that failed to mount when it is not a disk", func() {
+			vmi.Spec.Domain.Devices.Disks = nil
+			vmi.Status.VolumeStatus = withRootdisk(failedStatus())
+			Expect(controller.hotplugVolumesReady(vmi)).To(BeFalse())
+		})
+
+		It("should wait for a CD-ROM that failed to mount", func() {
+			vmi.Spec.Domain.Devices.Disks = []v1.Disk{{Name: failedVolume, DiskDevice: v1.DiskDevice{CDRom: &v1.CDRomTarget{}}}}
+			vmi.Status.VolumeStatus = withRootdisk(failedStatus())
+			Expect(controller.hotplugVolumesReady(vmi)).To(BeFalse())
+		})
+
+		It("should still wait for the other hotplug volumes", func() {
+			vmi.Status.VolumeStatus = withRootdisk(
+				failedStatus(),
+				hotplugStatus("other-disk", v1.HotplugVolumeAttachedToNode, "SuccessfulCreate"),
+			)
+			Expect(controller.hotplugVolumesReady(vmi)).To(BeFalse())
+		})
+
+		It("should wait for a disk that failed to mount when the VMI has only hotplug volumes", func() {
+			vmi.Status.VolumeStatus = []v1.VolumeStatus{failedStatus()}
+			Expect(controller.hotplugVolumesReady(vmi)).To(BeFalse())
+		})
+
+		DescribeTable("with a disk that failed to mount and has a boot order",
+			func(diskBootOrder uint, otherDiskBootOrder, interfaceBootOrder *uint, expectedReady bool) {
+				vmi.Spec.Domain.Devices.Disks = []v1.Disk{
+					{Name: failedVolume, BootOrder: pointer.P(diskBootOrder)},
+					{Name: "rootdisk", BootOrder: otherDiskBootOrder},
+				}
+				vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{{Name: "default", BootOrder: interfaceBootOrder}}
+				vmi.Status.VolumeStatus = withRootdisk(failedStatus())
+				Expect(controller.hotplugVolumesReady(vmi)).To(Equal(expectedReady))
+			},
+			Entry("should wait when it is the only boot device", uint(1), nil, nil, false),
+			Entry("should wait when it boots before the other devices", uint(1), pointer.P(uint(2)), pointer.P(uint(3)), false),
+			Entry("should start without it when another disk boots first", uint(2), pointer.P(uint(1)), nil, true),
+			Entry("should start without it when an interface boots first", uint(2), nil, pointer.P(uint(1)), true),
+		)
+	})
+
 	Context("launcher client verification in sync", func() {
 		It("should set domainAlive to false when GetVerifiedLauncherClient fails", func() {
 			vmi := libvmi.New(
