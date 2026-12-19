@@ -45,7 +45,11 @@ type fakeResourceClaims struct {
 	client *k8sfake.Clientset
 }
 
-func (f fakeResourceClaims) Create(ctx context.Context, namespace string, claim *resourcev1.ResourceClaim) (*resourcev1.ResourceClaim, error) {
+func (f fakeResourceClaims) Create(
+	ctx context.Context,
+	namespace string,
+	claim *resourcev1.ResourceClaim,
+) (*resourcev1.ResourceClaim, error) {
 	return f.client.ResourceV1().ResourceClaims(namespace).Create(ctx, claim, metav1.CreateOptions{})
 }
 
