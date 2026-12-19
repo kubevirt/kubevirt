@@ -41,6 +41,7 @@ import (
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 
+	virthandler "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	notifyserver "kubevirt.io/kubevirt/pkg/virt-handler/notify-server"
 )
@@ -314,6 +315,9 @@ func getDomainFromRecord(record ghostRecord) *api.Domain {
 	domain, exists, err := client.GetDomain()
 	if err != nil {
 		log.Log.Reason(err).Warningf("failed to list domains on cmd client socket %s, preserving domain with Unknown status", socketFile)
+		if nodeName, err := os.Hostname(); err == nil {
+			virthandler.IncDomainListErrors(nodeName)
+		}
 		return newDomainFromGhostRecord(record, api.DomainStatus{Status: api.Unknown})
 	}
 	if !exists {
