@@ -20,12 +20,12 @@ into the  test base image, you can simply add the RPM package to
 [hack/rpm-deps.sh](../hack/rpm-deps.sh) and run `make rpm-deps` afterwards.
 
 `make rpm-deps` can periodically be run to just update to the latest RPM
-packages. The resolved RPMs are then added to the [WORKSPACE](../WORKSPACE) and
+packages. The resolved RPMs are then added to the [MODULE.bazel](../MODULE.bazel) and
 the `rpmtree` targets in [rpm/BUILD.bazel](../rpm/BUILD.bazel) are updated.
-Finally no longer needed RPM definitions are removed from the WORKSPACE.  The
+Finally no longer needed RPM definitions are removed from `MODULE.bazel`.  The
 updated `rpmtree` dependencies are the base for the test image containers.
 
-To update the RPM repositories in use, change [repo.yaml](../repo.yaml).
+To update the RPM repositories in use, change [rpm/repo.yaml](../rpm/repo.yaml).
 
 This is an example entry for Fedora 32 on `aarch64`:
 
@@ -72,7 +72,7 @@ executing the `make verify-rpm-deps` command.
 
 ## Onboarding new architectures
 
-* Create architecture specific entries in [repo.yaml](../repo.yaml) and
+* Create architecture specific entries in [rpm/repo.yaml](../rpm/repo.yaml) and
 [hack/rpm-deps.sh](../hack/rpm-deps.sh).
 * Adjust the select clauses on all container entries to choose the right
   target architecture and the right base image.
