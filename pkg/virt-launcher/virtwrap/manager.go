@@ -45,7 +45,7 @@ import (
 	"syscall"
 	"time"
 
-	"kubevirt.io/kubevirt/pkg/defaults"
+	"kubevirt.io/kubevirt/pkg/defaults/pcie"
 	drautil "kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device/hostdevice/dra"
@@ -82,7 +82,7 @@ import (
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	cbt "kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	"kubevirt.io/kubevirt/pkg/storage/disksize"
 	"kubevirt.io/kubevirt/pkg/storage/emptydisk"
@@ -2117,7 +2117,7 @@ func (l *LibvirtDomainManager) allocateHotplugPorts(
 ) (cli.VirDomain, error) {
 	logger := log.Log.Object(vmi)
 
-	if !defaults.SupportsPCIeHotplug(&vmi.Spec) {
+	if !pcie.SupportsPCIeHotplug(&vmi.Spec) {
 		logger.Infof("Skipping hotplug port allocation: spec does not support PCIe topology")
 		return l.setDomainSpecWithHooks(vmi, domainSpec)
 	}

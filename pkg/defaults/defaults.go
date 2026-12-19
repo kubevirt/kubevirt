@@ -31,6 +31,7 @@ import (
 	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/defaults/pcie"
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
 	storagevmispec "kubevirt.io/kubevirt/pkg/storage/vmispec"
@@ -401,15 +402,5 @@ func setDefaultArchitectureFromDataSource(vm *v1.VirtualMachine, virtClient kube
 // Returns false for architectures that use flat bus topologies (s390x, ppc64le)
 // and for non-PCIe machine types (i440fx).
 func SupportsPCIeHotplug(spec *v1.VirtualMachineInstanceSpec) bool {
-	switch spec.Architecture {
-	case "amd64", "arm64", "":
-	default:
-		return false
-	}
-	if spec.Domain.Machine != nil &&
-		!strings.Contains(spec.Domain.Machine.Type, "q35") &&
-		!strings.HasPrefix(spec.Domain.Machine.Type, "virt") {
-		return false
-	}
-	return true
+	return pcie.SupportsPCIeHotplug(spec)
 }
