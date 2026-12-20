@@ -28,8 +28,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
-	"k8s.io/utils/pointer"
-
 	v12 "kubevirt.io/api/core/v1"
 )
 
@@ -244,7 +242,6 @@ var _ = Describe("Schema", func() {
 	BeforeEach(func() {
 		exampleVMI = NewMinimalVMI("testvmi")
 
-		pointer.BoolPtr(true)
 		exampleVMI.Spec.Domain.Devices.Disks = []v12.Disk{
 			{
 				Name: "disk0",
@@ -252,13 +249,13 @@ var _ = Describe("Schema", func() {
 					Bus:      v12.VirtIO,
 					ReadOnly: false,
 				},
-				DedicatedIOThread: pointer.BoolPtr(true),
+				DedicatedIOThread: new(true),
 			},
 			{
 				Name: "cdrom0",
 				CDRom: &v12.CDRomTarget{
 					Bus:      v12.VirtIO,
-					ReadOnly: pointer.BoolPtr(true),
+					ReadOnly: new(true),
 					Tray:     "open",
 				},
 			},
@@ -287,7 +284,7 @@ var _ = Describe("Schema", func() {
 				Name: "tablet0",
 			},
 		}
-		exampleVMI.Spec.Domain.Devices.BlockMultiQueue = pointer.BoolPtr(true)
+		exampleVMI.Spec.Domain.Devices.BlockMultiQueue = new(true)
 
 		exampleVMI.Spec.Volumes = []v12.Volume{
 			{
@@ -310,30 +307,30 @@ var _ = Describe("Schema", func() {
 			},
 		}
 		exampleVMI.Spec.Domain.Features = &v12.Features{
-			ACPI:       v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-			SMM:        &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
-			APIC:       &v12.FeatureAPIC{Enabled: pointer.BoolPtr(true)},
+			ACPI:       v12.FeatureState{Enabled: new(false)},
+			SMM:        &v12.FeatureState{Enabled: new(true)},
+			APIC:       &v12.FeatureAPIC{Enabled: new(true)},
 			KVM:        &v12.FeatureKVM{Hidden: true},
-			Pvspinlock: &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
+			Pvspinlock: &v12.FeatureState{Enabled: new(false)},
 			Hyperv: &v12.FeatureHyperv{
-				Relaxed:   &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
-				VAPIC:     &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Spinlocks: &v12.FeatureSpinlocks{Enabled: pointer.BoolPtr(true)},
-				VPIndex:   &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Runtime:   &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
-				SyNIC:     &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
+				Relaxed:   &v12.FeatureState{Enabled: new(true)},
+				VAPIC:     &v12.FeatureState{Enabled: new(false)},
+				Spinlocks: &v12.FeatureSpinlocks{Enabled: new(true)},
+				VPIndex:   &v12.FeatureState{Enabled: new(false)},
+				Runtime:   &v12.FeatureState{Enabled: new(true)},
+				SyNIC:     &v12.FeatureState{Enabled: new(false)},
 				SyNICTimer: &v12.SyNICTimer{
-					Enabled: pointer.BoolPtr(true),
-					Direct:  &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
+					Enabled: new(true),
+					Direct:  &v12.FeatureState{Enabled: new(true)},
 				},
-				Reset: &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
+				Reset: &v12.FeatureState{Enabled: new(false)},
 				VendorID: &v12.FeatureVendorID{
-					Enabled:  pointer.BoolPtr(true),
+					Enabled:  new(true),
 					VendorID: "vendor",
 				},
-				Frequencies:     &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Reenlightenment: &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-				TLBFlush:        &v12.TLBFlush{Enabled: pointer.BoolPtr(true)},
+				Frequencies:     &v12.FeatureState{Enabled: new(false)},
+				Reenlightenment: &v12.FeatureState{Enabled: new(false)},
+				TLBFlush:        &v12.TLBFlush{Enabled: new(true)},
 			},
 		}
 		exampleVMI.Spec.Domain.Clock = &v12.Clock{

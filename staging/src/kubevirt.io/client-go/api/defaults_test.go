@@ -3,8 +3,6 @@ package api
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"k8s.io/utils/pointer"
-
 	v1 "kubevirt.io/api/core/v1"
 )
 
@@ -96,24 +94,24 @@ var _ = Describe("Defaults", func() {
 			},
 		}
 		vmi.Spec.Domain.Features = &v1.Features{
-			ACPI: v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-			APIC: &v1.FeatureAPIC{Enabled: pointer.BoolPtr(false)},
+			ACPI: v1.FeatureState{Enabled: new(true)},
+			APIC: &v1.FeatureAPIC{Enabled: new(false)},
 			Hyperv: &v1.FeatureHyperv{
-				Relaxed:   &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-				VAPIC:     &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Spinlocks: &v1.FeatureSpinlocks{Enabled: pointer.BoolPtr(true)},
-				VPIndex:   &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Runtime:   &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-				SyNIC:     &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
+				Relaxed:   &v1.FeatureState{Enabled: new(true)},
+				VAPIC:     &v1.FeatureState{Enabled: new(false)},
+				Spinlocks: &v1.FeatureSpinlocks{Enabled: new(true)},
+				VPIndex:   &v1.FeatureState{Enabled: new(false)},
+				Runtime:   &v1.FeatureState{Enabled: new(true)},
+				SyNIC:     &v1.FeatureState{Enabled: new(false)},
 				SyNICTimer: &v1.SyNICTimer{
-					Enabled: pointer.BoolPtr(true),
-					Direct:  &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
+					Enabled: new(true),
+					Direct:  &v1.FeatureState{Enabled: new(true)},
 				},
-				Reset:           &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				VendorID:        &v1.FeatureVendorID{Enabled: pointer.BoolPtr(true)},
-				Frequencies:     &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Reenlightenment: &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				TLBFlush:        &v1.TLBFlush{Enabled: pointer.BoolPtr(true)},
+				Reset:           &v1.FeatureState{Enabled: new(false)},
+				VendorID:        &v1.FeatureVendorID{Enabled: new(true)},
+				Frequencies:     &v1.FeatureState{Enabled: new(false)},
+				Reenlightenment: &v1.FeatureState{Enabled: new(false)},
+				TLBFlush:        &v1.TLBFlush{Enabled: new(true)},
 			},
 		}
 		v1.SetObjectDefaults_VirtualMachineInstance(vmi)
@@ -139,21 +137,21 @@ var _ = Describe("Defaults", func() {
 		Expect(*hyperv.TLBFlush.Enabled).To(BeTrue())
 
 		vmi.Spec.Domain.Features = &v1.Features{
-			ACPI: v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-			APIC: &v1.FeatureAPIC{Enabled: pointer.BoolPtr(true)},
+			ACPI: v1.FeatureState{Enabled: new(false)},
+			APIC: &v1.FeatureAPIC{Enabled: new(true)},
 			Hyperv: &v1.FeatureHyperv{
-				Relaxed:         &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				VAPIC:           &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-				Spinlocks:       &v1.FeatureSpinlocks{Enabled: pointer.BoolPtr(false)},
-				VPIndex:         &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-				Runtime:         &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				SyNIC:           &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-				SyNICTimer:      &v1.SyNICTimer{Enabled: pointer.BoolPtr(false)},
-				Reset:           &v1.FeatureState{Enabled: pointer.BoolPtr(true)},
-				VendorID:        &v1.FeatureVendorID{Enabled: pointer.BoolPtr(false)},
-				Frequencies:     &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Reenlightenment: &v1.FeatureState{Enabled: pointer.BoolPtr(false)},
-				TLBFlush:        &v1.TLBFlush{Enabled: pointer.BoolPtr(true)},
+				Relaxed:         &v1.FeatureState{Enabled: new(false)},
+				VAPIC:           &v1.FeatureState{Enabled: new(true)},
+				Spinlocks:       &v1.FeatureSpinlocks{Enabled: new(false)},
+				VPIndex:         &v1.FeatureState{Enabled: new(true)},
+				Runtime:         &v1.FeatureState{Enabled: new(false)},
+				SyNIC:           &v1.FeatureState{Enabled: new(true)},
+				SyNICTimer:      &v1.SyNICTimer{Enabled: new(false)},
+				Reset:           &v1.FeatureState{Enabled: new(true)},
+				VendorID:        &v1.FeatureVendorID{Enabled: new(false)},
+				Frequencies:     &v1.FeatureState{Enabled: new(false)},
+				Reenlightenment: &v1.FeatureState{Enabled: new(false)},
+				TLBFlush:        &v1.TLBFlush{Enabled: new(true)},
 			},
 		}
 		v1.SetObjectDefaults_VirtualMachineInstance(vmi)
@@ -192,7 +190,7 @@ var _ = Describe("Defaults", func() {
 								Name: "cdrom_tray_open",
 								CDRom: &v1.CDRomTarget{
 									Tray:     v1.TrayStateOpen,
-									ReadOnly: pointer.BoolPtr(false),
+									ReadOnly: new(false),
 								},
 							},
 							{
