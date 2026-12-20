@@ -248,41 +248,33 @@ var _ = Describe("Schema", func() {
 		exampleVMI.Spec.Domain.Devices.Disks = []v12.Disk{
 			{
 				Name: "disk0",
-				DiskDevice: v12.DiskDevice{
-					Disk: &v12.DiskTarget{
-						Bus:      v12.VirtIO,
-						ReadOnly: false,
-					},
+				Disk: &v12.DiskTarget{
+					Bus:      v12.VirtIO,
+					ReadOnly: false,
 				},
 				DedicatedIOThread: pointer.BoolPtr(true),
 			},
 			{
 				Name: "cdrom0",
-				DiskDevice: v12.DiskDevice{
-					CDRom: &v12.CDRomTarget{
-						Bus:      v12.VirtIO,
-						ReadOnly: pointer.BoolPtr(true),
-						Tray:     "open",
-					},
+				CDRom: &v12.CDRomTarget{
+					Bus:      v12.VirtIO,
+					ReadOnly: pointer.BoolPtr(true),
+					Tray:     "open",
 				},
 			},
 			{
 				Name: "lun0",
-				DiskDevice: v12.DiskDevice{
-					LUN: &v12.LunTarget{
-						Bus:      v12.VirtIO,
-						ReadOnly: true,
-					},
+				LUN: &v12.LunTarget{
+					Bus:      v12.VirtIO,
+					ReadOnly: true,
 				},
 			},
 			{
 				Name:   "disk1",
 				Serial: "sn-11223344",
-				DiskDevice: v12.DiskDevice{
-					Disk: &v12.DiskTarget{
-						Bus:      v12.VirtIO,
-						ReadOnly: false,
-					},
+				Disk: &v12.DiskTarget{
+					Bus:      v12.VirtIO,
+					ReadOnly: false,
 				},
 			},
 		}
@@ -300,23 +292,19 @@ var _ = Describe("Schema", func() {
 		exampleVMI.Spec.Volumes = []v12.Volume{
 			{
 				Name: "disk0",
-				VolumeSource: v12.VolumeSource{
-					ContainerDisk: &v12.ContainerDiskSource{
-						Image: "test/image",
-						Path:  "/disk.img",
-					},
+				ContainerDisk: &v12.ContainerDiskSource{
+					Image: "test/image",
+					Path:  "/disk.img",
 				},
 			},
 			{
 				Name: "cdrom0",
-				VolumeSource: v12.VolumeSource{
-					CloudInitNoCloud: &v12.CloudInitNoCloudSource{
-						UserDataSecretRef: &v1.LocalObjectReference{
-							Name: "testsecret",
-						},
-						NetworkDataSecretRef: &v1.LocalObjectReference{
-							Name: "testnetworksecret",
-						},
+				CloudInitNoCloud: &v12.CloudInitNoCloudSource{
+					UserDataSecretRef: &v1.LocalObjectReference{
+						Name: "testsecret",
+					},
+					NetworkDataSecretRef: &v1.LocalObjectReference{
+						Name: "testnetworksecret",
 					},
 				},
 			},
@@ -324,34 +312,32 @@ var _ = Describe("Schema", func() {
 		exampleVMI.Spec.Domain.Features = &v12.Features{
 			ACPI:       v12.FeatureState{Enabled: pointer.BoolPtr(false)},
 			SMM:        &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
-			APIC:       &v12.FeatureAPIC{FeatureState: v12.FeatureState{Enabled: pointer.BoolPtr(true)}},
+			APIC:       &v12.FeatureAPIC{Enabled: pointer.BoolPtr(true)},
 			KVM:        &v12.FeatureKVM{Hidden: true},
 			Pvspinlock: &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
 			Hyperv: &v12.FeatureHyperv{
 				Relaxed:   &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
 				VAPIC:     &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-				Spinlocks: &v12.FeatureSpinlocks{FeatureState: v12.FeatureState{Enabled: pointer.BoolPtr(true)}},
+				Spinlocks: &v12.FeatureSpinlocks{Enabled: pointer.BoolPtr(true)},
 				VPIndex:   &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
 				Runtime:   &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
 				SyNIC:     &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
 				SyNICTimer: &v12.SyNICTimer{
-					FeatureState: v12.FeatureState{Enabled: pointer.BoolPtr(true)},
-					Direct:       &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
+					Enabled: pointer.BoolPtr(true),
+					Direct:  &v12.FeatureState{Enabled: pointer.BoolPtr(true)},
 				},
 				Reset: &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
 				VendorID: &v12.FeatureVendorID{
-					FeatureState: v12.FeatureState{Enabled: pointer.BoolPtr(true)},
-					VendorID:     "vendor",
+					Enabled:  pointer.BoolPtr(true),
+					VendorID: "vendor",
 				},
 				Frequencies:     &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
 				Reenlightenment: &v12.FeatureState{Enabled: pointer.BoolPtr(false)},
-				TLBFlush:        &v12.TLBFlush{FeatureState: v12.FeatureState{Enabled: pointer.BoolPtr(true)}},
+				TLBFlush:        &v12.TLBFlush{Enabled: pointer.BoolPtr(true)},
 			},
 		}
 		exampleVMI.Spec.Domain.Clock = &v12.Clock{
-			ClockOffset: v12.ClockOffset{
-				UTC: &v12.ClockOffsetUTC{},
-			},
+			UTC: &v12.ClockOffsetUTC{},
 			Timer: &v12.Timer{
 				HPET:   &v12.HPETTimer{},
 				KVM:    &v12.KVMTimer{},
@@ -383,9 +369,7 @@ var _ = Describe("Schema", func() {
 		exampleVMI.Spec.Networks = []v12.Network{
 			v12.Network{
 				Name: "default",
-				NetworkSource: v12.NetworkSource{
-					Pod: &v12.PodNetwork{},
-				},
+				Pod:  &v12.PodNetwork{},
 			},
 		}
 
@@ -398,10 +382,8 @@ var _ = Describe("Schema", func() {
 		It("Unmarshal json into struct", func() {
 			exampleVMI.Spec.Domain.Devices.Interfaces = []v12.Interface{
 				v12.Interface{
-					Name: "default",
-					InterfaceBindingMethod: v12.InterfaceBindingMethod{
-						Bridge: &v12.InterfaceBridge{},
-					},
+					Name:   "default",
+					Bridge: &v12.InterfaceBridge{},
 				},
 			}
 			networkTemplateData := NetworkTemplateConfig{InterfaceConfig: `"bridge": {}`}
@@ -418,10 +400,8 @@ var _ = Describe("Schema", func() {
 		It("Marshal struct into json", func() {
 			exampleVMI.Spec.Domain.Devices.Interfaces = []v12.Interface{
 				v12.Interface{
-					Name: "default",
-					InterfaceBindingMethod: v12.InterfaceBindingMethod{
-						Bridge: &v12.InterfaceBridge{},
-					},
+					Name:   "default",
+					Bridge: &v12.InterfaceBridge{},
 				},
 			}
 
@@ -441,10 +421,8 @@ var _ = Describe("Schema", func() {
 		It("Unmarshal json into struct", func() {
 			exampleVMI.Spec.Domain.Devices.Interfaces = []v12.Interface{
 				v12.Interface{
-					Name: "default",
-					InterfaceBindingMethod: v12.InterfaceBindingMethod{
-						DeprecatedSlirp: &v12.DeprecatedInterfaceSlirp{},
-					},
+					Name:            "default",
+					DeprecatedSlirp: &v12.DeprecatedInterfaceSlirp{},
 				},
 			}
 			networkTemplateData := NetworkTemplateConfig{InterfaceConfig: `"slirp": {}`}
@@ -461,10 +439,8 @@ var _ = Describe("Schema", func() {
 		It("Marshal struct into json", func() {
 			exampleVMI.Spec.Domain.Devices.Interfaces = []v12.Interface{
 				v12.Interface{
-					Name: "default",
-					InterfaceBindingMethod: v12.InterfaceBindingMethod{
-						DeprecatedSlirp: &v12.DeprecatedInterfaceSlirp{},
-					},
+					Name:            "default",
+					DeprecatedSlirp: &v12.DeprecatedInterfaceSlirp{},
 				},
 			}
 
@@ -482,10 +458,9 @@ var _ = Describe("Schema", func() {
 		It("Marshal struct into json with port configure", func() {
 			exampleVMI.Spec.Domain.Devices.Interfaces = []v12.Interface{
 				v12.Interface{
-					Name: "default",
-					InterfaceBindingMethod: v12.InterfaceBindingMethod{
-						DeprecatedSlirp: &v12.DeprecatedInterfaceSlirp{}},
-					Ports: []v12.Port{{Port: 80}},
+					Name:            "default",
+					DeprecatedSlirp: &v12.DeprecatedInterfaceSlirp{},
+					Ports:           []v12.Port{{Port: 80}},
 				},
 			}
 			networkTemplateData := NetworkTemplateConfig{InterfaceConfig: `"slirp": {},
