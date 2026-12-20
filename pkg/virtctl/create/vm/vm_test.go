@@ -1457,6 +1457,15 @@ chpasswd: { expire: False }`
 			Entry("Invalid suffix", "512Gu", "unable to parse quantity's suffix"),
 		)
 
+		DescribeTable("Non-positive parameter to MemoryFlag", func(param string) {
+			out, err := runCmd(setFlag(MemoryFlag, param))
+			Expect(err).To(MatchError(fmt.Sprintf("failed to parse \"--memory\" flag: memory must be greater than zero, got %q", param)))
+			Expect(out).To(BeEmpty())
+		},
+			Entry("zero", "0"),
+			Entry("negative", "-1Gi"),
+		)
+
 		DescribeTable("Invalid parameter to InstancetypeFlag", func(param, errMsg string) {
 			out, err := runCmd(setFlag(InstancetypeFlag, param))
 			Expect(err).To(MatchError("failed to parse \"--instancetype\" flag: " + errMsg))
