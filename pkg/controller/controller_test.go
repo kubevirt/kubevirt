@@ -193,7 +193,7 @@ var _ = Describe("Controller", func() {
 })
 
 var _ = Describe("KubeVirtPod informer", func() {
-	It("should index pods by the UID of the VMI that created them", func() {
+	It("should index pods by namespace and the UID of the VMI that created them", func() {
 		factory := controller.NewKubeInformerFactory(nil, nil, k8sfake.NewSimpleClientset(), nil, "test")
 		indexer := factory.KubeVirtPod().GetIndexer()
 
@@ -204,7 +204,11 @@ var _ = Describe("KubeVirtPod informer", func() {
 		Expect(indexer.Add(newPod("pod-b", map[string]string{v1.CreatedByLabel: "vmi-b"}))).To(Succeed())
 		Expect(indexer.Add(newPod("pod-no-label", nil))).To(Succeed())
 
-		objs, err := indexer.ByIndex(controller.PodVMIUIDIndex, "vmi-a")
+		otherNSPod := newPod("pod-a-other-ns", map[string]string{v1.CreatedByLabel: "vmi-a"})
+		otherNSPod.Namespace = "other-ns"
+		Expect(indexer.Add(otherNSPod)).To(Succeed())
+
+		objs, err := indexer.ByIndex(controller.PodVMIUIDIndex, controller.PodVMIUIDIndexKey("test-ns", "vmi-a"))
 		Expect(err).ToNot(HaveOccurred())
 		Expect(objs).To(ConsistOf(newPod("pod-a", map[string]string{v1.CreatedByLabel: "vmi-a"})))
 	})

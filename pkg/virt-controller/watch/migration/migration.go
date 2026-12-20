@@ -2018,7 +2018,7 @@ func (c *Controller) setupVMIRuntimeUser(vmi *virtv1.VirtualMachineInstance) *pa
 }
 
 func (c *Controller) listMatchingTargetPods(migration *virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) ([]*k8sv1.Pod, error) {
-	objs, err := c.podIndexer.ByIndex(controller.PodVMIUIDIndex, string(vmi.UID))
+	objs, err := c.podIndexer.ByIndex(controller.PodVMIUIDIndex, controller.PodVMIUIDIndexKey(vmi.Namespace, string(vmi.UID)))
 	if err != nil {
 		return nil, err
 	}

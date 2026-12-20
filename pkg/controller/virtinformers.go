@@ -613,18 +613,25 @@ func (f *kubeInformerFactory) KubeVirtPod() cache.SharedIndexInformer {
 	})
 }
 
-// PodVMIUIDIndex is the name of the pod index keyed by the UID of the VMI
-// that created the pod (the kubevirt.io/created-by label).
+// PodVMIUIDIndex is the name of the pod index keyed by the namespace and the
+// UID of the VMI that created the pod (the kubevirt.io/created-by label).
+// Build lookup keys with PodVMIUIDIndexKey.
 const PodVMIUIDIndex = "vmiPodIndex"
 
-// PodVMIUIDIndexFunc indexes pods by the value of their kubevirt.io/created-by label.
+// PodVMIUIDIndexKey returns the PodVMIUIDIndex key for a VMI UID in a namespace.
+func PodVMIUIDIndexKey(namespace, vmiUID string) string {
+	return namespace + "/" + vmiUID
+}
+
+// PodVMIUIDIndexFunc indexes pods by their namespace and the value of their
+// kubevirt.io/created-by label.
 func PodVMIUIDIndexFunc(obj any) ([]string, error) {
 	pod, ok := obj.(*k8sv1.Pod)
 	if !ok {
 		return nil, nil
 	}
 	if value, ok := pod.Labels[kubev1.CreatedByLabel]; ok {
-		return []string{value}, nil
+		return []string{PodVMIUIDIndexKey(pod.Namespace, value)}, nil
 	}
 	return nil, nil
 }
