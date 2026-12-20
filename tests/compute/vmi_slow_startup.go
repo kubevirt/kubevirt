@@ -63,17 +63,19 @@ var _ = Describe(SIG("Slow QEMU startup", func() {
 
 		By("Waiting for the interceptor to catch and stop qemu")
 		Eventually(func(g Gomega) {
-			pod, err := virtClient.CoreV1().Pods(interceptorPod.Namespace).Get(
-				context.Background(), interceptorPod.Name, metav1.GetOptions{})
-			g.Expect(err).ToNot(HaveOccurred())
+			pod, getErr := virtClient.CoreV1().Pods(interceptorPod.Namespace).Get(
+				context.Background(), interceptorPod.Name, metav1.GetOptions{},
+			)
+			g.Expect(getErr).ToNot(HaveOccurred())
 			g.Expect(pod.Status.Phase).To(Equal(k8sv1.PodSucceeded))
 		}).WithTimeout(120 * time.Second).WithPolling(2 * time.Second).Should(Succeed())
 
 		By("Verifying the VMI is not deleted across multiple virt-handler reconcile cycles")
 		Consistently(func(g Gomega) {
-			current, err := virtClient.VirtualMachineInstance(namespace).Get(
-				context.Background(), vmi.Name, metav1.GetOptions{})
-			g.Expect(err).ToNot(HaveOccurred())
+			current, getErr := virtClient.VirtualMachineInstance(namespace).Get(
+				context.Background(), vmi.Name, metav1.GetOptions{},
+			)
+			g.Expect(getErr).ToNot(HaveOccurred())
 			g.Expect(current.Status.Phase).ToNot(Equal(v1.Failed))
 			g.Expect(current.DeletionTimestamp).To(BeNil())
 		}).WithTimeout(60 * time.Second).WithPolling(5 * time.Second).Should(Succeed())
@@ -115,12 +117,14 @@ done`
 	pod.Spec.NodeName = nodeName
 
 	pod, err := virtClient.CoreV1().Pods(pod.Namespace).Create(
-		context.Background(), pod, metav1.CreateOptions{})
+		context.Background(), pod, metav1.CreateOptions{},
+	)
 	ExpectWithOffset(1, err).ToNot(HaveOccurred())
 
 	EventuallyWithOffset(1, func(g Gomega) {
 		p, err := virtClient.CoreV1().Pods(pod.Namespace).Get(
-			context.Background(), pod.Name, metav1.GetOptions{})
+			context.Background(), pod.Name, metav1.GetOptions{},
+		)
 		g.Expect(err).ToNot(HaveOccurred())
 		g.Expect(p.Status.Phase).To(Equal(k8sv1.PodRunning))
 	}).WithTimeout(60 * time.Second).WithPolling(time.Second).Should(Succeed())
