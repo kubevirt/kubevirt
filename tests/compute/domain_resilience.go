@@ -50,7 +50,8 @@ var _ = Describe(SIG("Domain resilience", func() {
 		vmi := libvmifact.NewAlpine()
 		vmi, err := virtClient().VirtualMachineInstance(namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		Eventually(matcher.ThisVMI(vmi)).WithTimeout(120 * time.Second).WithPolling(time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceReady))
+		Eventually(matcher.ThisVMI(vmi)).WithTimeout(120 * time.Second).WithPolling(time.Second).
+			Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceReady))
 		vmi, err = virtClient().VirtualMachineInstance(namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		nodeName := vmi.Status.NodeName
@@ -68,11 +69,14 @@ var _ = Describe(SIG("Domain resilience", func() {
 		_, err = exec.ExecuteCommandOnPod(virtHandlerPod, "virt-handler", []string{"touch", socketPath})
 		Expect(err).ToNot(HaveOccurred())
 		DeferCleanup(func() {
-			vh, err := libnode.GetVirtHandlerPod(virtClient(), nodeName)
-			if err != nil {
+			vh, lookupErr := libnode.GetVirtHandlerPod(virtClient(), nodeName)
+			if lookupErr != nil {
 				return
 			}
-			exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("test -f %s.bak && rm -f %s && mv %s.bak %s; true", socketPath, socketPath, socketPath, socketPath)})
+			// Cleanup is best effort; the main socket restoration is checked separately.
+			_, _ = exec.ExecuteCommandOnPod(vh, "virt-handler", []string{
+				"sh", "-c", fmt.Sprintf("test -f %s.bak && rm -f %s && mv %s.bak %s; true", socketPath, socketPath, socketPath, socketPath),
+			})
 		})
 
 		By("Deleting the virt-handler pod to trigger informer restart and listAllKnownDomains")
@@ -91,12 +95,14 @@ var _ = Describe(SIG("Domain resilience", func() {
 
 		By("Restoring the original launcher socket")
 		Eventually(func() error {
-			vh, err := libnode.GetVirtHandlerPod(virtClient(), nodeName)
-			if err != nil {
-				return err
+			vh, lookupErr := libnode.GetVirtHandlerPod(virtClient(), nodeName)
+			if lookupErr != nil {
+				return lookupErr
 			}
-			_, err = exec.ExecuteCommandOnPod(vh, "virt-handler", []string{"sh", "-c", fmt.Sprintf("rm -f %s && mv %s.bak %s", socketPath, socketPath, socketPath)})
-			return err
+			_, restoreErr := exec.ExecuteCommandOnPod(vh, "virt-handler", []string{
+				"sh", "-c", fmt.Sprintf("rm -f %s && mv %s.bak %s", socketPath, socketPath, socketPath),
+			})
+			return restoreErr
 		}).WithTimeout(60 * time.Second).WithPolling(5 * time.Second).Should(Succeed())
 
 		By("Restarting virt-handler to re-discover the restored launcher socket")
@@ -111,6 +117,7 @@ var _ = Describe(SIG("Domain resilience", func() {
 		By("Pausing the VMI to prove virt-handler resumes active domain processing")
 		err = virtClient().VirtualMachineInstance(namespace).Pause(context.Background(), vmi.Name, &v1.PauseOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		Eventually(matcher.ThisVMI(vmi)).WithTimeout(30 * time.Second).WithPolling(2 * time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstancePaused))
+		Eventually(matcher.ThisVMI(vmi)).WithTimeout(30 * time.Second).WithPolling(2 * time.Second).
+			Should(matcher.HaveConditionTrue(v1.VirtualMachineInstancePaused))
 	})
 }))
