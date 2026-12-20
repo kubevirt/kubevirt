@@ -76,6 +76,7 @@ pkg/virt-operator
 pkg/virtctl
 pkg/vmitrait
 pkg/vsock
+staging/src/kubevirt.io/api
 tests/compute
 tests/integration
 tests/libnet

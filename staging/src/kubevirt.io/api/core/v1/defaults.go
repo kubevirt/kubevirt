@@ -5,8 +5,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-var _true = t(true)
-var _false = t(false)
+var _true = new(true)
+var _false = new(false)
 
 func SetDefaults_HPETTimer(obj *HPETTimer) {
 	if obj.Enabled == nil {
@@ -88,7 +88,7 @@ func SetDefaults_FeatureSpinlocks(obj *FeatureSpinlocks) {
 		obj.Enabled = _true
 	}
 	if *obj.Enabled == *_true && obj.Retries == nil {
-		obj.Retries = ui32(4096)
+		obj.Retries = new(uint32(4096))
 	}
 }
 
@@ -158,20 +158,16 @@ func SetDefaults_Probe(probe *Probe) {
 
 func DefaultBridgeNetworkInterface() *Interface {
 	iface := &Interface{
-		Name: "default",
-		InterfaceBindingMethod: InterfaceBindingMethod{
-			Bridge: &InterfaceBridge{},
-		},
+		Name:   "default",
+		Bridge: &InterfaceBridge{},
 	}
 	return iface
 }
 
 func DefaultMasqueradeNetworkInterface() *Interface {
 	iface := &Interface{
-		Name: "default",
-		InterfaceBindingMethod: InterfaceBindingMethod{
-			Masquerade: &InterfaceMasquerade{},
-		},
+		Name:       "default",
+		Masquerade: &InterfaceMasquerade{},
 	}
 	return iface
 }
@@ -179,17 +175,17 @@ func DefaultMasqueradeNetworkInterface() *Interface {
 func DefaultPodNetwork() *Network {
 	defaultNet := &Network{
 		Name: "default",
-		NetworkSource: NetworkSource{
-			Pod: &PodNetwork{},
-		},
+		Pod:  &PodNetwork{},
 	}
 	return defaultNet
 }
 
+//go:fix inline
 func t(v bool) *bool {
-	return &v
+	return new(v)
 }
 
+//go:fix inline
 func ui32(v uint32) *uint32 {
-	return &v
+	return new(v)
 }
