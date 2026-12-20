@@ -201,7 +201,6 @@ linters:
       - tests/compute/subresources/rbac\.go$
       - tests/compute/subresources/reset\.go$
       - tests/compute/subresources/usbredir\.go$
-      - tests/compute/vm_lifecycle\.go$
       - tests/compute/vmi_memory_overhead\.go$
       - tests/compute/vmi_slow_startup\.go$
       - tests/compute/vmidefaults\.go$
@@ -241,7 +240,6 @@ formatters:
       - tests/compute/subresources/rbac\.go$
       - tests/compute/subresources/reset\.go$
       - tests/compute/subresources/usbredir\.go$
-      - tests/compute/vm_lifecycle\.go$
       - tests/compute/vmi_memory_overhead\.go$
       - tests/compute/vmi_slow_startup\.go$
       - tests/compute/vmidefaults\.go$
