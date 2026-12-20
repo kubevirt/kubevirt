@@ -59,8 +59,11 @@ var (
 
 //go:generate mockgen -source $GOFILE -package=$GOPACKAGE -destination=generated_mock_$GOFILE
 
+// SocketIsolationDetector detects the isolation of the process owning the given socket.
+type SocketIsolationDetector func(socket string) (*isolation.RealIsolationResult, error)
+
 type mounter struct {
-	podIsolationDetector       isolation.PodIsolationDetector
+	detectForSocket            SocketIsolationDetector
 	checkpointManager          checkpoint.CheckpointManager
 	mountRecords               map[types.UID]*vmiMountTargetRecord
 	mountRecordsLock           sync.Mutex
@@ -93,10 +96,10 @@ type kernelArtifacts struct {
 	initrd *safepath.Path
 }
 
-func NewMounter(isoDetector isolation.PodIsolationDetector, checkpointManager checkpoint.CheckpointManager, clusterConfig *virtconfig.ClusterConfig) Mounter {
+func NewMounter(checkpointManager checkpoint.CheckpointManager, clusterConfig *virtconfig.ClusterConfig) Mounter {
 	return &mounter{
 		mountRecords:               make(map[types.UID]*vmiMountTargetRecord),
-		podIsolationDetector:       isoDetector,
+		detectForSocket:            isolation.DetectForSocket,
 		checkpointManager:          checkpointManager,
 		suppressWarningTimeout:     1 * time.Minute,
 		needsBindMountFunc:         newNeedsBindMountFunc(""),
@@ -377,7 +380,7 @@ func (m *mounter) ContainerDisksReady(vmi *v1.VirtualMachineInstance, notInitial
 		if volume.ContainerDisk != nil {
 			sock, err := m.socketPathGetter(vmi, i)
 			if err == nil {
-				_, err = m.podIsolationDetector.DetectForSocket(sock)
+				_, err = m.detectForSocket(sock)
 			}
 
 			if err != nil {
@@ -394,7 +397,7 @@ func (m *mounter) ContainerDisksReady(vmi *v1.VirtualMachineInstance, notInitial
 	if vmitrait.HasKernelBootContainerImage(vmi) {
 		sock, err := m.kernelBootSocketPathGetter(vmi)
 		if err == nil {
-			_, err = m.podIsolationDetector.DetectForSocket(sock)
+			_, err = m.detectForSocket(sock)
 		}
 		if err != nil {
 			log.DefaultLogger().Object(vmi).Reason(err).Info("kernelboot container not yet ready")
@@ -616,7 +619,7 @@ func (m *mounter) getContainerDiskPath(vmi *v1.VirtualMachineInstance, volume *v
 		return nil, ErrDiskContainerGone
 	}
 
-	res, err := m.podIsolationDetector.DetectForSocket(sock)
+	res, err := m.detectForSocket(sock)
 	if err != nil {
 		return nil, fmt.Errorf("failed to detect socket for containerDisk %v: %v", volume.Name, err)
 	}
@@ -635,7 +638,7 @@ func (m *mounter) getKernelArtifactPaths(vmi *v1.VirtualMachineInstance) (*kerne
 		return nil, ErrDiskContainerGone
 	}
 
-	res, err := m.podIsolationDetector.DetectForSocket(sock)
+	res, err := m.detectForSocket(sock)
 	if err != nil {
 		return nil, fmt.Errorf("failed to detect socket for kernelboot container: %v", err)
 	}

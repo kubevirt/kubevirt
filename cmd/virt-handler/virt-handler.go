@@ -303,7 +303,6 @@ func (app *virtHandlerApp) Run() {
 		os.Exit(2)
 	}
 
-	podIsolationDetector := isolation.NewSocketBasedIsolationDetector()
 	app.clusterConfig, err = virtconfig.NewClusterConfig(factory.CRD(), factory.KubeVirt(), app.namespace)
 	if err != nil {
 		panic(err)
@@ -382,8 +381,10 @@ func (app *virtHandlerApp) Run() {
 
 	downwardMetricsManager := dmetricsmanager.NewDownwardMetricsManager(app.HostOverride)
 
-	notifyManager := notifymanager.NewPipeManager(podIsolationDetector, app.VirtShareDir)
-	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
+	notifyManager := notifymanager.NewPipeManager(
+		app.VirtShareDir,
+	)
+	launcherClientsManager := launcherclients.NewLauncherClientsManager(notifyManager, ghostRecordStore)
 
 	netConf := netsetup.NewNetConf(app.clusterConfig)
 	netStat := netsetup.NewNetStat(app.clusterConfig)
@@ -440,7 +441,7 @@ func (app *virtHandlerApp) Run() {
 		vmiSourceInformer,
 		domainSharedInformer,
 		app.clusterConfig,
-		podIsolationDetector,
+		isolation.Detect,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		netStat,
@@ -462,7 +463,7 @@ func (app *virtHandlerApp) Run() {
 		panic(err)
 	}
 
-	cdMounter := hcontainerdisk.NewMounter(podIsolationDetector,
+	cdMounter := hcontainerdisk.NewMounter(
 		checkpoint.NewSimpleCheckpointManager(containerDiskState, containerDiskStateTmp),
 		app.clusterConfig,
 	)
@@ -492,7 +493,7 @@ func (app *virtHandlerApp) Run() {
 		vmiTargetInformer,
 		domainSharedInformer,
 		app.clusterConfig,
-		podIsolationDetector,
+		isolation.Detect,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		&capabilities,
@@ -526,7 +527,7 @@ func (app *virtHandlerApp) Run() {
 		domainSharedInformer,
 		app.MaxDevices,
 		app.clusterConfig,
-		podIsolationDetector,
+		isolation.Detect,
 		migrationProxy,
 		downwardMetricsManager,
 		&capabilities,
@@ -615,7 +616,7 @@ func (app *virtHandlerApp) Run() {
 		panic(err)
 	}
 
-	if err := scraper.RunDownwardMetricsCollector(context.Background(), app.HostOverride, vmiSourceInformer, podIsolationDetector); err != nil {
+	if err := scraper.RunDownwardMetricsCollector(context.Background(), app.HostOverride, vmiSourceInformer, isolation.Detect); err != nil {
 		panic(fmt.Errorf("failed to set up the downwardMetrics collector: %v", err))
 	}
 
@@ -635,9 +636,8 @@ func (app *virtHandlerApp) Run() {
 	defer close(doneCh)
 
 	consoleHandler := rest.NewConsoleHandler(
-		podIsolationDetector,
 		vmiSourceInformer.GetStore(),
-		vsock.NewDefaultDialer(podIsolationDetector, app.vsockClientCertManager, app.caManager),
+		vsock.NewDefaultDialer(app.vsockClientCertManager, app.caManager),
 	)
 
 	errCh := make(chan error)

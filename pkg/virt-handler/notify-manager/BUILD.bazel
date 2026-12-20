@@ -6,6 +6,7 @@ go_library(
     importpath = "kubevirt.io/kubevirt/pkg/virt-handler/notify-manager",
     visibility = ["//visibility:public"],
     deps = [
+        "//pkg/safepath:go_default_library",
         "//pkg/virt-handler/isolation:go_default_library",
         "//pkg/virt-handler/notify-server/auth:go_default_library",
         "//pkg/virt-handler/notify-server/pipe:go_default_library",
@@ -28,7 +29,6 @@ go_test(
         "//pkg/handler-launcher-com/notify/v1:go_default_library",
         "//pkg/safepath:go_default_library",
         "//pkg/testutils:go_default_library",
-        "//pkg/virt-handler/isolation:go_default_library",
         "//pkg/virt-handler/notify-server:go_default_library",
         "//pkg/virt-handler/notify-server/auth:go_default_library",
         "//pkg/virt-launcher/notify-client:go_default_library",

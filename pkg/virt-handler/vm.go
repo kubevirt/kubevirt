@@ -152,7 +152,7 @@ func NewVirtualMachineController(
 	domainInformer cache.SharedInformer,
 	maxDevices int,
 	clusterConfig *virtconfig.ClusterConfig,
-	podIsolationDetector isolation.PodIsolationDetector,
+	detect func(*v1.VirtualMachineInstance) (*isolation.RealIsolationResult, error),
 	migrationProxy proxyCleaner,
 	downwardMetricsManager downwardMetricsManager,
 	capabilities *libvirtxml.Caps,
@@ -180,12 +180,12 @@ func NewVirtualMachineController(
 		vmiInformer,
 		domainInformer,
 		clusterConfig,
-		podIsolationDetector,
+		detect,
 		launcherClients,
 		"/proc/%d/root/var/run",
 		netStat,
 		hypervisor.NewHypervisorNodeInformation(hypervisorName),
-		hypervisor.GetVirtRuntime(podIsolationDetector, hypervisorName),
+		hypervisor.GetVirtRuntime(hypervisorName),
 		pluginStore,
 	)
 	if err != nil {
@@ -833,13 +833,13 @@ func (c *VirtualMachineController) updateIsoSizeStatus(vmi *v1.VirtualMachineIns
 			continue
 		}
 
-		res, err := c.podIsolationDetector.Detect(vmi)
+		res, err := c.detect(vmi)
 		if err != nil {
 			log.DefaultLogger().Reason(err).Warningf("failed to detect VMI %s", vmi.Name)
 			continue
 		}
 
-		rootPath, err := res.MountRoot()
+		rootPath, err := c.mountRoot(res)
 		if err != nil {
 			log.DefaultLogger().Reason(err).Warningf("failed to detect VMI %s", vmi.Name)
 			continue
@@ -1903,7 +1903,7 @@ func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstan
 		return err
 	}
 
-	isolationRes, err := c.podIsolationDetector.Detect(vmi)
+	isolationRes, err := c.detect(vmi)
 	if err != nil {
 		return fmt.Errorf(failedDetectIsolationFmt, err)
 	}

@@ -51,7 +51,6 @@ import (
 	notifyv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/notify/v1"
 	"kubevirt.io/kubevirt/pkg/safepath"
 	"kubevirt.io/kubevirt/pkg/testutils"
-	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 	notifyserver "kubevirt.io/kubevirt/pkg/virt-handler/notify-server"
 	"kubevirt.io/kubevirt/pkg/virt-handler/notify-server/auth"
 	notifyclient "kubevirt.io/kubevirt/pkg/virt-launcher/notify-client"
@@ -67,34 +66,35 @@ var _ = Describe("startDomainNotifyPipe", func() {
 	)
 
 	var (
-		manager    *pipeManager
-		detector   *isolation.MockPodIsolationDetector
-		isoResult  *isolation.MockIsolationResult
-		safeRoot   *safepath.Path
-		vmi        *v1.VirtualMachineInstance
-		stopChan   chan struct{}
-		socketPath string
+		manager      *pipeManager
+		detectErr    error
+		mountRoot    *safepath.Path
+		mountRootErr error
+		vmi          *v1.VirtualMachineInstance
+		stopChan     chan struct{}
+		socketPath   string
 	)
 
 	BeforeEach(func() {
-		ctrl := gomock.NewController(GinkgoT())
-
 		// podRoot stands in for the launcher pod's mount root
 		podRoot := GinkgoT().TempDir()
 		Expect(os.MkdirAll(filepath.Join(podRoot, shareDirName), 0777)).To(Succeed())
 		socketPath = filepath.Join(podRoot, shareDirName, "domain-notify-pipe.sock")
 
 		var err error
-		safeRoot, err = safepath.JoinAndResolveWithRelativeRoot(podRoot)
+		mountRoot, err = safepath.JoinAndResolveWithRelativeRoot(podRoot)
 		Expect(err).To(Succeed())
+		mountRootErr = nil
+		detectErr = nil
 
-		isoResult = isolation.NewMockIsolationResult(ctrl)
-		detector = isolation.NewMockPodIsolationDetector(ctrl)
-
-		manager = &pipeManager{
-			virtShareDir:         shareDirName,
-			podIsolationDetector: detector,
+		detect := func(_ *v1.VirtualMachineInstance) (podIsolation, error) {
+			if detectErr != nil {
+				return nil, detectErr
+			}
+			return fakePodIsolation{root: mountRoot, err: mountRootErr}, nil
 		}
+
+		manager = newPipeManager(detect, shareDirName)
 
 		vmi = api.NewMinimalVMI("testvmi")
 		vmi.UID = "1234"
@@ -102,18 +102,10 @@ var _ = Describe("startDomainNotifyPipe", func() {
 		stopChan = make(chan struct{})
 	})
 
-	// expectPipeInjection programs the detector to report an isolation result
-	// rooted at the stand-in pod mount root.
-	expectPipeInjection := func() {
-		detector.EXPECT().Detect(vmi).Return(isoResult, nil)
-		isoResult.EXPECT().MountRoot().Return(safeRoot, nil)
-	}
-
 	Context("failures", func() {
 
 		It("should wrap the error when isolation detection fails", func() {
-			detectErr := errors.New("no such pod")
-			detector.EXPECT().Detect(vmi).Return(nil, detectErr)
+			detectErr = errors.New("no such pod")
 
 			err := manager.startDomainNotifyPipe(stopChan, vmi)
 
@@ -123,13 +115,11 @@ var _ = Describe("startDomainNotifyPipe", func() {
 		})
 
 		It("should return the injection error unchanged when the mount root is unavailable", func() {
-			mountErr := errors.New("mount root unavailable")
-			detector.EXPECT().Detect(vmi).Return(isoResult, nil)
-			isoResult.EXPECT().MountRoot().Return(nil, mountErr)
+			mountRootErr = errors.New("mount root unavailable")
 
 			err := manager.startDomainNotifyPipe(stopChan, vmi)
 
-			Expect(err).To(MatchError(mountErr))
+			Expect(err).To(MatchError(mountRootErr))
 			Expect(socketPath).ToNot(BeAnExistingFile())
 		})
 	})
@@ -137,7 +127,6 @@ var _ = Describe("startDomainNotifyPipe", func() {
 	Context("success", func() {
 
 		It("should create the pipe socket in the pod share directory", func() {
-			expectPipeInjection()
 			DeferCleanup(func() { close(stopChan) })
 
 			Expect(manager.startDomainNotifyPipe(stopChan, vmi)).To(Succeed())
@@ -145,7 +134,6 @@ var _ = Describe("startDomainNotifyPipe", func() {
 		})
 
 		It("should accept connections on the pipe socket", func() {
-			expectPipeInjection()
 			DeferCleanup(func() { close(stopChan) })
 
 			Expect(manager.startDomainNotifyPipe(stopChan, vmi)).To(Succeed())
@@ -178,7 +166,6 @@ var _ = Describe("startDomainNotifyPipe", func() {
 				mockOwnership().EXPECT().SetFileOwnership(gomock.Any()).Times(1).
 					Do(func(path *safepath.Path) { owned = path })
 
-				expectPipeInjection()
 				DeferCleanup(func() { close(stopChan) })
 
 				Expect(manager.startDomainNotifyPipe(stopChan, vmi)).To(Succeed())
@@ -199,7 +186,6 @@ var _ = Describe("startDomainNotifyPipe", func() {
 
 			mockOwnership().EXPECT().SetFileOwnership(gomock.Any()).Times(0)
 
-			expectPipeInjection()
 			DeferCleanup(func() { close(stopChan) })
 
 			Expect(manager.startDomainNotifyPipe(stopChan, vmi)).To(Succeed())
@@ -209,7 +195,6 @@ var _ = Describe("startDomainNotifyPipe", func() {
 	Context("shutdown", func() {
 
 		It("should keep the pipe open while the stop channel is open", func() {
-			expectPipeInjection()
 			DeferCleanup(func() { close(stopChan) })
 
 			Expect(manager.startDomainNotifyPipe(stopChan, vmi)).To(Succeed())
@@ -218,8 +203,6 @@ var _ = Describe("startDomainNotifyPipe", func() {
 		})
 
 		It("should tear the pipe down when the stop channel is closed", func() {
-			expectPipeInjection()
-
 			Expect(manager.startDomainNotifyPipe(stopChan, vmi)).To(Succeed())
 			Expect(socketPath).To(BeAnExistingFile())
 
@@ -232,6 +215,15 @@ var _ = Describe("startDomainNotifyPipe", func() {
 		})
 	})
 })
+
+type fakePodIsolation struct {
+	root *safepath.Path
+	err  error
+}
+
+func (f fakePodIsolation) MountRoot() (*safepath.Path, error) {
+	return f.root, f.err
+}
 
 var _ = Describe("DomainNotifyServer integration", func() {
 	var preparePipe = func() (string, string) {
