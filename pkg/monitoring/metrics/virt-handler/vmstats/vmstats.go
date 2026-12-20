@@ -17,7 +17,7 @@
  *
  */
 
-package rest
+package vmstats
 
 import (
 	"fmt"
@@ -58,7 +58,11 @@ type vmStatsChannelResult struct {
 	errMsg string
 }
 
-func NewVMStatsScraper(channelLength int, newClient func(string) (cmdclient.LauncherClient, error), requests map[string]*cmdv1.VMStatsRequest) *VMStatsScraper {
+func NewVMStatsScraper(
+	channelLength int,
+	newClient func(string) (cmdclient.LauncherClient, error),
+	requests map[string]*cmdv1.VMStatsRequest,
+) *VMStatsScraper {
 	return &VMStatsScraper{
 		ch:        make(chan *vmStatsChannelResult, channelLength),
 		newClient: newClient,
@@ -125,28 +129,28 @@ type VMStatsHandler struct {
 func NewVMStatsHandler(
 	vmiStore cache.Store,
 	clusterConfig *virtconfig.ClusterConfig,
-	collector collector.Collector,
+	statsCollector collector.Collector,
 ) *VMStatsHandler {
 	return &VMStatsHandler{
 		vmiStore:      vmiStore,
 		clusterConfig: clusterConfig,
-		collector:     collector,
+		collector:     statsCollector,
 	}
 }
 
 func (h *VMStatsHandler) GetVMStats(request *restful.Request, response *restful.Response) {
 	if !h.clusterConfig.VMStatsCollectorEnabled() {
-		response.WriteError(http.StatusForbidden, fmt.Errorf("VMStatsCollector feature gate is not enabled"))
+		writeVMStatsError(response, http.StatusForbidden, fmt.Errorf("VMStatsCollector feature gate is not enabled"))
 		return
 	}
 
-	body, err := parseVMStatsRequestBody(request)
+	body, err := ParseVMStatsRequestBody(request)
 	if err != nil {
-		response.WriteError(http.StatusBadRequest, fmt.Errorf("failed to parse request body: %v", err))
+		writeVMStatsError(response, http.StatusBadRequest, fmt.Errorf("failed to parse request body: %v", err))
 		return
 	}
-	if err := body.validate(); err != nil {
-		response.WriteError(http.StatusBadRequest, err)
+	if err := body.Validate(); err != nil {
+		writeVMStatsError(response, http.StatusBadRequest, err)
 		return
 	}
 
@@ -157,21 +161,33 @@ func (h *VMStatsHandler) GetVMStats(request *restful.Request, response *restful.
 		}
 	}
 
-	requests := body.resolve(onNode)
+	requests := body.Resolve(onNode)
 	results := make(map[string]*VMStatsResult)
+	skippedCommands := make(map[string]map[string]string)
 	vmis := make([]*v1.VirtualMachineInstance, 0, len(requests))
-	for key := range requests {
-		if vmi, ok := onNode[key]; ok {
-			vmis = append(vmis, vmi)
-		} else {
+	for key, req := range requests {
+		vmi, ok := onNode[key]
+		if !ok {
 			results[key] = &VMStatsResult{Error: "VMI not found on node"}
+			continue
 		}
+		collectReq, skipped, vmiErr := PrepareVMStatsCollection(vmi, req)
+		if vmiErr != "" {
+			results[key] = &VMStatsResult{Error: vmiErr}
+			continue
+		}
+		if len(skipped) > 0 {
+			skippedCommands[key] = skipped
+		}
+		requests[key] = collectReq
+		vmis = append(vmis, vmi)
 	}
 
 	scraper := NewVMStatsScraper(len(vmis), cmdclient.NewClient, requests)
 	h.collector.Collect(vmis, scraper, collector.CollectionTimeout)
 
 	maps.Copy(results, scraper.GetValues())
+	ApplySkippedCommands(results, skippedCommands)
 
 	for _, vmi := range vmis {
 		key := fmt.Sprintf("%s/%s", vmi.Namespace, vmi.Name)
@@ -180,23 +196,31 @@ func (h *VMStatsHandler) GetVMStats(request *restful.Request, response *restful.
 		}
 	}
 
-	response.WriteEntity(results)
+	if err := response.WriteEntity(results); err != nil {
+		log.Log.Reason(err).Error("failed to write vmstats response")
+	}
 }
 
-type vmStatsRequestBody struct {
+func writeVMStatsError(response *restful.Response, status int, err error) {
+	if writeErr := response.WriteError(status, err); writeErr != nil {
+		log.Log.Reason(writeErr).Error("failed to write vmstats error response")
+	}
+}
+
+type VMStatsRequestBody struct {
 	AllVMIs *cmdv1.VMStatsRequest            `json:"allVMIs,omitempty"`
 	VMIs    map[string]*cmdv1.VMStatsRequest `json:"vmis,omitempty"`
 }
 
-func parseVMStatsRequestBody(request *restful.Request) (*vmStatsRequestBody, error) {
-	body := &vmStatsRequestBody{}
+func ParseVMStatsRequestBody(request *restful.Request) (*VMStatsRequestBody, error) {
+	body := &VMStatsRequestBody{}
 	if err := request.ReadEntity(body); err != nil {
 		return nil, err
 	}
 	return body, nil
 }
 
-func (b *vmStatsRequestBody) validate() error {
+func (b *VMStatsRequestBody) Validate() error {
 	if b.AllVMIs == nil && len(b.VMIs) == 0 {
 		return fmt.Errorf("either allVMIs or vmis must be set")
 	}
@@ -214,7 +238,43 @@ func (b *vmStatsRequestBody) validate() error {
 	return nil
 }
 
-func (b *vmStatsRequestBody) resolve(onNode map[string]*v1.VirtualMachineInstance) map[string]*cmdv1.VMStatsRequest {
+func PrepareVMStatsCollection(
+	vmi *v1.VirtualMachineInstance, req *cmdv1.VMStatsRequest,
+) (collect *cmdv1.VMStatsRequest, skipped map[string]string, vmiErr string) {
+	if reason := collector.VMIStatsSkipReason(vmi); reason != "" {
+		return nil, nil, reason
+	}
+	if req == nil || req.DirtyRate == nil {
+		return req, nil, ""
+	}
+
+	reason := collector.DirtyRateSkipReason(vmi)
+	if reason == "" {
+		return req, nil, ""
+	}
+
+	trimmed := *req
+	trimmed.DirtyRate = nil
+	if trimmed == (cmdv1.VMStatsRequest{}) {
+		return nil, nil, reason
+	}
+	return &trimmed, map[string]string{stats.DirtyRateKey: reason}, ""
+}
+
+func ApplySkippedCommands(results map[string]*VMStatsResult, skippedByKey map[string]map[string]string) {
+	for key, skipped := range skippedByKey {
+		res := results[key]
+		if res == nil || res.Stats == nil {
+			continue
+		}
+		if res.Stats.Errors == nil {
+			res.Stats.Errors = make(map[string]string, len(skipped))
+		}
+		maps.Copy(res.Stats.Errors, skipped)
+	}
+}
+
+func (b *VMStatsRequestBody) Resolve(onNode map[string]*v1.VirtualMachineInstance) map[string]*cmdv1.VMStatsRequest {
 	requests := make(map[string]*cmdv1.VMStatsRequest, len(onNode)+len(b.VMIs))
 
 	if b.AllVMIs != nil {
