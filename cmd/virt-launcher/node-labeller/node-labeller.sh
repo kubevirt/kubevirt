@@ -77,20 +77,38 @@ elif [ "$ARCH" == "aarch64" ]; then
 fi
 
 # virtqemud probed QEMU above and wrote its capability cache under /var/cache
-# or /run. Keep those files for virt-handler. It copies them into each
-# virt-launcher and labels the copy for that pod. Launchers do not mount this
-# directory: a shared cache would let one pod change what the next VM trusts.
-mkdir -p /var/lib/kubevirt-node-labeller/qemu-capabilities
-for caps_dir in \
-    /var/cache/libvirt/qemu/capabilities \
-    /run/libvirt/qemu/cache/capabilities \
-    /var/run/libvirt/qemu/cache/capabilities
-do
-    [ -d "$caps_dir" ] || continue
-    find "$caps_dir" -maxdepth 1 -type f -name '*.xml' -print |
-        while read -r caps_file; do
-            base=$(basename "$caps_file")
-            cp "$caps_file" "/var/lib/kubevirt-node-labeller/qemu-capabilities/${base}" &&
-                chmod 644 "/var/lib/kubevirt-node-labeller/qemu-capabilities/${base}" || true
+# or /run. Keep those files for virt-handler. It seeds them into each
+# virt-launcher so libvirt does not repeat the probe on the first domain
+# define. Launchers do not mount this directory: a shared cache would let one
+# pod change what the next VM trusts.
+#
+# This is only a cache. Everything the script needed to do is already done at
+# this point, so nothing below may change the exit status: a node that loses
+# virt-handler because a copy failed is far worse than a node that probes QEMU
+# once per VM. The subshell keeps the relaxed errexit local to this block.
+(
+    set +e +o pipefail
+
+    caps_out=/var/lib/kubevirt-node-labeller/qemu-capabilities
+    mkdir -p "$caps_out" || exit 0
+
+    for caps_dir in \
+        /var/cache/libvirt/qemu/capabilities \
+        /run/libvirt/qemu/cache/capabilities \
+        /var/run/libvirt/qemu/cache/capabilities
+    do
+        [ -d "$caps_dir" ] || continue
+        for caps_file in "$caps_dir"/*.xml; do
+            [ -f "$caps_file" ] || continue
+            base=$(basename -- "$caps_file")
+            # Stage and rename, so virt-handler never reads a half-written
+            # file if the node-labeller runs again while a VM is starting.
+            if cp -- "$caps_file" "${caps_out}/.${base}.tmp"; then
+                chmod 0644 "${caps_out}/.${base}.tmp" &&
+                    mv -f "${caps_out}/.${base}.tmp" "${caps_out}/${base}"
+            fi
+            rm -f "${caps_out}/.${base}.tmp"
         done
-done
+    done
+    exit 0
+) || true
