@@ -187,7 +187,6 @@ linters:
         source: 'WithPolling\('
     paths:
       - tests/compute/cex_dra\.go$
-      - tests/compute/console\.go$
       - tests/compute/cpu\.go$
       - tests/compute/credentials\.go$
       - tests/compute/dra\.go$
@@ -223,7 +222,6 @@ formatters:
     generated: lax
     paths:
       - tests/compute/cex_dra\.go$
-      - tests/compute/console\.go$
       - tests/compute/cpu\.go$
       - tests/compute/credentials\.go$
       - tests/compute/dra\.go$
