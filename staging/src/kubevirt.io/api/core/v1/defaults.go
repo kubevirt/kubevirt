@@ -5,64 +5,61 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-var _true = new(true)
-var _false = new(false)
-
 func SetDefaults_HPETTimer(obj *HPETTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_PITTimer(obj *PITTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_KVMTimer(obj *KVMTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_HypervTimer(obj *HypervTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_RTCTimer(obj *RTCTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_FeatureState(obj *FeatureState) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_SyNICTimer(obj *SyNICTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 
 	if obj.Direct != nil && obj.Direct.Enabled == nil {
-		obj.Direct.Enabled = _true
+		obj.Direct.Enabled = new(true)
 	}
 }
 
 func SetDefaults_FeatureAPIC(obj *FeatureAPIC) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_FeatureVendorID(obj *FeatureVendorID) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
@@ -76,7 +73,7 @@ func SetDefaults_DiskDevice(obj *DiskDevice) {
 
 func SetDefaults_CDRomTarget(obj *CDRomTarget) {
 	if obj.ReadOnly == nil {
-		obj.ReadOnly = _true
+		obj.ReadOnly = new(true)
 	}
 	if obj.Tray == "" {
 		obj.Tray = TrayStateClosed
@@ -85,9 +82,9 @@ func SetDefaults_CDRomTarget(obj *CDRomTarget) {
 
 func SetDefaults_FeatureSpinlocks(obj *FeatureSpinlocks) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
-	if *obj.Enabled == *_true && obj.Retries == nil {
+	if *obj.Enabled == *new(true) && obj.Retries == nil {
 		obj.Retries = new(uint32(4096))
 	}
 }
@@ -178,14 +175,4 @@ func DefaultPodNetwork() *Network {
 		Pod:  &PodNetwork{},
 	}
 	return defaultNet
-}
-
-//go:fix inline
-func t(v bool) *bool {
-	return new(v)
-}
-
-//go:fix inline
-func ui32(v uint32) *uint32 {
-	return new(v)
 }
