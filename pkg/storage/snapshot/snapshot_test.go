@@ -394,7 +394,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				DVInformer:                dvInformer,
 				CRInformer:                crInformer,
 				Recorder:                  recorder,
-				ResyncPeriod:              60 * time.Second,
+				ResyncPeriod:              0,
 			}
 			controller.Init()
 
