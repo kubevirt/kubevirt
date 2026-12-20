@@ -227,6 +227,9 @@ your pull request.
 
 For additional information check out the [Ginkgo focused specs documentation](https://onsi.github.io/ginkgo/#focused-specs)
 
+When your change is ready, see the [contribution guide](../CONTRIBUTING.md)
+for the workflow, sign-off and review process.
+
 ## Use
 
 Congratulations, you are still with us and you have built KubeVirt.
