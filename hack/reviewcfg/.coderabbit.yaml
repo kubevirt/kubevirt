@@ -1,32 +1,41 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+#
+# Keep review rules in project Markdown documents; this file only routes them:
+#
+#   Document type                    Setting                       Configuration
+#   -------------------------------  ----------------------------  -----------------------------------------------------
+#   Package rules (<pkg>/README.md)  code_guidelines.filePatterns  Plain path (auto-scopes to its directory)
+#   Cross-package rules (docs/*.md)  code_guidelines.filePatterns  { files, applyTo } mapped to narrowest affected paths
+#   Architecture walkthroughs        reviews.path_instructions     Scoped prompt: when to read the doc and what to check
+#   PR and commit checks             reviews.pre_merge_checks      Pass/fail check on PR metadata, outside diff review
+#
+# Plain docs/ entries in filePatterns only match changes under docs/**, while
+# applyTo entries are dropped first if a review hits the guideline budget
+# (surfaced via review_details: true). Avoid walkthrough prose in filePatterns.
+
 language: en-US
 
 reviews:
   profile: chill
   request_changes_workflow: false
+  review_details: true
   auto_review:
     enabled: false
   path_filters:
     - "!vendor/**"
   path_instructions:
-    - path: "{pkg,cmd,staging,tests}/**/*.go"
+    - path: "{staging/src/kubevirt.io/api,pkg/virt-api,pkg/virt-controller,pkg/virt-handler,pkg/virt-operator}/**"
       instructions: >
-        See docs/coding-conventions.md, docs/reviewer-guide.md, docs/architecture.md,
-        docs/gosec.md, and docs/deprecation.md.
-    - path: "tests/**"
-      instructions: >
-        See tests/README.md, docs/conformance.md, and docs/quarantine.md.
-    - path: "pkg/libvmi/**"
-      instructions: "Follow the rules in pkg/libvmi/README.md."
-    - path: "tests/libvmifact/**"
-      instructions: "Follow the rules in tests/libvmifact/README.md."
+        When reviewing new VM capabilities, API surfaces, or privilege and RBAC
+        changes, consult docs/architecture.md to verify native-workload
+        privilege parity (never granting permissions beyond native Pods) and
+        the KubeVirt Razor.
     - path: "pkg/network/**"
-      instructions: "See docs/network/network-binding-mechanisms.md."
-    - path: "pkg/virt-launcher/virtwrap/converter/**"
-      instructions: "Follow the rules in pkg/virt-launcher/virtwrap/converter/README.md."
-    - path: "pkg/monitoring/**"
-      instructions: "See docs/observability/monitoring-guidelines.md."
-    - path: "{staging/src/kubevirt.io/api,pkg/virt-api/webhooks}/**"
-      instructions: "Follow the rules in docs/api/design_guidelines.md."
+      instructions: >
+        When reviewing changes to VMI network setup, interface state caching,
+        or bridge and masquerade binding, consult
+        docs/network/network-binding-mechanisms.md to verify the privileged
+        (virt-handler) vs. unprivileged (virt-launcher) phase split.
     - path: "**/*"
       instructions: |
         For every PR review, read the full subject and body of every
@@ -56,6 +65,27 @@ knowledge_base:
       - CONTRIBUTING.md
       - docs/commit-message-guidelines.md
       - docs/pr-description-guidelines.md
+      - pkg/libvmi/README.md
+      - pkg/virt-launcher/virtwrap/converter/README.md
+      - tests/README.md
+      - tests/integration/README.md
+      - tests/libvmifact/README.md
+      - files: docs/coding-conventions.md
+        applyTo: "{pkg,cmd,staging,tests}/**/*.go"
+      - files: docs/reviewer-guide.md
+        applyTo: "{pkg,cmd,staging,tests}/**/*.go"
+      - files: docs/gosec.md
+        applyTo: "{pkg,cmd,staging,tests}/**/*.go"
+      - files: docs/deprecation.md
+        applyTo: "{staging/src/kubevirt.io/api,pkg/virt-config,pkg/virt-api/webhooks,pkg/virt-operator}/**"
+      - files: docs/conformance.md
+        applyTo: "tests/**"
+      - files: docs/quarantine.md
+        applyTo: "tests/**"
+      - files: docs/observability/monitoring-guidelines.md
+        applyTo: "pkg/monitoring/**"
+      - files: docs/api/design_guidelines.md
+        applyTo: "{staging/src/kubevirt.io/api,pkg/virt-api/webhooks}/**"
   linked_repositories:
     - repository: "kubevirt/enhancements"
       instructions: >
