@@ -206,7 +206,7 @@ func (ctrl *VMRestoreController) updateVMRestore(vmRestoreIn *snapshotv1.Virtual
 
 	if vmRestoreOut.Status == nil {
 		vmRestoreOut.Status = &snapshotv1.VirtualMachineRestoreStatus{
-			Complete: pointer.P(false),
+			Complete: new(false),
 		}
 		updateRestoreCondition(vmRestoreOut, newProgressingCondition(corev1.ConditionTrue, "Initializing VirtualMachineRestore"))
 		updateRestoreCondition(vmRestoreOut, newReadyCondition(corev1.ConditionFalse, "Initializing VirtualMachineRestore"))
@@ -840,9 +840,7 @@ func (t *vmRestoreTarget) updateRestorePVCWithBackendLabel(backendVolumeName str
 				}))
 			} else {
 				updatedLabels := make(map[string]string, len(restorePVC.Labels))
-				for k, v := range restorePVC.Labels {
-					updatedLabels[k] = v
-				}
+				maps.Copy(updatedLabels, restorePVC.Labels)
 				updatedLabels[backendstorage.PVCPrefix] = t.vmRestore.Spec.Target.Name
 
 				patchSet.AddOption(
@@ -980,12 +978,8 @@ func (t *vmRestoreTarget) generateRestoredVMSpec(snapshotVM *snapshotv1.VirtualM
 					// convert to PersistentVolumeClaim volume
 					nv = &kubevirtv1.Volume{
 						Name: nv.Name,
-						VolumeSource: kubevirtv1.VolumeSource{
-							PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
-								PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-									ClaimName: vr.PersistentVolumeClaimName,
-								},
-							},
+						PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: vr.PersistentVolumeClaimName,
 						},
 					}
 				}
@@ -1000,17 +994,15 @@ func (t *vmRestoreTarget) generateRestoredVMSpec(snapshotVM *snapshotv1.VirtualM
 	var newVM *kubevirtv1.VirtualMachine
 	if !t.Exists() {
 		newVM = &kubevirtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:        t.vmRestore.Spec.Target.Name,
-				Namespace:   t.vmRestore.Namespace,
-				Labels:      snapshotVM.Labels,
-				Annotations: snapshotVM.Annotations,
-			},
-			Spec:   *snapshotVM.Spec.DeepCopy(),
-			Status: kubevirtv1.VirtualMachineStatus{},
+			Name:        t.vmRestore.Spec.Target.Name,
+			Namespace:   t.vmRestore.Namespace,
+			Labels:      snapshotVM.Labels,
+			Annotations: snapshotVM.Annotations,
+			Spec:        *snapshotVM.Spec.DeepCopy(),
+			Status:      kubevirtv1.VirtualMachineStatus{},
 		}
 		if newVM.Spec.Running != nil {
-			newVM.Spec.Running = pointer.P(false)
+			newVM.Spec.Running = new(false)
 		} else {
 			newVM.Spec.RunStrategy = pointer.P(kubevirtv1.RunStrategyHalted)
 		}
@@ -1018,7 +1010,7 @@ func (t *vmRestoreTarget) generateRestoredVMSpec(snapshotVM *snapshotv1.VirtualM
 		newVM = t.vm.DeepCopy()
 		newVM.Spec = *snapshotVM.Spec.DeepCopy()
 		if t.vm.Spec.Running != nil {
-			newVM.Spec.Running = pointer.P(false)
+			newVM.Spec.Running = new(false)
 			newVM.Spec.RunStrategy = nil
 		} else {
 			runStrategy, err := t.vm.RunStrategy()
@@ -1026,7 +1018,7 @@ func (t *vmRestoreTarget) generateRestoredVMSpec(snapshotVM *snapshotv1.VirtualM
 				return nil, err
 			}
 			// make sure an existing VM keeps the same run strategy as before the restore
-			newVM.Spec.RunStrategy = pointer.P(runStrategy)
+			newVM.Spec.RunStrategy = new(runStrategy)
 			newVM.Spec.Running = nil
 		}
 	}
@@ -1415,8 +1407,8 @@ func (t *vmRestoreTarget) Own(obj metav1.Object) {
 			Kind:               "VirtualMachine",
 			Name:               t.vm.Name,
 			UID:                t.vm.UID,
-			Controller:         pointer.P(true),
-			BlockOwnerDeletion: pointer.P(true),
+			Controller:         new(true),
+			BlockOwnerDeletion: new(true),
 		},
 	})
 }
@@ -1699,11 +1691,9 @@ func CreateRestorePVCDef(restorePVCName string, volumeSnapshot *vsv1.VolumeSnaps
 	apiGroup := vsv1.GroupName
 	sourcePVC := volumeBackup.PersistentVolumeClaim.DeepCopy()
 	pvc := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:        restorePVCName,
-			Labels:      sourcePVC.Labels,
-			Annotations: sourcePVC.Annotations,
-		},
+		Name:        restorePVCName,
+		Labels:      sourcePVC.Labels,
+		Annotations: sourcePVC.Annotations,
 		Spec: corev1.PersistentVolumeClaimSpec{
 			AccessModes:      sourcePVC.Spec.AccessModes,
 			Resources:        sourcePVC.Spec.Resources,
