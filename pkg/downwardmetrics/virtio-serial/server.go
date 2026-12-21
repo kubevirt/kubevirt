@@ -208,7 +208,7 @@ func connect(ctx context.Context, socketPath string, attempts uint) (net.Conn, e
 	var err error
 
 	multiplier := 1
-	for i := uint(0); i < attempts; i++ {
+	for i := range attempts {
 		conn, err = net.Dial("unix", socketPath)
 		if err == nil {
 			break
