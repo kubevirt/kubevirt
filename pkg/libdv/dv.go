@@ -22,13 +22,10 @@ package libdv
 import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 
 	instancetypeapi "kubevirt.io/api/instancetype"
 	"kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
-
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 const (
@@ -43,13 +40,9 @@ type dvOption func(*v1beta1.DataVolume)
 func NewDataVolume(options ...dvOption) *v1beta1.DataVolume {
 	name := randName()
 	dv := &v1beta1.DataVolume{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "cdi.kubevirt.io/v1beta1",
-			Kind:       "DataVolume",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name: name,
-		},
+		APIVersion: "cdi.kubevirt.io/v1beta1",
+		Kind:       "DataVolume",
+		Name:       name,
 	}
 
 	for _, option := range options {
@@ -236,7 +229,7 @@ func WithDataVolumeSourceRef(kind, namespace, name string) dvOption {
 	return func(dv *v1beta1.DataVolume) {
 		var sourceRefNamespace *string
 		if namespace != "" {
-			sourceRefNamespace = pointer.P(namespace)
+			sourceRefNamespace = new(namespace)
 		}
 		dv.Spec.SourceRef = &v1beta1.DataVolumeSourceRef{
 			Kind:      kind,

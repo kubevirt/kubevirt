@@ -15,6 +15,7 @@ pkg/hooks
 pkg/hypervisor
 pkg/ignition
 pkg/instancetype
+pkg/libdv
 pkg/libvmi
 pkg/liveupdate
 pkg/monitoring
