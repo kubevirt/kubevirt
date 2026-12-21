@@ -166,6 +166,10 @@ function _configure_network() {
     for knob in arp ip ip6; do
         ${NODE_CMD} $1 sysctl -w sys.net.bridge.bridge-nf-call-${knob}tables=1
     done
+    ${CRI_BIN} exec "$1" sysctl -w net.ipv4.conf.all.proxy_arp=1 || {
+        echo "[$1] Failed to enable IPv4 proxy ARP" >&2
+        return 1
+    }
 }
 
 function _get_nodes() {
