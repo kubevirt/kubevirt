@@ -48,7 +48,6 @@ import (
 )
 
 var _ = Describe(SIG("Guest Access Credentials", func() {
-
 	const (
 		guestAgentConnectTimeout = 2 * time.Minute
 		denyListTimeout          = 2 * time.Minute
@@ -64,19 +63,23 @@ var _ = Describe(SIG("Guest Access Credentials", func() {
 		"my-key3": []byte("ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEA6NF8iallvQVp22WDkT test-ssh-key3"),
 	}
 
-	DescribeTable("should have ssh-key under authorized keys added", decorators.WgS390x, func(withQEMUAccessCredential bool, options ...libvmi.Option) {
+	DescribeTable("should have ssh-key under authorized keys added", decorators.WgS390x, func(withQEMUAccessCredential bool,
+		options ...libvmi.Option,
+	) {
 		By("Creating a secret with three ssh keys")
 		Expect(createNewSecret(testsuite.GetTestNamespace(nil), pubKeySecretID, keysSecretData)).To(Succeed())
 
 		vmi := libvmops.RunVMIAndExpectLaunch(libvmifact.NewFedora(options...), flags.StartupTimeoutSecondsLarge())
 
 		By("Waiting for agent to connect")
-		Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+		Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).
+			Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 		if withQEMUAccessCredential {
 			By("Waiting on access credentials to sync")
 			// this ensures the keys have propagated before we attempt to read
-			Eventually(matcher.ThisVMI(vmi), denyListTimeout, time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAccessCredentialsSynchronized))
+			Eventually(matcher.ThisVMI(vmi), denyListTimeout, time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAccessCredentialsSynchronized))
 		}
 
 		By("Verifying all three pub ssh keys in secret are in VMI guest")
@@ -137,10 +140,12 @@ var _ = Describe(SIG("Guest Access Credentials", func() {
 			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsLarge())
 
 			By("Waiting for agent to connect")
-			Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 			By("Waiting on access credentials to sync")
-			Eventually(matcher.ThisVMI(vmi), denyListTimeout, time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAccessCredentialsSynchronized))
+			Eventually(matcher.ThisVMI(vmi), denyListTimeout, time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAccessCredentialsSynchronized))
 
 			By("Verifying signin with custom password works")
 			Expect(console.ExpectBatch(vmi, []expect.Batcher{
@@ -152,7 +157,6 @@ var _ = Describe(SIG("Guest Access Credentials", func() {
 				&expect.BSnd{S: customPassword + "\n"},
 				&expect.BExp{R: "\\$"},
 			}, 3*time.Minute)).To(Succeed())
-
 		})
 
 		DescribeTable("should update to unsupported agent", func(secretID string, secretData libsecret.DataBytes, options ...libvmi.Option) {
@@ -164,11 +168,12 @@ var _ = Describe(SIG("Guest Access Credentials", func() {
 			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsLarge())
 
 			By("Waiting for agent to connect")
-			Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			Eventually(matcher.ThisVMI(vmi), guestAgentConnectTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
 
 			By("Checking that denylisted commands triggered unsupported guest agent condition")
-			Eventually(matcher.ThisVMI(vmi), denyListTimeout, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceUnsupportedAgent))
-
+			Eventually(matcher.ThisVMI(vmi), denyListTimeout, 2*time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceUnsupportedAgent))
 		},
 			Entry("[test_id:6222]for public ssh keys", pubKeySecretID, pubKeyData,
 				withSSHPK(pubKeySecretID, v1.SSHPublicKeyAccessCredentialPropagationMethod{
@@ -188,7 +193,7 @@ var _ = Describe(SIG("Guest Access Credentials", func() {
 	})
 }))
 
-func createNewSecret(namespace string, name string, data libsecret.DataBytes) error {
+func createNewSecret(namespace, name string, data libsecret.DataBytes) error {
 	secret := libsecret.New(name, data)
 	_, err := kubevirt.Client().CoreV1().Secrets(namespace).Create(context.Background(), secret, metav1.CreateOptions{})
 	return err

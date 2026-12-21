@@ -57,7 +57,8 @@ const (
 	draCexGuestAPCheckCmd    = `ls /sys/bus/ap/devices | grep -qE '^[0-9a-f]{2}\.[0-9a-f]{4}$'`
 )
 
-var _ = Describe("[sig-compute]DRA CEX", Serial, decorators.SigCompute, decorators.DRACEX, decorators.RequiresS390X, decorators.NoFlakeCheck, func() {
+var _ = Describe("[sig-compute]DRA "+
+	"CEX", Serial, decorators.SigCompute, decorators.DRACEX, decorators.RequiresS390X, decorators.NoFlakeCheck, func() {
 	var (
 		cexType      string
 		templateName string
