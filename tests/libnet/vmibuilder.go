@@ -40,6 +40,17 @@ func ConformancePodNetworkInterface(ports ...v1.Port) v1.Interface {
 	)
 }
 
+func WithConformancePodNetworking(ports ...v1.Port) libvmi.Option {
+	return func(vmi *v1.VirtualMachineInstance) {
+		libvmi.WithInterface(ConformancePodNetworkInterface(ports...))(vmi)
+		libvmi.WithNetwork(v1.DefaultPodNetwork())(vmi)
+		if flags.PrimaryNetworkBindingPlugin == "" {
+			networkData := cloudinit.CreateDefaultCloudInitNetworkData()
+			libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData))(vmi)
+		}
+	}
+}
+
 func WithMasqueradeNetworking(ports ...v1.Port) libvmi.Option {
 	networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 	return func(vmi *v1.VirtualMachineInstance) {
