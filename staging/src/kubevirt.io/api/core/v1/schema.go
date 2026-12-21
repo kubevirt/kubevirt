@@ -1285,6 +1285,12 @@ type Features struct {
 	// For older kernels this feature should be explicitly disabled.
 	// +optional
 	Pvspinlock *FeatureState `json:"pvspinlock,omitempty"`
+	// Vmcoreinfo enables the vmcoreinfo device. The guest kernel reports its
+	// vmcoreinfo data through it, which improves the analysis of memory dumps
+	// taken by the hypervisor.
+	// Not supported on s390x.
+	// +optional
+	Vmcoreinfo *FeatureState `json:"vmcoreinfo,omitempty"`
 }
 
 type SyNICTimer struct {
