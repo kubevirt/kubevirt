@@ -38,7 +38,7 @@ done
 
 coverage_args=()
 if [ "${BUILD_COVER}" == "true" ]; then
-    echo "Building images with E2E coverage instrumentation (--build-cover)"
+    echo "Building images with E2E coverage instrumentation"
     coverage_args=(
         --collect_code_coverage
         --instrumentation_filter='//cmd/...,//pkg/...,//staging/src/kubevirt.io/client-go/...'
