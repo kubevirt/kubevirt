@@ -176,6 +176,7 @@ var _ = ginkgo.Describe("Schema", func() {
 			},
 			PVSpinlock: &FeaturePVSpinlock{State: "off"},
 			PMU:        &FeatureState{State: "off"},
+			VMCoreInfo: &FeatureState{State: "on"},
 		}
 		exampleDomain.Spec.SysInfo = []SysInfo{
 			{

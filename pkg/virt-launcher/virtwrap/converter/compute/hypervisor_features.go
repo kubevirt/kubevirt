@@ -27,18 +27,24 @@ import (
 
 type HypervisorFeaturesDomainConfigurator struct {
 	hasVMPort            bool
+	enableVMCoreInfo     bool
 	useLaunchSecurityTDX bool
 }
 
-func NewHypervisorFeaturesDomainConfigurator(hasVMPort, useLaunchSecurityTDX bool) HypervisorFeaturesDomainConfigurator {
+func NewHypervisorFeaturesDomainConfigurator(hasVMPort, enableVMCoreInfo, useLaunchSecurityTDX bool) HypervisorFeaturesDomainConfigurator {
 	return HypervisorFeaturesDomainConfigurator{
 		hasVMPort:            hasVMPort,
+		enableVMCoreInfo:     enableVMCoreInfo,
 		useLaunchSecurityTDX: useLaunchSecurityTDX,
 	}
 }
 
 func (h HypervisorFeaturesDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
 	domain.Spec.Features = &api.Features{}
+
+	if h.enableVMCoreInfo {
+		domain.Spec.Features.VMCoreInfo = &api.FeatureState{State: "on"}
+	}
 
 	if vmi.Spec.Domain.Features == nil {
 		return nil

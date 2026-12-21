@@ -453,6 +453,7 @@ var _ = Describe("Manager", func() {
 			PermanentVolumes:  permanentVolumes,
 			FreePageReporting: isFreePageReportingEnabled(freePageReportingDisabled, vmi),
 			SerialConsoleLog:  isSerialConsoleLogEnabled(serialConsoleLogDisabled, vmi),
+			VMCoreInfoEnabled: isVMCoreInfoEnabled(vmi),
 			CPUSet:            []int{0, 1, 2, 3, 4, 5},
 			Topology:          topology,
 		}
@@ -1800,6 +1801,7 @@ var _ = Describe("Manager", func() {
 					PermanentVolumes:  permanentVolumes,
 					FreePageReporting: isFreePageReportingEnabled(freePageReportingDisabled, vmi),
 					SerialConsoleLog:  isSerialConsoleLogEnabled(serialConsoleLogDisabled, vmi),
+					VMCoreInfoEnabled: isVMCoreInfoEnabled(vmi),
 					CPUSet:            []int{0, 1, 2, 3, 4, 5},
 					Topology:          topology,
 					IOMMUFDEnabled:    true,
@@ -3627,6 +3629,31 @@ var _ = Describe("Manager", func() {
 		})
 	})
 
+	Context("VMCoreInfo cluster opt-out", func() {
+		var vmi *v1.VirtualMachineInstance
+		var manager DomainManager
+
+		BeforeEach(func() {
+			vmi = newVMI(testNamespace, testVmName)
+			var err error
+			manager, err = newLibvirtDomainManagerDefault()
+			Expect(err).ToNot(HaveOccurred())
+		})
+
+		It("should use the VMI setting", func() {
+			vmi.Spec.Domain.Features = &v1.Features{
+				Vmcoreinfo: &v1.FeatureState{Enabled: virtpointer.P(true)},
+			}
+			options := &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}}
+
+			libvirtManager := manager.(*LibvirtDomainManager)
+			converterContext, err := libvirtManager.generateConverterContext(vmi, true, options, false)
+
+			Expect(err).ToNot(HaveOccurred())
+			Expect(converterContext.VMCoreInfoEnabled).To(BeTrue())
+		})
+	})
+
 	Context("on GuestPing", func() {
 		const pingCmd = `{"execute":"guest-ping"}`
 
@@ -4769,6 +4796,24 @@ var _ = Describe("Manager helper functions", func() {
 			expectZeroQuantity(tmpDir)
 		})
 
+	})
+
+	Context("isVMCoreInfoEnabled", func() {
+		DescribeTable("should only enable VMCoreInfo when requested by the VMI", func(vmcoreinfo *v1.FeatureState, expected bool) {
+			vmi := libvmi.New()
+			if vmcoreinfo != nil {
+				vmi.Spec.Domain.Features = &v1.Features{
+					Vmcoreinfo: vmcoreinfo,
+				}
+			}
+
+			Expect(isVMCoreInfoEnabled(vmi)).To(Equal(expected))
+		},
+			Entry("when not set in the VMI", nil, false),
+			Entry("when set without an explicit state", &v1.FeatureState{}, true),
+			Entry("when explicitly enabled in the VMI", &v1.FeatureState{Enabled: virtpointer.P(true)}, true),
+			Entry("when explicitly disabled in the VMI", &v1.FeatureState{Enabled: virtpointer.P(false)}, false),
+		)
 	})
 
 	Context("isPVCBacked", func() {
