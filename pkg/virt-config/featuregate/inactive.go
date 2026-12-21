@@ -235,6 +235,16 @@ const (
 	//
 	// PasstBinding enables the use of passt core network binding
 	PasstBinding = "PasstBinding"
+
+	// Owner: SIG network
+	// Alpha: v1.9.0
+	// Beta: v1.10.0
+	// GA: v1.11.0
+	//
+	// NetworkDevicesWithDRAGate allows users to create VMIs with DRA provisioned Network devices
+	// specified in spec.networks with resourceClaim type. This enables DRA-managed network
+	// resources to be attached to VMs using the natural networks API.
+	NetworkDevicesWithDRAGate = "NetworkDevicesWithDRA"
 )
 
 func init() {
@@ -285,4 +295,5 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: PodSecondaryInterfaceNamingUpgrade, State: GA})
 	RegisterFeatureGate(FeatureGate{Name: ExternalNetResourceInjection, State: GA})
 	RegisterFeatureGate(FeatureGate{Name: KubevirtSeccompProfile, State: GA})
+	RegisterFeatureGate(FeatureGate{Name: NetworkDevicesWithDRAGate, State: GA})
 }
