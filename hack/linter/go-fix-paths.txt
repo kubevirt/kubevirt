@@ -37,6 +37,7 @@ pkg/storage/backend-storage
 pkg/storage/cbt
 pkg/storage/container-disk
 pkg/storage/export
+pkg/storage/memorydump
 pkg/storage/diskimg
 pkg/storage/disksize
 pkg/storage/emptydisk

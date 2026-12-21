@@ -24,7 +24,6 @@ import (
 	"fmt"
 	"slices"
 
-	k8score "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -170,11 +169,9 @@ func attachMemoryDumpVolume(client kubecli.KubevirtClient, vmi *v1.VirtualMachin
 		return nil
 	}
 	memoryDumpVolume := v1.UtilityVolume{
-		Name: claimName,
-		PersistentVolumeClaimVolumeSource: k8score.PersistentVolumeClaimVolumeSource{
-			ClaimName: claimName,
-		},
-		Type: new(v1.MemoryDump),
+		Name:      claimName,
+		ClaimName: claimName,
+		Type:      new(v1.MemoryDump),
 	}
 	if err := patchUtilityVolumes(client, vmi, append(slices.Clone(vmi.Spec.UtilityVolumes), memoryDumpVolume)); err != nil {
 		return fmt.Errorf("unable to attach memory dump volume: %w", err)
