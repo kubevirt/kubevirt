@@ -31,6 +31,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/network/namescheme"
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 
@@ -78,7 +79,7 @@ func WaitForSingleHotPlugIfaceOnVMISpec(vmi *v1.VirtualMachineInstance, ifaceNam
 		return vmi.Spec.Networks
 	}, 30*time.Second).Should(
 		ConsistOf(
-			*v1.DefaultPodNetwork(),
+			*libvmi.PodNetwork("default"),
 			v1.Network{
 				Name: ifaceName,
 				Multus: &v1.MultusNetwork{

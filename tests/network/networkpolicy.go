@@ -429,7 +429,7 @@ func createClientVmi(namespace string, virtClient kubecli.KubevirtClient) (*v1.V
 			libvmici.WithNoCloudNetworkData(networkData),
 		),
 		libvmi.WithInterface(libnet.ConformancePodNetworkInterface()),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 	clientVMI, err := virtClient.VirtualMachineInstance(namespace).Create(context.Background(), clientVMI, metav1.CreateOptions{})
 	if err != nil {
@@ -453,7 +453,7 @@ func createServerVmi(
 			v1.Port{Name: "http80", Port: httpPort80, Protocol: "TCP"},
 			v1.Port{Name: "http81", Port: httpPort81, Protocol: "TCP"},
 		)),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 	serverVMI.Labels = serverVMILabels
 	serverVMI, err := virtClient.VirtualMachineInstance(namespace).Create(context.Background(), serverVMI, metav1.CreateOptions{})

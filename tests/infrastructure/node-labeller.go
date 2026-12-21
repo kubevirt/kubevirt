@@ -268,8 +268,8 @@ var _ = Describe(SIGSerial("Node-labeller", func() {
 
 		It("should not schedule vmi with host-model cpuModel to node with obsolete host-model cpuModel", func() {
 			vmi := libvmifact.NewGuestless(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			By("Making sure the vmi start running on the source node and will be able to run only in source/target nodes")
 			vmi.Spec.NodeSelector = map[string]string{k8sv1.LabelHostname: node.Name}

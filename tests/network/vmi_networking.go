@@ -79,23 +79,23 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 		Context("with a test outbound VMI", func() {
 			BeforeEach(func() {
 				inboundVMI = libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				)
 				outboundVMI = libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				)
 				inboundVMIWithCustomMacAddress = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding(), libvmi.WithMac("de:ad:00:00:be:af"),
+						"default", libvmi.WithBridgeBinding(), libvmi.WithMac("de:ad:00:00:be:af"),
 					)),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				)
 				inboundVMIWithMultiQueueSingleCPU = libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithNetworkInterfaceMultiQueue(true),
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				)
 
 				outboundVMI = runVMI(outboundVMI)
@@ -238,11 +238,11 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 				defaultPciAddress = "0000:03:00.0"
 			)
 			vmi := libvmifact.NewAlpine(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name,
+				libvmi.WithInterface(libvmi.NewInterface("default",
 					libvmi.WithMasqueradeBinding(), libvmi.WithModel("e1000"),
 					libvmi.WithPciAddress(e1000PciAddress),
 				)),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetName,
 					libvmi.WithBridgeBinding(), libvmi.WithPciAddress(defaultPciAddress),
 				)),
@@ -301,12 +301,12 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 	It("VMI with an interface that has ACPI Index set", func() {
 		const acpiIndex = 101
 		const pciAddress = "0000:01:00.0"
-		iface := *v1.DefaultMasqueradeNetworkInterface()
+		iface := libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())
 		iface.ACPIIndex = acpiIndex
 		iface.PciAddress = pciAddress
 		testVMI := libvmifact.NewAlpine(
 			libvmi.WithInterface(iface),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 		var err error
 		testVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
@@ -421,13 +421,13 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 		const LibvirtDirectMigrationPort = 49152
 
 		masqueradeVMI := func(ports []v1.Port, ipv4NetworkCIDR string) *v1.VirtualMachineInstance {
-			net := v1.DefaultPodNetwork()
+			net := libvmi.PodNetwork("default")
 			if ipv4NetworkCIDR != "" {
 				net.NetworkSource.Pod.VMNetworkCIDR = ipv4NetworkCIDR
 			}
 			return libvmifact.NewAlpineWithTestTooling(
 				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name,
+					"default",
 					libvmi.WithMasqueradeBinding(),
 					libvmi.WithPorts(ports...),
 				)),
@@ -754,9 +754,9 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 
 				vmi = libvmifact.NewFedora(
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						"default", libvmi.WithMasqueradeBinding(),
 					)),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 				)
 
@@ -830,7 +830,7 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 func conformanceVMI() *v1.VirtualMachineInstance {
 	return libvmifact.NewAlpineWithTestTooling(
 		libvmi.WithInterface(libnet.ConformancePodNetworkInterface()),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 }
 
@@ -845,11 +845,11 @@ func newFedoraMasqueradeIPv6VMI(ipv6NetworkCIDR string, ifaceOpts ...libvmi.Inte
 		return nil, err
 	}
 
-	podNetwork := v1.DefaultPodNetwork()
+	podNetwork := libvmi.PodNetwork("default")
 	podNetwork.Pod.VMIPv6NetworkCIDR = ipv6NetworkCIDR
 	opts := append([]libvmi.InterfaceOption{libvmi.WithMasqueradeBinding()}, ifaceOpts...)
 	vmi := libvmifact.NewFedora(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, opts...)),
+		libvmi.WithInterface(libvmi.NewInterface("default", opts...)),
 		libvmi.WithNetwork(podNetwork),
 		libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 	)

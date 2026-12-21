@@ -69,10 +69,10 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 
 		newDRAVMI := func() *v1.VirtualMachineInstance {
 			return libvmifact.NewAlpineWithTestTooling(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(multusNetworkName, libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(draNetworkName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: bindingName}))),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(multusNetworkName, bridgeNADName)),
 				libvmi.WithNetwork(libvmi.DRANetwork(draNetworkName, resourceClaimName, requestName)),
 				libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
@@ -166,7 +166,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 						)),
 					),
 					SatisfyAll(
-						HaveField("Name", v1.DefaultPodNetwork().Name),
+						HaveField("Name", "default"),
 						HaveField("InfoSource", And(
 							ContainSubstring(vmispec.InfoSourceDomain),
 							ContainSubstring(vmispec.InfoSourceGuestAgent),

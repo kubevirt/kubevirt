@@ -78,5 +78,5 @@ func WaitUntilVMINetworkIfaceReportedByGuestAgent(vmi *v1.VirtualMachineInstance
 
 // WaitUntilDefaultPodNetworkIfaceReportedByGuestAgent is the same for the default pod network.
 func WaitUntilDefaultPodNetworkIfaceReportedByGuestAgent(vmi *v1.VirtualMachineInstance) {
-	WaitUntilVMINetworkIfaceReportedByGuestAgent(vmi, v1.DefaultPodNetwork().Name)
+	WaitUntilVMINetworkIfaceReportedByGuestAgent(vmi, "default")
 }

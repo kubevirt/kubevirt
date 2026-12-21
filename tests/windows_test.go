@@ -43,6 +43,7 @@ import (
 	. "github.com/onsi/gomega"
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
@@ -169,7 +170,7 @@ var _ = Describe("[sig-compute]Windows VirtualMachineInstance", Serial, decorato
 
 			BeforeEach(func() {
 				By("Starting Windows VirtualMachineInstance with bridge binding")
-				windowsVMI = libvmifact.NewWindows(libvmi.WithNetwork(v1.DefaultPodNetwork()), libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())))
+				windowsVMI = libvmifact.NewWindows(libvmi.WithNetwork(libvmi.PodNetwork("default")), libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())))
 				var err error
 				windowsVMI, err = virtClient.VirtualMachineInstance(testsuite.NamespaceTestDefault).Create(context.Background(), windowsVMI, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -292,7 +293,7 @@ func removeTSCFrequencyFromNode(node k8sv1.Node) {
 
 func withDefaultE1000Networking() libvmi.Option {
 	return func(vmi *v1.VirtualMachineInstance) {
-		libvmi.WithNetwork(v1.DefaultPodNetwork())(vmi)
+		libvmi.WithNetwork(libvmi.PodNetwork("default"))(vmi)
 		libvmi.WithInterface(e1000DefaultInterface())(vmi)
 	}
 }

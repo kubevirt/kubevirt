@@ -56,8 +56,8 @@ var _ = Describe(SIG("VM Live Migration triggered by evacuation", decorators.Req
 	Context("during evacuation", func() {
 		It("should add eviction-in-progress annotation to source virt-launcher pod", func() {
 			vmi := libvmifact.NewGuestless(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate),
 			)
 			By("Starting the VirtualMachineInstance")
@@ -110,8 +110,8 @@ var _ = Describe(SIG("VM Live Migration triggered by evacuation", decorators.Req
 			var vmi *v1.VirtualMachineInstance
 			BeforeEach(func() {
 				vmi = libvmifact.NewGuestless(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithAnnotation(v1.FuncTestForceLauncherMigrationFailureAnnotation, ""),
 					libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate),
 				)
@@ -218,8 +218,8 @@ var _ = Describe(SIG("VM Live Migration triggered by evacuation", decorators.Req
 		Context("VirtualMachineInstanceEvictionRequested condition", func() {
 			It("should set VirtualMachineInstanceEvictionRequested condition when VMI marked for eviction", func() {
 				vmi := libvmifact.NewGuestless(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate),
 				)
 
@@ -269,8 +269,8 @@ var _ = Describe(SIG("VM Live Migration triggered by evacuation", decorators.Req
 				It("should keep VirtualMachineInstanceEvictionRequested condition when migration fails", func() {
 					By("Starting the VirtualMachineInstance")
 					vmi := libvmifact.NewGuestless(
-						libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithAnnotation(v1.FuncTestForceLauncherMigrationFailureAnnotation, ""),
 						libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate),
 					)
@@ -316,8 +316,8 @@ var _ = Describe(SIG("VM Live Migration triggered by evacuation", decorators.Req
 			vmi := libvmifact.NewAlpine(
 				libvmi.WithEvictionStrategy(v1.EvictionStrategyLiveMigrate),
 				libvmi.WithMemoryRequest("512Mi"),
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			By("Creating a migration policy that prevents migration")
 			CreateMigrationPolicy(kubevirt.Client(), PreparePolicyAndVMIWithBandwidthLimitation(vmi, migrationBandwidthLimit))

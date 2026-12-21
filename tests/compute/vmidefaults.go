@@ -44,8 +44,8 @@ var _ = Describe(SIG("VMIDefaults", func() {
 		It("[test_id:4115]Should be applied to VMIs", func() {
 			// create VMI with missing disk target
 			vmi := libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithMemoryRequest("8192Ki"),
 				libvmi.WithContainerDisk("testdisk", "dummy"),
 			)
@@ -71,8 +71,8 @@ var _ = Describe(SIG("VMIDefaults", func() {
 			By("Creating a VirtualMachine with default guestless template")
 			vm := libvmi.NewVirtualMachine(
 				libvmifact.NewGuestless(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithMemoryRequest(guestMemoryRequest),
 				),
 				libvmi.WithRunStrategy(v1.RunStrategyAlways),

@@ -251,8 +251,8 @@ func createVMISpecWithResources() *kvv1.VirtualMachineInstance {
 	cpuLimit := "100m"
 	memLimit := "90Mi"
 	vmi := libvmifact.NewCirros(
-		libvmi.WithInterface(libvmi.NewInterface(kvv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-		libvmi.WithNetwork(kvv1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithMemoryRequest(memLimit),
 		libvmi.WithMemoryLimit(memLimit),
 		libvmi.WithCPURequest(cpuLimit),

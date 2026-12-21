@@ -44,11 +44,11 @@ var _ = Describe(SIG("MultiQueue VMI", func() {
 		func(interfaceModel string, expectedQueueCount int32) {
 			vmi := libvmifact.NewFedora(
 				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name,
+					"default",
 					libvmi.WithMasqueradeBinding(),
 					libvmi.WithModel(interfaceModel),
 				)),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetworkInterfaceMultiQueue(true),
 				libvmi.WithCPUCount(numCpus, 1, 1),
 			)

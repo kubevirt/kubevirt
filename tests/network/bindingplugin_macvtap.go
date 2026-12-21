@@ -29,6 +29,7 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
@@ -157,14 +158,14 @@ var _ = Describe(SIG("VirtualMachineInstance with macvtap network binding plugin
 				BeforeEach(func() {
 					serverVMI = libvmifact.NewFedora(
 						libvmi.WithInterface(libvmi.NewInterface(
-							v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+							"default", libvmi.WithMasqueradeBinding(),
 						)),
 						libvmi.WithInterface(libvmi.NewInterface(
 							macvtapNetworkName,
 							libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}),
 							libvmi.WithMac(serverMAC),
 						)),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithNetwork(libvmi.MultusNetwork(macvtapNetworkName, macvtapNetworkName)),
 					)
 					var err error
