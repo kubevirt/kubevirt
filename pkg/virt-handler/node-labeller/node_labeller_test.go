@@ -95,10 +95,6 @@ var _ = Describe("Node-labeller ", func() {
 		nlController.queue.Add(node.Name)
 		mockQueue.Wait()
 	})
-
-	// TODO, there is issue with empty labels
-	// The node labeller can't replace/update labels if there is no label
-	// This is very unlikely in real Kubernetes cluster
 	It("should run node-labelling", func() {
 		res := nlController.execute()
 		node := retrieveNode(kubeClient)
