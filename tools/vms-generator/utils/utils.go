@@ -27,6 +27,7 @@ import (
 	resourcev1 "k8s.io/api/resource/v1"
 
 	"k8s.io/apimachinery/pkg/util/rand"
+
 	"kubevirt.io/api/migrations/v1alpha1"
 	"kubevirt.io/client-go/kubecli"
 
@@ -35,11 +36,13 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+
 	v1 "kubevirt.io/api/core/v1"
 	instancetypev1beta1 "kubevirt.io/api/instancetype/v1beta1"
 	poolv1 "kubevirt.io/api/pool/v1beta1"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
@@ -497,7 +500,7 @@ func GetVMIMasquerade() *v1.VirtualMachineInstance {
 func GetVMISRIOV() *v1.VirtualMachineInstance {
 	vmi := getBaseVMI(VmiSRIOV)
 	vmi.Spec.Domain.Memory.Guest = pointer.P(resource.MustParse("1024M"))
-	vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork(), {Name: "sriov-net", NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{NetworkName: "sriov/sriov-network"}}}}
+	vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default"), {Name: "sriov-net", NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{NetworkName: "sriov/sriov-network"}}}}
 	initFedora(&vmi.Spec)
 	addNoCloudDiskWithUserDataNetworkData(&vmi.Spec, generateCloudConfigString(cloudConfigUserPassword), secondaryIfaceDhcpNetworkData)
 
@@ -522,7 +525,7 @@ func GetVMIMultusPtp() *v1.VirtualMachineInstance {
 func GetVMIMultusMultipleNet() *v1.VirtualMachineInstance {
 	vmi := getBaseVMI(VmiMultusMultipleNet)
 	vmi.Spec.Domain.Memory.Guest = pointer.P(resource.MustParse("1024M"))
-	vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork(), {Name: "ptp", NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{NetworkName: "ptp-conf"}}}}
+	vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default"), {Name: "ptp", NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{NetworkName: "ptp-conf"}}}}
 	initFedora(&vmi.Spec)
 	addNoCloudDiskWithUserDataNetworkData(&vmi.Spec, generateCloudConfigString(cloudConfigUserPassword), secondaryIfaceDhcpNetworkData)
 
@@ -595,11 +598,11 @@ func GetVMIWindows() *v1.VirtualMachineInstance {
 				Guest: pointer.P(resource.MustParse("2048Mi")),
 			},
 			Devices: v1.Devices{
-				Interfaces: []v1.Interface{*v1.DefaultMasqueradeNetworkInterface()},
+				Interfaces: []v1.Interface{libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())},
 				TPM:        &v1.TPMDevice{},
 			},
 		},
-		Networks: []v1.Network{*v1.DefaultPodNetwork()},
+		Networks: []v1.Network{*libvmi.PodNetwork("default")},
 	}
 
 	// pick e1000 network model type for windows machines
@@ -1288,6 +1291,6 @@ func GetVmWindowsInstancetypeComputeLargePreferencesWindows() *v1.VirtualMachine
 func makeMigratable(vmi *v1.VirtualMachineInstance) {
 	// having no network leads to adding a default interface that may be of type bridge on
 	// the pod network and that would make the VMI non-migratable. Therefore, adding a network.
-	vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
-	vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultMasqueradeNetworkInterface()}
+	vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
+	vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())}
 }
