@@ -110,7 +110,7 @@ func NewMemoryDumpCommand() *cobra.Command {
 	}
 	cmd.SetUsageTemplate(templates.UsageTemplate())
 	cmd.Flags().StringVar(&claimName, ClaimNameFlag, "", "pvc name to contain the memory dump")
-	cmd.Flags().BoolVar(&createClaim, CreateClaimFlag, false, "Create the pvc that will conatin the memory dump")
+	cmd.Flags().BoolVar(&createClaim, CreateClaimFlag, false, "Create the pvc that will contain the memory dump")
 	cmd.Flags().BoolVar(&portForward, PortForwardFlag, false, "Configure and set port-forward in a random port to download the memory dump")
 	cmd.Flags().StringVar(&format, FormatFlag, "", "Specifies the format of the memory dump download (gzipped or raw).")
 	cmd.Flags().StringVar(&localPort, LocalPortFlag, "0", "Specify port for port-forward")
