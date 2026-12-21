@@ -51,7 +51,7 @@ const (
 var ErrNoBackendPVC = fmt.Errorf("no backend PVC when there should be one")
 
 // GetVolumes returns all volumes of the passed object, empty if it's an unsupported object
-func GetVolumes(obj interface{}, client kubecli.KubevirtClient, opts ...VolumeOption) ([]v1.Volume, error) {
+func GetVolumes(obj any, client kubecli.KubevirtClient, opts ...VolumeOption) ([]v1.Volume, error) {
 	switch obj := obj.(type) {
 	case *v1.VirtualMachine:
 		return getVirtualMachineVolumes(obj, client, opts...)
@@ -185,13 +185,9 @@ func needsRegularVolumes(opts []VolumeOption) bool {
 func createBackendPVCVolume(pvcName, vmName string) *v1.Volume {
 	return &v1.Volume{
 		Name: BackendPVCVolumeName(vmName),
-		VolumeSource: v1.VolumeSource{
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: pvcName,
-					ReadOnly:  false,
-				},
-			},
+		PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+			ClaimName: pvcName,
+			ReadOnly:  false,
 		},
 	}
 }

@@ -34,8 +34,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
-
-	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 var _ = Describe("GetVolumes", func() {
@@ -44,9 +42,7 @@ var _ = Describe("GetVolumes", func() {
 
 	createVMI := func(hasEFI, hasTPM bool, name string) *v1.VirtualMachineInstance {
 		vmi := &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: name,
-			},
+			Name: name,
 			Spec: v1.VirtualMachineInstanceSpec{
 				Volumes: []v1.Volume{
 					{Name: "rootdisk"},
@@ -76,13 +72,13 @@ var _ = Describe("GetVolumes", func() {
 
 		if hasEFI {
 			vmi.Spec.Domain.Firmware.Bootloader.EFI = &v1.EFI{
-				Persistent: pointer.P(true),
+				Persistent: new(true),
 			}
 		}
 
 		if hasTPM {
 			vmi.Spec.Domain.Devices.TPM = &v1.TPMDevice{
-				Persistent: pointer.P(true),
+				Persistent: new(true),
 			}
 		}
 
@@ -164,7 +160,7 @@ var _ = Describe("getBackendPVCName", func() {
 
 	It("resolves a VirtualMachine's backend PVC from status, without a client call", func() {
 		vm := &v1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{Name: vmName},
+			Name: vmName,
 			Status: v1.VirtualMachineStatus{
 				VirtualMachineStateVolume: &v1.VolumeStatus{
 					PersistentVolumeClaimInfo: &v1.PersistentVolumeClaimInfo{ClaimName: "declarative-pvc"},
@@ -179,7 +175,7 @@ var _ = Describe("getBackendPVCName", func() {
 
 	It("resolves a snapshot VirtualMachine's backend PVC from status, without a client call", func() {
 		vm := &snapshotv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{Name: vmName},
+			Name: vmName,
 			Status: v1.VirtualMachineStatus{
 				VirtualMachineStateVolume: &v1.VolumeStatus{
 					PersistentVolumeClaimInfo: &v1.PersistentVolumeClaimInfo{ClaimName: "declarative-pvc"},
@@ -193,13 +189,11 @@ var _ = Describe("getBackendPVCName", func() {
 	})
 
 	It("falls back to the legacy label when status hasn't been populated yet", func() {
-		vm := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}}
+		vm := &v1.VirtualMachine{Name: vmName}
 		_, err := k8sClient.CoreV1().PersistentVolumeClaims("").Create(context.TODO(),
 			&k8sv1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:   "legacy-pvc",
-					Labels: map[string]string{backendstorage.PVCPrefix: vmName},
-				},
+				Name:   "legacy-pvc",
+				Labels: map[string]string{backendstorage.PVCPrefix: vmName},
 			}, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -209,7 +203,7 @@ var _ = Describe("getBackendPVCName", func() {
 	})
 
 	It("returns ErrNoBackendPVC when neither status nor the legacy label resolve anything", func() {
-		vm := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}}
+		vm := &v1.VirtualMachine{Name: vmName}
 
 		_, err := getBackendPVCName(vm, virtClient)
 		Expect(err).To(MatchError(ErrNoBackendPVC))

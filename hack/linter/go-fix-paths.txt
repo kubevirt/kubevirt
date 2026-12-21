@@ -41,6 +41,7 @@ pkg/storage/memorydump
 pkg/storage/nbdclient
 pkg/storage/snapshot
 pkg/storage/types
+pkg/storage/utils
 pkg/storage/diskimg
 pkg/storage/disksize
 pkg/storage/emptydisk
