@@ -26,7 +26,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	"go.uber.org/mock/gomock"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	virtv1 "kubevirt.io/api/core/v1"
@@ -38,10 +37,8 @@ import (
 var _ = Describe("DataVolume utils test", func() {
 	Context("with VM", func() {
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: "vmnamespace",
-				Name:      "vm",
-			},
+			Namespace: "vmnamespace",
+			Name:      "vm",
 		}
 
 		createClient := func(cdiObjects ...runtime.Object) kubecli.KubevirtClient {
@@ -105,10 +102,8 @@ var _ = Describe("DataVolume utils test", func() {
 			sourceName := "name"
 
 			ref := &cdiv1.DataSource{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: vm.Namespace,
-					Name:      sourceRefName,
-				},
+				Namespace: vm.Namespace,
+				Name:      sourceRefName,
 				Spec: cdiv1.DataSourceSpec{
 					Source: cdiv1.DataSourceSource{
 						PVC: &cdiv1.DataVolumeSourcePVC{
@@ -149,10 +144,8 @@ var _ = Describe("DataVolume utils test", func() {
 			sourceName := "name"
 
 			pointerRef := &cdiv1.DataSource{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: vm.Namespace,
-					Name:      sourceRefPointerName,
-				},
+				Namespace: vm.Namespace,
+				Name:      sourceRefPointerName,
 				Spec: cdiv1.DataSourceSpec{
 					Source: cdiv1.DataSourceSource{
 						DataSource: &cdiv1.DataSourceRefSourceDataSource{

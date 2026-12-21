@@ -26,16 +26,13 @@ import (
 	. "github.com/onsi/gomega"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var _ = Describe("ExportServiceDialPort", func() {
 	DescribeTable("selects the dial port from the Service", func(clusterIP string, expected int32) {
 		svc := &corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "virt-export-test",
-				Namespace: "ns",
-			},
+			Name:      "virt-export-test",
+			Namespace: "ns",
 			Spec: corev1.ServiceSpec{
 				ClusterIP: clusterIP,
 			},

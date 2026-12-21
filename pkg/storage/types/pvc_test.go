@@ -23,7 +23,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	kubev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 )
 
@@ -35,14 +34,14 @@ var _ = Describe("PVC type test", func() {
 	blockName := "block"
 
 	filePvc1 := kubev1.PersistentVolumeClaim{
-		TypeMeta:   metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"},
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: file1Name},
+		Kind: "PersistentVolumeClaim", APIVersion: "v1",
+		Namespace: namespace, Name: file1Name,
 	}
 
 	modeFile := kubev1.PersistentVolumeFilesystem
 	filePvc2 := kubev1.PersistentVolumeClaim{
-		TypeMeta:   metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"},
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: file2Name},
+		Kind: "PersistentVolumeClaim", APIVersion: "v1",
+		Namespace: namespace, Name: file2Name,
 		Spec: kubev1.PersistentVolumeClaimSpec{
 			VolumeMode: &modeFile,
 		},
@@ -50,8 +49,8 @@ var _ = Describe("PVC type test", func() {
 
 	modeBlock := kubev1.PersistentVolumeBlock
 	blockPvc := kubev1.PersistentVolumeClaim{
-		TypeMeta:   metav1.TypeMeta{Kind: "PersistentVolumeClaim", APIVersion: "v1"},
-		ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: blockName},
+		Kind: "PersistentVolumeClaim", APIVersion: "v1",
+		Namespace: namespace, Name: blockName,
 		Spec: kubev1.PersistentVolumeClaimSpec{
 			VolumeMode:  &modeBlock,
 			AccessModes: []kubev1.PersistentVolumeAccessMode{kubev1.ReadWriteMany},

@@ -108,11 +108,9 @@ func GetHotplugVolumes(vmi *v1.VirtualMachineInstance, virtlauncherPod *k8sv1.Po
 		if _, ok := podVolumeMap[utilityVolume.Name]; !ok {
 			volume := &v1.Volume{
 				Name: utilityVolume.Name,
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: utilityVolume.PersistentVolumeClaimVolumeSource,
-						Hotpluggable:                      true,
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					PersistentVolumeClaimVolumeSource: utilityVolume.PersistentVolumeClaimVolumeSource,
+					Hotpluggable:                      true,
 				},
 			}
 			hotplugVolumes = append(hotplugVolumes, volume)
