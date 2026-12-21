@@ -35,6 +35,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/tools/cache"
+
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
@@ -81,7 +82,7 @@ var _ = Describe("NetDialer", func() {
 		request.PathParameters()["port"] = ""
 		vmi := libvmi.New(
 			libvmi.WithNamespace(vmNamespace),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmistatus.WithStatus(libvmistatus.New(libvmistatus.WithNodeName("node1"))),
 		)
 		dialer := netDial{
@@ -141,7 +142,7 @@ var _ = Describe("NetDialer", func() {
 		BeforeEach(func() {
 			vmi = libvmi.New(
 				libvmi.WithNamespace(vmNamespace),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmistatus.WithStatus(libvmistatus.New(libvmistatus.WithNodeName(nodeName))),
 			)
 		})

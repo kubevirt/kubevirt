@@ -154,11 +154,11 @@ var _ = Describe("PortForward Subresource api", func() {
 		// Nothing listens on the interface IP; the listener is only reachable via the pod IP.
 		vmi := &v1.VirtualMachineInstance{
 			Name: testVMIName, Namespace: metav1.NamespaceDefault, UID: "1234",
-			Spec: v1.VirtualMachineInstanceSpec{Networks: []v1.Network{*v1.DefaultPodNetwork()}},
+			Spec: v1.VirtualMachineInstanceSpec{Networks: []v1.Network{*libvmi.PodNetwork("default")}},
 			Status: v1.VirtualMachineInstanceStatus{
 				Phase:      v1.Running,
 				NodeName:   "node1",
-				Interfaces: []v1.VirtualMachineInstanceNetworkInterface{{Name: v1.DefaultPodNetwork().Name, IP: "::1"}},
+				Interfaces: []v1.VirtualMachineInstanceNetworkInterface{{Name: "default", IP: "::1"}},
 			},
 		}
 		_, err = virtClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Create(context.Background(), vmi, metav1.CreateOptions{})
