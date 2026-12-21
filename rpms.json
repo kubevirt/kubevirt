@@ -2748,14 +2748,6 @@
 			]
 		},
 		{
-			"name": "glibc-langpack-gd-0__2.34-295.el9.s390x",
-			"integrity": "sha256-JgN+zi2lOzcTIZPs3F/WdfPSaGuvS2yS1oAPF1neV9s=",
-			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-gd-2.34-295.el9.s390x.rpm",
-				"https://storage.googleapis.com/builddeps/26037ece2da53b37132193ecdc5fd675f3d2686baf4b6c92d6800f1759de57db"
-			]
-		},
-		{
 			"name": "glibc-langpack-gu-0__2.39-148.el10.s390x",
 			"integrity": "sha256-oVFi4XOgH82RlVaNTLes5zB0+cZCuyH3A9E9mFBSfrw=",
 			"urls": [
@@ -2769,6 +2761,13 @@
 			"urls": [
 				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-langpack-ha-2.39-148.el10.x86_64.rpm",
 				"https://storage.googleapis.com/builddeps/8e4652330c162ca9b86182aaf5484f57a654cf8d349b9a96425512340b94e1a0"
+			]
+		},
+		{
+			"name": "glibc-langpack-hi-0__2.34-295.el9.s390x",
+			"integrity": "sha256-Yw3r31I5HcHkjI8srawo6DxT20sjSUR8+GLjp4S9+Jo=",
+			"urls": [
+				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-hi-2.34-295.el9.s390x.rpm"
 			]
 		},
 		{
