@@ -27,7 +27,6 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/tpm"
 )
 
@@ -49,8 +48,8 @@ var _ = Describe("HasPersistentDevice", func() {
 		Entry("device without persistent and VirtualMachineState", &v1.TPMDevice{},
 			&v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, true),
 		Entry("device with persistent false and VirtualMachineState",
-			&v1.TPMDevice{Persistent: pointer.P(false)},
+			&v1.TPMDevice{Persistent: new(false)},
 			&v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, false),
-		Entry("device with persistent true and no VirtualMachineState", &v1.TPMDevice{Persistent: pointer.P(true)}, nil, true),
+		Entry("device with persistent true and no VirtualMachineState", &v1.TPMDevice{Persistent: new(true)}, nil, true),
 	)
 })

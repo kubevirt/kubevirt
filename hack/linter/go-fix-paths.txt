@@ -39,6 +39,7 @@ pkg/storage/virtiofs
 pkg/storage/vmispec
 pkg/storage/volumepath
 pkg/synchronizer-com
+pkg/tpm
 pkg/unsafepath
 pkg/util/cluster
 pkg/util/gvk
