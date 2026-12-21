@@ -30,6 +30,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	netdriver "kubevirt.io/kubevirt/pkg/network/driver"
 )
 
@@ -47,7 +48,7 @@ var _ = Describe("DiscoverByNetwork", func() {
 
 	testNetworks := func() []v1.Network {
 		return []v1.Network{
-			*v1.DefaultPodNetwork(),
+			*libvmi.PodNetwork("default"),
 			multusNetwork(testNetworkName),
 			multusNetwork("A"),
 		}
@@ -82,7 +83,7 @@ var _ = Describe("DiscoverByNetwork", func() {
 	It("should get default network iface link", func() {
 		mockNetworkHandler.EXPECT().LinkByName("eth0").Return(&netlink.Bridge{Name: "eth0"}, nil)
 
-		actualLink, err := DiscoverByNetwork(mockNetworkHandler, testNetworks(), *v1.DefaultPodNetwork(), nil)
+		actualLink, err := DiscoverByNetwork(mockNetworkHandler, testNetworks(), *libvmi.PodNetwork("default"), nil)
 
 		Expect(err).ToNot(HaveOccurred())
 		Expect(actualLink.Attrs().Name).To(Equal("eth0"))
@@ -96,7 +97,7 @@ var _ = Describe("DiscoverByNetwork", func() {
 		actualLink, err := DiscoverByNetwork(
 			mockNetworkHandler,
 			testNetworks(),
-			*v1.DefaultPodNetwork(),
+			*libvmi.PodNetwork("default"),
 			[]v1.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: customPodIfaceName}},
 		)
 

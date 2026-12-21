@@ -161,7 +161,7 @@ var _ = Describe("Network", func() {
 		It("should return empty tuple map when no DRA networks exist", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				Networks: []v1.Network{
-					*v1.DefaultPodNetwork(),
+					*libvmi.PodNetwork("default"),
 				},
 			}
 

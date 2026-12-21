@@ -139,7 +139,7 @@ var _ = Describe("Validate network DRA", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface("dra-net", libvmi.WithBindingPlugin(v1.PluginBinding{Name: "vhostuser"}))),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.DRANetwork("dra-net", "claim1", "vf")),
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)

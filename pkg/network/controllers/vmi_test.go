@@ -113,8 +113,8 @@ var _ = Describe("Status Update", func() {
 	DescribeTable("Should generate interface status for primary network (not matched on status)", func(podAnnotations map[string]string) {
 		vmi := libvmi.New(
 			libvmi.WithNamespace(testNamespace),
-			libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		Expect(statusUpdater.Update(vmi, newPodFromVMI(vmi, podAnnotations))).To(Succeed())
@@ -141,8 +141,8 @@ var _ = Describe("Status Update", func() {
 
 		vmi := libvmi.New(
 			libvmi.WithNamespace(testNamespace),
-			libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmistatus.WithStatus(libvmistatus.New(WithInterfacesStatus(existingInterfacesStatus))),
 		)
 
@@ -166,8 +166,8 @@ var _ = Describe("Status Update", func() {
 	It("Should report custom pod primary interface name when Multus network status reports it", func() {
 		vmi := libvmi.New(
 			libvmi.WithNamespace(testNamespace),
-			libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		annotations := map[string]string{networkv1.NetworkStatusAnnot: multusNetworkStatusWithCustomPrimaryNet}
@@ -314,9 +314,9 @@ var _ = Describe("Status Update", func() {
 		func(podAnnotations map[string]string, expectedPrimaryInterfaceName string) {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetworkName, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, secondaryNetworkAttachmentDefinitionName)),
 			)
 
@@ -352,9 +352,9 @@ var _ = Describe("Status Update", func() {
 
 		vmi := libvmi.New(
 			libvmi.WithNamespace(testNamespace),
-			libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetworkName, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, secondaryNetworkAttachmentDefinitionName)),
 			libvmistatus.WithStatus(libvmistatus.New(WithInterfacesStatus(existingInterfacesStatus))),
 		)
@@ -743,10 +743,10 @@ var _ = Describe("Status Update", func() {
 
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(redIfaceName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
 				libvmi.WithInterface(libvmi.NewInterface(blueIfaceName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.DRANetwork(redIfaceName, draClaimName, redRequest)),
 				libvmi.WithNetwork(libvmi.DRANetwork(blueIfaceName, draClaimName, blueRequest)),
 				libvmistatus.WithStatus(libvmistatus.New(WithInterfacesStatus(existingInterfacesStatus))),

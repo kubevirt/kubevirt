@@ -31,6 +31,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	dutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	kfs "kubevirt.io/kubevirt/pkg/os/fs"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -82,7 +83,7 @@ var _ = Describe("netpod", func() {
 
 	It("fails setup when reading nmstate status fails", func() {
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{{
 				Name:       defaultPodNetworkName,
 				Masquerade: &v1.InterfaceMasquerade{},
@@ -96,7 +97,7 @@ var _ = Describe("netpod", func() {
 
 	It("fails setup when applying nmstate status fails", func() {
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{{
 				Name:       defaultPodNetworkName,
 				Masquerade: &v1.InterfaceMasquerade{},
@@ -126,7 +127,7 @@ var _ = Describe("netpod", func() {
 
 	It("fails setup when applying nmstate status with undefined binding", func() {
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{{Name: defaultPodNetworkName}},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstateStub{status: nmstate.Status{
@@ -147,7 +148,7 @@ var _ = Describe("netpod", func() {
 
 	It("fails setup when masquerade (nft) setup fails", func() {
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{{
 				Name:       defaultPodNetworkName,
 				Masquerade: &v1.InterfaceMasquerade{},
@@ -171,7 +172,7 @@ var _ = Describe("netpod", func() {
 
 	DescribeTable("fails setup discovery when pod interface is missing", func(binding v1.InterfaceBindingMethod) {
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{{Name: defaultPodNetworkName, InterfaceBindingMethod: binding}},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstateStub{status: nmstate.Status{
@@ -219,7 +220,7 @@ var _ = Describe("netpod", func() {
 			Masquerade: &v1.InterfaceMasquerade{},
 		}
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{vmiIface},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstatestub),
@@ -338,7 +339,7 @@ var _ = Describe("netpod", func() {
 			Bridge: &v1.InterfaceBridge{},
 		}
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{vmiIface},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstatestub),
@@ -490,7 +491,7 @@ var _ = Describe("netpod", func() {
 			{Name: defaultPodNetworkName, PodInterfaceName: customPrimaryIfaceName},
 		}
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{vmiIface},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstatestub),
@@ -598,7 +599,7 @@ var _ = Describe("netpod", func() {
 		}}
 
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{{
 				Name:   defaultPodNetworkName,
 				Bridge: &v1.InterfaceBridge{},
@@ -673,7 +674,7 @@ var _ = Describe("netpod", func() {
 			PasstBinding: &v1.InterfacePasstBinding{},
 		}
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{vmiIface},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstatestub),
@@ -753,7 +754,7 @@ var _ = Describe("netpod", func() {
 			}}
 
 			specNetworks = []v1.Network{
-				*v1.DefaultPodNetwork(),
+				*libvmi.PodNetwork("default"),
 				{
 					Name:   secondaryNetworkName,
 					Multus: &v1.MultusNetwork{NetworkName: "somenad"},
@@ -1117,7 +1118,7 @@ var _ = Describe("netpod", func() {
 		}}
 
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{vmiIface},
 			vmiUID, 0, 0, currentQueueCount, state,
 			netpod.WithNMStateAdapter(&nmstatestub),
@@ -1187,7 +1188,7 @@ var _ = Describe("netpod", func() {
 		}}
 
 		netPod := netpod.NewNetPod(
-			[]v1.Network{*v1.DefaultPodNetwork()},
+			[]v1.Network{*libvmi.PodNetwork("default")},
 			[]v1.Interface{vmiIface},
 			vmiUID, 0, 0, 0, state,
 			netpod.WithNMStateAdapter(&nmstatestub),
@@ -1820,7 +1821,7 @@ var _ = Describe("netpod", func() {
 
 		It("fails setup config when pod interface is missing", func() {
 			netPod := netpod.NewNetPod(
-				[]v1.Network{*v1.DefaultPodNetwork()},
+				[]v1.Network{*libvmi.PodNetwork("default")},
 				[]v1.Interface{{Name: defaultPodNetworkName, Binding: &v1.PluginBinding{Name: managedTap}}},
 				vmiUID, 0, 0, 0, state,
 				netpod.WithNMStateAdapter(&nmstateStub{status: nmstate.Status{
@@ -1865,7 +1866,7 @@ var _ = Describe("netpod", func() {
 
 			vmiIface := v1.Interface{Name: defaultPodNetworkName, Binding: &v1.PluginBinding{Name: managedTap}}
 			netPod := netpod.NewNetPod(
-				[]v1.Network{*v1.DefaultPodNetwork()},
+				[]v1.Network{*libvmi.PodNetwork("default")},
 				[]v1.Interface{vmiIface},
 				vmiUID, 0, 0, 0, state,
 				netpod.WithNMStateAdapter(&nmstatestub),

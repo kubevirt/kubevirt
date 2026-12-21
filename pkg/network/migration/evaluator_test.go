@@ -54,9 +54,9 @@ var _ = Describe("Evaluator", func() {
 		),
 		Entry("when status equals to spec",
 			libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetworkName, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, nadName)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
@@ -74,13 +74,13 @@ var _ = Describe("Evaluator", func() {
 		),
 		Entry("when a secondary iface using bridge binding was not yet hot-unplugged from the domain",
 			libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(v1.Interface{
 					Name:   secondaryNetworkName,
 					Bridge: &v1.InterfaceBridge{},
 					State:  v1.InterfaceStateAbsent,
 				}),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, nadName)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
@@ -104,9 +104,9 @@ var _ = Describe("Evaluator", func() {
 	},
 		Entry("when a secondary iface using bridge binding is hotplugged",
 			libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetworkName, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, nadName)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
@@ -120,13 +120,13 @@ var _ = Describe("Evaluator", func() {
 		),
 		Entry("when a secondary iface using bridge binding was hot-unplugged from the domain",
 			libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(v1.Interface{
 					Name:   secondaryNetworkName,
 					Bridge: &v1.InterfaceBridge{},
 					State:  v1.InterfaceStateAbsent,
 				}),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, nadName)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
@@ -146,9 +146,9 @@ var _ = Describe("Evaluator", func() {
 
 	It("Should require an immediate migration when a secondary iface using SR-IOV binding is hotplugged", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetworkName, libvmi.WithSRIOVBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, nadName)),
 			libvmistatus.WithStatus(
 				libvmistatus.New(
@@ -169,9 +169,9 @@ var _ = Describe("Evaluator", func() {
 
 		DescribeTable("When migration is pending", func(stubNow time.Time, expectedResult k8scorev1.ConditionStatus) {
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetworkName, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetworkName, nadName)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
