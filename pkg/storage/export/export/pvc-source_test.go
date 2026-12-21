@@ -184,10 +184,8 @@ var _ = Describe("PVC source", func() {
 
 		Expect(
 			cmInformer.GetStore().Add(&k8sv1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      components.KubeVirtExportCASecretName,
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      components.KubeVirtExportCASecretName,
 				Data: map[string]string{
 					"ca-bundle": "replace me with ca cert",
 				},
@@ -196,10 +194,8 @@ var _ = Describe("PVC source", func() {
 
 		Expect(
 			kvInformer.GetStore().Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      "kv",
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      "kv",
 				Spec: virtv1.KubeVirtSpec{
 					CertificateRotationStrategy: virtv1.KubeVirtCertificateRotateStrategy{
 						SelfSigned: &virtv1.KubeVirtSelfSignConfiguration{
@@ -309,27 +305,21 @@ var _ = Describe("PVC source", func() {
 	It("Should retry if PVC is in use by other pod", func() {
 		testVMExport := createPVCVMExport()
 		pod := &k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "inuse-pod",
-				Namespace: testNamespace,
-			},
+			Name:      "inuse-pod",
+			Namespace: testNamespace,
 			Spec: k8sv1.PodSpec{
 				Volumes: []k8sv1.Volume{
 					{
-						VolumeSource: k8sv1.VolumeSource{
-							PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-								ClaimName: testPVCName,
-							},
+						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: testPVCName,
 						},
 					},
 				},
 			},
 		}
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 			Status: k8sv1.PersistentVolumeClaimStatus{
 				Phase: k8sv1.ClaimBound,
 			},
@@ -354,10 +344,8 @@ var _ = Describe("PVC source", func() {
 
 	DescribeTable("should detect content type properly", func(key, contentType string, expectedRes bool) {
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Annotations: map[string]string{
-					key: contentType,
-				},
+			Annotations: map[string]string{
+				key: contentType,
 			},
 		}
 		res := controller.isKubevirtContentType(pvc)
@@ -371,26 +359,22 @@ var _ = Describe("PVC source", func() {
 
 	DescribeTable("should detect kubevirt content type if a datavolume exists that is kubevirt", func(contentType cdiv1.DataVolumeContentType, expected bool) {
 		dv := &cdiv1.DataVolume{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-dv",
-				Namespace: testNamespace,
-			},
+			Name:      "test-dv",
+			Namespace: testNamespace,
 			Spec: cdiv1.DataVolumeSpec{
 				ContentType: contentType,
 			},
 		}
 		controller.DataVolumeInformer.GetStore().Add(dv)
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-dv",
-				Namespace: testNamespace,
-				OwnerReferences: []metav1.OwnerReference{
-					*metav1.NewControllerRef(dv, schema.GroupVersionKind{
-						Group:   cdiv1.SchemeGroupVersion.Group,
-						Version: cdiv1.SchemeGroupVersion.Version,
-						Kind:    "DataVolume",
-					}),
-				},
+			Name:      "test-dv",
+			Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(dv, schema.GroupVersionKind{
+					Group:   cdiv1.SchemeGroupVersion.Group,
+					Version: cdiv1.SchemeGroupVersion.Version,
+					Kind:    "DataVolume",
+				}),
 			},
 		}
 		res := controller.isKubevirtContentType(pvc)

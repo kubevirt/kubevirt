@@ -177,11 +177,9 @@ func (s *VMBackupSource) configurePodTolerations(pod *corev1.Pod) {
 func (s *VMBackupSource) configurePodNBDVolume(pod *corev1.Pod) {
 	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{
 		Name: nbdVolumeName,
-		VolumeSource: corev1.VolumeSource{
-			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-				ClaimName: backendstorage.CurrentPVCName(s.vmi),
-				ReadOnly:  true,
-			},
+		PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+			ClaimName: backendstorage.CurrentPVCName(s.vmi),
+			ReadOnly:  true,
 		},
 	})
 	pod.Spec.Containers[0].VolumeMounts = append(pod.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{

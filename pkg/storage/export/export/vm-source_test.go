@@ -53,7 +53,6 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/certificates/bootstrap"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
@@ -191,10 +190,8 @@ var _ = Describe("PVC source", func() {
 
 		Expect(
 			cmInformer.GetStore().Add(&k8sv1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      components.KubeVirtExportCASecretName,
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      components.KubeVirtExportCASecretName,
 				Data: map[string]string{
 					"ca-bundle": "replace me with ca cert",
 				},
@@ -203,10 +200,8 @@ var _ = Describe("PVC source", func() {
 
 		Expect(
 			kvInformer.GetStore().Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      "kv",
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      "kv",
 				Spec: virtv1.KubeVirtSpec{
 					CertificateRotationStrategy: virtv1.KubeVirtCertificateRotateStrategy{
 						SelfSigned: &virtv1.KubeVirtSelfSignConfiguration{
@@ -230,10 +225,8 @@ var _ = Describe("PVC source", func() {
 
 	createExporterPod := func(name string, phase k8sv1.PodPhase) *k8sv1.Pod {
 		return &k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Status: k8sv1.PodStatus{
 				Phase: phase,
 			},
@@ -242,10 +235,8 @@ var _ = Describe("PVC source", func() {
 
 	createVMWithoutVolumes := func() *virtv1.VirtualMachine {
 		return &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -260,18 +251,14 @@ var _ = Describe("PVC source", func() {
 		vm := createVMWithoutVolumes()
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume1",
-			VolumeSource: virtv1.VolumeSource{
-				DataVolume: &virtv1.DataVolumeSource{
-					Name: "volume1",
-				},
+			DataVolume: &virtv1.DataVolumeSource{
+				Name: "volume1",
 			},
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume2",
-			VolumeSource: virtv1.VolumeSource{
-				DataVolume: &virtv1.DataVolumeSource{
-					Name: "volume2",
-				},
+			DataVolume: &virtv1.DataVolumeSource{
+				Name: "volume2",
 			},
 		})
 		return vm
@@ -279,13 +266,11 @@ var _ = Describe("PVC source", func() {
 
 	createVMWithBackendPVC := func() *virtv1.VirtualMachine {
 		vm := createVMWithoutVolumes()
-		vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+		vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume1",
-			VolumeSource: virtv1.VolumeSource{
-				DataVolume: &virtv1.DataVolumeSource{
-					Name: "volume1",
-				},
+			DataVolume: &virtv1.DataVolumeSource{
+				Name: "volume1",
 			},
 		})
 		return vm
@@ -295,22 +280,14 @@ var _ = Describe("PVC source", func() {
 		vm := createVMWithoutVolumes()
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume1",
-			VolumeSource: virtv1.VolumeSource{
-				PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "volume1",
-					},
-				},
+			PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: "volume1",
 			},
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume2",
-			VolumeSource: virtv1.VolumeSource{
-				PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "volume2",
-					},
-				},
+			PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: "volume2",
 			},
 		})
 		return vm
@@ -320,22 +297,16 @@ var _ = Describe("PVC source", func() {
 		vm := createVMWithoutVolumes()
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume1",
-			VolumeSource: virtv1.VolumeSource{
-				PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "volume1",
-					},
-				},
+			PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: "volume1",
 			},
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "volume2",
-			VolumeSource: virtv1.VolumeSource{
-				MemoryDump: &virtv1.MemoryDumpVolumeSource{
-					PersistentVolumeClaimVolumeSource: virtv1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "volume2",
-						},
+			MemoryDump: &virtv1.MemoryDumpVolumeSource{
+				PersistentVolumeClaimVolumeSource: virtv1.PersistentVolumeClaimVolumeSource{
+					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "volume2",
 					},
 				},
 			},
@@ -345,26 +316,20 @@ var _ = Describe("PVC source", func() {
 
 	createVMIWithDataVolumes := func() *virtv1.VirtualMachineInstance {
 		return &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineInstanceSpec{
 				Volumes: []virtv1.Volume{
 					{
 						Name: "volume1",
-						VolumeSource: virtv1.VolumeSource{
-							DataVolume: &virtv1.DataVolumeSource{
-								Name: "volume1",
-							},
+						DataVolume: &virtv1.DataVolumeSource{
+							Name: "volume1",
 						},
 					},
 					{
 						Name: "volume2",
-						VolumeSource: virtv1.VolumeSource{
-							DataVolume: &virtv1.DataVolumeSource{
-								Name: "volume2",
-							},
+						DataVolume: &virtv1.DataVolumeSource{
+							Name: "volume2",
 						},
 					},
 				},
@@ -520,10 +485,8 @@ var _ = Describe("PVC source", func() {
 
 	createPopulatingDataVolume := func(name string) *cdiv1.DataVolume {
 		return &cdiv1.DataVolume{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Status: cdiv1.DataVolumeStatus{
 				Progress: "50%",
 				Phase:    cdiv1.ImportInProgress,
@@ -623,12 +586,8 @@ var _ = Describe("PVC source", func() {
 		for _, name := range []string{"volume1", "volume2"} {
 			vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 				Name: name,
-				VolumeSource: virtv1.VolumeSource{
-					PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "shared",
-						},
-					},
+				PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+					ClaimName: "shared",
 				},
 			})
 		}

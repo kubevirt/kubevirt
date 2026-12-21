@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"strconv"
 	"strings"
@@ -61,7 +62,6 @@ import (
 	instancetypeexpand "kubevirt.io/kubevirt/pkg/instancetype/expand"
 	instancetypefind "kubevirt.io/kubevirt/pkg/instancetype/find"
 	preferencefind "kubevirt.io/kubevirt/pkg/instancetype/preference/find"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/snapshot"
 	"kubevirt.io/kubevirt/pkg/storage/types"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
@@ -294,7 +294,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.VMExportInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMExport,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMExport(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMExport(newObj) },
 		},
 	)
 	if err != nil {
@@ -304,7 +304,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.PodInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handlePod,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handlePod(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handlePod(newObj) },
 			DeleteFunc: ctrl.handlePod,
 		},
 	)
@@ -314,7 +314,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.ServiceInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleService,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleService(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleService(newObj) },
 			DeleteFunc: ctrl.handleService,
 		},
 	)
@@ -324,7 +324,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.PVCInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handlePVC,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handlePVC(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handlePVC(newObj) },
 			DeleteFunc: ctrl.handlePVC,
 		},
 	)
@@ -334,7 +334,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.VMSnapshotInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMSnapshot,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMSnapshot(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMSnapshot(newObj) },
 			DeleteFunc: ctrl.handleVMSnapshot,
 		},
 	)
@@ -344,7 +344,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.VMIInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMI,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMI(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMI(newObj) },
 			DeleteFunc: ctrl.handleVMI,
 		},
 	)
@@ -354,7 +354,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.VMInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVM,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVM(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVM(newObj) },
 			DeleteFunc: ctrl.handleVM,
 		},
 	)
@@ -373,7 +373,7 @@ func (ctrl *VMExportController) Init() error {
 		_, err = ctrl.VMTemplateInformer.AddEventHandler(
 			cache.ResourceEventHandlerFuncs{
 				AddFunc:    ctrl.handleVMTemplate,
-				UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMTemplate(newObj) },
+				UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMTemplate(newObj) },
 				DeleteFunc: ctrl.handleVMTemplate,
 			},
 		)
@@ -384,7 +384,7 @@ func (ctrl *VMExportController) Init() error {
 	_, err = ctrl.VMBackupInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMBackup,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMBackup(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMBackup(newObj) },
 			DeleteFunc: ctrl.handleVMBackup,
 		},
 	)
@@ -449,7 +449,7 @@ func (ctrl *VMExportController) Run(threadiness int, stopCh <-chan struct{}) err
 		return fmt.Errorf("failed to wait for caches to sync")
 	}
 
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(ctrl.vmExportWorker, time.Second, stopCh)
 	}
 
@@ -481,7 +481,7 @@ func (ctrl *VMExportController) processVMExportWorkItem() bool {
 	})
 }
 
-func (ctrl *VMExportController) handlePod(obj interface{}) {
+func (ctrl *VMExportController) handlePod(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -500,7 +500,7 @@ func (ctrl *VMExportController) handlePod(obj interface{}) {
 	}
 }
 
-func (ctrl *VMExportController) handleService(obj interface{}) {
+func (ctrl *VMExportController) handleService(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -519,7 +519,7 @@ func (ctrl *VMExportController) handleService(obj interface{}) {
 	}
 }
 
-func (ctrl *VMExportController) handleKubeVirt(oldObj, newObj interface{}) {
+func (ctrl *VMExportController) handleKubeVirt(oldObj, newObj any) {
 	okv, ok := oldObj.(*virtv1.KubeVirt)
 	if !ok {
 		return
@@ -812,16 +812,14 @@ func (ctrl *VMExportController) createCertSecretManifest(vmExport *exportv1.Virt
 	)
 
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ctrl.getExportSecretName(ownerPod),
-			Namespace: vmExport.Namespace,
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(ownerPod, schema.GroupVersionKind{
-					Group:   corev1.SchemeGroupVersion.Group,
-					Version: corev1.SchemeGroupVersion.Version,
-					Kind:    "Pod",
-				}),
-			},
+		Name:      ctrl.getExportSecretName(ownerPod),
+		Namespace: vmExport.Namespace,
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(ownerPod, schema.GroupVersionKind{
+				Group:   corev1.SchemeGroupVersion.Group,
+				Version: corev1.SchemeGroupVersion.Version,
+				Kind:    "Pod",
+			}),
 		},
 		Type: corev1.SecretTypeTLS,
 		Data: map[string][]byte{
@@ -853,16 +851,14 @@ func (ctrl *VMExportController) handleVMExportToken(vmExport *exportv1.VirtualMa
 	token := cryptorand.Text()
 
 	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      *vmExport.Status.TokenSecretRef,
-			Namespace: vmExport.Namespace,
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(vmExport, schema.GroupVersionKind{
-					Group:   exportv1.SchemeGroupVersion.Group,
-					Version: exportv1.SchemeGroupVersion.Version,
-					Kind:    "VirtualMachineExport",
-				}),
-			},
+		Name:      *vmExport.Status.TokenSecretRef,
+		Namespace: vmExport.Namespace,
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(vmExport, schema.GroupVersionKind{
+				Group:   exportv1.SchemeGroupVersion.Group,
+				Version: exportv1.SchemeGroupVersion.Version,
+				Kind:    "VirtualMachineExport",
+			}),
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
@@ -962,24 +958,20 @@ func (ctrl *VMExportController) getOrCreateExportService(vmExport *exportv1.Virt
 
 func (ctrl *VMExportController) createServiceManifest(vmExport *exportv1.VirtualMachineExport) *corev1.Service {
 	labels := map[string]string{virtv1.AppLabel: exportv1.App}
-	for key, value := range vmExport.Labels {
-		labels[key] = value
-	}
+	maps.Copy(labels, vmExport.Labels)
 
 	service := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ctrl.getExportServiceName(vmExport),
-			Namespace: vmExport.Namespace,
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(vmExport, schema.GroupVersionKind{
-					Group:   exportGVK.Group,
-					Version: exportGVK.Version,
-					Kind:    exportGVK.Kind,
-				}),
-			},
-			Labels:      labels,
-			Annotations: vmExport.Annotations,
+		Name:      ctrl.getExportServiceName(vmExport),
+		Namespace: vmExport.Namespace,
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(vmExport, schema.GroupVersionKind{
+				Group:   exportGVK.Group,
+				Version: exportGVK.Version,
+				Kind:    exportGVK.Kind,
+			}),
 		},
+		Labels:      labels,
+		Annotations: vmExport.Annotations,
 		Spec: corev1.ServiceSpec{
 			ClusterIP: corev1.ClusterIPNone,
 			Ports:     []corev1.ServicePort{exportPort()},
@@ -1056,16 +1048,12 @@ func (ctrl *VMExportController) createExporterPodManifest(vmExport *exportv1.Vir
 	deadline := certParams.Duration - certParams.RenewBefore
 	podManifest := ctrl.ManifestRenderer.RenderExporterManifest(vmExport, exportPrefix)
 	podManifest.Labels = map[string]string{exportServiceLabel: ctrl.getExportLabelValue(vmExport)}
-	for key, value := range vmExport.Labels {
-		podManifest.Labels[key] = value
-	}
+	maps.Copy(podManifest.Labels, vmExport.Labels)
 	podManifest.Annotations = map[string]string{annCertParams: scp}
-	for key, value := range vmExport.Annotations {
-		podManifest.Annotations[key] = value
-	}
+	maps.Copy(podManifest.Annotations, vmExport.Annotations)
 	podManifest.Spec.SecurityContext = &corev1.PodSecurityContext{
-		RunAsNonRoot:   pointer.P(true),
-		FSGroup:        pointer.P(int64(kvm)),
+		RunAsNonRoot:   new(true),
+		FSGroup:        new(int64(kvm)),
 		SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 	}
 
@@ -1097,17 +1085,13 @@ func (ctrl *VMExportController) createExporterPodManifest(vmExport *exportv1.Vir
 	secretName := fmt.Sprintf("secret-%s", rand.String(10))
 	podManifest.Spec.Volumes = append(podManifest.Spec.Volumes, corev1.Volume{
 		Name: certificatesVolName,
-		VolumeSource: corev1.VolumeSource{
-			Secret: &corev1.SecretVolumeSource{
-				SecretName: secretName,
-			},
+		Secret: &corev1.SecretVolumeSource{
+			SecretName: secretName,
 		},
 	}, corev1.Volume{
 		Name: tokenVolName,
-		VolumeSource: corev1.VolumeSource{
-			Secret: &corev1.SecretVolumeSource{
-				SecretName: tokenSecretRef,
-			},
+		Secret: &corev1.SecretVolumeSource{
+			SecretName: tokenSecretRef,
 		},
 	})
 
@@ -1120,14 +1104,12 @@ func (ctrl *VMExportController) createExporterPodManifest(vmExport *exportv1.Vir
 	})
 
 	podManifest.Spec.Containers[0].ReadinessProbe = &corev1.Probe{
-		ProbeHandler: corev1.ProbeHandler{
-			HTTPGet: &corev1.HTTPGetAction{
-				Scheme: corev1.URISchemeHTTPS,
-				Path:   ReadinessPath,
-				Port: intstr.IntOrString{
-					Type:   intstr.Int,
-					IntVal: ExportServerPort,
-				},
+		HTTPGet: &corev1.HTTPGetAction{
+			Scheme: corev1.URISchemeHTTPS,
+			Path:   ReadinessPath,
+			Port: intstr.IntOrString{
+				Type:   intstr.Int,
+				IntVal: ExportServerPort,
 			},
 		},
 		InitialDelaySeconds: 5,
@@ -1195,12 +1177,8 @@ func (ctrl *VMExportController) reconcileManifestAndAddToPod(vmExport *exportv1.
 	})
 	podManifest.Spec.Volumes = append(podManifest.Spec.Volumes, corev1.Volume{
 		Name: manifestData,
-		VolumeSource: corev1.VolumeSource{
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{
-					Name: manifestConfigMap.Name,
-				},
-			},
+		ConfigMap: &corev1.ConfigMapVolumeSource{
+			Name: manifestConfigMap.Name,
 		},
 	})
 	return nil
@@ -1238,17 +1216,13 @@ func (ctrl *VMExportController) createManifestConfigMap(vmExport *exportv1.Virtu
 	data[manifestKey] = string(manifestBytes)
 	data[exportNameKey] = vmExport.Name
 
-	for k, v := range extraData {
-		data[k] = v
-	}
+	maps.Copy(data, extraData)
 
 	return &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: vmExport.Namespace,
-			Name:      ctrl.getVmManifestConfigMapName(vmExport),
-			OwnerReferences: []metav1.OwnerReference{
-				*metav1.NewControllerRef(vmExport, exportGVK),
-			},
+		Namespace: vmExport.Namespace,
+		Name:      ctrl.getVmManifestConfigMapName(vmExport),
+		OwnerReferences: []metav1.OwnerReference{
+			*metav1.NewControllerRef(vmExport, exportGVK),
 		},
 		Data: data,
 	}, nil
@@ -1258,9 +1232,7 @@ func (ctrl *VMExportController) createExportCaConfigMap(ca, vmExportName string)
 	data := make(map[string]string)
 	data["ca.pem"] = ca
 	res := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("export-ca-cm-%s", vmExportName),
-		},
+		Name: fmt.Sprintf("export-ca-cm-%s", vmExportName),
 		Data: data,
 	}
 	return res
@@ -1632,10 +1604,8 @@ func (ctrl *VMExportController) createExportHttpDvFromPVC(namespace, name string
 	}
 
 	return &cdiv1.DataVolume{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
+		Name:      name,
+		Namespace: namespace,
 		Spec: cdiv1.DataVolumeSpec{
 			Source: &cdiv1.DataVolumeSource{
 				HTTP: &cdiv1.DataVolumeSourceHTTP{

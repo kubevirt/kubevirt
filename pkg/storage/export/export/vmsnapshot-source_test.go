@@ -187,10 +187,8 @@ var _ = Describe("VMSnapshot source", func() {
 
 		Expect(
 			cmInformer.GetStore().Add(&k8sv1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      components.KubeVirtExportCASecretName,
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      components.KubeVirtExportCASecretName,
 				Data: map[string]string{
 					"ca-bundle": "replace me with ca cert",
 				},
@@ -199,10 +197,8 @@ var _ = Describe("VMSnapshot source", func() {
 
 		Expect(
 			kvInformer.GetStore().Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      "kv",
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      "kv",
 				Spec: virtv1.KubeVirtSpec{
 					CertificateRotationStrategy: virtv1.KubeVirtCertificateRotateStrategy{
 						SelfSigned: &virtv1.KubeVirtSelfSignConfiguration{
@@ -226,24 +222,20 @@ var _ = Describe("VMSnapshot source", func() {
 
 	createTestVMSnapshot := func(ready bool) *snapshotv1.VirtualMachineSnapshot {
 		return &snapshotv1.VirtualMachineSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmsnapshotName,
-				Namespace: testNamespace,
-			},
-			Spec: snapshotv1.VirtualMachineSnapshotSpec{},
+			Name:      testVmsnapshotName,
+			Namespace: testNamespace,
+			Spec:      snapshotv1.VirtualMachineSnapshotSpec{},
 			Status: &snapshotv1.VirtualMachineSnapshotStatus{
-				VirtualMachineSnapshotContentName: pointer.P("snapshot-content"),
-				ReadyToUse:                        pointer.P(ready),
+				VirtualMachineSnapshotContentName: new("snapshot-content"),
+				ReadyToUse:                        new(ready),
 			},
 		}
 	}
 
 	createTestVMSnapshotContent := func(name string) *snapshotv1.VirtualMachineSnapshotContent {
 		return &snapshotv1.VirtualMachineSnapshotContent{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 				VolumeBackups: []snapshotv1.VolumeBackup{
 					{
@@ -262,7 +254,7 @@ var _ = Describe("VMSnapshot source", func() {
 								},
 							},
 						},
-						VolumeSnapshotName: pointer.P(testVolumesnapshotName),
+						VolumeSnapshotName: new(testVolumesnapshotName),
 					},
 				},
 				Source: snapshotv1.SourceSpec{
@@ -272,10 +264,8 @@ var _ = Describe("VMSnapshot source", func() {
 								Spec: virtv1.VirtualMachineInstanceSpec{
 									Volumes: []virtv1.Volume{
 										{
-											Name: "test-volume",
-											VolumeSource: virtv1.VolumeSource{
-												DataVolume: &virtv1.DataVolumeSource{},
-											},
+											Name:       "test-volume",
+											DataVolume: &virtv1.DataVolumeSource{},
 										},
 									},
 								},
@@ -288,7 +278,7 @@ var _ = Describe("VMSnapshot source", func() {
 				VolumeSnapshotStatus: []snapshotv1.VolumeSnapshotStatus{
 					{
 						VolumeSnapshotName: testVolumesnapshotName,
-						ReadyToUse:         pointer.P(true),
+						ReadyToUse:         new(true),
 					},
 				},
 			},
@@ -297,10 +287,8 @@ var _ = Describe("VMSnapshot source", func() {
 
 	createTestVMSnapshotContentNoVolumes := func(name string) *snapshotv1.VirtualMachineSnapshotContent {
 		return &snapshotv1.VirtualMachineSnapshotContent{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 				VolumeBackups: []snapshotv1.VolumeBackup{},
 				Source: snapshotv1.SourceSpec{
@@ -310,10 +298,8 @@ var _ = Describe("VMSnapshot source", func() {
 								Spec: virtv1.VirtualMachineInstanceSpec{
 									Volumes: []virtv1.Volume{
 										{
-											Name: "test-volume",
-											VolumeSource: virtv1.VolumeSource{
-												DataVolume: &virtv1.DataVolumeSource{},
-											},
+											Name:       "test-volume",
+											DataVolume: &virtv1.DataVolumeSource{},
 										},
 									},
 								},
@@ -331,11 +317,9 @@ var _ = Describe("VMSnapshot source", func() {
 	createTestVolumeSnapshot := func(name string) *vsv1.VolumeSnapshot {
 		size := resource.MustParse("1Gi")
 		return &vsv1.VolumeSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
-			Spec: vsv1.VolumeSnapshotSpec{},
+			Name:      name,
+			Namespace: testNamespace,
+			Spec:      vsv1.VolumeSnapshotSpec{},
 			Status: &vsv1.VolumeSnapshotStatus{
 				RestoreSize: &size,
 			},
@@ -344,10 +328,8 @@ var _ = Describe("VMSnapshot source", func() {
 
 	createRestoredPVC := func(name string) *k8sv1.PersistentVolumeClaim {
 		return &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				Resources: k8sv1.VolumeResourceRequirements{
 					Requests: k8sv1.ResourceList{
@@ -487,8 +469,8 @@ var _ = Describe("VMSnapshot source", func() {
 				Kind:               "VirtualMachineExport",
 				Name:               testVMExport.Name,
 				UID:                testVMExport.UID,
-				Controller:         pointer.P(true),
-				BlockOwnerDeletion: pointer.P(true),
+				Controller:         new(true),
+				BlockOwnerDeletion: new(true),
 			}))
 			return true, pvc, nil
 		})
@@ -570,7 +552,7 @@ var _ = Describe("VMSnapshot source", func() {
 		content.Status.VolumeSnapshotStatus = append(content.Status.VolumeSnapshotStatus,
 			snapshotv1.VolumeSnapshotStatus{
 				VolumeSnapshotName: secondVolumesnapshotName,
-				ReadyToUse:         pointer.P(true),
+				ReadyToUse:         new(true),
 			})
 
 		k8sClient.Fake.PrependReactor("create", "pods", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
@@ -639,8 +621,8 @@ var _ = Describe("VMSnapshot source", func() {
 				Kind:               "VirtualMachineExport",
 				Name:               testVMExport.Name,
 				UID:                testVMExport.UID,
-				Controller:         pointer.P(true),
-				BlockOwnerDeletion: pointer.P(true),
+				Controller:         new(true),
+				BlockOwnerDeletion: new(true),
 			}))
 			Expect(pvc.GetAnnotations()).ToNot(BeEmpty())
 			Expect(pvc.GetAnnotations()[annContentType]).To(BeEquivalentTo(cdiv1.DataVolumeKubeVirt))
@@ -690,8 +672,8 @@ var _ = Describe("VMSnapshot source", func() {
 				Kind:               "VirtualMachineExport",
 				Name:               testVMExport.Name,
 				UID:                testVMExport.UID,
-				Controller:         pointer.P(true),
-				BlockOwnerDeletion: pointer.P(true),
+				Controller:         new(true),
+				BlockOwnerDeletion: new(true),
 			}))
 			Expect(pvc.GetAnnotations()[annContentType]).To(BeEmpty())
 			return true, pvc, nil
@@ -753,7 +735,7 @@ var _ = Describe("VMSnapshot source", func() {
 
 	It("Should return manifest data for a VMSnapshot source", func() {
 		controller.VMInformer.GetStore().Add(&virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{Name: testVmName, Namespace: testNamespace},
+			Name: testVmName, Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{Volumes: []virtv1.Volume{}},

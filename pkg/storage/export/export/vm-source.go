@@ -34,7 +34,6 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
 
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -83,7 +82,7 @@ func (s *VMSource) ConfigureExportLink(exportLink *exportv1.VirtualMachineExport
 func (s *VMSource) UpdateStatus(vmExport *exportv1.VirtualMachineExport, pod *corev1.Pod, svc *corev1.Service) (time.Duration, error) {
 	var requeue time.Duration
 
-	vmExport.Status.VirtualMachineName = pointer.P(vmExport.Spec.Source.Name)
+	vmExport.Status.VirtualMachineName = new(vmExport.Spec.Source.Name)
 
 	if !s.HasContent() {
 		vmExport.Status.Phase = exportv1.Skipped
@@ -166,7 +165,7 @@ func extraVMData(dvs []*cdiv1.DataVolume) (map[string]string, error) {
 	return extra, nil
 }
 
-func (ctrl *VMExportController) handleVMExport(obj interface{}) {
+func (ctrl *VMExportController) handleVMExport(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -182,7 +181,7 @@ func (ctrl *VMExportController) handleVMExport(obj interface{}) {
 	}
 }
 
-func (ctrl *VMExportController) handleVM(obj interface{}) {
+func (ctrl *VMExportController) handleVM(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -201,7 +200,7 @@ func (ctrl *VMExportController) handleVM(obj interface{}) {
 	}
 }
 
-func (ctrl *VMExportController) handleVMI(obj interface{}) {
+func (ctrl *VMExportController) handleVMI(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}

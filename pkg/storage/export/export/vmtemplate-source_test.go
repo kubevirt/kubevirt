@@ -170,10 +170,8 @@ var _ = Describe("VMTemplate source", func() {
 
 		Expect(
 			controller.ConfigMapInformer.GetStore().Add(&k8sv1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      components.KubeVirtExportCASecretName,
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      components.KubeVirtExportCASecretName,
 				Data: map[string]string{
 					"ca-bundle": "replace me with ca cert",
 				},
@@ -182,10 +180,8 @@ var _ = Describe("VMTemplate source", func() {
 
 		Expect(
 			controller.KubeVirtInformer.GetStore().Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      "kv",
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      "kv",
 				Spec: virtv1.KubeVirtSpec{
 					CertificateRotationStrategy: virtv1.KubeVirtCertificateRotateStrategy{
 						SelfSigned: &virtv1.KubeVirtSelfSignConfiguration{
@@ -210,10 +206,8 @@ var _ = Describe("VMTemplate source", func() {
 	newVMExport := func() *exportv1.VirtualMachineExport {
 		apiGroup := templateapi.GroupName
 		return &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-export",
-				Namespace: testNamespace,
-			},
+			Name:      "test-export",
+			Namespace: testNamespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &apiGroup,
@@ -229,10 +223,8 @@ var _ = Describe("VMTemplate source", func() {
 		vmJSON, err := json.Marshal(vm)
 		Expect(err).ToNot(HaveOccurred())
 		return &v1beta1.VirtualMachineTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testTemplateName,
-				Namespace: testNamespace,
-			},
+			Name:      testTemplateName,
+			Namespace: testNamespace,
 			Spec: v1beta1.VirtualMachineTemplateSpec{
 				VirtualMachine: &runtime.RawExtension{Raw: vmJSON},
 			},
@@ -278,7 +270,7 @@ var _ = Describe("VMTemplate source", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+							Name: dvtName,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{Name: "missing-pvc"},
@@ -289,10 +281,8 @@ var _ = Describe("VMTemplate source", func() {
 					Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{{
-								Name: "rootdisk",
-								VolumeSource: virtv1.VolumeSource{
-									DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
-								},
+								Name:       "rootdisk",
+								DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
 							}},
 						},
 					},
@@ -306,7 +296,7 @@ var _ = Describe("VMTemplate source", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+							Name: dvtName,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{Name: sourcePVCName},
@@ -317,18 +307,12 @@ var _ = Describe("VMTemplate source", func() {
 					Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{{
-								Name: "rootdisk",
-								VolumeSource: virtv1.VolumeSource{
-									DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
-								},
+								Name:       "rootdisk",
+								DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
 							}, {
 								Name: "volume1",
-								VolumeSource: virtv1.VolumeSource{
-									PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-										PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-											ClaimName: sourcePVCName,
-										},
-									},
+								PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+									ClaimName: sourcePVCName,
 								},
 							}},
 						},
@@ -345,7 +329,7 @@ var _ = Describe("VMTemplate source", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: name},
+							Name: name,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{Name: sourcePVCName},
@@ -356,10 +340,8 @@ var _ = Describe("VMTemplate source", func() {
 					Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{{
-								Name: "rootdisk",
-								VolumeSource: virtv1.VolumeSource{
-									DataVolume: &virtv1.DataVolumeSource{Name: name},
-								},
+								Name:       "rootdisk",
+								DataVolume: &virtv1.DataVolumeSource{Name: name},
 							}},
 						},
 					},
@@ -385,12 +367,8 @@ var _ = Describe("VMTemplate source", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{{
 								Name: "datadisk",
-								VolumeSource: virtv1.VolumeSource{
-									PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-										PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-											ClaimName: "${NAME}-datadisk",
-										},
-									},
+								PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+									ClaimName: "${NAME}-datadisk",
 								},
 							}},
 						},
@@ -416,7 +394,7 @@ var _ = Describe("VMTemplate source", func() {
 			Spec: virtv1.VirtualMachineSpec{
 				DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 					{
-						ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+						Name: dvtName,
 						Spec: cdiv1.DataVolumeSpec{
 							Source: &cdiv1.DataVolumeSource{
 								PVC: &cdiv1.DataVolumeSourcePVC{Name: sourcePVCName},
@@ -427,10 +405,8 @@ var _ = Describe("VMTemplate source", func() {
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
 						Volumes: []virtv1.Volume{{
-							Name: "rootdisk",
-							VolumeSource: virtv1.VolumeSource{
-								DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
-							},
+							Name:       "rootdisk",
+							DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
 						}},
 					},
 				},
@@ -478,16 +454,14 @@ var _ = Describe("VMTemplate source", func() {
 var _ = Describe("VMTemplate ManifestData", func() {
 	It("should strip cluster fields", func() {
 		tpl := &v1beta1.VirtualMachineTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:            "my-template",
-				Namespace:       "some-ns",
-				UID:             "uid-123",
-				ResourceVersion: "99",
-				Generation:      5,
-				ManagedFields:   []metav1.ManagedFieldsEntry{{Manager: "m"}},
-				Labels:          map[string]string{"app": "test"},
-				Annotations:     map[string]string{"note": "val"},
-			},
+			Name:            "my-template",
+			Namespace:       "some-ns",
+			UID:             "uid-123",
+			ResourceVersion: "99",
+			Generation:      5,
+			ManagedFields:   []metav1.ManagedFieldsEntry{{Manager: "m"}},
+			Labels:          map[string]string{"app": "test"},
+			Annotations:     map[string]string{"note": "val"},
 			Spec: v1beta1.VirtualMachineTemplateSpec{
 				VirtualMachine: &runtime.RawExtension{Raw: []byte(`{"spec":{}}`)},
 			},
@@ -526,7 +500,7 @@ var _ = Describe("VMTemplate ManifestData", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		tpl := &v1beta1.VirtualMachineTemplate{
-			ObjectMeta: metav1.ObjectMeta{Name: "test"},
+			Name: "test",
 			Spec: v1beta1.VirtualMachineTemplateSpec{
 				VirtualMachine: &runtime.RawExtension{Raw: vmJSON},
 				Parameters: []v1beta1.Parameter{
@@ -558,7 +532,7 @@ var _ = Describe("VMTemplate ManifestData", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		tpl := &v1beta1.VirtualMachineTemplate{
-			ObjectMeta: metav1.ObjectMeta{Name: "test"},
+			Name: "test",
 			Spec: v1beta1.VirtualMachineTemplateSpec{
 				VirtualMachine: &runtime.RawExtension{Raw: vmJSON},
 			},
@@ -576,8 +550,8 @@ var _ = Describe("VMTemplate ManifestData", func() {
 
 	It("should handle nil VirtualMachine in template", func() {
 		tpl := &v1beta1.VirtualMachineTemplate{
-			ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: testNamespace},
-			Spec:       v1beta1.VirtualMachineTemplateSpec{},
+			Name: "test", Namespace: testNamespace,
+			Spec: v1beta1.VirtualMachineTemplateSpec{},
 		}
 
 		tplSource := NewVMTemplateSource(tpl, &sourceVolumes{})
@@ -648,7 +622,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+							Name: dvtName,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{Name: sourcePVCName, Namespace: srcNamespace},
@@ -675,7 +649,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+							Name: dvtName,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									HTTP: &cdiv1.DataVolumeSourceHTTP{URL: "https://example.com/disk.img"},
@@ -714,10 +688,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
-									Name: "rootdisk",
-									VolumeSource: virtv1.VolumeSource{
-										DataVolume: &virtv1.DataVolumeSource{Name: "rootdisk-dv"},
-									},
+									Name:       "rootdisk",
+									DataVolume: &virtv1.DataVolumeSource{Name: "rootdisk-dv"},
 								},
 							},
 						},
@@ -748,7 +720,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+							Name: dvtName,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{
@@ -762,10 +734,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
-									Name: "rootdisk",
-									VolumeSource: virtv1.VolumeSource{
-										DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
-									},
+									Name:       "rootdisk",
+									DataVolume: &virtv1.DataVolumeSource{Name: dvtName},
 								},
 							},
 						},
@@ -796,7 +766,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: "my-dv"},
+							Name: "my-dv",
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{
@@ -833,7 +803,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: "my-dv"},
+							Name: "my-dv",
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{
@@ -869,7 +839,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: "http-dv"},
+							Name: "http-dv",
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									HTTP: &cdiv1.DataVolumeSourceHTTP{
@@ -903,7 +873,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: "${PARAM}"},
+							Name: "${PARAM}",
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{Name: "src"},
@@ -915,10 +885,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
-									Name: "${VOL}",
-									VolumeSource: virtv1.VolumeSource{
-										DataVolume: &virtv1.DataVolumeSource{Name: "${DV}"},
-									},
+									Name:       "${VOL}",
+									DataVolume: &virtv1.DataVolumeSource{Name: "${DV}"},
 								},
 							},
 						},
@@ -967,7 +935,7 @@ var _ = Describe("VMTemplate source helpers", func() {
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							ObjectMeta: metav1.ObjectMeta{Name: dvtName},
+							Name: dvtName,
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									PVC: &cdiv1.DataVolumeSourcePVC{Name: "${SRC_PVC}"},
@@ -979,10 +947,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
-									Name: "standalone",
-									VolumeSource: virtv1.VolumeSource{
-										DataVolume: &virtv1.DataVolumeSource{Name: "${DV_NAME}"},
-									},
+									Name:       "standalone",
+									DataVolume: &virtv1.DataVolumeSource{Name: "${DV_NAME}"},
 								},
 							},
 						},
@@ -1025,12 +991,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 							Volumes: []virtv1.Volume{
 								{
 									Name: "vol1",
-									VolumeSource: virtv1.VolumeSource{
-										PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-											PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-												ClaimName: "my-pvc",
-											},
-										},
+									PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "my-pvc",
 									},
 								},
 							},
@@ -1049,10 +1011,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
-									Name: "vol1",
-									VolumeSource: virtv1.VolumeSource{
-										DataVolume: &virtv1.DataVolumeSource{Name: "my-dv"},
-									},
+									Name:       "vol1",
+									DataVolume: &virtv1.DataVolumeSource{Name: "my-dv"},
 								},
 							},
 						},
@@ -1070,10 +1030,8 @@ var _ = Describe("VMTemplate source helpers", func() {
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
-									Name: "vol1",
-									VolumeSource: virtv1.VolumeSource{
-										CloudInitNoCloud: &virtv1.CloudInitNoCloudSource{UserData: "#cloud-config"},
-									},
+									Name:             "vol1",
+									CloudInitNoCloud: &virtv1.CloudInitNoCloudSource{UserData: "#cloud-config"},
 								},
 							},
 						},

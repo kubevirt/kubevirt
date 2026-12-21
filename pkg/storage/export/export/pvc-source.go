@@ -89,7 +89,7 @@ func (s *PVCSource) SupportsOCI() bool {
 	return false
 }
 
-func (ctrl *VMExportController) handlePVC(obj interface{}) {
+func (ctrl *VMExportController) handlePVC(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}

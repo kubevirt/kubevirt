@@ -51,7 +51,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/certificates/bootstrap"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	"kubevirt.io/kubevirt/pkg/testutils"
@@ -187,10 +186,8 @@ var _ = Describe("Backup source", func() {
 
 		Expect(
 			cmInformer.GetStore().Add(&k8sv1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      components.KubeVirtExportCASecretName,
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      components.KubeVirtExportCASecretName,
 				Data: map[string]string{
 					"ca-bundle": "test",
 				},
@@ -199,10 +196,8 @@ var _ = Describe("Backup source", func() {
 
 		Expect(
 			kvInformer.GetStore().Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      "kv",
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      "kv",
 				Spec: virtv1.KubeVirtSpec{
 					CertificateRotationStrategy: virtv1.KubeVirtCertificateRotateStrategy{
 						SelfSigned: &virtv1.KubeVirtSelfSignConfiguration{
@@ -226,11 +221,9 @@ var _ = Describe("Backup source", func() {
 
 	createTestVMBackup := func(conditions []metav1.Condition, includedVolumes []backupv1.BackupVolumeInfo, checkpointName *string) *backupv1.VirtualMachineBackup {
 		return &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testBackupName,
-				Namespace: testNamespace,
-				UID:       testBackupUID,
-			},
+			Name:      testBackupName,
+			Namespace: testNamespace,
+			UID:       testBackupUID,
 			Spec: backupv1.VirtualMachineBackupSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &virtv1.SchemeGroupVersion.Group,
@@ -251,10 +244,8 @@ var _ = Describe("Backup source", func() {
 
 	addTestVMI := func(vmName string) *virtv1.VirtualMachineInstance {
 		vmi := &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      vmName,
-				Namespace: testNamespace,
-			},
+			Name:      vmName,
+			Namespace: testNamespace,
 			Status: virtv1.VirtualMachineInstanceStatus{
 				VolumeStatus: []virtv1.VolumeStatus{{
 					Name: backendstorage.PVCPrefix + "-this-vm",
@@ -287,7 +278,7 @@ var _ = Describe("Backup source", func() {
 		vmBackup := createTestVMBackup(
 			[]metav1.Condition{{Type: string(backupv1.ConditionProgressing), Status: metav1.ConditionTrue}},
 			[]backupv1.BackupVolumeInfo{{VolumeName: testBackupVolumeName, Type: backupv1.Full}},
-			pointer.P(testBackupCheckpointName),
+			new(testBackupCheckpointName),
 		)
 		addTestVMI("test-vm")
 		controller.VMBackupInformer.GetStore().Add(vmBackup)
@@ -365,7 +356,7 @@ var _ = Describe("Backup source", func() {
 
 			if hasContent {
 				volumes = []backupv1.BackupVolumeInfo{{VolumeName: testBackupVolumeName}}
-				checkpoint = pointer.P(testBackupCheckpointName)
+				checkpoint = new(testBackupCheckpointName)
 			}
 			addTestVMI("test-vm")
 
@@ -433,10 +424,8 @@ var _ = Describe("Backup source", func() {
 		testVMExport := createBackupVMExport()
 
 		vmBackup := &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testBackupName,
-				Namespace: testNamespace,
-			},
+			Name:      testBackupName,
+			Namespace: testNamespace,
 		}
 		controller.VMBackupInformer.GetStore().Add(vmBackup)
 
@@ -479,7 +468,7 @@ var _ = Describe("Backup source", func() {
 		})
 
 		k8sClient.Fake.PrependReactor("create", "services", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
-			return true, &k8sv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "test-svc"}}, nil
+			return true, &k8sv1.Service{Name: "test-svc"}, nil
 		})
 
 		vmExportClient.Fake.PrependReactor("update", "virtualmachineexports", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
@@ -508,8 +497,8 @@ var _ = Describe("Backup source", func() {
 
 		podName := controller.getExportPodName(testVMExport)
 		Expect(controller.PodInformer.GetStore().Add(&k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{Name: podName, Namespace: testNamespace},
-			Status:     k8sv1.PodStatus{Phase: k8sv1.PodRunning},
+			Name: podName, Namespace: testNamespace,
+			Status: k8sv1.PodStatus{Phase: k8sv1.PodRunning},
 		})).To(Succeed())
 		expectExporterDelete(k8sClient, podName)
 
@@ -609,11 +598,9 @@ var _ = Describe("Backup source", func() {
 		By("Checking the backup NBD socket is mounted read only from the backend storage")
 		Expect(pod.Spec.Volumes).To(ContainElement(k8sv1.Volume{
 			Name: nbdVolumeName,
-			VolumeSource: k8sv1.VolumeSource{
-				PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: backendStoragePVCName,
-					ReadOnly:  true,
-				},
+			PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: backendStoragePVCName,
+				ReadOnly:  true,
 			},
 		}))
 		Expect(pod.Spec.Containers[0].VolumeMounts).To(ContainElement(k8sv1.VolumeMount{
@@ -627,20 +614,18 @@ var _ = Describe("Backup source", func() {
 			Value: nbdSocketPath,
 		}))
 	},
-		Entry("with a checkpoint", pointer.P(testBackupCheckpointName)),
+		Entry("with a checkpoint", new(testBackupCheckpointName)),
 		Entry("without a checkpoint", nil),
 	)
 
 	Context("getBackupSourceVMI", func() {
 		It("Should return error when VirtualMachineBackupTracker not found", func() {
 			vmBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-backup",
-					Namespace: testNamespace,
-				},
+				Name:      "test-backup",
+				Namespace: testNamespace,
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source: k8sv1.TypedLocalObjectReference{
-						APIGroup: pointer.P(backupv1.SchemeGroupVersion.Group),
+						APIGroup: new(backupv1.SchemeGroupVersion.Group),
 						Kind:     backupv1.VirtualMachineBackupTrackerGroupVersionKind.Kind,
 						Name:     "missing-tracker",
 					},
@@ -655,10 +640,8 @@ var _ = Describe("Backup source", func() {
 
 		It("Should return the VMI of a direct VM source", func() {
 			vmBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-backup",
-					Namespace: testNamespace,
-				},
+				Name:      "test-backup",
+				Namespace: testNamespace,
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source: k8sv1.TypedLocalObjectReference{
 						APIGroup: &virtv1.SchemeGroupVersion.Group,
@@ -679,7 +662,7 @@ var _ = Describe("Backup source", func() {
 	Context("latestTrackerCheckpointsForVM", func() {
 		trackerFor := func(name, vmName, checkpoint string) *backupv1.VirtualMachineBackupTracker {
 			tracker := &backupv1.VirtualMachineBackupTracker{
-				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
+				Name: name, Namespace: testNamespace,
 				Spec: backupv1.VirtualMachineBackupTrackerSpec{
 					Source: k8sv1.TypedLocalObjectReference{
 						APIGroup: &virtv1.SchemeGroupVersion.Group,
