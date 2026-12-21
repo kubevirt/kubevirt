@@ -9176,8 +9176,6 @@ var CRDsValidation map[string]string = map[string]string{
                           ResourceClaim represents a network resource requested
                           via a VMI spec.resourceClaims[] entry, backed by either a
                           Kubernetes ResourceClaim or ResourceClaimTemplate.
-                          This field should only be configured if the NetworkDevicesWithDRA feature-gate is enabled.
-                          This feature is in alpha.
                         properties:
                           claimName:
                             description: |-
@@ -9360,8 +9358,8 @@ var CRDsValidation map[string]string = map[string]string{
                     will be made available to the domain which consumes them
                     by name.
 
-                    This field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA,
-                    or NetworkDevicesWithDRA is enabled.
+                    Claims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA
+                    feature-gate respectively.
                   items:
                     properties:
                       name:
@@ -15831,8 +15829,6 @@ var CRDsValidation map[string]string = map[string]string{
                   ResourceClaim represents a network resource requested
                   via a VMI spec.resourceClaims[] entry, backed by either a
                   Kubernetes ResourceClaim or ResourceClaimTemplate.
-                  This field should only be configured if the NetworkDevicesWithDRA feature-gate is enabled.
-                  This feature is in alpha.
                 properties:
                   claimName:
                     description: |-
@@ -16015,8 +16011,8 @@ var CRDsValidation map[string]string = map[string]string{
             will be made available to the domain which consumes them
             by name.
 
-            This field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA,
-            or NetworkDevicesWithDRA is enabled.
+            Claims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA
+            feature-gate respectively.
           items:
             properties:
               name:
@@ -23064,8 +23060,6 @@ var CRDsValidation map[string]string = map[string]string{
                           ResourceClaim represents a network resource requested
                           via a VMI spec.resourceClaims[] entry, backed by either a
                           Kubernetes ResourceClaim or ResourceClaimTemplate.
-                          This field should only be configured if the NetworkDevicesWithDRA feature-gate is enabled.
-                          This feature is in alpha.
                         properties:
                           claimName:
                             description: |-
@@ -23248,8 +23242,8 @@ var CRDsValidation map[string]string = map[string]string{
                     will be made available to the domain which consumes them
                     by name.
 
-                    This field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA,
-                    or NetworkDevicesWithDRA is enabled.
+                    Claims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA
+                    feature-gate respectively.
                   items:
                     properties:
                       name:
@@ -28528,8 +28522,6 @@ var CRDsValidation map[string]string = map[string]string{
                                   ResourceClaim represents a network resource requested
                                   via a VMI spec.resourceClaims[] entry, backed by either a
                                   Kubernetes ResourceClaim or ResourceClaimTemplate.
-                                  This field should only be configured if the NetworkDevicesWithDRA feature-gate is enabled.
-                                  This feature is in alpha.
                                 properties:
                                   claimName:
                                     description: |-
@@ -28712,8 +28704,8 @@ var CRDsValidation map[string]string = map[string]string{
                             will be made available to the domain which consumes them
                             by name.
 
-                            This field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA,
-                            or NetworkDevicesWithDRA is enabled.
+                            Claims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA
+                            feature-gate respectively.
                           items:
                             properties:
                               name:
@@ -34510,8 +34502,6 @@ var CRDsValidation map[string]string = map[string]string{
                                       ResourceClaim represents a network resource requested
                                       via a VMI spec.resourceClaims[] entry, backed by either a
                                       Kubernetes ResourceClaim or ResourceClaimTemplate.
-                                      This field should only be configured if the NetworkDevicesWithDRA feature-gate is enabled.
-                                      This feature is in alpha.
                                     properties:
                                       claimName:
                                         description: |-
@@ -34695,8 +34685,8 @@ var CRDsValidation map[string]string = map[string]string{
                                 will be made available to the domain which consumes them
                                 by name.
 
-                                This field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA,
-                                or NetworkDevicesWithDRA is enabled.
+                                Claims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA
+                                feature-gate respectively.
                               items:
                                 properties:
                                   name:
