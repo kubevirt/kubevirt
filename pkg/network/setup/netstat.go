@@ -43,13 +43,7 @@ const (
 	UnknownInterfaceQueueCount = 0
 )
 
-type clusterConfigProvider interface {
-	NetworkDevicesWithDRAGateEnabled() bool
-}
-
 type NetStat struct {
-	clusterConfigProvider clusterConfigProvider
-
 	cacheCreator cacheCreator
 
 	// In memory cache, storing pod interface information.
@@ -58,13 +52,12 @@ type NetStat struct {
 	podInterfaceVolatileCache sync.Map
 }
 
-func NewNetStat(clusterConfigProvider clusterConfigProvider) *NetStat {
-	return NewNetStateWithCustomFactory(clusterConfigProvider, cache.CacheCreator{})
+func NewNetStat() *NetStat {
+	return NewNetStateWithCustomFactory(cache.CacheCreator{})
 }
 
-func NewNetStateWithCustomFactory(clusterConfigProvider clusterConfigProvider, cacheCreator cacheCreator) *NetStat {
+func NewNetStateWithCustomFactory(cacheCreator cacheCreator) *NetStat {
 	return &NetStat{
-		clusterConfigProvider:     clusterConfigProvider,
 		cacheCreator:              cacheCreator,
 		podInterfaceVolatileCache: sync.Map{},
 	}
@@ -107,16 +100,12 @@ func (c *NetStat) UpdateStatus(vmi *v1.VirtualMachineInstance, domain *api.Domai
 			return netvmispec.ContainsInfoSource(ifaceStatus.InfoSource, netvmispec.InfoSourceMultusStatus)
 		},
 	)
-	networkDRAEnabled := c.clusterConfigProvider.NetworkDevicesWithDRAGateEnabled()
-	var podStatusNetworksByName map[string]v1.VirtualMachineInstanceNetworkInterface
-	if networkDRAEnabled {
-		podStatusNetworksByName = netvmispec.IndexInterfaceStatusByName(
-			vmi.Status.Interfaces,
-			func(ifaceStatus v1.VirtualMachineInstanceNetworkInterface) bool {
-				return netvmispec.ContainsInfoSource(ifaceStatus.InfoSource, netvmispec.InfoSourcePodStatus)
-			},
-		)
-	}
+	podStatusNetworksByName := netvmispec.IndexInterfaceStatusByName(
+		vmi.Status.Interfaces,
+		func(ifaceStatus v1.VirtualMachineInstanceNetworkInterface) bool {
+			return netvmispec.ContainsInfoSource(ifaceStatus.InfoSource, netvmispec.InfoSourcePodStatus)
+		},
+	)
 	vmiInterfacesSpecByName := netvmispec.IndexInterfaceSpecByName(vmi.Spec.Domain.Devices.Interfaces)
 
 	interfacesStatus := ifacesStatusFromDomainInterfaces(domain.Spec.Devices.Interfaces)
@@ -143,13 +132,11 @@ func (c *NetStat) UpdateStatus(vmi *v1.VirtualMachineInstance, domain *api.Domai
 		vmiInterfacesSpecByName,
 		netvmispec.InfoSourceMultusStatus,
 	)
-	if networkDRAEnabled {
-		interfacesStatus = ifacesStatusFromInfoSource(interfacesStatus,
-			podStatusNetworksByName,
-			vmiInterfacesSpecByName,
-			netvmispec.InfoSourcePodStatus,
-		)
-	}
+	interfacesStatus = ifacesStatusFromInfoSource(interfacesStatus,
+		podStatusNetworksByName,
+		vmiInterfacesSpecByName,
+		netvmispec.InfoSourcePodStatus,
+	)
 
 	interfacesStatus = restorePodIfaceNames(interfacesStatus, vmi.Status.Interfaces)
 	vmi.Status.Interfaces = interfacesStatus
