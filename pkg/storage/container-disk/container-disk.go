@@ -301,6 +301,7 @@ func generateContainerFromVolume(vmi *v1.VirtualMachineInstance, config containe
 
 	noPrivilegeEscalation := false
 	nonRoot := true
+	readOnlyRootFilesystem := true
 	var userId int64 = util.NonRootUID
 
 	container := &kubev1.Container{
@@ -324,6 +325,7 @@ func generateContainerFromVolume(vmi *v1.VirtualMachineInstance, config containe
 			RunAsUser:                &userId,
 			RunAsNonRoot:             &nonRoot,
 			AllowPrivilegeEscalation: &noPrivilegeEscalation,
+			ReadOnlyRootFilesystem:   &readOnlyRootFilesystem,
 			Capabilities: &kubev1.Capabilities{
 				Drop: []kubev1.Capability{"ALL"},
 			},
@@ -499,6 +501,7 @@ func CreateImageVolumeInitContainer(vmi *v1.VirtualMachineInstance, config conta
 			RunAsUser:                pointer.P(int64(util.NonRootUID)),
 			RunAsNonRoot:             pointer.P(true),
 			AllowPrivilegeEscalation: pointer.P(false),
+			ReadOnlyRootFilesystem:   pointer.P(true),
 			Capabilities: &kubev1.Capabilities{
 				Drop: []kubev1.Capability{"ALL"},
 			},

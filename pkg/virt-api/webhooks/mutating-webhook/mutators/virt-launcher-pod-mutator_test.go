@@ -126,6 +126,33 @@ var _ = Describe("VirtLauncherPodMutator", func() {
 			Entry("should not inject when readOnly is nil", nil, false),
 		)
 
+		It("should set a read-only, non-root, no-privilege-escalation security context", func() {
+			vmi := newVMIWithContainerPath()
+			pod := newVirtLauncherPodWithVolumeMounts(vmi)
+
+			virtClient.EXPECT().VirtualMachineInstance(pod.Namespace).Return(vmiInterface)
+			vmiInterface.EXPECT().Get(gomock.Any(), vmi.Name, gomock.Any()).Return(vmi, nil)
+
+			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+			mutator := mutators.NewVirtLauncherPodMutator(clusterConfig, virtClient)
+
+			ar := createPodAdmissionReview(pod)
+			response := mutator.Mutate(ar)
+
+			Expect(response.Allowed).To(BeTrue())
+			Expect(response.Patch).ToNot(BeNil())
+			var patches []map[string]any
+			Expect(json.Unmarshal(response.Patch, &patches)).To(Succeed())
+			Expect(patches).To(HaveLen(1))
+			container := patches[0]["value"].(map[string]any)
+			securityContext := container["securityContext"].(map[string]any)
+
+			Expect(securityContext["runAsNonRoot"]).To(BeTrue())
+			Expect(securityContext["allowPrivilegeEscalation"]).To(BeFalse())
+			Expect(securityContext["readOnlyRootFilesystem"]).To(BeTrue())
+			Expect(securityContext["capabilities"].(map[string]any)["drop"]).To(ConsistOf("ALL"))
+		})
+
 		It("should include --translate-uid when projected volume has SA token source", func() {
 			vmi := newVMIWithContainerPath()
 			pod := newVirtLauncherPodWithProjectedSAToken(vmi)

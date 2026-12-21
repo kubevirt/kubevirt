@@ -15,6 +15,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmistatus "kubevirt.io/kubevirt/pkg/libvmi/status"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/util"
 )
 
 var _ = Describe("Container spec renderer", func() {
@@ -394,6 +395,43 @@ var _ = Describe("Container spec renderer", func() {
 
 			Expect(vsr.Mounts()).To(ContainElement(expectedMount))
 			Expect(vsr.Mounts()).NotTo(ContainElement(HaveField("SubPath", cbt.BackupNBDSubPath)))
+		})
+	})
+
+	Context("With compute /tmp", func() {
+		It("should not mount /tmp for a root VMI", func() {
+			vmi := &v1.VirtualMachineInstance{}
+
+			var err error
+			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withComputeTmp(vmi))
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(vsr.Volumes()).NotTo(ContainElement(HaveField("Name", computeTmpVolumeName)))
+			Expect(vsr.Mounts()).NotTo(ContainElement(HaveField("MountPath", "/tmp")))
+		})
+
+		It("should mount a writable, dedicated /tmp emptyDir for a non-root VMI", func() {
+			vmi := &v1.VirtualMachineInstance{
+				Status: v1.VirtualMachineInstanceStatus{
+					RuntimeUser: uint64(util.NonRootUID),
+				},
+			}
+
+			var err error
+			vsr, err = NewVolumeRenderer(false, make(map[string]string), namespace, ephemeralDisk, containerDisk, virtShareDir, withComputeTmp(vmi))
+			Expect(err).NotTo(HaveOccurred())
+
+			expectedVolume := k8sv1.Volume{
+				Name:     computeTmpVolumeName,
+				EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			}
+			Expect(vsr.Volumes()).To(ContainElement(expectedVolume))
+
+			expectedMount := k8sv1.VolumeMount{
+				Name:      computeTmpVolumeName,
+				MountPath: "/tmp",
+			}
+			Expect(vsr.Mounts()).To(ContainElement(expectedMount))
 		})
 	})
 })

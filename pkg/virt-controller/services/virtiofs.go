@@ -122,6 +122,7 @@ func generateContainerFromVolume(volume *v1.Volume, image string, resources k8sv
 			RunAsGroup:               new(int64(util.NonRootUID)),
 			RunAsNonRoot:             new(true),
 			AllowPrivilegeEscalation: new(false),
+			ReadOnlyRootFilesystem:   new(true),
 			Capabilities: &k8sv1.Capabilities{
 				Drop: []k8sv1.Capability{
 					"ALL",

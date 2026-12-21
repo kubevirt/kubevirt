@@ -85,9 +85,11 @@ var _ = Describe("virtiofs container", func() {
 		// PV
 		Expect(container[0].SecurityContext.RunAsNonRoot).To(HaveValue(BeTrue()))
 		Expect(container[0].SecurityContext.AllowPrivilegeEscalation).To(HaveValue(BeFalse()))
+		Expect(container[0].SecurityContext.ReadOnlyRootFilesystem).To(HaveValue(BeTrue()))
 		// Secret
 		Expect(container[1].SecurityContext.RunAsNonRoot).To(HaveValue(BeTrue()))
 		Expect(container[1].SecurityContext.AllowPrivilegeEscalation).To(HaveValue(BeFalse()))
+		Expect(container[1].SecurityContext.ReadOnlyRootFilesystem).To(HaveValue(BeTrue()))
 	})
 
 	It("should default imagePullPolicy to PullIfNotPresent when not configured", func() {

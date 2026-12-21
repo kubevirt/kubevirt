@@ -20,21 +20,22 @@ const (
 )
 
 type ContainerSpecRenderer struct {
-	imgPullPolicy     k8sv1.PullPolicy
-	launcherImg       string
-	name              string
-	userID            int64
-	volumeDevices     []k8sv1.VolumeDevice
-	volumeMounts      []k8sv1.VolumeMount
-	sharedFilesystems []string
-	resources         k8sv1.ResourceRequirements
-	liveninessProbe   *k8sv1.Probe
-	readinessProbe    *k8sv1.Probe
-	ports             []k8sv1.ContainerPort
-	capabilities      *k8sv1.Capabilities
-	command           []string
-	args              []string
-	extraEnvVars      []k8sv1.EnvVar
+	imgPullPolicy          k8sv1.PullPolicy
+	launcherImg            string
+	name                   string
+	userID                 int64
+	volumeDevices          []k8sv1.VolumeDevice
+	volumeMounts           []k8sv1.VolumeMount
+	sharedFilesystems      []string
+	resources              k8sv1.ResourceRequirements
+	liveninessProbe        *k8sv1.Probe
+	readinessProbe         *k8sv1.Probe
+	ports                  []k8sv1.ContainerPort
+	capabilities           *k8sv1.Capabilities
+	command                []string
+	args                   []string
+	extraEnvVars           []k8sv1.EnvVar
+	readOnlyRootFilesystem bool
 }
 
 type Option func(*ContainerSpecRenderer)
@@ -56,7 +57,7 @@ func (csr *ContainerSpecRenderer) Render() k8sv1.Container {
 		Name:                     csr.name,
 		Image:                    csr.launcherImg,
 		ImagePullPolicy:          csr.imgPullPolicy,
-		SecurityContext:          securityContext(csr.userID, csr.capabilities),
+		SecurityContext:          securityContext(csr.userID, csr.capabilities, csr.readOnlyRootFilesystem),
 		Command:                  csr.command,
 		VolumeDevices:            csr.volumeDevices,
 		VolumeMounts:             csr.volumeMounts,
@@ -116,6 +117,12 @@ func WithDropALLCapabilities() Option {
 		} else {
 			renderer.capabilities.Drop = []k8sv1.Capability{"ALL"}
 		}
+	}
+}
+
+func WithReadOnlyRootFilesystem() Option {
+	return func(renderer *ContainerSpecRenderer) {
+		renderer.readOnlyRootFilesystem = true
 	}
 }
 
@@ -209,7 +216,7 @@ func xdgEnvironmentVariables() []k8sv1.EnvVar {
 	}
 }
 
-func securityContext(userId int64, requiredCapabilities *k8sv1.Capabilities) *k8sv1.SecurityContext {
+func securityContext(userId int64, requiredCapabilities *k8sv1.Capabilities, readOnlyRootFilesystem bool) *k8sv1.SecurityContext {
 	isNonRoot := userId != 0
 	context := &k8sv1.SecurityContext{
 		RunAsUser:    &userId,
@@ -220,6 +227,15 @@ func securityContext(userId int64, requiredCapabilities *k8sv1.Capabilities) *k8
 	if isNonRoot {
 		context.RunAsGroup = &userId
 		context.AllowPrivilegeEscalation = new(false)
+	}
+
+	// Non-root execution and a read-only root filesystem are independent
+	// settings: it's up to each caller to only request the latter for a
+	// container it has verified doesn't need to write outside its mounts
+	// (e.g. root-mode compute writes libvirt/qemu state to paths baked into
+	// the image, so it must not request this setting).
+	if readOnlyRootFilesystem {
+		context.ReadOnlyRootFilesystem = new(true)
 	}
 
 	return context

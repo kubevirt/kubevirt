@@ -47,6 +47,40 @@ var _ = Describe("Container spec renderer", func() {
 					},
 				))
 		})
+
+		It("should not set readOnlyRootFilesystem unless explicitly requested, since not every non-root container (e.g. a hook sidecar) can tolerate it", func() {
+			Expect(specRenderer.Render().SecurityContext.ReadOnlyRootFilesystem).To(BeNil())
+		})
+	})
+
+	Context("with non root user and read-only root filesystem options", func() {
+		BeforeEach(func() {
+			specRenderer = NewContainerSpecRenderer(containerName, img, pullPolicy, WithCommand(exampleCommand), WithNonRoot(nonRootUser), WithReadOnlyRootFilesystem())
+		})
+
+		It("should set readOnlyRootFilesystem to true", func() {
+			Expect(specRenderer.Render().SecurityContext.ReadOnlyRootFilesystem).To(HaveValue(BeTrue()))
+		})
+	})
+
+	Context("without non root user option", func() {
+		BeforeEach(func() {
+			specRenderer = NewContainerSpecRenderer(containerName, img, pullPolicy, WithCommand(exampleCommand))
+		})
+
+		It("should not set readOnlyRootFilesystem for a root container when it wasn't explicitly requested", func() {
+			Expect(specRenderer.Render().SecurityContext.ReadOnlyRootFilesystem).To(BeNil())
+		})
+	})
+
+	Context("with read-only root filesystem option but without non root user option", func() {
+		BeforeEach(func() {
+			specRenderer = NewContainerSpecRenderer(containerName, img, pullPolicy, WithCommand(exampleCommand), WithReadOnlyRootFilesystem())
+		})
+
+		It("should still set readOnlyRootFilesystem, since the renderer honors the explicit option independently of UID and it's up to the caller to only request it for a container verified safe for it", func() {
+			Expect(specRenderer.Render().SecurityContext.ReadOnlyRootFilesystem).To(HaveValue(BeTrue()))
+		})
 	})
 
 	Context("vmi capabilities", func() {
