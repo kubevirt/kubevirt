@@ -11,6 +11,7 @@ pkg/filewatcher
 pkg/grpcserver
 pkg/handler-launcher-com/cmd
 pkg/handler-launcher-com/notify
+pkg/healthz
 pkg/hooks
 pkg/hypervisor
 pkg/ignition
