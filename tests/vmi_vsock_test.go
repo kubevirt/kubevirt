@@ -45,6 +45,7 @@ import (
 	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/exec"
 	"kubevirt.io/kubevirt/tests/flags"
+	"kubevirt.io/kubevirt/tests/framework/checks"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/libmigration"
 	"kubevirt.io/kubevirt/tests/libnet"
@@ -92,6 +93,9 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 	})
 
 	It("should retain the CID for a live migration target", decorators.RequiresTwoSchedulableNodes, func() {
+		if checks.IsRunningOnKindInfra() {
+			Skip("VSOCK live migration test on KinD infrastructure causes CID conflict because both nodes share same host kernel.")
+		}
 		By("Creating a VMI with VSOCK enabled")
 		vmi := libvmifact.NewFedora(libnet.WithMasqueradeNetworking(), libvmi.WithAutoattachVSOCK(true))
 		vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
