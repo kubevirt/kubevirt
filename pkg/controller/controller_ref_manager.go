@@ -218,11 +218,9 @@ func NewVirtualMachineControllerRefManager(
 	canAdopt func() error,
 ) *VirtualMachineControllerRefManager {
 	return &VirtualMachineControllerRefManager{
-		BaseControllerRefManager: BaseControllerRefManager{
-			Controller:   controller,
-			Selector:     selector,
-			CanAdoptFunc: canAdopt,
-		},
+		Controller:            controller,
+		Selector:              selector,
+		CanAdoptFunc:          canAdopt,
 		controllerKind:        controllerKind,
 		virtualMachineControl: virtualMachineControl,
 	}
