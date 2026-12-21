@@ -156,36 +156,6 @@ func SetDefaults_Probe(probe *Probe) {
 	}
 }
 
-func DefaultBridgeNetworkInterface() *Interface {
-	iface := &Interface{
-		Name: "default",
-		InterfaceBindingMethod: InterfaceBindingMethod{
-			Bridge: &InterfaceBridge{},
-		},
-	}
-	return iface
-}
-
-func DefaultMasqueradeNetworkInterface() *Interface {
-	iface := &Interface{
-		Name: "default",
-		InterfaceBindingMethod: InterfaceBindingMethod{
-			Masquerade: &InterfaceMasquerade{},
-		},
-	}
-	return iface
-}
-
-func DefaultPodNetwork() *Network {
-	defaultNet := &Network{
-		Name: "default",
-		NetworkSource: NetworkSource{
-			Pod: &PodNetwork{},
-		},
-	}
-	return defaultNet
-}
-
 func t(v bool) *bool {
 	return &v
 }
