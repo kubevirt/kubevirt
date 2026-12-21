@@ -193,8 +193,8 @@ type VirtualMachineInstanceSpec struct {
 	// will be made available to the domain which consumes them
 	// by name.
 	//
-	// This field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA,
-	// or NetworkDevicesWithDRA is enabled.
+	// Claims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA
+	// feature-gate respectively.
 	//
 	// +listType=map
 	// +listMapKey=name
