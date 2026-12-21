@@ -482,8 +482,8 @@ var _ = Describe("Converter", func() {
 				},
 			}
 
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
+			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithBridgeBinding())}
 
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				UUID:   "e4686d2c-6e8d-4335-b8fd-81bee22f4814",
@@ -1691,10 +1691,10 @@ var _ = Describe("Converter", func() {
 		It("Should set domain interface state down", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(),
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()),
 			}
 			vmi.Spec.Domain.Devices.Interfaces[0].State = v1.InterfaceStateLinkDown
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 
 			domain := vmiToDomain(vmi, c)
 			Expect(domain).ToNot(BeNil())
@@ -1704,9 +1704,9 @@ var _ = Describe("Converter", func() {
 		It("Should set domain interface source correctly for multus", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(),
-				*v1.DefaultBridgeNetworkInterface(),
-				*v1.DefaultBridgeNetworkInterface(),
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()),
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()),
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()),
 			}
 			vmi.Spec.Domain.Devices.Interfaces[0].Name = netName1
 			vmi.Spec.Domain.Devices.Interfaces[1].Name = netName2
@@ -1736,8 +1736,8 @@ var _ = Describe("Converter", func() {
 		It("Should set domain interface source correctly for default multus", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(),
-				*v1.DefaultBridgeNetworkInterface(),
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()),
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()),
 			}
 			vmi.Spec.Domain.Devices.Interfaces[0].Name = netName1
 			vmi.Spec.Domain.Devices.Interfaces[1].Name = netName2
@@ -1760,17 +1760,17 @@ var _ = Describe("Converter", func() {
 		})
 		It("should allow setting boot order", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			iface1 := v1.DefaultBridgeNetworkInterface()
-			iface2 := v1.DefaultBridgeNetworkInterface()
-			net1 := v1.DefaultPodNetwork()
-			net2 := v1.DefaultPodNetwork()
+			iface1 := libvmi.NewInterface("default", libvmi.WithBridgeBinding())
+			iface2 := libvmi.NewInterface("default", libvmi.WithBridgeBinding())
+			net1 := libvmi.PodNetwork("default")
+			net2 := libvmi.PodNetwork("default")
 			iface1.Name = netName1
 			iface2.Name = netName2
 			bootOrder := uint(1)
 			iface1.BootOrder = &bootOrder
 			net1.Name = netName1
 			net2.Name = netName2
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*iface1, *iface2}
+			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{iface1, iface2}
 			vmi.Spec.Networks = []v1.Network{*net1, *net2}
 			domain := vmiToDomain(vmi, c)
 			Expect(domain).ToNot(BeNil())
@@ -1783,7 +1783,7 @@ var _ = Describe("Converter", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 
 			iface1 := v1.Interface{Name: netName1, Masquerade: &v1.InterfaceMasquerade{}}
-			net1 := v1.DefaultPodNetwork()
+			net1 := libvmi.PodNetwork("default")
 			net1.Name = netName1
 
 			vmi.Spec.Networks = []v1.Network{*net1}
@@ -1798,10 +1798,10 @@ var _ = Describe("Converter", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 
 			iface1 := v1.Interface{Name: netName1, Masquerade: &v1.InterfaceMasquerade{}}
-			net1 := v1.DefaultPodNetwork()
+			net1 := libvmi.PodNetwork("default")
 			net1.Name = netName1
 
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{iface1, *v1.DefaultBridgeNetworkInterface()}
+			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{iface1, libvmi.NewInterface("default", libvmi.WithBridgeBinding())}
 			vmi.Spec.Domain.Devices.Interfaces[1].Name = "red1"
 
 			vmi.Spec.Networks = []v1.Network{*net1,
@@ -1821,7 +1821,7 @@ var _ = Describe("Converter", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 
 			iface1 := v1.Interface{Name: netName1, Binding: &v1.PluginBinding{Name: bindingName}}
-			net1 := v1.DefaultPodNetwork()
+			net1 := libvmi.PodNetwork("default")
 			net1.Name = netName1
 
 			vmi.Spec.Networks = []v1.Network{*net1}
@@ -1839,7 +1839,7 @@ var _ = Describe("Converter", func() {
 			name1 := "Name"
 
 			iface1 := v1.Interface{Name: name1, Binding: &v1.PluginBinding{Name: bindingName}}
-			net1 := v1.DefaultPodNetwork()
+			net1 := libvmi.PodNetwork("default")
 			net1.Name = name1
 
 			vmi.Spec.Networks = []v1.Network{*net1}
@@ -3178,8 +3178,8 @@ var _ = Describe("Converter", func() {
 				Namespace: "mynamespace",
 			}
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
+			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithBridgeBinding())}
 
 			vmi.Spec.Domain.Devices.NetworkInterfaceMultiQueue = new(true)
 			vmi.Spec.Domain.Resources.Requests = k8sv1.ResourceList{
@@ -3763,10 +3763,10 @@ var _ = Describe("Converter", func() {
 			nonVirtioIface := v1.Interface{Name: "red", Model: "e1000"}
 			secondaryNetwork := v1.Network{Name: "red"}
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(), nonVirtioIface,
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()), nonVirtioIface,
 			}
 			vmi.Spec.Networks = []v1.Network{
-				*v1.DefaultPodNetwork(), secondaryNetwork,
+				*libvmi.PodNetwork("default"), secondaryNetwork,
 			}
 			vmi.Spec.Domain.LaunchSecurity = &v1.LaunchSecurity{
 				SEV: &v1.SEV{},
@@ -3880,7 +3880,7 @@ var _ = Describe("Converter", func() {
 			virtioIface := v1.Interface{Name: "red", Model: "virtio"}
 			secondaryNetwork := v1.Network{Name: "red"}
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(), virtioIface,
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()), virtioIface,
 			}
 			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
 				{
@@ -3899,7 +3899,7 @@ var _ = Describe("Converter", func() {
 				},
 			}
 			vmi.Spec.Networks = []v1.Network{
-				*v1.DefaultPodNetwork(), secondaryNetwork,
+				*libvmi.PodNetwork("default"), secondaryNetwork,
 			}
 			vmi.Spec.Architecture = s390x
 			vmi.Spec.Domain.LaunchSecurity = &v1.LaunchSecurity{}
@@ -3962,10 +3962,10 @@ var _ = Describe("Converter", func() {
 			nonVirtioIface := v1.Interface{Name: "red", Model: "e1000"}
 			secondaryNetwork := v1.Network{Name: "red"}
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
-				*v1.DefaultBridgeNetworkInterface(), nonVirtioIface,
+				libvmi.NewInterface("default", libvmi.WithBridgeBinding()), nonVirtioIface,
 			}
 			vmi.Spec.Networks = []v1.Network{
-				*v1.DefaultPodNetwork(), secondaryNetwork,
+				*libvmi.PodNetwork("default"), secondaryNetwork,
 			}
 			vmi.Spec.Domain.LaunchSecurity = &v1.LaunchSecurity{
 				TDX: &v1.TDX{},

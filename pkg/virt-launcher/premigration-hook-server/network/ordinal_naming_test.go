@@ -27,8 +27,6 @@ import (
 
 	"libvirt.org/go/libvirtxml"
 
-	v1 "kubevirt.io/api/core/v1"
-
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/premigration-hook-server/network"
 )
@@ -57,8 +55,8 @@ var _ = Describe("UpgradeOrdinalNamingScheme", func() {
 
 	It("should do nothing if there is only a primary interface with a tap based binding", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		existingIfaces := []libvirtxml.DomainInterface{
@@ -76,10 +74,10 @@ var _ = Describe("UpgradeOrdinalNamingScheme", func() {
 
 	It("should do nothing if there are secondary networks with hashed naming scheme", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetwork1Name, libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetwork2Name, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetwork1Name, secondaryNetwork1NADName)),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetwork2Name, secondaryNetwork2NADName)),
 		)
@@ -101,10 +99,10 @@ var _ = Describe("UpgradeOrdinalNamingScheme", func() {
 
 	It("should convert the ordinal to hashed naming scheme", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetwork1Name, libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetwork2Name, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetwork1Name, secondaryNetwork1NADName)),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetwork2Name, secondaryNetwork2NADName)),
 		)
