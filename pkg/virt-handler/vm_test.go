@@ -2782,8 +2782,8 @@ var _ = Describe("VirtualMachineInstance", func() {
 			strategy := v1.EvictionStrategyLiveMigrate
 			vmi.Spec.EvictionStrategy = &strategy
 
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithBridgeBinding())}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 
 			conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
 			controller.updateLiveMigrationConditions(vmi, conditionManager)
