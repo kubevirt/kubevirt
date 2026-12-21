@@ -484,12 +484,28 @@ func NewDomainFromName(name string, vmiUID types.UID) *api.Domain {
 	return domain
 }
 
+// maxCoreConfValue formats RLIMIT_CORE for qemu.conf: "unlimited" or an unquoted byte count.
+func maxCoreConfValue(max uint64) string {
+	if max == unix.RLIM_INFINITY {
+		return `"unlimited"`
+	}
+	return strconv.FormatUint(max, 10)
+}
+
 func configureQemuConf(qemuFilename string) (err error) {
 	qemuConf, err := os.OpenFile(qemuFilename, os.O_APPEND|os.O_WRONLY, 0644)
 	if err != nil {
 		return err
 	}
 	defer util.CloseIOAndCheckErr(qemuConf, &err)
+
+	var rlim unix.Rlimit
+	if err = unix.Getrlimit(unix.RLIMIT_CORE, &rlim); err != nil {
+		return err
+	}
+	if _, err = qemuConf.WriteString("max_core = " + maxCoreConfValue(rlim.Max) + "\n"); err != nil {
+		return err
+	}
 
 	// If hugepages exist, tell libvirt about them
 	_, err = os.Stat("/dev/hugepages")
