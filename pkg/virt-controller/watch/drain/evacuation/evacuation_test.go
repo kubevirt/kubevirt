@@ -387,6 +387,18 @@ var _ = Describe("Evacuation", func() {
 		})
 	})
 
+	Context("node informer event handlers", func() {
+		It("should enqueue the node when its delete notification is a tombstone", func() {
+			node := newNode("testnode")
+
+			controller.deleteNode(cache.DeletedFinalStateUnknown{Key: node.Name, Obj: node})
+
+			Expect(controller.Queue.Len()).To(Equal(1))
+			key, _ := controller.Queue.Get()
+			Expect(key).To(Equal(node.Name))
+		})
+	})
+
 	AfterEach(func() {
 		// Ensure that we add checks for expected events to every test
 		Expect(recorder.Events).To(BeEmpty())
