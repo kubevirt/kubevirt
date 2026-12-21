@@ -111,12 +111,7 @@ var _ = Describe("Notify", func() {
 			)
 		})
 
-		// virt-launcher stores the VMI UID once the domain is defined
-		metadataCache := func() *metadata.Cache {
-			mc := metadata.NewCache()
-			mc.UID.Set("1234")
-			return mc
-		}
+		metadataCache := func() *metadata.Cache { return metadata.NewCache("1234") }
 
 		Context("server", func() {
 			DescribeTable("should accept Domain notify events", func(state libvirt.DomainState, event libvirt.DomainEventType, kubevirtState api.LifeCycle, kubeEventType watch.EventType) {
@@ -368,8 +363,7 @@ var _ = Describe("Notify", func() {
 			vmi.UID = "1234"
 			vmiStore.Add(vmi)
 
-			metadataCache := metadata.NewCache()
-			metadataCache.UID.Set("1234")
+			metadataCache := metadata.NewCache("1234")
 			interfaceStatus := []api.InterfaceStatus{{Ip: "10.0.0.1", InterfaceName: "eth0"}}
 			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent, interfaceStatus, nil, vmi, nil, metadataCache, false)
 
@@ -409,7 +403,7 @@ var _ = Describe("Notify", func() {
 			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE}, nil)
 			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DOMAIN_JOB_STATS_COMPLETED|libvirt.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&domainJobInfo, nil)
 
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			metadataCache.Backup.Store(api.BackupMetadata{Name: "test-backup", JobStarted: true})
 			libvirtEvent := libvirtEvent{
 				JobCompletedEvent: &libvirt.DomainEventJobCompleted{
@@ -432,7 +426,7 @@ var _ = Describe("Notify", func() {
 				DowntimeSet: true,
 				Downtime:    150,
 			}
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			metadataCache.Migration.Store(api.MigrationMetadata{UID: "migration-1"})
 
 			storeCompletedMigrationStats(&domainJobInfo, metadataCache)
@@ -448,7 +442,7 @@ var _ = Describe("Notify", func() {
 			domainJobInfo := libvirt.DomainJobInfo{
 				Operation: libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
 			}
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			metadataCache.Migration.Store(api.MigrationMetadata{UID: "migration-1"})
 
 			storeCompletedMigrationStats(&domainJobInfo, metadataCache)
@@ -458,7 +452,7 @@ var _ = Describe("Notify", func() {
 		})
 
 		It("should not persist stats without migration metadata", func() {
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 
 			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
 
@@ -469,7 +463,7 @@ var _ = Describe("Notify", func() {
 		DescribeTable("should attach completed stats only to their outgoing migration", func(
 			captured api.MigrationMetadata, outgoing *api.MigrationMetadata, stats api.CompletedMigrationStats, attach bool,
 		) {
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			metadataCache.Migration.Store(captured)
 			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: stats.DowntimeSet, Downtime: stats.Downtime}, metadataCache)
 			// A cache update after the outgoing snapshot was taken must not change the association.
@@ -514,7 +508,7 @@ var _ = Describe("Notify", func() {
 		)
 
 		It("should clear completed stats from a reused domain after the cache is reset", func() {
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			migration := api.MigrationMetadata{UID: "migration-1"}
 			metadataCache.Migration.Store(migration)
 			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
@@ -531,7 +525,7 @@ var _ = Describe("Notify", func() {
 		})
 
 		DescribeTable("should not publish stale downtime without matching authoritative metadata", func(migration *api.MigrationMetadata) {
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			previous := api.MigrationMetadata{UID: "migration-1"}
 			stats := api.CompletedMigrationStats{DowntimeSet: true, Downtime: 150}
 			if migration != nil {
@@ -563,8 +557,7 @@ var _ = Describe("Notify", func() {
 		)
 
 		It("should include migration results updated while domain XML is being read", func() {
-			metadataCache := metadata.NewCache()
-			metadataCache.UID.Set("1234")
+			metadataCache := metadata.NewCache("1234")
 			start := metav1.NewTime(time.Unix(100, 0))
 			end := metav1.NewTime(time.Unix(200, 0))
 			metadataCache.Migration.Store(api.MigrationMetadata{UID: "migration-1", StartTimestamp: &start})
@@ -610,8 +603,7 @@ var _ = Describe("Notify", func() {
 				mockLib.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(string(x), xmlError).Times(2)
 				mockLib.DomainEXPECT().Free().Times(2)
 			}
-			metadataCache := metadata.NewCache()
-			metadataCache.UID.Set("1234")
+			metadataCache := metadata.NewCache("1234")
 			backup := api.BackupMetadata{Name: "existing-backup", Completed: true}
 			metadataCache.Backup.Set(backup)
 			start := metav1.NewTime(time.Unix(100, 0))
@@ -756,7 +748,7 @@ var _ = Describe("Notify", func() {
 			eventType := "Warning"
 			eventReason := "IOerror"
 			eventMessage := "VM Paused due to not enough space on volume: "
-			metadataCache := metadata.NewCache()
+			metadataCache := metadata.NewCache("")
 			e.eventCallback(mockLibvirt.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent, nil, nil, vmi, nil, metadataCache, false)
 			Expect(recorder.Events).To(Receive(Equal(fmt.Sprintf("%s %s %s involvedObject{kind=VirtualMachineInstance,apiVersion=kubevirt.io/v1}", eventType, eventReason, eventMessage))))
 		})
@@ -768,7 +760,7 @@ var _ = Describe("Notify", func() {
 				vmi.UID = "1234"
 				vmiStore.Add(vmi)
 
-				cache := metadata.NewCache()
+				cache := metadata.NewCache("")
 
 				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
 
@@ -782,7 +774,7 @@ var _ = Describe("Notify", func() {
 				vmi.UID = "1234"
 				vmiStore.Add(vmi)
 
-				cache := metadata.NewCache()
+				cache := metadata.NewCache("")
 
 				e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
 
@@ -797,7 +789,7 @@ var _ = Describe("Notify", func() {
 				vmi.UID = "1234"
 				vmiStore.Add(vmi)
 
-				cache := metadata.NewCache()
+				cache := metadata.NewCache("")
 
 				e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_CRASHLOADED), false)
 
@@ -806,7 +798,7 @@ var _ = Describe("Notify", func() {
 			})
 
 			It("should return nil when VMI is nil", func() {
-				cache := metadata.NewCache()
+				cache := metadata.NewCache("")
 				panicInfo := e.handleGuestPanicEvent(client, nil, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
 				Expect(panicInfo).To(BeNil())
 			})
@@ -817,7 +809,7 @@ var _ = Describe("Notify", func() {
 				vmi.UID = "1234"
 				vmiStore.Add(vmi)
 
-				cache := metadata.NewCache()
+				cache := metadata.NewCache("")
 				cache.GuestPanicHandled.Set(true)
 
 				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)

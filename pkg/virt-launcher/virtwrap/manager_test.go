@@ -149,7 +149,7 @@ var _ = Describe("Manager", func() {
 		testEphemeralDiskDir = fmt.Sprintf("fake-ephemeral-disk-%d", GinkgoRandomSeed())
 		ctrl = gomock.NewController(GinkgoT())
 		mockLibvirt = testing.NewLibvirt(ctrl)
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 		mockLibvirt.DomainEXPECT().GetBlockInfo(gomock.Any(), gomock.Any()).AnyTimes().Return(&libvirt.DomainBlockInfo{Capacity: 0}, nil)
 		topology = &cmdv1.Topology{
 			NumaCells: []*cmdv1.Cell{

@@ -32,7 +32,7 @@ var _ = Describe("Metadata", func() {
 	var metadataCache *metadata.Cache
 
 	BeforeEach(func() {
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 	})
 
 	It("Load uninitialized data", func() {

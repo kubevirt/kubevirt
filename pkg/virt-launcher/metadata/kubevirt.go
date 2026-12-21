@@ -28,9 +28,8 @@ import (
 // data structure as a whole.
 // It is recommended to use individual loaders when possible.
 func LoadKubevirtMetadata(metadataCache *Cache) api.KubeVirtMetadata {
-	var kubevirtMetadata api.KubeVirtMetadata
-	if value, exists := metadataCache.UID.Load(); exists {
-		kubevirtMetadata.UID = value
+	kubevirtMetadata := api.KubeVirtMetadata{
+		UID: metadataCache.UID,
 	}
 	if value, exists := metadataCache.GracePeriod.Load(); exists {
 		kubevirtMetadata.GracePeriod = &value

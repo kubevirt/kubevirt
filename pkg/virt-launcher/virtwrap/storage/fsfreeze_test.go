@@ -68,7 +68,7 @@ var _ = Describe("FSFreeze", func() {
 		ctrl = gomock.NewController(GinkgoT())
 		mockConn = cli.NewMockConnection(ctrl)
 		mockDomain = cli.NewMockVirDomain(ctrl)
-		metadataCache = metadata.NewCache()
+		metadataCache = metadata.NewCache("")
 		manager = NewStorageManager(mockConn, metadataCache)
 		testDomainName = fmt.Sprintf("%s_%s", testNamespace, testVmName)
 	})
