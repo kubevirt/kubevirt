@@ -237,13 +237,11 @@ func generateKernelBootContainerHelper(vmi *v1.VirtualMachineInstance, config co
 
 	kernelBootVolume := v1.Volume{
 		Name: KernelBootVolumeName,
-		VolumeSource: v1.VolumeSource{
-			ContainerDisk: &v1.ContainerDiskSource{
-				Image:           kernelBootContainer.Image,
-				ImagePullSecret: kernelBootContainer.ImagePullSecret,
-				Path:            "/",
-				ImagePullPolicy: kernelBootContainer.ImagePullPolicy,
-			},
+		ContainerDisk: &v1.ContainerDiskSource{
+			Image:           kernelBootContainer.Image,
+			ImagePullSecret: kernelBootContainer.ImagePullSecret,
+			Path:            "/",
+			ImagePullPolicy: kernelBootContainer.ImagePullPolicy,
 		},
 	}
 
@@ -497,8 +495,8 @@ func CreateImageVolumeInitContainer(vmi *v1.VirtualMachineInstance, config conta
 		Resources:       resources,
 		SecurityContext: &kubev1.SecurityContext{
 			RunAsUser:                pointer.P(int64(util.NonRootUID)),
-			RunAsNonRoot:             pointer.P(true),
-			AllowPrivilegeEscalation: pointer.P(false),
+			RunAsNonRoot:             new(true),
+			AllowPrivilegeEscalation: new(false),
 			Capabilities: &kubev1.Capabilities{
 				Drop: []kubev1.Capability{"ALL"},
 			},

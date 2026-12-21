@@ -35,6 +35,7 @@ pkg/service
 pkg/storage/admitters
 pkg/storage/backend-storage
 pkg/storage/cbt
+pkg/storage/container-disk
 pkg/storage/diskimg
 pkg/storage/disksize
 pkg/storage/emptydisk
