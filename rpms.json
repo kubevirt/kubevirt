@@ -2767,7 +2767,8 @@
 			"name": "glibc-langpack-hi-0__2.34-295.el9.s390x",
 			"integrity": "sha256-Yw3r31I5HcHkjI8srawo6DxT20sjSUR8+GLjp4S9+Jo=",
 			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-hi-2.34-295.el9.s390x.rpm"
+				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-hi-2.34-295.el9.s390x.rpm",
+				"https://storage.googleapis.com/builddeps/630debdf52391dc1e48c8f2cadac28e83c53db4b2349447cf862e3a784bdf89a"
 			]
 		},
 		{
