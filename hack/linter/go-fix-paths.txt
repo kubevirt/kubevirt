@@ -38,6 +38,7 @@ pkg/storage/velero
 pkg/storage/virtiofs
 pkg/storage/vmispec
 pkg/storage/volumepath
+pkg/synchronization-controller
 pkg/synchronizer-com
 pkg/unsafepath
 pkg/util/cluster
