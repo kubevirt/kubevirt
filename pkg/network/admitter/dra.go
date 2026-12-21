@@ -29,25 +29,12 @@ import (
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 )
 
-type networkDRAConfigChecker interface {
-	NetworkDevicesWithDRAGateEnabled() bool
-}
-
 func validateNetworkDevicesWithDRA(
 	field *k8sfield.Path,
 	spec *v1.VirtualMachineInstanceSpec,
-	checker networkDRAConfigChecker,
 ) []metav1.StatusCause {
 	if !vmispec.HasDRANetwork(spec.Networks) {
 		return []metav1.StatusCause{}
-	}
-
-	if !checker.NetworkDevicesWithDRAGateEnabled() {
-		return []metav1.StatusCause{{
-			Type:    metav1.CauseTypeFieldValueInvalid,
-			Message: "vmi.spec.networks contains DRA networks but NetworkDevicesWithDRA feature gate is not enabled",
-			Field:   field.Child("networks").String(),
-		}}
 	}
 
 	var causes []metav1.StatusCause

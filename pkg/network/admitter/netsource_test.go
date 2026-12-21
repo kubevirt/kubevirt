@@ -98,7 +98,7 @@ var _ = Describe("Validate network source", func() {
 			libvmi.WithNetwork(libvmi.DRANetwork(draNetName, "claim1", "request1")),
 		)
 
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		causes := validator.Validate()
 		Expect(causes).To(BeEmpty())
 	})
@@ -116,7 +116,7 @@ var _ = Describe("Validate network source", func() {
 				}),
 			)
 
-			validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+			validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 			causes := validator.Validate()
 			Expect(causes).To(ContainElement(HaveField("Message", "should have only one network type")))
 		},
