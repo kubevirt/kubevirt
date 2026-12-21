@@ -21,6 +21,7 @@ package guestfs_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -28,6 +29,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	v1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
@@ -68,30 +70,33 @@ var _ = Describe("Guestfs shell", func() {
 			VolumeMode: &mode,
 		},
 	}
-	fakeCreateClientPVC := func(_ kubecli.KubevirtClient) (*guestfs.K8sClient, error) {
-		kubeClient = fake.NewSimpleClientset(pvc)
-		kubeClient.Fake.PrependReactor("get", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
-			podRunning := &v1.Pod{
-				Name:      "libguestfs-tools",
-				Namespace: testNamespace,
-				Status: v1.PodStatus{
-					Phase: v1.PodRunning,
-					ContainerStatuses: []v1.ContainerStatus{
-						{
-							Name: "virt",
-							State: v1.ContainerState{
-								Running: &v1.ContainerStateRunning{
-									StartedAt: metav1.Time{},
+	fakeCreateClientPVCWith := func(targetPVC *v1.PersistentVolumeClaim) func(kubecli.KubevirtClient) (*guestfs.K8sClient, error) {
+		return func(_ kubecli.KubevirtClient) (*guestfs.K8sClient, error) {
+			kubeClient = fake.NewSimpleClientset(targetPVC)
+			kubeClient.Fake.PrependReactor("get", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				podRunning := &v1.Pod{
+					Name:      "libguestfs-tools",
+					Namespace: testNamespace,
+					Status: v1.PodStatus{
+						Phase: v1.PodRunning,
+						ContainerStatuses: []v1.ContainerStatus{
+							{
+								Name: "virt",
+								State: v1.ContainerState{
+									Running: &v1.ContainerStateRunning{
+										StartedAt: metav1.Time{},
+									},
 								},
 							},
 						},
 					},
-				},
-			}
-			return true, podRunning, nil
-		})
-		return &guestfs.K8sClient{Client: kubeClient, VirtClient: kubevirtClient}, nil
+				}
+				return true, podRunning, nil
+			})
+			return &guestfs.K8sClient{Client: kubeClient, VirtClient: kubevirtClient}, nil
+		}
 	}
+	fakeCreateClientPVC := fakeCreateClientPVCWith(pvc)
 	fakeCreateClientPVCinUse := func(_ kubecli.KubevirtClient) (*guestfs.K8sClient, error) {
 		otherPod := &v1.Pod{
 			Name:      "test-pod",
@@ -137,10 +142,42 @@ var _ = Describe("Guestfs shell", func() {
 			guestfs.CreateClientFunc = guestfs.CreateClient
 		})
 
-		It("Successfully attach to PVC", func() {
-			guestfs.CreateClientFunc = fakeCreateClientPVC
-			Expect(testing.NewRepeatableVirtctlCommand(commandName, pvcName)()).To(Succeed())
-		})
+		DescribeTable("Successfully attach to PVC", func(volumeMode *v1.PersistentVolumeMode, expectBlock bool) {
+			pvcWithMode := &v1.PersistentVolumeClaim{
+				Name:      pvcName,
+				Namespace: testNamespace,
+				Spec: v1.PersistentVolumeClaimSpec{
+					VolumeMode: volumeMode,
+				},
+			}
+			var attachedPod *v1.Pod
+			guestfs.CreateAttacherFunc = func(_ *guestfs.K8sClient, p *v1.Pod, _ string) error {
+				attachedPod = p
+				return nil
+			}
+			guestfs.CreateClientFunc = fakeCreateClientPVCWith(pvcWithMode)
+			Expect(testing.NewRepeatableVirtctlCommand(commandName, pvcName, "--namespace", testNamespace)()).To(Succeed())
+			Expect(attachedPod).ToNot(BeNil())
+			Expect(attachedPod.Spec.Containers).To(HaveLen(1))
+			if expectBlock {
+				Expect(attachedPod.Spec.Containers[0].VolumeDevices).To(ContainElement(v1.VolumeDevice{
+					Name:       "volume",
+					DevicePath: "/dev/vda",
+				}))
+				Expect(attachedPod.Spec.Containers[0].VolumeMounts).ToNot(ContainElement(HaveField("Name", "volume")))
+			} else {
+				Expect(attachedPod.Spec.Containers[0].VolumeMounts).To(ContainElement(v1.VolumeMount{
+					Name:      "volume",
+					ReadOnly:  false,
+					MountPath: "/disk",
+				}))
+				Expect(attachedPod.Spec.Containers[0].VolumeDevices).To(BeEmpty())
+			}
+		},
+			Entry("with nil VolumeMode", (*v1.PersistentVolumeMode)(nil), false),
+			Entry("with Filesystem VolumeMode", new(v1.PersistentVolumeFilesystem), false),
+			Entry("with Block VolumeMode", new(v1.PersistentVolumeBlock), true),
+		)
 
 		It("PVC in use", func() {
 			guestfs.CreateClientFunc = fakeCreateClientPVCinUse
@@ -156,6 +193,20 @@ var _ = Describe("Guestfs shell", func() {
 			err := cmd()
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).Should(Equal(fmt.Sprintf("The PVC %s doesn't exist", pvcName)))
+		})
+
+		It("Propagates non-NotFound error when checking PVC existence", func() {
+			guestfs.CreateClientFunc = func(virtClient kubecli.KubevirtClient) (*guestfs.K8sClient, error) {
+				client, err := fakeCreateClient(virtClient)
+				Expect(err).ToNot(HaveOccurred())
+				kubeClient.Fake.PrependReactor("get", "persistentvolumeclaims", func(action k8stesting.Action) (bool, runtime.Object, error) {
+					return true, nil, k8serrors.NewForbidden(v1.Resource("persistentvolumeclaims"), pvcName, errors.New("forbidden"))
+				})
+				return client, nil
+			}
+			cmd := testing.NewRepeatableVirtctlCommand(commandName, pvcName, "--namespace", testNamespace)
+			err := cmd()
+			Expect(k8serrors.IsForbidden(err)).To(BeTrue())
 		})
 
 		It("UID cannot be used with root", func() {
