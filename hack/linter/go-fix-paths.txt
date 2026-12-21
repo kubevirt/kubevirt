@@ -38,6 +38,7 @@ pkg/storage/cbt
 pkg/storage/container-disk
 pkg/storage/export
 pkg/storage/memorydump
+pkg/storage/nbdclient
 pkg/storage/diskimg
 pkg/storage/disksize
 pkg/storage/emptydisk

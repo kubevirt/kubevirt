@@ -117,10 +117,8 @@ type singleContextMapper struct {
 
 func newSingleContextMapper(endOffset uint64) *singleContextMapper {
 	return &singleContextMapper{
-		extentCoalescer: extentCoalescer{
-			endOffset: endOffset,
-			desc:      allocDescription,
-		},
+		endOffset: endOffset,
+		desc:      allocDescription,
 	}
 }
 
@@ -171,10 +169,8 @@ type mergedContextMapper struct {
 
 func newMergedContextMapper(endOffset uint64) *mergedContextMapper {
 	return &mergedContextMapper{
-		extentCoalescer: extentCoalescer{
-			endOffset: endOffset,
-			desc:      mergedDescription,
-		},
+		endOffset: endOffset,
+		desc:      mergedDescription,
 	}
 }
 
@@ -375,10 +371,7 @@ type readChunk struct {
 func computeChunks(offset, length, chunkSize uint64) []readChunk {
 	chunks := make([]readChunk, 0, (length+chunkSize-1)/chunkSize)
 	for remaining := length; remaining > 0; {
-		size := chunkSize
-		if remaining < size {
-			size = remaining
-		}
+		size := min(remaining, chunkSize)
 		chunks = append(chunks, readChunk{offset: offset, length: size})
 		offset += size
 		remaining -= size
