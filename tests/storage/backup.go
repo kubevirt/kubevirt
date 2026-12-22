@@ -1666,6 +1666,79 @@ var _ = Describe("Backup with migration", func() {
 		Entry("[sig-storage] RWO backend storage", decorators.SigStorage, decorators.RequiresTwoSchedulableNodes, decorators.RequiresRWOFsVMStateStorageClass, decorators.RequiresRWXBlock,
 			corev1.ReadWriteOnce),
 	)
+
+	It("should live migrate after an unclean shutdown left a checkpoint bitmap inconsistent",
+		decorators.SigStorage, decorators.RequiresTwoSchedulableNodes, decorators.RequiresRWOFsVMStateStorageClass, decorators.RequiresRWXBlock, func() {
+			sc, foundSC := libstorage.GetRWXBlockStorageClass()
+			if !foundSC {
+				Fail("RWXBlock storage class not found")
+			}
+
+			dv := libdv.NewDataVolume(
+				libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
+				libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
+				libdv.WithStorage(
+					libdv.StorageWithStorageClass(sc),
+					libdv.StorageWithVolumeMode(corev1.PersistentVolumeBlock),
+					libdv.StorageWithReadWriteManyAccessMode(),
+					libdv.StorageWithVolumeSize(cd.AlpineVolumeSize),
+				),
+			)
+			vm = libstorage.RenderVMWithDataVolumeTemplate(dv,
+				libvmi.WithLabels(cbt.CBTLabel),
+				libvmi.WithRunStrategy(v1.RunStrategyAlways),
+			)
+
+			By("Creating VM with CBT label")
+			vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+			vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			firstBackupPVC := libstorage.CreateFSPVC("first-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+			secondBackupPVC := libstorage.CreateFSPVC("second-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+
+			By("Creating a backup, which adds a checkpoint bitmap")
+			tracker := createBackupTracker(virtClient, vm)
+			firstBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, firstBackupPVC.Name, tracker.Name, waitBackupSucceeded)
+			Expect(firstBackup.Status.CheckpointName).ToNot(BeNil())
+
+			By("Restarting the VM, which stores the bitmap in the overlay")
+			err = virtClient.VirtualMachine(vm.Namespace).Restart(context.Background(), vm.Name, &v1.RestartOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Eventually(matcher.ThisVMI(vmi), 5*time.Minute, time.Second).Should(matcher.BeRestarted(vmi.UID))
+			Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+			vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+			Expect(err).ToNot(HaveOccurred())
+			overlayPath := cbt.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])
+			overlayInfo, err := exec.ExecuteCommandOnPod(pod, "compute", []string{"qemu-img", "info", "-U", overlayPath})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(overlayInfo).To(ContainSubstring(*firstBackup.Status.CheckpointName))
+
+			By("Killing QEMU, which leaves the stored bitmap in use")
+			_, err = exec.ExecuteCommandOnPod(pod, "compute", []string{"pkill", "-9", "qemu-kvm"})
+			Expect(err).ToNot(HaveOccurred())
+			Eventually(matcher.ThisVMI(vmi), 5*time.Minute, time.Second).Should(matcher.BeRestarted(vmi.UID))
+			Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+			libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+			vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			By("Creating a backup, which adds a usable bitmap")
+			secondBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, secondBackupPVC.Name, tracker.Name, waitBackupSucceeded)
+			Expect(secondBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)),
+				"Backup should fall back to Full when the checkpoint bitmap was lost")
+
+			By("Performing live migration")
+			migration := libmigration.New(vmi.Name, vmi.Namespace)
+			libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(virtClient, migration)
+		})
 })
 
 func backupName(vmName string) string {
