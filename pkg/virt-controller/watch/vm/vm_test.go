@@ -3245,6 +3245,20 @@ var _ = Describe("VirtualMachine", func() {
 					map[string]string{selectedAnnotationKey: intitialValue},
 					0,
 				),
+				Entry("should turn the dirty rate metric opt-in on for a running VMI without extra configuration",
+					[]string{},
+					map[string]string{ignoredKey: anotherValue},
+					map[string]string{ignoredKey: anotherValue, v1.ContinuousDirtyRateMetricAnnotation: "true"},
+					map[string]string{ignoredKey: anotherValue, v1.ContinuousDirtyRateMetricAnnotation: "true"},
+					1,
+				),
+				Entry("should turn the dirty rate metric opt-in off again when removed from the VM template",
+					[]string{},
+					map[string]string{v1.ContinuousDirtyRateMetricAnnotation: "true", ignoredKey: anotherValue},
+					map[string]string{ignoredKey: anotherValue},
+					map[string]string{ignoredKey: anotherValue},
+					1,
+				),
 			)
 
 			DescribeTable("should sync selected dynamic labels from spec.template to vmi", func(additionalLauncherLabelsSync []string, existingLabels, updatedVMLabels, expectedVMILabels map[string]string, numExpectedPatches int) {
