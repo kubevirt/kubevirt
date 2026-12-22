@@ -21,7 +21,6 @@ package compute
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -29,7 +28,6 @@ import (
 	"github.com/onsi/gomega/gstruct"
 
 	policy "k8s.io/api/policy/v1"
-	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -46,11 +44,6 @@ import (
 
 var _ = Describe(SIG("Eviction", func() {
 	It("should not shutdown VM", func() {
-		const (
-			evictionErrorBufferSize = 5
-			evictionRetryInterval   = 500 * time.Millisecond
-		)
-
 		vmi := libvmifact.NewAlpine(
 			libvmi.WithEvictionStrategy(v1.EvictionStrategyExternal),
 			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
@@ -62,43 +55,20 @@ var _ = Describe(SIG("Eviction", func() {
 		pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
 		Expect(err).NotTo(HaveOccurred())
 
-		ctx := context.Background()
-		_, cancel := context.WithCancel(ctx)
-		defer cancel()
-		errChan := make(chan error)
-		errors := make(chan error, evictionErrorBufferSize)
-
-		go func() {
-			virtClient := kubevirt.Client()
-
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(evictionRetryInterval):
-				}
-
-				err := virtClient.CoreV1().Pods(pod.Namespace).EvictV1(ctx, &policy.Eviction{
-					Name:      pod.Name,
-					Namespace: pod.Namespace,
-					DeleteOptions: &metav1.DeleteOptions{
-						Preconditions: &metav1.Preconditions{
-							UID: &pod.UID,
-						},
-						GracePeriodSeconds: new(int64(0)),
+		evict := func() error {
+			return kubevirt.Client().CoreV1().Pods(pod.Namespace).EvictV1(context.Background(), &policy.Eviction{
+				Name:      pod.Name,
+				Namespace: pod.Namespace,
+				DeleteOptions: &metav1.DeleteOptions{
+					Preconditions: &metav1.Preconditions{
+						UID: &pod.UID,
 					},
-				})
-				if err != nil && !k8serrors.IsTooManyRequests(err) {
-					errChan <- err
-					return
-				}
-				select {
-				case errors <- err:
-				default:
-				}
+					GracePeriodSeconds: new(int64(0)),
+				},
+			})
+		}
 
-			}
-		}()
+		Expect(evict()).To(MatchError(ContainSubstring("Eviction triggered evacuation of VMI")))
 		Eventually(matcher.ThisVMI(vmi)).WithTimeout(time.Minute).WithPolling(20 * time.Second).Should(
 			gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 				"Status": gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
@@ -106,15 +76,10 @@ var _ = Describe(SIG("Eviction", func() {
 				}),
 			})),
 		)
-		Eventually(errors).WithTimeout(3 * time.Second).WithPolling(time.Second).
-			Should(Receive(MatchError(ContainSubstring("Eviction triggered evacuation of VMI"))))
-		for i := range 3 {
-			Eventually(errors).WithTimeout(3*time.Second).WithPolling(time.Second).
-				Should(Receive(MatchError(ContainSubstring("Evacuation in progress"))), fmt.Sprintf("Failed in iteration %d", i+1))
-		}
+		Consistently(evict).WithTimeout(2 * time.Second).WithPolling(500 * time.Millisecond).
+			Should(MatchError(ContainSubstring("Evacuation in progress")))
 
 		Expect(matcher.ThisVMI(vmi)()).To(matcher.BeRunning())
 		Expect(console.LoginToAlpine(vmi)).To(Succeed())
-		Expect(errChan).To(BeEmpty())
 	})
 }))
