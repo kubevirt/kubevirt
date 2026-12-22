@@ -1234,6 +1234,15 @@ var CRDsValidation map[string]string = map[string]string{
                       type: object
                   type: object
               type: object
+            hugepages:
+              description: Hugepages configures defaults for VMIs that request hugepages.
+              properties:
+                defaultMode:
+                  description: |-
+                    DefaultMode applies when a VMI requests hugepages without specifying a mode.
+                    Defaults to static. The transparent mode requires the THPMemoryBacking feature gate.
+                  type: string
+              type: object
             hypervisors:
               description: Hypervisors holds information regarding the hypervisor
                 configurations supported on this cluster.
@@ -8866,7 +8875,8 @@ var CRDsValidation map[string]string = map[string]string{
                             mode:
                               description: |-
                                 Mode specifies how hugepages are provided.
-                                static - (Default) use pre-allocated static hugepages on the node.
+                                If omitted, the cluster default applies, falling back to static.
+                                static - use pre-allocated static hugepages on the node.
                                 transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                                 Requires the THPMemoryBacking feature gate when set to transparent.
                               type: string
@@ -12026,7 +12036,8 @@ var CRDsValidation map[string]string = map[string]string{
                 mode:
                   description: |-
                     Mode specifies how hugepages are provided.
-                    static - (Default) use pre-allocated static hugepages on the node.
+                    If omitted, the cluster default applies, falling back to static.
+                    static - use pre-allocated static hugepages on the node.
                     transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                     Requires the THPMemoryBacking feature gate when set to transparent.
                   type: string
@@ -15536,7 +15547,8 @@ var CRDsValidation map[string]string = map[string]string{
                     mode:
                       description: |-
                         Mode specifies how hugepages are provided.
-                        static - (Default) use pre-allocated static hugepages on the node.
+                        If omitted, the cluster default applies, falling back to static.
+                        static - use pre-allocated static hugepages on the node.
                         transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                         Requires the THPMemoryBacking feature gate when set to transparent.
                       type: string
@@ -20161,7 +20173,8 @@ var CRDsValidation map[string]string = map[string]string{
                     mode:
                       description: |-
                         Mode specifies how hugepages are provided.
-                        static - (Default) use pre-allocated static hugepages on the node.
+                        If omitted, the cluster default applies, falling back to static.
+                        static - use pre-allocated static hugepages on the node.
                         transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                         Requires the THPMemoryBacking feature gate when set to transparent.
                       type: string
@@ -22782,7 +22795,8 @@ var CRDsValidation map[string]string = map[string]string{
                             mode:
                               description: |-
                                 Mode specifies how hugepages are provided.
-                                static - (Default) use pre-allocated static hugepages on the node.
+                                If omitted, the cluster default applies, falling back to static.
+                                static - use pre-allocated static hugepages on the node.
                                 transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                                 Requires the THPMemoryBacking feature gate when set to transparent.
                               type: string
@@ -24631,7 +24645,8 @@ var CRDsValidation map[string]string = map[string]string{
                 mode:
                   description: |-
                     Mode specifies how hugepages are provided.
-                    static - (Default) use pre-allocated static hugepages on the node.
+                    If omitted, the cluster default applies, falling back to static.
+                    static - use pre-allocated static hugepages on the node.
                     transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                     Requires the THPMemoryBacking feature gate when set to transparent.
                   type: string
@@ -28259,7 +28274,8 @@ var CRDsValidation map[string]string = map[string]string{
                                     mode:
                                       description: |-
                                         Mode specifies how hugepages are provided.
-                                        static - (Default) use pre-allocated static hugepages on the node.
+                                        If omitted, the cluster default applies, falling back to static.
+                                        static - use pre-allocated static hugepages on the node.
                                         transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                                         Requires the THPMemoryBacking feature gate when set to transparent.
                                       type: string
@@ -34246,7 +34262,8 @@ var CRDsValidation map[string]string = map[string]string{
                                         mode:
                                           description: |-
                                             Mode specifies how hugepages are provided.
-                                            static - (Default) use pre-allocated static hugepages on the node.
+                                            If omitted, the cluster default applies, falling back to static.
+                                            static - use pre-allocated static hugepages on the node.
                                             transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
                                             Requires the THPMemoryBacking feature gate when set to transparent.
                                           type: string

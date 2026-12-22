@@ -480,7 +480,8 @@ type Hugepages struct {
 	// PageSize specifies the hugepage size, for x86_64 architecture valid values are 1Gi and 2Mi.
 	PageSize string `json:"pageSize,omitempty"`
 	// Mode specifies how hugepages are provided.
-	// static - (Default) use pre-allocated static hugepages on the node.
+	// If omitted, the cluster default applies, falling back to static.
+	// static - use pre-allocated static hugepages on the node.
 	// transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
 	// Requires the THPMemoryBacking feature gate when set to transparent.
 	// +optional

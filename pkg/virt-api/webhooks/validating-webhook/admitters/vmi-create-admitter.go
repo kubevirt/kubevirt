@@ -2341,39 +2341,14 @@ func validateReservedOverheadMemlock(field *k8sfield.Path, spec *v1.VirtualMachi
 }
 
 func validateHugepagesMode(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []metav1.StatusCause {
-	var causes []metav1.StatusCause
-
 	if spec.Domain.Memory == nil || spec.Domain.Memory.Hugepages == nil {
-		return causes
+		return nil
 	}
 
 	hp := spec.Domain.Memory.Hugepages
 	modeField := field.Child("domain", "memory", "hugepages", "mode")
 
-	if hp.Mode != nil {
-		switch *hp.Mode {
-		case "", v1.HugepagesModeStatic, v1.HugepagesModeTransparent:
-		default:
-			causes = append(causes, metav1.StatusCause{
-				Type:    metav1.CauseTypeFieldValueInvalid,
-				Message: fmt.Sprintf("%s is not a valid hugepages mode", *hp.Mode),
-				Field:   modeField.String(),
-			})
-		}
-	}
-
-	if len(causes) > 0 {
-		return causes
-	}
-
-	if hp.Mode != nil && *hp.Mode == v1.HugepagesModeTransparent && !config.THPMemoryBackingEnabled() {
-		causes = append(causes, metav1.StatusCause{
-			Type:    metav1.CauseTypeFieldValueInvalid,
-			Message: fmt.Sprintf("%s feature gate is not enabled", featuregate.THPMemoryBacking),
-			Field:   modeField.String(),
-		})
-	}
-
+	causes := hugepages.ValidateMode(modeField.String(), hp.Mode, config.THPMemoryBackingEnabled())
 	if len(causes) != 0 || !hugepages.IsTransparent(hp) {
 		return causes
 	}

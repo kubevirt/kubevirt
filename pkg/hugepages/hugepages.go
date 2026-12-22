@@ -20,11 +20,36 @@
 package hugepages
 
 import (
+	"fmt"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "kubevirt.io/api/core/v1"
+
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 // TransparentNUMAAlignment is the unit in bytes used to split guest RAM across NUMA cells.
 const TransparentNUMAAlignment = 1024 * 1024
+
+// ValidateMode checks both per-VMI modes and the cluster default.
+func ValidateMode(field string, mode *v1.HugepagesMode, thpEnabled bool) []metav1.StatusCause {
+	if mode == nil {
+		return nil
+	}
+	var message string
+	switch *mode {
+	case "", v1.HugepagesModeStatic:
+		return nil
+	case v1.HugepagesModeTransparent:
+		if thpEnabled {
+			return nil
+		}
+		message = fmt.Sprintf("%s feature gate is not enabled", featuregate.THPMemoryBacking)
+	default:
+		message = fmt.Sprintf("%s is not a valid hugepages mode", *mode)
+	}
+	return []metav1.StatusCause{{Type: metav1.CauseTypeFieldValueInvalid, Field: field, Message: message}}
+}
 
 // EffectiveMode returns the hugepages mode for the VMI.
 // When unset, the mode is static (default k8s behavior).

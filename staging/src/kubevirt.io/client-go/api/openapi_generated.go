@@ -476,6 +476,7 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		corev1.HotplugVolumeSource{}.OpenAPIModelName():                                                   schema_kubevirtio_api_core_v1_HotplugVolumeSource(ref),
 		corev1.HotplugVolumeStatus{}.OpenAPIModelName():                                                   schema_kubevirtio_api_core_v1_HotplugVolumeStatus(ref),
 		corev1.Hugepages{}.OpenAPIModelName():                                                             schema_kubevirtio_api_core_v1_Hugepages(ref),
+		corev1.HugepagesConfiguration{}.OpenAPIModelName():                                                schema_kubevirtio_api_core_v1_HugepagesConfiguration(ref),
 		corev1.HyperVPassthrough{}.OpenAPIModelName():                                                     schema_kubevirtio_api_core_v1_HyperVPassthrough(ref),
 		corev1.HypervTimer{}.OpenAPIModelName():                                                           schema_kubevirtio_api_core_v1_HypervTimer(ref),
 		corev1.HypervisorConfiguration{}.OpenAPIModelName():                                               schema_kubevirtio_api_core_v1_HypervisorConfiguration(ref),
@@ -22847,7 +22848,27 @@ func schema_kubevirtio_api_core_v1_Hugepages(ref common.ReferenceCallback) commo
 					},
 					"mode": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Mode specifies how hugepages are provided. static - (Default) use pre-allocated static hugepages on the node. transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel. Requires the THPMemoryBacking feature gate when set to transparent.",
+							Description: "Mode specifies how hugepages are provided. If omitted, the cluster default applies, falling back to static. static - use pre-allocated static hugepages on the node. transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel. Requires the THPMemoryBacking feature gate when set to transparent.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func schema_kubevirtio_api_core_v1_HugepagesConfiguration(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "HugepagesConfiguration defines cluster-wide hugepage defaults.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"defaultMode": {
+						SchemaProps: spec.SchemaProps{
+							Description: "DefaultMode applies when a VMI requests hugepages without specifying a mode. Defaults to static. The transparent mode requires the THPMemoryBacking feature gate.",
 							Type:        []string{"string"},
 							Format:      "",
 						},
@@ -23951,6 +23972,12 @@ func schema_kubevirtio_api_core_v1_KubeVirtConfiguration(ref common.ReferenceCal
 							Ref:         ref(corev1.KSMConfiguration{}.OpenAPIModelName()),
 						},
 					},
+					"hugepages": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Hugepages configures defaults for VMIs that request hugepages.",
+							Ref:         ref(corev1.HugepagesConfiguration{}.OpenAPIModelName()),
+						},
+					},
 					"autoCPULimitNamespaceLabelSelector": {
 						SchemaProps: spec.SchemaProps{
 							Description: "When set, AutoCPULimitNamespaceLabelSelector will set a CPU limit on virt-launcher for VMIs running inside namespaces that match the label selector. The CPU limit will equal the number of requested vCPUs. This setting does not apply to VMIs with dedicated CPUs.",
@@ -24049,7 +24076,7 @@ func schema_kubevirtio_api_core_v1_KubeVirtConfiguration(ref common.ReferenceCal
 			},
 		},
 		Dependencies: []string{
-			resource.Quantity{}.OpenAPIModelName(), metav1.LabelSelector{}.OpenAPIModelName(), corev1.ArchConfiguration{}.OpenAPIModelName(), corev1.ChangedBlockTrackingSelectors{}.OpenAPIModelName(), corev1.CommonInstancetypesDeployment{}.OpenAPIModelName(), corev1.ConfidentialComputeConfiguration{}.OpenAPIModelName(), corev1.DeveloperConfiguration{}.OpenAPIModelName(), corev1.HypervisorConfiguration{}.OpenAPIModelName(), corev1.InstancetypeConfiguration{}.OpenAPIModelName(), corev1.KSMConfiguration{}.OpenAPIModelName(), corev1.LiveUpdateConfiguration{}.OpenAPIModelName(), corev1.MediatedDevicesConfiguration{}.OpenAPIModelName(), corev1.MigrationConfiguration{}.OpenAPIModelName(), corev1.MultiIOThreadAutoPolicy{}.OpenAPIModelName(), corev1.NetworkConfiguration{}.OpenAPIModelName(), corev1.PermittedHostDevices{}.OpenAPIModelName(), corev1.PersistentReservationConfiguration{}.OpenAPIModelName(), corev1.ReloadableComponentConfiguration{}.OpenAPIModelName(), corev1.SMBiosConfiguration{}.OpenAPIModelName(), corev1.SeccompConfiguration{}.OpenAPIModelName(), corev1.SupportContainerResources{}.OpenAPIModelName(), corev1.TLSConfiguration{}.OpenAPIModelName(), corev1.VirtTemplateDeployment{}.OpenAPIModelName(), corev1.VirtualMachineOptions{}.OpenAPIModelName()},
+			resource.Quantity{}.OpenAPIModelName(), metav1.LabelSelector{}.OpenAPIModelName(), corev1.ArchConfiguration{}.OpenAPIModelName(), corev1.ChangedBlockTrackingSelectors{}.OpenAPIModelName(), corev1.CommonInstancetypesDeployment{}.OpenAPIModelName(), corev1.ConfidentialComputeConfiguration{}.OpenAPIModelName(), corev1.DeveloperConfiguration{}.OpenAPIModelName(), corev1.HugepagesConfiguration{}.OpenAPIModelName(), corev1.HypervisorConfiguration{}.OpenAPIModelName(), corev1.InstancetypeConfiguration{}.OpenAPIModelName(), corev1.KSMConfiguration{}.OpenAPIModelName(), corev1.LiveUpdateConfiguration{}.OpenAPIModelName(), corev1.MediatedDevicesConfiguration{}.OpenAPIModelName(), corev1.MigrationConfiguration{}.OpenAPIModelName(), corev1.MultiIOThreadAutoPolicy{}.OpenAPIModelName(), corev1.NetworkConfiguration{}.OpenAPIModelName(), corev1.PermittedHostDevices{}.OpenAPIModelName(), corev1.PersistentReservationConfiguration{}.OpenAPIModelName(), corev1.ReloadableComponentConfiguration{}.OpenAPIModelName(), corev1.SMBiosConfiguration{}.OpenAPIModelName(), corev1.SeccompConfiguration{}.OpenAPIModelName(), corev1.SupportContainerResources{}.OpenAPIModelName(), corev1.TLSConfiguration{}.OpenAPIModelName(), corev1.VirtTemplateDeployment{}.OpenAPIModelName(), corev1.VirtualMachineOptions{}.OpenAPIModelName()},
 	}
 }
 
