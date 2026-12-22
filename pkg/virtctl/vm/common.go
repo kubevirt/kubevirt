@@ -152,18 +152,22 @@ func vmNamesToOperateOn(cmd *cobra.Command, vmClient kubecli.VirtualMachineInter
 	}
 
 	listOptions := metav1.ListOptions{}
-	target := fmt.Sprintf("--%s", allArg)
 	if selectorSet {
 		listOptions.LabelSelector = selector
-		target = fmt.Sprintf("selector %q", selector)
 	}
 
 	vmList, err := vmClient.List(context.Background(), listOptions)
 	if err != nil {
-		return nil, fmt.Errorf("error listing VirtualMachines with %s: %w", target, err)
+		if selectorSet {
+			return nil, fmt.Errorf("error listing VirtualMachines with selector %q: %w", selector, err)
+		}
+		return nil, fmt.Errorf("error listing VirtualMachines: %w", err)
 	}
 	if len(vmList.Items) == 0 {
-		return nil, fmt.Errorf("no VirtualMachine in namespace %q matches %s", namespace, target)
+		if selectorSet {
+			return nil, fmt.Errorf("no VirtualMachine in namespace %q matches selector %q", namespace, selector)
+		}
+		return nil, fmt.Errorf("found no VirtualMachine in namespace %q", namespace)
 	}
 
 	names := make([]string, 0, len(vmList.Items))

@@ -76,7 +76,12 @@ func (o *Command) stopRun(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	return runOnVirtualMachines(cmd, o.command, vmNames, func(name string) error {
+	command := o.command
+	if forceRestart {
+		command = "force " + o.command
+	}
+
+	return runOnVirtualMachines(cmd, command, vmNames, func(name string) error {
 		if err := vmClient.Stop(context.Background(), name, stopOpts); err != nil {
 			return err
 		}

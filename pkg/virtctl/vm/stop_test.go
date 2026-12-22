@@ -88,6 +88,18 @@ var _ = Describe("Stop command", func() {
 		Expect(cmd()).To(Succeed())
 	})
 
+	It("should stop all virtual machines matching a label selector using the -l short form", func() {
+		vmA := kubecli.NewMinimalVM("vm-a")
+		vmList := &v1.VirtualMachineList{Items: []v1.VirtualMachine{*vmA}}
+
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().List(context.Background(), k8smetav1.ListOptions{LabelSelector: "app=myapp"}).Return(vmList, nil).Times(1)
+		vmInterface.EXPECT().Stop(context.Background(), "vm-a", &v1.StopOptions{DryRun: nil}).Return(nil).Times(1)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "-l", "app=myapp")
+		Expect(cmd()).To(Succeed())
+	})
+
 	It("should fail when the label selector matches no virtual machine", func() {
 		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
 		vmInterface.EXPECT().List(context.Background(), k8smetav1.ListOptions{LabelSelector: "app=nomatch"}).Return(&v1.VirtualMachineList{}, nil).Times(1)
@@ -95,7 +107,17 @@ var _ = Describe("Stop command", func() {
 		cmd := testing.NewRepeatableVirtctlCommand("stop", "--selector", "app=nomatch")
 		err := cmd()
 		Expect(err).To(HaveOccurred())
-		Expect(err.Error()).To(ContainSubstring("no VirtualMachine in namespace"))
+		Expect(err).Should(MatchError(fmt.Sprintf(`no VirtualMachine in namespace %q matches selector %q`, k8smetav1.NamespaceDefault, "app=nomatch")))
+	})
+
+	It("should fail when --all finds no virtual machine", func() {
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().List(context.Background(), k8smetav1.ListOptions{}).Return(&v1.VirtualMachineList{}, nil).Times(1)
+
+		cmd := testing.NewRepeatableVirtctlCommand("stop", "--all")
+		err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err).Should(MatchError(fmt.Sprintf(`found no VirtualMachine in namespace %q`, k8smetav1.NamespaceDefault)))
 	})
 
 	It("should fail when --all and --selector are combined", func() {
@@ -176,6 +198,24 @@ var _ = Describe("Stop command", func() {
 
 		cmd := testing.NewRepeatableVirtctlCommand("stop", vmName, "--force", "--grace-period=0")
 		Expect(cmd()).To(Succeed())
+	})
+
+	It("should mention force in the error when a force stop fails", func() {
+		gracePeriod := int64(0)
+		stopOptions := v1.StopOptions{
+			GracePeriod: &gracePeriod,
+			DryRun:      nil,
+		}
+
+		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachine(k8smetav1.NamespaceDefault).Return(vmInterface).Times(1)
+		vmInterface.EXPECT().Stop(context.Background(), vmName, &stopOptions).
+			Return(fmt.Errorf("boom")).Times(1)
+
+		cmd := testing.NewRepeatableVirtctlCommandWithOutAndErr("stop", vmName, "--force", "--grace-period=0")
+		_, errOut, err := cmd()
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(Equal("1 of 1 VirtualMachines failed to force stop"))
+		Expect(string(errOut)).To(ContainSubstring("failed to force stop VirtualMachine testvm: boom"))
 	})
 
 	DescribeTable("should patch VM", func(modifyFn func(vm *v1.VirtualMachine), args ...string) {
