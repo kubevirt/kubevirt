@@ -35,11 +35,13 @@ import (
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
 	storagevmispec "kubevirt.io/kubevirt/pkg/storage/vmispec"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 // ClusterConfigProvider is the cluster configuration the defaults pipeline
 // needs. *virtconfig.ClusterConfig satisfies it.
 type ClusterConfigProvider interface {
+	GetConfig() *v1.KubeVirtConfiguration
 	GetMachineType(arch string) string
 	GetDefaultArchitecture() string
 	GetCPUModel() string
@@ -211,6 +213,7 @@ func setDefaultHypervFeatureDependencies(spec *v1.VirtualMachineInstanceSpec) {
 func SetDefaultVirtualMachineInstanceSpec(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) error {
 	setDefaultArchitecture(clusterConfig, spec)
 	setDefaultMachineType(clusterConfig, spec)
+	setDefaultHugepagesMode(clusterConfig, spec)
 	setDefaultResourceRequests(clusterConfig, spec)
 	setGuestMemory(spec)
 	SetDefaultGuestCPUTopology(spec)
@@ -221,6 +224,22 @@ func SetDefaultVirtualMachineInstanceSpec(clusterConfig ClusterConfigProvider, s
 	}
 	storagevmispec.SetDefaultVolumeDisk(spec)
 	return nil
+}
+
+func setDefaultHugepagesMode(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {
+	memory := spec.Domain.Memory
+	if memory == nil || memory.Hugepages == nil || memory.Hugepages.Mode != nil {
+		return
+	}
+	config := clusterConfig.GetConfig()
+	if config.Hugepages == nil || config.Hugepages.DefaultMode == nil {
+		return
+	}
+	mode := *config.Hugepages.DefaultMode
+	if mode == v1.HugepagesModeTransparent && !featuregate.IsEnabled(featuregate.THPMemoryBacking, config.DeveloperConfiguration) {
+		return
+	}
+	memory.Hugepages.Mode = new(mode)
 }
 
 func setDefaultEvictionStrategy(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {
