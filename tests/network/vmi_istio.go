@@ -100,78 +100,78 @@ var istioTests = func(vmType VMType) {
 
 	Context("Virtual Machine with istio supported interface", func() {
 		Describe("Inbound traffic", func() {
-			Context("With VMI having explicit ports specified", Ordered, ContinueOnFailure, decorators.OncePerOrderedCleanup, func() {
-				var (
-					vmi        *v1.VirtualMachineInstance
-					virtClient kubecli.KubevirtClient
-				)
-				BeforeAll(func() {
-					libnet.SkipWhenClusterNotSupportIpv4()
-					virtClient = kubevirt.Client()
-					namespace := testsuite.GetTestNamespace(nil)
-					Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
-					var err error
-					vmi, err = startIstioVMI(virtClient, namespace, vmType, explicitPorts)
-					Expect(err).ToNot(HaveOccurred())
+			Context("With VMI having explicit ports specified", decorators.IPv4, Ordered, ContinueOnFailure,
+				decorators.OncePerOrderedCleanup, func() {
+					var (
+						vmi        *v1.VirtualMachineInstance
+						virtClient kubecli.KubevirtClient
+					)
+					BeforeAll(func() {
+						virtClient = kubevirt.Client()
+						namespace := testsuite.GetTestNamespace(nil)
+						Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
+						var err error
+						vmi, err = startIstioVMI(virtClient, namespace, vmType, explicitPorts)
+						Expect(err).ToNot(HaveOccurred())
 
-					By("Starting the guest HTTP servers")
-					vmnetserver.StartPythonHTTPServer(vmi, svcDeclaredTestPort)
-					vmnetserver.StartPythonHTTPServer(vmi, svcUndeclaredTestPort)
+						By("Starting the guest HTTP servers")
+						vmnetserver.StartPythonHTTPServer(vmi, svcDeclaredTestPort)
+						vmnetserver.StartPythonHTTPServer(vmi, svcUndeclaredTestPort)
+					})
+					DescribeTable("request to VMI should reach HTTP server", func(targetPort int) {
+						httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
+						Expect(err).ToNot(HaveOccurred())
+						Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).To(Succeed())
+					},
+						Entry("on service declared port on VMI with explicit ports", svcDeclaredTestPort),
+						Entry("on service undeclared port on VMI with explicit ports", svcUndeclaredTestPort),
+					)
 				})
-				DescribeTable("request to VMI should reach HTTP server", func(targetPort int) {
-					httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).To(Succeed())
-				},
-					Entry("on service declared port on VMI with explicit ports", svcDeclaredTestPort),
-					Entry("on service undeclared port on VMI with explicit ports", svcUndeclaredTestPort),
-				)
-			})
-			Context("With VMI having no explicit ports specified", Ordered, ContinueOnFailure, decorators.OncePerOrderedCleanup, func() {
-				var (
-					vmi        *v1.VirtualMachineInstance
-					virtClient kubecli.KubevirtClient
-				)
-				BeforeAll(func() {
-					libnet.SkipWhenClusterNotSupportIpv4()
-					virtClient = kubevirt.Client()
-					namespace := testsuite.GetTestNamespace(nil)
-					Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
-					var err error
-					vmi, err = startIstioVMI(virtClient, namespace, vmType, nil)
-					Expect(err).ToNot(HaveOccurred())
+			Context("With VMI having no explicit ports specified", decorators.IPv4, Ordered, ContinueOnFailure,
+				decorators.OncePerOrderedCleanup, func() {
+					var (
+						vmi        *v1.VirtualMachineInstance
+						virtClient kubecli.KubevirtClient
+					)
+					BeforeAll(func() {
+						virtClient = kubevirt.Client()
+						namespace := testsuite.GetTestNamespace(nil)
+						Expect(prepareIstioNetwork(virtClient, namespace)).To(Succeed())
+						var err error
+						vmi, err = startIstioVMI(virtClient, namespace, vmType, nil)
+						Expect(err).ToNot(HaveOccurred())
 
-					By("Starting the guest HTTP servers")
-					vmnetserver.StartPythonHTTPServer(vmi, svcDeclaredTestPort)
-					vmnetserver.StartPythonHTTPServer(vmi, svcUndeclaredTestPort)
-					vmnetserver.StartPythonHTTPServer(vmi, istioRestrictedPort)
+						By("Starting the guest HTTP servers")
+						vmnetserver.StartPythonHTTPServer(vmi, svcDeclaredTestPort)
+						vmnetserver.StartPythonHTTPServer(vmi, svcUndeclaredTestPort)
+						vmnetserver.StartPythonHTTPServer(vmi, istioRestrictedPort)
+					})
+					DescribeTable("request to VMI should reach HTTP server", func(targetPort int) {
+						httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
+						Expect(err).ToNot(HaveOccurred())
+						Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).To(Succeed())
+					},
+						Entry("on service declared port on VMI with no explicit ports", svcDeclaredTestPort),
+						Entry("on service undeclared port on VMI with no explicit ports", svcUndeclaredTestPort),
+					)
+					It("Should not be able to reach service running on Istio restricted port", func() {
+						By("Checking that the HTTP server on the reserved port is reachable inside the guest")
+						const probeTimeout = 5 * time.Second
+						probe := fmt.Sprintf("curl --fail --silent --show-error --max-time 2 http://127.0.0.1:%d/ -o /dev/null", istioRestrictedPort)
+						Eventually(console.RunCommand).
+							WithArguments(vmi, probe, probeTimeout).
+							WithTimeout(15 * time.Second).
+							Should(Succeed())
+						httpJob, err := createIstioReachabilityJob(virtClient, vmi, istioRestrictedPort)
+						Expect(err).ToNot(HaveOccurred())
+						Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).NotTo(Succeed())
+					})
 				})
-				DescribeTable("request to VMI should reach HTTP server", func(targetPort int) {
-					httpJob, err := createIstioReachabilityJob(virtClient, vmi, targetPort)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).To(Succeed())
-				},
-					Entry("on service declared port on VMI with no explicit ports", svcDeclaredTestPort),
-					Entry("on service undeclared port on VMI with no explicit ports", svcUndeclaredTestPort),
-				)
-				It("Should not be able to reach service running on Istio restricted port", func() {
-					By("Checking that the HTTP server on the reserved port is reachable inside the guest")
-					const probeTimeout = 5 * time.Second
-					probe := fmt.Sprintf("curl --fail --silent --show-error --max-time 2 http://127.0.0.1:%d/ -o /dev/null", istioRestrictedPort)
-					Eventually(console.RunCommand).
-						WithArguments(vmi, probe, probeTimeout).
-						WithTimeout(15 * time.Second).
-						Should(Succeed())
-					httpJob, err := createIstioReachabilityJob(virtClient, vmi, istioRestrictedPort)
-					Expect(err).ToNot(HaveOccurred())
-					Expect(job.WaitForJobToSucceed(httpJob, job.JobTimeout*time.Second)).NotTo(Succeed())
-				})
-			})
 		})
 	})
 
 	// Use the same context name to preserve the full names of the per-spec tests.
-	Context("Virtual Machine with istio supported interface", func() {
+	Context("Virtual Machine with istio supported interface", decorators.IPv4, func() {
 		var (
 			vmi        *v1.VirtualMachineInstance
 			namespace  string
@@ -179,7 +179,6 @@ var istioTests = func(vmType VMType) {
 			vmiPorts   []v1.Port
 		)
 		BeforeEach(func() {
-			libnet.SkipWhenClusterNotSupportIpv4()
 			virtClient = kubevirt.Client()
 			namespace = testsuite.GetTestNamespace(nil)
 			vmiPorts = nil

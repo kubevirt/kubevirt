@@ -327,8 +327,7 @@ var _ = Describe(SIG("[rfe_id:694][crit:medium][vendor:cnv-qe@redhat.com][level:
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	It("[test_id:1778]VMI with DHCP options on the pod network", decorators.WgS390x, func() {
-		libnet.SkipWhenClusterNotSupportIpv4()
+	It("[test_id:1778]VMI with DHCP options on the pod network", decorators.IPv4, decorators.WgS390x, func() {
 		dhcpVMI := libvmifact.NewFedora(libnet.WithMasqueradeNetworking())
 
 		// This IPv4 address tests backwards compatibility of the "DHCPOptions.NTPServers" field.
