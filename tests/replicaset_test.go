@@ -273,6 +273,12 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 		newRS := newReplicaSet()
 		// Create a replicaset with two replicas
 		doScale(newRS.ObjectMeta.Name, 2)
+		By("Waiting for replicas to be ready")
+		Eventually(func(g Gomega) int32 {
+			rs, err := virtClient.ReplicaSet(newRS.ObjectMeta.Namespace).Get(context.Background(), newRS.ObjectMeta.Name, metav1.GetOptions{})
+			g.Expect(err).ToNot(HaveOccurred())
+			return rs.Status.ReadyReplicas
+		}, 360*time.Second, 1*time.Second).Should(Equal(int32(2)))
 		// Delete it
 		By("Deleting the VirtualMachineInstance replica set")
 		Expect(virtClient.ReplicaSet(newRS.ObjectMeta.Namespace).Delete(context.Background(), newRS.ObjectMeta.Name, metav1.DeleteOptions{})).To(Succeed())
@@ -385,6 +391,9 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 		vmi := &vmis.Items[0]
 		pod, err := libpod.GetPodByVirtualMachineInstance(vmi, testsuite.GetTestNamespace(vmi))
 		Expect(err).ToNot(HaveOccurred())
+
+		By("Waiting for the pod to be running")
+		Eventually(matcher.ThisPod(pod), 360*time.Second, 1*time.Second).Should(matcher.BeInPhase(k8sv1.PodRunning))
 
 		By("Deleting one of the RS VMS pods")
 		err = virtClient.CoreV1().Pods(testsuite.GetTestNamespace(rs)).Delete(context.Background(), pod.Name, metav1.DeleteOptions{})
