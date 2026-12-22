@@ -7,18 +7,40 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 )
 
 type DiskInfo struct {
-	Format      string `json:"format"`
-	BackingFile string `json:"backing-filename"`
-	ActualSize  int64  `json:"actual-size"`
-	VirtualSize int64  `json:"virtual-size"`
+	Format         string         `json:"format"`
+	BackingFile    string         `json:"backing-filename"`
+	ActualSize     int64          `json:"actual-size"`
+	VirtualSize    int64          `json:"virtual-size"`
+	FormatSpecific FormatSpecific `json:"format-specific"`
+}
+
+type FormatSpecific struct {
+	Data FormatSpecificData `json:"data"`
+}
+
+type FormatSpecificData struct {
+	Bitmaps []Bitmap `json:"bitmaps"`
+	Corrupt bool     `json:"corrupt"`
+}
+
+type Bitmap struct {
+	Name  string   `json:"name"`
+	Flags []string `json:"flags"`
 }
 
 const (
 	QEMUIMGPath = "/usr/bin/qemu-img"
+
+	bitmapFlagInUse = "in-use"
 )
+
+func (b Bitmap) InUse() bool {
+	return slices.Contains(b.Flags, bitmapFlagInUse)
+}
 
 func GetDiskInfo(imagePath string) (*DiskInfo, error) {
 	// #nosec No risk for attacker injection. Only get information about an image
