@@ -151,6 +151,32 @@ var _ = Describe("KSM", func() {
 		})
 	})
 
+	DescribeTable("should patch the node only when the KSM label or annotation differs", func(label, annotation string, expectPatch bool) {
+		node := &v1.Node{
+			Name:        testNodeName,
+			Labels:      map[string]string{kubevirtv1.KSMEnabledLabel: label},
+			Annotations: map[string]string{kubevirtv1.KSMHandlerManagedAnnotation: annotation},
+		}
+		fakeClient := fake.NewSimpleClientset(node)
+		Expect(fakeNodeStore.Add(node)).To(Succeed())
+		handler := NewHandler(testNodeName, fakeClient.CoreV1(), fakeNodeStore, generateClusterConfig())
+		handler.spin()
+
+		if !expectPatch {
+			Expect(fakeClient.Actions()).To(BeEmpty())
+			return
+		}
+		Expect(fakeClient.Actions()).To(HaveLen(1))
+		node, err := fakeClient.CoreV1().Nodes().Get(context.Background(), testNodeName, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(node.Labels).To(HaveKeyWithValue(kubevirtv1.KSMEnabledLabel, "false"))
+		Expect(node.Annotations).To(HaveKeyWithValue(kubevirtv1.KSMHandlerManagedAnnotation, "false"))
+	},
+		Entry("both match", "false", "false", false),
+		Entry("the label differs", "true", "false", true),
+		Entry("the annotation differs", "false", "true", true),
+	)
+
 	When("ksmConfiguration is provided,", func() {
 		var kv *kubevirtv1.KubeVirt
 		var clusterConfig *virtconfig.ClusterConfig
