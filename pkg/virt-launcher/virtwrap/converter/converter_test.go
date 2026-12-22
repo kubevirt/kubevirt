@@ -1392,7 +1392,9 @@ var _ = Describe("Converter", func() {
 					Mode:     new(v1.HugepagesModeTransparent),
 				},
 			}
-			domainSpec := vmiToDomainXMLToDomainSpec(vmi, c)
+			domainXML := vmiToDomainXML(vmi, c)
+			Expect(domainXML).To(ContainSubstring(`<qemu:arg value="mem-lock=on-fault"`))
+			domainSpec := xmlToDomainSpec(domainXML)
 
 			Expect(domainSpec.MemoryBacking).ToNot(BeNil())
 			Expect(domainSpec.MemoryBacking.HugePages).To(BeNil())

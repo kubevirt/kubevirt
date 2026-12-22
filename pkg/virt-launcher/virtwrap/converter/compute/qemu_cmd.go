@@ -27,6 +27,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/hugepages"
 	"kubevirt.io/kubevirt/pkg/ignition"
 	"kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -67,6 +68,15 @@ func (q QemuCmdDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, dom
 				api.Arg{Value: "-device"},
 				api.Arg{Value: "isa-debugcon,iobase=0x402,chardev=firmwarelog"})
 		}
+	}
+
+	if memory := vmi.Spec.Domain.Memory; memory != nil && hugepages.IsTransparent(memory.Hugepages) {
+		// Override libvirt's mem-lock=on so preallocated guest RAM stays locked
+		// without faulting in unused QEMU stacks and heap pages.
+		initializeQEMUCmdAndQEMUArg(domain)
+		domain.Spec.QEMUCmd.QEMUArg = append(domain.Spec.QEMUCmd.QEMUArg,
+			api.Arg{Value: "-overcommit"},
+			api.Arg{Value: "mem-lock=on-fault"})
 	}
 
 	return nil
