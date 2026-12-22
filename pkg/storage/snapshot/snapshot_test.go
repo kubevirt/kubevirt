@@ -376,26 +376,37 @@ var _ = Describe("Snapshot controlleer", func() {
 			pvcInformer, pvcSource = testutils.NewFakeInformerFor(&corev1.PersistentVolumeClaim{})
 			crdInformer, crdSource = testutils.NewFakeInformerFor(&extv1.CustomResourceDefinition{})
 			dvInformer, dvSource = testutils.NewFakeInformerFor(&cdiv1.DataVolume{})
+			instancetypeInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachineInstancetype{})
+			clusterInstancetypeInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachineClusterInstancetype{})
+			preferenceInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachinePreference{})
+			clusterPreferenceInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachineClusterPreference{})
 
 			recorder = record.NewFakeRecorder(100)
 			recorder.IncludeObject = true
 
 			controller = &VMSnapshotController{
-				Client:                    virtClient,
-				VMSnapshotInformer:        vmSnapshotInformer,
-				VMSnapshotContentInformer: vmSnapshotContentInformer,
-				VMInformer:                vmInformer,
-				VMIInformer:               vmiInformer,
-				PodInformer:               podInformer,
-				StorageClassInformer:      storageClassInformer,
-				StorageProfileInformer:    storageProfileInformer,
-				PVCInformer:               pvcInformer,
-				CRDInformer:               crdInformer,
-				DVInformer:                dvInformer,
-				CRInformer:                crInformer,
-				Recorder:                  recorder,
-				ResyncPeriod:              60 * time.Second,
+				Client:                      virtClient,
+				VMSnapshotInformer:          vmSnapshotInformer,
+				VMSnapshotContentInformer:   vmSnapshotContentInformer,
+				VMInformer:                  vmInformer,
+				VMIInformer:                 vmiInformer,
+				PodInformer:                 podInformer,
+				StorageClassInformer:        storageClassInformer,
+				StorageProfileInformer:      storageProfileInformer,
+				PVCInformer:                 pvcInformer,
+				CRDInformer:                 crdInformer,
+				DVInformer:                  dvInformer,
+				CRInformer:                  crInformer,
+				InstancetypeInformer:        instancetypeInformer,
+				ClusterInstancetypeInformer: clusterInstancetypeInformer,
+				PreferenceInformer:          preferenceInformer,
+				ClusterPreferenceInformer:   clusterPreferenceInformer,
+				Recorder:                    recorder,
+				ResyncPeriod:                60 * time.Second,
 			}
+
+			config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+			controller.ClusterConfig = config
 			controller.Init()
 
 			// Wrap our workqueue to have a way to detect when we are done processing updates
@@ -3989,3 +4000,96 @@ func expectControllerRevisionDelete(client *k8sfake.Clientset, expectedCRName st
 	})
 	return &calls
 }
+
+var _ = Describe("Backend storage detection with instancetype/preference", func() {
+	const (
+		vmName      = "testvm"
+		dataPVCName = "data-pvc"
+	)
+
+	var (
+		k8sClient  *k8sfake.Clientset
+		virtClient *kubecli.MockKubevirtClient
+		ctrl       *VMSnapshotController
+	)
+
+	BeforeEach(func() {
+		mockCtrl := gomock.NewController(GinkgoT())
+		virtClient = kubecli.NewMockKubevirtClient(mockCtrl)
+		k8sClient = k8sfake.NewSimpleClientset()
+		virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
+		ctrl = &VMSnapshotController{Client: virtClient, expandHandler: &preferenceTPMExpander{}}
+	})
+
+	// The persistent TPM only shows up after expanding the preference.
+	newPreferenceVM := func() *v1.VirtualMachine {
+		return &v1.VirtualMachine{
+			ObjectMeta: metav1.ObjectMeta{Name: vmName, Namespace: testNamespace},
+			Spec: v1.VirtualMachineSpec{
+				Preference: &v1.PreferenceMatcher{Name: "tpm-preference"},
+				Template: &v1.VirtualMachineInstanceTemplateSpec{
+					Spec: v1.VirtualMachineInstanceSpec{
+						Volumes: []v1.Volume{{
+							Name: diskName,
+							VolumeSource: v1.VolumeSource{
+								PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+									PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: dataPVCName},
+								},
+							},
+						}},
+					},
+				},
+			},
+		}
+	}
+
+	It("PersistentVolumeClaims skips the backend volume of an offline VM that has never booted", func() {
+		pvcs, err := (&vmSnapshotSource{vm: newPreferenceVM(), controller: ctrl, state: &sourceState{online: false}}).PersistentVolumeClaims()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(pvcs).To(Equal(map[string]string{diskName: dataPVCName}))
+
+		_, err = (&vmSnapshotSource{vm: newPreferenceVM(), controller: ctrl, state: &sourceState{online: true}}).PersistentVolumeClaims()
+		Expect(err).To(MatchError(ContainSubstring("no backend PVC")), "a running VM should keep waiting for its backend PVC")
+	})
+
+	It("updateSnapshotSnapshotableVolumes reports a preference-applied backend volume that wasn't snapshotted as excluded", func() {
+		_, err := k8sClient.CoreV1().PersistentVolumeClaims(testNamespace).Create(context.Background(), &corev1.PersistentVolumeClaim{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "persistent-state-for-testvm",
+				Namespace: testNamespace,
+				Labels:    map[string]string{"persistent-state-for": vmName},
+			},
+		}, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+
+		vm := newPreferenceVM()
+		snapshot := &snapshotv1.VirtualMachineSnapshot{Status: &snapshotv1.VirtualMachineSnapshotStatus{}}
+		content := &snapshotv1.VirtualMachineSnapshotContent{
+			Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
+				Source:        snapshotv1.SourceSpec{VirtualMachine: &snapshotv1.VirtualMachine{ObjectMeta: vm.ObjectMeta, Spec: vm.Spec}},
+				VolumeBackups: []snapshotv1.VolumeBackup{{VolumeName: diskName}},
+			},
+		}
+
+		Expect(ctrl.updateSnapshotSnapshotableVolumes(snapshot, content)).To(Succeed())
+		Expect(snapshot.Status.SnapshotVolumes.IncludedVolumes).To(Equal([]string{diskName}))
+		Expect(snapshot.Status.SnapshotVolumes.ExcludedVolumes).To(ConsistOf(HavePrefix("persistent-state-for")))
+		Expect(snapshot.Status.Indications).To(ContainElement(snapshotv1.VMSnapshotPartialSnapshotIndication))
+	})
+
+	It("pinInstancetypeRevisions copies status revision refs that still match the matcher into revisionName", func() {
+		vm := &snapshotv1.VirtualMachine{Spec: v1.VirtualMachineSpec{
+			Instancetype: &v1.InstancetypeMatcher{Name: "it"},
+			Preference:   &v1.PreferenceMatcher{Name: "new-pref"},
+		}}
+		status := &v1.VirtualMachineStatus{
+			InstancetypeRef: &v1.InstancetypeStatusRef{Name: "it", ControllerRevisionRef: &v1.ControllerRevisionRef{Name: "testvm-it-cr"}},
+			// Stale ref: the preference matcher changed and the VM controller hasn't resynced yet.
+			PreferenceRef: &v1.InstancetypeStatusRef{Name: "old-pref", ControllerRevisionRef: &v1.ControllerRevisionRef{Name: "testvm-old-pref-cr"}},
+		}
+
+		pinInstancetypeRevisions(vm, status)
+		Expect(vm.Spec.Instancetype.RevisionName).To(Equal("testvm-it-cr"))
+		Expect(vm.Spec.Preference.RevisionName).To(BeEmpty())
+	})
+})

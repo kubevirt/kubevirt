@@ -277,6 +277,10 @@ var _ = Describe("Restore controller", func() {
 			pvcInformer, _ := testutils.NewFakeInformerFor(&corev1.PersistentVolumeClaim{})
 			storageClassInformer, _ := testutils.NewFakeInformerFor(&storagev1.StorageClass{})
 			crInformer, _ := testutils.NewFakeInformerWithIndexersFor(&appsv1.ControllerRevision{}, virtcontroller.GetControllerRevisionInformerIndexers())
+			instancetypeInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachineInstancetype{})
+			clusterInstancetypeInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachineClusterInstancetype{})
+			preferenceInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachinePreference{})
+			clusterPreferenceInformer, _ := testutils.NewFakeInformerFor(&instancetypev1beta1.VirtualMachineClusterPreference{})
 
 			recorder = record.NewFakeRecorder(100)
 			recorder.IncludeObject = true
@@ -292,20 +296,25 @@ var _ = Describe("Restore controller", func() {
 			})
 
 			controller = &VMRestoreController{
-				Client:                    virtClient,
-				ClusterConfig:             clusterConfig,
-				VMRestoreInformer:         vmRestoreInformer,
-				VMSnapshotInformer:        vmSnapshotInformer,
-				VMSnapshotContentInformer: vmSnapshotContentInformer,
-				VMInformer:                vmInformer,
-				VMIInformer:               vmiInformer,
-				PVCInformer:               pvcInformer,
-				StorageClassInformer:      storageClassInformer,
-				DataVolumeInformer:        dataVolumeInformer,
-				Recorder:                  recorder,
-				VolumeSnapshotProvider:    fakeVolumeSnapshotProvider,
-				CRInformer:                crInformer,
+				Client:                      virtClient,
+				ClusterConfig:               clusterConfig,
+				VMRestoreInformer:           vmRestoreInformer,
+				VMSnapshotInformer:          vmSnapshotInformer,
+				VMSnapshotContentInformer:   vmSnapshotContentInformer,
+				VMInformer:                  vmInformer,
+				VMIInformer:                 vmiInformer,
+				PVCInformer:                 pvcInformer,
+				StorageClassInformer:        storageClassInformer,
+				DataVolumeInformer:          dataVolumeInformer,
+				Recorder:                    recorder,
+				VolumeSnapshotProvider:      fakeVolumeSnapshotProvider,
+				CRInformer:                  crInformer,
+				InstancetypeInformer:        instancetypeInformer,
+				ClusterInstancetypeInformer: clusterInstancetypeInformer,
+				PreferenceInformer:          preferenceInformer,
+				ClusterPreferenceInformer:   clusterPreferenceInformer,
 			}
+
 			controller.Init()
 
 			// Wrap our workqueue to have a way to detect when we are done processing updates
@@ -3424,7 +3433,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 			})).To(Succeed())
 		}
 		return &vmRestoreTarget{
-			controller: &VMRestoreController{Recorder: record.NewFakeRecorder(10), ClusterConfig: config, PVCInformer: pvcInformer},
+			controller: &VMRestoreController{Recorder: record.NewFakeRecorder(10), ClusterConfig: config, PVCInformer: pvcInformer, expandHandler: &fakeExpander{}},
 			vmRestore: &snapshotv1.VirtualMachineRestore{
 				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
 				Status:     &snapshotv1.VirtualMachineRestoreStatus{Restores: restores},
@@ -3556,6 +3565,26 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		Expect(vmState.VolumeClaimTemplate.Spec.AccessModes).To(ContainElement(corev1.ReadWriteOnce))
 	})
 
+	It("upgrades a source whose backend storage comes from a preference when cloning to a different VM", func() {
+		target := newTarget([]snapshotv1.VolumeRestore{{
+			VolumeName:                storageutils.BackendPVCVolumeName(vmName),
+			PersistentVolumeClaimName: restoredPVC,
+		}})
+		target.controller.expandHandler = &preferenceTPMExpander{}
+		newVM := newVMNoState(newVMName)
+
+		// Persistent TPM is only visible after expanding the preference.
+		snapshotVM := &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}}
+		snapshotVM.Spec.Preference = &kubevirtv1.PreferenceMatcher{Name: "tpm-preference"}
+		snapshotVM.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{}
+
+		Expect(target.restoreVirtualMachineState(newVM, snapshotVM)).To(Succeed())
+
+		vmState := newVM.Spec.Template.Spec.VirtualMachineState
+		Expect(vmState).ToNot(BeNil())
+		Expect(vmState.Source.Name).To(Equal(restoredPVC))
+	})
+
 	It("drops a legacy source back to the implicit API and warns when cloning to a different VM without a snapshotted backend volume", func() {
 		target := newTarget(nil)
 		newVM := newVMNoState(newVMName)
@@ -3586,6 +3615,24 @@ var _ = Describe("restoreVirtualMachineState", func() {
 	})
 })
 
+type fakeExpander struct{}
+
+func (*fakeExpander) Expand(vm *kubevirtv1.VirtualMachine) (*kubevirtv1.VirtualMachine, error) {
+	return vm, nil
+}
+
+// preferenceTPMExpander adds a persistent TPM when the VM references a preference,
+// mimicking what instancetype/preference expansion would apply.
+type preferenceTPMExpander struct{}
+
+func (*preferenceTPMExpander) Expand(vm *kubevirtv1.VirtualMachine) (*kubevirtv1.VirtualMachine, error) {
+	expanded := vm.DeepCopy()
+	if expanded.Spec.Preference != nil {
+		expanded.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{Persistent: pointer.P(true)}
+	}
+	return expanded, nil
+}
+
 var _ = Describe("deleteObsoleteBackendPVC", func() {
 	const (
 		restoreNS    = "testns"
@@ -3603,7 +3650,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 		virtClient = kubecli.NewMockKubevirtClient(mockCtrl)
 		k8sClient = k8sfake.NewSimpleClientset()
 		virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
-		ctrl = &VMRestoreController{Client: virtClient}
+		ctrl = &VMRestoreController{Client: virtClient, expandHandler: &fakeExpander{}}
 	})
 
 	newVMRestore := func() *snapshotv1.VirtualMachineRestore {

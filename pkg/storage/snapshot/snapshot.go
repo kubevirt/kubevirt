@@ -1080,7 +1080,12 @@ func (ctrl *VMSnapshotController) updateSnapshotSnapshotableVolumes(snapshot *sn
 	if vm == nil || vm.Spec.Template == nil {
 		return nil
 	}
-	volumes, err := storageutils.GetVolumes(vm, ctrl.Client, storageutils.WithAllVolumes)
+	vmToCheck, err := ExpandSnapshotVMSpec(vm, ctrl.expandHandler)
+	if err != nil {
+		log.Log.Object(snapshot).Reason(err).Warning("Failed to expand snapshot VM, listing volumes from its unexpanded spec")
+		vmToCheck = vm
+	}
+	volumes, err := storageutils.GetVolumes(vmToCheck, ctrl.Client, storageutils.WithAllVolumes)
 	if err != nil && !storageutils.IsErrNoBackendPVC(err) {
 		return err
 	}
@@ -1120,7 +1125,13 @@ func (ctrl *VMSnapshotController) updateVolumeSnapshotStatuses(vm *kubevirtv1.Vi
 	log.Log.V(3).Infof("Update volume snapshot status for VM [%s/%s]", vm.Namespace, vm.Name)
 
 	vmCopy := vm.DeepCopy()
-	volumes, err := storageutils.GetVolumes(vmCopy, ctrl.Client, storageutils.WithAllVolumes)
+	// The expanded copy is only used to enumerate volumes, status is written back on the original.
+	vmToCheck, err := ctrl.expandHandler.Expand(vmCopy)
+	if err != nil {
+		log.Log.Object(vm).Reason(err).Warning("Failed to expand VM, computing volume snapshot statuses from its unexpanded spec")
+		vmToCheck = vmCopy
+	}
+	volumes, err := storageutils.GetVolumes(vmToCheck, ctrl.Client, storageutils.WithAllVolumes)
 	if err != nil && !storageutils.IsErrNoBackendPVC(err) {
 		return err
 	}
