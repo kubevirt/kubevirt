@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sync"
 
 	kfs "kubevirt.io/kubevirt/pkg/os/fs"
@@ -145,7 +146,7 @@ type tempCacheCreator struct {
 	tmpDir string
 }
 
-func (c *tempCacheCreator) New(filePath string) *cache.Cache {
+func (c *tempCacheCreator) initTmpDir() {
 	c.once.Do(func() {
 		tmpDir, err := os.MkdirTemp("", "temp-cache")
 		if err != nil {
@@ -153,12 +154,30 @@ func (c *tempCacheCreator) New(filePath string) *cache.Cache {
 		}
 		c.tmpDir = tmpDir
 	})
+}
+
+func (c *tempCacheCreator) New(filePath string) *cache.Cache {
+	c.initTmpDir()
 	return cache.NewCustomCache(filePath, kfs.NewWithRootPath(c.tmpDir))
+}
+
+func (c *tempCacheCreator) NewAnchored(rootBase, filePath string) *cache.Cache {
+	c.initTmpDir()
+	// The anchored backend uses real syscalls, so anchor it inside the temp dir.
+	realRoot := filepath.Join(c.tmpDir, rootBase)
+	if err := os.MkdirAll(filepath.Join(realRoot, filePath), 0o750); err != nil {
+		panic("Unable to create temp cache root directory")
+	}
+	return cache.NewCustomCacheAnchored(realRoot, filePath)
 }
 
 type failingCacheCreator struct{}
 
 func (c failingCacheCreator) New(path string) *cache.Cache {
+	return cache.NewCustomCache(path, stubFS{failRemove: true})
+}
+
+func (c failingCacheCreator) NewAnchored(rootBase, path string) *cache.Cache {
 	return cache.NewCustomCache(path, stubFS{failRemove: true})
 }
 
