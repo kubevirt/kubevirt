@@ -31,7 +31,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/log"
 
-	"kubevirt.io/kubevirt/pkg/defaults/pcie"
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
 	storagevmispec "kubevirt.io/kubevirt/pkg/storage/vmispec"
@@ -395,12 +394,4 @@ func setDefaultArchitectureFromDataSource(vm *v1.VirtualMachine, virtClient kube
 		}
 		return
 	}
-}
-
-// SupportsPCIeHotplug reports whether the VMI spec uses PCIe bus topology
-// and requires pcie-root-port controllers for hotplug capacity.
-// Returns false for architectures that use flat bus topologies (s390x, ppc64le)
-// and for non-PCIe machine types (i440fx).
-func SupportsPCIeHotplug(spec *v1.VirtualMachineInstanceSpec) bool {
-	return pcie.SupportsPCIeHotplug(spec)
 }

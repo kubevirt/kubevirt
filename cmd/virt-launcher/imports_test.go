@@ -26,8 +26,8 @@ import (
 	"testing"
 )
 
-// kubecli.init registers every Kubernetes API group. Linking it into virt-launcher
-// is what inflated the process RSS, so the launcher binary must not contain it.
+// kubecli.init registers every Kubernetes API group through scheme.init.
+// Linking either into virt-launcher is what inflated the process RSS.
 func TestVirtLauncherDoesNotLinkKubecli(t *testing.T) {
 	bin, err := os.Executable()
 	if err != nil {
@@ -41,11 +41,15 @@ func TestVirtLauncherDoesNotLinkKubecli(t *testing.T) {
 	// Join at runtime. A string constant would land in this test's own rodata
 	// and the search would find it even when virt-launcher does not link the package.
 	kubecliInit := strings.Join([]string{"kubevirt.io/client-go", "kubecli.init"}, "/")
+	schemeInit := strings.Join([]string{"k8s.io/client-go/kubernetes", "scheme.init"}, "/")
 	launcherInit := strings.Join([]string{"kubevirt.io/kubevirt/cmd", "virt-launcher.init"}, "/")
 	if !bytes.Contains(data, []byte(launcherInit)) {
 		t.Fatalf("test binary %s does not contain the virt-launcher init symbol", bin)
 	}
 	if bytes.Contains(data, []byte(kubecliInit)) {
 		t.Fatal("virt-launcher links kubevirt.io/client-go/kubecli")
+	}
+	if bytes.Contains(data, []byte(schemeInit)) {
+		t.Fatal("virt-launcher links k8s.io/client-go/kubernetes/scheme")
 	}
 }

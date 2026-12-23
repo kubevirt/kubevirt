@@ -33,7 +33,7 @@ import (
 
 	k6tv1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/index"
 	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	netresources "kubevirt.io/kubevirt/pkg/network/resources"
@@ -482,7 +482,7 @@ func calculateMigrationStatus(migrationState *k6tv1.VirtualMachineInstanceMigrat
 }
 
 func getMigrationNameFromMigrationUID(migrationUID types.UID) string {
-	objs, err := indexers.VMIMigration.ByIndex(controller.ByMigrationUIDIndex, string(migrationUID))
+	objs, err := indexers.VMIMigration.ByIndex(index.ByMigrationUIDIndex, string(migrationUID))
 	if err != nil || len(objs) == 0 {
 		return none
 	}

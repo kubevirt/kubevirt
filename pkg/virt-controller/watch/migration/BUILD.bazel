@@ -12,6 +12,7 @@ go_library(
     deps = [
         "//pkg/apimachinery/patch:go_default_library",
         "//pkg/controller:go_default_library",
+        "//pkg/controller/index:go_default_library",
         "//pkg/controller/vmicondition:go_default_library",
         "//pkg/monitoring/metrics/common/workqueue:go_default_library",
         "//pkg/storage/backend-storage:go_default_library",

@@ -45,6 +45,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/index"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -935,7 +936,7 @@ func (s *SynchronizationController) cancelRemoteMigration(migrationUID types.UID
 }
 
 func (s *SynchronizationController) getMigrationIDFromUID(migrationUID types.UID) (string, error) {
-	objs, err := s.migrationInformer.GetIndexer().ByIndex(controller.ByMigrationUIDIndex, string(migrationUID))
+	objs, err := s.migrationInformer.GetIndexer().ByIndex(index.ByMigrationUIDIndex, string(migrationUID))
 	if err != nil {
 		return "", err
 	}
@@ -2070,7 +2071,7 @@ func (s *SynchronizationController) runConnectionCleanup() {
 func (s *SynchronizationController) CancelMigration(ctx context.Context, request *syncv1.MigrationCancelRequest) (*syncv1.MigrationCancelResponse, error) {
 	migrationUID := request.MigrationUID
 
-	migration, err := s.findMigrationFromMigrationIDByIndex(controller.ByMigrationUIDIndex, migrationUID)
+	migration, err := s.findMigrationFromMigrationIDByIndex(index.ByMigrationUIDIndex, migrationUID)
 	if err != nil {
 		return &syncv1.MigrationCancelResponse{
 			Message: fmt.Sprintf("unable to find migration to cancel for migrationUID %s", migrationUID),
