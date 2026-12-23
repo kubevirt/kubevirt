@@ -28,6 +28,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	gomegatypes "github.com/onsi/gomega/types"
 
 	k8sv1 "k8s.io/api/core/v1"
 	resourcev1 "k8s.io/api/resource/v1"
@@ -133,37 +134,44 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 		waitForVMIsToBeRunning(vmiNames...)
 	})
 
-	It("should allocate a vfio-gpu device matching the vendorID", func() {
-		By("creating the ResourceClaimTemplate with a strict CEL based selector")
-		_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			vfioGPUResourceClaimTemplate(
-				WithVfioGPUSelectors(vfioGPUVendorIDSelector("e1a5")),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
+	DescribeTable("allocating a vfio-gpu device with a ResourceClaimTemplate selector",
+		func(selector string, createTemplateResult gomegatypes.GomegaMatcher) {
+			By("creating the ResourceClaimTemplate with a CEL based selector")
+			_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(),
+				vfioGPUResourceClaimTemplate(WithVfioGPUSelectors(selector)),
+				metav1.CreateOptions{},
+			)
+			Expect(err).To(createTemplateResult)
 
-		By("creating the VMI")
-		createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			libvmifact.NewAlpine(
-				libvmi.WithMemoryRequest("32Mi"),
-				WithVfioGPUResourceClaimTemplate(draVfioClaimTemplateName),
-				WithVfioGPUDevice(),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-		By("Waiting for the ResourceClaim to be created")
-		waitForResourceClaimsToBeCreated(1)
+			By("creating the VMI")
+			createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(),
+				libvmifact.NewAlpine(
+					libvmi.WithMemoryRequest("32Mi"),
+					WithVfioGPUResourceClaimTemplate(draVfioClaimTemplateName),
+					WithVfioGPUDevice(),
+				),
+				metav1.CreateOptions{},
+			)
+			Expect(err).ToNot(HaveOccurred())
 
-		By("Fetch the ResourceClaim and check that it is bound")
-		waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
+			By("Waiting for the ResourceClaim to be created")
+			waitForResourceClaimsToBeCreated(1)
 
-		By("Waiting for the VMI to reach Running")
-		waitForVMIToBeRunning(createdVMI)
-	})
+			By("Fetch the ResourceClaim and check that it is bound")
+			waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
+
+			By("Waiting for the VMI to reach Running")
+			waitForVMIToBeRunning(createdVMI)
+		},
+		Entry("should allocate a vfio-gpu device matching the vendorID",
+			vfioGPUVendorIDSelector("e1a5"), Succeed(),
+		),
+		Entry("should allocate a vfio-gpu device matching the standardized pciBusId attribute",
+			vfioGPUPCIBusIDSelector("faca:00:05.0"), Succeed(),
+		),
+	)
 
 	It("should create a VMI with a pre-created ResourceClaim and allocate a vfio-gpu device matching the vendorID", func() {
 		By("creating the ResourceClaim")
@@ -191,40 +199,8 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 		waitForVMIToBeRunning(createdVMI)
 	})
 
-	It("should allocate a vfio-gpu device matching the standardized pciBusId attribute", func() {
-		By("creating the ResourceClaimTemplate with a CEL based selector")
-		_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			vfioGPUResourceClaimTemplate(
-				WithVfioGPUSelectors(vfioGPUPCIBusIDSelector("faca:00:05.0")),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-
-		By("creating the VMI")
-		createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(),
-			libvmifact.NewAlpine(
-				libvmi.WithMemoryRequest("32Mi"),
-				WithVfioGPUResourceClaimTemplate(draVfioClaimTemplateName),
-				WithVfioGPUDevice(),
-			),
-			metav1.CreateOptions{},
-		)
-		Expect(err).ToNot(HaveOccurred())
-
-		By("Waiting for the ResourceClaim to be created")
-		waitForResourceClaimsToBeCreated(1)
-
-		By("Fetch the ResourceClaim and check that it is bound")
-		waitForBoundResourceClaimsForVMIs(1, createdVMI.Name)
-
-		By("Waiting for the VMI to reach Running")
-		waitForVMIToBeRunning(createdVMI)
-	})
-
-	// TODO: Add a test that is matching two devices from different drivers. However it requires a fake network device driver. Until then, this test simulates the match attribute scenario by matching two devices with the same vendorID.
+	// TODO: Test matching two devices from different drivers once a fake network device driver is available.
+	// Until then, this test matches two devices with the same vendorID.
 	It("should allocate vfio-gpu devices sharing vendorID via matchAttribute", func() {
 		By("creating the ResourceClaimTemplate with matchAttribute on vendorID across two requests")
 		_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
@@ -304,6 +280,10 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 
 var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorators.DRACPU, func() {
 	Context("with the CPUsWithDRA feature gate enabled", func() {
+		const (
+			guestThreadsPerCore   = 2
+			emulatorAndParityCPUs = 2
+		)
 		DescribeTable("should size the VMI's CPU claim to every host CPU the VM needs",
 			func(ctx SpecContext, expectedHostCPUs int64, opts ...libvmi.Option) {
 				vmi := createCPUDRAVMI(ctx, opts...)
@@ -314,12 +294,12 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 
 				Expect(cpuClaimHostCPUs(waitForAllocatedCPUResourceClaim(ctx, vmi))).To(Equal(expectedHostCPUs))
 			},
-			Entry("for guest vCPUs alone", int64(4),
-				libvmi.WithCPUCount(cpuDRAGuestCores, 2, 1)),
+			Entry("for guest vCPUs alone", int64(cpuDRAGuestCores*guestThreadsPerCore),
+				libvmi.WithCPUCount(cpuDRAGuestCores, guestThreadsPerCore, 1)),
 			Entry("for an isolated emulator thread", int64(cpuDRAGuestCores+1),
 				libvmi.WithCPUCount(cpuDRAGuestCores, 1, 1),
 				libvmi.WithIsolateEmulatorThread()),
-			Entry("for an isolated emulator thread completed to even parity", int64(cpuDRAGuestCores+2),
+			Entry("for an isolated emulator thread completed to even parity", int64(cpuDRAGuestCores+emulatorAndParityCPUs),
 				libvmi.WithCPUCount(cpuDRAGuestCores, 1, 1),
 				libvmi.WithIsolateEmulatorThread(),
 				libvmi.WithAnnotation(v1.EmulatorThreadCompleteToEvenParity, "")),
@@ -332,7 +312,7 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 		)
 
 		It("should create a successful VMI with a CPU claim generated by the DRA driver", func(ctx SpecContext) {
-			vmi := createCPUDRAVMI(ctx, libvmi.WithCPUCount(2, 1, 1))
+			vmi := createCPUDRAVMI(ctx, libvmi.WithCPUCount(cpuDRAGuestCores, 1, 1))
 
 			By("waiting for the VMI to reach Running")
 			vmi = libwait.WaitForSuccessfulVMIStart(vmi)
@@ -415,7 +395,7 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 		})
 
 		It("should refuse to live migrate a VMI whose CPUs come from DRA", func(ctx SpecContext) {
-			vmi := createCPUDRAVMI(ctx, libvmi.WithCPUCount(2, 1, 1), libnet.WithMasqueradeNetworking())
+			vmi := createCPUDRAVMI(ctx, libvmi.WithCPUCount(cpuDRAGuestCores, 1, 1), libnet.WithMasqueradeNetworking())
 
 			By("waiting for the VMI to reach Running")
 			vmi = libwait.WaitForSuccessfulVMIStart(vmi)
@@ -447,7 +427,7 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 		})
 
 		It("should keep pinning dedicated CPUs through kubelet's CPU manager", func(ctx SpecContext) {
-			vmi := createCPUDRAVMI(ctx, libvmi.WithCPUCount(2, 1, 1))
+			vmi := createCPUDRAVMI(ctx, libvmi.WithCPUCount(cpuDRAGuestCores, 1, 1))
 			pod := waitForVirtLauncherPod(ctx, vmi)
 
 			By("checking the pod is still scheduled onto a CPU manager node with integral CPUs")
@@ -456,7 +436,7 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 			Expect(computeContainer).ToNot(BeNil())
 			cpuRequest, found := computeContainer.Resources.Requests[k8sv1.ResourceCPU]
 			Expect(found).To(BeTrue(), "dedicated CPUs should still be requested from kubelet")
-			Expect(cpuRequest.Value()).To(Equal(int64(2)))
+			Expect(cpuRequest.Value()).To(Equal(int64(cpuDRAGuestCores)))
 
 			By("checking no CPU claim was generated")
 			Expect(pod.Spec.ResourceClaims).ToNot(ContainElement(HaveField("Name", dra.CPUClaimRefName)))
@@ -468,14 +448,6 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 		})
 	})
 })
-
-func createVFIOGPUResourceClaimTemplate(opts ...vfioGPUResourceClaimTemplateOption) {
-	resourceClaimTemplate := vfioGPUResourceClaimTemplate(opts...)
-	_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
-		context.Background(), resourceClaimTemplate, metav1.CreateOptions{},
-	)
-	Expect(err).ToNot(HaveOccurred())
-}
 
 type vfioGPUResourceClaimTemplateOption func(*resourcev1.ResourceClaimTemplate)
 
@@ -655,7 +627,8 @@ func waitForVMIToBeRunning(vmi *v1.VirtualMachineInstance) {
 func waitForVMIsToBeRunning(vmiNames ...string) {
 	Eventually(func(g Gomega) {
 		for _, vmiName := range vmiNames {
-			vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Get(context.Background(), vmiName, metav1.GetOptions{})
+			vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).
+				Get(context.Background(), vmiName, metav1.GetOptions{})
 			g.Expect(err).ToNot(HaveOccurred())
 			g.Expect(vmi).To(matcher.BeRunning(), "VMI %s", vmiName)
 		}
@@ -666,7 +639,7 @@ func virtLauncherPodNamePrefixForVMI(vmiName string) string {
 	const libvmiRandNamePrefix = "testvmi-"
 	const libvmiRandNameRandomLen = 5
 	if strings.HasPrefix(vmiName, libvmiRandNamePrefix) &&
-		len(vmiName) >= len(libvmiRandNamePrefix)+libvmiRandNameRandomLen+1 {
+		len(vmiName) > len(libvmiRandNamePrefix)+libvmiRandNameRandomLen {
 		uniqueName := vmiName[:len(libvmiRandNamePrefix)+libvmiRandNameRandomLen+1]
 		return fmt.Sprintf("virt-launcher-%s", uniqueName)
 	}
@@ -684,7 +657,8 @@ func resourceClaimBelongsToVMI(claim resourcev1.ResourceClaim, vmiName string) b
 }
 
 func listResourceClaimsForVMIs(vmiNames ...string) ([]resourcev1.ResourceClaim, error) {
-	resourceClaimList, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).List(context.Background(), metav1.ListOptions{})
+	resourceClaimList, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).
+		List(context.Background(), metav1.ListOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -749,7 +723,8 @@ func vfioGPUResourceClaim() *resourcev1.ResourceClaim {
 
 func waitForResourceClaimsToBeCreated(count int) {
 	Eventually(func(g Gomega) {
-		claims, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).List(context.Background(), metav1.ListOptions{})
+		claims, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).
+			List(context.Background(), metav1.ListOptions{})
 		g.Expect(err).ToNot(HaveOccurred())
 		g.Expect(claims.Items).To(HaveLen(count))
 	}, timeout, pollingInterval).Should(Succeed())
