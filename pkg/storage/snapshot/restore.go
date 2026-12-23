@@ -754,10 +754,8 @@ func (t *vmRestoreTarget) reconcileBackendVolume(snapshotVM *snapshotv1.VirtualM
 
 	// Step 1: Remove backend label from the original backend PVC, if it still exists
 	// (it may have been garbage-collected since the snapshot was taken).
-	var updated bool
 	if pvc != nil {
-		updated, err = t.removeBackendLabelFromPVC(pvc, snapshotVM.Name)
-		if err != nil {
+		if err := t.removeBackendLabelFromPVC(pvc, snapshotVM.Name); err != nil {
 			return false, err
 		}
 	}
@@ -768,26 +766,22 @@ func (t *vmRestoreTarget) reconcileBackendVolume(snapshotVM *snapshotv1.VirtualM
 		return true, nil
 	}
 
-	// Step 2: Update the restore PVC with backend labels
-	isRestorePVCUpdated, err := t.updateRestorePVCWithBackendLabel(pvc, backendVolumeName)
-	if err != nil {
-		return false, err
-	}
-
-	return updated || isRestorePVCUpdated, nil
+	// Step 2: Update the restore PVC with backend labels. The restore is ready only once the
+	// restore PVC carries the label.
+	return t.updateRestorePVCWithBackendLabel(backendVolumeName)
 }
 
-func (t *vmRestoreTarget) removeBackendLabelFromPVC(pvc *corev1.PersistentVolumeClaim, snapshotVMName string) (bool, error) {
+func (t *vmRestoreTarget) removeBackendLabelFromPVC(pvc *corev1.PersistentVolumeClaim, snapshotVMName string) error {
 	if pvc.Labels == nil {
-		return false, nil
+		return nil
 	}
 
 	// Only remove label when the VM name is the same since the backend logic filters by VM name + label
 	if t.vmRestore.Spec.Target.Name == snapshotVMName {
 		for _, vr := range t.vmRestore.Status.Restores {
 			if vr.PersistentVolumeClaimName == pvc.Name {
-				log.Log.Object(t.vmRestore).V(3).Infof("Restore PVC %s updated with backend label", pvc.Name)
-				return true, nil
+				// This is the restore PVC (always the case with the InPlace policy), not the original
+				return nil
 			}
 		}
 
@@ -802,17 +796,17 @@ func (t *vmRestoreTarget) removeBackendLabelFromPVC(pvc *corev1.PersistentVolume
 			patch.WithReplace("/metadata/labels", newLabels),
 		).GeneratePayload()
 		if err != nil {
-			return false, err
+			return err
 		}
 
 		_, err = t.controller.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Patch(context.Background(), pvc.Name, types.JSONPatchType, patchBytes, metav1.PatchOptions{})
-		return false, err
+		return err
 	}
 
-	return false, nil
+	return nil
 }
 
-func (t *vmRestoreTarget) updateRestorePVCWithBackendLabel(originalPVC *corev1.PersistentVolumeClaim, backendVolumeName string) (bool, error) {
+func (t *vmRestoreTarget) updateRestorePVCWithBackendLabel(backendVolumeName string) (bool, error) {
 	for _, vr := range t.vmRestore.Status.Restores {
 		if vr.VolumeName == backendVolumeName {
 			restorePVC, err := t.controller.getPVC(t.vmRestore.Namespace, vr.PersistentVolumeClaimName)
@@ -820,8 +814,14 @@ func (t *vmRestoreTarget) updateRestorePVCWithBackendLabel(originalPVC *corev1.P
 				return false, err
 			}
 
-			// This means the restore PVC is already updated
-			if (originalPVC != nil && restorePVC.Name == originalPVC.Name) || restorePVC.Labels[backendstorage.PVCPrefix] == t.vmRestore.Spec.Target.Name {
+			if restorePVC == nil {
+				return false, nil
+			}
+
+			// Check the label rather than comparing the restore PVC name against the original:
+			// with the InPlace policy both share the same name from the start, and the restore PVC
+			// is created without the backend label.
+			if restorePVC.Labels[backendstorage.PVCPrefix] == t.vmRestore.Spec.Target.Name {
 				return true, nil
 			}
 
