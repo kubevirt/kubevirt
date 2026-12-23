@@ -5931,6 +5931,68 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				noConditionMatcher,
 			),
 		)
+
+		DescribeTable("Auto migration for resource claim template update",
+			func(netResult k8sv1.ConditionStatus, vmiClaims []virtv1.VirtualMachineInstanceResourceClaim, podClaims []k8sv1.PodResourceClaim, matcher gomegaTypes.GomegaMatcher) {
+				vmi := newPendingVirtualMachine("testvmi")
+				vmi.Status.Phase = virtv1.Running
+				vmi.Spec.ResourceClaims = vmiClaims
+
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+				pod.Spec.ResourceClaims = podClaims
+
+				addVirtualMachine(vmi)
+				addPod(pod)
+				addActivePods(vmi, pod.UID, "")
+
+				controller.netMigrationEvaluator = stubMigrationEvaluator{result: netResult}
+				sanityExecute()
+
+				expectVMIWithMatcherConditions(vmi.Namespace, vmi.Name, matcher)
+			},
+			Entry("should not set the condition when the pod's claim template matches the VMI's",
+				k8sv1.ConditionUnknown,
+				[]virtv1.VirtualMachineInstanceResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				[]k8sv1.PodResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				noConditionMatcher,
+			),
+			Entry("should set the condition when the pod's claim template differs from the VMI's",
+				k8sv1.ConditionUnknown,
+				[]virtv1.VirtualMachineInstanceResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template2")}},
+				[]k8sv1.PodResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				trueConditionMatcher,
+			),
+			Entry("should set the condition to true when the pod's claim template differs from the VMI's while the network evaluator reports a pending migration",
+				k8sv1.ConditionFalse,
+				[]virtv1.VirtualMachineInstanceResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template2")}},
+				[]k8sv1.PodResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				trueConditionMatcher,
+			),
+			Entry("should keep the condition false when the network evaluator reports a pending migration and the claim templates match",
+				k8sv1.ConditionFalse,
+				[]virtv1.VirtualMachineInstanceResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				[]k8sv1.PodResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				falseConditionMatcher,
+			),
+			Entry("should not set the condition when the VMI's claim is missing from the pod",
+				k8sv1.ConditionUnknown,
+				[]virtv1.VirtualMachineInstanceResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				[]k8sv1.PodResourceClaim{{Name: "claim2", ResourceClaimTemplateName: new("template1")}},
+				noConditionMatcher,
+			),
+			Entry("should not set the condition when the claims reference a resource claim name",
+				k8sv1.ConditionUnknown,
+				[]virtv1.VirtualMachineInstanceResourceClaim{{Name: "claim1", ResourceClaimName: new("claim1")}},
+				[]k8sv1.PodResourceClaim{{Name: "claim1", ResourceClaimName: new("claim1")}},
+				noConditionMatcher,
+			),
+			Entry("should not set the condition when the VMI has no resource claims",
+				k8sv1.ConditionUnknown,
+				nil,
+				[]k8sv1.PodResourceClaim{{Name: "claim1", ResourceClaimTemplateName: new("template1")}},
+				noConditionMatcher,
+			),
+		)
 	})
 
 	Context("setActivePods", func() {

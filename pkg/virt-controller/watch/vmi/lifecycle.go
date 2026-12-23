@@ -1270,6 +1270,11 @@ func (c *Controller) syncMigrationRequiredCondition(vmi *virtv1.VirtualMachineIn
 	}
 
 	result := c.netMigrationEvaluator.Evaluate(vmi, pod)
+	if result != k8sv1.ConditionTrue {
+		if rctResult := c.rctMigrationEvaluator.Evaluate(vmi, pod); rctResult == k8sv1.ConditionTrue {
+			result = rctResult
+		}
+	}
 
 	cm := controller.NewVirtualMachineInstanceConditionManager()
 	existingCondition := cm.GetCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
