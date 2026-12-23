@@ -38,7 +38,7 @@ const (
 )
 
 // CreateDRAGPUHostDevices creates host devices for GPUs allocated via DRA.
-func CreateDRAGPUHostDevices(vmi *v1.VirtualMachineInstance, basePath string) ([]api.HostDevice, error) {
+func CreateDRAGPUHostDevices(vmi *v1.VirtualMachineInstance, reader drautil.MetadataReader) ([]api.HostDevice, error) {
 	var hostDevices []api.HostDevice
 	if !hasGPUsWithDRA(vmi) {
 		log.Log.V(3).Infof("No DRA GPU devices found for vmi %s/%s", vmi.GetNamespace(), vmi.GetName())
@@ -50,7 +50,7 @@ func CreateDRAGPUHostDevices(vmi *v1.VirtualMachineInstance, basePath string) ([
 			continue
 		}
 
-		hostDevice, err := createHostDeviceForGPU(gpu, basePath, vmi.Spec.ResourceClaims)
+		hostDevice, err := createHostDeviceForGPU(gpu, reader, vmi.Spec.ResourceClaims)
 		if err != nil {
 			return nil, fmt.Errorf(failedCreateGPUHostDeviceFmt, err)
 		}
@@ -77,7 +77,11 @@ func CreateDRAGPUHostDevices(vmi *v1.VirtualMachineInstance, basePath string) ([
 	return hostDevices, nil
 }
 
-func createHostDeviceForGPU(gpu v1.GPU, basePath string, resourceClaims []v1.VirtualMachineInstanceResourceClaim) (*api.HostDevice, error) {
+func createHostDeviceForGPU(
+	gpu v1.GPU,
+	reader drautil.MetadataReader,
+	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
+) (*api.HostDevice, error) {
 	if gpu.ClaimRequest == nil || gpu.ClaimRequest.ClaimName == "" || gpu.ClaimRequest.RequestName == "" {
 		return nil, fmt.Errorf("GPU %s has incomplete ClaimRequest", gpu.Name)
 	}
@@ -85,11 +89,15 @@ func createHostDeviceForGPU(gpu v1.GPU, basePath string, resourceClaims []v1.Vir
 	claimName := gpu.ClaimRequest.ClaimName
 	requestName := gpu.ClaimRequest.RequestName
 
+	dev, err := drautil.ResolveDevice(reader, resourceClaims, claimName, requestName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve DRA device for GPU %s (claim %s, request %s): %v", gpu.Name, claimName, requestName, err)
+	}
+
 	// Check mdevUUID first: a device with both pciBusID and mdevUUID is a
 	// mediated (vGPU) device whose parent happens to expose pciBusID. Treating
 	// it as PCI passthrough would be incorrect.
-	mdevUUID, mdevErr := drautil.GetMDevUUIDForClaim(basePath, resourceClaims, claimName, requestName)
-	if mdevErr == nil {
+	if mdevUUID, ok := drautil.GetMDevUUID(dev); ok {
 		log.Log.V(2).Infof("Adding DRA MDEV GPU device for %s", gpu.Name)
 		hostDevice := api.HostDevice{
 			Alias: api.NewUserDefinedAlias(AliasPrefix + gpu.Name),
@@ -115,8 +123,7 @@ func createHostDeviceForGPU(gpu v1.GPU, basePath string, resourceClaims []v1.Vir
 		return &hostDevice, nil
 	}
 
-	pciAddr, pciErr := drautil.GetPCIAddressForClaim(basePath, resourceClaims, claimName, requestName)
-	if pciErr == nil {
+	if pciAddr, ok := drautil.GetPCIAddress(dev); ok {
 		log.Log.V(2).Infof("Adding DRA PCI GPU device for %s", gpu.Name)
 		hostAddr, err := device.NewPciAddressField(pciAddr)
 		if err != nil {
@@ -131,7 +138,7 @@ func createHostDeviceForGPU(gpu v1.GPU, basePath string, resourceClaims []v1.Vir
 		}, nil
 	}
 
-	return nil, fmt.Errorf("GPU %s has no mdevUUID or pciBusID in metadata for claim %s request %s (mdev: %v, pci: %v)", gpu.Name, claimName, requestName, mdevErr, pciErr)
+	return nil, fmt.Errorf("GPU %s has no mdevUUID or pciBusID in metadata for claim %s request %s", gpu.Name, claimName, requestName)
 }
 
 func hasGPUsWithDRA(vmi *v1.VirtualMachineInstance) bool {

@@ -17,7 +17,7 @@
  *
  */
 
-package dra
+package dra_test
 
 import (
 	"testing"
