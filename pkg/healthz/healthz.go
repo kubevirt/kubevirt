@@ -34,11 +34,11 @@ import (
 )
 
 type KubeApiHealthzVersion struct {
-	version interface{}
+	version any
 	sync.RWMutex
 }
 
-func (h *KubeApiHealthzVersion) Update(body interface{}) {
+func (h *KubeApiHealthzVersion) Update(body any) {
 	h.Lock()
 	defer h.Unlock()
 	h.version = body
@@ -50,7 +50,7 @@ func (h *KubeApiHealthzVersion) Clear() {
 	h.version = nil
 }
 
-func (h *KubeApiHealthzVersion) GetVersion() (v interface{}) {
+func (h *KubeApiHealthzVersion) GetVersion() (v any) {
 	h.RLock()
 	defer h.RUnlock()
 	v = h.version
@@ -70,7 +70,7 @@ func (h *KubeApiHealthzVersion) GetVersion() (v interface{}) {
 
 func KubeConnectionHealthzFuncFactory(clusterConfig *virtconfig.ClusterConfig, hVersion *KubeApiHealthzVersion) func(_ *restful.Request, response *restful.Response) {
 	return func(_ *restful.Request, response *restful.Response) {
-		res := map[string]interface{}{}
+		res := map[string]any{}
 		var version = hVersion.GetVersion()
 
 		if version == nil {
@@ -95,7 +95,7 @@ func KubeConnectionHealthzFuncFactory(clusterConfig *virtconfig.ClusterConfig, h
 			hVersion.Update(version)
 		}
 
-		res["apiserver"] = map[string]interface{}{"connectivity": "ok", "version": version}
+		res["apiserver"] = map[string]any{"connectivity": "ok", "version": version}
 		res["config-resource-version"] = clusterConfig.GetResourceVersion()
 		response.WriteHeaderAndJson(http.StatusOK, res, restful.MIME_JSON)
 		return
@@ -103,8 +103,8 @@ func KubeConnectionHealthzFuncFactory(clusterConfig *virtconfig.ClusterConfig, h
 }
 
 func unhealthy(err error, clusterConfig *virtconfig.ClusterConfig, response *restful.Response) {
-	res := map[string]interface{}{}
-	res["apiserver"] = map[string]interface{}{"connectivity": "failed", "error": fmt.Sprintf("%v", err)}
+	res := map[string]any{}
+	res["apiserver"] = map[string]any{"connectivity": "failed", "error": fmt.Sprintf("%v", err)}
 	res["config-resource-version"] = clusterConfig.GetResourceVersion()
 	response.WriteHeaderAndJson(http.StatusInternalServerError, res, restful.MIME_JSON)
 }
