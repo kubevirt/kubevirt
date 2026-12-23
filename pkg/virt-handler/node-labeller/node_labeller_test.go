@@ -500,6 +500,28 @@ var _ = Describe("Node-labeller ", func() {
 		Entry("for arm64", []libvirtxml.CapsGuestMachine{{Name: "virt"}, {Name: "virt-rhel9.6.0"}}, arm64),
 	)
 
+	DescribeTable("should handle empty or nil node labels when patching", func(initialLabels map[string]string) {
+		node := newNode(nodeName)
+		node.Labels = initialLabels
+		Expect(kubeClient.CoreV1().Nodes().Update(context.TODO(), node, metav1.UpdateOptions{})).ToNot(BeNil())
+
+		initNodeLabeller(&v1.KubeVirt{})
+		mockQueue := testutils.NewMockWorkQueue(nlController.queue)
+		nlController.queue = mockQueue
+
+		mockQueue.ExpectAdds(1)
+		nlController.queue.Add(nodeName)
+		mockQueue.Wait()
+
+		res := nlController.execute()
+		Expect(res).To(BeTrue(), "labeller should complete successfully")
+
+		updatedNode := retrieveNode(kubeClient)
+		Expect(updatedNode.Labels).ToNot(BeEmpty())
+	},
+		Entry("when labels are nil", nil),
+		Entry("when labels are empty", map[string]string{}),
+	)
 })
 
 func newNode(name string) *k8sv1.Node {

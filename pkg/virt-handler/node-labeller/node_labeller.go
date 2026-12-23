@@ -222,20 +222,20 @@ func (n *NodeLabeller) patchNode(originalNode, node *v1.Node) error {
 		return nil
 	}
 
-	var patchSet *patch.PatchSet
+	var patchOps []patch.PatchOperation
 	if len(originalNode.Labels) == 0 {
-		patchSet = patch.New(
+		patchOps = append(patchOps,
+			patch.WithTest("/metadata/labels", originalNode.Labels),
 			patch.WithAdd("/metadata/labels", node.Labels),
 		)
 	} else {
-		patchSet = patch.New(
+		patchOps = append(patchOps,
 			patch.WithTest("/metadata/labels", originalNode.Labels),
 			patch.WithReplace("/metadata/labels", node.Labels),
 		)
 	}
 
-	patchBytes, err := patchSet.GeneratePayload()
-
+	patchBytes, err := patch.New(patchOps...).GeneratePayload()
 	if err != nil {
 		return err
 	}
