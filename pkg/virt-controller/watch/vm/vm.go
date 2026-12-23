@@ -3375,8 +3375,7 @@ func handleSynchronizerErr(err error) common.SyncError {
 	if err == nil {
 		return nil
 	}
-	var errWithReason common.SyncError
-	if errors.As(err, &errWithReason) {
+	if errWithReason, ok := errors.AsType[common.SyncError](err); ok {
 		return errWithReason
 	}
 	return common.NewSyncError(fmt.Errorf("unsupported error: %v", err), "UnsupportedSyncError")

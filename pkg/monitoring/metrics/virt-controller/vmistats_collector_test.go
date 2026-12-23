@@ -233,7 +233,7 @@ var _ = Describe("VMI Stats Collector", func() {
 			Expect(response.Code).To(Equal(http.StatusOK))
 			Expect(response.Body.String()).To(ContainSubstring(`vm="other-vm"`))
 			var sample string
-			for _, line := range strings.Split(response.Body.String(), "\n") {
+			for line := range strings.SplitSeq(response.Body.String(), "\n") {
 				if strings.HasPrefix(line, "kubevirt_vmi_info{") && strings.Contains(line, `name="`+vmi.Name+`"`) {
 					sample = line
 					break

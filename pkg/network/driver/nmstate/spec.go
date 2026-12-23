@@ -86,8 +86,7 @@ func (n NMState) readLink(iface Interface) (vishnetlink.Link, error) {
 		link, err = n.adapter.LinkByName(iface.Name)
 	}
 	if err != nil {
-		var errNotFound vishnetlink.LinkNotFoundError
-		if !errors.As(err, &errNotFound) {
+		if _, ok := errors.AsType[vishnetlink.LinkNotFoundError](err); !ok {
 			return nil, fmt.Errorf("failed reading link [%s]: %w", iface.Name, err)
 		}
 		return nil, nil

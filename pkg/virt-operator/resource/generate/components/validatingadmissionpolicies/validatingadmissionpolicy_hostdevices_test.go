@@ -218,7 +218,7 @@ var _ = Describe("Host device ValidatingAdmissionPolicy", func() {
 		deviceType := reflect.TypeFor[v1.PermittedHostDevices]()
 		Expect(deviceType.NumField()).To(BeNumerically(">", 0))
 		for field := range deviceType.Fields() {
-			jsonName := strings.Split(field.Tag.Get("json"), ",")[0]
+			jsonName, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			Expect(jsonName).NotTo(BeEmpty(), "PermittedHostDevices.%s needs a JSON name", field.Name)
 			Expect(expr).To(ContainSubstring("permittedHostDevices.?"+jsonName),
 				"add %s to managedHostDeviceNamesExpr or this device category stays allocatable by any pod", field.Name)

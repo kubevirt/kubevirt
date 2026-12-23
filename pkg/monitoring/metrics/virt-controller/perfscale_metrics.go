@@ -108,7 +108,7 @@ func AddVMIPhaseTransitionHandlers(informer cache.SharedIndexInformer) error {
 
 func addVMIPhaseTransitionHandler(informer cache.SharedIndexInformer) error {
 	_, err := informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldVMI, newVMI interface{}) {
+		UpdateFunc: func(oldVMI, newVMI any) {
 			updateVMIPhaseTransitionTime(oldVMI.(*v1.VirtualMachineInstance), newVMI.(*v1.VirtualMachineInstance))
 		},
 	})
@@ -117,7 +117,7 @@ func addVMIPhaseTransitionHandler(informer cache.SharedIndexInformer) error {
 
 func addVMIPhaseTransitionTimeFromCreationHandler(informer cache.SharedIndexInformer) error {
 	_, err := informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldVMI, newVMI interface{}) {
+		UpdateFunc: func(oldVMI, newVMI any) {
 			updateVMIPhaseTransitionTimeFromCreationTime(oldVMI.(*v1.VirtualMachineInstance), newVMI.(*v1.VirtualMachineInstance))
 		},
 	})
@@ -126,7 +126,7 @@ func addVMIPhaseTransitionTimeFromCreationHandler(informer cache.SharedIndexInfo
 
 func addVMIPhaseTransitionTimeFromDeletionHandler(informer cache.SharedIndexInformer) error {
 	_, err := informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldVMI, newVMI interface{}) {
+		UpdateFunc: func(oldVMI, newVMI any) {
 			// User is deleting a VM. Record the time from the
 			// deletionTimestamp to when the VMI enters the final phase
 			updateVMIPhaseTransitionTimeFromDeletionTime(oldVMI.(*v1.VirtualMachineInstance), newVMI.(*v1.VirtualMachineInstance))
