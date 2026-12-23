@@ -25,41 +25,64 @@ import (
 	"path/filepath"
 
 	"github.com/vishvananda/netlink"
-
-	"kubevirt.io/kubevirt/pkg/util"
 )
 
 type DHCPInterfaceCache struct {
 	cache *Cache
 }
 
+// dhcpInterfaceCacheRoot is the virt-launcher container root as seen from the
+// privileged virt-handler. It is an untrusted anchor: a less-privileged process in
+// the launcher could plant symlinks under it, so writes and removals below it are
+// resolved strictly no-follow.
+func dhcpInterfaceCacheRoot(pid string) string {
+	return fmt.Sprintf("/proc/%s/root", pid)
+}
+
+// virtPrivateDir is the resolved, symlink-free form of util.VirtPrivateDir
+// ("/var/run/kubevirt-private"): /var/run is a symlink to /run in the launcher
+// container, so both name the same emptyDir. Using it means no-follow resolution
+// does not have to traverse the /var/run symlink.
+const virtPrivateDir = "/run/kubevirt-private"
+
 func ReadDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) (*DHCPConfig, error) {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+	dhcpCache, err := newReadonlyDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
 	if err != nil {
 		return nil, err
 	}
 	return dhcpCache.Read()
 }
 
-func WriteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string, dhcpConfig *DHCPConfig) error {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+func WriteDHCPInterfaceCache(c anchoredCacheCreator, pid, ifaceName string, dhcpConfig *DHCPConfig) error {
+	dhcpCache, err := newWritableDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
 	if err != nil {
 		return err
 	}
 	return dhcpCache.Write(dhcpConfig)
 }
 
-func DeleteDHCPInterfaceCache(c cacheCreator, pid, ifaceName string) error {
-	dhcpCache, err := NewDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
+func DeleteDHCPInterfaceCache(c anchoredCacheCreator, pid, ifaceName string) error {
+	dhcpCache, err := newWritableDHCPInterfaceCache(c, pid).IfaceEntry(ifaceName)
 	if err != nil {
 		return err
 	}
 	return dhcpCache.Delete()
 }
 
-func NewDHCPInterfaceCache(creator cacheCreator, pid string) DHCPInterfaceCache {
-	podRootFilesystemPath := fmt.Sprintf("/proc/%s/root", pid)
-	return DHCPInterfaceCache{creator.New(filepath.Join(podRootFilesystemPath, util.VirtPrivateDir))}
+// newReadonlyDHCPInterfaceCache backs the cache with the plain, symlink-following
+// filesystem. The only reader is virt-launcher reading its own cache locally
+// (pid "self"), not a privileged process crossing into a root it does not
+// control, so no-follow resolution would buy nothing here.
+func newReadonlyDHCPInterfaceCache(creator cacheCreator, pid string) DHCPInterfaceCache {
+	return DHCPInterfaceCache{creator.New(filepath.Join(dhcpInterfaceCacheRoot(pid), virtPrivateDir))}
+}
+
+// newWritableDHCPInterfaceCache backs the cache with the symlink-safe filesystem
+// anchored at the launcher container root. The writer and remover run in privileged
+// virt-handler against a root they do not control, so resolution must not follow
+// symlinks.
+func newWritableDHCPInterfaceCache(creator anchoredCacheCreator, pid string) DHCPInterfaceCache {
+	return DHCPInterfaceCache{creator.NewAnchored(dhcpInterfaceCacheRoot(pid), virtPrivateDir)}
 }
 
 func (d DHCPInterfaceCache) IfaceEntry(ifaceName string) (DHCPInterfaceCache, error) {

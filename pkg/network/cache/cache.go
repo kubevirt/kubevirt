@@ -50,8 +50,22 @@ func (_ CacheCreator) New(filePath string) *Cache {
 	return NewCustomCache(filePath, kfs.New())
 }
 
+// NewAnchored returns a Cache whose paths are resolved under the untrusted rootBase
+// anchor with a strictly no-follow walk. It is the same Cache as New's, only its
+// filesystem backend is symlink-safe; use it when writing into a filesystem the
+// caller does not fully control (e.g. a container root at /proc/<pid>/root).
+func (_ CacheCreator) NewAnchored(rootBase, filePath string) *Cache {
+	return NewCustomCacheAnchored(rootBase, filePath)
+}
+
 func NewCustomCache(path string, fs cacheFS) *Cache {
 	return &Cache{path, fs}
+}
+
+// NewCustomCacheAnchored returns a Cache backed by the symlink-safe, rootBase-anchored
+// filesystem. filePath is relative to rootBase.
+func NewCustomCacheAnchored(rootBase, filePath string) *Cache {
+	return NewCustomCache(filePath, safeFS{rootBase: rootBase})
 }
 
 func (c Cache) Entry(path string) (Cache, error) {
@@ -87,6 +101,20 @@ type cacheCreator interface {
 	New(filePath string) *Cache
 }
 
+// anchoredCacheCreator builds caches on the symlink-safe, rootBase-anchored backend.
+// Only the DHCP cache write and delete need it; read-only consumers take the plain
+// cacheCreator and never see this capability.
+type anchoredCacheCreator interface {
+	NewAnchored(rootBase, filePath string) *Cache
+}
+
+// fileOwnerSettingFS is a cacheFS backend that sets written-file ownership itself,
+// as part of WriteFile. writeToCachedFile then skips the by-path chown, which would
+// follow symlinks.
+type fileOwnerSettingFS interface {
+	setsFileOwnership()
+}
+
 func writeToCachedFile(fs cacheFS, obj any, fileName string) error {
 	if err := fs.MkdirAll(filepath.Dir(fileName), 0750); err != nil {
 		return err
@@ -99,6 +127,11 @@ func writeToCachedFile(fs cacheFS, obj any, fileName string) error {
 	err = fs.WriteFile(fileName, buf, 0604)
 	if err != nil {
 		return fmt.Errorf("error writing cached object: %v", err)
+	}
+	if _, ok := fs.(fileOwnerSettingFS); ok {
+		// The backend set ownership no-follow during WriteFile; a by-path chown here
+		// would reintroduce a symlink-following ownership change.
+		return nil
 	}
 	return dutils.DefaultOwnershipManager.UnsafeSetFileOwnership(fileName)
 }
