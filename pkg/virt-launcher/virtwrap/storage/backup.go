@@ -438,10 +438,31 @@ func jobFailure(reason string, job *libvirt.DomainJobInfo) string {
 func (m *StorageManager) AbortVirtualMachineBackup(vmi *v1.VirtualMachineInstance, backupOptions *backupv1.BackupOptions) error {
 	backupMetadata, exists := m.metadataCache.Backup.Load()
 	if !exists || !isOngoingBackup(backupMetadata, backupOptions) {
-		log.Log.Object(vmi).Infof("backup %s is not running, nothing to abort", backupOptions.BackupName)
+		m.recordAbortBeforeStart(vmi, backupOptions)
 		return nil
 	}
 	return m.abortBackup(vmi, backupMetadata)
+}
+
+// The VMI may already be claimed for a backup that has not started. Only a
+// reported result releases that claim.
+func (m *StorageManager) recordAbortBeforeStart(vmi *v1.VirtualMachineInstance, backupOptions *backupv1.BackupOptions) {
+	m.metadataCache.Backup.WithSafeBlock(func(md *api.BackupMetadata, _ bool) {
+		sameBackup := md.Name == backupOptions.BackupName && md.StartTimestamp.Equal(backupOptions.BackupStartTime)
+		anotherRunning := md.Name != "" && md.EndTimestamp == nil
+		if sameBackup || anotherRunning {
+			return
+		}
+		log.Log.Object(vmi).Infof("backup %s is not running, recording it as aborted", backupOptions.BackupName)
+		*md = api.BackupMetadata{
+			Name:           backupOptions.BackupName,
+			StartTimestamp: backupOptions.BackupStartTime,
+			EndTimestamp:   new(metav1.Now()),
+			Completed:      true,
+			Failed:         true,
+			BackupMsg:      backupAbortedMsg,
+		}
+	})
 }
 
 func (m *StorageManager) abortBackup(vmi *v1.VirtualMachineInstance, backupMetadata api.BackupMetadata) error {
