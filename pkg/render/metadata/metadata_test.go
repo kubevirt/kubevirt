@@ -155,6 +155,7 @@ var _ = Describe("Template metadata", func() {
 
 		Expect(metadata.Reconcile(desired, current, inPlace)).To(Equal(expected))
 		Expect(current).To(Equal(currentCopy), "the current map must not be modified")
+		Expect(metadata.Differs(desired, current, inPlace)).To(Equal(!maps.Equal(expected, current)))
 	},
 		Entry("adds a key",
 			map[string]string{"team": "a"}, map[string]string{},
@@ -338,6 +339,12 @@ var _ = Describe("Template metadata", func() {
 				false,
 			),
 		)
+	})
+
+	It("MirrorKeys copies and removes only the listed keys", func() {
+		target := map[string]string{"a": "old", "b": "keep", "c": "drop"}
+		metadata.MirrorKeys([]string{"a", "c", "d"}, map[string]string{"a": "new", "d": "added"}, target)
+		Expect(target).To(Equal(map[string]string{"a": "new", "b": "keep", "d": "added"}))
 	})
 })
 

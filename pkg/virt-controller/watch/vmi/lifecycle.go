@@ -36,6 +36,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/client-go/tools/cache"
@@ -271,7 +272,16 @@ func (c *Controller) sync(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, da
 }
 
 // updateStatus handles the VMI's lifecycle status updates.
-func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, dataVolumes []*cdiv1.DataVolume, syncErr common.SyncError) error {
+func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, dataVolumes []*cdiv1.DataVolume, syncErr common.SyncError) (retErr error) {
+	// deferredErr is returned after the status update, so that a failed best-effort step is retried
+	// with backoff without blocking the status update.
+	var deferredErr error
+	defer func() {
+		if retErr == nil {
+			retErr = deferredErr
+		}
+	}()
+
 	key := controller.VirtualMachineInstanceKey(vmi)
 	defer virtControllerVMIWorkQueueTracer.StepTrace(key, "updateStatus", trace.Field{Key: "VMI Name", Value: vmi.Name})
 
@@ -316,8 +326,19 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 			return fmt.Errorf("error syncing paused condition to pod: %v", err)
 		}
 
-		if pod, err = c.syncDynamicAnnotationsAndLabelsToPod(vmiCopy, pod); err != nil {
-			return fmt.Errorf("error syncing annotations and labels to pod: %v", err)
+		if syncedPod, err := c.syncDynamicAnnotationsAndLabelsToPod(vmiCopy, pod); err != nil {
+			// A rejected pod metadata update, for example by an admission policy, must not block the
+			// VMI status update. It is retried later.
+			log.Log.Object(vmi).Reason(err).Warning("failed to sync labels and annotations to the virt-launcher pod")
+			// A stale pod cache is expected and resolves on retry. It causes a conflict, or a failed
+			// test operation of the patch, which the API server reports as invalid.
+			if !k8serrors.IsConflict(err) && !k8serrors.IsInvalid(err) {
+				c.recorder.Eventf(vmi, k8sv1.EventTypeWarning, controller.FailedPodPatchReason,
+					"Failed to sync labels and annotations to the virt-launcher pod: %v", err)
+			}
+			deferredErr = fmt.Errorf("failed to sync labels and annotations to the virt-launcher pod: %w", err)
+		} else {
+			pod = syncedPod
 		}
 
 	}
@@ -735,109 +756,57 @@ func prepareVMIPatch(oldVMI, newVMI *virtv1.VirtualMachineInstance) *patch.Patch
 	return patchSet
 }
 
-// These "dynamic" annotations/labels are Pod annotations/labels which may diverge from the VMI over time that we want to keep in sync.
+// syncDynamicAnnotationsAndLabelsToPod keeps the labels and annotations of the virt-launcher pod in line
+// with the VMI. With the LiveUpdate rollout strategy, the labels and annotations that can be updated in
+// place are reconciled with the VMI. They are added, updated, and removed when the VMI does not have
+// them, whoever added them. Protected keys, including the keys KubeVirt renders onto the pod, and keys
+// that only take effect on a newly rendered pod are left unchanged. Under both rollout strategies, a
+// fixed set of KubeVirt keys is mirrored from the VMI to the pod.
 func (c *Controller) syncDynamicAnnotationsAndLabelsToPod(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) (*k8sv1.Pod, error) {
-	patchSet := patch.New()
-	newPodAnnotations := maps.Clone(pod.Annotations)
-	if newPodAnnotations == nil {
-		newPodAnnotations = map[string]string{}
+	generatedAnnotations, err := c.storageAnnotationsGenerator.Generate(vmi)
+	if err != nil {
+		return pod, fmt.Errorf("failed to generate storage annotations: %w", err)
 	}
+	managedAnnotationKeys := c.storageAnnotationsGenerator.ManagedAnnotationKeys()
+
 	newPodLabels := maps.Clone(pod.Labels)
+	newPodAnnotations := maps.Clone(pod.Annotations)
+	var labelScope, annotationScope func(string) bool
+	if c.clusterConfig.IsVMRolloutStrategyLiveUpdate() {
+		// Annotations that KubeVirt generates for the pod are never reconciled with the VMI.
+		generatedKeys := sets.KeySet(generatedAnnotations).Insert(managedAnnotationKeys...).
+			Union(sets.KeySet(c.netAnnotationsGenerator.GenerateFromActivePod(vmi, pod)))
+		isInPlace := func(class metadata.Class) bool { return class == metadata.InPlace }
+		labelScope = metadata.LabelScope(isInPlace)
+		inPlaceAnnotation := metadata.AnnotationScope(vmi, isInPlace)
+		annotationScope = func(key string) bool {
+			return !generatedKeys.Has(key) && metadata.StartupPodAnnotationAllowed(key) && inPlaceAnnotation(key)
+		}
+		newPodLabels = metadata.Reconcile(vmi.Labels, pod.Labels, labelScope)
+		newPodAnnotations = metadata.Reconcile(vmi.Annotations, pod.Annotations, annotationScope)
+	}
 	if newPodLabels == nil {
 		newPodLabels = map[string]string{}
 	}
-
-	syncMap := func(patterns []string, vmiMap, podNewMap, podOrigMap map[string]string, subPath string) {
-		changed := false
-
-		syncKey := func(key string) {
-			vmiVal, vmiExists := vmiMap[key]
-			podVal, podExists := podNewMap[key]
-			if vmiExists == podExists && vmiVal == podVal {
-				return
-			}
-			changed = true
-			if !vmiExists {
-				delete(podNewMap, key)
-				return
-			}
-			podNewMap[key] = vmiVal
-		}
-
-		syncPrefix := func(prefix string) {
-			visited := map[string]struct{}{}
-			for key := range vmiMap {
-				if strings.HasPrefix(key, prefix) {
-					visited[key] = struct{}{}
-					syncKey(key)
-				}
-			}
-			for key := range podNewMap {
-				if strings.HasPrefix(key, prefix) {
-					if _, ok := visited[key]; ok {
-						continue
-					}
-					visited[key] = struct{}{}
-					syncKey(key)
-				}
-			}
-		}
-
-		for _, pattern := range patterns {
-			if pattern == "" {
-				continue
-			}
-			if before, ok := strings.CutSuffix(pattern, "*"); ok {
-				prefix := before
-				// Reject bare "*" to prevent accidental sync-all. Only prefix wildcards like "vendor.io/*" are supported.
-				if prefix == "" {
-					continue
-				}
-				syncPrefix(prefix)
-				continue
-			}
-			syncKey(pattern)
-		}
-
-		if !changed {
-			return
-		}
-
-		if podOrigMap == nil {
-			patchSet.AddOption(patch.WithAdd("/metadata/"+subPath, podNewMap))
-		} else {
-			patchSet.AddOption(
-				patch.WithTest("/metadata/"+subPath, podOrigMap),
-				patch.WithReplace("/metadata/"+subPath, podNewMap),
-			)
-		}
+	if newPodAnnotations == nil {
+		newPodAnnotations = map[string]string{}
 	}
 
-	dynamicLabels := []string{virtv1.NodeNameLabel, virtv1.OutdatedLauncherImageLabel}
-	dynamicLabels = append(dynamicLabels, c.additionalLauncherLabelsSync...)
-
-	generatedAnnotations, err := c.storageAnnotationsGenerator.Generate(vmi)
-	if err != nil {
-		return pod, fmt.Errorf("failed to generate storage annotations: %v", err)
-	}
-
-	dynamicAnnotations := []string{descheduler.EvictPodAnnotationKeyAlpha, descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction}
-	dynamicAnnotations = append(dynamicAnnotations, c.additionalLauncherAnnotationsSync...)
-	dynamicAnnotations = append(dynamicAnnotations, c.storageAnnotationsGenerator.ManagedAnnotationKeys()...)
-
-	syncMap(
-		dynamicLabels,
-		vmi.Labels, newPodLabels, pod.ObjectMeta.Labels, "labels",
-	)
+	metadata.MirrorKeys([]string{virtv1.NodeNameLabel, virtv1.OutdatedLauncherImageLabel}, vmi.Labels, newPodLabels)
 
 	annotationsToSync := maps.Clone(vmi.Annotations)
+	if annotationsToSync == nil {
+		annotationsToSync = map[string]string{}
+	}
 	maps.Copy(annotationsToSync, generatedAnnotations)
+	mirroredAnnotations := []string{descheduler.EvictPodAnnotationKeyAlpha, descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction}
+	mirroredAnnotations = append(mirroredAnnotations, managedAnnotationKeys...)
+	metadata.MirrorKeys(mirroredAnnotations, annotationsToSync, newPodAnnotations)
 
-	syncMap(
-		dynamicAnnotations,
-		annotationsToSync, newPodAnnotations, pod.ObjectMeta.Annotations, "annotations",
+	patchSet := patch.New(
+		patch.WithMapUpdate("/metadata/labels", pod.Labels, newPodLabels),
+		patch.WithMapUpdate("/metadata/annotations", pod.Annotations, newPodAnnotations),
 	)
-
 	if patchSet.IsEmpty() {
 		return pod, nil
 	}
@@ -853,6 +822,12 @@ func (c *Controller) syncDynamicAnnotationsAndLabelsToPod(vmi *virtv1.VirtualMac
 	if err != nil {
 		log.Log.Object(pod).Errorf("failed to sync dynamic pod annotations and labels during sync: %v", err)
 		return pod, err
+	}
+	if labelScope != nil && (metadata.Differs(vmi.Labels, updatedPod.Labels, labelScope) ||
+		metadata.Differs(vmi.Annotations, updatedPod.Annotations, annotationScope)) {
+		// Something, for example a mutating admission policy, changed the keys again during the update.
+		// Retry with backoff instead of right away on the resulting pod update.
+		return updatedPod, fmt.Errorf("the pod labels or annotations were changed again while they were updated")
 	}
 
 	return updatedPod, nil

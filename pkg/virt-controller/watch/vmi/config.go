@@ -45,9 +45,6 @@ type ControllerConfig struct {
 	StorageAnnotationsGenerator storageAnnotationsGenerator
 	TopologyHinter              topology.Hinter
 	VsockAllocator              vsockAllocator
-
-	AdditionalLauncherAnnotationsSync []string
-	AdditionalLauncherLabelsSync      []string
 }
 
 // Informers supplies the caches and event sources used by a VMI controller.

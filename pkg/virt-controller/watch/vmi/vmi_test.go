@@ -21,6 +21,7 @@ package vmi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -54,6 +55,7 @@ import (
 	"kubevirt.io/client-go/api"
 	"kubevirt.io/client-go/kubecli"
 	kubevirtfake "kubevirt.io/client-go/kubevirt/fake"
+	kvtesting "kubevirt.io/client-go/testing"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
@@ -64,6 +66,7 @@ import (
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	"kubevirt.io/kubevirt/pkg/dra"
+	"kubevirt.io/kubevirt/pkg/hooks"
 	"kubevirt.io/kubevirt/pkg/network/istio"
 	"kubevirt.io/kubevirt/pkg/render/metadata"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
@@ -258,11 +261,9 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				SpecValidator:        validateNetVMISpecStub(),
 				MigrationEvaluator:   stubMigrationEvaluator{result: k8sv1.ConditionUnknown},
 			},
-			StorageAnnotationsGenerator:       stubStorageAnnotationsGenerator{},
-			TopologyHinter:                    topology.NewTopologyHinter(&cache.FakeCustomStore{}, &cache.FakeCustomStore{}, config),
-			VsockAllocator:                    &fakeAllocator{},
-			AdditionalLauncherAnnotationsSync: []string{},
-			AdditionalLauncherLabelsSync:      []string{},
+			StorageAnnotationsGenerator: stubStorageAnnotationsGenerator{},
+			TopologyHinter:              topology.NewTopologyHinter(&cache.FakeCustomStore{}, &cache.FakeCustomStore{}, config),
+			VsockAllocator:              &fakeAllocator{},
 		})
 
 		sanityExecute = func() {
@@ -997,6 +998,29 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				annotations: map[string]string{key1: value1, key2: value2},
 			}
 			sanityExecute()
+			expectPodAnnotations(pod, HaveKeyWithValue(key1, value1), HaveKeyWithValue(key2, value2))
+		})
+
+		It("should keep generated pod annotations when it reconciles the pod with the VMI", func() {
+			controller.storageAnnotationsGenerator = stubStorageAnnotationsGenerator{
+				annotations: map[string]string{key2: value2},
+				keys:        []string{key2},
+			}
+			controller.netAnnotationsGenerator = stubNetworkAnnotationsGenerator{
+				annotations: map[string]string{key1: value1},
+			}
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Running
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+			pod.Annotations[key1] = value1
+			pod.Annotations[key2] = value2
+
+			addVirtualMachine(vmi)
+			addPod(pod)
+			addActivePods(vmi, pod.UID, "")
+
+			sanityExecute()
+
 			expectPodAnnotations(pod, HaveKeyWithValue(key1, value1), HaveKeyWithValue(key2, value2))
 		})
 
@@ -2415,42 +2439,23 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		})
 
 		Context("should update pod annotations and labels", func() {
-			var (
-				initialAdditionalLauncherAnnotationsSync []string
-				initialAdditionalLauncherLabelsSync      []string
+			const (
+				userKey     = "example.com/team"
+				externalKey = "added.example.com/by"
 			)
-
-			BeforeEach(func() {
-				initialAdditionalLauncherAnnotationsSync = controller.additionalLauncherAnnotationsSync
-				initialAdditionalLauncherLabelsSync = controller.additionalLauncherLabelsSync
-			})
-
-			AfterEach(func() {
-				controller.additionalLauncherAnnotationsSync = initialAdditionalLauncherAnnotationsSync
-				controller.additionalLauncherLabelsSync = initialAdditionalLauncherLabelsSync
-			})
 
 			type testData struct {
-				vmiAnnotations                    map[string]string
-				podAnnotations                    map[string]string
-				vmiLabels                         map[string]string
-				podLabels                         map[string]string
-				expectedPatch                     bool
-				expectedAnnotations               map[string]string
-				expectedLabels                    map[string]string
-				additionalLauncherAnnotationsSync []string
-				additionalLauncherLabelsSync      []string
+				vmiAnnotations      map[string]string
+				podAnnotations      map[string]string
+				vmiLabels           map[string]string
+				podLabels           map[string]string
+				expectedPatch       bool
+				expectedAnnotations map[string]string
+				expectedLabels      map[string]string
 			}
-			const (
-				wildcardAnnotationPrefix = "custom/wildcard-annotation/"
-				wildcardLabelPrefix      = "custom/wildcard-label/"
-			)
 			DescribeTable("when VMI dynamic annotations and label sets changes", func(td *testData) {
 				vmi := newPendingVirtualMachine("testvmi")
 				vmi.Status.Phase = virtv1.Running
-
-				controller.additionalLauncherAnnotationsSync = td.additionalLauncherAnnotationsSync
-				controller.additionalLauncherLabelsSync = td.additionalLauncherLabelsSync
 
 				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
 
@@ -2673,80 +2678,160 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 						expectedPatch: true,
 					},
 				),
-				Entry("when VMI and pod custom annotations differ",
+				Entry("when an ordinary VMI label and annotation are added",
 					&testData{
-						vmiAnnotations: map[string]string{
-							"custom/annotation": "false",
+						vmiLabels:      map[string]string{userKey: "a"},
+						vmiAnnotations: map[string]string{userKey: "b"},
+						expectedLabels: map[string]string{
+							"kubevirt.io":            "virt-launcher",
+							"kubevirt.io/created-by": "1234",
+							userKey:                  "a",
+						},
+						expectedAnnotations: map[string]string{
+							"kubevirt.io/domain":            "testvmi",
+							descheduler.EvictOnlyAnnotation: "",
+							userKey:                         "b",
+						},
+						expectedPatch: true,
+					},
+				),
+				Entry("when an ordinary VMI label and annotation are updated",
+					&testData{
+						vmiLabels:      map[string]string{userKey: "new"},
+						vmiAnnotations: map[string]string{userKey: "new"},
+						podLabels:      map[string]string{userKey: "old"},
+						podAnnotations: map[string]string{userKey: "old"},
+						expectedLabels: map[string]string{
+							"kubevirt.io":            "virt-launcher",
+							"kubevirt.io/created-by": "1234",
+							userKey:                  "new",
+						},
+						expectedAnnotations: map[string]string{
+							"kubevirt.io/domain":            "testvmi",
+							descheduler.EvictOnlyAnnotation: "",
+							userKey:                         "new",
+						},
+						expectedPatch: true,
+					},
+				),
+				Entry("when the pod has ordinary keys the VMI does not have, whoever added them",
+					&testData{
+						podLabels:      map[string]string{userKey: "a", externalKey: "x"},
+						podAnnotations: map[string]string{userKey: "a", externalKey: "x"},
+						expectedLabels: map[string]string{
+							"kubevirt.io":            "virt-launcher",
+							"kubevirt.io/created-by": "1234",
+						},
+						expectedAnnotations: map[string]string{
+							"kubevirt.io/domain":            "testvmi",
+							descheduler.EvictOnlyAnnotation: "",
+						},
+						expectedPatch: true,
+					},
+				),
+				Entry("when the pod has protected keys written by KubeVirt or integrations",
+					&testData{
+						podLabels: map[string]string{
+							virtv1.VirtualMachineInstanceIDLabel: "testvmi",
+							"security.istio.io/tlsMode":          "istio",
+							"sidecar.istio.io/inject":            "true",
 						},
 						podAnnotations: map[string]string{
-							"custom/annotation": "true",
+							"k8s.v1.cni.cncf.io/networks":                 "[]",
+							"k8s.v1.cni.cncf.io/network-status":           "[]",
+							"k8s.ovn.org/pod-networks":                    "{}",
+							"kubectl.kubernetes.io/default-container":     "compute",
+							"sidecar.istio.io/status":                     "{}",
+							"traffic.sidecar.istio.io/kubevirtInterfaces": "k6t-eth0",
+							"openshift.io/scc":                            "kubevirt-controller",
+							metadata.RenderAffectingMetadataAnnotation:    "{}",
 						},
+						expectedLabels: map[string]string{
+							"kubevirt.io":                        "virt-launcher",
+							"kubevirt.io/created-by":             "1234",
+							virtv1.VirtualMachineInstanceIDLabel: "testvmi",
+							"security.istio.io/tlsMode":          "istio",
+							"sidecar.istio.io/inject":            "true",
+						},
+						expectedAnnotations: map[string]string{
+							"kubevirt.io/domain":                          "testvmi",
+							descheduler.EvictOnlyAnnotation:               "",
+							"k8s.v1.cni.cncf.io/networks":                 "[]",
+							"k8s.v1.cni.cncf.io/network-status":           "[]",
+							"k8s.ovn.org/pod-networks":                    "{}",
+							"kubectl.kubernetes.io/default-container":     "compute",
+							"sidecar.istio.io/status":                     "{}",
+							"traffic.sidecar.istio.io/kubevirtInterfaces": "k6t-eth0",
+							"openshift.io/scc":                            "kubevirt-controller",
+							metadata.RenderAffectingMetadataAnnotation:    "{}",
+						},
+						expectedPatch: false,
+					},
+				),
+				Entry("when a render-affecting label or annotation differs",
+					&testData{
+						vmiLabels:      map[string]string{metadata.LogVerbosityLabel: "6"},
+						vmiAnnotations: map[string]string{virtv1.CustomLibvirtLogFiltersAnnotation: "3:util.json 1:*"},
+						podLabels:      map[string]string{metadata.LogVerbosityLabel: "2"},
+						podAnnotations: map[string]string{virtv1.CustomLibvirtLogFiltersAnnotation: "3:remote 1:*"},
+						expectedLabels: map[string]string{
+							"kubevirt.io":              "virt-launcher",
+							"kubevirt.io/created-by":   "1234",
+							metadata.LogVerbosityLabel: "2",
+						},
+						expectedAnnotations: map[string]string{
+							"kubevirt.io/domain":                     "testvmi",
+							descheduler.EvictOnlyAnnotation:          "",
+							virtv1.CustomLibvirtLogFiltersAnnotation: "3:remote 1:*",
+						},
+						expectedPatch: false,
+					},
+				),
+				Entry("when a boot-only annotation differs",
+					&testData{
+						vmiAnnotations: map[string]string{hooks.HookSidecarListAnnotationName: "[]"},
+						podAnnotations: map[string]string{hooks.HookSidecarListAnnotationName: "[{\"image\":\"sidecar\"}]"},
 						expectedLabels: map[string]string{
 							"kubevirt.io":            "virt-launcher",
 							"kubevirt.io/created-by": "1234",
 						},
 						expectedAnnotations: map[string]string{
-							"kubevirt.io/domain":            "testvmi",
-							descheduler.EvictOnlyAnnotation: "",
-							"custom/annotation":             "false",
+							"kubevirt.io/domain":                "testvmi",
+							descheduler.EvictOnlyAnnotation:     "",
+							hooks.HookSidecarListAnnotationName: "[{\"image\":\"sidecar\"}]",
 						},
-						expectedPatch:                     true,
-						additionalLauncherAnnotationsSync: []string{"custom/annotation"},
+						expectedPatch: false,
 					},
 				),
-				Entry("when VMI and pod custom labels differ",
+				Entry("when the Istio sidecar injector rewrote the Prometheus annotations of a pod with sidecar injection",
 					&testData{
-						vmiLabels: map[string]string{
-							"custom/label": "node2",
-						},
-						podLabels: map[string]string{
-							"custom/label": "node1",
-						},
-						expectedAnnotations: map[string]string{
-							"kubevirt.io/domain":            "testvmi",
-							descheduler.EvictOnlyAnnotation: "",
-						},
-						expectedLabels: map[string]string{
-							"kubevirt.io":            "virt-launcher",
-							"kubevirt.io/created-by": "1234",
-							"custom/label":           "node2",
-						},
-						expectedPatch:                true,
-						additionalLauncherLabelsSync: []string{"custom/label"},
-					},
-				),
-				Entry("when VMI and pod wildcard annotations differ",
-					&testData{
-						vmiAnnotations: map[string]string{
-							wildcardAnnotationPrefix + "one": "value-one",
-							wildcardAnnotationPrefix + "two": "value-two",
-						},
+						vmiAnnotations: map[string]string{"prometheus.io/port": "8080", istio.InjectSidecarAnnotation: "true"},
 						podAnnotations: map[string]string{
-							wildcardAnnotationPrefix + "one": "stale",
+							"prometheus.io/port":      "15020",
+							"prometheus.io/path":      "/stats/prometheus",
+							"sidecar.istio.io/status": "{}",
 						},
 						expectedLabels: map[string]string{
 							"kubevirt.io":            "virt-launcher",
 							"kubevirt.io/created-by": "1234",
 						},
 						expectedAnnotations: map[string]string{
-							"kubevirt.io/domain":             "testvmi",
-							descheduler.EvictOnlyAnnotation:  "",
-							wildcardAnnotationPrefix + "one": "value-one",
-							wildcardAnnotationPrefix + "two": "value-two",
+							"kubevirt.io/domain":            "testvmi",
+							descheduler.EvictOnlyAnnotation: "",
+							"prometheus.io/port":            "15020",
+							"prometheus.io/path":            "/stats/prometheus",
+							"sidecar.istio.io/status":       "{}",
 						},
-						expectedPatch:                     true,
-						additionalLauncherAnnotationsSync: []string{wildcardAnnotationPrefix + "*"},
+						expectedPatch: false,
 					},
 				),
-				Entry("when pod has wildcard annotations missing on VMI",
+				Entry("when Istio injection was requested without the KubeVirt sidecar injection annotation",
 					&testData{
-						vmiAnnotations: map[string]string{
-							"kubevirt.io/domain": "testvmi",
-						},
+						vmiAnnotations: map[string]string{"prometheus.io/port": "8080"},
 						podAnnotations: map[string]string{
-							"kubevirt.io/domain":             "testvmi",
-							descheduler.EvictOnlyAnnotation:  "",
-							wildcardAnnotationPrefix + "one": "stale",
+							"prometheus.io/port":      "15020",
+							"prometheus.io/path":      "/stats/prometheus",
+							"sidecar.istio.io/status": "{}",
 						},
 						expectedLabels: map[string]string{
 							"kubevirt.io":            "virt-launcher",
@@ -2755,106 +2840,106 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 						expectedAnnotations: map[string]string{
 							"kubevirt.io/domain":            "testvmi",
 							descheduler.EvictOnlyAnnotation: "",
+							"prometheus.io/port":            "8080",
+							"sidecar.istio.io/status":       "{}",
 						},
-						expectedPatch:                     true,
-						additionalLauncherAnnotationsSync: []string{wildcardAnnotationPrefix + "*"},
+						expectedPatch: true,
 					},
 				),
-				Entry("when VMI and pod wildcard labels differ",
+				Entry("when the VMI has annotations that are not copied to the pod at start",
 					&testData{
-						vmiLabels: map[string]string{
-							wildcardLabelPrefix + "one": "nodeA",
-							wildcardLabelPrefix + "two": "nodeB",
-						},
-						podLabels: map[string]string{
-							wildcardLabelPrefix + "one": "nodeOld",
-						},
-						expectedAnnotations: map[string]string{
-							"kubevirt.io/domain":            "testvmi",
-							descheduler.EvictOnlyAnnotation: "",
-						},
-						expectedLabels: map[string]string{
-							"kubevirt.io":               "virt-launcher",
-							"kubevirt.io/created-by":    "1234",
-							wildcardLabelPrefix + "one": "nodeA",
-							wildcardLabelPrefix + "two": "nodeB",
-						},
-						expectedPatch:                true,
-						additionalLauncherLabelsSync: []string{wildcardLabelPrefix + "*"},
-					},
-				),
-				Entry("when pod has wildcard labels missing on VMI",
-					&testData{
-						vmiLabels: map[string]string{
-							"kubevirt.io":        "virt-launcher",
-							virtv1.NodeNameLabel: "node1",
-						},
-						podLabels: map[string]string{
-							"kubevirt.io":               "virt-launcher",
-							wildcardLabelPrefix + "one": "nodeOld",
-							virtv1.NodeNameLabel:        "node1",
-							"kubevirt.io/created-by":    "1234",
-						},
-						expectedAnnotations: map[string]string{
-							"kubevirt.io/domain":            "testvmi",
-							descheduler.EvictOnlyAnnotation: "",
-						},
+						vmiAnnotations: map[string]string{"kubectl.kubernetes.io/last-applied-configuration": "{}"},
 						expectedLabels: map[string]string{
 							"kubevirt.io":            "virt-launcher",
-							"kubevirt.io/created-by": "1234",
-							virtv1.NodeNameLabel:     "node1",
-						},
-						expectedPatch:                true,
-						additionalLauncherLabelsSync: []string{wildcardLabelPrefix + "*"},
-					},
-				),
-				Entry("when bare '*' annotation pattern is used it should be ignored",
-					&testData{
-						vmiAnnotations: map[string]string{
-							"custom/something": "value",
-						},
-						podAnnotations: map[string]string{
-							"kubevirt.io/domain":            "testvmi",
-							descheduler.EvictOnlyAnnotation: "",
-						},
-						expectedAnnotations: map[string]string{
-							"kubevirt.io/domain":            "testvmi",
-							descheduler.EvictOnlyAnnotation: "",
-						},
-						expectedLabels: map[string]string{
-							"kubevirt.io":            "virt-launcher",
-							"kubevirt.io/created-by": "1234",
-						},
-						expectedPatch:                     false,
-						additionalLauncherAnnotationsSync: []string{"*"},
-					},
-				),
-				Entry("when bare '*' label pattern is used it should be ignored",
-					&testData{
-						vmiLabels: map[string]string{
-							"kubevirt.io":        "virt-launcher",
-							"custom/some-label":  "value",
-							virtv1.NodeNameLabel: "node1",
-						},
-						podLabels: map[string]string{
-							"kubevirt.io":            "virt-launcher",
-							virtv1.NodeNameLabel:     "node1",
 							"kubevirt.io/created-by": "1234",
 						},
 						expectedAnnotations: map[string]string{
 							"kubevirt.io/domain":            "testvmi",
 							descheduler.EvictOnlyAnnotation: "",
 						},
-						expectedLabels: map[string]string{
-							"kubevirt.io":            "virt-launcher",
-							"kubevirt.io/created-by": "1234",
-							virtv1.NodeNameLabel:     "node1",
-						},
-						expectedPatch:                false,
-						additionalLauncherLabelsSync: []string{"*"},
+						expectedPatch: false,
 					},
 				),
 			)
+
+			It("should leave ordinary keys unchanged under the Stage rollout strategy", func() {
+				kvCR := testutils.GetFakeKubeVirtClusterConfig(kvStore)
+				kvCR.Spec.Configuration.VMRolloutStrategy = new(virtv1.VMRolloutStrategyStage)
+				testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvCR)
+
+				vmi := newPendingVirtualMachine("testvmi")
+				vmi.Status.Phase = virtv1.Running
+				vmi.Labels = map[string]string{userKey: "new", virtv1.NodeNameLabel: "node2"}
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+				pod.Labels[userKey] = "old"
+				pod.Labels[externalKey] = "x"
+				pod.Labels[virtv1.NodeNameLabel] = "node1"
+
+				addVirtualMachine(vmi)
+				addActivePods(vmi, pod.UID, "")
+				addPod(pod)
+
+				sanityExecute()
+
+				updatedPod, err := kubeClient.CoreV1().Pods(pod.Namespace).Get(context.Background(), pod.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updatedPod.Labels).To(HaveKeyWithValue(userKey, "old"))
+				Expect(updatedPod.Labels).To(HaveKeyWithValue(externalKey, "x"))
+				Expect(updatedPod.Labels).To(HaveKeyWithValue(virtv1.NodeNameLabel, "node2"),
+					"KubeVirt keys are mirrored under both rollout strategies")
+			})
+		})
+
+		DescribeTable("should keep updating the VMI status when the pod metadata update fails", func(patchErr error, expectEvent bool) {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Running
+			vmi.Labels = map[string]string{"example.com/team": "a"}
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+
+			addVirtualMachine(vmi)
+			addActivePods(vmi, pod.UID, "")
+			addPod(pod)
+			kubeClient.Fake.PrependReactor("patch", "pods", func(_ testing.Action) (bool, k8sruntime.Object, error) {
+				return true, nil, patchErr
+			})
+
+			sanityExecute()
+
+			if expectEvent {
+				testutils.ExpectEvent(recorder, kvcontroller.FailedPodPatchReason)
+			}
+			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1), "the pod update is retried with backoff")
+			Expect(kvtesting.FilterActions(&virtClientset.Fake, "patch", "virtualmachineinstances")).ToNot(BeEmpty(),
+				"the VMI status must still be patched")
+		},
+			Entry("when it is rejected by an admission policy",
+				k8serrors.NewForbidden(k8sv1.Resource("pods"), "testvmi", errors.New("denied by policy")), true),
+			Entry("when it conflicts with a concurrent change",
+				k8serrors.NewConflict(k8sv1.Resource("pods"), "testvmi", errors.New("conflict")), false),
+			Entry("when its test operation fails on a concurrent change",
+				k8serrors.NewInvalid(k8sv1.SchemeGroupVersion.WithKind("Pod").GroupKind(), "testvmi", nil), false),
+		)
+
+		It("should retry with backoff when the pod keys are changed again during the update", func() {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Running
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+			pod.Labels["added.example.com/by"] = "policy"
+
+			addVirtualMachine(vmi)
+			addActivePods(vmi, pod.UID, "")
+			addPod(pod)
+			kubeClient.Fake.PrependReactor("patch", "pods", func(action testing.Action) (bool, k8sruntime.Object, error) {
+				// Answer like a mutating admission policy that adds the label again.
+				patchAction := action.(testing.PatchAction)
+				obj, err := kubeClient.Tracker().Get(patchAction.GetResource(), patchAction.GetNamespace(), patchAction.GetName())
+				return true, obj, err
+			})
+
+			sanityExecute()
+
+			testutils.ExpectEvent(recorder, kvcontroller.FailedPodPatchReason)
+			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1))
 		})
 
 		Context("render-affecting template changes", func() {

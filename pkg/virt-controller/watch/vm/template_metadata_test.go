@@ -53,6 +53,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/network/istio"
 	"kubevirt.io/kubevirt/pkg/render/metadata"
+	"kubevirt.io/kubevirt/pkg/storage/velero"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/descheduler"
@@ -116,8 +117,6 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 			config,
 			nil,
 			instancetypecontroller.NewControllerStub(),
-			nil,
-			nil,
 		)
 
 		virtClient.EXPECT().VirtualMachineInstance(metav1.NamespaceDefault).Return(
@@ -248,7 +247,145 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 			return virtcontroller.NewVirtualMachineConditionManager().HasCondition(vm, v1.VirtualMachineRestartRequired)
 		}
 
-		DescribeTable("should set RestartRequired for render-affecting and boot-only changes that are not applied", func(strategy v1.VMRolloutStrategy, templateLabels, templateAnnotations, vmiLabels, vmiAnnotations map[string]string, expected bool) {
+		DescribeTable("should reconcile template annotations with the VMI under LiveUpdate", func(templateAnnotations, vmiAnnotations, expected map[string]string, expectedPatches int) {
+			setConfig(v1.VMRolloutStrategyLiveUpdate)
+			vm, vmi := newVMAndVMI(nil, templateAnnotations, nil, nil)
+			expectedAnnotations := maps.Clone(vmi.Annotations)
+			maps.Copy(vmi.Annotations, vmiAnnotations)
+			maps.Copy(expectedAnnotations, expected)
+
+			_, updated := runSync(vm, vmi)
+
+			Expect(updated.Annotations).To(Equal(expectedAnnotations))
+			Expect(vmiPatches()).To(Equal(expectedPatches))
+		},
+			Entry("adds an ordinary annotation",
+				map[string]string{userKey: initialValue},
+				map[string]string{},
+				map[string]string{userKey: initialValue},
+				1,
+			),
+			Entry("updates an ordinary annotation",
+				map[string]string{userKey: updatedValue},
+				map[string]string{userKey: initialValue},
+				map[string]string{userKey: updatedValue},
+				1,
+			),
+			Entry("removes an ordinary annotation that was removed from the template",
+				map[string]string{},
+				map[string]string{userKey: initialValue},
+				map[string]string{},
+				1,
+			),
+			Entry("removes an ordinary annotation that was added to the VMI directly",
+				map[string]string{userKey: initialValue},
+				map[string]string{userKey: initialValue, externalKey: initialValue},
+				map[string]string{userKey: initialValue},
+				1,
+			),
+			Entry("does nothing when the VMI is in sync",
+				map[string]string{userKey: initialValue, otherUserKey: initialValue},
+				map[string]string{userKey: initialValue, otherUserKey: initialValue},
+				map[string]string{userKey: initialValue, otherUserKey: initialValue},
+				0,
+			),
+			Entry("keeps protected annotations that are not in the template",
+				map[string]string{},
+				map[string]string{ovnAnnotation: "{}", v1.DeprecatedNonRootVMIAnnotation: ""},
+				map[string]string{ovnAnnotation: "{}", v1.DeprecatedNonRootVMIAnnotation: ""},
+				0,
+			),
+			Entry("never changes a protected annotation",
+				map[string]string{ovnAnnotation: "{\"changed\":true}"},
+				map[string]string{ovnAnnotation: "{}"},
+				map[string]string{ovnAnnotation: "{}"},
+				0,
+			),
+			Entry("never changes a render-affecting annotation in place",
+				map[string]string{logFilters: desiredFilters},
+				map[string]string{logFilters: appliedFilters},
+				map[string]string{logFilters: appliedFilters},
+				0,
+			),
+			Entry("never removes a render-affecting annotation in place",
+				map[string]string{},
+				map[string]string{logFilters: appliedFilters},
+				map[string]string{logFilters: appliedFilters},
+				0,
+			),
+			Entry("never changes a boot-only annotation in place",
+				map[string]string{v1.DisablePCIHole64: "true"},
+				map[string]string{},
+				map[string]string{},
+				0,
+			),
+			Entry("keeps syncing the descheduler annotation",
+				map[string]string{deschedulerEvict: updatedValue},
+				map[string]string{deschedulerEvict: initialValue},
+				map[string]string{deschedulerEvict: updatedValue},
+				1,
+			),
+		)
+
+		It("should remove the descheduler annotation when it is removed from the template", func() {
+			setConfig(v1.VMRolloutStrategyLiveUpdate)
+			vm, vmi := newVMAndVMI(nil, nil, nil, map[string]string{deschedulerEvict: initialValue})
+
+			_, updated := runSync(vm, vmi)
+
+			Expect(updated.Annotations).ToNot(HaveKey(deschedulerEvict))
+		})
+
+		DescribeTable("should reconcile template labels with the VMI under LiveUpdate", func(templateLabels, vmiLabels, expectedLabels map[string]string) {
+			setConfig(v1.VMRolloutStrategyLiveUpdate)
+			vm, vmi := newVMAndVMI(templateLabels, nil, vmiLabels, nil)
+
+			_, updated := runSync(vm, vmi)
+
+			Expect(updated.Labels).To(Equal(expectedLabels))
+		},
+			Entry("adds and updates ordinary labels",
+				map[string]string{userKey: updatedValue, otherUserKey: initialValue},
+				map[string]string{userKey: initialValue},
+				map[string]string{userKey: updatedValue, otherUserKey: initialValue},
+			),
+			Entry("removes ordinary labels, also when added to the VMI directly, and keeps a protected one",
+				map[string]string{},
+				map[string]string{userKey: initialValue, externalKey: initialValue, protectedLabel: "node01"},
+				map[string]string{protectedLabel: "node01"},
+			),
+			Entry("never changes a protected label",
+				map[string]string{protectedLabel: "node02", userKey: initialValue},
+				map[string]string{protectedLabel: "node01", userKey: initialValue},
+				map[string]string{protectedLabel: "node01", userKey: initialValue},
+			),
+			Entry("never changes a render-affecting label in place",
+				map[string]string{metadata.LogVerbosityLabel: "6"},
+				map[string]string{metadata.LogVerbosityLabel: "2"},
+				map[string]string{metadata.LogVerbosityLabel: "2"},
+			),
+		)
+
+		It("should leave template changes for the next start under Stage", func() {
+			setConfig(v1.VMRolloutStrategyStage)
+			vm, vmi := newVMAndVMI(
+				map[string]string{userKey: updatedValue},
+				map[string]string{userKey: updatedValue, deschedulerEvict: updatedValue},
+				map[string]string{userKey: initialValue, externalKey: initialValue},
+				map[string]string{userKey: initialValue, externalKey: initialValue},
+			)
+
+			updatedVM, updated := runSync(vm, vmi)
+
+			Expect(updated.Labels).To(Equal(map[string]string{userKey: initialValue, externalKey: initialValue}))
+			Expect(updated.Annotations).To(HaveKeyWithValue(userKey, initialValue))
+			Expect(updated.Annotations).To(HaveKeyWithValue(externalKey, initialValue))
+			Expect(updated.Annotations).ToNot(HaveKey(deschedulerEvict),
+				"the descheduler annotations of the template take effect at the next start too")
+			Expect(hasRestartRequired(updatedVM)).To(BeTrue())
+		})
+
+		DescribeTable("should set RestartRequired for changes that are not applied to the running VMI", func(strategy v1.VMRolloutStrategy, templateLabels, templateAnnotations, vmiLabels, vmiAnnotations map[string]string, expected bool) {
 			setConfig(strategy)
 			vm, vmi := newVMAndVMI(templateLabels, templateAnnotations, vmiLabels, vmiAnnotations)
 
@@ -256,19 +393,25 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 
 			Expect(hasRestartRequired(updatedVM)).To(Equal(expected))
 		},
-			Entry("with LiveUpdate for a render-affecting annotation that cannot be rolled out",
+			Entry("not with LiveUpdate for an ordinary change",
+				v1.VMRolloutStrategyLiveUpdate,
+				map[string]string{userKey: updatedValue}, map[string]string{userKey: updatedValue},
+				map[string]string{userKey: initialValue}, map[string]string{userKey: initialValue},
+				false,
+			),
+			Entry("with LiveUpdate for a render-affecting annotation",
 				v1.VMRolloutStrategyLiveUpdate,
 				nil, map[string]string{logFilters: desiredFilters},
 				nil, map[string]string{logFilters: appliedFilters},
 				true,
 			),
-			Entry("with LiveUpdate for a render-affecting label that cannot be rolled out",
+			Entry("with LiveUpdate for a render-affecting label",
 				v1.VMRolloutStrategyLiveUpdate,
 				map[string]string{metadata.DebugLogsLabel: "true"}, nil,
 				nil, nil,
 				true,
 			),
-			Entry("with LiveUpdate for an Istio annotation that cannot be rolled out",
+			Entry("with LiveUpdate for an Istio annotation",
 				v1.VMRolloutStrategyLiveUpdate,
 				nil, map[string]string{istio.InjectSidecarAnnotation: "true"},
 				nil, nil,
@@ -280,22 +423,40 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 				nil, nil,
 				true,
 			),
-			Entry("with Stage for a render-affecting annotation",
-				v1.VMRolloutStrategyStage,
-				nil, map[string]string{logFilters: desiredFilters},
-				nil, map[string]string{logFilters: appliedFilters},
+			Entry("with LiveUpdate for a protected key changed since start",
+				v1.VMRolloutStrategyLiveUpdate,
+				nil, map[string]string{calicoAnnotation: "[\"10.0.0.2\"]"},
+				nil, map[string]string{calicoAnnotation: "[\"10.0.0.1\"]"},
 				true,
 			),
-			Entry("not for an ordinary change",
+			Entry("with Stage for an ordinary change",
+				v1.VMRolloutStrategyStage,
+				nil, map[string]string{userKey: updatedValue},
+				nil, map[string]string{userKey: initialValue},
+				true,
+			),
+			Entry("with Stage for a descheduler annotation changed since start",
+				v1.VMRolloutStrategyStage,
+				nil, map[string]string{deschedulerEvict: updatedValue},
+				nil, map[string]string{deschedulerEvict: initialValue},
+				true,
+			),
+			Entry("not with LiveUpdate for a descheduler annotation, which is mirrored",
 				v1.VMRolloutStrategyLiveUpdate,
-				map[string]string{userKey: updatedValue}, map[string]string{userKey: updatedValue},
-				map[string]string{userKey: initialValue}, map[string]string{userKey: initialValue},
+				nil, map[string]string{deschedulerEvict: updatedValue},
+				nil, map[string]string{deschedulerEvict: initialValue},
 				false,
 			),
-			Entry("not when the VMI is in sync",
+			Entry("with Stage for a protected key changed since start",
 				v1.VMRolloutStrategyStage,
-				nil, map[string]string{logFilters: appliedFilters},
-				nil, map[string]string{logFilters: appliedFilters},
+				nil, map[string]string{calicoAnnotation: "[\"10.0.0.2\"]"},
+				nil, map[string]string{calicoAnnotation: "[\"10.0.0.1\"]"},
+				true,
+			),
+			Entry("not with Stage when the VMI is in sync",
+				v1.VMRolloutStrategyStage,
+				map[string]string{userKey: initialValue}, map[string]string{logFilters: appliedFilters},
+				map[string]string{userKey: initialValue}, map[string]string{logFilters: appliedFilters},
 				false,
 			),
 		)
@@ -319,6 +480,23 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 			Entry("with the Stage rollout strategy", v1.VMRolloutStrategyStage),
 		)
 
+		DescribeTable("should not set RestartRequired for keys that are only on the VMI", func(strategy v1.VMRolloutStrategy) {
+			setConfig(strategy)
+			vm, vmi := newVMAndVMIStartedWith(
+				nil, nil,
+				nil, nil,
+				map[string]string{externalKey: initialValue, protectedLabel: "node01"},
+				map[string]string{v1.DisablePCIHole64: "true", ovnAnnotation: "{}"},
+			)
+
+			updatedVM, _ := runSync(vm, vmi)
+
+			Expect(hasRestartRequired(updatedVM)).To(BeFalse())
+		},
+			Entry("with the LiveUpdate rollout strategy", v1.VMRolloutStrategyLiveUpdate),
+			Entry("with the Stage rollout strategy", v1.VMRolloutStrategyStage),
+		)
+
 		It("should remove RestartRequired once the template matches the running VMI again", func() {
 			setConfig(v1.VMRolloutStrategyStage)
 			vm, vmi := newVMAndVMI(nil, map[string]string{userKey: initialValue}, nil, map[string]string{userKey: initialValue})
@@ -331,6 +509,22 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 			updatedVM, _ := runSync(vm, vmi)
 
 			Expect(hasRestartRequired(updatedVM)).To(BeFalse())
+		})
+
+		It("should retry with backoff when the VMI keys are changed again during the update", func() {
+			setConfig(v1.VMRolloutStrategyLiveUpdate)
+			virtFakeClient.Fake.PrependReactor("patch", "virtualmachineinstances", func(action testing.Action) (bool, runtime.Object, error) {
+				// Answer like a mutating admission policy that removes the label again.
+				patchAction := action.(testing.PatchAction)
+				obj, err := virtFakeClient.Tracker().Get(patchAction.GetResource(), patchAction.GetNamespace(), patchAction.GetName())
+				return true, obj, err
+			})
+			vm, vmi := newVMAndVMI(map[string]string{userKey: updatedValue}, nil, nil, nil)
+
+			runSync(vm, vmi)
+
+			Expect(vmiPatches()).To(Equal(1))
+			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1))
 		})
 
 		DescribeTable("should not change template keys when the startup metadata cannot be computed", func(strategy v1.VMRolloutStrategy) {
@@ -349,6 +543,35 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 			Entry("with the LiveUpdate rollout strategy", v1.VMRolloutStrategyLiveUpdate),
 			Entry("with the Stage rollout strategy", v1.VMRolloutStrategyStage),
 		)
+
+		It("should keep the VMI untouched when a patch conflicts and retry", func() {
+			setConfig(v1.VMRolloutStrategyLiveUpdate)
+			virtFakeClient.Fake.PrependReactor("patch", "virtualmachineinstances", func(_ testing.Action) (bool, runtime.Object, error) {
+				return true, nil, k8serrors.NewConflict(v1.Resource("virtualmachineinstances"), "testvmi", errors.New("conflict"))
+			})
+			vm, vmi := newVMAndVMI(map[string]string{userKey: updatedValue}, nil, nil, nil)
+
+			_, updated := runSync(vm, vmi)
+
+			Expect(updated.Labels).ToNot(HaveKey(userKey))
+			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1))
+		})
+
+		It("should continue with the other changes of the VM when the patch is rejected", func() {
+			setConfig(v1.VMRolloutStrategyLiveUpdate)
+			virtFakeClient.Fake.PrependReactor("patch", "virtualmachineinstances", func(_ testing.Action) (bool, runtime.Object, error) {
+				return true, nil, k8serrors.NewForbidden(v1.Resource("virtualmachineinstances"), "testvmi", errors.New("denied by policy"))
+			})
+			vm, vmi := newVMAndVMI(map[string]string{userKey: updatedValue}, nil, nil, nil)
+			vmi.Annotations[v1.PciTopologyVersionAnnotation] = "v3"
+
+			updatedVM, updated := runSync(vm, vmi)
+
+			Expect(updated.Labels).ToNot(HaveKey(userKey))
+			Expect(updatedVM.Spec.Template.ObjectMeta.Annotations).To(HaveKeyWithValue(v1.PciTopologyVersionAnnotation, "v3"),
+				"the VM is still updated")
+			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(1), "the rejected update is retried with backoff")
+		})
 
 		Context("with render-affecting changes", func() {
 			setMigratable := func(vmi *v1.VirtualMachineInstance) {
@@ -535,6 +758,30 @@ var _ = Describe("VirtualMachine template labels and annotations", func() {
 				Expect(hasRestartRequired(updatedVM)).To(BeTrue(), "the boot-only change requires a restart")
 			})
 		})
+
+		DescribeTable("should sync the velero skip hooks annotation from the VM metadata", func(strategy v1.VMRolloutStrategy, vmValue, vmiValue, expected *string) {
+			setConfig(strategy)
+			vm, vmi := newVMAndVMI(nil, nil, nil, nil)
+			if vmValue != nil {
+				vm.Annotations[velero.SkipHooksAnnotation] = *vmValue
+			}
+			if vmiValue != nil {
+				vmi.Annotations[velero.SkipHooksAnnotation] = *vmiValue
+			}
+
+			updatedVM, updated := runSync(vm, vmi)
+
+			if expected == nil {
+				Expect(updated.Annotations).ToNot(HaveKey(velero.SkipHooksAnnotation))
+			} else {
+				Expect(updated.Annotations).To(HaveKeyWithValue(velero.SkipHooksAnnotation, *expected))
+			}
+			Expect(hasRestartRequired(updatedVM)).To(BeFalse())
+		},
+			Entry("adds it with LiveUpdate", v1.VMRolloutStrategyLiveUpdate, new("true"), nil, new("true")),
+			Entry("removes it with LiveUpdate", v1.VMRolloutStrategyLiveUpdate, nil, new("true"), nil),
+			Entry("adds it with Stage", v1.VMRolloutStrategyStage, new("true"), nil, new("true")),
+		)
 	})
 })
 

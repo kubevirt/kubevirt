@@ -332,6 +332,12 @@ func Reconcile(desired, current map[string]string, inScope func(string) bool) ma
 	return next
 }
 
+// Differs reports whether the keys accepted by inScope differ between desired
+// and current.
+func Differs(desired, current map[string]string, inScope func(string) bool) bool {
+	return !maps.Equal(Reconcile(desired, current, inScope), current)
+}
+
 // ChangedSinceStart reports whether a key accepted by inScope has a desired value that differs both
 // from the value the VMI was started with and from its current value. Keys that are neither desired
 // nor were present at start, for example keys that someone else added to the VMI, are not considered.
@@ -355,6 +361,18 @@ func ChangedSinceStart(desired, started, current map[string]string, inScope func
 		}
 	}
 	return false
+}
+
+// MirrorKeys copies the listed keys from source to target, and removes the
+// listed keys from target when source does not have them.
+func MirrorKeys(keys []string, source, target map[string]string) {
+	for _, key := range keys {
+		if value, exists := source[key]; exists {
+			target[key] = value
+		} else {
+			delete(target, key)
+		}
+	}
 }
 
 // RenderAffectingMetadataAnnotation is set on every virt-launcher pod. It lists the render-affecting

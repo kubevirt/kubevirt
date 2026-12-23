@@ -23,6 +23,7 @@ import (
 const (
 	metadataSyncLabelKey      = "example.com/tier"
 	metadataSyncAnnotationKey = "example.com/owner"
+	externalMetadataKey       = "added.example.com/by"
 )
 
 var _ = Describe("VM template metadata", func() {
@@ -80,6 +81,9 @@ var _ = Describe("VM template metadata", func() {
 		Expect(err).NotTo(HaveOccurred())
 	}
 
+	templateLabel := func(key string) string {
+		return "/spec/template/metadata/labels/" + patch.EscapeJSONPointer(key)
+	}
 	templateAnnotation := func(key string) string {
 		return "/spec/template/metadata/annotations/" + patch.EscapeJSONPointer(key)
 	}
@@ -107,6 +111,47 @@ var _ = Describe("VM template metadata", func() {
 	Context("with the LiveUpdate rollout strategy", func() {
 		BeforeEach(func(ctx SpecContext) {
 			startVM(ctx, virtv1.VMRolloutStrategyLiveUpdate)
+		})
+
+		It("should apply ordinary changes in place and remove keys that are not desired", func(ctx SpecContext) {
+			By("updating the template label and annotation")
+			patchTemplate(ctx,
+				patch.WithReplace(templateLabel(metadataSyncLabelKey), "web"),
+				patch.WithReplace(templateAnnotation(metadataSyncAnnotationKey), "team-b"),
+			)
+			Eventually(ctx, func(g Gomega, ctx context.Context) {
+				vmiMeta, podMeta := metadataOf(g, ctx)
+				for _, meta := range []metav1.ObjectMeta{vmiMeta, podMeta} {
+					g.Expect(meta.Labels).To(HaveKeyWithValue(metadataSyncLabelKey, "web"))
+					g.Expect(meta.Annotations).To(HaveKeyWithValue(metadataSyncAnnotationKey, "team-b"))
+				}
+			}, 10*time.Second, 100*time.Millisecond).Should(Succeed())
+
+			By("adding labels that are not in the template to the VMI and to the pod")
+			payload, err := patch.New(patch.WithAdd(
+				"/metadata/labels/"+patch.EscapeJSONPointer(externalMetadataKey), "someone",
+			)).GeneratePayload()
+			Expect(err).NotTo(HaveOccurred())
+			_, err = f.VirtClient().VirtualMachineInstance(ns).Patch(ctx, vm.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			_, err = f.K8sClient().CoreV1().Pods(ns).Patch(ctx, pod.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("removing the template label and annotation")
+			patchTemplate(ctx,
+				patch.WithRemove(templateLabel(metadataSyncLabelKey)),
+				patch.WithRemove(templateAnnotation(metadataSyncAnnotationKey)),
+			)
+			Eventually(ctx, func(g Gomega, ctx context.Context) {
+				vmiMeta, podMeta := metadataOf(g, ctx)
+				for _, meta := range []metav1.ObjectMeta{vmiMeta, podMeta} {
+					g.Expect(meta.Labels).NotTo(HaveKey(metadataSyncLabelKey))
+					g.Expect(meta.Labels).NotTo(HaveKey(externalMetadataKey))
+					g.Expect(meta.Annotations).NotTo(HaveKey(metadataSyncAnnotationKey))
+				}
+				g.Expect(podMeta.Labels).To(HaveKeyWithValue(virtv1.AppLabel, "virt-launcher"), "protected labels are kept")
+			}, 10*time.Second, 100*time.Millisecond).Should(Succeed())
+			Expect(hasRestartRequired(ctx)).To(BeFalse())
 		})
 
 		It("should require a restart for a render-affecting change that cannot be rolled out by live migration", func(ctx SpecContext) {
@@ -162,6 +207,28 @@ var _ = Describe("VM template metadata", func() {
 				_, podMeta := metadataOf(g, ctx)
 				g.Expect(podMeta.Annotations).NotTo(HaveKey(virtv1.CustomLibvirtLogFiltersAnnotation))
 				g.Expect(hasRestartRequired(ctx)).To(BeFalse())
+			}, 2*time.Second, 100*time.Millisecond).Should(Succeed())
+		})
+	})
+
+	Context("with the Stage rollout strategy", func() {
+		BeforeEach(func(ctx SpecContext) {
+			startVM(ctx, virtv1.VMRolloutStrategyStage)
+		})
+
+		It("should leave template changes for the next start and report that a restart is required", func(ctx SpecContext) {
+			patchTemplate(ctx,
+				patch.WithReplace(templateLabel(metadataSyncLabelKey), "web"),
+				patch.WithRemove(templateAnnotation(metadataSyncAnnotationKey)),
+			)
+
+			Eventually(ctx, hasRestartRequired, 10*time.Second, 100*time.Millisecond).Should(BeTrue())
+			Consistently(ctx, func(g Gomega, ctx context.Context) {
+				vmiMeta, podMeta := metadataOf(g, ctx)
+				for _, meta := range []metav1.ObjectMeta{vmiMeta, podMeta} {
+					g.Expect(meta.Labels).To(HaveKeyWithValue(metadataSyncLabelKey, "db"))
+					g.Expect(meta.Annotations).To(HaveKeyWithValue(metadataSyncAnnotationKey, "team-a"))
+				}
 			}, 2*time.Second, 100*time.Millisecond).Should(Succeed())
 		})
 	})

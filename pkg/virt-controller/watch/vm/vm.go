@@ -149,8 +149,6 @@ func NewController(queue workqueue.TypedRateLimitingInterface[string],
 	clusterConfig *virtconfig.ClusterConfig,
 	netSynchronizer synchronizer,
 	instancetypeController instancetypeHandler,
-	additionalLauncherAnnotationsSync []string,
-	additionalLauncherLabelsSync []string,
 ) (*Controller, error) {
 
 	c := &Controller{
@@ -171,10 +169,8 @@ func NewController(queue workqueue.TypedRateLimitingInterface[string],
 			response, err := dv.AuthorizeSA(requestNamespace, requestName, proxy, saNamespace, saName)
 			return response.Allowed, response.Reason, err
 		},
-		clusterConfig:                     clusterConfig,
-		netSynchronizer:                   netSynchronizer,
-		additionalLauncherAnnotationsSync: additionalLauncherAnnotationsSync,
-		additionalLauncherLabelsSync:      additionalLauncherLabelsSync,
+		clusterConfig:   clusterConfig,
+		netSynchronizer: netSynchronizer,
 	}
 
 	c.hasSynced = func() bool {
@@ -299,9 +295,6 @@ type Controller struct {
 	hasSynced              func() bool
 
 	netSynchronizer synchronizer
-
-	additionalLauncherAnnotationsSync []string
-	additionalLauncherLabelsSync      []string
 }
 
 func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {
@@ -3052,108 +3045,52 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 	return false
 }
 
-// These "dynamic" annotations/labels are VMI annotations/labels which may diverge from the VM over time that we want to keep in sync.
+// syncDynamicAnnotationsAndLabelsToVMI keeps the labels and annotations of the VMI in line with the VM.
+// With the LiveUpdate rollout strategy, the template labels and annotations that can be updated in
+// place are reconciled with the values a VMI started from the VM now would carry. They are added,
+// updated, and removed when they are not desired, whoever added them. Render-affecting keys are
+// reconciled the same way when the change can be rolled out by a live migration and no migration of
+// the VMI is in flight. The VMI controller then requests the migration. Protected keys and boot-only
+// keys are left unchanged. The descheduler annotations of the template are mirrored as well. With the
+// Stage rollout strategy, template changes take effect at the next start. Under both strategies, the
+// velero skip-hooks annotation is mirrored from the VM, whose metadata is not part of the template.
 func (c *Controller) syncDynamicAnnotationsAndLabelsToVMI(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) (*virtv1.VirtualMachineInstance, error) {
 	if vm == nil || vm.Spec.Template == nil || vmi == nil || vmi.DeletionTimestamp != nil {
 		return vmi, nil
 	}
 
-	patchSet := patch.New()
+	newVmiLabels := maps.Clone(vmi.Labels)
 	newVmiAnnotations := maps.Clone(vmi.Annotations)
+	var desired *metav1.ObjectMeta
+	var labelScope, annotationScope func(string) bool
+	if c.clusterConfig.IsVMRolloutStrategyLiveUpdate() && !vmi.IsFinal() {
+		var err error
+		if desired, err = c.startupMetadata(vm); err != nil {
+			log.Log.Object(vm).Reason(err).V(4).Info("not syncing the template labels and annotations to the VMI")
+		} else {
+			rolloutLiveMigration := c.canRolloutRenderAffectingMetadata(vmi) && !isMigrationInFlight(vmi)
+			isSynced := func(class metadata.Class) bool {
+				return class == metadata.InPlace || (rolloutLiveMigration && class == metadata.LiveMigration)
+			}
+			labelScope = metadata.LabelScope(isSynced)
+			annotationScope = metadata.AnnotationScope(vmi, isSynced)
+			newVmiLabels = metadata.Reconcile(desired.Labels, vmi.Labels, labelScope)
+			newVmiAnnotations = metadata.Reconcile(desired.Annotations, vmi.Annotations, annotationScope)
+		}
+	}
 	if newVmiAnnotations == nil {
 		newVmiAnnotations = map[string]string{}
 	}
-	newVmiLabels := maps.Clone(vmi.Labels)
-	if newVmiLabels == nil {
-		newVmiLabels = map[string]string{}
+	if c.clusterConfig.IsVMRolloutStrategyLiveUpdate() {
+		metadata.MirrorKeys(mirroredTemplateAnnotations, vm.Spec.Template.ObjectMeta.Annotations, newVmiAnnotations)
 	}
+	// The velero skip-hooks annotation is taken from the VM metadata, not from the template.
+	metadata.MirrorKeys([]string{velero.SkipHooksAnnotation}, vm.ObjectMeta.Annotations, newVmiAnnotations)
 
-	syncMap := func(patterns []string, vmMap, vmiMap, vmiOrigMap map[string]string, subPath string) {
-		changed := false
-		syncKey := func(key string) {
-			vmVal, vmExists := vmMap[key]
-			vmiVal, vmiExists := vmiMap[key]
-			if vmExists == vmiExists && vmVal == vmiVal {
-				return
-			}
-			changed = true
-			if vmExists {
-				vmiMap[key] = vmVal
-			} else {
-				delete(vmiMap, key)
-			}
-		}
-
-		syncPrefix := func(prefix string) {
-			visited := map[string]struct{}{}
-			for key := range vmMap {
-				if strings.HasPrefix(key, prefix) {
-					visited[key] = struct{}{}
-					syncKey(key)
-				}
-			}
-			for key := range vmiMap {
-				if strings.HasPrefix(key, prefix) {
-					if _, ok := visited[key]; ok {
-						continue
-					}
-					visited[key] = struct{}{}
-					syncKey(key)
-				}
-			}
-		}
-
-		for _, pattern := range patterns {
-			if pattern == "" {
-				continue
-			}
-			if before, ok := strings.CutSuffix(pattern, "*"); ok {
-				prefix := before
-				// Reject bare "*" to prevent accidental sync-all. Only prefix wildcards like "vendor.io/*" are supported.
-				if prefix == "" {
-					continue
-				}
-				syncPrefix(prefix)
-				continue
-			}
-			syncKey(pattern)
-		}
-
-		if !changed {
-			return
-		}
-
-		if vmiOrigMap == nil {
-			patchSet.AddOption(patch.WithAdd("/metadata/"+subPath, vmiMap))
-		} else {
-			patchSet.AddOption(
-				patch.WithTest("/metadata/"+subPath, vmiOrigMap),
-				patch.WithReplace("/metadata/"+subPath, vmiMap),
-			)
-		}
-	}
-
-	dynamicLabels := []string{}
-	dynamicLabels = append(dynamicLabels, c.additionalLauncherLabelsSync...)
-	dynamicAnnotations := []string{descheduler.EvictPodAnnotationKeyAlpha, descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction}
-	dynamicAnnotations = append(dynamicAnnotations, c.additionalLauncherAnnotationsSync...)
-
-	syncMap(
-		dynamicLabels,
-		vm.Spec.Template.ObjectMeta.Labels, newVmiLabels, vmi.ObjectMeta.Labels, "labels",
+	patchSet := patch.New(
+		patch.WithMapUpdate("/metadata/labels", vmi.Labels, newVmiLabels),
+		patch.WithMapUpdate("/metadata/annotations", vmi.Annotations, newVmiAnnotations),
 	)
-
-	syncMap(
-		dynamicAnnotations,
-		vm.Spec.Template.ObjectMeta.Annotations, newVmiAnnotations, vmi.ObjectMeta.Annotations, "annotations",
-	)
-
-	// Sync velero skip-hooks annotation from VM metadata (not template)
-	syncMap(
-		[]string{velero.SkipHooksAnnotation},
-		vm.ObjectMeta.Annotations, newVmiAnnotations, vmi.ObjectMeta.Annotations, "annotations",
-	)
-
 	if patchSet.IsEmpty() {
 		return vmi, nil
 	}
@@ -3165,11 +3102,24 @@ func (c *Controller) syncDynamicAnnotationsAndLabelsToVMI(vm *virtv1.VirtualMach
 
 	updatedVMI, err := c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, generatedPatch, metav1.PatchOptions{})
 	if err != nil {
-		log.Log.Object(vm).Errorf("failed to sync dynamic annotations to VMI: %v", err)
+		log.Log.Object(vm).Errorf("failed to sync template labels and annotations to VMI: %v", err)
 		return vmi, err
+	}
+	if desired != nil && (metadata.Differs(desired.Labels, updatedVMI.Labels, labelScope) ||
+		metadata.Differs(desired.Annotations, updatedVMI.Annotations, annotationScope)) {
+		// Something, for example a mutating admission policy, changed the keys again during the update.
+		// Retry with backoff instead of right away on the resulting VMI update.
+		return updatedVMI, fmt.Errorf("the VMI labels or annotations were changed again while they were updated")
 	}
 
 	return updatedVMI, nil
+}
+
+// mirroredTemplateAnnotations are the template annotations that are mirrored to the VMI under the
+// LiveUpdate rollout strategy, although they are protected from the generic reconciliation.
+var mirroredTemplateAnnotations = []string{
+	descheduler.EvictPodAnnotationKeyAlpha,
+	descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction,
 }
 
 // templateMetadataRestartMessage is the RestartRequired message for template labels and annotations
@@ -3204,49 +3154,13 @@ func isMigrationInFlight(vmi *virtv1.VirtualMachineInstance) bool {
 	return state != nil && state.TargetNode != "" && !state.Completed && !state.Failed
 }
 
-// syncRenderAffectingMetadataToVMI hands the render-affecting template labels and annotations to the
-// VMI under the LiveUpdate rollout strategy, when the change can be rolled out by a live migration and
-// no migration of the VMI is in flight. They are reconciled with the values a VMI started from the VM
-// now would carry: added, updated, and removed when they are not desired, whoever added them. The VMI
-// controller then requests the migration.
-func (c *Controller) syncRenderAffectingMetadataToVMI(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) (*virtv1.VirtualMachineInstance, error) {
-	if vm == nil || vm.Spec.Template == nil || vmi == nil || vmi.DeletionTimestamp != nil || vmi.IsFinal() ||
-		!c.clusterConfig.IsVMRolloutStrategyLiveUpdate() || !c.canRolloutRenderAffectingMetadata(vmi) || isMigrationInFlight(vmi) {
-		return vmi, nil
-	}
-	desired, err := c.startupMetadata(vm)
-	if err != nil {
-		log.Log.Object(vm).Reason(err).V(4).Info("not syncing the render-affecting template labels and annotations to the VMI")
-		return vmi, nil
-	}
-	isLiveMigration := func(class metadata.Class) bool { return class == metadata.LiveMigration }
-	patchSet := patch.New(
-		patch.WithMapUpdate("/metadata/labels", vmi.Labels,
-			metadata.Reconcile(desired.Labels, vmi.Labels, metadata.LabelScope(isLiveMigration))),
-		patch.WithMapUpdate("/metadata/annotations", vmi.Annotations,
-			metadata.Reconcile(desired.Annotations, vmi.Annotations, metadata.AnnotationScope(vmi, isLiveMigration))),
-	)
-	if patchSet.IsEmpty() {
-		return vmi, nil
-	}
-	payload, err := patchSet.GeneratePayload()
-	if err != nil {
-		return vmi, err
-	}
-	updatedVMI, err := c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
-	if err != nil {
-		log.Log.Object(vm).Errorf("failed to sync render-affecting template labels and annotations to VMI: %v", err)
-		return vmi, err
-	}
-	return updatedVMI, nil
-}
-
 // isTemplateMetadataChangeHeld reports whether a template label or annotation changed since the VMI
-// was started, differs from the running VMI, and is not applied to it before the next start. That is a
-// boot-only key, or a render-affecting key under the Stage rollout strategy or when it cannot be rolled
-// out by a live migration. A render-affecting change that was handed to the VMI and can no longer be
-// rolled out by a live migration is held as well. Keys that are only on the VMI are not template
-// changes.
+// was started, differs from the running VMI, and is not applied to it before the next start. With the
+// Stage rollout strategy that is any key. With the LiveUpdate rollout strategy, it is a key that only
+// takes effect when the VMI is created, or a render-affecting key that cannot be rolled out by a live
+// migration. Keys that are only on the VMI, for example keys that KubeVirt or someone else added to it,
+// are not template changes. A render-affecting change that was handed to the VMI and can no longer be
+// rolled out by a live migration is held as well.
 func (c *Controller) isTemplateMetadataChangeHeld(startVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
 	if startVMSpec == nil || startVMSpec.Template == nil || vm == nil || vm.Spec.Template == nil ||
 		vmi == nil || vmi.DeletionTimestamp != nil || vmi.IsFinal() {
@@ -3262,25 +3176,31 @@ func (c *Controller) isTemplateMetadataChangeHeld(startVMSpec *virtv1.VirtualMac
 		log.Log.Object(vm).Reason(err).V(4).Info("not evaluating the template labels and annotations of the start revision")
 		return false
 	}
-	canRollout := c.clusterConfig.IsVMRolloutStrategyLiveUpdate() && c.canRolloutRenderAffectingMetadata(vmi)
-	if c.clusterConfig.IsVMRolloutStrategyLiveUpdate() && !canRollout &&
-		controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
-			virtv1.VirtualMachineInstanceMigrationRequired, k8score.ConditionTrue,
-			virtv1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange) {
+	liveUpdate := c.clusterConfig.IsVMRolloutStrategyLiveUpdate()
+	canRollout := liveUpdate && c.canRolloutRenderAffectingMetadata(vmi)
+	if liveUpdate && !canRollout && controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+		virtv1.VirtualMachineInstanceMigrationRequired, k8score.ConditionTrue,
+		virtv1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange) {
 		return true
 	}
+	// Under the LiveUpdate rollout strategy, in-place keys and the mirrored descheduler annotations are
+	// applied right away, and render-affecting keys by a live migration when possible.
 	isHeld := func(class metadata.Class) bool {
 		switch class {
+		case metadata.InPlace:
+			return !liveUpdate
 		case metadata.LiveMigration:
 			return !canRollout
-		case metadata.BootOnly:
-			return true
 		default:
-			return false
+			return true
 		}
 	}
+	heldAnnotation := metadata.AnnotationScope(vmi, isHeld)
+	isHeldAnnotation := func(key string) bool {
+		return heldAnnotation(key) && !(liveUpdate && slices.Contains(mirroredTemplateAnnotations, key))
+	}
 	return metadata.ChangedSinceStart(desired.Labels, started.Labels, vmi.Labels, metadata.LabelScope(isHeld)) ||
-		metadata.ChangedSinceStart(desired.Annotations, started.Annotations, vmi.Annotations, metadata.AnnotationScope(vmi, isHeld))
+		metadata.ChangedSinceStart(desired.Annotations, started.Annotations, vmi.Annotations, isHeldAnnotation)
 }
 
 // syncPCITopologyAnnotationsToVM copies PCI topology annotations from the VMI
@@ -3438,15 +3358,11 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 		return vm, vmi, common.NewSyncError(fmt.Errorf("Error encountered while handling memory dump request: %v", err), memorydump.ErrorReason), nil
 	}
 
-	if vmi, err = c.syncDynamicAnnotationsAndLabelsToVMI(vmCopy, vmi); err != nil {
-		return vm, vmi, common.NewSyncError(fmt.Errorf("Error encountered while handling annotation and labels sync request: %v", err), annotationsLabelsChangeErrorReason), nil
-	}
-
 	// A rejected update must not block the other changes of the VM. Its error is returned after them, so
 	// that the update is retried with backoff.
 	var metadataSyncErr common.SyncError
-	if vmi, err = c.syncRenderAffectingMetadataToVMI(vmCopy, vmi); err != nil {
-		metadataSyncErr = common.NewSyncError(fmt.Errorf("Error encountered while handling render-affecting annotation and label changes: %w", err), annotationsLabelsChangeErrorReason)
+	if vmi, err = c.syncDynamicAnnotationsAndLabelsToVMI(vmCopy, vmi); err != nil {
+		metadataSyncErr = common.NewSyncError(fmt.Errorf("Error encountered while handling annotation and labels sync request: %w", err), annotationsLabelsChangeErrorReason)
 	}
 
 	syncPCITopologyAnnotationsToVM(vmCopy, vmi)

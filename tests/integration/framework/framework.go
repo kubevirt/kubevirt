@@ -438,8 +438,6 @@ func buildVMController(
 		clusterConfig,
 		&noopSynchronizer{},
 		instancetypevmcontroller.NewControllerStub(),
-		nil,
-		nil,
 	)
 	Expect(err).NotTo(HaveOccurred(), "failed to create VM controller")
 	return ctrl
