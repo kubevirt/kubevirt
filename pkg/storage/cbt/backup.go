@@ -46,6 +46,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	hotplugdisk "kubevirt.io/kubevirt/pkg/storage/hotplug-disk"
 	migrations "kubevirt.io/kubevirt/pkg/util/migrations"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -927,7 +928,7 @@ func (ctrl *VMBackupController) vmiFromSource(backup *backupv1.VirtualMachineBac
 func (ctrl *VMBackupController) verifyVMIEligibleForBackup(vmi *v1.VirtualMachineInstance) string {
 	hasEligibleVolumes := false
 	for _, volume := range vmi.Spec.Volumes {
-		if IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+		if cbtpaths.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
 			hasEligibleVolumes = true
 			break
 		}

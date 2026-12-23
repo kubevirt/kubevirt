@@ -33,6 +33,7 @@ import (
 	"sync"
 	"time"
 
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
 	"kubevirt.io/kubevirt/pkg/render"
@@ -640,7 +641,7 @@ func (c *Controller) handleCPUChangeRequest(vm *virtv1.VirtualMachine, vmi *virt
 		return nil
 	}
 
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	if vmiConditions.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceVCPUChange, k8score.ConditionTrue) {
 		return fmt.Errorf("another CPU hotplug is in progress")
 	}
@@ -1624,7 +1625,7 @@ func syncVolumeMigration(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineIn
 		return
 	}
 	vmCond := controller.NewVirtualMachineConditionManager()
-	vmiCond := controller.NewVirtualMachineInstanceConditionManager()
+	vmiCond := vmicondition.NewManager()
 
 	// Check if the volumes have been recovered and point to the original ones
 	srcMigVols := make(map[string]string)
@@ -2429,7 +2430,7 @@ func (c *Controller) updateStatus(vm, vmOrig *virtv1.VirtualMachine, vmi *virtv1
 
 	ready := false
 	if created {
-		ready = controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceReady, k8score.ConditionTrue)
+		ready = vmicondition.NewManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceReady, k8score.ConditionTrue)
 		var err error
 		vmi, err = c.syncGenerationInfo(vm, vmi, logger)
 		if err != nil {
@@ -2591,7 +2592,7 @@ func (c *Controller) isVirtualMachineStatusRunning(vm *virtv1.VirtualMachine, vm
 		return false
 	}
 
-	hasPausedCondition := controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi,
+	hasPausedCondition := vmicondition.NewManager().HasConditionWithStatus(vmi,
 		virtv1.VirtualMachineInstancePaused, k8score.ConditionTrue)
 
 	return vmi.IsRunning() && !hasPausedCondition
@@ -2603,7 +2604,7 @@ func (c *Controller) isVirtualMachineStatusPaused(vm *virtv1.VirtualMachine, vmi
 		return false
 	}
 
-	hasPausedCondition := controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi,
+	hasPausedCondition := vmicondition.NewManager().HasConditionWithStatus(vmi,
 		virtv1.VirtualMachineInstancePaused, k8score.ConditionTrue)
 
 	return vmi.IsRunning() && hasPausedCondition
@@ -2627,7 +2628,7 @@ func (c *Controller) isVirtualMachineStatusMigrating(vm *virtv1.VirtualMachine, 
 
 // isVirtualMachineStatusUnschedulable determines whether the VM status field should be set to "FailedUnschedulable".
 func (c *Controller) isVirtualMachineStatusUnschedulable(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
-	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+	return vmicondition.NewManager().HasConditionWithStatusAndReason(vmi,
 		virtv1.VirtualMachineInstanceConditionType(k8score.PodScheduled),
 		k8score.ConditionFalse,
 		k8score.PodReasonUnschedulable)
@@ -2641,20 +2642,20 @@ func isErrImagePullPrintableStatusReason(reason string) bool {
 
 // isVirtualMachineStatusErrImagePull determines whether the VM status field should be set to "ErrImagePull"
 func (c *Controller) isVirtualMachineStatusErrImagePull(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
-	syncCond := controller.NewVirtualMachineInstanceConditionManager().GetCondition(vmi, virtv1.VirtualMachineInstanceSynchronized)
+	syncCond := vmicondition.NewManager().GetCondition(vmi, virtv1.VirtualMachineInstanceSynchronized)
 	return syncCond != nil && syncCond.Status == k8score.ConditionFalse &&
 		isErrImagePullPrintableStatusReason(syncCond.Reason)
 }
 
 // isVirtualMachineStatusImagePullBackOff determines whether the VM status field should be set to "ImagePullBackOff"
 func (c *Controller) isVirtualMachineStatusImagePullBackOff(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
-	syncCond := controller.NewVirtualMachineInstanceConditionManager().GetCondition(vmi, virtv1.VirtualMachineInstanceSynchronized)
+	syncCond := vmicondition.NewManager().GetCondition(vmi, virtv1.VirtualMachineInstanceSynchronized)
 	return syncCond != nil && syncCond.Status == k8score.ConditionFalse && syncCond.Reason == controller.ImagePullBackOffReason
 }
 
 // isVirtualMachineStatusPvcNotFound determines whether the VM status field should be set to "FailedPvcNotFound".
 func (c *Controller) isVirtualMachineStatusPvcNotFound(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
-	cm := controller.NewVirtualMachineInstanceConditionManager()
+	cm := vmicondition.NewManager()
 	return cm.HasConditionWithStatusAndReason(vmi,
 		virtv1.VirtualMachineInstanceSynchronized,
 		k8score.ConditionFalse,
@@ -2666,7 +2667,7 @@ func (c *Controller) isVirtualMachineStatusPvcNotFound(vm *virtv1.VirtualMachine
 }
 
 func (c *Controller) isVirtualMachineStatusVMStateInUse(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
-	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+	return vmicondition.NewManager().HasConditionWithStatusAndReason(vmi,
 		virtv1.VirtualMachineInstanceSynchronized,
 		k8score.ConditionFalse,
 		controller.VirtualMachineStateInUseReason)
@@ -2694,7 +2695,7 @@ func (c *Controller) isVirtualMachineWaitingReceiver(vm *virtv1.VirtualMachine, 
 
 func syncReadyConditionFromVMI(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) {
 	conditionManager := controller.NewVirtualMachineConditionManager()
-	vmiReadyCond := controller.NewVirtualMachineInstanceConditionManager().
+	vmiReadyCond := vmicondition.NewManager().
 		GetCondition(vmi, virtv1.VirtualMachineInstanceReady)
 
 	now := metav1.Now()
@@ -3423,7 +3424,7 @@ func (c *Controller) handleMemoryHotplugRequest(vm *virtv1.VirtualMachine, vmi *
 		return nil
 	}
 
-	conditionManager := controller.NewVirtualMachineInstanceConditionManager()
+	conditionManager := vmicondition.NewManager()
 
 	if conditionManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMemoryChange, k8score.ConditionFalse) {
 		setRestartRequired(vm, "memory updated in template spec. Memory-hotplug failed and is not available for this VM configuration")

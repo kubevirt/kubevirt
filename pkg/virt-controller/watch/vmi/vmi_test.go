@@ -57,14 +57,16 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/storage/velero"
+	"kubevirt.io/kubevirt/pkg/tsc"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/dra"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storageannotations "kubevirt.io/kubevirt/pkg/storage/pod/annotations"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
@@ -782,12 +784,12 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					}
 				}),
 				Entry("with CBT", func(vmi *virtv1.VirtualMachineInstance) {
-					cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingInitializing)
+					cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingInitializing)
 				}),
 			)
 			It("should delete backend PVC if cbt is no longer enabled on VMI creation", func() {
 				vmi = newPendingVirtualMachine("testvmi")
-				cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingDisabled)
+				cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingDisabled)
 				addVirtualMachine(vmi)
 				pvc := newPvc(vmi.Namespace, "vm-state-pvc")
 				pvc.Labels = map[string]string{"persistent-state-for": vmi.Name}
@@ -3035,7 +3037,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				vmi.Status.EvacuationNodeName = ""
 
 				// Add the condition first
-				kvcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
+				vmicondition.NewManager().UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
 					Type:    virtv1.VirtualMachineInstanceEvictionRequested,
 					Status:  k8sv1.ConditionTrue,
 					Reason:  virtv1.VirtualMachineInstanceReasonEvictionRequested,
@@ -3075,7 +3077,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		DescribeTable("should set VirtualMachineUnpaused=False pod condition when VMI is paused", func(currUnpausedStatus k8sv1.ConditionStatus) {
 			vmi := newPendingVirtualMachine("testvmi")
 			vmi.Status.Phase = virtv1.Running
-			kvcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
+			vmicondition.NewManager().UpdateCondition(vmi, &virtv1.VirtualMachineInstanceCondition{
 				Type:   virtv1.VirtualMachineInstancePaused,
 				Status: k8sv1.ConditionTrue,
 			})
@@ -3103,7 +3105,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		DescribeTable("should set VirtualMachineUnpaused=True pod condition when VMI is not paused", func(currUnpausedStatus k8sv1.ConditionStatus) {
 			vmi := newPendingVirtualMachine("testvmi")
 			vmi.Status.Phase = virtv1.Running
-			kvcontroller.NewVirtualMachineInstanceConditionManager().RemoveCondition(vmi, virtv1.VirtualMachineInstancePaused)
+			vmicondition.NewManager().RemoveCondition(vmi, virtv1.VirtualMachineInstancePaused)
 
 			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
 			addActivePods(vmi, pod.UID, "")
@@ -5230,7 +5232,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		expectTopologyHintsDefined := func(vmi *virtv1.VirtualMachineInstance, value gomegaTypes.GomegaMatcher) {
 			updatedVmi, err := virtClientset.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			Expect(topology.AreTSCFrequencyTopologyHintsDefined(updatedVmi)).To(value)
+			Expect(tsc.AreFrequencyTopologyHintsDefined(updatedVmi)).To(value)
 		}
 
 		Context("needs to be set when", func() {
@@ -5257,15 +5259,15 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 				})
 
 				When("TSC frequency is not exposed", func() {
-					unexposeTscFrequency := func(requirement topology.TscFrequencyRequirementType) {
+					unexposeTscFrequency := func(requirement tsc.RequirementType) {
 						mockHinter := topology.NewMockHinter(gomock.NewController(GinkgoT()))
 						mockHinter.EXPECT().TopologyHintsForVMI(gomock.Any()).Return(nil, requirement, fmt.Errorf("tsc frequency is not exposed on the cluster")).AnyTimes()
-						mockHinter.EXPECT().IsTscFrequencyRequired(gomock.Any()).Return(requirement == topology.RequiredForBoot)
+						mockHinter.EXPECT().IsTscFrequencyRequired(gomock.Any()).Return(requirement == tsc.RequiredForBoot)
 						controller.topologyHinter = mockHinter
 					}
 
 					It("topology hints don't need to be set and VMI needs to be non-migratable", func() {
-						unexposeTscFrequency(topology.RequiredForMigration)
+						unexposeTscFrequency(tsc.RequiredForMigration)
 						// Make sure no update occurs
 						addVirtualMachine(vmi)
 						sanityExecute()
@@ -5283,7 +5285,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 
 			It("does not need to happen if tsc requirement is of type RequiredForBoot", func() {
 				vmi := getVmiWithInvTsc()
-				Expect(topology.GetTscFrequencyRequirement(vmi).Type).To(Equal(topology.RequiredForBoot))
+				Expect(tsc.FrequencyRequirement(vmi).Type).To(Equal(tsc.RequiredForBoot))
 
 				addVirtualMachine(vmi)
 				sanityExecute()
@@ -5292,7 +5294,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 
 			It("does not need to happen if tsc requirement is of type RequiredForMigration", func() {
 				vmi := getVmiWithReenlightenment()
-				Expect(topology.GetTscFrequencyRequirement(vmi).Type).To(Equal(topology.RequiredForMigration))
+				Expect(tsc.FrequencyRequirement(vmi).Type).To(Equal(tsc.RequiredForMigration))
 				addVirtualMachine(vmi)
 
 				sanityExecute()
@@ -5301,7 +5303,7 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 
 			It("does not need to happen if tsc requirement is of type NotRequired", func() {
 				vmi := newPendingVirtualMachine("testvmi")
-				Expect(topology.GetTscFrequencyRequirement(vmi).Type).To(Equal(topology.NotRequired))
+				Expect(tsc.FrequencyRequirement(vmi).Type).To(Equal(tsc.NotRequired))
 				addVirtualMachine(vmi)
 
 				sanityExecute()
@@ -6209,7 +6211,7 @@ func newPendingVirtualMachine(name string) *virtv1.VirtualMachineInstance {
 }
 
 func setReadyCondition(vmi *virtv1.VirtualMachineInstance, status k8sv1.ConditionStatus, reason string) {
-	kvcontroller.NewVirtualMachineInstanceConditionManager().RemoveCondition(vmi, virtv1.VirtualMachineInstanceReady)
+	vmicondition.NewManager().RemoveCondition(vmi, virtv1.VirtualMachineInstanceReady)
 	vmi.Status.Conditions = append(vmi.Status.Conditions, virtv1.VirtualMachineInstanceCondition{
 		Type:   virtv1.VirtualMachineInstanceReady,
 		Status: status,

@@ -54,42 +54,13 @@ var (
 	CBTBackendStateOverhead = "512Mi"
 )
 
-const (
-	NBDSocketName = cbtpaths.NBDSocketName
-	// CBTDirName is the backend-storage subpath (and volume mount SubPath)
-	// that holds QCOW2 CBT metadata overlays.
-	CBTDirName       = cbtpaths.CBTDirName
-	BackupNBDSubPath = cbtpaths.BackupNBDSubPath
-	NBDSocketDir     = cbtpaths.NBDSocketDir
-)
-
-func CBTState(status *v1.ChangedBlockTrackingStatus) v1.ChangedBlockTrackingState {
-	return cbtpaths.CBTState(status)
-}
-
-func SetCBTState(status **v1.ChangedBlockTrackingStatus, state v1.ChangedBlockTrackingState) {
-	cbtpaths.SetCBTState(status, state)
-}
-
-func CompareCBTState(status *v1.ChangedBlockTrackingStatus, state v1.ChangedBlockTrackingState) bool {
-	return cbtpaths.CompareCBTState(status, state)
-}
-
-func CBTStateInitializing(status *v1.ChangedBlockTrackingStatus) bool {
-	return cbtpaths.CBTStateInitializing(status)
-}
-
-func HasCBTStateEnabled(status *v1.ChangedBlockTrackingStatus) bool {
-	return cbtpaths.HasCBTStateEnabled(status)
-}
-
 func cbtStateUndefined(status *v1.ChangedBlockTrackingStatus) bool {
-	return status == nil || CompareCBTState(status, v1.ChangedBlockTrackingUndefined)
+	return status == nil || cbtpaths.CompareCBTState(status, v1.ChangedBlockTrackingUndefined)
 }
 
 func cbtStateDisabled(status *v1.ChangedBlockTrackingStatus) bool {
-	return CompareCBTState(status, v1.ChangedBlockTrackingUndefined) ||
-		CompareCBTState(status, v1.ChangedBlockTrackingDisabled)
+	return cbtpaths.CompareCBTState(status, v1.ChangedBlockTrackingUndefined) ||
+		cbtpaths.CompareCBTState(status, v1.ChangedBlockTrackingDisabled)
 }
 
 // vmMatchesChangedBlockTrackingSelectors checks if a VM should have CBT enabled based on cluster config
@@ -167,7 +138,7 @@ func getNamespaceFromStore(namespace string, nsStore cache.Store, logger *log.Fi
 func SyncVMChangedBlockTrackingState(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance, clusterConfig *virtconfig.ClusterConfig, nsStore cache.Store) {
 	// If the status is already updated to ChangedBlockTrackingFGDisabled and the FG is still
 	// disabled, skip.
-	if CompareCBTState(vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingFGDisabled) &&
+	if cbtpaths.CompareCBTState(vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingFGDisabled) &&
 		!clusterConfig.IncrementalBackupEnabled() {
 		return
 	}
@@ -194,32 +165,32 @@ func enableChangedBlockTracking(vm *v1.VirtualMachine, vmi *v1.VirtualMachineIns
 
 // enableChangedBlockTrackingVMIExists manages CBT state when both VM and VMI exist
 func enableChangedBlockTrackingVMIExists(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance) {
-	vmState := CBTState(vm.Status.ChangedBlockTracking)
-	vmiState := CBTState(vmi.Status.ChangedBlockTracking)
+	vmState := cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
+	vmiState := cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)
 
 	switch vmState {
 	case v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingFGDisabled:
 		// New CBT request - need restart to enable
-		SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
+		cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
 
 	case v1.ChangedBlockTrackingPendingRestart, v1.ChangedBlockTrackingDisabled:
 		// VM waiting for restart or disabled - check VMI state
 		switch vmiState {
 		case v1.ChangedBlockTrackingInitializing:
-			SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+			cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 		case v1.ChangedBlockTrackingEnabled:
-			SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+			cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 		default:
-			SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
+			cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
 		}
 
 	case v1.ChangedBlockTrackingInitializing, v1.ChangedBlockTrackingEnabled:
 		// VM actively using CBT - sync with VMI state
 		switch vmiState {
 		case v1.ChangedBlockTrackingEnabled:
-			SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+			cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 		default:
-			SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+			cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 		}
 
 	default:
@@ -229,7 +200,7 @@ func enableChangedBlockTrackingVMIExists(vm *v1.VirtualMachine, vmi *v1.VirtualM
 
 // enableChangedBlockTrackingNoVMI manages CBT state when only VM exists (no VMI)
 func enableChangedBlockTrackingNoVMI(vm *v1.VirtualMachine) {
-	vmState := CBTState(vm.Status.ChangedBlockTracking)
+	vmState := cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
 
 	switch vmState {
 	case v1.ChangedBlockTrackingUndefined,
@@ -238,11 +209,11 @@ func enableChangedBlockTrackingNoVMI(vm *v1.VirtualMachine) {
 		v1.ChangedBlockTrackingDisabled,
 		v1.ChangedBlockTrackingFGDisabled:
 		// VM without VMI - set to initializing
-		SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+		cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 
 	case v1.ChangedBlockTrackingEnabled:
 		// Keep enabled state when no VMI exists
-		SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+		cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 
 	default:
 		resetInvalidState(vm)
@@ -258,18 +229,18 @@ func disableChangedBlockTracking(vm *v1.VirtualMachine, vmi *v1.VirtualMachineIn
 
 	// Disable immediately if no VMI or VMI cbtState is undefined or disabled
 	if vmi == nil || cbtStateDisabled(vmi.Status.ChangedBlockTracking) {
-		SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingDisabled)
+		cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingDisabled)
 		return
 	}
 
 	// Handle active states that need to transition through restart
-	switch CBTState(vm.Status.ChangedBlockTracking) {
+	switch cbtpaths.CBTState(vm.Status.ChangedBlockTracking) {
 	case v1.ChangedBlockTrackingPendingRestart,
 		v1.ChangedBlockTrackingInitializing,
 		v1.ChangedBlockTrackingEnabled,
 		v1.ChangedBlockTrackingFGDisabled:
 
-		SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
+		cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
 	default:
 		resetInvalidState(vm)
 	}
@@ -278,7 +249,7 @@ func disableChangedBlockTracking(vm *v1.VirtualMachine, vmi *v1.VirtualMachineIn
 func handleChangedBlockTrackingFGDisabled(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance, vmMatchesSelector bool) {
 	if vmi == nil || cbtStateDisabled(vmi.Status.ChangedBlockTracking) {
 		if vmMatchesSelector {
-			SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingFGDisabled)
+			cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingFGDisabled)
 		} else {
 			vm.Status.ChangedBlockTracking = nil
 		}
@@ -286,14 +257,14 @@ func handleChangedBlockTrackingFGDisabled(vm *v1.VirtualMachine, vmi *v1.Virtual
 	}
 
 	// VMI exists with CBT enabled - need to go through restart first
-	if HasCBTStateEnabled(vm.Status.ChangedBlockTracking) {
-		SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
+	if cbtpaths.HasCBTStateEnabled(vm.Status.ChangedBlockTracking) {
+		cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingPendingRestart)
 	}
 }
 
 func resetInvalidState(vm *v1.VirtualMachine) {
 	log.Log.Object(vm).Warningf("invalid changedBlockTracking state %s, resetting to undefined", vm.Status.ChangedBlockTracking.State)
-	SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingUndefined)
+	cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingUndefined)
 }
 
 func SetChangedBlockTrackingOnVMI(vm *v1.VirtualMachine, vmi *v1.VirtualMachineInstance, clusterConfig *virtconfig.ClusterConfig, nsStore cache.Store) {
@@ -303,33 +274,8 @@ func SetChangedBlockTrackingOnVMI(vm *v1.VirtualMachine, vmi *v1.VirtualMachineI
 
 	vmMatchesSelector := vmMatchesChangedBlockTrackingSelectors(vm, clusterConfig, nsStore)
 	if vmMatchesSelector {
-		SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+		cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 	} else if !cbtStateUndefined(vm.Status.ChangedBlockTracking) {
-		SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingDisabled)
+		cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingDisabled)
 	}
-}
-
-func IsCBTEligibleVolume(volume *v1.Volume, disks []v1.Disk) bool {
-	return cbtpaths.IsCBTEligibleVolume(volume, disks)
-}
-
-func PathForCBT(vmi *v1.VirtualMachineInstance) string {
-	return cbtpaths.PathForCBT(vmi)
-}
-
-func PathForBackupNBD(vmi *v1.VirtualMachineInstance) string {
-	return cbtpaths.PathForBackupNBD(vmi)
-}
-
-func PathForBackupNBDSocketDir(vmi *v1.VirtualMachineInstance) string {
-	return cbtpaths.PathForBackupNBDSocketDir(vmi)
-}
-
-func GetQCOW2OverlayPath(vmi *v1.VirtualMachineInstance, volume *v1.Volume) string {
-	return cbtpaths.GetQCOW2OverlayPath(vmi, volume)
-}
-
-// GetQCOW2OverlayBackendPath returns the overlay path relative to the backend storage PVC root.
-func GetQCOW2OverlayBackendPath(volumeName, claimName string) string {
-	return cbtpaths.GetQCOW2OverlayBackendPath(volumeName, claimName)
 }

@@ -82,7 +82,7 @@ import (
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	cbt "kubevirt.io/kubevirt/pkg/storage/cbtpaths"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	"kubevirt.io/kubevirt/pkg/storage/disksize"
 	"kubevirt.io/kubevirt/pkg/storage/emptydisk"
@@ -1820,7 +1820,7 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		return nil, err
 	}
 
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+	if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 		if err := storage.ApplyChangedBlockTracking(vmi, c); err != nil {
 			logger.Reason(err).Error("failed to apply CBT")
 			return nil, err
@@ -1907,7 +1907,7 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 	if liveSpecErr != nil {
 		logger.Reason(liveSpecErr).Warning("Parsing post-sync domain XML failed.")
 	} else {
-		if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+		if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 			if err := storage.ReconcileChangedBlockTrackingOverlays(vmi, liveSpec); err != nil {
 				logger.Reason(err).Error("failed to reconcile CBT overlays")
 				return nil, err
@@ -2538,7 +2538,7 @@ func (l *LibvirtDomainManager) ResetVMI(vmi *v1.VirtualMachineInstance) error {
 
 func (l *LibvirtDomainManager) SoftRebootVMI(vmi *v1.VirtualMachineInstance) error {
 	domainRebootFlagValues := libvirt.DOMAIN_REBOOT_GUEST_AGENT
-	condManager := vmicondition.NewVirtualMachineInstanceConditionManager()
+	condManager := vmicondition.NewManager()
 	if !condManager.HasConditionWithStatus(vmi, v1.VirtualMachineInstanceAgentConnected, k8sv1.ConditionTrue) {
 		if features := vmi.Spec.Domain.Features; features != nil && features.ACPI.Enabled != nil && !(*features.ACPI.Enabled) {
 			err := fmt.Errorf("VMI neither have the agent connected nor the ACPI feature enabled")

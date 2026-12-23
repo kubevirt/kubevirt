@@ -25,8 +25,6 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 	poolv1 "kubevirt.io/api/pool/v1beta1"
-
-	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 )
 
 type VirtualMachinePoolConditionManager struct {
@@ -124,14 +122,6 @@ func (d *VirtualMachineConditionManager) UpdateCondition(vm *v1.VirtualMachine, 
 	}
 
 	vm.Status.Conditions = append(vm.Status.Conditions, *cond)
-}
-
-// VirtualMachineInstanceConditionManager lives in its own package so
-// virt-launcher can use it without linking the rest of pkg/controller.
-type VirtualMachineInstanceConditionManager = vmicondition.VirtualMachineInstanceConditionManager
-
-func NewVirtualMachineInstanceConditionManager() *VirtualMachineInstanceConditionManager {
-	return vmicondition.NewVirtualMachineInstanceConditionManager()
 }
 
 type VirtualMachineInstanceMigrationConditionManager struct {

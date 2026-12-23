@@ -42,6 +42,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -90,8 +91,8 @@ var _ = Describe(SIG("CBT", func() {
 		Expect(err).ShouldNot(HaveOccurred())
 
 		By("Verify CBT overlay exists")
-		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
-		stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+		overlayPath := cbtpaths.GetQCOW2OverlayPath(vmi, &volume)
+		stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
 		Expect(stdout).To(ContainSubstring(overlayPath))
 
 		By("Remove CBT Label")
@@ -108,7 +109,7 @@ var _ = Describe(SIG("CBT", func() {
 		Eventually(func() v1.ChangedBlockTrackingState {
 			vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			Expect(err).ShouldNot(HaveOccurred())
-			return cbt.CBTState(vm.Status.ChangedBlockTracking)
+			return cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
 		}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingPendingRestart))
 
 		By("Restarting the VM")
@@ -124,7 +125,7 @@ var _ = Describe(SIG("CBT", func() {
 			if err != nil {
 				return v1.ChangedBlockTrackingUndefined
 			}
-			return cbt.CBTState(vm.Status.ChangedBlockTracking)
+			return cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
 		}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingDisabled))
 
 		Eventually(func() v1.ChangedBlockTrackingState {
@@ -132,7 +133,7 @@ var _ = Describe(SIG("CBT", func() {
 			if err != nil {
 				return v1.ChangedBlockTrackingUndefined
 			}
-			return cbt.CBTState(vmi.Status.ChangedBlockTracking)
+			return cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)
 		}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingDisabled))
 
 		By("Verify CBT overlay deleted")
@@ -144,7 +145,7 @@ var _ = Describe(SIG("CBT", func() {
 		Expect(pod).NotTo(BeNil())
 
 		var cmdOutput string
-		cmdOutput, err = exec.ExecuteCommandOnPod(pod, "compute", []string{"ls", "-d", cbt.PathForCBT(vmi)})
+		cmdOutput, err = exec.ExecuteCommandOnPod(pod, "compute", []string{"ls", "-d", cbtpaths.PathForCBT(vmi)})
 		Expect(err.Error()).To(ContainSubstring("No such file or directory"))
 		Expect(cmdOutput).To(BeEmpty())
 	})
@@ -171,8 +172,8 @@ var _ = Describe(SIG("CBT", func() {
 		Expect(backendPVCName).ToNot(BeEmpty())
 
 		By("Verify CBT overlay exists")
-		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
-		stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+		overlayPath := cbtpaths.GetQCOW2OverlayPath(vmi, &volume)
+		stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
 		Expect(stdout).To(ContainSubstring(overlayPath))
 
 		By("Remove CBT Label")
@@ -198,14 +199,14 @@ var _ = Describe(SIG("CBT", func() {
 			if err != nil {
 				return v1.ChangedBlockTrackingUndefined
 			}
-			return cbt.CBTState(vm.Status.ChangedBlockTracking)
+			return cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
 		}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingDisabled))
 		Eventually(func() v1.ChangedBlockTrackingState {
 			vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			if err != nil {
 				return v1.ChangedBlockTrackingUndefined
 			}
-			return cbt.CBTState(vmi.Status.ChangedBlockTracking)
+			return cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)
 		}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingDisabled))
 
 		By("Verify backend PVC is retained for TPM")
@@ -224,7 +225,7 @@ var _ = Describe(SIG("CBT", func() {
 		Expect(err).ShouldNot(HaveOccurred())
 		vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
 		Eventually(func() string {
-			return libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-name", "*.qcow2"})
+			return libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-name", "*.qcow2"})
 		}, 60*time.Second, 2*time.Second).Should(BeEmpty(), "CBT overlays should be deleted when CBT is disabled")
 	})
 
@@ -244,14 +245,14 @@ var _ = Describe(SIG("CBT", func() {
 		Eventually(ThisVMIWith(vm.Namespace, vm.Name), 360).Should(BeInPhase(v1.Running))
 		vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 		Expect(err).ShouldNot(HaveOccurred())
-		Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingUndefined))
+		Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingUndefined))
 
 		patchFunc(vm)
 
 		Eventually(func() v1.ChangedBlockTrackingState {
 			vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			Expect(err).ShouldNot(HaveOccurred())
-			return cbt.CBTState(vm.Status.ChangedBlockTracking)
+			return cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
 		}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingPendingRestart))
 
 		By("Restarting the VM")
@@ -262,8 +263,8 @@ var _ = Describe(SIG("CBT", func() {
 		vmi, err = virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 		Expect(err).ShouldNot(HaveOccurred())
 
-		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
-		stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+		overlayPath := cbtpaths.GetQCOW2OverlayPath(vmi, &volume)
+		stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
 		Expect(stdout).To(ContainSubstring(overlayPath))
 	},
 		Entry("patch vm", func(vm *v1.VirtualMachine) {
@@ -339,8 +340,8 @@ var _ = Describe(SIG("CBT", func() {
 				}
 			}
 			Expect(hotplugVolume).ToNot(BeNil())
-			overlayPath := cbt.GetQCOW2OverlayPath(vmi, hotplugVolume)
-			stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+			overlayPath := cbtpaths.GetQCOW2OverlayPath(vmi, hotplugVolume)
+			stdout := libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
 			Expect(stdout).To(ContainSubstring(overlayPath), "Expected CBT overlay to exist for hotplug volume")
 
 			By("Removing the hotplug volume")
@@ -351,7 +352,7 @@ var _ = Describe(SIG("CBT", func() {
 
 			By("Verifying QCOW2 overlay was deleted for unplugged volume")
 			Eventually(func() string {
-				return libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+				return libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
 			}, 60*time.Second, 2*time.Second).Should(BeEmpty(), "CBT overlay should be deleted for unplugged volume")
 
 			By("Verifying CBT remains enabled after unplug")
@@ -360,7 +361,7 @@ var _ = Describe(SIG("CBT", func() {
 				if err != nil {
 					return v1.ChangedBlockTrackingUndefined
 				}
-				return cbt.CBTState(vmi.Status.ChangedBlockTracking)
+				return cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)
 			}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingEnabled))
 
 			By("Verifying overlays for remaining CBT-eligible volumes are kept")
@@ -368,12 +369,12 @@ var _ = Describe(SIG("CBT", func() {
 			Expect(err).ShouldNot(HaveOccurred())
 			kept := 0
 			for _, volume := range vmi.Spec.Volumes {
-				if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+				if !cbtpaths.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
 					continue
 				}
 				kept++
-				overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
-				stdout = libpod.RunCommandOnVmiPod(vmi, []string{"find", cbt.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
+				overlayPath := cbtpaths.GetQCOW2OverlayPath(vmi, &volume)
+				stdout = libpod.RunCommandOnVmiPod(vmi, []string{"find", cbtpaths.PathForCBT(vmi), "-type", "f", "-path", overlayPath})
 				Expect(stdout).To(ContainSubstring(overlayPath),
 					"Expected CBT overlay to remain for volume %s while CBT is enabled", volume.Name)
 			}
@@ -453,7 +454,7 @@ func runCBTPersistenceTest(virtClient kubecli.KubevirtClient, op string) {
 		libvmops.StopVirtualMachine(vm)
 		libvmops.StartVirtualMachine(vm)
 	}
-	checkCBTIntegrityForPersistenceTest(virtClient, vm, cbt.GetQCOW2OverlayBackendPath(volume.Name, storagetypes.PVCNameFromVirtVolume(&volume)))
+	checkCBTIntegrityForPersistenceTest(virtClient, vm, cbtpaths.GetQCOW2OverlayBackendPath(volume.Name, storagetypes.PVCNameFromVirtVolume(&volume)))
 }
 
 func checkCBTIntegrityForPersistenceTest(virtClient kubecli.KubevirtClient, vm *v1.VirtualMachine, cbtOverlayPath string) {

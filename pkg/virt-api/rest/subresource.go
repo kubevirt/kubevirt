@@ -39,7 +39,7 @@ import (
 	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/log"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/instancetype/expand"
 	"kubevirt.io/kubevirt/pkg/instancetype/find"
 	preferenceFind "kubevirt.io/kubevirt/pkg/instancetype/preference/find"
@@ -307,7 +307,7 @@ func (app *SubresourceAPIApp) GuestOSInfo(request *restful.Request, response *re
 		if vmi == nil || vmi.Status.Phase != v1.Running {
 			return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf(vmiNotRunning))
 		}
-		condManager := controller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 		if !condManager.HasCondition(vmi, v1.VirtualMachineInstanceAgentConnected) {
 			return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf(vmiGuestAgentErr))
 		}
@@ -326,7 +326,7 @@ func (app *SubresourceAPIApp) UserList(request *restful.Request, response *restf
 		if vmi == nil || vmi.Status.Phase != v1.Running {
 			return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf(vmiNotRunning))
 		}
-		condManager := controller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 		if !condManager.HasCondition(vmi, v1.VirtualMachineInstanceAgentConnected) {
 			return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf(vmiGuestAgentErr))
 		}
@@ -345,7 +345,7 @@ func (app *SubresourceAPIApp) FilesystemList(request *restful.Request, response 
 		if vmi == nil || vmi.Status.Phase != v1.Running {
 			return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf(vmiNotRunning))
 		}
-		condManager := controller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 		if !condManager.HasCondition(vmi, v1.VirtualMachineInstanceAgentConnected) {
 			return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf(vmiGuestAgentErr))
 		}

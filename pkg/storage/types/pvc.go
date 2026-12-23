@@ -37,8 +37,6 @@ import (
 const (
 	MiB = 1024 * 1024
 	GiB = 1024 * MiB
-
-	allowClaimAdoptionAnnotation = "cdi.kubevirt.io/allowClaimAdoption"
 )
 
 type PvcNotFoundError struct {
@@ -50,7 +48,7 @@ func (e PvcNotFoundError) Error() string {
 }
 
 func IsPVCBlockFromStore(store cache.Store, namespace string, claimName string) (pvc *k8sv1.PersistentVolumeClaim, exists bool, isBlockDevice bool, err error) {
-	obj, exists, err := store.GetByKey(namespace + "/" + claimName)
+	obj, exists, err := store.GetByKey(cache.NewObjectName(namespace, claimName).String())
 	if err != nil || !exists {
 		return nil, exists, false, err
 	}
@@ -177,7 +175,7 @@ func (e *PVCNotFoundError) Unwrap() error {
 }
 
 func GetPersistentVolumeClaimFromCache(namespace, name string, pvcStore cache.Store) (*k8sv1.PersistentVolumeClaim, error) {
-	key := namespace + "/" + name
+	key := cache.NewObjectName(namespace, name).String()
 	obj, exists, err := pvcStore.GetByKey(key)
 
 	if err != nil {

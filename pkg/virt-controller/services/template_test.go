@@ -59,10 +59,10 @@ import (
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
 	"kubevirt.io/kubevirt/pkg/testutils"
+	"kubevirt.io/kubevirt/pkg/tsc"
 	"kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
-	"kubevirt.io/kubevirt/pkg/virt-controller/watch/topology"
 	"kubevirt.io/kubevirt/tools/vms-generator/utils"
 )
 
@@ -1747,9 +1747,9 @@ var _ = Describe("Template", func() {
 				var noHints, validHints *v1.TopologyHints
 				validHints = &v1.TopologyHints{TSCFrequency: new(int64(123123))}
 
-				setVmWithTscRequirementType := func(vmi *v1.VirtualMachineInstance, tscRequirementType topology.TscFrequencyRequirementType) {
+				setVmWithTscRequirementType := func(vmi *v1.VirtualMachineInstance, tscRequirementType tsc.RequirementType) {
 					switch tscRequirementType {
-					case topology.RequiredForBoot:
+					case tsc.RequiredForBoot:
 						vmi.Spec.Domain.CPU = &v1.CPU{
 							Features: []v1.CPUFeature{
 								{
@@ -1759,7 +1759,7 @@ var _ = Describe("Template", func() {
 							},
 						}
 
-					case topology.RequiredForMigration:
+					case tsc.RequiredForMigration:
 						vmi.Spec.Domain.Features = &v1.Features{
 							Hyperv: &v1.FeatureHyperv{
 								Reenlightenment: &v1.FeatureState{
@@ -1770,7 +1770,7 @@ var _ = Describe("Template", func() {
 					}
 				}
 
-				DescribeTable("should", func(topologyHints *v1.TopologyHints, tscRequirementType topology.TscFrequencyRequirementType, isLabelExpected bool) {
+				DescribeTable("should", func(topologyHints *v1.TopologyHints, tscRequirementType tsc.RequirementType, isLabelExpected bool) {
 					config, kvStore, svc = configFactory(defaultArch)
 
 					By("Setting up the vm")
@@ -1788,12 +1788,12 @@ var _ = Describe("Template", func() {
 						Expect(pod.Spec.NodeSelector).ToNot(HaveKey("scheduling.node.kubevirt.io/tsc-frequency-123123"))
 					}
 				},
-					Entry("not be added if only topology hints are not defined and tsc is not requirement", noHints, topology.NotRequired, false),
-					Entry("not be added if only topology hints are not defined and tsc is required for boot", noHints, topology.RequiredForBoot, false),
-					Entry("not be added if only topology hints are not defined and tsc is required for migration", noHints, topology.RequiredForMigration, false),
-					Entry("not be added if only topology hints are defined and tsc is not required", validHints, topology.NotRequired, false),
-					Entry("be added if only topology hints are defined and tsc is required for boot", validHints, topology.RequiredForBoot, true),
-					Entry("be added if only topology hints are defined and tsc is required for migration", validHints, topology.RequiredForMigration, true),
+					Entry("not be added if only topology hints are not defined and tsc is not requirement", noHints, tsc.NotRequired, false),
+					Entry("not be added if only topology hints are not defined and tsc is required for boot", noHints, tsc.RequiredForBoot, false),
+					Entry("not be added if only topology hints are not defined and tsc is required for migration", noHints, tsc.RequiredForMigration, false),
+					Entry("not be added if only topology hints are defined and tsc is not required", validHints, tsc.NotRequired, false),
+					Entry("be added if only topology hints are defined and tsc is required for boot", validHints, tsc.RequiredForBoot, true),
+					Entry("be added if only topology hints are defined and tsc is required for migration", validHints, tsc.RequiredForMigration, true),
 				)
 			})
 

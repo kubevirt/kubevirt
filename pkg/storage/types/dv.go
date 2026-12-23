@@ -64,7 +64,7 @@ func HasFailedDataVolumes(dvs []*cdiv1.DataVolume) bool {
 }
 
 func GetDataVolumeFromCache(namespace, name string, dataVolumeStore cache.Store) (*cdiv1.DataVolume, error) {
-	key := namespace + "/" + name
+	key := cache.NewObjectName(namespace, name).String()
 	obj, exists, err := dataVolumeStore.GetByKey(key)
 
 	if err != nil {

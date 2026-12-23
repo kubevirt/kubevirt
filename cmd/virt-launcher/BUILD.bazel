@@ -48,6 +48,19 @@ go_library(
     ],
 )
 
+go_test(
+    name = "go_default_test",
+    srcs = [
+        "imports_suite_test.go",
+        "imports_test.go",
+    ],
+    embed = [":go_default_library"],
+    race = "on",
+    deps = [
+        "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
+    ],
+)
+
 go_binary(
     name = "virt-launcher",
     embed = [":go_default_library"],

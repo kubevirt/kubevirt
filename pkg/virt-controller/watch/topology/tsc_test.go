@@ -9,6 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
+	"kubevirt.io/kubevirt/pkg/tsc"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/topology"
 )
 
@@ -94,7 +95,7 @@ var _ = Describe("TSC", func() {
 				libvmi.WithCPUFeature("invtsc", "require"),
 			)
 
-			Expect(topology.IsManualTSCFrequencyRequired(vmi)).To(BeTrue())
+			Expect(tsc.IsManualFrequencyRequired(vmi)).To(BeTrue())
 		})
 
 		It("HyperV reenlightenment is enabled", func() {
@@ -105,7 +106,7 @@ var _ = Describe("TSC", func() {
 				},
 			}
 
-			Expect(topology.IsManualTSCFrequencyRequired(vmi)).To(BeTrue())
+			Expect(tsc.IsManualFrequencyRequired(vmi)).To(BeTrue())
 		})
 	})
 })

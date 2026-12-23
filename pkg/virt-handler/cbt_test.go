@@ -27,7 +27,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
@@ -69,7 +69,7 @@ var _ = Describe("CBTHandler", func() {
 
 	Context("HandleChangedBlockTracking", func() {
 		BeforeEach(func() {
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 		})
 
 		DescribeTable("should handle CBT enablement when initializing based on volume/disk configuration",
@@ -78,7 +78,7 @@ var _ = Describe("CBTHandler", func() {
 				domain := &api.Domain{Spec: api.DomainSpec{Devices: api.Devices{Disks: disks}}}
 				err := handler.HandleChangedBlockTracking(vmi, domain)
 				Expect(err).ToNot(HaveOccurred())
-				Expect(cbt.CBTState(vmi.Status.ChangedBlockTracking)).To(Equal(expectedState))
+				Expect(cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)).To(Equal(expectedState))
 			},
 			Entry("all eligible volumes have DataStore",
 				[]v1.Volume{pvcVolume("pvc1", "test-pvc"), pvcVolume("pvc2", "test-pvc2")},
@@ -108,7 +108,7 @@ var _ = Describe("CBTHandler", func() {
 		DescribeTable("should not update VMI CBT state when",
 			func(cbtState *v1.ChangedBlockTrackingState, domainIsNil bool) {
 				if cbtState != nil {
-					cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, *cbtState)
+					cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, *cbtState)
 				} else {
 					vmi.Status.ChangedBlockTracking = nil
 				}

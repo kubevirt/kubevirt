@@ -43,6 +43,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/util"
@@ -380,7 +381,7 @@ func IsBackendStorageNeeded(obj interface{}) bool {
 		return HasDeclarativeVMState(&obj.Spec.Template.Spec) ||
 			tpm.HasPersistentDevice(&obj.Spec.Template.Spec) ||
 			HasPersistentEFI(&obj.Spec.Template.Spec) ||
-			cbt.HasCBTStateEnabled(obj.Status.ChangedBlockTracking)
+			cbtpaths.HasCBTStateEnabled(obj.Status.ChangedBlockTracking)
 	case *snapshotv1.VirtualMachine:
 		if obj.Spec.Template == nil {
 			return false
@@ -393,7 +394,7 @@ func IsBackendStorageNeeded(obj interface{}) bool {
 		return HasDeclarativeVMState(&obj.Spec) ||
 			tpm.HasPersistentDevice(&obj.Spec) ||
 			HasPersistentEFI(&obj.Spec) ||
-			cbt.HasCBTStateEnabled(obj.Status.ChangedBlockTracking)
+			cbtpaths.HasCBTStateEnabled(obj.Status.ChangedBlockTracking)
 	default:
 		log.Log.Errorf("unsupported object type: %T", obj)
 		return false
@@ -686,7 +687,7 @@ func (bs *BackendStorage) createPVC(vmi *corev1.VirtualMachineInstance, labels m
 	labels[storagetypes.LabelApplyStorageProfile] = "true"
 
 	pvcSize := resource.MustParse(PVCSize)
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+	if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 		pvcSize.Add(resource.MustParse(cbt.CBTBackendStateOverhead))
 	}
 

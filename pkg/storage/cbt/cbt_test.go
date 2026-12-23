@@ -39,6 +39,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -166,9 +167,9 @@ var _ = Describe("CBT", func() {
 			Context("No VMI scenarios", func() {
 				DescribeTable("should transition VM state correctly when no VMI exists",
 					func(initialVMState, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
 						cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					Entry("Undefined -> Initializing", v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingInitializing),
 					Entry("PendingRestart -> Initializing", v1.ChangedBlockTrackingPendingRestart, v1.ChangedBlockTrackingInitializing),
@@ -181,10 +182,10 @@ var _ = Describe("CBT", func() {
 			Context("VMI exists scenarios", func() {
 				DescribeTable("should transition VM state correctly based on VMI state",
 					func(initialVMState, vmiState, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
-						cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
 						cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					// From Undefined
 					Entry("Undefined + any VMI -> PendingRestart", v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingPendingRestart),
@@ -218,9 +219,9 @@ var _ = Describe("CBT", func() {
 			Context("No VMI scenarios", func() {
 				DescribeTable("should transition VM state correctly when no VMI exists",
 					func(initialVMState, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
 						cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					Entry("Undefined -> Initializing", v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingInitializing),
 					Entry("PendingRestart -> Initializing", v1.ChangedBlockTrackingPendingRestart, v1.ChangedBlockTrackingInitializing),
@@ -233,10 +234,10 @@ var _ = Describe("CBT", func() {
 			Context("VMI exists scenarios", func() {
 				DescribeTable("should transition VM state correctly based on VMI state",
 					func(initialVMState, vmiState, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
-						cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
 						cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					Entry("Undefined + VMI Undefined -> PendingRestart", v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingPendingRestart),
 					Entry("PendingRestart + VMI Enabled -> Enabled", v1.ChangedBlockTrackingPendingRestart, v1.ChangedBlockTrackingEnabled, v1.ChangedBlockTrackingEnabled),
@@ -252,9 +253,9 @@ var _ = Describe("CBT", func() {
 			Context("No VMI scenarios", func() {
 				DescribeTable("should transition VM state correctly when no VMI exists",
 					func(initialVMState, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
 						cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					Entry("Undefined -> Undefined", v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingUndefined),
 					Entry("PendingRestart -> Disabled", v1.ChangedBlockTrackingPendingRestart, v1.ChangedBlockTrackingDisabled),
@@ -267,10 +268,10 @@ var _ = Describe("CBT", func() {
 			Context("VMI exists scenarios", func() {
 				DescribeTable("should transition VM state correctly based on VMI state",
 					func(initialVMState, vmiState, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
-						cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
 						cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					// From Undefined - no change
 					Entry("Undefined + any VMI -> Undefined", v1.ChangedBlockTrackingUndefined, v1.ChangedBlockTrackingEnabled, v1.ChangedBlockTrackingUndefined),
@@ -309,7 +310,7 @@ var _ = Describe("CBT", func() {
 					vmi = nil
 				}
 				cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-				Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedStatus))
+				Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedStatus))
 			},
 				Entry("Initializing if VMI does not exist", false, false, v1.ChangedBlockTrackingInitializing),
 				Entry("PendingRestart if VMI exists and cbtStatus is undefined", true, false, v1.ChangedBlockTrackingPendingRestart),
@@ -318,10 +319,10 @@ var _ = Describe("CBT", func() {
 			)
 
 			It("should set CBT state to enabled if vmi state is enabled", func() {
-				cbt.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
-				cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+				cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+				cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 				cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-				Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingEnabled))
+				Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingEnabled))
 			})
 		})
 
@@ -332,7 +333,7 @@ var _ = Describe("CBT", func() {
 
 			It("should set VM CBT state to Initializing when namespace matches if VMI does not exist", func() {
 				cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-				Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingInitializing))
+				Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingInitializing))
 			})
 
 			DescribeTable("should set CBT state to ", func(vmiExists, fgDisabled bool, expectedStatus v1.ChangedBlockTrackingState) {
@@ -343,7 +344,7 @@ var _ = Describe("CBT", func() {
 					vmi = nil
 				}
 				cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-				Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedStatus))
+				Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedStatus))
 			},
 				Entry("Initializing for VM when namespace matches if VMI does not exist", false, false, v1.ChangedBlockTrackingInitializing),
 				Entry("PendingRestart for VM when namespace matches if VMI exist", true, false, v1.ChangedBlockTrackingPendingRestart),
@@ -358,15 +359,15 @@ var _ = Describe("CBT", func() {
 
 				DescribeTable("should handle FG disabled correctly",
 					func(initialVMState, vmiState v1.ChangedBlockTrackingState, vmiExists bool, expectedVMState v1.ChangedBlockTrackingState) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
 						if vmiExists {
-							cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
+							cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
 						} else {
 							vmi = nil
 						}
 						disableFeatureGate()
 						cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-						Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+						Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
 					},
 					// VM is stopped (no VMI) - can mark FGDisabled immediately since no active CBT to clean up
 					Entry("VM had CBT enabled, now stopped -> FGDisabled", v1.ChangedBlockTrackingEnabled, v1.ChangedBlockTrackingUndefined, false, v1.ChangedBlockTrackingFGDisabled),
@@ -382,23 +383,23 @@ var _ = Describe("CBT", func() {
 				)
 
 				It("should skip processing if already FGDisabled", func() {
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingFGDisabled)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingFGDisabled)
 					disableFeatureGate()
 					cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingFGDisabled))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingFGDisabled))
 				})
 
 				It("should transition from PendingRestart to FGDisabled after VMI is gone", func() {
 					// Simulate: FG disabled while VMI running with CBT
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
-					cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+					cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 					disableFeatureGate()
 					cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingPendingRestart))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingPendingRestart))
 
 					// Simulate: VMI restarted (no VMI now)
 					cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingFGDisabled))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingFGDisabled))
 				})
 			})
 
@@ -407,9 +408,9 @@ var _ = Describe("CBT", func() {
 
 				DescribeTable("should handle FG disabled correctly when VM doesn't match selector",
 					func(initialVMState, vmiState v1.ChangedBlockTrackingState, vmiExists bool, expectNil bool) {
-						cbt.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
+						cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, initialVMState)
 						if vmiExists {
-							cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
+							cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, vmiState)
 						} else {
 							vmi = nil
 						}
@@ -418,7 +419,7 @@ var _ = Describe("CBT", func() {
 						if expectNil {
 							Expect(vm.Status.ChangedBlockTracking).To(BeNil())
 						} else {
-							Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingPendingRestart))
+							Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingPendingRestart))
 						}
 					},
 					// No VMI - set to nil
@@ -436,11 +437,11 @@ var _ = Describe("CBT", func() {
 
 				It("should transition from PendingRestart to nil after VMI is gone", func() {
 					// Simulate: FG disabled while VMI running with CBT
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
-					cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+					cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 					disableFeatureGate()
 					cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingPendingRestart))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingPendingRestart))
 
 					// Simulate: VMI restarted (no VMI now)
 					cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
@@ -453,9 +454,9 @@ var _ = Describe("CBT", func() {
 			BeforeEach(setupVMMatchingLabelSelector)
 
 			It("should reset invalid VM CBT state to Undefined", func() {
-				cbt.SetCBTState(&vm.Status.ChangedBlockTracking, "invalid-state")
+				cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, "invalid-state")
 				cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-				Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingUndefined))
+				Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingUndefined))
 			})
 
 			Context("VM no longer matches Label Selector", func() {
@@ -464,24 +465,24 @@ var _ = Describe("CBT", func() {
 				})
 
 				It("should handle empty CBT state as Undefined", func() {
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingUndefined)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingUndefined)
 					cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingUndefined))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingUndefined))
 				})
 
 				It("should disable CBT if VMI is nil and vm has CBT state", func() {
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 					cbt.SyncVMChangedBlockTrackingState(vm, nil, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingDisabled))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingDisabled))
 				})
 
 				DescribeTable("should set CBT to", func(vmCBTState, expectedState v1.ChangedBlockTrackingState, vmiStateExists bool) {
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, vmCBTState)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, vmCBTState)
 					if vmiStateExists {
-						cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+						cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 					}
 					cbt.SyncVMChangedBlockTrackingState(vm, vmi, config, nsStore)
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedState))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedState))
 				},
 					Entry("PendingRestart if VMI exists and has CBT enabled", v1.ChangedBlockTrackingEnabled, v1.ChangedBlockTrackingPendingRestart, true),
 					Entry("PendingRestart if VMI exists and has CBT Initializing", v1.ChangedBlockTrackingInitializing, v1.ChangedBlockTrackingPendingRestart, true),
@@ -514,10 +515,10 @@ var _ = Describe("CBT", func() {
 					setupVMMatchingLabelSelector()
 				}
 				if tc.initialVMIState != nil {
-					cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, *tc.initialVMIState)
+					cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, *tc.initialVMIState)
 				}
 				if tc.initialVMState != nil {
-					cbt.SetCBTState(&vm.Status.ChangedBlockTracking, *tc.initialVMState)
+					cbtpaths.SetCBTState(&vm.Status.ChangedBlockTracking, *tc.initialVMState)
 				}
 				if !tc.fgEnabled {
 					disableFeatureGate()
@@ -528,7 +529,7 @@ var _ = Describe("CBT", func() {
 				if tc.expectNil {
 					Expect(vmi.Status.ChangedBlockTracking).To(BeNil())
 				} else {
-					Expect(cbt.CBTState(vmi.Status.ChangedBlockTracking)).To(Equal(tc.expectedVMIState))
+					Expect(cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)).To(Equal(tc.expectedVMIState))
 				}
 			},
 			// Feature gate disabled - VMI status should remain unchanged
@@ -567,7 +568,7 @@ var _ = Describe("CBT", func() {
 			func(volumeSource v1.VolumeSource, expected bool) {
 				volume := &v1.Volume{Name: "test-volume", VolumeSource: volumeSource}
 				disks := []v1.Disk{{Name: "test-volume", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}}}
-				Expect(cbt.IsCBTEligibleVolume(volume, disks)).To(Equal(expected))
+				Expect(cbtpaths.IsCBTEligibleVolume(volume, disks)).To(Equal(expected))
 			},
 			Entry("PVC", v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "test-pvc"}}}, true),
 			Entry("DataVolume", v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "test-dv"}}, true),
@@ -581,7 +582,7 @@ var _ = Describe("CBT", func() {
 
 		DescribeTable("should only track PVCs backing a plain writable disk",
 			func(vmi *v1.VirtualMachineInstance, expected bool) {
-				Expect(cbt.IsCBTEligibleVolume(&vmi.Spec.Volumes[0], vmi.Spec.Domain.Devices.Disks)).To(Equal(expected))
+				Expect(cbtpaths.IsCBTEligibleVolume(&vmi.Spec.Volumes[0], vmi.Spec.Domain.Devices.Disks)).To(Equal(expected))
 			},
 			Entry("writable disk",
 				libvmi.New(libvmi.WithPersistentVolumeClaim("vol", "pvc")), true),
@@ -602,14 +603,14 @@ var _ = Describe("CBT", func() {
 		It("should return the canonical VMState PVC path when the declarative virtualMachineState API is used", func() {
 			vmi := libvmi.New(libvmi.WithNamespace(k8sv1.NamespaceDefault))
 			vmi.Spec.VirtualMachineState = &v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}
-			Expect(cbt.PathForCBT(vmi)).To(Equal(filepath.Join(util.VMStatePVCMountPath, util.VMStateDirCBT)))
+			Expect(cbtpaths.PathForCBT(vmi)).To(Equal(filepath.Join(util.VMStatePVCMountPath, util.VMStateDirCBT)))
 		})
 	})
 
 	Context("GetQCOW2OverlayPath", func() {
 		overlayPath := func(volumeName, claimName string, withVolume func(diskName, pvcName string, diskOpts ...libvmi.DiskOption) libvmi.Option) string {
 			vmi := libvmi.New(withVolume(volumeName, claimName))
-			return cbt.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])
+			return cbtpaths.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])
 		}
 
 		It("should give a volume pointed at another claim a different overlay", func() {
@@ -629,7 +630,7 @@ var _ = Describe("CBT", func() {
 
 		It("should keep the backend-PVC-relative overlay path a suffix of the launcher's absolute path", func() {
 			vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("disk", "claim"))
-			Expect(cbt.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])).To(HaveSuffix(cbt.GetQCOW2OverlayBackendPath("disk", "claim")))
+			Expect(cbtpaths.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])).To(HaveSuffix(cbtpaths.GetQCOW2OverlayBackendPath("disk", "claim")))
 		})
 	})
 })

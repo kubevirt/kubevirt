@@ -36,6 +36,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
@@ -484,7 +485,7 @@ func (c *Controller) getFilesystemOverhead(pvc *k8sv1.PersistentVolumeClaim) (vi
 }
 
 func (c *Controller) syncVolumesUpdate(vmi *virtv1.VirtualMachineInstance) {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	condition := virtv1.VirtualMachineInstanceCondition{
 		Type:               virtv1.VirtualMachineInstanceVolumesChange,
 		LastTransitionTime: v1.Now(),
@@ -498,7 +499,7 @@ func (c *Controller) requireVolumesUpdate(vmi *virtv1.VirtualMachineInstance) bo
 	if len(vmi.Status.MigratedVolumes) < 1 {
 		return false
 	}
-	if controller.NewVirtualMachineInstanceConditionManager().HasCondition(vmi, virtv1.VirtualMachineInstanceVolumesChange) {
+	if vmicondition.NewManager().HasCondition(vmi, virtv1.VirtualMachineInstanceVolumesChange) {
 		return false
 	}
 	migVolsMap := make(map[string]string)

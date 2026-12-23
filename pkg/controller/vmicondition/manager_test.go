@@ -16,7 +16,7 @@
  * Copyright The KubeVirt Authors.
  *
  */
-package controller
+package vmicondition
 
 import (
 	. "github.com/onsi/ginkgo/v2"
@@ -32,7 +32,7 @@ import (
 var _ = Describe("VirtualMachineInstance ConditionManager", func() {
 
 	var vmi *v1.VirtualMachineInstance
-	var cm *VirtualMachineInstanceConditionManager
+	var cm *Manager
 	var pc1 *v12.PodCondition
 	var pc2 *v12.PodCondition
 
@@ -48,7 +48,7 @@ var _ = Describe("VirtualMachineInstance ConditionManager", func() {
 			Status: v12.ConditionTrue,
 		}
 
-		cm = NewVirtualMachineInstanceConditionManager()
+		cm = NewManager()
 	})
 
 	When("Adding a condition", func() {

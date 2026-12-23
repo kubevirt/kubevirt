@@ -40,7 +40,7 @@ import (
 
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	cbt "kubevirt.io/kubevirt/pkg/storage/cbtpaths"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	kutil "kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/metadata"
@@ -245,7 +245,7 @@ func trackedDisks(vmi *v1.VirtualMachineInstance, disks []api.Disk) sets.Set[str
 	tracked := sets.New[string]()
 	for _, disk := range disks {
 		volume, ok := volumes[disk.Alias.GetName()]
-		if ok && disk.Target.Device != "" && DiskHasDataStore(&disk) && cbt.IsCBTEligibleVolume(volume, vmi.Spec.Domain.Devices.Disks) {
+		if ok && disk.Target.Device != "" && DiskHasDataStore(&disk) && cbtpaths.IsCBTEligibleVolume(volume, vmi.Spec.Domain.Devices.Disks) {
 			tracked.Insert(disk.Target.Device)
 		}
 	}
@@ -476,7 +476,7 @@ func (m *StorageManager) abortBackup(vmi *v1.VirtualMachineInstance, backupMetad
 var preparePullBackupSocket = preparePullBackupSocketFunc
 
 func preparePullBackupSocketFunc(vmi *v1.VirtualMachineInstance) (string, error) {
-	dir := cbt.PathForBackupNBDSocketDir(vmi)
+	dir := cbtpaths.PathForBackupNBDSocketDir(vmi)
 	if err := kutil.MkdirAllWithNosec(dir); err != nil {
 		return "", fmt.Errorf("failed to create %s: %w", dir, err)
 	}
@@ -490,7 +490,7 @@ func preparePullBackupSocketFunc(vmi *v1.VirtualMachineInstance) (string, error)
 	if err := diskutils.DefaultOwnershipManager.SetFileOwnership(safeDir); err != nil {
 		return "", fmt.Errorf("failed to set the ownership of %s: %w", dir, err)
 	}
-	return filepath.Join(dir, cbt.NBDSocketName), nil
+	return filepath.Join(dir, cbtpaths.NBDSocketName), nil
 }
 
 func relabelWithoutCategories(path string) error {

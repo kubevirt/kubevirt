@@ -22,7 +22,7 @@ package virthandler
 import (
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
@@ -34,7 +34,7 @@ func NewCBTHandler() *CBTHandler {
 
 // HandleChangedBlockTracking updates CBT status based on domain state.
 func (h *CBTHandler) HandleChangedBlockTracking(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
-	if domain == nil || !cbt.CBTStateInitializing(vmi.Status.ChangedBlockTracking) {
+	if domain == nil || !cbtpaths.CBTStateInitializing(vmi.Status.ChangedBlockTracking) {
 		return nil
 	}
 
@@ -42,13 +42,13 @@ func (h *CBTHandler) HandleChangedBlockTracking(vmi *v1.VirtualMachineInstance, 
 		return nil
 	}
 
-	cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+	cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 	return nil
 }
 
 func (h *CBTHandler) allDisksHaveDataStore(vmi *v1.VirtualMachineInstance, domain *api.Domain) bool {
 	for _, volume := range vmi.Spec.Volumes {
-		if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+		if !cbtpaths.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
 			continue
 		}
 		found := false

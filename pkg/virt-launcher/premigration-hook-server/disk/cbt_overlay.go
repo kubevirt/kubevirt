@@ -26,7 +26,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	cbt "kubevirt.io/kubevirt/pkg/storage/cbtpaths"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
@@ -51,7 +51,7 @@ func CBTOverlayHook(_ *convertertypes.ConverterContext, vmi *v1.VirtualMachineIn
 		if volume == nil {
 			return fmt.Errorf("no target volume for CBT overlay %s", d.Source.File.File)
 		}
-		d.Source.File.File = cbt.GetQCOW2OverlayPath(vmi, volume)
+		d.Source.File.File = cbtpaths.GetQCOW2OverlayPath(vmi, volume)
 		if err := storage.CreateQCOW2Overlay(d.Source.File.File, dataPath); err != nil {
 			return fmt.Errorf("failed to create CBT overlay %s: %w", d.Source.File.File, err)
 		}

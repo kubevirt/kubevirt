@@ -48,7 +48,7 @@ import (
 	migrationsv1 "kubevirt.io/api/migrations/v1alpha1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/pointer"
@@ -679,7 +679,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				if claim != dv.Name {
 					return false
 				}
-				conditionManager := controller.NewVirtualMachineInstanceConditionManager()
+				conditionManager := vmicondition.NewManager()
 				c := conditionManager.GetCondition(vmi, virtv1.VirtualMachineInstanceVolumesChange)
 				if c == nil {
 					return false

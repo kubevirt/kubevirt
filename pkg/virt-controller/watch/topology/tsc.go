@@ -7,20 +7,7 @@ import (
 
 	v1 "k8s.io/api/core/v1"
 
-	k6tv1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
-
-	"kubevirt.io/kubevirt/pkg/tsc"
-)
-
-type TscFrequencyRequirementType = tsc.RequirementType
-
-type TscFrequencyRequirement = tsc.Requirement
-
-const (
-	RequiredForBoot      = tsc.RequiredForBoot
-	RequiredForMigration = tsc.RequiredForMigration
-	NotRequired          = tsc.NotRequired
 )
 
 func LowestTSCFrequency(nodes []*v1.Node) int64 {
@@ -114,16 +101,4 @@ func ToTSCSchedulableLabels(frequencies []int64) (labels []string) {
 
 func ToTSCSchedulableLabel(frequency int64) string {
 	return fmt.Sprintf("%s-%d", TSCFrequencySchedulingLabel, frequency)
-}
-
-func AreTSCFrequencyTopologyHintsDefined(vmi *k6tv1.VirtualMachineInstance) bool {
-	return tsc.AreFrequencyTopologyHintsDefined(vmi)
-}
-
-func IsManualTSCFrequencyRequired(vmi *k6tv1.VirtualMachineInstance) bool {
-	return tsc.IsManualFrequencyRequired(vmi)
-}
-
-func GetTscFrequencyRequirement(vmi *k6tv1.VirtualMachineInstance) TscFrequencyRequirement {
-	return tsc.FrequencyRequirement(vmi)
 }

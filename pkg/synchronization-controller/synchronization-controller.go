@@ -42,6 +42,7 @@ import (
 	virtv1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 
 	"kubevirt.io/kubevirt/pkg/controller"
 
@@ -783,7 +784,7 @@ func (s *SynchronizationController) setDecentralizedLiveMigrationFailure(vmi *vi
 		Message:            errorMessage,
 		LastTransitionTime: metav1.Now(),
 	}
-	controller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, condition)
+	vmicondition.NewManager().UpdateCondition(vmi, condition)
 	if err2 := s.patchVMIConditions(context.Background(), orgVmi, vmi); err2 != nil {
 		log.Log.Reason(err2).Infof("unable to patch VMI conditions after decentralized live migration failure")
 		return err2
@@ -793,7 +794,7 @@ func (s *SynchronizationController) setDecentralizedLiveMigrationFailure(vmi *vi
 
 func (s *SynchronizationController) clearDecentralizedLiveMigrationFailure(vmi *virtv1.VirtualMachineInstance) error {
 	orgVmi := vmi.DeepCopy()
-	controller.NewVirtualMachineInstanceConditionManager().RemoveCondition(vmi, virtv1.VirtualMachineInstanceDecentralizedLiveMigrationFailure)
+	vmicondition.NewManager().RemoveCondition(vmi, virtv1.VirtualMachineInstanceDecentralizedLiveMigrationFailure)
 	if err := s.patchVMIConditions(context.Background(), orgVmi, vmi); err != nil {
 		log.Log.Reason(err).Infof("unable to patch VMI conditions after clearing decentralized live migration failure")
 		return err

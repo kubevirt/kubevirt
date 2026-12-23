@@ -28,14 +28,14 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 )
 
-type VirtualMachineInstanceConditionManager struct {
+type Manager struct {
 }
 
-func NewVirtualMachineInstanceConditionManager() *VirtualMachineInstanceConditionManager {
-	return &VirtualMachineInstanceConditionManager{}
+func NewManager() *Manager {
+	return &Manager{}
 }
 
-func (d *VirtualMachineInstanceConditionManager) CheckFailure(vmi *v1.VirtualMachineInstance, syncErr error, reason string) (changed bool) {
+func (d *Manager) CheckFailure(vmi *v1.VirtualMachineInstance, syncErr error, reason string) (changed bool) {
 	if syncErr != nil {
 		if d.HasConditionWithStatusAndReason(vmi, v1.VirtualMachineInstanceSynchronized, k8sv1.ConditionFalse, reason) {
 			return false
@@ -55,7 +55,7 @@ func (d *VirtualMachineInstanceConditionManager) CheckFailure(vmi *v1.VirtualMac
 	return false
 }
 
-func (d *VirtualMachineInstanceConditionManager) GetCondition(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType) *v1.VirtualMachineInstanceCondition {
+func (d *Manager) GetCondition(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType) *v1.VirtualMachineInstanceCondition {
 	if vmi == nil {
 		return nil
 	}
@@ -67,28 +67,28 @@ func (d *VirtualMachineInstanceConditionManager) GetCondition(vmi *v1.VirtualMac
 	return nil
 }
 
-func (d *VirtualMachineInstanceConditionManager) HasCondition(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType) bool {
+func (d *Manager) HasCondition(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType) bool {
 	return d.GetCondition(vmi, cond) != nil
 }
 
-func (d *VirtualMachineInstanceConditionManager) HasConditionWithStatus(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType, status k8sv1.ConditionStatus) bool {
+func (d *Manager) HasConditionWithStatus(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType, status k8sv1.ConditionStatus) bool {
 	c := d.GetCondition(vmi, cond)
 	return c != nil && c.Status == status
 }
 
-func (d *VirtualMachineInstanceConditionManager) HasConditionWithStatusAndReason(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType, status k8sv1.ConditionStatus, reason string) bool {
+func (d *Manager) HasConditionWithStatusAndReason(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType, status k8sv1.ConditionStatus, reason string) bool {
 	c := d.GetCondition(vmi, cond)
 	return c != nil && c.Status == status && c.Reason == reason
 }
 
-func (d *VirtualMachineInstanceConditionManager) RemoveCondition(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType) {
+func (d *Manager) RemoveCondition(vmi *v1.VirtualMachineInstance, cond v1.VirtualMachineInstanceConditionType) {
 	vmi.Status.Conditions = slices.DeleteFunc(vmi.Status.Conditions, func(condition v1.VirtualMachineInstanceCondition) bool {
 		return condition.Type == cond
 	})
 }
 
 // UpdateCondition updates the given VirtualMachineInstanceCondition, unless it is already set with the same status and reason.
-func (d *VirtualMachineInstanceConditionManager) UpdateCondition(vmi *v1.VirtualMachineInstance, cond *v1.VirtualMachineInstanceCondition) {
+func (d *Manager) UpdateCondition(vmi *v1.VirtualMachineInstance, cond *v1.VirtualMachineInstanceCondition) {
 	for i, c := range vmi.Status.Conditions {
 		if c.Type != cond.Type {
 			continue
@@ -105,7 +105,7 @@ func (d *VirtualMachineInstanceConditionManager) UpdateCondition(vmi *v1.Virtual
 }
 
 // AddPodCondition add pod condition to the VM.
-func (d *VirtualMachineInstanceConditionManager) AddPodCondition(vmi *v1.VirtualMachineInstance, cond *k8sv1.PodCondition) {
+func (d *Manager) AddPodCondition(vmi *v1.VirtualMachineInstance, cond *k8sv1.PodCondition) {
 	if !d.HasCondition(vmi, v1.VirtualMachineInstanceConditionType(cond.Type)) {
 		vmi.Status.Conditions = append(vmi.Status.Conditions, v1.VirtualMachineInstanceCondition{
 			LastProbeTime:      cond.LastProbeTime,
@@ -118,7 +118,7 @@ func (d *VirtualMachineInstanceConditionManager) AddPodCondition(vmi *v1.Virtual
 	}
 }
 
-func (d *VirtualMachineInstanceConditionManager) ConditionsEqual(vmi1, vmi2 *v1.VirtualMachineInstance) bool {
+func (d *Manager) ConditionsEqual(vmi1, vmi2 *v1.VirtualMachineInstance) bool {
 	if len(vmi1.Status.Conditions) != len(vmi2.Status.Conditions) {
 		return false
 	}

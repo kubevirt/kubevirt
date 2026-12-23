@@ -49,17 +49,18 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/dra"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
+	"kubevirt.io/kubevirt/pkg/tsc"
 	"kubevirt.io/kubevirt/pkg/util/hardware"
 	"kubevirt.io/kubevirt/pkg/util/migrations"
 	"kubevirt.io/kubevirt/pkg/virt-controller/services"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/descheduler"
-	"kubevirt.io/kubevirt/pkg/virt-controller/watch/topology"
 	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
@@ -278,7 +279,7 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 
 	// there is no reason to check for waitForFirstConsumer is there are failed DV's
 	hasWffcDataVolume := !hasFailedDataVolume && storagetypes.HasWFFCDataVolumes(dataVolumes)
-	conditionManager := controller.NewVirtualMachineInstanceConditionManager()
+	conditionManager := vmicondition.NewManager()
 	podConditionManager := controller.NewPodConditionManager()
 
 	vmiCopy := vmi.DeepCopy()
@@ -628,7 +629,7 @@ func (c *Controller) updateStatus(vmi *virtv1.VirtualMachineInstance, pod *k8sv1
 
 func (c *Controller) addTopologyHints(vmi *virtv1.VirtualMachineInstance, vmiCopy *virtv1.VirtualMachineInstance) error {
 	if vmi.Status.TopologyHints == nil {
-		if topologyHints, tscRequirement, err := c.topologyHinter.TopologyHintsForVMI(vmi); err != nil && tscRequirement == topology.RequiredForBoot {
+		if topologyHints, tscRequirement, err := c.topologyHinter.TopologyHintsForVMI(vmi); err != nil && tscRequirement == tsc.RequiredForBoot {
 			c.recorder.Event(vmi, k8sv1.EventTypeWarning, controller.FailedGatherhingClusterTopologyHints, err.Error())
 			return common.NewSyncError(err, controller.FailedGatherhingClusterTopologyHints)
 		} else if topologyHints != nil {
@@ -656,7 +657,7 @@ func prepareVMIPatch(oldVMI, newVMI *virtv1.VirtualMachineInstance) *patch.Patch
 		log.Log.V(3).Object(oldVMI).Infof("Patching Volume Status")
 	}
 	// We don't own the object anymore, so patch instead of update
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	if !vmiConditions.ConditionsEqual(oldVMI, newVMI) {
 		patchSet.AddOption(
 			patch.WithTest("/status/conditions", oldVMI.Status.Conditions),
@@ -889,7 +890,7 @@ func (c *Controller) hasOwnerVM(vmi *virtv1.VirtualMachineInstance) bool {
 // but not yet ready to start its containers is reported once past a grace period; while still
 // within it, the VMI is re-enqueued to re-check, since a stuck pod emits no further updates.
 func (c *Controller) syncReadyConditionFromPod(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	podConditions := controller.NewPodConditionManager()
 	now := v1.Now()
 	if pod == nil || isTempPod(pod) {
@@ -960,7 +961,7 @@ func (c *Controller) syncReadyConditionFromPod(vmi *virtv1.VirtualMachineInstanc
 }
 
 func (c *Controller) syncPausedConditionToPod(vmi *virtv1.VirtualMachineInstance, originalPod *k8sv1.Pod) error {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	podConditions := controller.NewPodConditionManager()
 	newPod := originalPod.DeepCopy()
 	now := v1.Now()
@@ -1271,7 +1272,7 @@ func (c *Controller) syncMigrationRequiredCondition(vmi *virtv1.VirtualMachineIn
 
 	result := c.netMigrationEvaluator.Evaluate(vmi, pod)
 
-	cm := controller.NewVirtualMachineInstanceConditionManager()
+	cm := vmicondition.NewManager()
 	existingCondition := cm.GetCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
 
 	if result == k8sv1.ConditionUnknown {

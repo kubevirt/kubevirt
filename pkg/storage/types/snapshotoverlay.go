@@ -74,7 +74,7 @@ func HasSnapshotOverlayState(vmi *virtv1.VirtualMachineInstance) bool {
 			return true
 		}
 	}
-	return vmicondition.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceOverlaySnapshotActive, k8sv1.ConditionTrue)
+	return vmicondition.NewManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceOverlaySnapshotActive, k8sv1.ConditionTrue)
 }
 
 // GetOverlaySnapshotReference returns nil when the VMI carries no reference.

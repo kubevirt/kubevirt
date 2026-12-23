@@ -56,6 +56,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/checkpoint"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
@@ -2762,7 +2763,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
 			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
 
-			conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+			conditionManager := vmicondition.NewManager()
 			controller.updateLiveMigrationConditions(vmi, conditionManager)
 
 			testutils.ExpectEvent(recorder, "cannot migrate VMI which does not use masquerade or a migratable plugin to connect to the pod network")
@@ -4157,7 +4158,7 @@ var _ = Describe("updateSoftwareEmulationCondition", func() {
 		vmi.Spec.Architecture = "arm64"
 		domain := &api.Domain{}
 		domain.Spec.Type = "qemu"
-		condManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 
 		updateSoftwareEmulationCondition(configWithoutCrossPlatformFG, vmi, domain)
 		Expect(condManager.HasCondition(vmi, v1.VirtualMachineInstanceSoftwareEmulation)).To(BeFalse())
@@ -4169,7 +4170,7 @@ var _ = Describe("updateSoftwareEmulationCondition", func() {
 		vmi.Spec.Architecture = runtime.GOARCH
 		domain := &api.Domain{}
 		domain.Spec.Type = "kvm"
-		condManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 
 		updateSoftwareEmulationCondition(configWithCrossPlatformFG, vmi, domain)
 		Expect(condManager.HasCondition(vmi, v1.VirtualMachineInstanceSoftwareEmulation)).To(BeFalse())
@@ -4184,7 +4185,7 @@ var _ = Describe("updateSoftwareEmulationCondition", func() {
 		}
 		domain := &api.Domain{}
 		domain.Spec.Type = "qemu"
-		condManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 
 		updateSoftwareEmulationCondition(configWithCrossPlatformFG, vmi, domain)
 		Expect(condManager.HasCondition(vmi, v1.VirtualMachineInstanceSoftwareEmulation)).To(BeTrue())
@@ -4220,7 +4221,7 @@ var _ = Describe("updateSoftwareEmulationCondition", func() {
 		})
 		domain := &api.Domain{}
 		domain.Spec.Type = "kvm"
-		condManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		condManager := vmicondition.NewManager()
 
 		updateSoftwareEmulationCondition(configWithCrossPlatformFG, vmi, domain)
 		Expect(condManager.HasCondition(vmi, v1.VirtualMachineInstanceSoftwareEmulation)).To(BeFalse())

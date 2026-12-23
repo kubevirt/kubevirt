@@ -28,6 +28,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 )
 
@@ -57,7 +58,7 @@ func NewMemoryCalculator(pvcStore cache.Store, backupTrackerInformer cache.Share
 func (c *MemoryCalculator) Calculate(vmi *v1.VirtualMachineInstance) resource.Quantity {
 	totalMemory := resource.Quantity{}
 
-	if !c.clusterConfig.IncrementalBackupEnabled() || !HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+	if !c.clusterConfig.IncrementalBackupEnabled() || !cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 		return totalMemory
 	}
 
@@ -90,7 +91,7 @@ func (c *MemoryCalculator) Calculate(vmi *v1.VirtualMachineInstance) resource.Qu
 func (c *MemoryCalculator) cbtVolumeCapacities(spec *v1.VirtualMachineInstanceSpec, namespace string) []resource.Quantity {
 	var capacities []resource.Quantity
 	for _, vol := range spec.Volumes {
-		if !IsCBTEligibleVolume(&vol, spec.Domain.Devices.Disks) {
+		if !cbtpaths.IsCBTEligibleVolume(&vol, spec.Domain.Devices.Disks) {
 			continue
 		}
 		pvcName := storagetypes.PVCNameFromVirtVolume(&vol)

@@ -42,6 +42,7 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 )
 
 const (
@@ -470,7 +471,7 @@ func VMIHasUtilityVolumes(vmi *v1.VirtualMachineInstance) bool {
 }
 
 func vmiHasCondition(vmi *v1.VirtualMachineInstance, conditionType v1.VirtualMachineInstanceConditionType) bool {
-	vmiConditionManager := NewVirtualMachineInstanceConditionManager()
+	vmiConditionManager := vmicondition.NewManager()
 	return vmiConditionManager.HasCondition(vmi, conditionType)
 }
 

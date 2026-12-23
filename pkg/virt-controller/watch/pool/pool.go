@@ -40,6 +40,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	traceUtils "kubevirt.io/kubevirt/pkg/util/trace"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 )
@@ -1006,7 +1007,7 @@ func isVMIReady(vmi *virtv1.VirtualMachineInstance) bool {
 	if vmi.DeletionTimestamp != nil || vmi.Status.Phase != virtv1.Running {
 		return false
 	}
-	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceReady, k8score.ConditionTrue)
+	return vmicondition.NewManager().HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceReady, k8score.ConditionTrue)
 }
 
 func (c *Controller) getUnavailableVMICount(vms []*virtv1.VirtualMachine) (int, error) {
