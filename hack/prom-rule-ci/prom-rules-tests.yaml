@@ -2557,15 +2557,15 @@ tests:
   # VM memory pressure with swap activity
   - interval: 1m
     input_series:
-      - series: 'kubevirt_vmi_memory_available_bytes{name="virt-launcher-vm1", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_available_bytes{name="vm1", namespace="test-ns"}'
         values: '1000000000x10'
-      - series: 'kubevirt_vmi_memory_usable_bytes{name="virt-launcher-vm1", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_usable_bytes{name="vm1", namespace="test-ns"}'
         values: '40000000x10' # 4% usable -> low usable memory
-      - series: 'kubevirt_vmi_memory_swap_in_traffic_bytes{name="virt-launcher-vm1", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_swap_in_traffic_bytes{name="vm1", namespace="test-ns"}'
         values: '0+100000000x10'
-      - series: 'kubevirt_vmi_memory_swap_out_traffic_bytes{name="virt-launcher-vm1", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_swap_out_traffic_bytes{name="vm1", namespace="test-ns"}'
         values: '0+100000000x10'
-      - series: 'kubevirt_vmi_info{name="vm1", namespace="test-ns", phase="running", vmi_pod="virt-launcher-vm1"}'
+      - series: 'kubevirt_vmi_info{name="vm1", namespace="test-ns", phase="running", vmi_pod="virt-launcher-vm1-abcde"}'
         values: '1x10'
 
     alert_rule_test:
@@ -2589,24 +2589,24 @@ tests:
               operator_health_impact: "none"
               kubernetes_operator_part_of: "kubevirt"
               kubernetes_operator_component: "kubevirt"
-              name: "virt-launcher-vm1"
+              name: "vm1"
               vm: "vm1"
               namespace: "test-ns"
 
   # VM low available memory without swap and without major faults
   - interval: 1m
     input_series:
-      - series: 'kubevirt_vmi_memory_available_bytes{name="virt-launcher-vm2", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_available_bytes{name="vm2", namespace="test-ns"}'
         values: '1000000000x40'
-      - series: 'kubevirt_vmi_memory_usable_bytes{name="virt-launcher-vm2", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_usable_bytes{name="vm2", namespace="test-ns"}'
         values: '20000000x40' # 2% usable -> below 3% threshold
-      - series: 'kubevirt_vmi_memory_swap_in_traffic_bytes{name="virt-launcher-vm2", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_swap_in_traffic_bytes{name="vm2", namespace="test-ns"}'
         values: '0x40'
-      - series: 'kubevirt_vmi_memory_swap_out_traffic_bytes{name="virt-launcher-vm2", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_swap_out_traffic_bytes{name="vm2", namespace="test-ns"}'
         values: '0x40'
-      - series: 'kubevirt_vmi_memory_pgmajfault_total{name="virt-launcher-vm2", namespace="test-ns"}'
+      - series: 'kubevirt_vmi_memory_pgmajfault_total{name="vm2", namespace="test-ns"}'
         values: '0x40'
-      - series: 'kubevirt_vmi_info{name="vm2", namespace="test-ns", phase="running", vmi_pod="virt-launcher-vm2"}'
+      - series: 'kubevirt_vmi_info{name="vm2", namespace="test-ns", phase="running", vmi_pod="virt-launcher-vm2-abcde"}'
         values: '1x40'
 
     alert_rule_test:
@@ -2630,7 +2630,7 @@ tests:
               operator_health_impact: "none"
               kubernetes_operator_part_of: "kubevirt"
               kubernetes_operator_component: "kubevirt"
-              name: "virt-launcher-vm2"
+              name: "vm2"
               vm: "vm2"
               namespace: "test-ns"
 
