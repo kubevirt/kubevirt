@@ -42,46 +42,57 @@ const (
 	exportExistsWithDifferentOwner = "VMExport %s already exists but is not owned by backup %s"
 	defaultPullModeDurationTTL     = 2 * time.Hour
 	backupTTLExpiredMsg            = "pull mode backup TTL has expired"
+	pullBackupAbortedMsg           = "pull mode backup was aborted before the client finished"
 )
 
 func isPullMode(backup *backupv1.VirtualMachineBackup) bool {
 	return backup.Spec.Mode != nil && *backup.Spec.Mode == backupv1.PullMode
 }
 
-func getPullBackupTTL(backup *backupv1.VirtualMachineBackup) *metav1.Duration {
-	ttl := &metav1.Duration{Duration: defaultPullModeDurationTTL}
+func pullBackupTTL(backup *backupv1.VirtualMachineBackup) time.Duration {
 	if backup.Spec.TTLDuration != nil {
-		ttl = backup.Spec.TTLDuration
+		return backup.Spec.TTLDuration.Duration
 	}
-	return ttl
+	return defaultPullModeDurationTTL
 }
 
-func getPullBackupRemainingTTL(backup *backupv1.VirtualMachineBackup) *metav1.Duration {
-	totalTTL := getPullBackupTTL(backup)
-	creationTime := backup.CreationTimestamp.Time
-
-	if creationTime.IsZero() {
-		return totalTTL
-	}
-
-	elapsed := time.Since(creationTime)
-	remaining := totalTTL.Duration - elapsed
-
-	if remaining <= 0 {
-		return &metav1.Duration{Duration: 0}
-	}
-
-	return &metav1.Duration{Duration: remaining}
+func pullBackupTTLDeadline(backup *backupv1.VirtualMachineBackup) time.Time {
+	return backup.CreationTimestamp.Add(pullBackupTTL(backup))
 }
 
 func isPullBackupTTLExpired(backup *backupv1.VirtualMachineBackup) bool {
-	ttl := getPullBackupTTL(backup)
-	return time.Since(backup.CreationTimestamp.Time) >= ttl.Duration
+	return !time.Now().Before(pullBackupTTLDeadline(backup))
+}
+
+func getPullBackupRemainingTTL(backup *backupv1.VirtualMachineBackup) *metav1.Duration {
+	if backup.CreationTimestamp.IsZero() {
+		return &metav1.Duration{Duration: pullBackupTTL(backup)}
+	}
+	return &metav1.Duration{Duration: max(time.Until(pullBackupTTLDeadline(backup)), 0)}
+}
+
+func isEndedByDeletionBeforeTTLDeadline(backup *backupv1.VirtualMachineBackup, status *v1.VirtualMachineInstanceBackupStatus) bool {
+	deleted := backup.DeletionTimestamp
+	if deleted == nil || !deleted.Time.Before(pullBackupTTLDeadline(backup)) {
+		return false
+	}
+	return !status.EndTimestamp.Before(deleted)
+}
+
+func setPullCompletionStatus(backup *backupv1.VirtualMachineBackup, status *v1.VirtualMachineInstanceBackupStatus) {
+	if status.Failed || isEndedByDeletionBeforeTTLDeadline(backup, status) {
+		return
+	}
+	status.Failed = true
+	status.BackupMsg = new(backupTTLExpiredMsg)
+	if status.EndTimestamp != nil && status.EndTimestamp.Time.Before(pullBackupTTLDeadline(backup)) {
+		status.BackupMsg = new(pullBackupAbortedMsg)
+	}
 }
 
 func (ctrl *VMBackupController) handlePullMode(backup *backupv1.VirtualMachineBackup, vmi *v1.VirtualMachineInstance) error {
 	if isPullBackupTTLExpired(backup) {
-		return ctrl.handlePullModeTTLExpiry(backup, vmi)
+		return ctrl.abort(backup, vmi)
 	}
 
 	vmExport, err := ctrl.getOrCreateBackupExport(backup)
@@ -201,16 +212,6 @@ func toBackupLink(link *exportv1.VirtualMachineExportLink) *backupv1.BackupLink 
 		bl.Volumes = append(bl.Volumes, vl)
 	}
 	return bl
-}
-
-func (ctrl *VMBackupController) handlePullModeTTLExpiry(backup *backupv1.VirtualMachineBackup, vmi *v1.VirtualMachineInstance) error {
-	if hasVMIBackupStatus(vmi) && !vmi.Status.ChangedBlockTracking.BackupStatus.Completed {
-		if err := ctrl.handleAbort(backup, vmi); err != nil {
-			return err
-		}
-		ctrl.setAborting(backup, fmt.Sprintf("%s: %s", backupTTLExpiredMsg, backupAborting))
-	}
-	return nil
 }
 
 func (ctrl *VMBackupController) cleanupBackupExport(backup *backupv1.VirtualMachineBackup) error {
