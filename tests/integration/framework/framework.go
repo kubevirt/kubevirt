@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -79,6 +80,13 @@ func WithKubeVirtConfig(config *v1.KubeVirtConfiguration) Option {
 	}
 }
 
+// WithWorkloadUpdateMethods configures the KubeVirt workload update methods before startup.
+func WithWorkloadUpdateMethods(methods ...v1.WorkloadUpdateMethod) Option {
+	return func(f *Framework) {
+		f.workloadUpdateMethods = methods
+	}
+}
+
 type Framework struct {
 	env           *envtest.Environment
 	restConfig    *rest.Config
@@ -92,8 +100,10 @@ type Framework struct {
 	podSimulator    *PodSimulator
 	kvConfig        *v1.KubeVirtConfiguration
 	webhooksEnabled bool
-	webhookServer   *http.Server
-	webhookDone     chan struct{}
+
+	workloadUpdateMethods []v1.WorkloadUpdateMethod
+	webhookServer         *http.Server
+	webhookDone           chan struct{}
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -143,7 +153,14 @@ func (f *Framework) Start(ctx context.Context) {
 
 	factory := controller.NewKubeInformerFactory(f.virtClient.RestClient(), f.virtClient, f.k8sClient, nil, testNamespace)
 
-	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(f.kvConfig)
+	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKV(&v1.KubeVirt{
+		ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: "kubevirt"},
+		Spec: v1.KubeVirtSpec{
+			Configuration:          *f.kvConfig,
+			WorkloadUpdateStrategy: v1.KubeVirtWorkloadUpdateStrategy{WorkloadUpdateMethods: f.workloadUpdateMethods},
+		},
+		Status: v1.KubeVirtStatus{DefaultArchitecture: runtime.GOARCH},
+	})
 	// A nil Events channel discards events, including during controller shutdown.
 	recorder := new(record.FakeRecorder)
 

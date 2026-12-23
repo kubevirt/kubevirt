@@ -51,6 +51,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/dra"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
@@ -1275,7 +1276,20 @@ func (c *Controller) syncMigrationRequiredCondition(vmi *virtv1.VirtualMachineIn
 	existingCondition := cm.GetCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
 
 	if result == k8sv1.ConditionUnknown {
-		cm.RemoveCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
+		switch c.evaluateRenderAffectingMigration(vmi, pod) {
+		case renderMigrationRequired:
+			if existingCondition == nil || existingCondition.Status != k8sv1.ConditionTrue {
+				cm.UpdateCondition(vmi, newAnnotationLabelChangeMigrationRequiredCondition())
+			}
+		case renderMigrationOnHold:
+			// Leave the condition untouched while a migration of this VMI is unfinished. Removing it
+			// would abort a pending automatic migration, and raising it again before a completed
+			// migration is marked as succeeded would block that migration.
+			key, _ := controller.KeyFunc(vmi)
+			c.Queue.AddAfter(key, pendingMigrationReEvalPeriod)
+		default:
+			cm.RemoveCondition(vmi, virtv1.VirtualMachineInstanceMigrationRequired)
+		}
 		return
 	}
 
@@ -1294,6 +1308,63 @@ func (c *Controller) syncMigrationRequiredCondition(vmi *virtv1.VirtualMachineIn
 	// the VMI controller watches had changed.
 	key, _ := controller.KeyFunc(vmi)
 	c.Queue.AddAfter(key, pendingMigrationReEvalPeriod)
+}
+
+type renderMigrationRequirement int
+
+const (
+	renderMigrationNotRequired renderMigrationRequirement = iota
+	renderMigrationRequired
+	renderMigrationOnHold
+)
+
+// evaluateRenderAffectingMigration decides whether the VMI needs an automatic live migration because its
+// render-affecting labels or annotations differ from the ones the active virt-launcher pod was rendered
+// with. This applies to the VMI of a VM under the LiveUpdate rollout strategy. The VM controller hands
+// such a change to the VMI only when it can be rolled out by a live migration, and the workload updater
+// never evicts a VMI for it.
+func (c *Controller) evaluateRenderAffectingMigration(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) renderMigrationRequirement {
+	if pod == nil || !c.clusterConfig.IsVMRolloutStrategyLiveUpdate() || !c.hasOwnerVM(vmi) {
+		return renderMigrationNotRequired
+	}
+	changed, err := metadata.RenderedInputsChanged(vmi, pod)
+	if err != nil {
+		log.Log.Object(vmi).Reason(err).Warningf("unable to compare the render-affecting metadata of pod %s", pod.Name)
+		return renderMigrationNotRequired
+	}
+	if !changed {
+		return renderMigrationNotRequired
+	}
+	if c.hasUnfinishedMigration(vmi) {
+		return renderMigrationOnHold
+	}
+	return renderMigrationRequired
+}
+
+func (c *Controller) hasUnfinishedMigration(vmi *virtv1.VirtualMachineInstance) bool {
+	objs, err := c.migrationIndexer.ByIndex(controller.ByVMINameIndex, fmt.Sprintf("%s/%s", vmi.Namespace, vmi.Name))
+	if err != nil {
+		log.Log.Object(vmi).Reason(err).Error("failed to list migrations of the VMI")
+		// Assume a migration is unfinished so that no new one is requested.
+		return true
+	}
+	for _, obj := range objs {
+		if migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration); ok && !migration.IsFinal() {
+			return true
+		}
+	}
+	return false
+}
+
+func newAnnotationLabelChangeMigrationRequiredCondition() *virtv1.VirtualMachineInstanceCondition {
+	return &virtv1.VirtualMachineInstanceCondition{
+		Type:               virtv1.VirtualMachineInstanceMigrationRequired,
+		Status:             k8sv1.ConditionTrue,
+		LastProbeTime:      v1.Time{},
+		LastTransitionTime: v1.Now(),
+		Reason:             virtv1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange,
+		Message:            "a render-affecting label or annotation of the VM template was changed",
+	}
 }
 
 func newMigrationRequiredCondition(status k8sv1.ConditionStatus) *virtv1.VirtualMachineInstanceCondition {

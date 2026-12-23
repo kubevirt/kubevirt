@@ -64,6 +64,8 @@ import (
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	"kubevirt.io/kubevirt/pkg/dra"
+	"kubevirt.io/kubevirt/pkg/network/istio"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storageannotations "kubevirt.io/kubevirt/pkg/storage/pod/annotations"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -2853,6 +2855,213 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 					},
 				),
 			)
+		})
+
+		Context("render-affecting template changes", func() {
+			const (
+				logFilters     = virtv1.CustomLibvirtLogFiltersAnnotation
+				appliedFilters = "3:remote 1:*"
+				desiredFilters = "3:util.json 1:*"
+			)
+
+			annotationLabelChangeMatcher := ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type":   Equal(virtv1.VirtualMachineInstanceMigrationRequired),
+				"Status": Equal(k8sv1.ConditionTrue),
+				"Reason": Equal(virtv1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange),
+			}))
+			noConditionMatcher := Not(ContainElement(MatchFields(IgnoreExtras, Fields{
+				"Type": Equal(virtv1.VirtualMachineInstanceMigrationRequired),
+			})))
+
+			// newVMIOfVM returns a running VMI of a VM with the given annotations.
+			newVMIOfVM := func(annotations map[string]string) *virtv1.VirtualMachineInstance {
+				vmi := newPendingVirtualMachine("testvmi")
+				vmi.Status.Phase = virtv1.Running
+				maps.Copy(vmi.Annotations, annotations)
+				vm := watchtesting.VirtualMachineFromVMI(vmi.Name, vmi, true)
+				vm.UID = "vm-uid"
+				vmi.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(vm, virtv1.VirtualMachineGroupVersionKind)}
+				Expect(controller.vmStore.Add(vm)).To(Succeed())
+				return vmi
+			}
+
+			// newPodRenderedWith returns the virt-launcher pod of the VMI, rendered with the given
+			// render-affecting annotations.
+			newPodRenderedWith := func(vmi *virtv1.VirtualMachineInstance, rendered map[string]string) *k8sv1.Pod {
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+				maps.Copy(pod.Annotations, rendered)
+				pod.Annotations[metadata.RenderAffectingMetadataAnnotation] = metadata.RenderedInputs{Annotations: rendered}.Encode()
+				return pod
+			}
+
+			newMigration := func(vmi *virtv1.VirtualMachineInstance, phase virtv1.VirtualMachineInstanceMigrationPhase) *virtv1.VirtualMachineInstanceMigration {
+				migration := &virtv1.VirtualMachineInstanceMigration{
+					ObjectMeta: metav1.ObjectMeta{Name: "migration", Namespace: vmi.Namespace, UID: "migration-uid"},
+					Spec:       virtv1.VirtualMachineInstanceMigrationSpec{VMIName: vmi.Name},
+				}
+				migration.Status.Phase = phase
+				return migration
+			}
+
+			run := func(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod, migration *virtv1.VirtualMachineInstanceMigration) *virtv1.VirtualMachineInstance {
+				if migration != nil {
+					Expect(controller.migrationIndexer.Add(migration)).To(Succeed())
+				}
+				addVirtualMachine(vmi)
+				addPod(pod)
+				addActivePods(vmi, pod.UID, "")
+
+				sanityExecute()
+
+				updated, err := virtClientset.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				return updated
+			}
+
+			DescribeTable("should request an automatic migration and leave the running pod untouched", func(migratable bool) {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+				if migratable {
+					vmi.Status.Conditions = append(vmi.Status.Conditions, virtv1.VirtualMachineInstanceCondition{
+						Type: virtv1.VirtualMachineInstanceIsMigratable, Status: k8sv1.ConditionTrue,
+					})
+				}
+				pod := newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters})
+
+				updated := run(vmi, pod, nil)
+
+				Expect(updated.Status.Conditions).To(annotationLabelChangeMatcher)
+				updatedPod, err := kubeClient.CoreV1().Pods(pod.Namespace).Get(context.Background(), pod.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updatedPod.Annotations).To(HaveKeyWithValue(logFilters, appliedFilters))
+			},
+				Entry("for a live-migratable VMI", true),
+				Entry("for a VMI that is not live-migratable, which the workload updater never evicts for it", false),
+			)
+
+			It("should request an automatic migration for a render-affecting label", func() {
+				vmi := newVMIOfVM(nil)
+				vmi.Labels = map[string]string{metadata.LogVerbosityLabel: "6"}
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+				pod.Annotations[metadata.RenderAffectingMetadataAnnotation] = metadata.RenderedInputs{
+					Labels: map[string]string{metadata.LogVerbosityLabel: "2"},
+				}.Encode()
+
+				Expect(run(vmi, pod, nil).Status.Conditions).To(annotationLabelChangeMatcher)
+			})
+
+			It("should request an automatic migration for a pod rendered by an earlier version", func() {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+				pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+				pod.Annotations[logFilters] = appliedFilters
+
+				Expect(run(vmi, pod, nil).Status.Conditions).To(annotationLabelChangeMatcher)
+			})
+
+			DescribeTable("should not request a migration", func(prepare func(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod)) {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+				pod := newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters})
+				prepare(vmi, pod)
+
+				updated := run(vmi, pod, nil)
+
+				Expect(updated.Status.Conditions).To(noConditionMatcher)
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+			},
+				Entry("when the pod was rendered with the values of the VMI", func(_ *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) {
+					pod.Annotations[metadata.RenderAffectingMetadataAnnotation] = metadata.RenderedInputs{
+						Annotations: map[string]string{logFilters: desiredFilters},
+					}.Encode()
+				}),
+				Entry("with the Stage rollout strategy", func(*virtv1.VirtualMachineInstance, *k8sv1.Pod) {
+					kvCR := testutils.GetFakeKubeVirtClusterConfig(kvStore)
+					kvCR.Spec.Configuration.VMRolloutStrategy = new(virtv1.VMRolloutStrategyStage)
+					testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvCR)
+				}),
+				Entry("for a VMI without a VM", func(vmi *virtv1.VirtualMachineInstance, _ *k8sv1.Pod) {
+					vmi.OwnerReferences = nil
+				}),
+				Entry("when the recorded values cannot be decoded", func(_ *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) {
+					pod.Annotations[metadata.RenderAffectingMetadataAnnotation] = "not-json"
+				}),
+				Entry("for a pod rendered by an earlier version that differs only in keys the Istio injector may change",
+					func(vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) {
+						vmi.Annotations[logFilters] = appliedFilters
+						vmi.Annotations[istio.InjectSidecarAnnotation] = "true"
+						delete(pod.Annotations, metadata.RenderAffectingMetadataAnnotation)
+						pod.Annotations[istio.NativeSidecarAnnotation] = "true"
+					}),
+			)
+
+			It("should keep the condition while the requested migration is pending", func() {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+				vmi.Status.Conditions = append(vmi.Status.Conditions, *newAnnotationLabelChangeMigrationRequiredCondition())
+
+				updated := run(vmi, newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters}), newMigration(vmi, virtv1.MigrationPending))
+
+				Expect(updated.Status.Conditions).To(annotationLabelChangeMatcher)
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+			})
+
+			It("should not request another migration before an unfinished migration is final", func() {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+
+				updated := run(vmi, newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters}), newMigration(vmi, virtv1.MigrationRunning))
+
+				Expect(updated.Status.Conditions).To(noConditionMatcher)
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(1))
+			})
+
+			DescribeTable("should request an automatic migration after an earlier migration finished", func(phase virtv1.VirtualMachineInstanceMigrationPhase) {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+
+				updated := run(vmi, newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters}), newMigration(vmi, phase))
+
+				Expect(updated.Status.Conditions).To(annotationLabelChangeMatcher)
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+			},
+				Entry("that failed", virtv1.MigrationFailed),
+				Entry("that succeeded", virtv1.MigrationSucceeded),
+			)
+
+			It("should replace a pending migration condition of another reason", func() {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+				vmi.Status.Conditions = append(vmi.Status.Conditions, *newMigrationRequiredCondition(k8sv1.ConditionFalse))
+
+				Expect(run(vmi, newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters}), nil).Status.Conditions).
+					To(annotationLabelChangeMatcher)
+			})
+
+			It("should remove the condition after the cutover to a target pod rendered with the values of the VMI", func() {
+				vmi := newVMIOfVM(map[string]string{logFilters: desiredFilters})
+				vmi.Status.NodeName = "node02"
+				vmi.Status.Conditions = append(vmi.Status.Conditions, *newAnnotationLabelChangeMigrationRequiredCondition())
+				past := metav1.NewTime(time.Now().Add(-time.Minute))
+				vmi.Status.MigrationState = &virtv1.VirtualMachineInstanceMigrationState{
+					StartTimestamp: &past, EndTimestamp: &past, Completed: true, MigrationUID: "migration-uid",
+					SourceNode: "node01", TargetNode: "node02", TargetPod: "target",
+				}
+				sourcePod := newPodRenderedWith(vmi, map[string]string{logFilters: appliedFilters})
+				sourcePod.Spec.NodeName = "node01"
+				sourcePod.CreationTimestamp = metav1.NewTime(time.Now().Add(-time.Hour))
+				targetPod := newPodRenderedWith(vmi, map[string]string{logFilters: desiredFilters})
+				targetPod.Name = "target"
+				targetPod.UID = "target-uid"
+				targetPod.Spec.NodeName = "node02"
+				targetPod.CreationTimestamp = metav1.NewTime(time.Now().Add(-10 * time.Minute))
+				vmi.Status.ActivePods = map[types.UID]string{sourcePod.UID: "node01", targetPod.UID: "node02"}
+				Expect(controller.migrationIndexer.Add(newMigration(vmi, virtv1.MigrationSucceeded))).To(Succeed())
+				addVirtualMachine(vmi)
+				addPod(sourcePod)
+				addPod(targetPod)
+
+				sanityExecute()
+
+				updated, err := virtClientset.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updated.Status.Conditions).To(noConditionMatcher)
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeZero())
+				Expect(mockQueue.GetRateLimitedEnqueueCount()).To(BeZero())
+			})
 		})
 
 		Context("Velero backup hook annotations", func() {

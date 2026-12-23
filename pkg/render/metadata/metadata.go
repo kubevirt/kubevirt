@@ -24,6 +24,9 @@
 package metadata
 
 import (
+	"encoding/json"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -306,4 +309,141 @@ func AnnotationScope(vmi *v1.VirtualMachineInstance, accept func(Class) bool) fu
 // virt-launcher pod when the pod is rendered.
 func StartupPodAnnotationAllowed(key string) bool {
 	return !hasAnyPrefix(key, startupFilteredPrefixes)
+}
+
+// Reconcile returns a copy of current in which the keys accepted by inScope
+// match desired: keys of desired are set, and keys missing from desired are
+// removed, whoever added them. Keys outside the scope are kept as they are.
+func Reconcile(desired, current map[string]string, inScope func(string) bool) map[string]string {
+	next := maps.Clone(current)
+	if next == nil {
+		next = map[string]string{}
+	}
+	for key := range current {
+		if _, isDesired := desired[key]; !isDesired && inScope(key) {
+			delete(next, key)
+		}
+	}
+	for key, value := range desired {
+		if inScope(key) {
+			next[key] = value
+		}
+	}
+	return next
+}
+
+// ChangedSinceStart reports whether a key accepted by inScope has a desired value that differs both
+// from the value the VMI was started with and from its current value. Keys that are neither desired
+// nor were present at start, for example keys that someone else added to the VMI, are not considered.
+func ChangedSinceStart(desired, started, current map[string]string, inScope func(string) bool) bool {
+	differ := func(a, b map[string]string, key string) bool {
+		aValue, inA := a[key]
+		bValue, inB := b[key]
+		return inA != inB || aValue != bValue
+	}
+	changed := func(key string) bool {
+		return inScope(key) && differ(desired, started, key) && differ(desired, current, key)
+	}
+	for key := range desired {
+		if changed(key) {
+			return true
+		}
+	}
+	for key := range started {
+		if changed(key) {
+			return true
+		}
+	}
+	return false
+}
+
+// RenderAffectingMetadataAnnotation is set on every virt-launcher pod. It lists the render-affecting
+// labels and annotations of the VMI the pod was rendered from.
+const RenderAffectingMetadataAnnotation = "kubevirt.io/render-affecting-metadata"
+
+// RenderedInputs are the render-affecting labels and annotations of a VMI.
+type RenderedInputs struct {
+	Labels      map[string]string `json:"labels,omitempty"`
+	Annotations map[string]string `json:"annotations,omitempty"`
+}
+
+// RenderedInputsOf returns the render-affecting labels and annotations of the VMI.
+func RenderedInputsOf(vmi *v1.VirtualMachineInstance) RenderedInputs {
+	return renderAffecting(vmi.Labels, vmi.Annotations, vmi)
+}
+
+// renderAffecting returns the render-affecting entries of the labels and annotations, classified for
+// the VMI.
+func renderAffecting(labels, annotations map[string]string, vmi *v1.VirtualMachineInstance) RenderedInputs {
+	isLiveMigration := func(class Class) bool { return class == LiveMigration }
+	return RenderedInputs{
+		Labels:      pick(labels, LabelScope(isLiveMigration)),
+		Annotations: pick(annotations, AnnotationScope(vmi, isLiveMigration)),
+	}
+}
+
+// Encode returns the value of RenderAffectingMetadataAnnotation for the inputs.
+func (r RenderedInputs) Encode() string {
+	// Marshaling string maps cannot fail. Map keys are sorted, so equal inputs give equal values.
+	encoded, _ := json.Marshal(r)
+	return string(encoded)
+}
+
+// Equal reports whether both inputs have the same labels and annotations.
+func (r RenderedInputs) Equal(other RenderedInputs) bool {
+	return maps.Equal(r.Labels, other.Labels) && maps.Equal(r.Annotations, other.Annotations)
+}
+
+// withoutIstio returns the inputs without the keys that the Istio sidecar injector may change on a pod.
+func (r RenderedInputs) withoutIstio() RenderedInputs {
+	notIstio := func(key string) bool {
+		return !isIstioKey(key) && !strings.HasPrefix(key, prometheusPrefix)
+	}
+	return RenderedInputs{Labels: pick(r.Labels, notIstio), Annotations: pick(r.Annotations, notIstio)}
+}
+
+// PodRenderedInputs returns the render-affecting labels and annotations that the virt-launcher pod was
+// rendered with. It reports false when the pod does not list them because an earlier version of
+// KubeVirt rendered it.
+func PodRenderedInputs(pod *k8sv1.Pod) (RenderedInputs, bool, error) {
+	encoded, exists := pod.Annotations[RenderAffectingMetadataAnnotation]
+	if !exists {
+		return RenderedInputs{}, false, nil
+	}
+	var inputs RenderedInputs
+	if err := json.Unmarshal([]byte(encoded), &inputs); err != nil {
+		return RenderedInputs{}, true, fmt.Errorf("unable to decode %s: %w", RenderAffectingMetadataAnnotation, err)
+	}
+	return inputs, true, nil
+}
+
+// RenderedInputsChanged reports whether the render-affecting labels and annotations of the VMI differ
+// from the ones the virt-launcher pod was rendered with. A pod rendered by an earlier version of
+// KubeVirt does not list them, so its own labels and annotations are compared instead, without the
+// keys that the Istio sidecar injector may change.
+func RenderedInputsChanged(vmi *v1.VirtualMachineInstance, pod *k8sv1.Pod) (bool, error) {
+	rendered, listed, err := PodRenderedInputs(pod)
+	if err != nil {
+		return false, err
+	}
+	desired := RenderedInputsOf(vmi)
+	if listed {
+		return !desired.Equal(rendered), nil
+	}
+	rendered = renderAffecting(pod.Labels, pod.Annotations, vmi)
+	return !desired.withoutIstio().Equal(rendered.withoutIstio()), nil
+}
+
+// pick returns the entries of m whose keys are accepted, or nil if there are none.
+func pick(m map[string]string, accept func(string) bool) map[string]string {
+	var picked map[string]string
+	for key, value := range m {
+		if accept(key) {
+			if picked == nil {
+				picked = map[string]string{}
+			}
+			picked[key] = value
+		}
+	}
+	return picked
 }

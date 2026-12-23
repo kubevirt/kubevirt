@@ -36,6 +36,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/liveupdate/memory"
 	"kubevirt.io/kubevirt/pkg/render"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 
 	netadmitter "kubevirt.io/kubevirt/pkg/network/admitter"
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
@@ -3039,6 +3040,11 @@ func (c *Controller) syncRestartRequired(lastSeenVMSpec *virtv1.VirtualMachineSp
 		return true
 	}
 
+	if c.isTemplateMetadataChangeHeld(lastSeenVMSpec, vm, vmi) {
+		setRestartRequired(vm, templateMetadataRestartMessage)
+		return true
+	}
+
 	// If no restart is needed, remove any existing RestartRequired condition that is no longer valid.
 	vmConditionManager := controller.NewVirtualMachineConditionManager()
 	vmConditionManager.RemoveCondition(vm, virtv1.VirtualMachineRestartRequired)
@@ -3164,6 +3170,117 @@ func (c *Controller) syncDynamicAnnotationsAndLabelsToVMI(vm *virtv1.VirtualMach
 	}
 
 	return updatedVMI, nil
+}
+
+// templateMetadataRestartMessage is the RestartRequired message for template labels and annotations
+// that changed since the VMI was started and are not applied to it.
+const templateMetadataRestartMessage = "a label or annotation of the template was changed that takes effect when the VM is restarted"
+
+// startupMetadata returns the object metadata a VMI started from the VM now would carry, including the
+// annotations applied from the instancetype and the preference.
+func (c *Controller) startupMetadata(vm *virtv1.VirtualMachine) (*metav1.ObjectMeta, error) {
+	vmi := SetupVMIFromVM(vm)
+	if err := c.instancetypeController.ApplyToVMI(vm, vmi); err != nil {
+		return nil, fmt.Errorf("unable to apply the instancetype and preference: %w", err)
+	}
+	return &vmi.ObjectMeta, nil
+}
+
+// canRolloutRenderAffectingMetadata reports whether a render-affecting template change can be rolled
+// out to the VMI by an automatic live migration: workloads may be updated by live migration and the
+// VMI is live-migratable.
+func (c *Controller) canRolloutRenderAffectingMetadata(vmi *virtv1.VirtualMachineInstance) bool {
+	return migrations.IsLiveMigrateWorkloadUpdateEnabled(c.clusterConfig) && vmi.IsMigratable()
+}
+
+// isMigrationInFlight reports whether the VMI is migrating, or was handed to a migration target that
+// has not finished yet. Virt-handler on the target node sets the target up from the VMI, so its
+// render-affecting metadata must not change in that time.
+func isMigrationInFlight(vmi *virtv1.VirtualMachineInstance) bool {
+	if migrations.IsMigrating(vmi) {
+		return true
+	}
+	state := vmi.Status.MigrationState
+	return state != nil && state.TargetNode != "" && !state.Completed && !state.Failed
+}
+
+// syncRenderAffectingMetadataToVMI hands the render-affecting template labels and annotations to the
+// VMI under the LiveUpdate rollout strategy, when the change can be rolled out by a live migration and
+// no migration of the VMI is in flight. They are reconciled with the values a VMI started from the VM
+// now would carry: added, updated, and removed when they are not desired, whoever added them. The VMI
+// controller then requests the migration.
+func (c *Controller) syncRenderAffectingMetadataToVMI(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) (*virtv1.VirtualMachineInstance, error) {
+	if vm == nil || vm.Spec.Template == nil || vmi == nil || vmi.DeletionTimestamp != nil || vmi.IsFinal() ||
+		!c.clusterConfig.IsVMRolloutStrategyLiveUpdate() || !c.canRolloutRenderAffectingMetadata(vmi) || isMigrationInFlight(vmi) {
+		return vmi, nil
+	}
+	desired, err := c.startupMetadata(vm)
+	if err != nil {
+		log.Log.Object(vm).Reason(err).V(4).Info("not syncing the render-affecting template labels and annotations to the VMI")
+		return vmi, nil
+	}
+	isLiveMigration := func(class metadata.Class) bool { return class == metadata.LiveMigration }
+	patchSet := patch.New(
+		patch.WithMapUpdate("/metadata/labels", vmi.Labels,
+			metadata.Reconcile(desired.Labels, vmi.Labels, metadata.LabelScope(isLiveMigration))),
+		patch.WithMapUpdate("/metadata/annotations", vmi.Annotations,
+			metadata.Reconcile(desired.Annotations, vmi.Annotations, metadata.AnnotationScope(vmi, isLiveMigration))),
+	)
+	if patchSet.IsEmpty() {
+		return vmi, nil
+	}
+	payload, err := patchSet.GeneratePayload()
+	if err != nil {
+		return vmi, err
+	}
+	updatedVMI, err := c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+	if err != nil {
+		log.Log.Object(vm).Errorf("failed to sync render-affecting template labels and annotations to VMI: %v", err)
+		return vmi, err
+	}
+	return updatedVMI, nil
+}
+
+// isTemplateMetadataChangeHeld reports whether a template label or annotation changed since the VMI
+// was started, differs from the running VMI, and is not applied to it before the next start. That is a
+// boot-only key, or a render-affecting key under the Stage rollout strategy or when it cannot be rolled
+// out by a live migration. A render-affecting change that was handed to the VMI and can no longer be
+// rolled out by a live migration is held as well. Keys that are only on the VMI are not template
+// changes.
+func (c *Controller) isTemplateMetadataChangeHeld(startVMSpec *virtv1.VirtualMachineSpec, vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
+	if startVMSpec == nil || startVMSpec.Template == nil || vm == nil || vm.Spec.Template == nil ||
+		vmi == nil || vmi.DeletionTimestamp != nil || vmi.IsFinal() {
+		return false
+	}
+	desired, err := c.startupMetadata(vm)
+	if err != nil {
+		log.Log.Object(vm).Reason(err).V(4).Info("not evaluating the template labels and annotations")
+		return false
+	}
+	started, err := c.startupMetadata(&virtv1.VirtualMachine{ObjectMeta: vm.ObjectMeta, Spec: *startVMSpec.DeepCopy()})
+	if err != nil {
+		log.Log.Object(vm).Reason(err).V(4).Info("not evaluating the template labels and annotations of the start revision")
+		return false
+	}
+	canRollout := c.clusterConfig.IsVMRolloutStrategyLiveUpdate() && c.canRolloutRenderAffectingMetadata(vmi)
+	if c.clusterConfig.IsVMRolloutStrategyLiveUpdate() && !canRollout &&
+		controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+			virtv1.VirtualMachineInstanceMigrationRequired, k8score.ConditionTrue,
+			virtv1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange) {
+		return true
+	}
+	isHeld := func(class metadata.Class) bool {
+		switch class {
+		case metadata.LiveMigration:
+			return !canRollout
+		case metadata.BootOnly:
+			return true
+		default:
+			return false
+		}
+	}
+	return metadata.ChangedSinceStart(desired.Labels, started.Labels, vmi.Labels, metadata.LabelScope(isHeld)) ||
+		metadata.ChangedSinceStart(desired.Annotations, started.Annotations, vmi.Annotations, metadata.AnnotationScope(vmi, isHeld))
 }
 
 // syncPCITopologyAnnotationsToVM copies PCI topology annotations from the VMI
@@ -3325,6 +3442,13 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 		return vm, vmi, common.NewSyncError(fmt.Errorf("Error encountered while handling annotation and labels sync request: %v", err), annotationsLabelsChangeErrorReason), nil
 	}
 
+	// A rejected update must not block the other changes of the VM. Its error is returned after them, so
+	// that the update is retried with backoff.
+	var metadataSyncErr common.SyncError
+	if vmi, err = c.syncRenderAffectingMetadataToVMI(vmCopy, vmi); err != nil {
+		metadataSyncErr = common.NewSyncError(fmt.Errorf("Error encountered while handling render-affecting annotation and label changes: %w", err), annotationsLabelsChangeErrorReason)
+	}
+
 	syncPCITopologyAnnotationsToVM(vmCopy, vmi)
 
 	conditionManager := controller.NewVirtualMachineConditionManager()
@@ -3366,7 +3490,7 @@ func (c *Controller) sync(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineI
 		vm = vmCopy
 	}
 
-	return vm, vmi, nil, nil
+	return vm, vmi, metadataSyncErr, nil
 }
 
 func handleSynchronizerErr(err error) common.SyncError {

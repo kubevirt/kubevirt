@@ -20,8 +20,13 @@
 package metadata_test
 
 import (
+	"maps"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -143,6 +148,196 @@ var _ = Describe("Template metadata", func() {
 
 	It("Class has a readable name", func() {
 		Expect(metadata.LiveMigration.String()).To(Equal("LiveMigration"))
+	})
+
+	DescribeTable("Reconcile", func(desired, current, expected map[string]string) {
+		currentCopy := maps.Clone(current)
+
+		Expect(metadata.Reconcile(desired, current, inPlace)).To(Equal(expected))
+		Expect(current).To(Equal(currentCopy), "the current map must not be modified")
+	},
+		Entry("adds a key",
+			map[string]string{"team": "a"}, map[string]string{},
+			map[string]string{"team": "a"},
+		),
+		Entry("updates a key",
+			map[string]string{"team": "b"}, map[string]string{"team": "a"},
+			map[string]string{"team": "b"},
+		),
+		Entry("removes a key that is not desired, whoever added it",
+			map[string]string{}, map[string]string{"team": "a", "added.example.com/by": "someone"},
+			map[string]string{},
+		),
+		Entry("keeps keys outside the scope",
+			map[string]string{v1.CustomLibvirtLogFiltersAnnotation: "1:*"},
+			map[string]string{v1.VirtualMachineGenerationAnnotation: "1", "k8s.ovn.org/pod-networks": "{}"},
+			map[string]string{v1.VirtualMachineGenerationAnnotation: "1", "k8s.ovn.org/pod-networks": "{}"},
+		),
+		Entry("does nothing when the scope matches",
+			map[string]string{"team": "a"}, map[string]string{"team": "a", "kubevirt.io/nodeName": "node01"},
+			map[string]string{"team": "a", "kubevirt.io/nodeName": "node01"},
+		),
+		Entry("returns an empty map for nil input",
+			nil, nil,
+			map[string]string{},
+		),
+	)
+
+	DescribeTable("ChangedSinceStart", func(desired, started, current map[string]string, expected bool) {
+		Expect(metadata.ChangedSinceStart(desired, started, current, inPlace)).To(Equal(expected))
+	},
+		Entry("when a value changed since start and differs from the current value",
+			map[string]string{"team": "b"}, map[string]string{"team": "a"}, map[string]string{"team": "a"}, true),
+		Entry("when a key was added since start",
+			map[string]string{"team": "a"}, nil, nil, true),
+		Entry("when a key was removed since start",
+			nil, map[string]string{"team": "a"}, map[string]string{"team": "a"}, true),
+		Entry("not when the current value is already desired",
+			map[string]string{"team": "b"}, map[string]string{"team": "a"}, map[string]string{"team": "b"}, false),
+		Entry("not when the desired value did not change since start",
+			map[string]string{"team": "a"}, map[string]string{"team": "a"}, map[string]string{"team": "b"}, false),
+		Entry("not for a key that was only added to the current metadata",
+			nil, nil, map[string]string{"added.example.com/by": "someone"}, false),
+		Entry("not for a key outside the scope",
+			map[string]string{v1.CustomLibvirtLogFiltersAnnotation: "b"}, nil, nil, false),
+	)
+
+	Context("rendered inputs", func() {
+		const (
+			appliedFilters = "3:remote 1:*"
+			desiredFilters = "3:util.json 1:*"
+		)
+
+		newPod := func(labels, annotations map[string]string) *k8sv1.Pod {
+			return &k8sv1.Pod{ObjectMeta: metav1.ObjectMeta{Labels: labels, Annotations: annotations}}
+		}
+
+		It("RenderedInputsOf returns only the render-affecting keys", func() {
+			vmi := libvmi.New(
+				libvmi.WithLabel("example.com/team", "a"),
+				libvmi.WithLabel(metadata.LogVerbosityLabel, "6"),
+				libvmi.WithAnnotation(v1.CustomLibvirtLogFiltersAnnotation, appliedFilters),
+				libvmi.WithAnnotation(v1.DisablePCIHole64, "true"),
+				libvmi.WithAnnotation("example.com/owner", "b"),
+			)
+			Expect(metadata.RenderedInputsOf(vmi)).To(Equal(metadata.RenderedInputs{
+				Labels:      map[string]string{metadata.LogVerbosityLabel: "6"},
+				Annotations: map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+			}))
+		})
+
+		It("encodes inputs so that they can be read back from the pod", func() {
+			inputs := metadata.RenderedInputs{
+				Labels:      map[string]string{metadata.DebugLogsLabel: "true"},
+				Annotations: map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+			}
+			decoded, listed, err := metadata.PodRenderedInputs(newPod(nil, map[string]string{
+				metadata.RenderAffectingMetadataAnnotation: inputs.Encode(),
+			}))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(listed).To(BeTrue())
+			Expect(decoded).To(Equal(inputs))
+		})
+
+		It("encodes empty inputs", func() {
+			Expect(metadata.RenderedInputs{}.Encode()).To(Equal("{}"))
+		})
+
+		It("reports an undecodable value", func() {
+			_, listed, err := metadata.PodRenderedInputs(newPod(nil, map[string]string{
+				metadata.RenderAffectingMetadataAnnotation: "not-json",
+			}))
+			Expect(listed).To(BeTrue())
+			Expect(err).To(HaveOccurred())
+		})
+
+		DescribeTable("RenderedInputsChanged with a pod that lists its inputs", func(vmiAnnotations, rendered map[string]string, expected bool) {
+			vmi := libvmi.New()
+			vmi.Annotations = vmiAnnotations
+			pod := newPod(nil, map[string]string{
+				metadata.RenderAffectingMetadataAnnotation: metadata.RenderedInputs{Annotations: rendered}.Encode(),
+			})
+			Expect(metadata.RenderedInputsChanged(vmi, pod)).To(Equal(expected))
+		},
+			Entry("not when the inputs match",
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters, "example.com/owner": "b"},
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+				false,
+			),
+			Entry("when a value changed",
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: desiredFilters},
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+				true,
+			),
+			Entry("when a key was added",
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: desiredFilters},
+				nil,
+				true,
+			),
+			Entry("when a key was removed",
+				nil,
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+				true,
+			),
+			Entry("when an Istio key changed",
+				map[string]string{istio.InjectSidecarAnnotation: "true"},
+				nil,
+				true,
+			),
+		)
+
+		DescribeTable("RenderedInputsChanged for labels", func(vmiLabels, renderedLabels, podLabels map[string]string, listed, expected bool) {
+			vmi := libvmi.New()
+			vmi.Labels = vmiLabels
+			pod := newPod(podLabels, nil)
+			if listed {
+				pod.Annotations = map[string]string{
+					metadata.RenderAffectingMetadataAnnotation: metadata.RenderedInputs{Labels: renderedLabels}.Encode(),
+				}
+			}
+			Expect(metadata.RenderedInputsChanged(vmi, pod)).To(Equal(expected))
+		},
+			Entry("when a listed label changed",
+				map[string]string{metadata.DebugLogsLabel: "true"}, nil, nil, true, true),
+			Entry("not when a listed label matches",
+				map[string]string{metadata.DebugLogsLabel: "true", "team": "a"},
+				map[string]string{metadata.DebugLogsLabel: "true"}, nil, true, false),
+			Entry("when a label of a pod rendered by an earlier version differs",
+				map[string]string{metadata.LogVerbosityLabel: "6"}, nil,
+				map[string]string{metadata.LogVerbosityLabel: "2"}, false, true),
+			Entry("not when a label of a pod rendered by an earlier version matches",
+				map[string]string{metadata.LogVerbosityLabel: "6"}, nil,
+				map[string]string{metadata.LogVerbosityLabel: "6", "kubevirt.io": "virt-launcher"}, false, false),
+		)
+
+		DescribeTable("RenderedInputsChanged with a pod rendered by an earlier version", func(
+			vmiAnnotations, podAnnotations map[string]string, expected bool,
+		) {
+			vmi := libvmi.New()
+			vmi.Annotations = vmiAnnotations
+			Expect(metadata.RenderedInputsChanged(vmi, newPod(nil, podAnnotations))).To(Equal(expected))
+		},
+			Entry("not when the pod carries the same keys",
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters, "kubevirt.io/domain": "testvmi"},
+				false,
+			),
+			Entry("when a value differs",
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: desiredFilters},
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+				true,
+			),
+			Entry("when the pod has a key the VMI does not have",
+				nil,
+				map[string]string{v1.CustomLibvirtLogFiltersAnnotation: appliedFilters},
+				true,
+			),
+			Entry("not for keys that the Istio sidecar injector may change",
+				map[string]string{istio.InjectSidecarAnnotation: "true", "prometheus.io/scrape": "true"},
+				map[string]string{istio.InjectSidecarAnnotation: "true", "prometheus.io/scrape": "false", istio.NativeSidecarAnnotation: "true"},
+				false,
+			),
+		)
 	})
 })
 

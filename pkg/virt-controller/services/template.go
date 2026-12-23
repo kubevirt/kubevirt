@@ -658,6 +658,8 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 	if err != nil {
 		return nil, err
 	}
+	// Record the render-affecting labels and annotations, so that a later change can be detected.
+	podAnnotations[metadata.RenderAffectingMetadataAnnotation] = metadata.RenderedInputsOf(vmi).Encode()
 	if role == launcherPodTemporary {
 		// mark pod as temp - only used for provisioning
 		podAnnotations[v1.EphemeralProvisioningObject] = "true"
