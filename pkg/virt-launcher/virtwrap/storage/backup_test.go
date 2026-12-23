@@ -868,6 +868,53 @@ var _ = Describe("Backup", func() {
 				}),
 			)
 
+			DescribeTable("should record the abort as the result of a backup that did not start", func(backupMetadata api.BackupMetadata) {
+				metadataCache.Backup.Store(backupMetadata)
+				backupOptions.BackupStartTime = new(metav1.Now())
+
+				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(Succeed())
+
+				md, _ := metadataCache.Backup.Load()
+				Expect(md.Name).To(Equal(backupOptions.BackupName))
+				Expect(md.StartTimestamp).To(Equal(backupOptions.BackupStartTime))
+				Expect(md.EndTimestamp).ToNot(BeNil())
+				Expect(md.Completed).To(BeTrue())
+				Expect(md.Failed).To(BeTrue())
+				Expect(md.BackupMsg).To(Equal(backupAbortedMsg))
+
+				Expect(manager.BackupVirtualMachine(vmi, backupOptions)).To(MatchError(ContainSubstring("already executed")))
+			},
+				Entry("with no backup recorded", api.BackupMetadata{}),
+				Entry("with another backup completed", api.BackupMetadata{
+					Name:           "other-backup",
+					StartTimestamp: new(metav1.Now()),
+					EndTimestamp:   new(metav1.Now()),
+					Completed:      true,
+				}),
+			)
+
+			DescribeTable("should keep the recorded backup", func(backupMetadata api.BackupMetadata) {
+				metadataCache.Backup.Store(backupMetadata)
+				backupOptions.BackupStartTime = new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local))
+
+				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(Succeed())
+
+				md, _ := metadataCache.Backup.Load()
+				Expect(md).To(Equal(backupMetadata))
+			},
+				Entry("when another backup is running", api.BackupMetadata{
+					Name:           "other-backup",
+					StartTimestamp: new(metav1.Now()),
+					JobStarted:     true,
+				}),
+				Entry("when the backup already completed", api.BackupMetadata{
+					Name:           backupName,
+					StartTimestamp: new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local)),
+					EndTimestamp:   new(metav1.Now()),
+					Completed:      true,
+				}),
+			)
+
 			It("should return an error when the libvirt domain is not found", func() {
 				backupMetadata := api.BackupMetadata{
 					Name:           backupOptions.BackupName,
