@@ -26,10 +26,12 @@ import (
 	"kubevirt.io/client-go/api"
 
 	"kubevirt.io/kubevirt/pkg/hypervisor/kvm"
+	"kubevirt.io/kubevirt/pkg/pointer"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -54,7 +56,7 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 
 	BeforeEach(func() {
 		vmi = &v1.VirtualMachineInstance{
-			Name: "test-vmi",
+			ObjectMeta: metav1.ObjectMeta{Name: "test-vmi"},
 			Spec: v1.VirtualMachineInstanceSpec{
 				Domain: v1.DomainSpec{
 					Resources: v1.ResourceRequirements{
@@ -66,16 +68,16 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 				},
 			},
 		}
-		staticOverhead = new(resource.MustParse(staticOverheadString))
+		staticOverhead = pointer.P(resource.MustParse(staticOverheadString))
 		// MemoryReq / 512bit
-		baseOverhead = new(resource.MustParse("7Mi"))
-		coresOverhead = new(resource.MustParse("8Mi"))
-		videoRAMOverhead = new(resource.MustParse("32Mi"))
-		cpuArchOverhead = new(resource.MustParse("128Mi"))
-		vfioOverhead = new(resource.MustParse("1Gi"))
-		downwardmetricsOverhead = new(resource.MustParse("1Mi"))
-		sevOverhead = new(resource.MustParse("256Mi"))
-		tpmOverhead = new(resource.MustParse("53Mi"))
+		baseOverhead = pointer.P(resource.MustParse("7Mi"))
+		coresOverhead = pointer.P(resource.MustParse("8Mi"))
+		videoRAMOverhead = pointer.P(resource.MustParse("32Mi"))
+		cpuArchOverhead = pointer.P(resource.MustParse("128Mi"))
+		vfioOverhead = pointer.P(resource.MustParse("1Gi"))
+		downwardmetricsOverhead = pointer.P(resource.MustParse("1Mi"))
+		sevOverhead = pointer.P(resource.MustParse("256Mi"))
+		tpmOverhead = pointer.P(resource.MustParse("53Mi"))
 	})
 
 	When("the vmi is not requesting any specific device or cpu or whatever", func() {
@@ -137,7 +139,7 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 
 	When("the vmi does not require auto attach graphics device", func() {
 		BeforeEach(func() {
-			vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = new(false)
+			vmi.Spec.Domain.Devices.AutoattachGraphicsDevice = pointer.P(false)
 		})
 
 		It("should not add videoRAMOverhead", func() {
@@ -177,13 +179,13 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 		},
 			Entry("with hostDEV", v1.Devices{HostDevices: []v1.HostDevice{{Name: "test"}}}),
 			Entry("with GPU", v1.Devices{GPUs: []v1.GPU{{Name: "test"}}}),
-			Entry("with SRIOV", v1.Devices{Interfaces: []v1.Interface{{Name: "test", SRIOV: &v1.InterfaceSRIOV{}}}}),
+			Entry("with SRIOV", v1.Devices{Interfaces: []v1.Interface{{Name: "test", InterfaceBindingMethod: v1.InterfaceBindingMethod{SRIOV: &v1.InterfaceSRIOV{}}}}}),
 		)
 	})
 
 	When("the vmi has a downward metrics volume", func() {
 		BeforeEach(func() {
-			vmi.Spec.Volumes = []v1.Volume{{DownwardMetrics: &v1.DownwardMetricsVolumeSource{}}}
+			vmi.Spec.Volumes = []v1.Volume{{VolumeSource: v1.VolumeSource{DownwardMetrics: &v1.DownwardMetricsVolumeSource{}}}}
 		})
 		It("should add downwardMetrics overhead", func() {
 			expected := resource.NewScaledQuantity(0, resource.Kilo)
@@ -211,9 +213,9 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 			overhead := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, "amd64", nil)
 			Expect(overhead.Value()).To(BeEquivalentTo(expected.Value()))
 		},
-			Entry("with livenessProbe only", &v1.Probe{Exec: &k8sv1.ExecAction{}}, nil, resource.MustParse("110Mi")),
-			Entry("with readinessProbe only", nil, &v1.Probe{Exec: &k8sv1.ExecAction{}}, resource.MustParse("110Mi")),
-			Entry("with both readinessProbe adn livenessProbe", &v1.Probe{Exec: &k8sv1.ExecAction{}}, &v1.Probe{Exec: &k8sv1.ExecAction{}}, resource.MustParse("120Mi")),
+			Entry("with livenessProbe only", &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, nil, resource.MustParse("110Mi")),
+			Entry("with readinessProbe only", nil, &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, resource.MustParse("110Mi")),
+			Entry("with both readinessProbe adn livenessProbe", &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, resource.MustParse("120Mi")),
 		)
 	})
 
@@ -270,7 +272,7 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 				expected = kvm.MultiplyMemory(*base, ratio)
 			}
 
-			overhead := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, "amd64", new(additionalOverheadRatio))
+			overhead := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, "amd64", pointer.P(additionalOverheadRatio))
 			Expect(overhead.Value()).To(BeEquivalentTo(expected.Value()))
 		},
 			Entry("with the given value if the given value is a float", "3.2", false),
@@ -349,7 +351,7 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			originalOverhead := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, defaultArch, nil)
-			actualOverheadWithHeadroom := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, defaultArch, new(ratioStr))
+			actualOverheadWithHeadroom := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, defaultArch, pointer.P(ratioStr))
 			expectedOverheadWithHeadroom := kvm.MultiplyMemory(originalOverhead, ratio)
 
 			const errFmt = "overhead without headroom: %s, ratio: %s, actual overhead with headroom: %s, expected overhead with headroom: %s"
