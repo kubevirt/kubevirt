@@ -496,7 +496,7 @@ var _ = Describe(SIG("Live Migration", decorators.RequiresTwoSchedulableNodes, f
 					Expect(err).ToNot(HaveOccurred())
 
 					runningMigrations := filterRunningMigrations(migrationList.Items)
-					Expect(len(runningMigrations)).To(BeNumerically("<=", 2))
+					Expect(runningMigrations).To(HaveLen(BeNumerically("<=", 2)))
 
 					return nodes
 				}, 4*time.Minute, 1*time.Second).Should(ConsistOf(

@@ -254,7 +254,7 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 			By("Getting the updated object graph for the VM")
 			updatedObjectGraph, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(nil)).ObjectGraph(context.Background(), vm.Name, &v1.ObjectGraphOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			Expect(len(updatedObjectGraph.Children)).To(BeNumerically(">", initialDependencyCount))
+			Expect(updatedObjectGraph.Children).To(HaveLen(BeNumerically(">", initialDependencyCount)))
 
 			By("Verifying the DataVolume is included in the updated object graph")
 			Expect(updatedObjectGraph.Children).To(ContainElement(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
@@ -348,7 +348,7 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			By("Verifying the graph with optional nodes has more dependencies")
-			Expect(len(objectGraphWithOptional.Children)).To(BeNumerically(">", len(objectGraph.Children)))
+			Expect(objectGraphWithOptional.Children).To(HaveLen(BeNumerically(">", len(objectGraph.Children))))
 		})
 	})
 })

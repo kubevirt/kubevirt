@@ -160,7 +160,7 @@ var _ = Describe(SIG("Live migration and virt-handler version skew", Serial, fun
 	It("allows migrating a VMI off an outdated node onto an updated one",
 		decorators.RequiresTwoSchedulableNodes, func() {
 			allNodes := libnode.GetAllSchedulableNodes(virtClient).Items
-			Expect(len(allNodes)).To(BeNumerically(">=", 2), "this test requires at least 2 schedulable nodes")
+			Expect(allNodes).To(HaveLen(BeNumerically(">=", 2)), "this test requires at least 2 schedulable nodes")
 
 			// use exactly 2 nodes; cordon any extras for the whole test
 			nodes := allNodes[:2]
@@ -205,7 +205,7 @@ var _ = Describe(SIG("Live migration and virt-handler version skew", Serial, fun
 	It("refuses to migrate a VMI from an updated node onto an outdated node",
 		decorators.RequiresTwoSchedulableNodes, func() {
 			allNodes := libnode.GetAllSchedulableNodes(virtClient).Items
-			Expect(len(allNodes)).To(BeNumerically(">=", 2), "this test requires at least 2 schedulable nodes")
+			Expect(allNodes).To(HaveLen(BeNumerically(">=", 2)), "this test requires at least 2 schedulable nodes")
 
 			// use exactly 2 nodes; cordon any extras for the whole test
 			nodes := allNodes[:2]
