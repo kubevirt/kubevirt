@@ -27,7 +27,6 @@ import (
 	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/tools/record"
 	"k8s.io/client-go/util/workqueue"
-
 	v1 "kubevirt.io/api/core/v1"
 	instancetypeapi "kubevirt.io/api/instancetype"
 	instancetypev1beta1 "kubevirt.io/api/instancetype/v1beta1"
@@ -7508,7 +7507,84 @@ var _ = Describe("VirtualMachine", func() {
 				Expect(vm.Spec.RunStrategy).To(Equal(new(v1.RunStrategyHalted)))
 			})
 		})
+
+		Context("handleResourceClaims", func() {
+			claimWithResourceClaimTemplateName := func(name, templateName string) v1.VirtualMachineInstanceResourceClaim {
+				return v1.VirtualMachineInstanceResourceClaim{
+					Name:                      name,
+					ResourceClaimTemplateName: new(templateName),
+				}
+			}
+			claimWithResourceClaimName := func(name, claimName string) v1.VirtualMachineInstanceResourceClaim {
+				return v1.VirtualMachineInstanceResourceClaim{
+					Name:              name,
+					ResourceClaimName: new(claimName),
+				}
+			}
+
+			vmiPatchActions := func() []testing.Action {
+				var actions []testing.Action
+				for _, action := range virtFakeClient.Actions() {
+					if action.GetVerb() == "patch" && action.GetResource().Resource == "virtualmachineinstances" {
+						actions = append(actions, action)
+					}
+				}
+				return actions
+			}
+
+			It("should not patch when the VMI is nil", func() {
+				vm, _ := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.Template.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{
+					claimWithResourceClaimTemplateName("claim1", "template1"),
+				}
+
+				Expect(controller.handleResourceClaims(vm, nil)).To(Succeed())
+			})
+
+			DescribeTable("resourceClaims sync", func(vmClaims, vmiClaims []v1.VirtualMachineInstanceResourceClaim, expectPatch bool) {
+				vm, vmi := watchtesting.DefaultVirtualMachine(true)
+				vm.Spec.Template.Spec.ResourceClaims = vmClaims
+				vmi.Spec.ResourceClaims = vmiClaims
+				_, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Create(context.TODO(), vmi, metav1.CreateOptions{})
+				Expect(err).To(Succeed())
+				virtFakeClient.ClearActions()
+
+				Expect(controller.handleResourceClaims(vm, vmi)).To(Succeed())
+
+				if expectPatch {
+					Expect(vmiPatchActions()).To(HaveLen(1))
+					updatedVmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
+					Expect(err).To(Succeed())
+					Expect(updatedVmi.Spec.ResourceClaims).To(Equal(vmClaims))
+				} else {
+					Expect(vmiPatchActions()).To(BeEmpty())
+				}
+			},
+				Entry("should not patch when the template names match",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					false),
+				Entry("should patch when the template name changed",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template2")},
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					true),
+				Entry("should not patch claims referencing a resource claim name",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "claim1")},
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "claim1")},
+					false),
+				Entry("should not patch when the VM has no claims",
+					nil,
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					false),
+				Entry("should not patch when the VMI has no claims",
+					[]v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")},
+					nil,
+					false),
+			)
+		})
+
 	})
+
 	Context("syncConditions", func() {
 		var vm *v1.VirtualMachine
 		var vmi *v1.VirtualMachineInstance
@@ -7644,6 +7720,44 @@ var _ = Describe("VirtualMachine", func() {
 				[]v1.Disk{createDisk("vol1"), createCDRom("vol2")}, []v1.Disk{createDisk("vol1"), createCDRom("vol2")}, true),
 			Entry("cd-rom inject", []v1.Volume{createPVCVol("vol1", "test1", false)}, []v1.Volume{createPVCVol("vol1", "test1", false), createPVCVol("vol2", "test2", true)},
 				[]v1.Disk{createDisk("vol1"), createCDRom("vol2")}, []v1.Disk{createDisk("vol1"), createCDRom("vol2")}, true),
+		)
+
+		claimWithResourceClaimName := func(name, claimName string) v1.VirtualMachineInstanceResourceClaim {
+			return v1.VirtualMachineInstanceResourceClaim{
+				Name:              name,
+				ResourceClaimName: new(claimName),
+			}
+		}
+		claimWithResourceClaimTemplateName := func(name, templateName string) v1.VirtualMachineInstanceResourceClaim {
+			return v1.VirtualMachineInstanceResourceClaim{
+				Name:                      name,
+				ResourceClaimTemplateName: new(templateName),
+			}
+		}
+		DescribeTable("should be validated for resource claim updates", func(oldClaims, newClaims []v1.VirtualMachineInstanceResourceClaim, expectValid bool) {
+			oldVm, _ := watchtesting.DefaultVirtualMachine(true)
+			newVm := oldVm.DeepCopy()
+			oldVm.Spec.Template.Spec.ResourceClaims = oldClaims
+			newVm.Spec.Template.Spec.ResourceClaims = newClaims
+
+			Expect(validLiveUpdateResourceClaims(&oldVm.Spec, newVm)).To(Equal(expectValid))
+		},
+			Entry("without claims", nil, nil, true),
+			Entry("without changes to a claim referencing a resource claim", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, true),
+			Entry("without changes to a claim referencing a resource claim template", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, true),
+			Entry("for an added claim", nil, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, false),
+			Entry("for a removed claim", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, nil, false),
+			Entry("for a renamed claim", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim2", "test1")}, false),
+			Entry("for a changed resource claim name", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test2")}, false),
+			Entry("for a removed resource claim name", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, []v1.VirtualMachineInstanceResourceClaim{{Name: "claim1"}}, false),
+			Entry("for an added resource claim name", []v1.VirtualMachineInstanceResourceClaim{{Name: "claim1"}}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, false),
+			Entry("for a changed resource claim template name", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template2")}, true),
+			Entry("for an added resource claim template name", []v1.VirtualMachineInstanceResourceClaim{{Name: "claim1"}}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, true),
+			Entry("for a removed resource claim template name", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, []v1.VirtualMachineInstanceResourceClaim{{Name: "claim1"}}, true),
+			Entry("for switching from a resource claim name to a resource claim template", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, false),
+			Entry("for switching from a resource claim template to a resource claim name", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimTemplateName("claim1", "template1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, false),
+			Entry("for a mix of unchanged and added claims", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1"), claimWithResourceClaimName("claim2", "test2")}, false),
+			Entry("for a mix of unchanged and removed claims", []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1"), claimWithResourceClaimName("claim2", "test2")}, []v1.VirtualMachineInstanceResourceClaim{claimWithResourceClaimName("claim1", "test1")}, false),
 		)
 	})
 

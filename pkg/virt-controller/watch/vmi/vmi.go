@@ -39,6 +39,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/dra"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -88,6 +89,7 @@ func NewController(config ControllerConfig) (*Controller, error) {
 		netStatusUpdater:                  config.Network.StatusUpdater,
 		validateNetworkSpec:               config.Network.SpecValidator,
 		netMigrationEvaluator:             config.Network.MigrationEvaluator,
+		rctMigrationEvaluator:             dra.MigrationEvaluator{},
 		additionalLauncherAnnotationsSync: config.AdditionalLauncherAnnotationsSync,
 		additionalLauncherLabelsSync:      config.AdditionalLauncherLabelsSync,
 		hasSynced:                         hasSynced,
@@ -220,6 +222,7 @@ type Controller struct {
 	netStatusUpdater                  netStatusUpdater
 	validateNetworkSpec               specValidator
 	netMigrationEvaluator             migrationEvaluator
+	rctMigrationEvaluator             migrationEvaluator
 	additionalLauncherAnnotationsSync []string
 	additionalLauncherLabelsSync      []string
 }

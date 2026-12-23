@@ -26,6 +26,12 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/types"
+
+	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/tests/libkubevirt"
+
+	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 
 	resourcev1 "k8s.io/api/resource/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -51,14 +57,15 @@ import (
 var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomBindingPlugins, decorators.DRANetwork,
 	decorators.OncePerOrderedCleanup, Serial, Ordered, func() {
 		const (
-			bindingName               = "dra-binding"
-			draNetworkName            = "dranet"
-			multusNetworkName         = "multus-br"
-			bridgeNADName             = "br2-nad"
-			resourceClaimTemplateName = "dra-net-claim-template"
-			resourceClaimName         = "dra-net-claim"
-			requestName               = "netdev"
-			draPort                   = 5201
+			bindingName                = "dra-binding"
+			draNetworkName             = "dranet"
+			multusNetworkName          = "multus-br"
+			bridgeNADName              = "br2-nad"
+			resourceClaimTemplateName  = "dra-net-claim-template"
+			resourceClaimTemplateName2 = "dra-net-claim-template-modified"
+			resourceClaimName          = "dra-net-claim"
+			requestName                = "netdev"
+			draPort                    = 5201
 		)
 
 		var (
@@ -93,11 +100,39 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 		})
 
 		BeforeAll(func() {
+			updateStrategy := &v1.KubeVirtWorkloadUpdateStrategy{
+				WorkloadUpdateMethods: []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate},
+			}
+			rolloutStrategy := pointer.P(v1.VMRolloutStrategyLiveUpdate)
+			err := config.RegisterKubevirtConfigChange(
+				config.WithWorkloadUpdateStrategy(updateStrategy),
+				config.WithVMRolloutStrategy(rolloutStrategy),
+			)
+			Expect(err).ToNot(HaveOccurred())
+
+			currentKv := libkubevirt.GetCurrentKv(kubevirt.Client())
+			config.WaitForConfigToBePropagatedToComponent(
+				"kubevirt.io=virt-controller",
+				currentKv.ResourceVersion,
+				config.ExpectResourceVersionToBeLessEqualThanConfigVersion,
+				time.Minute,
+			)
+		})
+
+		BeforeAll(func() {
 			const deviceClassName = "vhostuser.net.kubevirt.io"
 			resourceClaimTemplate := newResourceClaimTemplate(resourceClaimTemplateName, requestName, deviceClassName)
 			_, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
 				context.Background(),
 				&resourceClaimTemplate,
+				metav1.CreateOptions{},
+			)
+			Expect(err).NotTo(HaveOccurred())
+
+			resourceClaimTemplate2 := newResourceClaimTemplate(resourceClaimTemplateName2, requestName, deviceClassName)
+			_, err = kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(),
+				&resourceClaimTemplate2,
 				metav1.CreateOptions{},
 			)
 			Expect(err).NotTo(HaveOccurred())
@@ -194,6 +229,34 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 				WithTimeout(30 * time.Second).WithPolling(5 * time.Second).
 				Should(Succeed())
 		})
+
+		It("should retain network connectivity after resource claim template live update", func() {
+			var err error
+			clientVM, err = kubevirt.Client().VirtualMachine(clientVM.Namespace).
+				Get(context.Background(), clientVM.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			err = updateResourceClaimTemplate(clientVM, resourceClaimTemplateName2)
+			Expect(err).ToNot(HaveOccurred())
+
+			clientVMI, err = kubevirt.Client().VirtualMachineInstance(clientVM.Namespace).
+				Get(context.Background(), clientVM.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			By("Waiting for migration condition to appear and disappear")
+			Eventually(matcher.ThisVMI(clientVMI)).
+				WithTimeout(5 * time.Minute).
+				WithPolling(2 * time.Second).
+				Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceMigrationRequired))
+
+			Eventually(matcher.ThisVMI(clientVMI)).
+				WithTimeout(5 * time.Minute).
+				WithPolling(2 * time.Second).
+				Should(matcher.HaveConditionMissingOrFalse(v1.VirtualMachineInstanceMigrationRequired))
+
+			Eventually(connectClientToServer).WithArguments(clientVMI, serverIP, draPort).
+				WithTimeout(30 * time.Second).WithPolling(5 * time.Second).
+				Should(Succeed())
+		})
 	}))
 
 func newResourceClaimTemplate(templateName, requestName, deviceClassName string) resourcev1.ResourceClaimTemplate {
@@ -238,4 +301,20 @@ func acquireDHCPLease(vmi *v1.VirtualMachineInstance, networkName string) error 
 	return console.RunCommand(vmi,
 		fmt.Sprintf("ip link set %s up && udhcpc -i %s -n -q >/dev/null 2>&1", ifaceName, ifaceName),
 		30*time.Second)
+}
+
+func updateResourceClaimTemplate(vm *v1.VirtualMachine, resourceClaimTemplate string) error {
+	patchData, err := patch.New(
+		patch.WithTest("/spec/template/spec/resourceClaims/0/resourceClaimTemplateName",
+			vm.Spec.Template.Spec.ResourceClaims[0].ResourceClaimTemplateName),
+		patch.WithReplace("/spec/template/spec/resourceClaims/0/resourceClaimTemplateName",
+			resourceClaimTemplate),
+	).GeneratePayload()
+	if err != nil {
+		return err
+	}
+	_, err = kubevirt.Client().VirtualMachine(vm.Namespace).Patch(
+		context.Background(), vm.Name, types.JSONPatchType, patchData, metav1.PatchOptions{},
+	)
+	return err
 }

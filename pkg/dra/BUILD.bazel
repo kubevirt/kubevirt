@@ -4,6 +4,7 @@ go_library(
     name = "go_default_library",
     srcs = [
         "cpu_resource_claim.go",
+        "migration.go",
         "resource_claims.go",
         "utils.go",
     ],
@@ -30,6 +31,7 @@ go_test(
     srcs = [
         "cpu_resource_claim_test.go",
         "dra_suite_test.go",
+        "migration_test.go",
         "resource_claims_test.go",
         "utils_test.go",
     ],
