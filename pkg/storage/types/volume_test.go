@@ -37,10 +37,8 @@ var _ = Describe("Volume type test", func() {
 				Spec: v1.VirtualMachineInstanceSpec{
 					UtilityVolumes: []v1.UtilityVolume{
 						{
-							Name: "utility-vol",
-							PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "test-pvc",
-							},
+							Name:      "utility-vol",
+							ClaimName: "test-pvc",
 						},
 					},
 				},
@@ -59,10 +57,8 @@ var _ = Describe("Volume type test", func() {
 					},
 					UtilityVolumes: []v1.UtilityVolume{
 						{
-							Name: "utility-vol",
-							PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "test-pvc",
-							},
+							Name:      "utility-vol",
+							ClaimName: "test-pvc",
 						},
 					},
 				},
@@ -180,18 +176,18 @@ var _ = Describe("Volume type test", func() {
 			Expect(GetHotplugVolumes(vmi, pod)).To(BeEmpty())
 		},
 			Entry("if it already exist", v1.Volume{Name: "existing"}),
-			Entry("with HostDisk", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{HostDisk: &v1.HostDisk{}}}),
-			Entry("with CloudInitNoCloud", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{CloudInitNoCloud: &v1.CloudInitNoCloudSource{}}}),
-			Entry("with CloudInitConfigDrive", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{}}}),
-			Entry("with Sysprep", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{Sysprep: &v1.SysprepSource{}}}),
-			Entry("with ContainerDisk", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{ContainerDisk: &v1.ContainerDiskSource{}}}),
-			Entry("with Ephemeral", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{Ephemeral: &v1.EphemeralVolumeSource{}}}),
-			Entry("with EmptyDisk", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}}}),
-			Entry("with ConfigMap", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{ConfigMap: &v1.ConfigMapVolumeSource{}}}),
-			Entry("with Secret", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{Secret: &v1.SecretVolumeSource{}}}),
-			Entry("with DownwardAPI", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{DownwardAPI: &v1.DownwardAPIVolumeSource{}}}),
-			Entry("with ServiceAccount", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{ServiceAccount: &v1.ServiceAccountVolumeSource{}}}),
-			Entry("with DownwardMetrics", v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{DownwardMetrics: &v1.DownwardMetricsVolumeSource{}}}),
+			Entry("with HostDisk", v1.Volume{Name: "new", HostDisk: &v1.HostDisk{}}),
+			Entry("with CloudInitNoCloud", v1.Volume{Name: "new", CloudInitNoCloud: &v1.CloudInitNoCloudSource{}}),
+			Entry("with CloudInitConfigDrive", v1.Volume{Name: "new", CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{}}),
+			Entry("with Sysprep", v1.Volume{Name: "new", Sysprep: &v1.SysprepSource{}}),
+			Entry("with ContainerDisk", v1.Volume{Name: "new", ContainerDisk: &v1.ContainerDiskSource{}}),
+			Entry("with Ephemeral", v1.Volume{Name: "new", Ephemeral: &v1.EphemeralVolumeSource{}}),
+			Entry("with EmptyDisk", v1.Volume{Name: "new", EmptyDisk: &v1.EmptyDiskSource{}}),
+			Entry("with ConfigMap", v1.Volume{Name: "new", ConfigMap: &v1.ConfigMapVolumeSource{}}),
+			Entry("with Secret", v1.Volume{Name: "new", Secret: &v1.SecretVolumeSource{}}),
+			Entry("with DownwardAPI", v1.Volume{Name: "new", DownwardAPI: &v1.DownwardAPIVolumeSource{}}),
+			Entry("with ServiceAccount", v1.Volume{Name: "new", ServiceAccount: &v1.ServiceAccountVolumeSource{}}),
+			Entry("with DownwardMetrics", v1.Volume{Name: "new", DownwardMetrics: &v1.DownwardMetricsVolumeSource{}}),
 		)
 
 		DescribeTable("should return the new volume", func(volume *v1.Volume) {
@@ -207,9 +203,9 @@ var _ = Describe("Volume type test", func() {
 			}
 			Expect(GetHotplugVolumes(vmi, pod)).To(ContainElement(volume))
 		},
-			Entry("with DataVolume", &v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{DataVolume: &v1.DataVolumeSource{}}}),
-			Entry("with PersistentVolumeClaim", &v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{}}}),
-			Entry("with MemoryDump", &v1.Volume{Name: "new", VolumeSource: v1.VolumeSource{MemoryDump: &v1.MemoryDumpVolumeSource{}}}),
+			Entry("with DataVolume", &v1.Volume{Name: "new", DataVolume: &v1.DataVolumeSource{}}),
+			Entry("with PersistentVolumeClaim", &v1.Volume{Name: "new", PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{}}),
+			Entry("with MemoryDump", &v1.Volume{Name: "new", MemoryDump: &v1.MemoryDumpVolumeSource{}}),
 		)
 	})
 })

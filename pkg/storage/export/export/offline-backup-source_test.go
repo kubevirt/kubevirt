@@ -37,24 +37,24 @@ var _ = Describe("Offline backup source", func() {
 
 	dataPVC := func(name string, mode corev1.PersistentVolumeMode) *corev1.PersistentVolumeClaim {
 		return &corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-			Spec:       corev1.PersistentVolumeClaimSpec{VolumeMode: &mode},
+			Name: name, Namespace: namespace,
+			Spec: corev1.PersistentVolumeClaimSpec{VolumeMode: &mode},
 		}
 	}
 
 	statePVC := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{Name: "persistent-state-testvm", Namespace: namespace},
+		Name: "persistent-state-testvm", Namespace: namespace,
 	}
 
 	targetPVC := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{Name: "backup-target", Namespace: namespace},
+		Name: "backup-target", Namespace: namespace,
 	}
 
 	offlineBackup := func(backupType backupv1.BackupType) *backupv1.VirtualMachineBackup {
 		return &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{Name: "backup", Namespace: namespace, UID: "backup-uid"},
+			Name: "backup", Namespace: namespace, UID: "backup-uid",
 			Status: &backupv1.VirtualMachineBackupStatus{
-				CheckpointName: pointer.P("backup-backup"),
+				CheckpointName: new("backup-backup"),
 				IncludedVolumes: []backupv1.BackupVolumeInfo{
 					{VolumeName: "rootdisk", Type: backupType},
 				},
@@ -65,7 +65,7 @@ var _ = Describe("Offline backup source", func() {
 	pushBackup := func(backupType backupv1.BackupType) *backupv1.VirtualMachineBackup {
 		b := offlineBackup(backupType)
 		b.Spec.Mode = pointer.P(backupv1.PushMode)
-		b.Spec.PvcName = pointer.P("backup-target")
+		b.Spec.PvcName = new("backup-target")
 		return b
 	}
 
@@ -240,7 +240,7 @@ var _ = Describe("Offline backup source", func() {
 
 		It("treats an unset Mode as push, matching isPushMode in pkg/storage/cbt/backup.go", func() {
 			backup := offlineBackup(backupv1.Full)
-			backup.Spec.PvcName = pointer.P("backup-target")
+			backup.Spec.PvcName = new("backup-target")
 			source := NewOfflineVMBackupSource(backup, "testvm", dataPVCs(), statePVC, targetPVC, "", false, nil)
 			pod := newPod()
 			source.ConfigurePod(pod)

@@ -105,19 +105,17 @@ var _ = Describe("Backup Controller", func() {
 
 	createBackup := func(name, vmName, pvcName string, mode backupv1.BackupMode) *backupv1.VirtualMachineBackup {
 		return &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-				UID:       backupUID,
-			},
+			Name:      name,
+			Namespace: testNamespace,
+			UID:       backupUID,
 			Spec: backupv1.VirtualMachineBackupSpec{
 				Source: corev1.TypedLocalObjectReference{
-					APIGroup: pointer.P("kubevirt.io"),
+					APIGroup: new("kubevirt.io"),
 					Kind:     "VirtualMachine",
 					Name:     vmName,
 				},
-				PvcName: pointer.P(pvcName),
-				Mode:    pointer.P(mode),
+				PvcName: new(pvcName),
+				Mode:    new(mode),
 			},
 		}
 	}
@@ -125,7 +123,7 @@ var _ = Describe("Backup Controller", func() {
 	createBackupWithTracker := func(name, vmName, pvcName string) *backupv1.VirtualMachineBackup {
 		backup := createBackup(name, vmName, pvcName, backupv1.PushMode)
 		backup.Spec.Source = corev1.TypedLocalObjectReference{
-			APIGroup: pointer.P("backup.kubevirt.io"),
+			APIGroup: new("backup.kubevirt.io"),
 			Kind:     backupv1.VirtualMachineBackupTrackerGroupVersionKind.Kind,
 			Name:     backupTrackerName,
 		}
@@ -134,23 +132,17 @@ var _ = Describe("Backup Controller", func() {
 
 	createVMI := func() *v1.VirtualMachineInstance {
 		return &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      vmName,
-				Namespace: testNamespace,
-			},
+			Name:      vmName,
+			Namespace: testNamespace,
 			Spec: v1.VirtualMachineInstanceSpec{
 				Domain: v1.DomainSpec{Devices: v1.Devices{Disks: []v1.Disk{
-					{Name: "disk0", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}},
+					{Name: "disk0", Disk: &v1.DiskTarget{}},
 				}}},
 				Volumes: []v1.Volume{
 					{
 						Name: "disk0",
-						VolumeSource: v1.VolumeSource{
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "test-disk",
-								},
-							},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "test-disk",
 						},
 					},
 				},
@@ -169,11 +161,9 @@ var _ = Describe("Backup Controller", func() {
 		volumeName := backupTargetVolumeName(backupName)
 		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{
 			{
-				Name: volumeName,
-				PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: pvcName,
-				},
-				Type: pointer.P(v1.Backup),
+				Name:      volumeName,
+				ClaimName: pvcName,
+				Type:      pointer.P(v1.Backup),
 			},
 		}
 		vmi.Status.VolumeStatus = []v1.VolumeStatus{
@@ -191,20 +181,18 @@ var _ = Describe("Backup Controller", func() {
 		vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 			BackupName:     backupName,
 			Completed:      false,
-			CheckpointName: pointer.P(checkpointName),
+			CheckpointName: new(checkpointName),
 		}
 		return vmi
 	}
 
 	createBackupTracker := func(name, vmName, checkpointName string) *backupv1.VirtualMachineBackupTracker {
 		tracker := &backupv1.VirtualMachineBackupTracker{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Spec: backupv1.VirtualMachineBackupTrackerSpec{
 				Source: corev1.TypedLocalObjectReference{
-					APIGroup: pointer.P("kubevirt.io"),
+					APIGroup: new("kubevirt.io"),
 					Kind:     "VirtualMachine",
 					Name:     vmName,
 				},
@@ -222,20 +210,16 @@ var _ = Describe("Backup Controller", func() {
 
 	createVM := func(name string) *v1.VirtualMachine {
 		return &v1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-				UID:       vmUID,
-			},
+			Name:      name,
+			Namespace: testNamespace,
+			UID:       vmUID,
 		}
 	}
 
 	createPVC := func(name string) *corev1.PersistentVolumeClaim {
 		return &corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: testNamespace,
-			},
+			Name:      name,
+			Namespace: testNamespace,
 			Spec: corev1.PersistentVolumeClaimSpec{
 				VolumeMode: pointer.P(corev1.PersistentVolumeFilesystem),
 			},
@@ -256,18 +240,16 @@ var _ = Describe("Backup Controller", func() {
 
 	createBackupVMExport := func(backup *backupv1.VirtualMachineBackup) *exportv1.VirtualMachineExport {
 		return &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      backup.Name,
-				Namespace: testNamespace,
-				UID:       "test-export-uid",
-				OwnerReferences: []metav1.OwnerReference{
-					*metav1.NewControllerRef(backup, backupv1.SchemeGroupVersion.WithKind(
-						backupv1.VirtualMachineBackupGroupVersionKind.Kind)),
-				},
+			Name:      backup.Name,
+			Namespace: testNamespace,
+			UID:       "test-export-uid",
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(backup, backupv1.SchemeGroupVersion.WithKind(
+					backupv1.VirtualMachineBackupGroupVersionKind.Kind)),
 			},
 			Spec: exportv1.VirtualMachineExportSpec{
 				Source: corev1.TypedLocalObjectReference{
-					APIGroup: pointer.P(backupv1.VirtualMachineBackupGroupVersionKind.Group),
+					APIGroup: new(backupv1.VirtualMachineBackupGroupVersionKind.Group),
 					Kind:     backupv1.VirtualMachineBackupGroupVersionKind.Kind,
 					Name:     backup.Name,
 				},
@@ -293,7 +275,7 @@ var _ = Describe("Backup Controller", func() {
 		backupInformer, backupSource = testutils.NewFakeInformerWithIndexersFor(
 			&backupv1.VirtualMachineBackup{},
 			cache.Indexers{
-				"vmi": func(obj interface{}) ([]string, error) {
+				"vmi": func(obj any) ([]string, error) {
 					backup := obj.(*backupv1.VirtualMachineBackup)
 					if backup.Spec.Source.Kind == v1.VirtualMachineGroupVersionKind.Kind {
 						return []string{types.NamespacedName{Namespace: backup.Namespace, Name: backup.Spec.Source.Name}.String()}, nil
@@ -301,7 +283,7 @@ var _ = Describe("Backup Controller", func() {
 					key := types.NamespacedName{Namespace: backup.Namespace, Name: backup.Spec.Source.Name}.String()
 					return []string{key}, nil
 				},
-				"backupTracker": func(obj interface{}) ([]string, error) {
+				"backupTracker": func(obj any) ([]string, error) {
 					backup := obj.(*backupv1.VirtualMachineBackup)
 					if backup.Spec.Source.Kind == backupv1.VirtualMachineBackupTrackerGroupVersionKind.Kind {
 						return []string{types.NamespacedName{Namespace: backup.Namespace, Name: backup.Spec.Source.Name}.String()}, nil
@@ -313,7 +295,7 @@ var _ = Describe("Backup Controller", func() {
 		backupTrackerInformer, _ = testutils.NewFakeInformerWithIndexersFor(
 			&backupv1.VirtualMachineBackupTracker{},
 			cache.Indexers{
-				"vmi": func(obj interface{}) ([]string, error) {
+				"vmi": func(obj any) ([]string, error) {
 					tracker := obj.(*backupv1.VirtualMachineBackupTracker)
 					return []string{types.NamespacedName{Namespace: tracker.Namespace, Name: tracker.Spec.Source.Name}.String()}, nil
 				},
@@ -912,7 +894,7 @@ var _ = Describe("Backup Controller", func() {
 			vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 				BackupName:     backupName,
 				Completed:      true,
-				CheckpointName: pointer.P(checkpointName),
+				CheckpointName: new(checkpointName),
 				Volumes:        volumesInfo,
 				QuiesceStatus:  string(backupv1.QuiesceSucceeded),
 			}
@@ -948,7 +930,7 @@ var _ = Describe("Backup Controller", func() {
 			vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 				BackupName:     backupName,
 				Completed:      true,
-				CheckpointName: pointer.P(checkpointName),
+				CheckpointName: new(checkpointName),
 			}
 			controller.vmiStore.Add(vmi)
 			pvc := createPVC(pvcName)
@@ -1039,11 +1021,9 @@ var _ = Describe("Backup Controller", func() {
 			vmi := createVMI()
 			vmi.Spec.UtilityVolumes = []v1.UtilityVolume{
 				{
-					Name: volumeName,
-					PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-						ClaimName: pvcName,
-					},
-					Type: pointer.P(v1.Backup),
+					Name:      volumeName,
+					ClaimName: pvcName,
+					Type:      pointer.P(v1.Backup),
 				},
 			}
 			controller.vmiStore.Add(vmi)
@@ -1162,7 +1142,7 @@ var _ = Describe("Backup Controller", func() {
 			backup.DeletionTimestamp = &metav1.Time{Time: metav1.Now().Time}
 			backup.Status = &backupv1.VirtualMachineBackupStatus{
 				// Stale values copied during active reconcile before Cancel completed.
-				CheckpointName:  pointer.P(checkpointName),
+				CheckpointName:  new(checkpointName),
 				IncludedVolumes: []backupv1.BackupVolumeInfo{{VolumeName: "rootdisk"}},
 				Conditions: []metav1.Condition{
 					newCondition(string(backupv1.ConditionProgressing), metav1.ConditionTrue, backupv1.ReasonAborting, backupAborting),
@@ -1177,7 +1157,7 @@ var _ = Describe("Backup Controller", func() {
 			vmiCanceled.Status.VolumeStatus = nil
 			vmiCanceled.Status.ChangedBlockTracking.BackupStatus.Completed = true
 			vmiCanceled.Status.ChangedBlockTracking.BackupStatus.Failed = true
-			vmiCanceled.Status.ChangedBlockTracking.BackupStatus.BackupMsg = pointer.P("backup aborted")
+			vmiCanceled.Status.ChangedBlockTracking.BackupStatus.BackupMsg = new("backup aborted")
 			vmiCanceled.Status.ChangedBlockTracking.BackupStatus.Volumes = []v1.VirtualMachineInstanceBackupVolumeInfo{
 				{VolumeName: "rootdisk"},
 			}
@@ -1358,7 +1338,7 @@ var _ = Describe("Backup Controller", func() {
 			vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 				BackupName:     "other-backup",
 				Completed:      false,
-				CheckpointName: pointer.P("other-checkpoint"),
+				CheckpointName: new("other-checkpoint"),
 			}
 
 			err := controller.updateSourceBackupInProgress(vmi, backupName, metav1.Now())
@@ -1392,7 +1372,7 @@ var _ = Describe("Backup Controller", func() {
 			vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 				BackupName:     backupName,
 				Completed:      false,
-				CheckpointName: pointer.P(checkpointName),
+				CheckpointName: new(checkpointName),
 			}
 
 			vmiInterface.EXPECT().
@@ -1424,7 +1404,7 @@ var _ = Describe("Backup Controller", func() {
 				Eventually(recorder.Events).Should(Receive(ContainSubstring(expectedEvent)))
 			},
 			Entry("failure with a message",
-				true, pointer.P("disk error"),
+				true, new("disk error"),
 				backupv1.ConditionFailed, backupv1.ReasonFailed, "disk error", backupFailedEvent,
 			),
 			Entry("failure without a message (nil check)",
@@ -1432,7 +1412,7 @@ var _ = Describe("Backup Controller", func() {
 				backupv1.ConditionFailed, backupv1.ReasonFailed, "unknown, no completion message", backupFailedEvent,
 			),
 			Entry("success with a warning message",
-				false, pointer.P("quiesce failed"),
+				false, new("quiesce failed"),
 				backupv1.ConditionComplete, backupv1.ReasonCompletedWithWarning, "quiesce failed", backupCompletedWithWarningEvent,
 			),
 			Entry("success",
@@ -1664,7 +1644,7 @@ var _ = Describe("Backup Controller", func() {
 		vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 			BackupName:     backupName,
 			Completed:      true,
-			CheckpointName: pointer.P(checkpointName),
+			CheckpointName: new(checkpointName),
 			Volumes:        volumesInfo,
 		}
 		controller.vmiStore.Add(vmi)
@@ -1717,7 +1697,7 @@ var _ = Describe("Backup Controller", func() {
 			vmi.Status.ChangedBlockTracking.BackupStatus = &v1.VirtualMachineInstanceBackupStatus{
 				BackupName:     backupName,
 				Completed:      true,
-				CheckpointName: pointer.P(checkpointName),
+				CheckpointName: new(checkpointName),
 				Volumes:        volumesInfo,
 			}
 			controller.vmiStore.Add(vmi)
@@ -2122,10 +2102,8 @@ var _ = Describe("Backup Controller", func() {
 
 		It("should return an error when export exists but is not owned by this backup", func() {
 			unownedExport := &exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      backupName,
-					Namespace: testNamespace,
-				},
+				Name:      backupName,
+				Namespace: testNamespace,
 			}
 			controller.vmExportStore.Add(unownedExport)
 

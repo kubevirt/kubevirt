@@ -128,12 +128,12 @@ func (ctrl *VMSnapshotController) Init() error {
 	ctrl.eventHandlerMap = map[string]cache.ResourceEventHandlerFuncs{
 		volumeSnapshotCRD: {
 			AddFunc:    ctrl.handleVolumeSnapshot,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVolumeSnapshot(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVolumeSnapshot(newObj) },
 			DeleteFunc: ctrl.handleVolumeSnapshot,
 		},
 		volumeSnapshotClassCRD: {
 			AddFunc:    ctrl.handleVolumeSnapshotClass,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVolumeSnapshotClass(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVolumeSnapshotClass(newObj) },
 			DeleteFunc: ctrl.handleVolumeSnapshotClass,
 		},
 	}
@@ -141,7 +141,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err := ctrl.VMSnapshotInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMSnapshot,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMSnapshot(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMSnapshot(newObj) },
 		},
 		ctrl.ResyncPeriod,
 	)
@@ -152,7 +152,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err = ctrl.VMSnapshotContentInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMSnapshotContent,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMSnapshotContent(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMSnapshotContent(newObj) },
 			DeleteFunc: ctrl.handleVMSnapshotContent,
 		},
 		ctrl.ResyncPeriod,
@@ -164,7 +164,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err = ctrl.VMInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVM,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVM(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVM(newObj) },
 			DeleteFunc: ctrl.handleVM,
 		},
 		ctrl.ResyncPeriod,
@@ -176,7 +176,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err = ctrl.VMIInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMI,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMI(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMI(newObj) },
 			DeleteFunc: ctrl.handleVMI,
 		},
 		ctrl.ResyncPeriod,
@@ -188,7 +188,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err = ctrl.CRDInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleCRD,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleCRD(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleCRD(newObj) },
 			DeleteFunc: ctrl.handleCRD,
 		},
 		ctrl.ResyncPeriod,
@@ -200,7 +200,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err = ctrl.DVInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleDV,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleDV(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleDV(newObj) },
 			DeleteFunc: ctrl.handleDV,
 		},
 		ctrl.ResyncPeriod,
@@ -212,7 +212,7 @@ func (ctrl *VMSnapshotController) Init() error {
 	_, err = ctrl.PVCInformer.AddEventHandlerWithResyncPeriod(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handlePVC,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handlePVC(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handlePVC(newObj) },
 			DeleteFunc: ctrl.handlePVC,
 		},
 		ctrl.ResyncPeriod,
@@ -252,7 +252,7 @@ func (ctrl *VMSnapshotController) Run(threadiness int, stopCh <-chan struct{}) e
 		return fmt.Errorf("failed to wait for caches to sync")
 	}
 
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(ctrl.crdWorker, time.Second, stopCh)
 	}
 
@@ -263,7 +263,7 @@ func (ctrl *VMSnapshotController) Run(threadiness int, stopCh <-chan struct{}) e
 		time.Sleep(2 * time.Second)
 	}
 
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(ctrl.vmSnapshotWorker, time.Second, stopCh)
 		go wait.Until(ctrl.vmSnapshotContentWorker, time.Second, stopCh)
 		go wait.Until(ctrl.vmSnapshotStatusWorker, time.Second, stopCh)
@@ -419,7 +419,7 @@ func (ctrl *VMSnapshotController) processVMWorkItem() bool {
 	})
 }
 
-func (ctrl *VMSnapshotController) handleVMSnapshot(obj interface{}) {
+func (ctrl *VMSnapshotController) handleVMSnapshot(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -435,7 +435,7 @@ func (ctrl *VMSnapshotController) handleVMSnapshot(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handleVMSnapshotContent(obj interface{}) {
+func (ctrl *VMSnapshotController) handleVMSnapshotContent(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -458,7 +458,7 @@ func (ctrl *VMSnapshotController) handleVMSnapshotContent(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handleVM(obj interface{}) {
+func (ctrl *VMSnapshotController) handleVM(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -485,7 +485,7 @@ func (ctrl *VMSnapshotController) handleVM(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handleVMI(obj interface{}) {
+func (ctrl *VMSnapshotController) handleVMI(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -522,7 +522,7 @@ func (ctrl *VMSnapshotController) enqueueExternalContent(vmSnapshotKey string) {
 	ctrl.vmSnapshotContentQueue.Add(k)
 }
 
-func (ctrl *VMSnapshotController) handleVolumeSnapshotClass(obj interface{}) {
+func (ctrl *VMSnapshotController) handleVolumeSnapshotClass(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -534,7 +534,7 @@ func (ctrl *VMSnapshotController) handleVolumeSnapshotClass(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handleCRD(obj interface{}) {
+func (ctrl *VMSnapshotController) handleCRD(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -567,7 +567,7 @@ func (ctrl *VMSnapshotController) handleCRD(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handleVolumeSnapshot(obj interface{}) {
+func (ctrl *VMSnapshotController) handleVolumeSnapshot(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -586,7 +586,7 @@ func (ctrl *VMSnapshotController) handleVolumeSnapshot(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handleDV(obj interface{}) {
+func (ctrl *VMSnapshotController) handleDV(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -607,7 +607,7 @@ func (ctrl *VMSnapshotController) handleDV(obj interface{}) {
 	}
 }
 
-func (ctrl *VMSnapshotController) handlePVC(obj interface{}) {
+func (ctrl *VMSnapshotController) handlePVC(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}

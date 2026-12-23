@@ -74,7 +74,7 @@ func (ctrl *VMRestoreController) Init() error {
 	_, err := ctrl.VMRestoreInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVMRestore,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVMRestore(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVMRestore(newObj) },
 			DeleteFunc: ctrl.handleVMRestore,
 		},
 	)
@@ -86,7 +86,7 @@ func (ctrl *VMRestoreController) Init() error {
 	_, err = ctrl.DataVolumeInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleDataVolume,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleDataVolume(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleDataVolume(newObj) },
 		},
 	)
 	if err != nil {
@@ -96,7 +96,7 @@ func (ctrl *VMRestoreController) Init() error {
 	_, err = ctrl.PVCInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handlePVC,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handlePVC(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handlePVC(newObj) },
 		},
 	)
 	if err != nil {
@@ -106,7 +106,7 @@ func (ctrl *VMRestoreController) Init() error {
 	_, err = ctrl.VMInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    ctrl.handleVM,
-			UpdateFunc: func(oldObj, newObj interface{}) { ctrl.handleVM(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { ctrl.handleVM(newObj) },
 		},
 	)
 	if err != nil {
@@ -137,7 +137,7 @@ func (ctrl *VMRestoreController) Run(threadiness int, stopCh <-chan struct{}) er
 		return fmt.Errorf("failed to wait for caches to sync")
 	}
 
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(ctrl.vmRestoreWorker, time.Second, stopCh)
 	}
 
@@ -169,7 +169,7 @@ func (ctrl *VMRestoreController) processVMRestoreWorkItem() bool {
 	})
 }
 
-func (ctrl *VMRestoreController) handleVMRestore(obj interface{}) {
+func (ctrl *VMRestoreController) handleVMRestore(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -186,7 +186,7 @@ func (ctrl *VMRestoreController) handleVMRestore(obj interface{}) {
 	}
 }
 
-func (ctrl *VMRestoreController) handleDataVolume(obj interface{}) {
+func (ctrl *VMRestoreController) handleDataVolume(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -204,7 +204,7 @@ func (ctrl *VMRestoreController) handleDataVolume(obj interface{}) {
 	}
 }
 
-func (ctrl *VMRestoreController) handlePVC(obj interface{}) {
+func (ctrl *VMRestoreController) handlePVC(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -222,7 +222,7 @@ func (ctrl *VMRestoreController) handlePVC(obj interface{}) {
 	}
 }
 
-func (ctrl *VMRestoreController) handleVM(obj interface{}) {
+func (ctrl *VMRestoreController) handleVM(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}

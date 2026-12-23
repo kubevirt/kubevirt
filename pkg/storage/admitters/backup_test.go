@@ -109,13 +109,11 @@ var _ = Describe("Validating VirtualMachineBackup Admitter", func() {
 
 	It("should allow update operations for non-spec changes (status, labels, finalizers)", func() {
 		oldBackup := &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-backup",
-				Namespace: "default",
-			},
+			Name:      "test-backup",
+			Namespace: "default",
 			Spec: backupv1.VirtualMachineBackupSpec{
 				Source:  sourceRef,
-				PvcName: pointer.P("test-pvc"),
+				PvcName: new("test-pvc"),
 			},
 		}
 
@@ -131,34 +129,30 @@ var _ = Describe("Validating VirtualMachineBackup Admitter", func() {
 	Context("Single backup validation", func() {
 		It("should reject if backup with same name already exists", func() {
 			existingBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "vm-backup",
-					Namespace: "default",
-				},
+				Name:      "vm-backup",
+				Namespace: "default",
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source: corev1.TypedLocalObjectReference{
 						APIGroup: pointer.P(apiGroup),
 						Kind:     "VirtualMachine",
 						Name:     vmName,
 					},
-					PvcName: pointer.P("test-pvc"),
+					PvcName: new("test-pvc"),
 				},
 			}
 
 			vmBackupInformer.GetStore().Add(existingBackup)
 
 			newBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "vm-backup",
-					Namespace: "default",
-				},
+				Name:      "vm-backup",
+				Namespace: "default",
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source: corev1.TypedLocalObjectReference{
 						APIGroup: pointer.P(apiGroup),
 						Kind:     "VirtualMachine",
 						Name:     vmName,
 					},
-					PvcName: pointer.P("test-pvc"),
+					PvcName: new("test-pvc"),
 				},
 			}
 
@@ -174,13 +168,11 @@ var _ = Describe("Validating VirtualMachineBackup Admitter", func() {
 
 		It("should reject if another backup for the same source is in progress", func() {
 			existingBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "in-progress-backup",
-					Namespace: "default",
-				},
+				Name:      "in-progress-backup",
+				Namespace: "default",
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source:  sourceRef,
-					PvcName: pointer.P("test-pvc"),
+					PvcName: new("test-pvc"),
 				},
 				Status: &backupv1.VirtualMachineBackupStatus{
 					Conditions: []metav1.Condition{
@@ -195,13 +187,11 @@ var _ = Describe("Validating VirtualMachineBackup Admitter", func() {
 			vmBackupInformer.GetStore().Add(existingBackup)
 
 			newBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "new-backup",
-					Namespace: "default",
-				},
+				Name:      "new-backup",
+				Namespace: "default",
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source:  sourceRef,
-					PvcName: pointer.P("test-pvc"),
+					PvcName: new("test-pvc"),
 				},
 			}
 
@@ -216,13 +206,11 @@ var _ = Describe("Validating VirtualMachineBackup Admitter", func() {
 
 		It("should allow creating backup for the same source if existing backup is done", func() {
 			existingBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "completed-backup",
-					Namespace: "default",
-				},
+				Name:      "completed-backup",
+				Namespace: "default",
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source:  sourceRef,
-					PvcName: pointer.P("test-pvc"),
+					PvcName: new("test-pvc"),
 				},
 				Status: &backupv1.VirtualMachineBackupStatus{
 					Conditions: []metav1.Condition{
@@ -237,13 +225,11 @@ var _ = Describe("Validating VirtualMachineBackup Admitter", func() {
 			vmBackupInformer.GetStore().Add(existingBackup)
 
 			newBackup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "new-backup",
-					Namespace: "default",
-				},
+				Name:      "new-backup",
+				Namespace: "default",
 				Spec: backupv1.VirtualMachineBackupSpec{
 					Source:  sourceRef,
-					PvcName: pointer.P("test-pvc"),
+					PvcName: new("test-pvc"),
 				},
 			}
 
@@ -433,10 +419,8 @@ var _ = Describe("Validating VirtualMachineBackupTracker Admitter", func() {
 
 	It("should allow update operations for non-spec changes (status, labels, finalizers)", func() {
 		oldTracker := &backupv1.VirtualMachineBackupTracker{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-tracker",
-				Namespace: "default",
-			},
+			Name:      "test-tracker",
+			Namespace: "default",
 			Spec: backupv1.VirtualMachineBackupTrackerSpec{
 				Source: corev1.TypedLocalObjectReference{
 					APIGroup: pointer.P(apiGroup),

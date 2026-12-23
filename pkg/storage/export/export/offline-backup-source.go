@@ -122,8 +122,8 @@ func (s *OfflineVMBackupSource) ConfigurePod(pod *corev1.Pod) {
 	mountPVC(pod, container, offlineStateVolume, s.statePVC, offlineStateMountPath)
 
 	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{
-		Name:         offlineSocketVolume,
-		VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}},
+		Name:     offlineSocketVolume,
+		EmptyDir: &corev1.EmptyDirVolumeSource{},
 	})
 	container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{
 		Name:      offlineSocketVolume,
@@ -211,10 +211,8 @@ func offlineDataMountPath(pvc *corev1.PersistentVolumeClaim) string {
 // always RW: qemu-img bitmap --add/--remove needs write access to the data disk too
 func mountPVC(pod *corev1.Pod, container *corev1.Container, volumeName string, pvc *corev1.PersistentVolumeClaim, mountPath string) {
 	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{
-		Name: volumeName,
-		VolumeSource: corev1.VolumeSource{
-			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvc.Name},
-		},
+		Name:                  volumeName,
+		PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvc.Name},
 	})
 	if types.IsPVCBlock(pvc.Spec.VolumeMode) {
 		container.VolumeDevices = append(container.VolumeDevices, corev1.VolumeDevice{

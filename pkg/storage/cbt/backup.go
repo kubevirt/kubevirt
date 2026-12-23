@@ -140,7 +140,7 @@ func NewVMBackupController(client kubecli.KubevirtClient,
 	_, err := backupInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    c.handleBackup,
-			UpdateFunc: func(oldObj, newObj interface{}) { c.handleBackup(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { c.handleBackup(newObj) },
 			DeleteFunc: c.handleBackup,
 		},
 	)
@@ -160,7 +160,7 @@ func NewVMBackupController(client kubecli.KubevirtClient,
 	_, err = backupTrackerInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    c.handleBackupTracker,
-			UpdateFunc: func(oldObj, newObj interface{}) { c.handleBackupTracker(newObj) },
+			UpdateFunc: func(oldObj, newObj any) { c.handleBackupTracker(newObj) },
 			DeleteFunc: c.handleBackupTracker,
 		},
 	)
@@ -171,7 +171,7 @@ func NewVMBackupController(client kubecli.KubevirtClient,
 	_, err = vmExportInformer.AddEventHandler(
 		cache.ResourceEventHandlerFuncs{
 			AddFunc:    c.handleVMExport,
-			UpdateFunc: func(oldObj, newObj interface{}) { c.handleUpdateVMExport(oldObj, newObj) },
+			UpdateFunc: func(oldObj, newObj any) { c.handleUpdateVMExport(oldObj, newObj) },
 			DeleteFunc: c.handleVMExport,
 		},
 	)
@@ -182,7 +182,7 @@ func NewVMBackupController(client kubecli.KubevirtClient,
 	return c, nil
 }
 
-func (ctrl *VMBackupController) handleBackup(obj interface{}) {
+func (ctrl *VMBackupController) handleBackup(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -207,7 +207,7 @@ func (ctrl *VMBackupController) handleBackup(obj interface{}) {
 	}
 }
 
-func (ctrl *VMBackupController) handleUpdateVMI(oldObj, newObj interface{}) {
+func (ctrl *VMBackupController) handleUpdateVMI(oldObj, newObj any) {
 	ovmi, ok := oldObj.(*v1.VirtualMachineInstance)
 	if !ok {
 		return
@@ -224,7 +224,7 @@ func (ctrl *VMBackupController) handleUpdateVMI(oldObj, newObj interface{}) {
 	ctrl.enqueueBackupsOfVMI(nvmi)
 }
 
-func (ctrl *VMBackupController) handleDeleteVMI(obj interface{}) {
+func (ctrl *VMBackupController) handleDeleteVMI(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -264,7 +264,7 @@ func backupKeysOfVM(backupIndexer, trackerIndexer cache.Indexer, vmKey string) [
 	return keys
 }
 
-func (ctrl *VMBackupController) handleBackupTracker(obj interface{}) {
+func (ctrl *VMBackupController) handleBackupTracker(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -291,7 +291,7 @@ func (ctrl *VMBackupController) handleBackupTracker(obj interface{}) {
 	}
 }
 
-func (ctrl *VMBackupController) handleVMExport(obj interface{}) {
+func (ctrl *VMBackupController) handleVMExport(obj any) {
 	if unknown, ok := obj.(cache.DeletedFinalStateUnknown); ok && unknown.Obj != nil {
 		obj = unknown.Obj
 	}
@@ -310,7 +310,7 @@ func (ctrl *VMBackupController) handleVMExport(obj interface{}) {
 	}
 }
 
-func (ctrl *VMBackupController) handleUpdateVMExport(oldObj, newObj interface{}) {
+func (ctrl *VMBackupController) handleUpdateVMExport(oldObj, newObj any) {
 	ovmExport, ok := oldObj.(*exportv1.VirtualMachineExport)
 	if !ok {
 		return
@@ -712,7 +712,7 @@ func (ctrl *VMBackupController) startBackup(backup *backupv1.VirtualMachineBacku
 			return ctrl.attachBackupTargetPVC(vmi, *backup.Spec.PvcName, volumeName)
 		}
 		backupOptions.Mode = *backup.Spec.Mode
-		backupOptions.TargetPath = pointer.P(hotplugdisk.GetVolumeMountDir(volumeName))
+		backupOptions.TargetPath = new(hotplugdisk.GetVolumeMountDir(volumeName))
 	default:
 		log.Log.Object(backup).Errorf(invalidBackupModeMsg, *backup.Spec.Mode)
 		return fmt.Errorf(invalidBackupModeMsg, *backup.Spec.Mode)
@@ -720,7 +720,7 @@ func (ctrl *VMBackupController) startBackup(backup *backupv1.VirtualMachineBacku
 
 	log.Log.Object(backup).Infof("Starting backup for VMI %s with mode %s", vmi.Name, backupOptions.Mode)
 	if isIncrementalBackup(backup, backupTracker) {
-		backupOptions.Incremental = pointer.P(backupTracker.Status.LatestCheckpoint.Name)
+		backupOptions.Incremental = new(backupTracker.Status.LatestCheckpoint.Name)
 		backupOptions.IncrementalCreationTime = backupTracker.Status.LatestCheckpoint.CreationTime
 		log.Log.Object(backup).Infof("Setting incremental backup from checkpoint: %s", backupTracker.Status.LatestCheckpoint.Name)
 	}

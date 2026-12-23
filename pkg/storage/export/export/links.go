@@ -212,8 +212,8 @@ func (ctrl *VMExportController) findCertByHostName(hostName string, certs []*x50
 					}
 					return ' '
 				}, string(extension.Value))
-				names := strings.Split(value, " ")
-				for _, name := range names {
+				names := strings.SplitSeq(value, " ")
+				for name := range names {
 					if ctrl.matchesOrWildCard(hostName, name) {
 						if latestCert == nil || (cert.NotAfter.After(latestCert.NotAfter) && cert.NotBefore.Before(time.Now())) {
 							latestCert = cert
@@ -264,8 +264,8 @@ func (ctrl *VMExportController) matchesOrWildCard(hostName, compare string) bool
 }
 
 func getDomainFromHost(host string) string {
-	if index := strings.Index(host, "."); index != -1 {
-		return host[index+1:]
+	if _, after, ok := strings.Cut(host, "."); ok {
+		return after
 	}
 	return host
 }

@@ -23,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,12 +85,10 @@ var _ = Describe("Restore controller", func() {
 
 	createRestore := func() *snapshotv1.VirtualMachineRestore {
 		return &snapshotv1.VirtualMachineRestore{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:              vmRestoreName,
-				Namespace:         testNamespace,
-				UID:               uid,
-				CreationTimestamp: timeStamp,
-			},
+			Name:              vmRestoreName,
+			Namespace:         testNamespace,
+			UID:               uid,
+			CreationTimestamp: timeStamp,
 			Spec: snapshotv1.VirtualMachineRestoreSpec{
 				Target: corev1.TypedLocalObjectReference{
 					APIGroup: &vmAPIGroup,
@@ -110,12 +109,12 @@ var _ = Describe("Restore controller", func() {
 				Kind:               "VirtualMachine",
 				Name:               vmName,
 				UID:                vmUID,
-				Controller:         pointer.P(true),
-				BlockOwnerDeletion: pointer.P(true),
+				Controller:         new(true),
+				BlockOwnerDeletion: new(true),
 			},
 		}
 		r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-			Complete: pointer.P(false),
+			Complete: new(false),
 		}
 		return r
 	}
@@ -135,7 +134,7 @@ var _ = Describe("Restore controller", func() {
 				VolumeName:                diskName,
 				PersistentVolumeClaimName: "restore-uid-disk1",
 				VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-disk1",
-				DataVolumeName:            pointer.P("restore-uid-disk1"),
+				DataVolumeName:            new("restore-uid-disk1"),
 			},
 		}
 	}
@@ -144,11 +143,9 @@ var _ = Describe("Restore controller", func() {
 		var pvcs []corev1.PersistentVolumeClaim
 		for _, r := range vmr.Status.Restores {
 			pvc := corev1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace:   testNamespace,
-					Name:        r.PersistentVolumeClaimName,
-					Annotations: map[string]string{"restore.kubevirt.io/name": vmr.Name},
-				},
+				Namespace:   testNamespace,
+				Name:        r.PersistentVolumeClaimName,
+				Annotations: map[string]string{"restore.kubevirt.io/name": vmr.Name},
 				Spec: corev1.PersistentVolumeClaimSpec{
 					StorageClassName: &storageClassName,
 				},
@@ -162,7 +159,7 @@ var _ = Describe("Restore controller", func() {
 		s := createVirtualMachineSnapshot(testNamespace, vmSnapshotName, vmName)
 		s.Finalizers = []string{"snapshot.kubevirt.io/vmsnapshot-protection"}
 		s.Status = &snapshotv1.VirtualMachineSnapshotStatus{
-			ReadyToUse:   pointer.P(ready),
+			ReadyToUse:   new(ready),
 			CreationTime: timeFunc(),
 			SourceUID:    &vmUID,
 			Phase:        phase,
@@ -192,10 +189,8 @@ var _ = Describe("Restore controller", func() {
 
 	createVMI := func(vm *kubevirtv1.VirtualMachine) *kubevirtv1.VirtualMachineInstance {
 		return &kubevirtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      vm.Name,
-				Namespace: vm.Namespace,
-			},
+			Name:      vm.Name,
+			Namespace: vm.Namespace,
 		}
 	}
 
@@ -210,18 +205,14 @@ var _ = Describe("Restore controller", func() {
 	createStorageClass := func() *storagev1.StorageClass {
 		bm := storagev1.VolumeBindingImmediate
 		return &storagev1.StorageClass{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: storageClassName,
-			},
+			Name:              storageClassName,
 			VolumeBindingMode: &bm,
 		}
 	}
 
 	createVolumeSnapshot := func(name string, restoreSize resource.Quantity) *vsv1.VolumeSnapshot {
 		return &vsv1.VolumeSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: name,
-			},
+			Name: name,
 			Status: &vsv1.VolumeSnapshotStatus{
 				RestoreSize: &restoreSize,
 			},
@@ -232,11 +223,9 @@ var _ = Describe("Restore controller", func() {
 		var pvcs []corev1.PersistentVolumeClaim
 		for i, dv := range vm.Spec.DataVolumeTemplates {
 			pvc := corev1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: vm.Namespace,
-					Name:      dv.Name,
-				},
-				Spec: *dv.Spec.PVC,
+				Namespace: vm.Namespace,
+				Name:      dv.Name,
+				Spec:      *dv.Spec.PVC,
 			}
 			if dv.Spec.PVC.DataSource == nil {
 				dv.Spec.PVC.DataSource = &corev1.TypedLocalObjectReference{}
@@ -365,7 +354,7 @@ var _ = Describe("Restore controller", func() {
 				s.Status.VirtualMachineSnapshotContentName = &sc.Name
 				sc.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					CreationTime: timeFunc(),
-					ReadyToUse:   pointer.P(true),
+					ReadyToUse:   new(true),
 				}
 				Expect(controller.VMSnapshotInformer.GetStore().Add(s)).To(Succeed())
 				Expect(controller.VMSnapshotContentInformer.GetStore().Add(sc)).To(Succeed())
@@ -378,7 +367,7 @@ var _ = Describe("Restore controller", func() {
 				rc := r.DeepCopy()
 				rc.ResourceVersion = "1"
 				rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, expectedError),
 						newReadyCondition(corev1.ConditionFalse, expectedError),
@@ -410,7 +399,7 @@ var _ = Describe("Restore controller", func() {
 				rc := r.DeepCopy()
 				rc.ResourceVersion = "1"
 				rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "restore source and restore target are different but restore target already exists"),
 						newReadyCondition(corev1.ConditionFalse, "restore source and restore target are different but restore target already exists"),
@@ -436,7 +425,7 @@ var _ = Describe("Restore controller", func() {
 				rc := r.DeepCopy()
 				rc.ResourceVersion = "1"
 				rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Initializing VirtualMachineRestore"),
 						newReadyCondition(corev1.ConditionFalse, "Initializing VirtualMachineRestore"),
@@ -456,7 +445,7 @@ var _ = Describe("Restore controller", func() {
 				ownerRefs := r.OwnerReferences
 				r.OwnerReferences = nil
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Initializing VirtualMachineRestore"),
 						newReadyCondition(corev1.ConditionFalse, "Initializing VirtualMachineRestore"),
@@ -471,7 +460,7 @@ var _ = Describe("Restore controller", func() {
 
 				rc2 := rc.DeepCopy()
 				rc2.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "Waiting for target VM to be powered off. Please stop the restore target to proceed with restore, or the operation will fail after 5m0s"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for target VM to be powered off. Please stop the restore target to proceed with restore, or the operation will fail after 5m0s"),
@@ -495,7 +484,7 @@ var _ = Describe("Restore controller", func() {
 				ownerRefs := r.OwnerReferences
 				r.OwnerReferences = nil
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Initializing VirtualMachineRestore"),
 						newReadyCondition(corev1.ConditionFalse, "Initializing VirtualMachineRestore"),
@@ -507,7 +496,7 @@ var _ = Describe("Restore controller", func() {
 
 				rc2 := rc.DeepCopy()
 				rc2.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -548,7 +537,7 @@ var _ = Describe("Restore controller", func() {
 				rc := r.DeepCopy()
 				rc.ResourceVersion = "1"
 				rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -565,7 +554,7 @@ var _ = Describe("Restore controller", func() {
 			It("should return error if volumesnapshot doesnt exist", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -576,7 +565,7 @@ var _ = Describe("Restore controller", func() {
 				rc := r.DeepCopy()
 				rc.ResourceVersion = "1"
 				rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "missing volumeSnapshot vmsnapshot-snapshot-uid-volume-disk1"),
 						newReadyCondition(corev1.ConditionFalse, "missing volumeSnapshot vmsnapshot-snapshot-uid-volume-disk1"),
@@ -596,7 +585,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				vm := createRestoreInProgressVM()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -616,7 +605,7 @@ var _ = Describe("Restore controller", func() {
 			It("should create pvcs for both datavolume and pvc restore volumes", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -633,10 +622,8 @@ var _ = Describe("Restore controller", func() {
 				// create extra pvc
 				pvcs := createPVCsForVM(vm)
 				pvcs = append(pvcs, corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: vm.Namespace,
-						Name:      "extra-pvc",
-					},
+					Namespace: vm.Namespace,
+					Name:      "extra-pvc",
 					Spec: corev1.PersistentVolumeClaimSpec{
 						Resources: corev1.VolumeResourceRequirements{
 							Requests: corev1.ResourceList{
@@ -650,18 +637,14 @@ var _ = Describe("Restore controller", func() {
 				//add pvc volume and disk to vm
 				disk := kubevirtv1.Disk{
 					Name: "disk2",
-					DiskDevice: kubevirtv1.DiskDevice{
-						Disk: &kubevirtv1.DiskTarget{
-							Bus: kubevirtv1.DiskBusVirtio,
-						},
+					Disk: &kubevirtv1.DiskTarget{
+						Bus: kubevirtv1.DiskBusVirtio,
 					},
 				}
 				volume := kubevirtv1.Volume{
 					Name: "disk2",
-					VolumeSource: kubevirtv1.VolumeSource{
-						PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
-							PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "extra-pvc"}},
-					},
+					PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "extra-pvc"},
 				}
 				vm.Spec.Template.Spec.Domain.Devices.Disks = append(vm.Spec.Template.Spec.Domain.Devices.Disks, disk)
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, volume)
@@ -671,7 +654,7 @@ var _ = Describe("Restore controller", func() {
 				sc = createVirtualMachineSnapshotContent(s, vm, pvcs)
 				sc.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					CreationTime: timeFunc(),
-					ReadyToUse:   pointer.P(true),
+					ReadyToUse:   new(true),
 				}
 				Expect(controller.VMSnapshotContentInformer.GetStore().Add(sc)).To(Succeed())
 				pvcSize := resource.MustParse("2Gi")
@@ -692,7 +675,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				vm := createRestoreInProgressVM()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -713,7 +696,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				vm := createRestoreInProgressVM()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -734,7 +717,7 @@ var _ = Describe("Restore controller", func() {
 			It("should wait for bound", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -757,7 +740,7 @@ var _ = Describe("Restore controller", func() {
 				// to show the resulted VM has the expected run stratgey as before
 				// the restore and doesnt have both running and runstrategy
 				sc.Spec.Source.VirtualMachine.Spec.RunStrategy = nil
-				sc.Spec.Source.VirtualMachine.Spec.Running = pointer.P(true)
+				sc.Spec.Source.VirtualMachine.Spec.Running = new(true)
 				Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
 				r := createRestoreWithOwner()
@@ -802,7 +785,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.ResourceVersion = "1"
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -834,7 +817,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.ResourceVersion = "1"
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -874,10 +857,8 @@ var _ = Describe("Restore controller", func() {
 				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
 
 				dv := &cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      vm.Spec.DataVolumeTemplates[0].Name,
-						Namespace: vm.Namespace,
-					},
+					Name:      vm.Spec.DataVolumeTemplates[0].Name,
+					Namespace: vm.Namespace,
 					Status: cdiv1.DataVolumeStatus{
 						Phase: cdiv1.Succeeded,
 					},
@@ -902,7 +883,7 @@ var _ = Describe("Restore controller", func() {
 						VolumeName:                diskName,
 						PersistentVolumeClaimName: "alpine-dv", // Name is identical to the original PVC
 						VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-disk1",
-						DataVolumeName:            pointer.P("alpine-dv"),
+						DataVolumeName:            new("alpine-dv"),
 					},
 				}
 
@@ -929,7 +910,7 @@ var _ = Describe("Restore controller", func() {
 						VolumeName:                diskName,
 						PersistentVolumeClaimName: "alpine-dv", // Name is identical to the original PVC
 						VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-disk1",
-						DataVolumeName:            pointer.P(diskName),
+						DataVolumeName:            new(diskName),
 					},
 				}
 
@@ -938,12 +919,10 @@ var _ = Describe("Restore controller", func() {
 
 				// We expect the one and only PVC on that VM to get deleted, so we create it first and link it to its DV
 				dv := &cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      vm.Spec.DataVolumeTemplates[0].Name,
-						Namespace: vm.Namespace,
-						Annotations: map[string]string{
-							"test": "test",
-						},
+					Name:      vm.Spec.DataVolumeTemplates[0].Name,
+					Namespace: vm.Namespace,
+					Annotations: map[string]string{
+						"test": "test",
 					},
 					Status: cdiv1.DataVolumeStatus{
 						Phase: cdiv1.Succeeded,
@@ -1133,7 +1112,7 @@ var _ = Describe("Restore controller", func() {
 			It("should override pvcs and volumes", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -1172,10 +1151,8 @@ var _ = Describe("Restore controller", func() {
 				// create extra pvc
 				pvcs := createPVCsForVM(vm)
 				pvcs = append(pvcs, corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: vm.Namespace,
-						Name:      "extra-pvc",
-					},
+					Namespace: vm.Namespace,
+					Name:      "extra-pvc",
 					Spec: corev1.PersistentVolumeClaimSpec{
 						Resources: corev1.VolumeResourceRequirements{
 							Requests: corev1.ResourceList{
@@ -1189,18 +1166,14 @@ var _ = Describe("Restore controller", func() {
 				//add pvc volume and disk to vm
 				disk := kubevirtv1.Disk{
 					Name: "disk2",
-					DiskDevice: kubevirtv1.DiskDevice{
-						Disk: &kubevirtv1.DiskTarget{
-							Bus: kubevirtv1.DiskBusVirtio,
-						},
+					Disk: &kubevirtv1.DiskTarget{
+						Bus: kubevirtv1.DiskBusVirtio,
 					},
 				}
 				volume := kubevirtv1.Volume{
 					Name: "disk2",
-					VolumeSource: kubevirtv1.VolumeSource{
-						PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
-							PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "extra-pvc"}},
-					},
+					PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "extra-pvc"},
 				}
 				vm.Spec.Template.Spec.Domain.Devices.Disks = append(vm.Spec.Template.Spec.Domain.Devices.Disks, disk)
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, volume)
@@ -1210,7 +1183,7 @@ var _ = Describe("Restore controller", func() {
 				sc = createVirtualMachineSnapshotContent(s, vm, pvcs)
 				sc.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					CreationTime: timeFunc(),
-					ReadyToUse:   pointer.P(true),
+					ReadyToUse:   new(true),
 				}
 				Expect(controller.VMSnapshotContentInformer.GetStore().Add(sc)).To(Succeed())
 				pvcSize := resource.MustParse("2Gi")
@@ -1233,7 +1206,7 @@ var _ = Describe("Restore controller", func() {
 			It("should update PVCs and restores to have datavolumename", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "Waiting for target to be ready"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for target to be ready"),
@@ -1271,10 +1244,8 @@ var _ = Describe("Restore controller", func() {
 				// create extra pvc
 				pvcs := createPVCsForVM(vm)
 				pvcs = append(pvcs, corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: vm.Namespace,
-						Name:      "extra-pvc",
-					},
+					Namespace: vm.Namespace,
+					Name:      "extra-pvc",
 					Spec: corev1.PersistentVolumeClaimSpec{
 						VolumeName:       "volume2",
 						StorageClassName: &storageClass.Name,
@@ -1283,18 +1254,14 @@ var _ = Describe("Restore controller", func() {
 				//add pvc volume and disk to vm
 				disk := kubevirtv1.Disk{
 					Name: "disk2",
-					DiskDevice: kubevirtv1.DiskDevice{
-						Disk: &kubevirtv1.DiskTarget{
-							Bus: kubevirtv1.DiskBusVirtio,
-						},
+					Disk: &kubevirtv1.DiskTarget{
+						Bus: kubevirtv1.DiskBusVirtio,
 					},
 				}
 				volume := kubevirtv1.Volume{
 					Name: "disk2",
-					VolumeSource: kubevirtv1.VolumeSource{
-						PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
-							PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "extra-pvc"}},
-					},
+					PersistentVolumeClaim: &kubevirtv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "extra-pvc"},
 				}
 				vm.Spec.Template.Spec.Domain.Devices.Disks = append(vm.Spec.Template.Spec.Domain.Devices.Disks, disk)
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, volume)
@@ -1304,13 +1271,13 @@ var _ = Describe("Restore controller", func() {
 				sc = createVirtualMachineSnapshotContent(s, vm, pvcs)
 				sc.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					CreationTime: timeFunc(),
-					ReadyToUse:   pointer.P(true),
+					ReadyToUse:   new(true),
 				}
 				Expect(controller.VMSnapshotContentInformer.GetStore().Add(sc)).To(Succeed())
 
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -1354,7 +1321,7 @@ var _ = Describe("Restore controller", func() {
 			It("should cleanup, unlock vm and mark restore completed", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete:           pointer.P(false),
+					Complete:           new(false),
 					DeletedDataVolumes: getDeletedDataVolumes(createModifiedVM()),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Updating target spec"),
@@ -1372,10 +1339,8 @@ var _ = Describe("Restore controller", func() {
 
 				for _, n := range r.Status.DeletedDataVolumes {
 					dv := &cdiv1.DataVolume{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      n,
-							Namespace: testNamespace,
-						},
+						Name:      n,
+						Namespace: testNamespace,
 					}
 					Expect(controller.DataVolumeInformer.GetStore().Add(dv)).To(Succeed())
 				}
@@ -1392,7 +1357,7 @@ var _ = Describe("Restore controller", func() {
 
 				ur := r.DeepCopy()
 				ur.ResourceVersion = "1"
-				ur.Status.Complete = pointer.P(true)
+				ur.Status.Complete = new(true)
 				ur.Status.RestoreTime = timeFunc()
 				ur.Status.Conditions = []snapshotv1.Condition{
 					newProgressingCondition(corev1.ConditionFalse, "Operation complete"),
@@ -1416,7 +1381,7 @@ var _ = Describe("Restore controller", func() {
 			It("should complete restore", func() {
 				r := createRestoreWithOwner()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete:           pointer.P(false),
+					Complete:           new(false),
 					DeletedDataVolumes: getDeletedDataVolumes(createModifiedVM()),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Updating target status"),
@@ -1429,19 +1394,17 @@ var _ = Describe("Restore controller", func() {
 				}
 
 				vm := &kubevirtv1.VirtualMachine{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      vmName,
-						Namespace: testNamespace,
-						UID:       vmUID,
-						Annotations: map[string]string{
-							lastRestoreAnnotation: "restore-uid",
-						},
+					Name:      vmName,
+					Namespace: testNamespace,
+					UID:       vmUID,
+					Annotations: map[string]string{
+						lastRestoreAnnotation: "restore-uid",
 					},
 				}
 
 				ur := r.DeepCopy()
 				ur.ResourceVersion = "1"
-				ur.Status.Complete = pointer.P(true)
+				ur.Status.Complete = new(true)
 				ur.Status.RestoreTime = timeFunc()
 				ur.Status.Conditions = []snapshotv1.Condition{
 					newProgressingCondition(corev1.ConditionFalse, "Operation complete"),
@@ -1466,7 +1429,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.DeletionTimestamp = timeFunc()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete:           pointer.P(true),
+					Complete:           new(true),
 					DeletedDataVolumes: getDeletedDataVolumes(createModifiedVM()),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "Operation complete"),
@@ -1497,7 +1460,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.DeletionTimestamp = timeFunc()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete:           pointer.P(true),
+					Complete:           new(true),
 					DeletedDataVolumes: getDeletedDataVolumes(createModifiedVM()),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "VM restore is deleting"),
@@ -1524,7 +1487,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.DeletionTimestamp = timeFunc()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Updating target status"),
 						newReadyCondition(corev1.ConditionFalse, "Waiting for target update"),
@@ -1557,7 +1520,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.DeletionTimestamp = timeFunc()
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "VM restore is deleting"),
 						newReadyCondition(corev1.ConditionFalse, "VM restore is deleting"),
@@ -1593,11 +1556,9 @@ var _ = Describe("Restore controller", func() {
 				addRestoreVolumes := func(dvExists bool, phase cdiv1.DataVolumePhase) *int {
 					var calls *int
 					pvc := corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Namespace:   testNamespace,
-							Name:        "restore-uid-disk1",
-							Annotations: map[string]string{populatedForPVCAnnotation: "restore-uid-disk1"},
-						},
+						Namespace:   testNamespace,
+						Name:        "restore-uid-disk1",
+						Annotations: map[string]string{populatedForPVCAnnotation: "restore-uid-disk1"},
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
 						},
@@ -1607,10 +1568,8 @@ var _ = Describe("Restore controller", func() {
 					}
 					if dvExists {
 						dv := &cdiv1.DataVolume{
-							ObjectMeta: metav1.ObjectMeta{
-								Name:      "restore-uid-disk1",
-								Namespace: testNamespace,
-							},
+							Name:      "restore-uid-disk1",
+							Namespace: testNamespace,
 							Status: cdiv1.DataVolumeStatus{
 								Phase: phase,
 							},
@@ -1630,7 +1589,7 @@ var _ = Describe("Restore controller", func() {
 
 					addVirtualMachineRestore(r)
 					Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
-					updateVMCalls := pointer.P(0)
+					updateVMCalls := new(0)
 					if expecteUpdateVM {
 						updatedVM := vm.DeepCopy()
 						updatedVM.Annotations = map[string]string{lastRestoreAnnotation: "restore-uid"}
@@ -1706,7 +1665,7 @@ var _ = Describe("Restore controller", func() {
 
 				It("should return ready when backend storage is needed but not included in snapshot", func() {
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
-						Persistent: pointer.P(true),
+						Persistent: new(true),
 					}
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
@@ -1718,7 +1677,7 @@ var _ = Describe("Restore controller", func() {
 
 				It("does not panic when the original backend PVC has already been garbage-collected", func() {
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
-						Persistent: pointer.P(true),
+						Persistent: new(true),
 					}
 					snapshotVM := sc.Spec.Source.VirtualMachine
 
@@ -1737,17 +1696,15 @@ var _ = Describe("Restore controller", func() {
 								StorageClassName: &storageClassName,
 							},
 						},
-						VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 					})
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
 					// backendPVCName is deliberately not added to the PVC informer: it's already gone.
 
 					restoreBackendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      restoreBackendPVCName,
-							Namespace: testNamespace,
-						},
+						Name:      restoreBackendPVCName,
+						Namespace: testNamespace,
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
 						},
@@ -1787,11 +1744,9 @@ var _ = Describe("Restore controller", func() {
 
 					addRestoredBackendPVC := func(labels map[string]string) *corev1.PersistentVolumeClaim {
 						pvc := &corev1.PersistentVolumeClaim{
-							ObjectMeta: metav1.ObjectMeta{
-								Name:      restoredBackendPVCName,
-								Namespace: testNamespace,
-								Labels:    labels,
-							},
+							Name:      restoredBackendPVCName,
+							Namespace: testNamespace,
+							Labels:    labels,
 							Spec: corev1.PersistentVolumeClaimSpec{
 								StorageClassName: &storageClassName,
 							},
@@ -1803,7 +1758,7 @@ var _ = Describe("Restore controller", func() {
 					BeforeEach(func() {
 						r.Spec.VolumeRestorePolicy = pointer.P(snapshotv1.VolumeRestorePolicyInPlace)
 						sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
-							Persistent: pointer.P(true),
+							Persistent: new(true),
 						}
 						snapshotVM = sc.Spec.Source.VirtualMachine
 
@@ -1819,7 +1774,7 @@ var _ = Describe("Restore controller", func() {
 									StorageClassName: &storageClassName,
 								},
 							},
-							VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+							VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 						})
 						Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
@@ -1912,7 +1867,7 @@ var _ = Describe("Restore controller", func() {
 								StorageClassName: &storageClassName,
 							},
 						},
-						VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 					})
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
@@ -1925,7 +1880,7 @@ var _ = Describe("Restore controller", func() {
 
 				It("should remove backend label from original PVC and add to restore PVC when backend is in snapshot", func() {
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
-						Persistent: pointer.P(true),
+						Persistent: new(true),
 					}
 					snapshotVM := sc.Spec.Source.VirtualMachine
 
@@ -1944,17 +1899,15 @@ var _ = Describe("Restore controller", func() {
 								StorageClassName: &storageClassName,
 							},
 						},
-						VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 					})
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
 					backendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      backendPVCName,
-							Namespace: testNamespace,
-							Labels: map[string]string{
-								backendstorage.PVCPrefix: vmName,
-							},
+						Name:      backendPVCName,
+						Namespace: testNamespace,
+						Labels: map[string]string{
+							backendstorage.PVCPrefix: vmName,
 						},
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
@@ -1963,10 +1916,8 @@ var _ = Describe("Restore controller", func() {
 					Expect(controller.PVCInformer.GetStore().Add(backendPVC)).To(Succeed())
 
 					restoreBackendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      restoreBackendPVCName,
-							Namespace: testNamespace,
-						},
+						Name:      restoreBackendPVCName,
+						Namespace: testNamespace,
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
 						},
@@ -2026,17 +1977,15 @@ var _ = Describe("Restore controller", func() {
 								StorageClassName: &storageClassName,
 							},
 						},
-						VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 					})
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
 					backendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      backendPVCName,
-							Namespace: testNamespace,
-							Labels: map[string]string{
-								backendstorage.VMStateOwnerLabel: "some-owner-uid",
-							},
+						Name:      backendPVCName,
+						Namespace: testNamespace,
+						Labels: map[string]string{
+							backendstorage.VMStateOwnerLabel: "some-owner-uid",
 						},
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
@@ -2045,10 +1994,8 @@ var _ = Describe("Restore controller", func() {
 					Expect(controller.PVCInformer.GetStore().Add(backendPVC)).To(Succeed())
 
 					restoreBackendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      restoreBackendPVCName,
-							Namespace: testNamespace,
-						},
+						Name:      restoreBackendPVCName,
+						Namespace: testNamespace,
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
 						},
@@ -2077,7 +2024,7 @@ var _ = Describe("Restore controller", func() {
 
 				It("should prefer the live-resolved backend PVC over a stale name recorded in the snapshot", func() {
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
-						Persistent: pointer.P(true),
+						Persistent: new(true),
 					}
 					snapshotVM := sc.Spec.Source.VirtualMachine
 
@@ -2099,17 +2046,15 @@ var _ = Describe("Restore controller", func() {
 								StorageClassName: &storageClassName,
 							},
 						},
-						VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 					})
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
 					liveBackendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      liveBackendPVCName,
-							Namespace: testNamespace,
-							Labels: map[string]string{
-								backendstorage.PVCPrefix: vmName,
-							},
+						Name:      liveBackendPVCName,
+						Namespace: testNamespace,
+						Labels: map[string]string{
+							backendstorage.PVCPrefix: vmName,
 						},
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
@@ -2118,10 +2063,8 @@ var _ = Describe("Restore controller", func() {
 					Expect(controller.PVCInformer.GetStore().Add(liveBackendPVC)).To(Succeed())
 
 					restoreBackendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      restoreBackendPVCName,
-							Namespace: testNamespace,
-						},
+						Name:      restoreBackendPVCName,
+						Namespace: testNamespace,
 						Spec: corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
 						},
@@ -2169,7 +2112,7 @@ var _ = Describe("Restore controller", func() {
 					r.Spec.Target.Name = newVMName
 
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
-						Persistent: pointer.P(true),
+						Persistent: new(true),
 					}
 					snapshotVM := sc.Spec.Source.VirtualMachine
 
@@ -2183,23 +2126,21 @@ var _ = Describe("Restore controller", func() {
 							ObjectMeta: metav1.ObjectMeta{Name: backendPVCName, Namespace: testNamespace},
 							Spec:       corev1.PersistentVolumeClaimSpec{StorageClassName: &storageClassName},
 						},
-						VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						VolumeSnapshotName: new("vmsnapshot-snapshot-uid-volume-backend"),
 					})
 					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
 
 					backendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      backendPVCName,
-							Namespace: testNamespace,
-							Labels:    map[string]string{backendstorage.PVCPrefix: vmName},
-						},
-						Spec: corev1.PersistentVolumeClaimSpec{StorageClassName: &storageClassName},
+						Name:      backendPVCName,
+						Namespace: testNamespace,
+						Labels:    map[string]string{backendstorage.PVCPrefix: vmName},
+						Spec:      corev1.PersistentVolumeClaimSpec{StorageClassName: &storageClassName},
 					}
 					Expect(controller.PVCInformer.GetStore().Add(backendPVC)).To(Succeed())
 
 					restoreBackendPVC := &corev1.PersistentVolumeClaim{
-						ObjectMeta: metav1.ObjectMeta{Name: restoreBackendPVCName, Namespace: testNamespace},
-						Spec:       corev1.PersistentVolumeClaimSpec{StorageClassName: &storageClassName},
+						Name: restoreBackendPVCName, Namespace: testNamespace,
+						Spec: corev1.PersistentVolumeClaimSpec{StorageClassName: &storageClassName},
 					}
 					Expect(controller.PVCInformer.GetStore().Add(restoreBackendPVC)).To(Succeed())
 
@@ -2268,7 +2209,7 @@ var _ = Describe("Restore controller", func() {
 					}
 
 					Expect(vmRestore.Status.Restores).To(HaveLen(1))
-					vmRestore.Status.Restores[0].DataVolumeName = pointer.P(restoreDVName(vmRestore, vmRestore.Status.Restores[0].VolumeName, ""))
+					vmRestore.Status.Restores[0].DataVolumeName = new(restoreDVName(vmRestore, vmRestore.Status.Restores[0].VolumeName, ""))
 					pvcUpdateCalls := expectPVCUpdates(k8sClient, vmRestore)
 
 					By("Making sure right VM update occurs")
@@ -2308,7 +2249,7 @@ var _ = Describe("Restore controller", func() {
 					vmRestore.Finalizers = []string{"snapshot.kubevirt.io/vmrestore-protection"}
 					vmRestore.Spec.Target.Name = newVM.Name
 					vmRestore.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionTrue, "Initializing VirtualMachineRestore"),
 							newReadyCondition(corev1.ConditionFalse, "Initializing VirtualMachineRestore"),
@@ -2324,14 +2265,14 @@ var _ = Describe("Restore controller", func() {
 							Kind:               "VirtualMachine",
 							Name:               newVM.Name,
 							UID:                newVMUID,
-							Controller:         pointer.P(true),
-							BlockOwnerDeletion: pointer.P(true),
+							Controller:         new(true),
+							BlockOwnerDeletion: new(true),
 						},
 					}
 
 					updatedVMRestore2 := updatedVMRestore.DeepCopy()
 					updatedVMRestore2.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 							newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -2364,16 +2305,14 @@ var _ = Describe("Restore controller", func() {
 						r = createRestore()
 						r.Spec.Target.Name = "nonexistent-vm"
 						r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-							Complete: pointer.P(false),
+							Complete: new(false),
 						}
 						addVolumeRestores(r)
 
 						for _, pvc := range getRestorePVCs(r) {
 							dv := &cdiv1.DataVolume{
-								ObjectMeta: metav1.ObjectMeta{
-									Name:      pvc.Name,
-									Namespace: pvc.Namespace,
-								},
+								Name:      pvc.Name,
+								Namespace: pvc.Namespace,
 								Status: cdiv1.DataVolumeStatus{
 									Phase: cdiv1.Succeeded,
 								},
@@ -2471,7 +2410,7 @@ var _ = Describe("Restore controller", func() {
 					rc := r.DeepCopy()
 					rc.ResourceVersion = "1"
 					rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionFalse, "Waiting for target VM to be powered off. Please stop the restore target to proceed with restore"),
 							newReadyCondition(corev1.ConditionFalse, "Waiting for target VM to be powered off. Please stop the restore target to proceed with restore"),
@@ -2494,7 +2433,7 @@ var _ = Describe("Restore controller", func() {
 					rc := r.DeepCopy()
 					rc.ResourceVersion = "1"
 					rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionFalse, "Automatically stopping restore target for restore operation"),
 							newReadyCondition(corev1.ConditionFalse, "Automatically stopping restore target for restore operation"),
@@ -2523,7 +2462,7 @@ var _ = Describe("Restore controller", func() {
 					rc := r.DeepCopy()
 					rc.ResourceVersion = "1"
 					rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionFalse, "Restore target failed to be ready within 5m0s. Please power off the target VM before attempting restore"),
 							newReadyCondition(corev1.ConditionFalse, "Restore target failed to be ready within 5m0s. Please power off the target VM before attempting restore"),
@@ -2542,7 +2481,7 @@ var _ = Describe("Restore controller", func() {
 				It("default - GracePeriodAndFail - should not fail if grace period passed but target became ready", func() {
 					r := createRestoreWithOwner()
 					r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionFalse, "Waiting for target VM to be powered off. Please stop the restore target to proceed with restore, or the operation will fail after 5m0s"),
 							newReadyCondition(corev1.ConditionFalse, "Waiting for target VM to be powered off. Please stop the restore target to proceed with restore, or the operation will fail after 5m0s"),
@@ -2555,7 +2494,7 @@ var _ = Describe("Restore controller", func() {
 
 					rc := r.DeepCopy()
 					rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 							newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -2580,7 +2519,7 @@ var _ = Describe("Restore controller", func() {
 					rc := r.DeepCopy()
 					rc.ResourceVersion = "1"
 					rc.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionFalse, "Restore target VMI must be powered off before restore operation"),
 							newReadyCondition(corev1.ConditionFalse, "Restore target VMI must be powered off before restore operation"),
@@ -2601,7 +2540,7 @@ var _ = Describe("Restore controller", func() {
 					r.Spec.TargetReadinessPolicy = pointer.P(snapshotv1.VirtualMachineRestoreFailImmediate)
 					// Set up restore with failure condition already present
 					r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-						Complete: pointer.P(false),
+						Complete: new(false),
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionFalse, "Restore target VMI must be powered off before restore operation"),
 							newReadyCondition(corev1.ConditionFalse, "Restore target VMI must be powered off before restore operation"),
@@ -2625,7 +2564,7 @@ var _ = Describe("Restore controller", func() {
 				r := createRestoreWithOwner()
 				r.OwnerReferences = nil
 				r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-					Complete: pointer.P(false),
+					Complete: new(false),
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "Restore target VMI must be powered off before restore operation"),
 						newReadyCondition(corev1.ConditionFalse, "Restore target VMI must be powered off before restore operation"),
@@ -2651,7 +2590,7 @@ var _ = Describe("Restore controller", func() {
 			s.Status.VirtualMachineSnapshotContentName = &sc.Name
 			sc.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 				CreationTime: timeFunc(),
-				ReadyToUse:   pointer.P(true),
+				ReadyToUse:   new(true),
 			}
 			Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
 			Expect(controller.VMSnapshotInformer.GetStore().Add(s)).To(Succeed())
@@ -2661,7 +2600,7 @@ var _ = Describe("Restore controller", func() {
 			// Actual test
 			r := createRestoreWithOwner()
 			r.Status = &snapshotv1.VirtualMachineRestoreStatus{
-				Complete: pointer.P(false),
+				Complete: new(false),
 				Conditions: []snapshotv1.Condition{
 					newProgressingCondition(corev1.ConditionTrue, "Creating new PVCs"),
 					newReadyCondition(corev1.ConditionFalse, "Waiting for new PVCs"),
@@ -2727,7 +2666,7 @@ var _ = Describe("Restore controller", func() {
 				vmSnapshotContent = createVirtualMachineSnapshotContent(vmSnapshot, originalVM, nil)
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					CreationTime: timeFunc(),
-					ReadyToUse:   pointer.P(true),
+					ReadyToUse:   new(true),
 				}
 
 				vmSnapshot.Status.VirtualMachineSnapshotContentName = &vmSnapshotContent.Name
@@ -3361,13 +3300,7 @@ func expectDataVolumeDeletes(client *cdifake.Clientset, names []string) *int {
 		Expect(ok).To(BeTrue())
 
 		dvName := a.GetName()
-		found := false
-		for _, name := range names {
-			if name == dvName {
-				found = true
-				break
-			}
-		}
+		found := slices.Contains(names, dvName)
 		Expect(found).To(BeTrue())
 
 		calls++
@@ -3416,18 +3349,18 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		pvcInformer, _ := testutils.NewFakeInformerFor(&corev1.PersistentVolumeClaim{})
 		for _, vr := range restores {
 			Expect(pvcInformer.GetStore().Add(&corev1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{Name: vr.PersistentVolumeClaimName, Namespace: testNamespace},
+				Name: vr.PersistentVolumeClaimName, Namespace: testNamespace,
 				Spec: corev1.PersistentVolumeClaimSpec{
 					AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
-					StorageClassName: pointer.P("rwo-sc"),
+					StorageClassName: new("rwo-sc"),
 				},
 			})).To(Succeed())
 		}
 		return &vmRestoreTarget{
 			controller: &VMRestoreController{Recorder: record.NewFakeRecorder(10), ClusterConfig: config, PVCInformer: pvcInformer},
 			vmRestore: &snapshotv1.VirtualMachineRestore{
-				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
-				Status:     &snapshotv1.VirtualMachineRestoreStatus{Restores: restores},
+				Namespace: testNamespace,
+				Status:    &snapshotv1.VirtualMachineRestoreStatus{Restores: restores},
 			},
 		}
 	}
@@ -3437,7 +3370,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 	}
 
 	newVMWithSource := func(name string) *kubevirtv1.VirtualMachine {
-		vm := &kubevirtv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: name}}
+		vm := &kubevirtv1.VirtualMachine{Name: name}
 		vm.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{
 			Spec: kubevirtv1.VirtualMachineInstanceSpec{
 				VirtualMachineState: &kubevirtv1.VirtualMachineStateSpec{
@@ -3455,7 +3388,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		}})
 		newVM := newVMWithSource(vmName)
 
-		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}})).To(Succeed())
+		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{Name: vmName})).To(Succeed())
 
 		Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).To(Equal(restoredPVC))
 	})
@@ -3465,7 +3398,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 			VolumeName:                storageutils.BackendPVCVolumeName(vmName),
 			PersistentVolumeClaimName: restoredPVC,
 		}})
-		newVM := &kubevirtv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}}
+		newVM := &kubevirtv1.VirtualMachine{Name: vmName}
 		newVM.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{
 			Spec: kubevirtv1.VirtualMachineInstanceSpec{
 				VirtualMachineState: &kubevirtv1.VirtualMachineStateSpec{
@@ -3474,7 +3407,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 			},
 		}
 
-		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}})).To(Succeed())
+		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{Name: vmName})).To(Succeed())
 
 		Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).To(Equal(restoredPVC))
 		Expect(newVM.Spec.Template.Spec.VirtualMachineState.VolumeClaimTemplate).ToNot(BeNil())
@@ -3484,7 +3417,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		target := newTarget(nil)
 		newVM := newVMWithSource(vmName)
 
-		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}})).To(Succeed())
+		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{Name: vmName})).To(Succeed())
 
 		Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).To(Equal(originalPVC))
 	})
@@ -3494,7 +3427,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		newVM := newVMWithSource(newVMName)
 		newVM.Spec.Template.Spec.VirtualMachineState.VolumeClaimTemplate = &corev1.PersistentVolumeClaimTemplate{}
 
-		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}})).To(Succeed())
+		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{Name: vmName})).To(Succeed())
 
 		Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source).To(BeNil())
 		Expect(target.controller.Recorder.(*record.FakeRecorder).Events).To(Receive(ContainSubstring(restoreVMStateNotCapturedEvent)))
@@ -3504,7 +3437,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		target := newTarget(nil)
 		newVM := newVMWithSource(newVMName)
 
-		err := target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}})
+		err := target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{Name: vmName})
 
 		Expect(err).To(HaveOccurred())
 	})
@@ -3514,18 +3447,18 @@ var _ = Describe("restoreVirtualMachineState", func() {
 		newVM := &kubevirtv1.VirtualMachine{}
 		newVM.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{}
 
-		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: vmName}})).To(Succeed())
+		Expect(target.restoreVirtualMachineState(newVM, &snapshotv1.VirtualMachine{Name: vmName})).To(Succeed())
 		Expect(newVM.Spec.Template.Spec.VirtualMachineState).To(BeNil())
 	})
 
 	// Legacy source: implicit backend storage, no VirtualMachineState.
 	legacySnapshotVM := func(name string) *snapshotv1.VirtualMachine {
-		vm := &snapshotv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: name}}
+		vm := &snapshotv1.VirtualMachine{Name: name}
 		vm.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{
 			Spec: kubevirtv1.VirtualMachineInstanceSpec{
 				Domain: kubevirtv1.DomainSpec{
 					Devices: kubevirtv1.Devices{
-						TPM: &kubevirtv1.TPMDevice{Persistent: pointer.P(true)},
+						TPM: &kubevirtv1.TPMDevice{Persistent: new(true)},
 					},
 				},
 			},
@@ -3534,7 +3467,7 @@ var _ = Describe("restoreVirtualMachineState", func() {
 	}
 
 	newVMNoState := func(name string) *kubevirtv1.VirtualMachine {
-		vm := &kubevirtv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: name}}
+		vm := &kubevirtv1.VirtualMachine{Name: name}
 		vm.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{}
 		return vm
 	}
@@ -3609,7 +3542,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 	newVMRestore := func() *snapshotv1.VirtualMachineRestore {
 		groupName := "kubevirt.io"
 		return &snapshotv1.VirtualMachineRestore{
-			ObjectMeta: metav1.ObjectMeta{Name: "restore", Namespace: restoreNS},
+			Name: "restore", Namespace: restoreNS,
 			Spec: snapshotv1.VirtualMachineRestoreSpec{
 				Target: corev1.TypedLocalObjectReference{APIGroup: &groupName, Kind: "VirtualMachine", Name: targetVMName},
 			},
@@ -3617,7 +3550,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 	}
 
 	newTarget := func() *vmRestoreTarget {
-		vm := &kubevirtv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: targetVMName, Namespace: restoreNS}}
+		vm := &kubevirtv1.VirtualMachine{Name: targetVMName, Namespace: restoreNS}
 		vm.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{
 			Spec: kubevirtv1.VirtualMachineInstanceSpec{
 				VirtualMachineState: &kubevirtv1.VirtualMachineStateSpec{
@@ -3631,11 +3564,9 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 	It("does not delete a source-adopted PVC marked for cleanup", func() {
 		vmRestore := newVMRestore()
 		adoptedPVC := &corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "adopted-pvc",
-				Namespace: restoreNS,
-				Labels:    map[string]string{restoreCleanupBackendPVCLabel: getCleanupLabelValue(vmRestore)},
-			},
+			Name:      "adopted-pvc",
+			Namespace: restoreNS,
+			Labels:    map[string]string{restoreCleanupBackendPVCLabel: getCleanupLabelValue(vmRestore)},
 		}
 		_, err := k8sClient.CoreV1().PersistentVolumeClaims(restoreNS).Create(context.Background(), adoptedPVC, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
@@ -3649,13 +3580,11 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 	It("deletes a controller-owned PVC marked for cleanup", func() {
 		vmRestore := newVMRestore()
 		ownedPVC := &corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "owned-pvc",
-				Namespace: restoreNS,
-				Labels:    map[string]string{restoreCleanupBackendPVCLabel: getCleanupLabelValue(vmRestore)},
-				OwnerReferences: []metav1.OwnerReference{
-					{Kind: "VirtualMachine", Name: targetVMName, UID: "vm-uid", Controller: pointer.P(true)},
-				},
+			Name:      "owned-pvc",
+			Namespace: restoreNS,
+			Labels:    map[string]string{restoreCleanupBackendPVCLabel: getCleanupLabelValue(vmRestore)},
+			OwnerReferences: []metav1.OwnerReference{
+				{Kind: "VirtualMachine", Name: targetVMName, UID: "vm-uid", Controller: new(true)},
 			},
 		}
 		_, err := k8sClient.CoreV1().PersistentVolumeClaims(restoreNS).Create(context.Background(), ownedPVC, metav1.CreateOptions{})

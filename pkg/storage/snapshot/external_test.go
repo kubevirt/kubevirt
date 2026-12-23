@@ -59,7 +59,7 @@ const (
 var _ = Describe("Overlay scratch volume", func() {
 	overlaySnapshot := func(deadline *metav1.Duration, override *resource.Quantity) *snapshotv1.VirtualMachineSnapshot {
 		return &snapshotv1.VirtualMachineSnapshot{
-			ObjectMeta: metav1.ObjectMeta{Name: "snapshot", Namespace: testNamespace},
+			Name: "snapshot", Namespace: testNamespace,
 			Spec: snapshotv1.VirtualMachineSnapshotSpec{
 				FailureDeadline:    deadline,
 				OverlayScratchSize: override,
@@ -89,15 +89,13 @@ var _ = Describe("Overlay scratch volume", func() {
 		}
 
 		return &snapshotv1.VirtualMachineSnapshotContent{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "vmsnapshot-content",
-				Namespace: testNamespace,
-				UID:       overlayContentUID,
-			},
+			Name:      "vmsnapshot-content",
+			Namespace: testNamespace,
+			UID:       overlayContentUID,
 			Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 				Source: snapshotv1.SourceSpec{
 					VirtualMachine: &snapshotv1.VirtualMachine{
-						ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: testNamespace},
+						Name: "vm", Namespace: testNamespace,
 						Spec: v1.VirtualMachineSpec{
 							Template: &v1.VirtualMachineInstanceTemplateSpec{
 								Spec: v1.VirtualMachineInstanceSpec{Volumes: volumes},
@@ -223,7 +221,7 @@ var _ = Describe("Overlay scratch volume", func() {
 			controller = &VMSnapshotController{Client: virtClient}
 			content = overlayContent(volumeBackup("disk1", "10Gi", nil))
 			vmi = &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: testNamespace, UID: overlayVMIUID, ResourceVersion: "1"},
+				Name: "vm", Namespace: testNamespace, UID: overlayVMIUID, ResourceVersion: "1",
 			}
 		})
 
@@ -312,10 +310,10 @@ var _ = Describe("Overlay scratch volume", func() {
 				Expect(pvcInformer.GetStore().Add(pvc)).To(Succeed())
 			}
 
-			content = overlayContent(volumeBackup("disk1", "10Gi", pointer.P("golden-class")))
+			content = overlayContent(volumeBackup("disk1", "10Gi", new("golden-class")))
 			vmSnapshot = overlaySnapshot(nil, nil)
 			vmi = &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: testNamespace, UID: overlayVMIUID},
+				Name: "vm", Namespace: testNamespace, UID: overlayVMIUID,
 			}
 		})
 
@@ -339,8 +337,8 @@ var _ = Describe("Overlay scratch volume", func() {
 				Kind:               "VirtualMachineSnapshotContent",
 				Name:               content.Name,
 				UID:                content.UID,
-				Controller:         pointer.P(true),
-				BlockOwnerDeletion: pointer.P(true),
+				Controller:         new(true),
+				BlockOwnerDeletion: new(true),
 			}))
 
 			testutils.ExpectEvent(recorder, scratchPVCCreateEvent)
@@ -414,7 +412,7 @@ var _ = Describe("Overlay scratch volume", func() {
 
 			// The deletion request is held by our finalizer, so dropping it is all
 			// that is left to do and a second delete would be noise.
-			pvc.DeletionTimestamp = pointer.P(metav1.Now())
+			pvc.DeletionTimestamp = new(metav1.Now())
 			k8sClient.Fake.PrependReactor("delete", "persistentvolumeclaims", func(testing.Action) (bool, runtime.Object, error) {
 				Fail("a volume that is already being deleted was deleted again")
 				return true, nil, nil
@@ -483,18 +481,16 @@ var _ = Describe("Overlay scratch volume", func() {
 
 	Context("ownership", func() {
 		scratch := &corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Annotations: map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(overlayVMIUID)},
-			},
+			Annotations: map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(overlayVMIUID)},
 		}
 
 		It("should recognise the launcher that made the overlays", func() {
-			vmi := &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{UID: overlayVMIUID}}
+			vmi := &v1.VirtualMachineInstance{UID: overlayVMIUID}
 			Expect(overlaysOwnedByRunningVMI(scratch, vmi)).To(BeTrue())
 		})
 
 		It("should not recognise a launcher that never saw them", func() {
-			vmi := &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{UID: "a-newer-vmi"}}
+			vmi := &v1.VirtualMachineInstance{UID: "a-newer-vmi"}
 			Expect(overlaysOwnedByRunningVMI(scratch, vmi)).To(BeFalse())
 			Expect(overlaysOwnedByRunningVMI(scratch, nil)).To(BeFalse())
 		})
@@ -542,7 +538,7 @@ var _ = Describe("Overlay scratch volume", func() {
 			}
 
 			vmi = &v1.VirtualMachineInstance{
-				ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: testNamespace, UID: overlayVMIUID},
+				Name: "vm", Namespace: testNamespace, UID: overlayVMIUID,
 				Status: v1.VirtualMachineInstanceStatus{
 					Conditions: []v1.VirtualMachineInstanceCondition{{
 						Type:   v1.VirtualMachineInstanceAgentConnected,
@@ -557,15 +553,13 @@ var _ = Describe("Overlay scratch volume", func() {
 
 			addScratch = func() *corev1.PersistentVolumeClaim {
 				pvc := &corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:            scratchPVCName(content),
-						Namespace:       testNamespace,
-						UID:             "scratch-uid",
-						ResourceVersion: "1",
-						OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: pointer.P(true)}},
-						Annotations:     map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(overlayVMIUID)},
-						Finalizers:      []string{overlayScratchFinalizer},
-					},
+					Name:            scratchPVCName(content),
+					Namespace:       testNamespace,
+					UID:             "scratch-uid",
+					ResourceVersion: "1",
+					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: new(true)}},
+					Annotations:     map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(overlayVMIUID)},
+					Finalizers:      []string{overlayScratchFinalizer},
 				}
 				_, err := k8sClient.CoreV1().PersistentVolumeClaims(testNamespace).Create(context.Background(), pvc, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -579,9 +573,9 @@ var _ = Describe("Overlay scratch volume", func() {
 		mountScratch := func() {
 			vmi.Annotations = map[string]string{storagetypes.OverlaySnapshotReferenceAnnotation: `{"contentUID":"` + string(content.UID) + `","scratchPVCUID":"scratch-uid"}`}
 			vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{
-				Name:                              scratchPVCName(content),
-				PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: scratchPVCName(content)},
-				Type:                              pointer.P(v1.SnapshotOverlay),
+				Name:      scratchPVCName(content),
+				ClaimName: scratchPVCName(content),
+				Type:      pointer.P(v1.SnapshotOverlay),
 			}}
 			vmi.Status.VolumeStatus = []v1.VolumeStatus{{
 				Name:          scratchPVCName(content),
@@ -747,7 +741,7 @@ var _ = Describe("Overlay scratch volume", func() {
 			})
 
 			It("should retry preparation after a diagnostic content error", func() {
-				content.Status.Error = &snapshotv1.Error{Message: pointer.P("temporary preparation error")}
+				content.Status.Error = &snapshotv1.Error{Message: new("temporary preparation error")}
 				mountScratch()
 				addVMI()
 				addScratch()
@@ -806,7 +800,7 @@ var _ = Describe("Overlay scratch volume", func() {
 				vmSnapshot.Spec.FailureDeadline = &metav1.Duration{}
 				vmSnapshot.Status = &snapshotv1.VirtualMachineSnapshotStatus{Phase: snapshotv1.InProgress}
 				content.Spec.VirtualMachineSnapshotName = &vmSnapshot.Name
-				content.Spec.VolumeBackups[0].VolumeSnapshotName = pointer.P("vs-disk1")
+				content.Spec.VolumeBackups[0].VolumeSnapshotName = new("vs-disk1")
 				snapshots = kubevirtfake.NewSimpleClientset(vmSnapshot, content)
 				client := controller.Client.(*kubecli.MockKubevirtClient)
 				client.EXPECT().VirtualMachineSnapshot(testNamespace).Return(snapshots.SnapshotV1beta1().VirtualMachineSnapshots(testNamespace)).AnyTimes()
@@ -826,9 +820,8 @@ var _ = Describe("Overlay scratch volume", func() {
 			}
 
 			It("should not prepare a capture after source VM deletion starts", func() {
-				vm := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{
-					Name: vmi.Name, Namespace: testNamespace, UID: "source-vm-uid", DeletionTimestamp: currentTime(),
-				}}
+				vm := &v1.VirtualMachine{
+					Name: vmi.Name, Namespace: testNamespace, UID: "source-vm-uid", DeletionTimestamp: currentTime()}
 				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
 				addVMI()
 				Expect(reconcile()).To(Succeed())
@@ -1306,16 +1299,16 @@ var _ = Describe("Overlay scratch volume", func() {
 		Context("cleanup safety", func() {
 			DescribeTable("should release interrupted overlays only after a matching successful restore", func(state string) {
 				content.Spec.Source.VirtualMachine.UID = "vm-uid"
-				vm := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: "vm", Namespace: testNamespace, UID: "vm-uid"}, Spec: content.Spec.Source.VirtualMachine.Spec}
+				vm := &v1.VirtualMachine{Name: "vm", Namespace: testNamespace, UID: "vm-uid", Spec: content.Spec.Source.VirtualMachine.Spec}
 				vm.Status.Conditions = []v1.VirtualMachineCondition{{Type: v1.VirtualMachineManualRecoveryRequired, Status: corev1.ConditionTrue, Reason: "UncommittedOverlays"}}
-				vm.Spec.Template.Spec.Volumes = []v1.Volume{{Name: "disk1", VolumeSource: v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "restored-pvc"}}}}}
-				r := &snapshotv1.VirtualMachineRestore{ObjectMeta: metav1.ObjectMeta{Name: "restore", Namespace: testNamespace, UID: "restore-uid", OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachine", UID: vm.UID, Controller: pointer.P(true)}}}, Status: &snapshotv1.VirtualMachineRestoreStatus{Complete: pointer.P(true), Restores: []snapshotv1.VolumeRestore{{VolumeName: "disk1", PersistentVolumeClaimName: "restored-pvc"}}}}
+				vm.Spec.Template.Spec.Volumes = []v1.Volume{{Name: "disk1", PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{ClaimName: "restored-pvc"}}}
+				r := &snapshotv1.VirtualMachineRestore{Name: "restore", Namespace: testNamespace, UID: "restore-uid", OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachine", UID: vm.UID, Controller: new(true)}}, Status: &snapshotv1.VirtualMachineRestoreStatus{Complete: new(true), Restores: []snapshotv1.VolumeRestore{{VolumeName: "disk1", PersistentVolumeClaimName: "restored-pvc"}}}}
 				setLastRestoreAnnotation(r, vm)
 				switch state {
 				case "incomplete", "cancelled", "failed":
-					r.Status.Complete = pointer.P(false)
+					r.Status.Complete = new(false)
 					if state == "cancelled" {
-						r.DeletionTimestamp = pointer.P(metav1.Now())
+						r.DeletionTimestamp = new(metav1.Now())
 					}
 					if state == "failed" {
 						r.Status.Conditions = []snapshotv1.Condition{newFailureCondition(corev1.ConditionTrue, "Restore failed")}
@@ -1329,10 +1322,10 @@ var _ = Describe("Overlay scratch volume", func() {
 				case "unrestored disk":
 					vm.Spec.Template.Spec.Volumes[0].PersistentVolumeClaim.ClaimName = content.Spec.VolumeBackups[0].PersistentVolumeClaim.Name
 				case "manual commit", "manual commit in use":
-					r.Status.Complete = pointer.P(false)
+					r.Status.Complete = new(false)
 					vm.Annotations[storagetypes.OverlaysCommittedAnnotation] = "scratch-uid"
 				case "manual commit of another scratch":
-					r.Status.Complete = pointer.P(false)
+					r.Status.Complete = new(false)
 					vm.Annotations[storagetypes.OverlaysCommittedAnnotation] = "another-scratch-uid"
 				}
 				controller.VMInformer, _ = testutils.NewFakeInformerFor(vm)
@@ -1342,7 +1335,7 @@ var _ = Describe("Overlay scratch volume", func() {
 				vmiInterface.EXPECT().Get(context.Background(), vm.Name, metav1.GetOptions{}).Return(nil, k8serrors.NewNotFound(v1.Resource("virtualmachineinstances"), vm.Name)).AnyTimes()
 				pvc := addScratch()
 				if state == "scratch in use" || state == "manual commit in use" {
-					pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "consumer", Namespace: testNamespace}, Spec: corev1.PodSpec{Volumes: []corev1.Volume{{VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvc.Name}}}}}}
+					pod := &corev1.Pod{Name: "consumer", Namespace: testNamespace, Spec: corev1.PodSpec{Volumes: []corev1.Volume{{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: pvc.Name}}}}}
 					Expect(k8sClient.Tracker().Add(pod)).To(Succeed())
 				}
 				done, err := controller.removeScratchVolume(content)
@@ -1391,12 +1384,11 @@ var _ = Describe("Overlay scratch volume", func() {
 
 			It("should release a manually committed scratch volume of a VMI that stopped", func() {
 				content.Spec.Source.VirtualMachine.UID = "vm-uid"
-				vm := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{
+				vm := &v1.VirtualMachine{
 					Name:        "vm",
 					Namespace:   testNamespace,
 					UID:         "vm-uid",
-					Annotations: map[string]string{storagetypes.OverlaysCommittedAnnotation: "scratch-uid"},
-				}}
+					Annotations: map[string]string{storagetypes.OverlaysCommittedAnnotation: "scratch-uid"}}
 				controller.VMInformer, _ = testutils.NewFakeInformerFor(vm)
 				Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
 				mountScratch()
@@ -1590,9 +1582,8 @@ var _ = Describe("Overlay scratch volume", func() {
 				BeforeEach(func() {
 					controller.VMInformer, _ = testutils.NewFakeInformerFor(&v1.VirtualMachine{})
 					content.Spec.Source.VirtualMachine.UID = "source-vm-uid"
-					vm = &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{
-						Name: vmi.Name, Namespace: testNamespace, UID: "source-vm-uid", DeletionTimestamp: currentTime(),
-					}}
+					vm = &v1.VirtualMachine{
+						Name: vmi.Name, Namespace: testNamespace, UID: "source-vm-uid", DeletionTimestamp: currentTime()}
 					Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
 				})
 
@@ -1668,11 +1659,11 @@ var _ = Describe("Overlay scratch volume", func() {
 				DescribeTable("should wait for pods that can still use scratch", func(launcher bool) {
 					addScratch()
 					expectNoVMI()
-					pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "old-writer", Namespace: testNamespace, DeletionTimestamp: currentTime()}, Status: corev1.PodStatus{Phase: corev1.PodRunning}}
+					pod := &corev1.Pod{Name: "old-writer", Namespace: testNamespace, DeletionTimestamp: currentTime(), Status: corev1.PodStatus{Phase: corev1.PodRunning}}
 					if launcher {
 						pod.Labels = map[string]string{v1.CreatedByLabel: string(overlayVMIUID)}
 					} else {
-						pod.Spec.Volumes = []corev1.Volume{{Name: "scratch", VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: scratchPVCName(content)}}}}
+						pod.Spec.Volumes = []corev1.Volume{{Name: "scratch", PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: scratchPVCName(content)}}}
 					}
 					_, err := k8sClient.CoreV1().Pods(testNamespace).Create(context.Background(), pod, metav1.CreateOptions{})
 					Expect(err).ToNot(HaveOccurred())
@@ -1752,10 +1743,10 @@ var _ = Describe("Overlay scratch volume", func() {
 
 	It("should wake both snapshot and content on a scratch PVC event", func() {
 		content := overlayContent()
-		content.Spec.VirtualMachineSnapshotName = pointer.P("snapshot")
+		content.Spec.VirtualMachineSnapshotName = new("snapshot")
 		contentInformer, _ := testutils.NewFakeInformerFor(content)
 		vmInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachine{})
-		Expect(vmInformer.AddIndexers(cache.Indexers{"pvc": func(interface{}) ([]string, error) { return nil, nil }})).To(Succeed())
+		Expect(vmInformer.AddIndexers(cache.Indexers{"pvc": func(any) ([]string, error) { return nil, nil }})).To(Succeed())
 		ctrl := &VMSnapshotController{
 			VMSnapshotContentInformer: contentInformer, VMInformer: vmInformer,
 			vmSnapshotQueue:        workqueue.NewTypedRateLimitingQueue[string](workqueue.DefaultTypedControllerRateLimiter[string]()),
@@ -1766,9 +1757,8 @@ var _ = Describe("Overlay scratch volume", func() {
 		DeferCleanup(ctrl.vmSnapshotContentQueue.ShutDown)
 		DeferCleanup(ctrl.vmSnapshotStatusQueue.ShutDown)
 		Expect(contentInformer.GetStore().Add(content)).To(Succeed())
-		pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: scratchPVCName(content), Namespace: testNamespace,
-			OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: pointer.P(true)}},
-		}}
+		pvc := &corev1.PersistentVolumeClaim{Name: scratchPVCName(content), Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: new(true)}}}
 		ctrl.handlePVC(pvc)
 		Expect(ctrl.vmSnapshotContentQueue.Len()).To(Equal(1))
 		Expect(ctrl.vmSnapshotQueue.Len()).To(Equal(1))

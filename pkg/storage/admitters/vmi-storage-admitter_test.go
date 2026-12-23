@@ -29,14 +29,14 @@ import (
 var _ = Describe("WarnDeprecatedMemoryDumpVolumes", func() {
 	It("should warn about each MemoryDump volume", func() {
 		spec := &v1.VirtualMachineInstanceSpec{Volumes: []v1.Volume{
-			{Name: "disk", VolumeSource: v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "disk"},
-			}}},
-			{Name: "dump", VolumeSource: v1.VolumeSource{MemoryDump: &v1.MemoryDumpVolumeSource{
+			{Name: "disk", PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+				ClaimName: "disk",
+			}},
+			{Name: "dump", MemoryDump: &v1.MemoryDumpVolumeSource{
 				PersistentVolumeClaimVolumeSource: v1.PersistentVolumeClaimVolumeSource{
 					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "dump"},
 				},
-			}}},
+			}},
 		}}
 
 		Expect(WarnDeprecatedMemoryDumpVolumes(k8sfield.NewPath("spec"), spec)).To(ConsistOf(

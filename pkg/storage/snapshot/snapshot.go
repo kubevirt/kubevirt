@@ -542,9 +542,9 @@ func (ctrl *VMSnapshotController) updateVMSnapshotContent(content *snapshotv1.Vi
 					if err := source.Freeze(); err != nil {
 						contentCpy.Status.Error = &snapshotv1.Error{
 							Time:    currentTime(),
-							Message: pointer.P(err.Error()),
+							Message: new(err.Error()),
 						}
-						contentCpy.Status.ReadyToUse = pointer.P(false)
+						contentCpy.Status.ReadyToUse = new(false)
 						// Retry again in 5 seconds
 						return 5 * time.Second, ctrl.updateVmSnapshotContentStatus(content, contentCpy)
 					}
@@ -617,7 +617,7 @@ func (ctrl *VMSnapshotController) updateVMSnapshotContent(content *snapshotv1.Vi
 				contentCpy.Status.CreationTime = nil
 				contentCpy.Status.Error = &snapshotv1.Error{
 					Time:    currentTime(),
-					Message: pointer.P(err.Error()),
+					Message: new(err.Error()),
 				}
 				return 5 * time.Second, ctrl.updateVmSnapshotContentStatus(content, contentCpy)
 			}
@@ -690,21 +690,19 @@ func (ctrl *VMSnapshotController) createVolumeSnapshot(
 
 	t := true
 	snapshot := &vsv1.VolumeSnapshot{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: *volumeBackup.VolumeSnapshotName,
-			Labels: map[string]string{
-				snapshotSourceNameLabel:      content.Spec.Source.VirtualMachine.Name,
-				snapshotSourceNamespaceLabel: content.Spec.Source.VirtualMachine.Namespace,
-			},
-			OwnerReferences: []metav1.OwnerReference{
-				{
-					APIVersion:         snapshotv1.SchemeGroupVersion.String(),
-					Kind:               "VirtualMachineSnapshotContent",
-					Name:               content.Name,
-					UID:                content.UID,
-					Controller:         &t,
-					BlockOwnerDeletion: &t,
-				},
+		Name: *volumeBackup.VolumeSnapshotName,
+		Labels: map[string]string{
+			snapshotSourceNameLabel:      content.Spec.Source.VirtualMachine.Name,
+			snapshotSourceNamespaceLabel: content.Spec.Source.VirtualMachine.Namespace,
+		},
+		OwnerReferences: []metav1.OwnerReference{
+			{
+				APIVersion:         snapshotv1.SchemeGroupVersion.String(),
+				Kind:               "VirtualMachineSnapshotContent",
+				Name:               content.Name,
+				UID:                content.UID,
+				Controller:         &t,
+				BlockOwnerDeletion: &t,
 			},
 		},
 		Spec: vsv1.VolumeSnapshotSpec{
@@ -799,11 +797,9 @@ func (ctrl *VMSnapshotController) createContent(vmSnapshot *snapshotv1.VirtualMa
 		return err
 	}
 	content := &snapshotv1.VirtualMachineSnapshotContent{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       GetVMSnapshotContentName(vmSnapshot),
-			Namespace:  vmSnapshot.Namespace,
-			Finalizers: []string{vmSnapshotContentFinalizer},
-		},
+		Name:       GetVMSnapshotContentName(vmSnapshot),
+		Namespace:  vmSnapshot.Namespace,
+		Finalizers: []string{vmSnapshotContentFinalizer},
 		Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 			VirtualMachineSnapshotName: &vmSnapshot.Name,
 			Source:                     sourceSpec,

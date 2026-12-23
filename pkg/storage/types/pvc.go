@@ -22,11 +22,11 @@ package types
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 
 	virtv1 "kubevirt.io/api/core/v1"
@@ -71,21 +71,11 @@ func IsPVCBlock(volumeMode *k8sv1.PersistentVolumeMode) bool {
 }
 
 func HasSharedAccessMode(accessModes []k8sv1.PersistentVolumeAccessMode) bool {
-	for _, accessMode := range accessModes {
-		if accessMode == k8sv1.ReadWriteMany {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(accessModes, k8sv1.ReadWriteMany)
 }
 
 func IsReadOnlyAccessMode(accessModes []k8sv1.PersistentVolumeAccessMode) bool {
-	for _, accessMode := range accessModes {
-		if accessMode == k8sv1.ReadOnlyMany {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(accessModes, k8sv1.ReadOnlyMany)
 }
 
 func IsReadWriteOnceAccessMode(accessModes []k8sv1.PersistentVolumeAccessMode) bool {
@@ -253,10 +243,8 @@ func VolumeReadyToAttachToNode(namespace string, volume virtv1.Volume, dataVolum
 
 func RenderPVC(size *resource.Quantity, claimName, namespace, storageClass, accessMode string, blockVolume bool) *k8sv1.PersistentVolumeClaim {
 	pvc := &k8sv1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      claimName,
-			Namespace: namespace,
-		},
+		Name:      claimName,
+		Namespace: namespace,
 		Spec: k8sv1.PersistentVolumeClaimSpec{
 			Resources: k8sv1.VolumeResourceRequirements{
 				Requests: k8sv1.ResourceList{

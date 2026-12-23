@@ -93,11 +93,9 @@ var _ = Describe("Backend Storage", func() {
 
 		It("Should return the default storage class when VMStateStorageClass is not set", func() {
 			By("Creating 5 storage classes with one default")
-			for i := 0; i < 5; i++ {
+			for i := range 5 {
 				sc := storagev1.StorageClass{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Name: fmt.Sprintf("sc%d", i),
-					},
+					Name: fmt.Sprintf("sc%d", i),
 				}
 				if i == 3 {
 					sc.Annotations = map[string]string{"storageclass.kubernetes.io/is-default-class": "true"}
@@ -121,9 +119,7 @@ var _ = Describe("Backend Storage", func() {
 		BeforeEach(func() {
 			By("Creating a storage profile with no access/volume mode")
 			sp := &cdiv1.StorageProfile{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name: "nomode",
-				},
+				Name: "nomode",
 				Spec: cdiv1.StorageProfileSpec{},
 				Status: cdiv1.StorageProfileStatus{
 					ClaimPropertySets: []cdiv1.ClaimPropertySet{},
@@ -190,22 +186,18 @@ var _ = Describe("Backend Storage", func() {
 			k8sClient = k8sfake.NewSimpleClientset()
 			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			vmi = &virtv1.VirtualMachineInstance{
-				ObjectMeta: k8smetav1.ObjectMeta{Name: vmiName, Namespace: nsName, UID: "vmi-uid"},
+				Name: vmiName, Namespace: nsName, UID: "vmi-uid",
 			}
 			sourcePVC := &v1.PersistentVolumeClaim{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:   sourcePVCName,
-					Labels: map[string]string{"persistent-state-for": vmiName},
-					OwnerReferences: []k8smetav1.OwnerReference{
-						{Kind: "VirtualMachineInstance", Name: vmiName, UID: "vmi-uid", Controller: pointer.P(true)},
-					},
+				Name:   sourcePVCName,
+				Labels: map[string]string{"persistent-state-for": vmiName},
+				OwnerReferences: []k8smetav1.OwnerReference{
+					{Kind: "VirtualMachineInstance", Name: vmiName, UID: "vmi-uid", Controller: new(true)},
 				},
 			}
 			targetPVC := &v1.PersistentVolumeClaim{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:   targetPVCName,
-					Labels: map[string]string{"kubevirt.io/migrationName": migrationName},
-				},
+				Name:   targetPVCName,
+				Labels: map[string]string{"kubevirt.io/migrationName": migrationName},
 			}
 			pvc, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(), sourcePVC, k8smetav1.CreateOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -216,10 +208,8 @@ var _ = Describe("Backend Storage", func() {
 			err = pvcStore.Add(pvc)
 			Expect(err).NotTo(HaveOccurred())
 			migration = &virtv1.VirtualMachineInstanceMigration{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      migrationName,
-					Namespace: nsName,
-				},
+				Name:      migrationName,
+				Namespace: nsName,
 				Spec: virtv1.VirtualMachineInstanceMigrationSpec{
 					VMIName: vmiName,
 				},
@@ -258,7 +248,7 @@ var _ = Describe("Backend Storage", func() {
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			sourcePVC.OwnerReferences = []k8smetav1.OwnerReference{
-				{Kind: "DataVolume", Name: "unrelated-dv", UID: "dv-uid", Controller: pointer.P(true)},
+				{Kind: "DataVolume", Name: "unrelated-dv", UID: "dv-uid", Controller: new(true)},
 			}
 			sourcePVC, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Update(context.TODO(), sourcePVC, k8smetav1.UpdateOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -272,12 +262,12 @@ var _ = Describe("Backend Storage", func() {
 		})
 		It("Should remove a source PVC owned by the VM that owns this VMI", func() {
 			vmi.OwnerReferences = []k8smetav1.OwnerReference{
-				{Kind: "VirtualMachine", Name: "vm", UID: "vm-uid", Controller: pointer.P(true)},
+				{Kind: "VirtualMachine", Name: "vm", UID: "vm-uid", Controller: new(true)},
 			}
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			sourcePVC.OwnerReferences = []k8smetav1.OwnerReference{
-				{Kind: "VirtualMachine", Name: "vm", UID: "vm-uid", Controller: pointer.P(true)},
+				{Kind: "VirtualMachine", Name: "vm", UID: "vm-uid", Controller: new(true)},
 			}
 			sourcePVC, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Update(context.TODO(), sourcePVC, k8smetav1.UpdateOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -372,10 +362,8 @@ var _ = Describe("Backend Storage", func() {
 			k8sClient = k8sfake.NewSimpleClientset()
 			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			sc = storagev1.StorageClass{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:        "sc",
-					Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"},
-				},
+				Name:        "sc",
+				Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"},
 			}
 			err := storageClassStore.Add(&sc)
 			Expect(err).NotTo(HaveOccurred())
@@ -383,10 +371,8 @@ var _ = Describe("Backend Storage", func() {
 
 		It("Should create a PVC with the correct labels", func() {
 			vmi := &virtv1.VirtualMachineInstance{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      vmiName,
-					Namespace: nsName,
-				},
+				Name:      vmiName,
+				Namespace: nsName,
 			}
 
 			pvc, err := backendStorage.createPVC(vmi, map[string]string{})
@@ -397,10 +383,8 @@ var _ = Describe("Backend Storage", func() {
 
 		It("Should create a PVC with overhead if CBT is enabled for the VM", func() {
 			vmi := &virtv1.VirtualMachineInstance{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      vmiName,
-					Namespace: nsName,
-				},
+				Name:      vmiName,
+				Namespace: nsName,
 				Status: virtv1.VirtualMachineInstanceStatus{
 					ChangedBlockTracking: &virtv1.ChangedBlockTrackingStatus{
 						State: virtv1.ChangedBlockTrackingInitializing,
@@ -430,10 +414,8 @@ var _ = Describe("Backend Storage", func() {
 			k8sClient = k8sfake.NewSimpleClientset()
 			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			legacyPVC := &v1.PersistentVolumeClaim{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      pvcName,
-					Namespace: nsName,
-				},
+				Name:      pvcName,
+				Namespace: nsName,
 			}
 			pvc, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(), legacyPVC, k8smetav1.CreateOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -443,10 +425,8 @@ var _ = Describe("Backend Storage", func() {
 
 		It("Should get labelled by CreatePVCForVMI when called with a KubeVirt client", func() {
 			vmi := &virtv1.VirtualMachineInstance{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      vmiName,
-					Namespace: nsName,
-				},
+				Name:      vmiName,
+				Namespace: nsName,
 			}
 			pvc, err := backendStorage.CreatePVCForVMI(vmi)
 			Expect(err).NotTo(HaveOccurred())
@@ -483,14 +463,14 @@ var _ = Describe("Backend Storage", func() {
 			Entry("be false when no cbt and no persistent feature is set", false, func(_ *virtv1.VirtualMachineInstanceSpec) {
 			}),
 			Entry("be true when persistent TPM is set", true, func(spec *virtv1.VirtualMachineInstanceSpec) {
-				spec.Domain.Devices.TPM.Persistent = pointer.P(true)
+				spec.Domain.Devices.TPM.Persistent = new(true)
 			}),
 			Entry("be true when persistent EFI is set", true, func(spec *virtv1.VirtualMachineInstanceSpec) {
-				spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+				spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 			}),
 			Entry("be true when persistent TPM and EFI are set no cbt", true, func(spec *virtv1.VirtualMachineInstanceSpec) {
-				spec.Domain.Devices.TPM.Persistent = pointer.P(true)
-				spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+				spec.Domain.Devices.TPM.Persistent = new(true)
+				spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 			}),
 			Entry("be true when virtualMachineState is set", true, func(spec *virtv1.VirtualMachineInstanceSpec) {
 				spec.VirtualMachineState = &virtv1.VirtualMachineStateSpec{VolumeClaimTemplate: &v1.PersistentVolumeClaimTemplate{}}
@@ -517,22 +497,22 @@ var _ = Describe("Backend Storage", func() {
 			Entry("be true when persistent TPM and CBT are set", true, func(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) {
 				cbt.SetCBTState(&vm.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
 				cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
-				vm.Spec.Template.Spec.Domain.Devices.TPM.Persistent = pointer.P(true)
-				vmi.Spec.Domain.Devices.TPM.Persistent = pointer.P(true)
+				vm.Spec.Template.Spec.Domain.Devices.TPM.Persistent = new(true)
+				vmi.Spec.Domain.Devices.TPM.Persistent = new(true)
 			}),
 			Entry("be true when persistent EFI and CBT are set", true, func(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) {
 				cbt.SetCBTState(&vm.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
 				cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
-				vm.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
-				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+				vm.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
+				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 			}),
 			Entry("be true when persistent TPM, EFI and CBT are set", true, func(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) {
 				cbt.SetCBTState(&vm.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
 				cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
-				vm.Spec.Template.Spec.Domain.Devices.TPM.Persistent = pointer.P(true)
-				vmi.Spec.Domain.Devices.TPM.Persistent = pointer.P(true)
-				vm.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
-				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+				vm.Spec.Template.Spec.Domain.Devices.TPM.Persistent = new(true)
+				vmi.Spec.Domain.Devices.TPM.Persistent = new(true)
+				vm.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
+				vmi.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 			}),
 		)
 		DescribeTable("should with VMSnapshot", func(expected bool, alter func(snapshotVM *snapshotv1.VirtualMachine)) {
@@ -544,11 +524,11 @@ var _ = Describe("Backend Storage", func() {
 			}),
 			Entry("be true when persistent TPM and CBT are set", true, func(snapshotVM *snapshotv1.VirtualMachine) {
 				cbt.SetCBTState(&snapshotVM.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
-				snapshotVM.Spec.Template.Spec.Domain.Devices.TPM.Persistent = pointer.P(true)
+				snapshotVM.Spec.Template.Spec.Domain.Devices.TPM.Persistent = new(true)
 			}),
 			Entry("be true when persistent EFI and CBT are set", true, func(snapshotVM *snapshotv1.VirtualMachine) {
 				cbt.SetCBTState(&snapshotVM.Status.ChangedBlockTracking, virtv1.ChangedBlockTrackingEnabled)
-				snapshotVM.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI.Persistent = pointer.P(true)
+				snapshotVM.Spec.Template.Spec.Domain.Firmware.Bootloader.EFI.Persistent = new(true)
 			}),
 		)
 
@@ -563,11 +543,11 @@ var _ = Describe("Backend Storage", func() {
 			Entry("be false when backend storage isn't needed at all", false, func(_ *virtv1.VirtualMachineInstanceSpec) {
 			}),
 			Entry("be true when persistent TPM is set implicitly", true, func(spec *virtv1.VirtualMachineInstanceSpec) {
-				spec.Domain.Devices.TPM.Persistent = pointer.P(true)
+				spec.Domain.Devices.TPM.Persistent = new(true)
 			}),
 			Entry("be false when virtualMachineState is set", false, func(spec *virtv1.VirtualMachineInstanceSpec) {
 				spec.VirtualMachineState = &virtv1.VirtualMachineStateSpec{VolumeClaimTemplate: &v1.PersistentVolumeClaimTemplate{}}
-				spec.Domain.Devices.TPM.Persistent = pointer.P(true)
+				spec.Domain.Devices.TPM.Persistent = new(true)
 			}),
 		)
 	})
@@ -583,11 +563,9 @@ var _ = Describe("Backend Storage", func() {
 
 		newDeclarativeVMI := func() *virtv1.VirtualMachineInstance {
 			return &virtv1.VirtualMachineInstance{
-				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      vmiName,
-					Namespace: nsName,
-					UID:       vmiUID,
-				},
+				Name:      vmiName,
+				Namespace: nsName,
+				UID:       vmiUID,
 				Spec: virtv1.VirtualMachineInstanceSpec{
 					VirtualMachineState: &virtv1.VirtualMachineStateSpec{
 						Source: &virtv1.VirtualMachineStateSource{Name: "baseline-source-pvc"},
@@ -614,7 +592,7 @@ var _ = Describe("Backend Storage", func() {
 		It("ownerUIDForVMI returns the controller owner UID when present", func() {
 			vmi := newDeclarativeVMI()
 			vmi.OwnerReferences = []k8smetav1.OwnerReference{{
-				Controller: pointer.P(true),
+				Controller: new(true),
 				UID:        "vm-uid",
 				Name:       "vm",
 				Kind:       "VirtualMachine",
@@ -642,15 +620,15 @@ var _ = Describe("Backend Storage", func() {
 			Expect(HasPersistentEFI(spec)).To(Equal(expected))
 		},
 			Entry("declarative: unset persistent implies persistent EFI", true, nil, true),
-			Entry("declarative: persistent:false opts out", true, pointer.P(false), false),
-			Entry("declarative: persistent:true keeps persistent EFI", true, pointer.P(true), true),
+			Entry("declarative: persistent:false opts out", true, new(false), false),
+			Entry("declarative: persistent:true keeps persistent EFI", true, new(true), true),
 			Entry("non-declarative: unset persistent is not persistent", false, nil, false),
 		)
 
 		It("declarativeOwnerReferences returns the controller ref when the VMI has one", func() {
 			vmi := newDeclarativeVMI()
 			vmi.OwnerReferences = []k8smetav1.OwnerReference{{
-				Controller: pointer.P(true),
+				Controller: new(true),
 				UID:        "vm-uid",
 				Name:       "vm",
 				Kind:       "VirtualMachine",
@@ -678,7 +656,7 @@ var _ = Describe("Backend Storage", func() {
 				vmi.Status.VirtualMachineStateVolume = &virtv1.VolumeStatus{
 					PersistentVolumeClaimInfo: &virtv1.PersistentVolumeClaimInfo{ClaimName: "status-pvc"},
 				}
-				addPVC(&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "status-pvc", Namespace: nsName}})
+				addPVC(&v1.PersistentVolumeClaim{Name: "status-pvc", Namespace: nsName})
 
 				pvc := declarativePVCForVMI(pvcStore, vmi)
 				Expect(pvc).NotTo(BeNil())
@@ -686,11 +664,10 @@ var _ = Describe("Backend Storage", func() {
 			})
 
 			It("falls back to the owner-UID labelled PVC", func() {
-				addPVC(&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+				addPVC(&v1.PersistentVolumeClaim{
 					Name:      "owned-pvc",
 					Namespace: nsName,
-					Labels:    map[string]string{VMStateOwnerLabel: vmiUID},
-				}})
+					Labels:    map[string]string{VMStateOwnerLabel: vmiUID}})
 
 				pvc := declarativePVCForVMI(pvcStore, newDeclarativeVMI())
 				Expect(pvc).NotTo(BeNil())
@@ -700,7 +677,7 @@ var _ = Describe("Backend Storage", func() {
 			It("falls back to the source PVC name", func() {
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.Source = &virtv1.VirtualMachineStateSource{Name: "source-pvc"}
-				addPVC(&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "source-pvc", Namespace: nsName}})
+				addPVC(&v1.PersistentVolumeClaim{Name: "source-pvc", Namespace: nsName})
 
 				pvc := declarativePVCForVMI(pvcStore, vmi)
 				Expect(pvc).NotTo(BeNil())
@@ -710,11 +687,10 @@ var _ = Describe("Backend Storage", func() {
 			It("skips a PVC being deleted", func() {
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.Source = &virtv1.VirtualMachineStateSource{Name: "source-pvc"}
-				addPVC(&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+				addPVC(&v1.PersistentVolumeClaim{
 					Name:              "source-pvc",
 					Namespace:         nsName,
-					DeletionTimestamp: pointer.P(k8smetav1.Now()),
-				}})
+					DeletionTimestamp: new(k8smetav1.Now())})
 
 				Expect(declarativePVCForVMI(pvcStore, vmi)).To(BeNil())
 			})
@@ -725,18 +701,16 @@ var _ = Describe("Backend Storage", func() {
 
 			It("deterministically prefers the newest PVC when several share the owner label", func() {
 				now := time.Now()
-				addPVC(&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+				addPVC(&v1.PersistentVolumeClaim{
 					Name:              "older-pvc",
 					Namespace:         nsName,
 					Labels:            map[string]string{VMStateOwnerLabel: vmiUID},
-					CreationTimestamp: k8smetav1.NewTime(now.Add(-time.Hour)),
-				}})
-				addPVC(&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+					CreationTimestamp: k8smetav1.NewTime(now.Add(-time.Hour))})
+				addPVC(&v1.PersistentVolumeClaim{
 					Name:              "newer-pvc",
 					Namespace:         nsName,
 					Labels:            map[string]string{VMStateOwnerLabel: vmiUID},
-					CreationTimestamp: k8smetav1.NewTime(now),
-				}})
+					CreationTimestamp: k8smetav1.NewTime(now)})
 
 				pvc := declarativePVCForVMI(pvcStore, newDeclarativeVMI())
 				Expect(pvc).NotTo(BeNil())
@@ -749,7 +723,7 @@ var _ = Describe("Backend Storage", func() {
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.Source = &virtv1.VirtualMachineStateSource{Name: "existing-pvc"}
 				existing, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "existing-pvc", Namespace: nsName, ResourceVersion: "1"}},
+					&v1.PersistentVolumeClaim{Name: "existing-pvc", Namespace: nsName, ResourceVersion: "1"},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(pvcStore.Add(existing)).To(Succeed())
@@ -774,7 +748,7 @@ var _ = Describe("Backend Storage", func() {
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.Source = nil
 				vmi.Spec.VirtualMachineState.VolumeClaimTemplate = &v1.PersistentVolumeClaimTemplate{
-					Spec: v1.PersistentVolumeClaimSpec{StorageClassName: pointer.P("sc")},
+					Spec: v1.PersistentVolumeClaimSpec{StorageClassName: new("sc")},
 				}
 
 				pvc, err := backendStorage.CreatePVCForVMI(vmi)
@@ -785,20 +759,16 @@ var _ = Describe("Backend Storage", func() {
 
 			It("createPVCFromTemplate defaults omitted fields and merges labels with controller precedence", func() {
 				Expect(storageClassStore.Add(&storagev1.StorageClass{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Name:        "sc",
-						Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"},
-					},
+					Name:        "sc",
+					Annotations: map[string]string{"storageclass.kubernetes.io/is-default-class": "true"},
 				})).To(Succeed())
 
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.Source = nil
 				vmi.Spec.VirtualMachineState.VolumeClaimTemplate = &v1.PersistentVolumeClaimTemplate{
-					ObjectMeta: k8smetav1.ObjectMeta{
-						Labels: map[string]string{
-							"custom":          "value",
-							VMStateOwnerLabel: "should-not-win",
-						},
+					Labels: map[string]string{
+						"custom":          "value",
+						VMStateOwnerLabel: "should-not-win",
 					},
 				}
 
@@ -816,7 +786,7 @@ var _ = Describe("Backend Storage", func() {
 			DescribeTable("adds the owner label when absent", func(initial map[string]string) {
 				vmi := newDeclarativeVMI()
 				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"}},
+					&v1.PersistentVolumeClaim{Name: "pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 
@@ -829,11 +799,10 @@ var _ = Describe("Backend Storage", func() {
 			)
 
 			It("is a no-op when the PVC is already owned", func() {
-				pvc := &v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+				pvc := &v1.PersistentVolumeClaim{
 					Name:      "pvc",
 					Namespace: nsName,
-					Labels:    map[string]string{VMStateOwnerLabel: vmiUID},
-				}}
+					Labels:    map[string]string{VMStateOwnerLabel: vmiUID}}
 				updated, err := backendStorage.ensureOwnerLabel(newDeclarativeVMI(), pvc)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(updated).To(Equal(pvc))
@@ -841,7 +810,7 @@ var _ = Describe("Backend Storage", func() {
 
 			DescribeTable("fails instead of clobbering a label another adopter just won the race to set", func(initial map[string]string) {
 				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"}},
+					&v1.PersistentVolumeClaim{Name: "pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 				stale := created.DeepCopy()
@@ -866,7 +835,7 @@ var _ = Describe("Backend Storage", func() {
 		Context("AcquireVMStateLock", func() {
 			DescribeTable("records the holder UID", func(initial map[string]string) {
 				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "lock-pvc", Namespace: nsName, Labels: initial}},
+					&v1.PersistentVolumeClaim{Name: "lock-pvc", Namespace: nsName, Labels: initial},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 
@@ -881,21 +850,19 @@ var _ = Describe("Backend Storage", func() {
 			)
 
 			It("is a no-op when already held by the same UID", func() {
-				pvc := &v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+				pvc := &v1.PersistentVolumeClaim{
 					Name:      "lock-pvc",
 					Namespace: nsName,
-					Labels:    map[string]string{VMStateInUseByLabel: "holder-uid"},
-				}}
+					Labels:    map[string]string{VMStateInUseByLabel: "holder-uid"}}
 				Expect(backendStorage.AcquireVMStateLock(pvc, "holder-uid")).To(Succeed())
 			})
 
 			It("fails when another holder has raced in since the labels were read", func() {
 				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+					&v1.PersistentVolumeClaim{
 						Name:      "lock-pvc",
 						Namespace: nsName,
-						Labels:    map[string]string{VMStateOwnerLabel: "some-owner-uid"},
-					}},
+						Labels:    map[string]string{VMStateOwnerLabel: "some-owner-uid"}},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 				stale := created.DeepCopy()
@@ -910,12 +877,10 @@ var _ = Describe("Backend Storage", func() {
 			addOwnedPVC := func(accessMode v1.PersistentVolumeAccessMode) {
 				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
 					&v1.PersistentVolumeClaim{
-						ObjectMeta: k8smetav1.ObjectMeta{
-							Name:      "current-pvc",
-							Namespace: nsName,
-							Labels:    map[string]string{VMStateOwnerLabel: vmiUID},
-						},
-						Status: v1.PersistentVolumeClaimStatus{AccessModes: []v1.PersistentVolumeAccessMode{accessMode}},
+						Name:      "current-pvc",
+						Namespace: nsName,
+						Labels:    map[string]string{VMStateOwnerLabel: vmiUID},
+						Status:    v1.PersistentVolumeClaimStatus{AccessModes: []v1.PersistentVolumeAccessMode{accessMode}},
 					},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
@@ -947,7 +912,7 @@ var _ = Describe("Backend Storage", func() {
 
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.VolumeClaimTemplate = &v1.PersistentVolumeClaimTemplate{
-					Spec: v1.PersistentVolumeClaimSpec{StorageClassName: pointer.P("sc")},
+					Spec: v1.PersistentVolumeClaimSpec{StorageClassName: new("sc")},
 				}
 
 				pvc, err := backendStorage.CreatePVCForMigrationTarget(vmi, "mig")

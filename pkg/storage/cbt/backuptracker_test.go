@@ -34,7 +34,6 @@ import (
 	kubevirtfake "kubevirt.io/client-go/kubevirt/fake"
 
 	"kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
 
@@ -124,10 +123,8 @@ var _ = Describe("VMBackupController", func() {
 			},
 			Entry("active backup blocks removal",
 				&backupv1.VirtualMachineBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "active-backup",
-						Namespace: testNamespace,
-					},
+					Name:      "active-backup",
+					Namespace: testNamespace,
 					Spec: backupv1.VirtualMachineBackupSpec{
 						Source: corev1.TypedLocalObjectReference{
 							APIGroup: new(backupv1.SchemeGroupVersion.Group),
@@ -138,10 +135,8 @@ var _ = Describe("VMBackupController", func() {
 				}, false),
 			Entry("completed backup allows removal",
 				&backupv1.VirtualMachineBackup{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "completed-backup",
-						Namespace: testNamespace,
-					},
+					Name:      "completed-backup",
+					Namespace: testNamespace,
 					Spec: backupv1.VirtualMachineBackupSpec{
 						Source: corev1.TypedLocalObjectReference{
 							APIGroup: new(backupv1.SchemeGroupVersion.Group),
@@ -176,13 +171,11 @@ var _ = Describe("VMBackupController", func() {
 
 func createTracker(name, vmName string) *backupv1.VirtualMachineBackupTracker {
 	return &backupv1.VirtualMachineBackupTracker{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: testNamespace,
-		},
+		Name:      name,
+		Namespace: testNamespace,
 		Spec: backupv1.VirtualMachineBackupTrackerSpec{
 			Source: corev1.TypedLocalObjectReference{
-				APIGroup: pointer.P("kubevirt.io"),
+				APIGroup: new("kubevirt.io"),
 				Kind:     "VirtualMachine",
 				Name:     vmName,
 			},

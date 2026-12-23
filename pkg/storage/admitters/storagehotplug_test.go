@@ -31,10 +31,8 @@ import (
 
 	"kubevirt.io/client-go/api"
 
-	k8sv1 "k8s.io/api/core/v1"
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -43,10 +41,8 @@ import (
 
 var _ = Describe("Storage Hotplug Admitter", func() {
 	kv := &v1.KubeVirt{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
-		},
+		Name:      "kubevirt",
+		Namespace: "kubevirt",
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -88,10 +84,8 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 		for _, index := range indexes {
 			res = append(res, v1.Volume{
 				Name: fmt.Sprintf("volume-name-%d", index),
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: fmt.Sprintf("dv-name-%d", index),
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: fmt.Sprintf("dv-name-%d", index),
 				},
 			})
 		}
@@ -100,7 +94,7 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 
 	makeStatus := func(statusCount, hotplugCount int) []v1.VolumeStatus {
 		res := make([]v1.VolumeStatus, 0)
-		for i := 0; i < statusCount; i++ {
+		for i := range statusCount {
 			res = append(res, v1.VolumeStatus{
 				Name:   fmt.Sprintf("volume-name-%d", i),
 				Target: fmt.Sprintf("volume-target-%d", i),
@@ -121,10 +115,8 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 			bootOrder := uint(index + 1)
 			res = append(res, v1.Disk{
 				Name: fmt.Sprintf("volume-name-%d", index),
-				DiskDevice: v1.DiskDevice{
-					Disk: &v1.DiskTarget{
-						Bus: bus,
-					},
+				Disk: &v1.DiskTarget{
+					Bus: bus,
 				},
 				BootOrder: &bootOrder,
 			})
@@ -142,10 +134,8 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 			bootOrder := uint(index + 1)
 			res = append(res, v1.Disk{
 				Name: fmt.Sprintf("volume-name-%d", index),
-				DiskDevice: v1.DiskDevice{
-					LUN: &v1.LunTarget{
-						Bus: "scsi",
-					},
+				LUN: &v1.LunTarget{
+					Bus: "scsi",
 				},
 				BootOrder: &bootOrder,
 			})
@@ -159,10 +149,8 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 			bootOrder := uint(index + 1)
 			res = append(res, v1.Disk{
 				Name: fmt.Sprintf("volume-name-%d", index),
-				DiskDevice: v1.DiskDevice{
-					CDRom: &v1.CDRomTarget{
-						Bus: "scsi",
-					},
+				CDRom: &v1.CDRomTarget{
+					Bus: "scsi",
 				},
 				BootOrder: &bootOrder,
 			})
@@ -190,10 +178,8 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 		for _, index := range indexes {
 			res[fmt.Sprintf("volume-name-%d", index)] = v1.Volume{
 				Name: fmt.Sprintf("volume-name-%d", index),
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: fmt.Sprintf("dv-name-%d", index),
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: fmt.Sprintf("dv-name-%d", index),
 				},
 			}
 		}
@@ -202,26 +188,22 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 
 	makeVolumesWithMemoryDumpVol := func(total int, indexes ...int) []v1.Volume {
 		res := make([]v1.Volume, 0)
-		for i := 0; i < total; i++ {
+		for i := range total {
 			memoryDump := false
 			for _, index := range indexes {
 				if i == index {
 					memoryDump = true
 					res = append(res, v1.Volume{
-						Name: fmt.Sprintf("volume-name-%d", index),
-						VolumeSource: v1.VolumeSource{
-							MemoryDump: testutils.NewFakeMemoryDumpSource(fmt.Sprintf("volume-name-%d", index)),
-						},
+						Name:       fmt.Sprintf("volume-name-%d", index),
+						MemoryDump: testutils.NewFakeMemoryDumpSource(fmt.Sprintf("volume-name-%d", index)),
 					})
 				}
 			}
 			if !memoryDump {
 				res = append(res, v1.Volume{
 					Name: fmt.Sprintf("volume-name-%d", i),
-					VolumeSource: v1.VolumeSource{
-						DataVolume: &v1.DataVolumeSource{
-							Name: fmt.Sprintf("dv-name-%d", i),
-						},
+					DataVolume: &v1.DataVolumeSource{
+						Name: fmt.Sprintf("dv-name-%d", i),
 					},
 				})
 			}
@@ -231,26 +213,22 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 
 	makeInvalidVolumes := func(total int, indexes ...int) []v1.Volume {
 		res := make([]v1.Volume, 0)
-		for i := 0; i < total; i++ {
+		for i := range total {
 			foundInvalid := false
 			for _, index := range indexes {
 				if i == index {
 					foundInvalid = true
 					res = append(res, v1.Volume{
-						Name: fmt.Sprintf("volume-name-%d", index),
-						VolumeSource: v1.VolumeSource{
-							ContainerDisk: testutils.NewFakeContainerDiskSource(),
-						},
+						Name:          fmt.Sprintf("volume-name-%d", index),
+						ContainerDisk: testutils.NewFakeContainerDiskSource(),
 					})
 				}
 			}
 			if !foundInvalid {
 				res = append(res, v1.Volume{
 					Name: fmt.Sprintf("volume-name-%d", i),
-					VolumeSource: v1.VolumeSource{
-						DataVolume: &v1.DataVolumeSource{
-							Name: fmt.Sprintf("dv-name-%d", i),
-						},
+					DataVolume: &v1.DataVolumeSource{
+						Name: fmt.Sprintf("dv-name-%d", i),
 					},
 				})
 			}
@@ -277,7 +255,7 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 	makeDisksWithIOThreadsAndBus := func(bus v1.DiskBus, indexes ...int) []v1.Disk {
 		res := makeDisksWithBus(bus, indexes...)
 		if len(res) > 0 {
-			res[len(res)-1].DedicatedIOThread = pointer.P(true)
+			res[len(res)-1].DedicatedIOThread = new(true)
 		}
 		return res
 	}
@@ -285,7 +263,7 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 	makeDisksWithIOThreads := func(indexes ...int) []v1.Disk {
 		res := makeDisks(indexes...)
 		if len(res) > 0 {
-			res[len(res)-1].DedicatedIOThread = pointer.P(true)
+			res[len(res)-1].DedicatedIOThread = new(true)
 		}
 		return res
 	}
@@ -301,7 +279,7 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 	makeDisksInvalidBootOrder := func(indexes ...int) []v1.Disk {
 		res := makeDisks(indexes...)
 		if len(res) > 0 {
-			res[len(res)-1].BootOrder = pointer.P(uint(0))
+			res[len(res)-1].BootOrder = new(uint(0))
 		}
 		return res
 	}
@@ -574,51 +552,43 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 	DescribeTable("should allow change for a persistent volume if it is a migrated volume", func(hotpluggable bool) {
 		disks := []v1.Disk{
 			{
-				Name:       "vol0",
-				DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio}},
+				Name: "vol0",
+				Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 			},
 			{
-				Name:       "vol1",
-				DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio}},
+				Name: "vol1",
+				Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
 			},
 		}
 		oldVols := []v1.Volume{
 			{
 				Name: "vol0",
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc0"},
-						Hotpluggable:                      hotpluggable,
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName:    "pvc0",
+					Hotpluggable: hotpluggable,
 				},
 			},
 			{
 				Name: "vol1",
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"},
-						Hotpluggable:                      hotpluggable,
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName:    "pvc1",
+					Hotpluggable: hotpluggable,
 				},
 			},
 		}
 		newVols := []v1.Volume{
 			{
 				Name: "vol0",
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc0"},
-						Hotpluggable:                      hotpluggable,
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName:    "pvc0",
+					Hotpluggable: hotpluggable,
 				},
 			},
 			{
 				Name: "vol1",
-				VolumeSource: v1.VolumeSource{
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc2"},
-						Hotpluggable:                      hotpluggable,
-					},
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName:    "pvc2",
+					Hotpluggable: hotpluggable,
 				},
 			},
 		}
@@ -656,9 +626,9 @@ var _ = Describe("Utility Volumes Admitter", func() {
 
 		It("should accept valid utility volumes on creation", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
-				Volumes: []v1.Volume{{Name: "vol1", VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}}}},
+				Volumes: []v1.Volume{{Name: "vol1", EmptyDisk: &v1.EmptyDiskSource{}}},
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "util-vol1", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
+					{Name: "util-vol1", ClaimName: "pvc1"},
 				},
 			}
 
@@ -668,7 +638,7 @@ var _ = Describe("Utility Volumes Admitter", func() {
 
 		It("should accept empty utility volumes list", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
-				Volumes:        []v1.Volume{{Name: "vol1", VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}}}},
+				Volumes:        []v1.Volume{{Name: "vol1", EmptyDisk: &v1.EmptyDiskSource{}}},
 				UtilityVolumes: []v1.UtilityVolume{},
 			}
 
@@ -679,8 +649,8 @@ var _ = Describe("Utility Volumes Admitter", func() {
 		It("should reject duplicate utility volume names", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "dup-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
-					{Name: "dup-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc2"}},
+					{Name: "dup-vol", ClaimName: "pvc1"},
+					{Name: "dup-vol", ClaimName: "pvc2"},
 				},
 			}
 
@@ -694,8 +664,8 @@ var _ = Describe("Utility Volumes Admitter", func() {
 
 		It("should reject utility volume name conflicting with regular volume", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
-				Volumes:        []v1.Volume{{Name: "conflict-vol", VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}}}},
-				UtilityVolumes: []v1.UtilityVolume{{Name: "conflict-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}}},
+				Volumes:        []v1.Volume{{Name: "conflict-vol", EmptyDisk: &v1.EmptyDiskSource{}}},
+				UtilityVolumes: []v1.UtilityVolume{{Name: "conflict-vol", ClaimName: "pvc1"}},
 			}
 
 			result := AdmitUtilityVolumes(newSpec, nil, nil, config)
@@ -708,7 +678,7 @@ var _ = Describe("Utility Volumes Admitter", func() {
 
 		It("should reject utility volume with empty PVC name", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
-				UtilityVolumes: []v1.UtilityVolume{{Name: "util-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: ""}}},
+				UtilityVolumes: []v1.UtilityVolume{{Name: "util-vol", ClaimName: ""}},
 			}
 
 			result := AdmitUtilityVolumes(newSpec, nil, nil, config)
@@ -718,7 +688,7 @@ var _ = Describe("Utility Volumes Admitter", func() {
 
 		It("should reject utility volume with empty name", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
-				UtilityVolumes: []v1.UtilityVolume{{Name: "", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}}},
+				UtilityVolumes: []v1.UtilityVolume{{Name: "", ClaimName: "pvc1"}},
 			}
 
 			result := AdmitUtilityVolumes(newSpec, nil, nil, config)
@@ -728,10 +698,10 @@ var _ = Describe("Utility Volumes Admitter", func() {
 
 		It("should handle multiple validation errors", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
-				Volumes: []v1.Volume{{Name: "conflict-vol", VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}}}},
+				Volumes: []v1.Volume{{Name: "conflict-vol", EmptyDisk: &v1.EmptyDiskSource{}}},
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "conflict-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
-					{Name: "empty-pvc", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: ""}},
+					{Name: "conflict-vol", ClaimName: "pvc1"},
+					{Name: "empty-pvc", ClaimName: ""},
 				},
 			}
 
@@ -747,7 +717,7 @@ var _ = Describe("Utility Volumes Admitter", func() {
 		It("should reject utility volumes marked as permanent (must be hotplug)", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "util-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
+					{Name: "util-vol", ClaimName: "pvc1"},
 				},
 			}
 			oldSpec := &v1.VirtualMachineInstanceSpec{
@@ -766,13 +736,13 @@ var _ = Describe("Utility Volumes Admitter", func() {
 		It("should accept new utility volumes being added on update", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "existing-util", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
-					{Name: "new-util", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc2"}},
+					{Name: "existing-util", ClaimName: "pvc1"},
+					{Name: "new-util", ClaimName: "pvc2"},
 				},
 			}
 			oldSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "existing-util", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
+					{Name: "existing-util", ClaimName: "pvc1"},
 				},
 			}
 
@@ -787,13 +757,13 @@ var _ = Describe("Utility Volumes Admitter", func() {
 		It("should accept utility volumes being removed on update", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "remaining-util", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
+					{Name: "remaining-util", ClaimName: "pvc1"},
 				},
 			}
 			oldSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "remaining-util", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
-					{Name: "removed-util", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc2"}},
+					{Name: "remaining-util", ClaimName: "pvc1"},
+					{Name: "removed-util", ClaimName: "pvc2"},
 				},
 			}
 
@@ -809,12 +779,12 @@ var _ = Describe("Utility Volumes Admitter", func() {
 		It("should reject changes to existing utility volumes", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "util-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc2"}}, // changed claim
+					{Name: "util-vol", ClaimName: "pvc2"}, // changed claim
 				},
 			}
 			oldSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "util-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}}, // original claim
+					{Name: "util-vol", ClaimName: "pvc1"}, // original claim
 				},
 			}
 
@@ -843,7 +813,7 @@ var _ = Describe("Utility Volumes Admitter", func() {
 		It("should reject utility volumes when feature gate is disabled", func() {
 			newSpec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
-					{Name: "util-vol", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc1"}},
+					{Name: "util-vol", ClaimName: "pvc1"},
 				},
 			}
 
@@ -867,10 +837,8 @@ var _ = Describe("Utility Volumes Admitter", func() {
 			spec := &v1.VirtualMachineInstanceSpec{
 				UtilityVolumes: []v1.UtilityVolume{
 					{
-						Name: "test-utility-volume",
-						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc",
-						},
+						Name:      "test-utility-volume",
+						ClaimName: "test-pvc",
 					},
 				},
 			}

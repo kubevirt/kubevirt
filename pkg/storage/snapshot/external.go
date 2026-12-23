@@ -243,7 +243,7 @@ func (ctrl *VMSnapshotController) prepareOverlays(
 		}
 		contentCpy.Status.Error = &snapshotv1.Error{
 			Time:    currentTime(),
-			Message: pointer.P(err.Error()),
+			Message: new(err.Error()),
 		}
 		// Record the failure before cleanup removes its evidence.
 		if statusErr := ctrl.failOverlaySnapshot(vmSnapshot, contentCpy.Status.Error); statusErr != nil {
@@ -257,7 +257,7 @@ func (ctrl *VMSnapshotController) prepareOverlays(
 	}
 
 	if err != nil || !taken {
-		contentCpy.Status.ReadyToUse = pointer.P(false)
+		contentCpy.Status.ReadyToUse = new(false)
 		return snapshotRetryInterval, ctrl.updateVmSnapshotContentStatus(content, contentCpy)
 	}
 	return 0, nil
@@ -269,7 +269,7 @@ func (ctrl *VMSnapshotController) failOverlaySnapshot(vmSnapshot *snapshotv1.Vir
 		updated.Status = &snapshotv1.VirtualMachineSnapshotStatus{}
 	}
 	updated.Status.Phase = snapshotv1.Failed
-	updated.Status.ReadyToUse = pointer.P(false)
+	updated.Status.ReadyToUse = new(false)
 	updated.Status.Error = snapshotError
 	updateSnapshotCondition(updated, newFailureCondition(corev1.ConditionTrue, vmSnapshotOverlaysGoneEarlyError))
 	updateSnapshotCondition(updated, newProgressingCondition(corev1.ConditionFalse, "Operation failed"))
@@ -535,13 +535,13 @@ func (ctrl *VMSnapshotController) cleanupDeletingSource(vmSnapshot *snapshotv1.V
 	if !vmSnapshotFailed(vmSnapshot) && (content == nil || !vmSnapshotContentCreated(content)) {
 		return snapshotRetryInterval, ctrl.failOverlaySnapshot(vmSnapshot, &snapshotv1.Error{
 			Time:    currentTime(),
-			Message: pointer.P("Source VM was deleted before snapshot capture completed"),
+			Message: new("Source VM was deleted before snapshot capture completed"),
 		})
 	}
 	if content != nil {
 		if !vmSnapshotContentCreated(content) && vmSnapshotContentReady(content) {
 			updated := content.DeepCopy()
-			updated.Status.ReadyToUse = pointer.P(false)
+			updated.Status.ReadyToUse = new(false)
 			updated.Status.Error = vmSnapshot.Status.Error
 			return snapshotRetryInterval, ctrl.updateVmSnapshotContentStatus(content, updated)
 		}
@@ -567,7 +567,7 @@ func (ctrl *VMSnapshotController) settleInterruptedSource(vmSnapshot *snapshotv1
 	if !vmSnapshotContentCreated(content) && !vmSnapshotFailed(vmSnapshot) {
 		return snapshotRetryInterval, ctrl.failOverlaySnapshot(vmSnapshot, &snapshotv1.Error{
 			Time:    currentTime(),
-			Message: pointer.P("Source VM stopped before snapshot capture completed"),
+			Message: new("Source VM stopped before snapshot capture completed"),
 		})
 	}
 	if _, err := source.Unlock(); err != nil {
@@ -765,26 +765,24 @@ func (ctrl *VMSnapshotController) createScratchPVC(
 	}
 
 	pvc := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      scratchPVCName(content),
-			Namespace: content.Namespace,
-			Annotations: map[string]string{
-				// Read on the crash path, to tell a launcher that finished the commit
-				// from one that died mid-commit
-				storagetypes.OverlayOwnerVMIUIDAnnotation: string(vmi.UID),
-			},
-			// Held until commit or disposal after VM deletion. The owner reference only
-			// collects once the content is gone, so it is a backstop
-			Finalizers: []string{overlayScratchFinalizer},
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion:         snapshotv1.SchemeGroupVersion.String(),
-				Kind:               "VirtualMachineSnapshotContent",
-				Name:               content.Name,
-				UID:                content.UID,
-				Controller:         pointer.P(true),
-				BlockOwnerDeletion: pointer.P(true),
-			}},
+		Name:      scratchPVCName(content),
+		Namespace: content.Namespace,
+		Annotations: map[string]string{
+			// Read on the crash path, to tell a launcher that finished the commit
+			// from one that died mid-commit
+			storagetypes.OverlayOwnerVMIUIDAnnotation: string(vmi.UID),
 		},
+		// Held until commit or disposal after VM deletion. The owner reference only
+		// collects once the content is gone, so it is a backstop
+		Finalizers: []string{overlayScratchFinalizer},
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion:         snapshotv1.SchemeGroupVersion.String(),
+			Kind:               "VirtualMachineSnapshotContent",
+			Name:               content.Name,
+			UID:                content.UID,
+			Controller:         new(true),
+			BlockOwnerDeletion: new(true),
+		}},
 		Spec: corev1.PersistentVolumeClaimSpec{
 			AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 			StorageClassName: scratchStorageClass(content),
@@ -956,7 +954,7 @@ func (ctrl *VMSnapshotController) deleteScratchPVC(pvc *corev1.PersistentVolumeC
 	if pvc.DeletionTimestamp != nil {
 		return nil
 	}
-	err := ctrl.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Delete(context.Background(), pvc.Name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: pointer.P(pvc.UID), ResourceVersion: pointer.P(pvc.ResourceVersion)}})
+	err := ctrl.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Delete(context.Background(), pvc.Name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: new(pvc.UID), ResourceVersion: new(pvc.ResourceVersion)}})
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return fmt.Errorf("failed to delete the overlay scratch volume %s: %w", pvc.Name, err)
 	}

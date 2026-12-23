@@ -161,8 +161,8 @@ func validateDataVolume(field *k8sfield.Path, dataVolume v1.DataVolumeTemplateSp
 func validateNumberOfSources(field *field.Path, source *cdiv1.DataVolumeSource) []metav1.StatusCause {
 	numberOfSources := 0
 	s := reflect.ValueOf(source).Elem()
-	for i := 0; i < s.NumField(); i++ {
-		if !reflect.ValueOf(s.Field(i).Interface()).IsNil() {
+	for _, field := range s.Fields() {
+		if !reflect.ValueOf(field.Interface()).IsNil() {
 			numberOfSources++
 		}
 	}

@@ -288,10 +288,8 @@ var _ = Describe("Export controller", func() {
 
 		Expect(
 			cmInformer.GetStore().Add(&k8sv1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      components.KubeVirtExportCASecretName,
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      components.KubeVirtExportCASecretName,
 				Data: map[string]string{
 					"ca-bundle": "replace me with ca cert",
 				},
@@ -300,10 +298,8 @@ var _ = Describe("Export controller", func() {
 
 		Expect(
 			kvInformer.GetStore().Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: controller.KubevirtNamespace,
-					Name:      "kv",
-				},
+				Namespace: controller.KubevirtNamespace,
+				Name:      "kv",
 				Spec: virtv1.KubeVirtSpec{
 					CertificateRotationStrategy: virtv1.KubeVirtCertificateRotateStrategy{
 						SelfSigned: &virtv1.KubeVirtSelfSignConfiguration{
@@ -421,10 +417,8 @@ var _ = Describe("Export controller", func() {
 
 	createRouteConfigMapFromString := func(ca string) *k8sv1.ConfigMap {
 		return &k8sv1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      routeCAConfigMapName,
-				Namespace: controller.KubevirtNamespace,
-			},
+			Name:      routeCAConfigMapName,
+			Namespace: controller.KubevirtNamespace,
 			Data: map[string]string{
 				routeCaKey: ca,
 			},
@@ -486,14 +480,12 @@ var _ = Describe("Export controller", func() {
 			Spec: networkingv1.IngressSpec{
 				Rules: []networkingv1.IngressRule{
 					{
-						IngressRuleValue: networkingv1.IngressRuleValue{
-							HTTP: &networkingv1.HTTPIngressRuleValue{
-								Paths: []networkingv1.HTTPIngressPath{
-									{
-										Backend: networkingv1.IngressBackend{
-											Service: &networkingv1.IngressServiceBackend{
-												Name: serviceName,
-											},
+						HTTP: &networkingv1.HTTPIngressRuleValue{
+							Paths: []networkingv1.HTTPIngressPath{
+								{
+									Backend: networkingv1.IngressBackend{
+										Service: &networkingv1.IngressServiceBackend{
+											Name: serviceName,
 										},
 									},
 								},
@@ -511,12 +503,10 @@ var _ = Describe("Export controller", func() {
 			Spec: networkingv1.IngressSpec{
 				Rules: []networkingv1.IngressRule{
 					{
-						IngressRuleValue: networkingv1.IngressRuleValue{
-							HTTP: &networkingv1.HTTPIngressRuleValue{
-								Paths: []networkingv1.HTTPIngressPath{
-									{
-										Backend: networkingv1.IngressBackend{},
-									},
+						HTTP: &networkingv1.HTTPIngressRuleValue{
+							Paths: []networkingv1.HTTPIngressPath{
+								{
+									Backend: networkingv1.IngressBackend{},
 								},
 							},
 						},
@@ -537,8 +527,8 @@ var _ = Describe("Export controller", func() {
 
 		succeededPod := func() *k8sv1.Pod {
 			pod := &k8sv1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "exporter", Namespace: testNamespace},
-				Status:     k8sv1.PodStatus{Phase: k8sv1.PodSucceeded},
+				Name: "exporter", Namespace: testNamespace,
+				Status: k8sv1.PodStatus{Phase: k8sv1.PodSucceeded},
 			}
 			_, err := k8sClient.CoreV1().Pods(testNamespace).Create(context.Background(), pod, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -552,9 +542,9 @@ var _ = Describe("Export controller", func() {
 
 		pushSource := func() *OfflineVMBackupSource {
 			backup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{Name: "backup", Namespace: testNamespace},
-				Spec:       backupv1.VirtualMachineBackupSpec{Mode: pointer.P(backupv1.PushMode)},
-				Status:     &backupv1.VirtualMachineBackupStatus{},
+				Name: "backup", Namespace: testNamespace,
+				Spec:   backupv1.VirtualMachineBackupSpec{Mode: pointer.P(backupv1.PushMode)},
+				Status: &backupv1.VirtualMachineBackupStatus{},
 			}
 			return NewOfflineVMBackupSource(backup, "testvm", nil, nil, nil, "", false, nil)
 		}
@@ -573,17 +563,17 @@ var _ = Describe("Export controller", func() {
 
 		pullSource := func() *OfflineVMBackupSource {
 			backup := &backupv1.VirtualMachineBackup{
-				ObjectMeta: metav1.ObjectMeta{Name: "backup", Namespace: testNamespace},
-				Spec:       backupv1.VirtualMachineBackupSpec{Mode: pointer.P(backupv1.PullMode)},
-				Status:     &backupv1.VirtualMachineBackupStatus{},
+				Name: "backup", Namespace: testNamespace,
+				Spec:   backupv1.VirtualMachineBackupSpec{Mode: pointer.P(backupv1.PullMode)},
+				Status: &backupv1.VirtualMachineBackupStatus{},
 			}
 			return NewOfflineVMBackupSource(backup, "testvm", nil, nil, nil, "", false, nil)
 		}
 
 		It("keeps a failed offline pull exporter pod instead of recycling it, so the failure can surface", func() {
 			pod := &k8sv1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "exporter", Namespace: testNamespace},
-				Status:     k8sv1.PodStatus{Phase: k8sv1.PodFailed},
+				Name: "exporter", Namespace: testNamespace,
+				Status: k8sv1.PodStatus{Phase: k8sv1.PodFailed},
 			}
 			_, err := k8sClient.CoreV1().Pods(testNamespace).Create(context.Background(), pod, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -610,8 +600,8 @@ var _ = Describe("Export controller", func() {
 
 		It("does not recreate a running offline push pod when cert params change, so a long convert is not restarted", func() {
 			pod := &k8sv1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "exporter", Namespace: testNamespace, Annotations: map[string]string{annCertParams: "stale"}},
-				Status:     k8sv1.PodStatus{Phase: k8sv1.PodRunning},
+				Name: "exporter", Namespace: testNamespace, Annotations: map[string]string{annCertParams: "stale"},
+				Status: k8sv1.PodStatus{Phase: k8sv1.PodRunning},
 			}
 			_, err := k8sClient.CoreV1().Pods(testNamespace).Create(context.Background(), pod, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -633,10 +623,10 @@ var _ = Describe("Export controller", func() {
 		It("surfaces PodFailed on the Ready condition for a failed offline pull pod, not just push", func() {
 			populateInitialVMExportStatus(vmExport)
 			vmExportCopy := vmExport.DeepCopy()
-			svc := &k8sv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "test-svc", Namespace: testNamespace}}
+			svc := &k8sv1.Service{Name: "test-svc", Namespace: testNamespace}
 			pod := &k8sv1.Pod{
-				ObjectMeta: metav1.ObjectMeta{Name: "exporter", Namespace: testNamespace},
-				Status:     k8sv1.PodStatus{Phase: k8sv1.PodFailed},
+				Name: "exporter", Namespace: testNamespace,
+				Status: k8sv1.PodStatus{Phase: k8sv1.PodFailed},
 			}
 
 			err := controller.updateCommonVMExportStatusFields(vmExport, vmExportCopy, pod, svc, pullSource(), nil)
@@ -653,10 +643,8 @@ var _ = Describe("Export controller", func() {
 	It("should add vmexport to queue if matching PVC is added", func() {
 		vmExport := createPVCVMExport()
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 		}
 		syncCaches(stop)
 		mockVMExportQueue.ExpectAdds(1)
@@ -668,12 +656,10 @@ var _ = Describe("Export controller", func() {
 	It("should add vmexport to queue if matching VMSnapshot is added", func() {
 		vmExport := createSnapshotVMExport()
 		vmSnapshot := &snapshotv1.VirtualMachineSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmsnapshotName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmsnapshotName,
+			Namespace: testNamespace,
 			Status: &snapshotv1.VirtualMachineSnapshotStatus{
-				ReadyToUse: pointer.P(false),
+				ReadyToUse: new(false),
 			},
 		}
 		syncCaches(stop)
@@ -686,10 +672,8 @@ var _ = Describe("Export controller", func() {
 	It("should add vmexport to queue if matching VM is added", func() {
 		vmExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -708,10 +692,8 @@ var _ = Describe("Export controller", func() {
 	It("should add vmexport to queue if matching VMI is added", func() {
 		vmExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -721,16 +703,14 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		vmi := &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: virtv1.GroupVersion.String(),
-						Kind:       "VirtualMachine",
-						Name:       testVmName,
-						Controller: pointer.P(true),
-					},
+			Name:      testVmName,
+			Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: virtv1.GroupVersion.String(),
+					Kind:       "VirtualMachine",
+					Name:       testVmName,
+					Controller: new(true),
 				},
 			},
 		}
@@ -745,10 +725,8 @@ var _ = Describe("Export controller", func() {
 	It("should NOT add vmexport to queue if VMI is added without matching VM", func() {
 		vmExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName + "-other",
-				Namespace: testNamespace,
-			},
+			Name:      testVmName + "-other",
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -758,16 +736,14 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		vmi := &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-				OwnerReferences: []metav1.OwnerReference{
-					{
-						APIVersion: virtv1.GroupVersion.String(),
-						Kind:       "VirtualMachine",
-						Name:       testVmName,
-						Controller: pointer.P(true),
-					},
+			Name:      testVmName,
+			Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion: virtv1.GroupVersion.String(),
+					Kind:       "VirtualMachine",
+					Name:       testVmName,
+					Controller: new(true),
 				},
 			},
 		}
@@ -782,10 +758,8 @@ var _ = Describe("Export controller", func() {
 	It("should NOT add vmexport to queue if VMI is added without owner", func() {
 		vmExport := createVMVMExport()
 		vmi := &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 		}
 		syncCaches(stop)
 		mockVMExportQueue.ExpectAdds(1)
@@ -797,10 +771,8 @@ var _ = Describe("Export controller", func() {
 	DescribeTable("should add vmexport to queue if VMI (pvc) is added that matches PVC export", func(source virtv1.VolumeSource) {
 		vmExport := createPVCVMExport()
 		vmi := &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineInstanceSpec{
 				Volumes: []virtv1.Volume{
 					{
@@ -811,10 +783,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 		}
 		syncCaches(stop)
 		mockVMExportQueue.ExpectAdds(2)
@@ -827,9 +797,7 @@ var _ = Describe("Export controller", func() {
 	},
 		Entry("PVC", virtv1.VolumeSource{
 			PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-				PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: testPVCName,
-				},
+				ClaimName: testPVCName,
 			},
 		}),
 		Entry("DV", virtv1.VolumeSource{
@@ -842,18 +810,14 @@ var _ = Describe("Export controller", func() {
 	It("should not add vmexport to queue if VMI (dv) is added that doesn't match a PVC export", func() {
 		vmExport := createPVCVMExport()
 		vmi := &virtv1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineInstanceSpec{
 				Volumes: []virtv1.Volume{
 					{
 						Name: "testVolume",
-						VolumeSource: virtv1.VolumeSource{
-							DataVolume: &virtv1.DataVolumeSource{
-								Name: testPVCName,
-							},
+						DataVolume: &virtv1.DataVolumeSource{
+							Name: testPVCName,
 						},
 					},
 				},
@@ -898,10 +862,8 @@ var _ = Describe("Export controller", func() {
 
 		Expect(
 			serviceInformer.GetStore().Add(&k8sv1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      controller.getExportServiceName(testVMExport),
-					Namespace: testVMExport.Namespace,
-				},
+				Name:      controller.getExportServiceName(testVMExport),
+				Namespace: testVMExport.Namespace,
 				Spec: k8sv1.ServiceSpec{
 					ClusterIP: k8sv1.ClusterIPNone,
 					Ports:     []k8sv1.ServicePort{exportPort()},
@@ -924,18 +886,14 @@ var _ = Describe("Export controller", func() {
 	DescribeTable("should preserve an existing export Service and exporter pod", func(existingSpec k8sv1.ServiceSpec) {
 		testVMExport := createPVCVMExport()
 		existing := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
-			Spec: existingSpec,
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
+			Spec:      existingSpec,
 		}
 		Expect(serviceInformer.GetStore().Add(existing)).To(Succeed())
 		exporterPod := &k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportPodName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportPodName(testVMExport),
+			Namespace: testVMExport.Namespace,
 		}
 		Expect(podInformer.GetStore().Add(exporterPod)).To(Succeed())
 
@@ -989,10 +947,8 @@ var _ = Describe("Export controller", func() {
 	populateVmExportVM := func() *exportv1.VirtualMachineExport {
 		testVMExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -1008,10 +964,8 @@ var _ = Describe("Export controller", func() {
 	populateVmExportVMSnapshot := func() *exportv1.VirtualMachineExport {
 		testVMExport := createSnapshotVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -1022,10 +976,8 @@ var _ = Describe("Export controller", func() {
 		}
 		vmInformer.GetStore().Add(vm)
 		snapshot := &snapshotv1.VirtualMachineSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmsnapshotName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmsnapshotName,
+			Namespace: testNamespace,
 			Spec: snapshotv1.VirtualMachineSnapshotSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &virtv1.SchemeGroupVersion.Group,
@@ -1041,10 +993,8 @@ var _ = Describe("Export controller", func() {
 
 	DescribeTable("Should create a pod based on the name of the VMExport", func(populateExportFunc func() *exportv1.VirtualMachineExport, createSource createSourceFunc, numberOfVolumes int) {
 		testPVC := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				VolumeMode: (*k8sv1.PersistentVolumeMode)(pointer.P(string(k8sv1.PersistentVolumeBlock))),
 			},
@@ -1097,26 +1047,20 @@ var _ = Describe("Export controller", func() {
 		}
 		Expect(pod.Spec.Volumes).To(ContainElement(k8sv1.Volume{
 			Name: "vol0",
-			VolumeSource: k8sv1.VolumeSource{
-				PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: testPVCName,
-				},
+			PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: testPVCName,
 			},
 		}))
 		Expect(pod.Spec.Volumes).To(ContainElement(k8sv1.Volume{
 			Name: certificatesVolName,
-			VolumeSource: k8sv1.VolumeSource{
-				Secret: &k8sv1.SecretVolumeSource{
-					SecretName: certSecretName,
-				},
+			Secret: &k8sv1.SecretVolumeSource{
+				SecretName: certSecretName,
 			},
 		}))
 		Expect(pod.Spec.Volumes).To(ContainElement(k8sv1.Volume{
 			Name: tokenVolName,
-			VolumeSource: k8sv1.VolumeSource{
-				Secret: &k8sv1.SecretVolumeSource{
-					SecretName: tokenSecretName,
-				},
+			Secret: &k8sv1.SecretVolumeSource{
+				SecretName: tokenSecretName,
 			},
 		}))
 		Expect(pod.Spec.Containers).To(HaveLen(1))
@@ -1277,13 +1221,13 @@ var _ = Describe("Export controller", func() {
 		syncCaches(stop)
 		enableOCIExportFeatureGate(kvInformer.GetStore())
 		vmInformer.GetStore().Add(&virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{Name: testVmName, Namespace: testNamespace},
+			Name: testVmName, Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 				Spec: virtv1.VirtualMachineInstanceSpec{Volumes: []virtv1.Volume{}},
 			}},
 		})
 
-		svc := &k8sv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "test-svc", Namespace: testNamespace}}
+		svc := &k8sv1.Service{Name: "test-svc", Namespace: testNamespace}
 		pod, err := controller.createExporterPodManifest(createVMVMExport(), svc, NewVMSource(&sourceVolumes{}, nil))
 		Expect(err).ToNot(HaveOccurred())
 		Expect(pod.Spec.Containers[0].Env).To(ContainElement(
@@ -1326,7 +1270,7 @@ var _ = Describe("Export controller", func() {
 
 		populateInitialVMExportStatus(vmExport)
 		vmExportCopy := vmExport.DeepCopy()
-		svc := &k8sv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "test-svc", Namespace: testNamespace}}
+		svc := &k8sv1.Service{Name: "test-svc", Namespace: testNamespace}
 
 		err := controller.updateCommonVMExportStatusFields(vmExport, vmExportCopy, pod, svc, source, nil)
 		Expect(err).ToNot(HaveOccurred())
@@ -1362,7 +1306,7 @@ var _ = Describe("Export controller", func() {
 
 		populateInitialVMExportStatus(vmExport)
 		vmExportCopy := vmExport.DeepCopy()
-		svc := &k8sv1.Service{ObjectMeta: metav1.ObjectMeta{Name: "test-svc", Namespace: testNamespace}}
+		svc := &k8sv1.Service{Name: "test-svc", Namespace: testNamespace}
 		pod := &k8sv1.Pod{
 			Spec:   k8sv1.PodSpec{Containers: []k8sv1.Container{{Name: "export"}}},
 			Status: k8sv1.PodStatus{Phase: k8sv1.PodRunning, ContainerStatuses: []k8sv1.ContainerStatus{{Ready: true}}},
@@ -1384,10 +1328,8 @@ var _ = Describe("Export controller", func() {
 	DescribeTable("Volumemount names should not depend on the PVC name", func(pvcName string) {
 		testVMExport := createPVCVMExportWithName(pvcName)
 		testPVC := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      pvcName,
-				Namespace: testNamespace,
-			},
+			Name:      pvcName,
+			Namespace: testNamespace,
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				VolumeMode: (*k8sv1.PersistentVolumeMode)(pointer.P(string(k8sv1.PersistentVolumeBlock))),
 			},
@@ -1451,7 +1393,7 @@ var _ = Describe("Export controller", func() {
 		for _, name := range []string{"my.disk", "my-disk"} {
 			sv.volumes = append(sv.volumes, sourceVolume{
 				pvc: &k8sv1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
+					Name: name, Namespace: testNamespace,
 				},
 			})
 		}
@@ -1476,7 +1418,7 @@ var _ = Describe("Export controller", func() {
 		}
 		for _, name := range pvcNames {
 			sv.volumes = append(sv.volumes, sourceVolume{
-				pvc: &k8sv1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: name}},
+				pvc: &k8sv1.PersistentVolumeClaim{Name: name},
 			})
 		}
 
@@ -1507,11 +1449,11 @@ var _ = Describe("Export controller", func() {
 	It("serverPathsForPod should resolve volumes by the claim mounted at their path", func() {
 		sv := &sourceVolumes{}
 		for _, pvc := range []*k8sv1.PersistentVolumeClaim{
-			{ObjectMeta: metav1.ObjectMeta{Name: "pvc.with.dots"}},
-			{ObjectMeta: metav1.ObjectMeta{Name: strings.Repeat("a", validation.DNS1035LabelMaxLength+1)}},
+			{Name: "pvc.with.dots"},
+			{Name: strings.Repeat("a", validation.DNS1035LabelMaxLength+1)},
 			{
-				ObjectMeta: metav1.ObjectMeta{Name: "block-disk"},
-				Spec:       k8sv1.PersistentVolumeClaimSpec{VolumeMode: pointer.P(k8sv1.PersistentVolumeBlock)},
+				Name: "block-disk",
+				Spec: k8sv1.PersistentVolumeClaimSpec{VolumeMode: pointer.P(k8sv1.PersistentVolumeBlock)},
 			},
 		} {
 			sv.volumes = append(sv.volumes, sourceVolume{pvc: pvc, volumeName: "volume-of-" + pvc.Name})
@@ -1584,20 +1526,16 @@ var _ = Describe("Export controller", func() {
 		err = controller.handleVMExportToken(testVMExport, pvcSource)
 		Expect(err).ToNot(HaveOccurred())
 		testExportPod := &k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "test-export-pod",
-				Annotations: map[string]string{
-					annCertParams: scp,
-				},
+			Name: "test-export-pod",
+			Annotations: map[string]string{
+				annCertParams: scp,
 			},
 			Spec: k8sv1.PodSpec{
 				Volumes: []k8sv1.Volume{
 					{
 						Name: certificatesVolName,
-						VolumeSource: k8sv1.VolumeSource{
-							Secret: &k8sv1.SecretVolumeSource{
-								SecretName: "test-secret",
-							},
+						Secret: &k8sv1.SecretVolumeSource{
+							SecretName: "test-secret",
 						},
 					},
 				},
@@ -1656,10 +1594,8 @@ var _ = Describe("Export controller", func() {
 			return true, secret, nil
 		})
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 		}
 		Expect(controller.PVCInformer.GetStore().Add(pvc)).To(Succeed())
 		sv := &sourceVolumes{
@@ -1706,10 +1642,8 @@ var _ = Describe("Export controller", func() {
 			TokenSecretRef: &oldSecretRef,
 		}
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 		}
 		Expect(controller.PVCInformer.GetStore().Add(pvc)).To(Succeed())
 		k8sClient.Fake.PrependReactor("create", "secrets", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
@@ -1755,10 +1689,8 @@ var _ = Describe("Export controller", func() {
 		// Artificially reach TTL expiration time
 		testVMExport.SetCreationTimestamp(metav1.NewTime(time.Now().Add(-1 * ttl.Duration)))
 		pvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: testNamespace,
-			},
+			Name:      testPVCName,
+			Namespace: testNamespace,
 			Status: k8sv1.PersistentVolumeClaimStatus{
 				Phase: k8sv1.ClaimBound,
 			},
@@ -1834,10 +1766,8 @@ var _ = Describe("Export controller", func() {
 	populateIngressSecret := func() {
 		ingressCache.Add(ingressToHost())
 		secretInformer.GetStore().Add(&k8sv1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      ingressSecret,
-				Namespace: testNamespace,
-			},
+			Name:      ingressSecret,
+			Namespace: testNamespace,
 			Data: map[string][]byte{
 				"tls.crt": []byte(expectedPem),
 			},
@@ -1848,10 +1778,8 @@ var _ = Describe("Export controller", func() {
 		populateIngressSecret()
 		testVMExport := createVMVMExportExternal()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -1861,10 +1789,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 			Spec: k8sv1.ServiceSpec{
 				ClusterIP: k8sv1.ClusterIPNone,
 			},
@@ -1911,10 +1837,8 @@ var _ = Describe("Export controller", func() {
 	It("should patch an existing datamanifest after the internal CA rotates", func() {
 		testVMExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{},
@@ -1922,10 +1846,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 		}
 		newPod := func() *k8sv1.Pod {
 			return &k8sv1.Pod{
@@ -1943,10 +1865,8 @@ var _ = Describe("Export controller", func() {
 		testutils.ExpectEvent(recorder, exporterManifestConfigMapCreatedEvent)
 
 		Expect(cmInformer.GetStore().Update(&k8sv1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: controller.KubevirtNamespace,
-				Name:      components.KubeVirtExportCASecretName,
-			},
+			Namespace: controller.KubevirtNamespace,
+			Name:      components.KubeVirtExportCASecretName,
 			Data: map[string]string{
 				"ca-bundle": "rotated ca cert",
 			},
@@ -1992,10 +1912,8 @@ var _ = Describe("Export controller", func() {
 	It("should not patch a datamanifest owned by a previous VMExport", func() {
 		testVMExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{},
@@ -2003,10 +1921,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 		}
 		pod := &k8sv1.Pod{
 			Spec: k8sv1.PodSpec{
@@ -2039,10 +1955,8 @@ var _ = Describe("Export controller", func() {
 	It("should return an error when patching an existing datamanifest fails", func() {
 		testVMExport := createVMVMExport()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{},
@@ -2050,10 +1964,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 		}
 		pod := &k8sv1.Pod{
 			Spec: k8sv1.PodSpec{
@@ -2096,20 +2008,16 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		tpl := &v1beta1.VirtualMachineTemplate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-template",
-				Namespace: testNamespace,
-			},
+			Name:      "test-template",
+			Namespace: testNamespace,
 			Spec: v1beta1.VirtualMachineTemplateSpec{
 				VirtualMachine: &runtime.RawExtension{Raw: []byte(`{"spec":{}}`)},
 			},
 		}
 
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 			Spec: k8sv1.ServiceSpec{
 				ClusterIP: k8sv1.ClusterIPNone,
 			},
@@ -2152,10 +2060,8 @@ var _ = Describe("Export controller", func() {
 		populateIngressSecret()
 		testVMExport := createVMVMExportExternal()
 		vm := &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -2165,10 +2071,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 			Spec: k8sv1.ServiceSpec{
 				ClusterIP: k8sv1.ClusterIPNone,
 			},
@@ -2185,13 +2089,11 @@ var _ = Describe("Export controller", func() {
 		}
 		cmName := controller.getVmManifestConfigMapName(testVMExport)
 		stale := &k8sv1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:            cmName,
-				Namespace:       testNamespace,
-				ResourceVersion: "1",
-				OwnerReferences: []metav1.OwnerReference{
-					*metav1.NewControllerRef(testVMExport, exportGVK),
-				},
+			Name:            cmName,
+			Namespace:       testNamespace,
+			ResourceVersion: "1",
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(testVMExport, exportGVK),
 			},
 			Data: map[string]string{
 				internalHostKey: fmt.Sprintf("%s.%s.svc", controller.getExportServiceName(testVMExport), testNamespace),
@@ -2220,10 +2122,8 @@ var _ = Describe("Export controller", func() {
 	DescribeTable("createManifestConfigMap internal_host uses the Service dial port", func(clusterIP string, port int32) {
 		testVMExport := createVMVMExport()
 		service := &k8sv1.Service{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportServiceName(testVMExport),
-				Namespace: testVMExport.Namespace,
-			},
+			Name:      controller.getExportServiceName(testVMExport),
+			Namespace: testVMExport.Namespace,
 			Spec: k8sv1.ServiceSpec{
 				ClusterIP: clusterIP,
 			},
@@ -2238,10 +2138,8 @@ var _ = Describe("Export controller", func() {
 
 	createVM := func() *virtv1.VirtualMachine {
 		return &virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
@@ -2258,14 +2156,10 @@ var _ = Describe("Export controller", func() {
 	It("Should properly expand instance types of VMs", func() {
 		vm := createVM()
 		testInstanceType := &instancetypev1beta1.VirtualMachineInstancetype{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       apiinstancetype.SingularResourceName,
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-instance-type",
-				Namespace: vm.Namespace,
-			},
+			Kind:       apiinstancetype.SingularResourceName,
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+			Name:       "test-instance-type",
+			Namespace:  vm.Namespace,
 			Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 				CPU: instancetypev1beta1.CPUInstancetype{
 					Guest: uint32(2),
@@ -2295,14 +2189,10 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		testInstanceType := &instancetypev1beta1.VirtualMachineInstancetype{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       apiinstancetype.SingularResourceName,
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-instance-type",
-				Namespace: vm.Namespace,
-			},
+			Kind:       apiinstancetype.SingularResourceName,
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+			Name:       "test-instance-type",
+			Namespace:  vm.Namespace,
 			Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 				CPU: instancetypev1beta1.CPUInstancetype{
 					Guest: uint32(2),
@@ -2319,27 +2209,21 @@ var _ = Describe("Export controller", func() {
 	It("Should manage an existing exporter pod when VM manifest inputs cannot be resolved", func() {
 		testVMExport := createVMVMExport()
 		Expect(controller.PodInformer.GetStore().Add(&k8sv1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      controller.getExportPodName(testVMExport),
-				Namespace: testNamespace,
-			},
-			Status: k8sv1.PodStatus{Phase: k8sv1.PodSucceeded},
+			Name:      controller.getExportPodName(testVMExport),
+			Namespace: testNamespace,
+			Status:    k8sv1.PodStatus{Phase: k8sv1.PodSucceeded},
 		})).To(Succeed())
 		Expect(controller.VMInformer.GetStore().Add(&virtv1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testVmName,
-				Namespace: testNamespace,
-			},
+			Name:      testVmName,
+			Namespace: testNamespace,
 			Spec: virtv1.VirtualMachineSpec{
 				Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 					Spec: virtv1.VirtualMachineInstanceSpec{
 						Volumes: []virtv1.Volume{
 							{
 								Name: "volume1",
-								VolumeSource: virtv1.VolumeSource{
-									DataVolume: &virtv1.DataVolumeSource{
-										Name: "volume1",
-									},
+								DataVolume: &virtv1.DataVolumeSource{
+									Name: "volume1",
 								},
 							},
 						},
@@ -2376,10 +2260,8 @@ var _ = Describe("Export controller", func() {
 		vm := createVM()
 		vm.Spec.DataVolumeTemplates = []virtv1.DataVolumeTemplateSpec{
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "dv-template",
-					Namespace: vm.Namespace,
-				},
+				Name:      "dv-template",
+				Namespace: vm.Namespace,
 				Spec: cdiv1.DataVolumeSpec{
 					Source: &cdiv1.DataVolumeSource{
 						Blank: &cdiv1.DataVolumeBlankImage{},
@@ -2387,27 +2269,21 @@ var _ = Describe("Export controller", func() {
 					SourceRef: &cdiv1.DataVolumeSourceRef{
 						Kind:      "",
 						Name:      "test",
-						Namespace: pointer.P("default"),
+						Namespace: new("default"),
 					},
 				},
 			},
 		}
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "template-for-dv",
-			VolumeSource: virtv1.VolumeSource{
-				DataVolume: &virtv1.DataVolumeSource{
-					Name: "dv-template",
-				},
+			DataVolume: &virtv1.DataVolumeSource{
+				Name: "dv-template",
 			},
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, virtv1.Volume{
 			Name: "non-dv-pvc",
-			VolumeSource: virtv1.VolumeSource{
-				PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "pvc",
-					},
-				},
+			PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: "pvc",
 			},
 		})
 		return vm
@@ -2430,7 +2306,7 @@ var _ = Describe("Export controller", func() {
 		pvc := createPVC("pvc", string(cdiv1.DataVolumeKubeVirt))
 		pvc.Spec.DataSource = &k8sv1.TypedLocalObjectReference{}
 		pvc.Spec.DataSourceRef = &k8sv1.TypedObjectReference{}
-		pvc.Spec.StorageClassName = pointer.P("somesc")
+		pvc.Spec.StorageClassName = new("somesc")
 		pvcCopy := pvc.DeepCopy()
 		pvcInformer.GetStore().Add(pvc)
 		vm := createVMWithDVTemplateAndPVC()
@@ -2575,14 +2451,12 @@ func ingressToHost() *networkingv1.Ingress {
 			Rules: []networkingv1.IngressRule{
 				{
 					Host: "test-host",
-					IngressRuleValue: networkingv1.IngressRuleValue{
-						HTTP: &networkingv1.HTTPIngressRuleValue{
-							Paths: []networkingv1.HTTPIngressPath{
-								{
-									Backend: networkingv1.IngressBackend{
-										Service: &networkingv1.IngressServiceBackend{
-											Name: components.VirtExportProxyServiceName,
-										},
+					HTTP: &networkingv1.HTTPIngressRuleValue{
+						Paths: []networkingv1.HTTPIngressPath{
+							{
+								Backend: networkingv1.IngressBackend{
+									Service: &networkingv1.IngressServiceBackend{
+										Name: components.VirtExportProxyServiceName,
 									},
 								},
 							},
@@ -2706,12 +2580,10 @@ func createVMVMExportExternal() *exportv1.VirtualMachineExport {
 
 func createPVC(name, contentType string) *k8sv1.PersistentVolumeClaim {
 	return &k8sv1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: testNamespace,
-			Annotations: map[string]string{
-				annContentType: contentType,
-			},
+		Name:      name,
+		Namespace: testNamespace,
+		Annotations: map[string]string{
+			annContentType: contentType,
 		},
 		Spec: k8sv1.PersistentVolumeClaimSpec{
 			VolumeMode:  pointer.P(k8sv1.PersistentVolumeMode("testvolumemode")),
@@ -2730,15 +2602,13 @@ func createPVC(name, contentType string) *k8sv1.PersistentVolumeClaim {
 
 func createBackendPVC(vmName string) *k8sv1.PersistentVolumeClaim {
 	return &k8sv1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      fmt.Sprintf("%s-%s-", backendstorage.PVCPrefix, vmName),
-			Namespace: testNamespace,
-			Annotations: map[string]string{
-				annContentType: "archive",
-			},
-			Labels: map[string]string{
-				backendstorage.PVCPrefix: vmName,
-			},
+		Name:      fmt.Sprintf("%s-%s-", backendstorage.PVCPrefix, vmName),
+		Namespace: testNamespace,
+		Annotations: map[string]string{
+			annContentType: "archive",
+		},
+		Labels: map[string]string{
+			backendstorage.PVCPrefix: vmName,
 		},
 		Status: k8sv1.PersistentVolumeClaimStatus{
 			Phase: k8sv1.ClaimBound,
@@ -2801,7 +2671,7 @@ func enableOCIExportFeatureGate(kvStore cache.Store) {
 var _ = Describe("getDeadlineValue", func() {
 	oldExport := func() *exportv1.VirtualMachineExport {
 		return &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{CreationTimestamp: metav1.NewTime(time.Now().Add(-3 * time.Hour))},
+			CreationTimestamp: metav1.NewTime(time.Now().Add(-3 * time.Hour)),
 		}
 	}
 

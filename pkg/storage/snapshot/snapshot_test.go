@@ -106,7 +106,7 @@ var _ = Describe("Snapshot controlleer", func() {
 		vms := createVMSnapshot()
 		vms.Finalizers = []string{"snapshot.kubevirt.io/vmsnapshot-protection"}
 		vms.Status = &snapshotv1.VirtualMachineSnapshotStatus{
-			ReadyToUse:   pointer.P(true),
+			ReadyToUse:   new(true),
 			SourceUID:    &vmUID,
 			CreationTime: timeFunc(),
 			Conditions: []snapshotv1.Condition{
@@ -123,7 +123,7 @@ var _ = Describe("Snapshot controlleer", func() {
 		vms := createVMSnapshot()
 		vms.Finalizers = []string{"snapshot.kubevirt.io/vmsnapshot-protection"}
 		vms.Status = &snapshotv1.VirtualMachineSnapshotStatus{
-			ReadyToUse: pointer.P(false),
+			ReadyToUse: new(false),
 			SourceUID:  &vmUID,
 			Phase:      snapshotv1.InProgress,
 		}
@@ -144,11 +144,9 @@ var _ = Describe("Snapshot controlleer", func() {
 
 	createVMI := func(vm *v1.VirtualMachine) *v1.VirtualMachineInstance {
 		return &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: vm.Namespace,
-				Name:      vm.Name,
-			},
-			Spec: vm.Spec.Template.Spec,
+			Namespace: vm.Namespace,
+			Name:      vm.Name,
+			Spec:      vm.Spec.Template.Spec,
 		}
 	}
 
@@ -163,12 +161,10 @@ var _ = Describe("Snapshot controlleer", func() {
 
 	createVMRevision := func(vm *v1.VirtualMachine) *appsv1.ControllerRevision {
 		return &appsv1.ControllerRevision{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      vmRevisionName,
-				Namespace: vm.Namespace,
-			},
-			Data:     getVMRevisionData(vm),
-			Revision: 1,
+			Name:      vmRevisionName,
+			Namespace: vm.Namespace,
+			Data:      getVMRevisionData(vm),
+			Revision:  1,
 		}
 	}
 
@@ -186,7 +182,7 @@ var _ = Describe("Snapshot controlleer", func() {
 	createErrorVMSnapshotContent := func(errorMessage string) *snapshotv1.VirtualMachineSnapshotContent {
 		content := createVMSnapshotContent()
 		content.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-			ReadyToUse: pointer.P(false),
+			ReadyToUse: new(false),
 		}
 		content.Status.Error = &snapshotv1.Error{
 			Time:    timeFunc(),
@@ -198,7 +194,7 @@ var _ = Describe("Snapshot controlleer", func() {
 	createReadyVMSnapshotContent := func() *snapshotv1.VirtualMachineSnapshotContent {
 		content := createVMSnapshotContent()
 		content.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-			ReadyToUse:   pointer.P(true),
+			ReadyToUse:   new(true),
 			CreationTime: timeFunc(),
 		}
 		return content
@@ -209,7 +205,7 @@ var _ = Describe("Snapshot controlleer", func() {
 		errorMessage := "VolumeSnapshot vol1 error: error"
 		content := createErrorVMSnapshotContent(errorMessage)
 		vms.Status.VirtualMachineSnapshotContentName = &content.Name
-		vms.Status.ReadyToUse = pointer.P(false)
+		vms.Status.ReadyToUse = new(false)
 		vms.Status.Conditions = []snapshotv1.Condition{
 			newProgressingCondition(corev1.ConditionFalse, "In error state"),
 			newReadyCondition(corev1.ConditionFalse, "Not ready"),
@@ -220,21 +216,17 @@ var _ = Describe("Snapshot controlleer", func() {
 
 	createStorageProfile := func() *cdiv1.StorageProfile {
 		return &cdiv1.StorageProfile{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: storageClassName,
-			},
+			Name: storageClassName,
 			Status: cdiv1.StorageProfileStatus{
 
-				SnapshotClass: pointer.P(volumeSnapshotClassName2),
+				SnapshotClass: new(volumeSnapshotClassName2),
 			},
 		}
 	}
 
 	createStorageClass := func() *storagev1.StorageClass {
 		return &storagev1.StorageClass{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: storageClassName,
-			},
+			Name:        storageClassName,
 			Provisioner: "rook-ceph.rbd.csi.ceph.com",
 		}
 	}
@@ -246,17 +238,15 @@ var _ = Describe("Snapshot controlleer", func() {
 				continue
 			}
 			vs := vsv1.VolumeSnapshot{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      *vb.VolumeSnapshotName,
-					Namespace: content.Namespace,
-				},
+				Name:      *vb.VolumeSnapshotName,
+				Namespace: content.Namespace,
 				Spec: vsv1.VolumeSnapshotSpec{
 					Source: vsv1.VolumeSnapshotSource{
 						PersistentVolumeClaimName: &vb.PersistentVolumeClaim.Name,
 					},
 				},
 				Status: &vsv1.VolumeSnapshotStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				},
 			}
 			volumeSnapshots = append(volumeSnapshots, vs)
@@ -267,18 +257,14 @@ var _ = Describe("Snapshot controlleer", func() {
 	createVolumeSnapshotClasses := func() []vsv1.VolumeSnapshotClass {
 		return []vsv1.VolumeSnapshotClass{
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: volumeSnapshotClassName,
-					Annotations: map[string]string{
-						"snapshot.storage.kubernetes.io/is-default-class": "",
-					},
+				Name: volumeSnapshotClassName,
+				Annotations: map[string]string{
+					"snapshot.storage.kubernetes.io/is-default-class": "",
 				},
 				Driver: "rook-ceph.rbd.csi.ceph.com",
 			},
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: volumeSnapshotClassName2,
-				},
+				Name:   volumeSnapshotClassName2,
 				Driver: "rook-ceph.rbd.csi.ceph.com",
 			},
 		}
@@ -515,7 +501,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot2 := updatedSnapshot.DeepCopy()
 				updatedSnapshot2.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "Source not locked"),
@@ -538,7 +524,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				patchCalls := expectVMSnapshotPatch(vmSnapshotClient, vmSnapshot, updatedSnapshot)
 				updatedSnapshot2 := updatedSnapshot.DeepCopy()
 				updatedSnapshot2.Status = &snapshotv1.VirtualMachineSnapshotStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionFalse, "Source does not exist"),
@@ -562,7 +548,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot2 := updatedSnapshot.DeepCopy()
 				updatedSnapshot2.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -595,15 +581,14 @@ var _ = Describe("Snapshot controlleer", func() {
 				content.Status.SnapshotMode = pointer.P(snapshotv1.SnapshotModeExternal)
 				if !captured {
 					content.Status.CreationTime = nil
-					content.Status.ReadyToUse = pointer.P(false)
+					content.Status.ReadyToUse = new(false)
 				}
 				Expect(vmSnapshotContentInformer.GetStore().Add(content)).To(Succeed())
 				Expect(vmSnapshotClient.Tracker().Add(vmSnapshot)).To(Succeed())
-				pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+				pvc := &corev1.PersistentVolumeClaim{
 					Name: scratchPVCName(content), Namespace: content.Namespace, UID: "scratch-uid",
 					Finalizers:      []string{overlayScratchFinalizer},
-					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: pointer.P(true)}},
-				}}
+					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: new(true)}}}
 				Expect(pvcInformer.GetStore().Add(pvc)).To(Succeed())
 				if restored || committed || recovered != "" {
 					virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
@@ -636,7 +621,7 @@ var _ = Describe("Snapshot controlleer", func() {
 					Expect(vmInformer.GetStore().Update(vm)).To(Succeed())
 				}
 				if restored {
-					r := &snapshotv1.VirtualMachineRestore{ObjectMeta: metav1.ObjectMeta{Name: "restore", Namespace: testNamespace, UID: "restore-uid", OwnerReferences: []metav1.OwnerReference{{UID: vm.UID, Controller: pointer.P(true)}}}, Status: &snapshotv1.VirtualMachineRestoreStatus{Complete: pointer.P(true)}}
+					r := &snapshotv1.VirtualMachineRestore{Name: "restore", Namespace: testNamespace, UID: "restore-uid", OwnerReferences: []metav1.OwnerReference{{UID: vm.UID, Controller: new(true)}}, Status: &snapshotv1.VirtualMachineRestoreStatus{Complete: new(true)}}
 					setLastRestoreAnnotation(r, vm)
 					vm.Spec.Template.Spec.Volumes = nil
 					Expect(vmInformer.GetStore().Update(vm)).To(Succeed())
@@ -669,7 +654,7 @@ var _ = Describe("Snapshot controlleer", func() {
 					Expect(vmInformer.GetStore().Update(vm)).To(Succeed())
 					oldSnapshot := vmSnapshot.DeepCopy()
 					oldSnapshot.Name, oldSnapshot.UID = "older-snapshot", "older-uid"
-					oldSnapshot.Status.VirtualMachineSnapshotContentName = pointer.P("older-content")
+					oldSnapshot.Status.VirtualMachineSnapshotContentName = new("older-content")
 					Expect(vmSnapshotClient.Tracker().Add(oldSnapshot)).To(Succeed())
 					oldContent := content.DeepCopy()
 					oldContent.Name, oldContent.UID = GetVMSnapshotContentName(oldSnapshot), "older-content-uid"
@@ -770,11 +755,10 @@ var _ = Describe("Snapshot controlleer", func() {
 				content.UID = "external-content-uid"
 				content.Status.SnapshotMode = pointer.P(snapshotv1.SnapshotModeExternal)
 				Expect(vmSnapshotContentInformer.GetStore().Add(content)).To(Succeed())
-				pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+				pvc := &corev1.PersistentVolumeClaim{
 					Name: scratchPVCName(content), Namespace: content.Namespace, UID: "scratch-uid",
 					Finalizers:      []string{overlayScratchFinalizer},
-					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: pointer.P(true)}},
-				}}
+					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: content.Name, UID: content.UID, Controller: new(true)}}}
 				Expect(pvcInformer.GetStore().Add(pvc)).To(Succeed())
 				_, err := controller.updateVMSnapshot(vmSnapshot)
 				Expect(err).ToNot(HaveOccurred())
@@ -1000,7 +984,7 @@ var _ = Describe("Snapshot controlleer", func() {
 			DescribeTable("should partial lock source if VM patch fails", func(runstrategy v1.VirtualMachineRunStrategy) {
 				vmSnapshot := createVMSnapshotInProgress()
 				vm := createVM()
-				vm.Spec.RunStrategy = pointer.P(runstrategy)
+				vm.Spec.RunStrategy = new(runstrategy)
 				vmUpdate := vm.DeepCopy()
 				vmUpdate.ResourceVersion = "1"
 				vmUpdate.Status.SnapshotInProgress = &vmSnapshotName
@@ -1136,10 +1120,8 @@ var _ = Describe("Snapshot controlleer", func() {
 				}, "volume not bound"),
 				Entry("are not populated", func(pvc *corev1.PersistentVolumeClaim) {
 					dv := &cdiv1.DataVolume{
-						ObjectMeta: metav1.ObjectMeta{
-							Name:      pvc.Name,
-							Namespace: pvc.Namespace,
-						},
+						Name:      pvc.Name,
+						Namespace: pvc.Namespace,
 						Status: cdiv1.DataVolumeStatus{
 							Phase: cdiv1.WaitForFirstConsumer,
 						},
@@ -1242,7 +1224,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.ResourceVersion = "1"
 				updatedSnapshot.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -1263,18 +1245,13 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createLockedVM()
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "disk2",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc-no-snapshot",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "test-pvc-no-snapshot"},
 				})
 
 				noSnapshotPVC := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Namespace: testNamespace,
-						Name:      "test-pvc-no-snapshot",
-					},
+					Namespace: testNamespace,
+					Name:      "test-pvc-no-snapshot",
 					Spec: corev1.PersistentVolumeClaimSpec{
 						StorageClassName: &noSnapshotStorageClass,
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
@@ -1287,9 +1264,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				storageClassSource.Add(createStorageClass())
 				storageClassSource.Add(&storagev1.StorageClass{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: noSnapshotStorageClass,
-					},
+					Name:        noSnapshotStorageClass,
 					Provisioner: "no-snapshot-provisioner",
 				})
 
@@ -1306,7 +1281,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.ResourceVersion = "1"
 				updatedSnapshot.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -1338,11 +1313,8 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm.ObjectMeta.Annotations = map[string]string{}
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "disk2",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "test-pvc"},
 				})
 				// the content source will have the a combination of the vm revision, the vmi and the vm volumes
 				vm.ObjectMeta.Generation = 2
@@ -1364,7 +1336,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.ResourceVersion = "1"
 				updatedSnapshot.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -1416,7 +1388,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.ResourceVersion = "1"
 				updatedSnapshot.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -1469,7 +1441,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.ResourceVersion = "1"
 				updatedSnapshot.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 					SourceUID:  &vmUID,
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Phase:      snapshotv1.InProgress,
 					Conditions: []snapshotv1.Condition{
 						newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -1507,7 +1479,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.Status.SourceUID = &vmUID
 				updatedSnapshot.Status.VirtualMachineSnapshotContentName = &vmSnapshotContent.Name
 				updatedSnapshot.Status.CreationTime = timeFunc()
-				updatedSnapshot.Status.ReadyToUse = pointer.P(true)
+				updatedSnapshot.Status.ReadyToUse = new(true)
 				updatedSnapshot.Status.Phase = snapshotv1.Succeeded
 				updatedSnapshot.Status.Indications = nil
 				updatedSnapshot.Status.SourceIndications = nil
@@ -1534,11 +1506,8 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createLockedVM()
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "disk2",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "test-pvc"},
 				})
 				// Add volume to vm in content that is not in the volumebackup list
 				//this is a simulation for a volume that is not included in the snapshot
@@ -1550,7 +1519,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.Status.SourceUID = &vmUID
 				updatedSnapshot.Status.VirtualMachineSnapshotContentName = &vmSnapshotContent.Name
 				updatedSnapshot.Status.CreationTime = timeFunc()
-				updatedSnapshot.Status.ReadyToUse = pointer.P(true)
+				updatedSnapshot.Status.ReadyToUse = new(true)
 				updatedSnapshot.Status.Phase = snapshotv1.Succeeded
 				updatedSnapshot.Status.Indications = []snapshotv1.Indication{
 					snapshotv1.VMSnapshotPartialSnapshotIndication,
@@ -1584,12 +1553,8 @@ var _ = Describe("Snapshot controlleer", func() {
 				// Add a non-snapshottable volume (ConfigMap) that will be excluded
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "config-volume",
-					VolumeSource: v1.VolumeSource{
-						ConfigMap: &v1.ConfigMapVolumeSource{
-							LocalObjectReference: corev1.LocalObjectReference{
-								Name: "test-config",
-							},
-						},
+					ConfigMap: &v1.ConfigMapVolumeSource{
+						Name: "test-config",
 					},
 				})
 				vmSnapshotContent.Spec.Source.VirtualMachine.Spec = *vm.Spec.DeepCopy()
@@ -1600,7 +1565,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedSnapshot.Status.SourceUID = &vmUID
 				updatedSnapshot.Status.VirtualMachineSnapshotContentName = &vmSnapshotContent.Name
 				updatedSnapshot.Status.CreationTime = timeFunc()
-				updatedSnapshot.Status.ReadyToUse = pointer.P(true)
+				updatedSnapshot.Status.ReadyToUse = new(true)
 				updatedSnapshot.Status.Phase = snapshotv1.Succeeded
 				updatedSnapshot.Status.Indications = nil
 				updatedSnapshot.Status.SourceIndications = nil
@@ -1633,7 +1598,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				updatedSnapshot := vmSnapshot.DeepCopy()
 				updatedSnapshot.Status.VirtualMachineSnapshotContentName = &vmSnapshotContent.Name
-				updatedSnapshot.Status.ReadyToUse = pointer.P(false)
+				updatedSnapshot.Status.ReadyToUse = new(false)
 				updatedSnapshot.Status.Indications = nil
 				updatedSnapshot.Status.Conditions = []snapshotv1.Condition{
 					newProgressingCondition(corev1.ConditionFalse, "In error state"),
@@ -1649,11 +1614,11 @@ var _ = Describe("Snapshot controlleer", func() {
 
 			It("should keep the error a failed VirtualMachineSnapshot failed with", func() {
 				vmSnapshot := createVMSnapshotInProgress()
-				cause := &snapshotv1.Error{Message: pointer.P("the source stopped before the capture completed")}
+				cause := &snapshotv1.Error{Message: new("the source stopped before the capture completed")}
 				vmSnapshot.Status.Phase = snapshotv1.Failed
 				vmSnapshot.Status.Error = cause
 				vmSnapshotContent := createVMSnapshotContent()
-				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{ReadyToUse: pointer.P(false)}
+				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{ReadyToUse: new(false)}
 
 				vmSnapshotContentSource.Add(vmSnapshotContent)
 				vmSource.Add(createVM())
@@ -1722,7 +1687,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createLockedVM()
 				vmSnapshotContent := createVMSnapshotContent()
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 				vmSnapshotContentSource.Add(vmSnapshotContent)
 				vmSource.Add(vm)
@@ -1793,7 +1758,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmSnapshotContent := createVMSnapshotContent()
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					SnapshotMode:         pointer.P(snapshotv1.SnapshotModeExternal),
-					ReadyToUse:           pointer.P(false),
+					ReadyToUse:           new(false),
 					VolumeSnapshotStatus: []snapshotv1.VolumeSnapshotStatus{{VolumeSnapshotName: "vs-disk1"}},
 				}
 
@@ -1858,7 +1823,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -1894,7 +1859,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -1931,7 +1896,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -1972,7 +1937,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -2022,7 +1987,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent.ResourceVersion = "1"
 				errorMessage := "Guest agent is not responding"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 					Error: &snapshotv1.Error{
 						Time:    timeFunc(),
 						Message: &errorMessage,
@@ -2060,7 +2025,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				updatedSnapshot := vmSnapshot.DeepCopy()
 				updatedSnapshot.Status.VirtualMachineSnapshotContentName = &vmSnapshotContent.Name
-				updatedSnapshot.Status.ReadyToUse = pointer.P(false)
+				updatedSnapshot.Status.ReadyToUse = new(false)
 				updatedSnapshot.Status.Indications = []snapshotv1.Indication{
 					snapshotv1.VMSnapshotGuestAgentIndication,
 					snapshotv1.VMSnapshotOnlineSnapshotIndication,
@@ -2159,7 +2124,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -2210,7 +2175,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -2249,7 +2214,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 					vmSnapshotContent := createVMSnapshotContent()
 					vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-						ReadyToUse: pointer.P(false),
+						ReadyToUse: new(false),
 					}
 					vmSnapshotContentSource.Add(vmSnapshotContent)
 					addVirtualMachineSnapshot(vmSnapshot)
@@ -2355,7 +2320,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse:   pointer.P(true),
+					ReadyToUse:   new(true),
 					CreationTime: timeFunc(),
 				}
 
@@ -2421,7 +2386,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				// Set up content with no existing error
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				updatedContent := vmSnapshotContent.DeepCopy()
@@ -2433,7 +2398,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				// Create a volume snapshot with an error
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
 				message := "test volume snapshot error"
-				volumeSnapshots[0].Status.ReadyToUse = pointer.P(false)
+				volumeSnapshots[0].Status.ReadyToUse = new(false)
 				volumeSnapshots[0].Status.Error = &vsv1.VolumeSnapshotError{
 					Message: &message,
 					Time:    timeFunc(),
@@ -2444,7 +2409,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				expectedErrorMessage := fmt.Sprintf("VolumeSnapshot %s error: %s", volumeSnapshots[0].Name, message)
 
 				// Update expected content status
-				updatedContent.Status.ReadyToUse = pointer.P(false)
+				updatedContent.Status.ReadyToUse = new(false)
 				updatedContent.Status.Error = &snapshotv1.Error{
 					Time:    timeFunc(),
 					Message: &expectedErrorMessage,
@@ -2470,7 +2435,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				// Set up content with existing error status
 				errorMessage := "VolumeSnapshot vmsnapshot-snapshot-uid-volume-disk1 error: previous error"
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse:   pointer.P(false),
+					ReadyToUse:   new(false),
 					CreationTime: timeFunc(),
 					Error: &snapshotv1.Error{
 						Time:    timeFunc(),
@@ -2487,7 +2452,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				// Create volume snapshots that are now ready (no errors)
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
 				for i := range volumeSnapshots {
-					volumeSnapshots[i].Status.ReadyToUse = pointer.P(true)
+					volumeSnapshots[i].Status.ReadyToUse = new(true)
 					volumeSnapshots[i].Status.CreationTime = timeFunc()
 					// No error status - this simulates the error being resolved
 					addVolumeSnapshot(&volumeSnapshots[i])
@@ -2502,7 +2467,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				}
 
 				// Expected: error should be cleared, ready should be true
-				updatedContent.Status.ReadyToUse = pointer.P(true)
+				updatedContent.Status.ReadyToUse = new(true)
 				updatedContent.Status.Error = nil // This is the key assertion - error should be cleared
 				updatedContent.Status.CreationTime = timeFunc()
 
@@ -2517,7 +2482,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmSnapshotContent := createReadyVMSnapshotContent()
 				updatedContent := vmSnapshotContent.DeepCopy()
 				updatedContent.ResourceVersion = "1"
-				updatedContent.Status.ReadyToUse = pointer.P(false)
+				updatedContent.Status.ReadyToUse = new(false)
 				updatedContent.Status.CreationTime = nil
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
@@ -2527,7 +2492,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				}
 				errorMessage := fmt.Sprintf("VolumeSnapshots (%s) missing", strings.Join(volumeSnapshotNames, ","))
 				updatedContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse:   pointer.P(false),
+					ReadyToUse:   new(false),
 					CreationTime: timeFunc(),
 					Error: &snapshotv1.Error{
 						Message: &errorMessage,
@@ -2550,7 +2515,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				volumeSnapshotName := "vmsnapshot-snapshot-uid-volume-disk1"
 				existingErrorMessage := fmt.Sprintf("VolumeSnapshots (%s) missing", volumeSnapshotName)
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse:   pointer.P(false),
+					ReadyToUse:   new(false),
 					CreationTime: timeFunc(),
 					Error: &snapshotv1.Error{
 						Time:    timeFunc(),
@@ -2590,7 +2555,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmSnapshotContent := createVMSnapshotContent()
 				vmSnapshotContent.UID = contentUID
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
 				for i := range volumeSnapshots {
@@ -2651,7 +2616,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmSnapshot := createVMSnapshotInProgress()
 				vmSnapshot.Spec.SnapshotMode = mode
 				vmSnapshot.Status.Phase = phase
-				vmSnapshot.Status.ReadyToUse = pointer.P(phase == snapshotv1.Succeeded)
+				vmSnapshot.Status.ReadyToUse = new(phase == snapshotv1.Succeeded)
 				vmSnapshotContent := createVMSnapshotContent()
 				vmSnapshotContent.DeletionTimestamp = timeFunc()
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{SnapshotMode: mode}
@@ -2686,7 +2651,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmSnapshotContent := createVMSnapshotContent()
 				vmSnapshotContent.UID = contentUID
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
-					ReadyToUse: pointer.P(false),
+					ReadyToUse: new(false),
 				}
 
 				vmSnapshotContentSource.Add(vmSnapshotContent)
@@ -2735,14 +2700,12 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmiSource.Add(vmi)
 
 				pvcSource.Add(&corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:            scratchPVCName(vmSnapshotContent),
-						Namespace:       testNamespace,
-						UID:             "scratch-uid",
-						Finalizers:      []string{overlayScratchFinalizer},
-						OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: vmSnapshotContent.Name, UID: vmSnapshotContent.UID, Controller: pointer.P(true)}},
-						Annotations:     map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(vmi.UID)},
-					},
+					Name:            scratchPVCName(vmSnapshotContent),
+					Namespace:       testNamespace,
+					UID:             "scratch-uid",
+					Finalizers:      []string{overlayScratchFinalizer},
+					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: vmSnapshotContent.Name, UID: vmSnapshotContent.UID, Controller: new(true)}},
+					Annotations:     map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(vmi.UID)},
 				})
 
 				vmiInterface.EXPECT().
@@ -2769,7 +2732,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmSnapshotContent.Status = &snapshotv1.VirtualMachineSnapshotContentStatus{
 					SnapshotMode: pointer.P(snapshotv1.SnapshotModeExternal),
 					CreationTime: creationTime,
-					ReadyToUse:   pointer.P(false),
+					ReadyToUse:   new(false),
 				}
 
 				vmi := createVMI(vm)
@@ -2783,14 +2746,12 @@ var _ = Describe("Snapshot controlleer", func() {
 				vmiSource.Add(vmi)
 
 				pvcSource.Add(&corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:            scratchPVCName(vmSnapshotContent),
-						Namespace:       testNamespace,
-						UID:             "scratch-uid",
-						Finalizers:      []string{overlayScratchFinalizer},
-						OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: vmSnapshotContent.Name, UID: vmSnapshotContent.UID, Controller: pointer.P(true)}},
-						Annotations:     map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(vmi.UID)},
-					},
+					Name:            scratchPVCName(vmSnapshotContent),
+					Namespace:       testNamespace,
+					UID:             "scratch-uid",
+					Finalizers:      []string{overlayScratchFinalizer},
+					OwnerReferences: []metav1.OwnerReference{{Kind: "VirtualMachineSnapshotContent", Name: vmSnapshotContent.Name, UID: vmSnapshotContent.UID, Controller: new(true)}},
+					Annotations:     map[string]string{storagetypes.OverlayOwnerVMIUIDAnnotation: string(vmi.UID)},
 				})
 
 				vmSnapshotSource.Add(vmSnapshot)
@@ -2804,7 +2765,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
 				for i := range volumeSnapshots {
-					volumeSnapshots[i].Status.ReadyToUse = pointer.P(true)
+					volumeSnapshots[i].Status.ReadyToUse = new(true)
 					volumeSnapshots[i].Status.CreationTime = timeFunc()
 					addVolumeSnapshot(&volumeSnapshots[i])
 				}
@@ -2820,10 +2781,8 @@ var _ = Describe("Snapshot controlleer", func() {
 
 			DescribeTable("should delete informer", func(crdName string) {
 				crd := &extv1.CustomResourceDefinition{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:              crdName,
-						DeletionTimestamp: timeFunc(),
-					},
+					Name:              crdName,
+					DeletionTimestamp: timeFunc(),
 					Spec: extv1.CustomResourceDefinitionSpec{
 						Versions: []extv1.CustomResourceDefinitionVersion{
 							{
@@ -2847,17 +2806,14 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createVM()
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "disk2",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "test-pvc"},
 				})
 
 				updateCalled := false
 				vmInterface.EXPECT().
 					UpdateStatus(context.Background(), gomock.Any(), metav1.UpdateOptions{}).
-					Do(func(ctx context.Context, obj interface{}, options metav1.UpdateOptions) {
+					Do(func(ctx context.Context, obj any, options metav1.UpdateOptions) {
 						vm := obj.(*v1.VirtualMachine)
 
 						Expect(vm.Status.VolumeSnapshotStatuses).To(HaveLen(2))
@@ -2880,28 +2836,21 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createVM()
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "disk2",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "test-pvc"},
 				})
 
 				pvc1 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-pvc",
-						Namespace: testNamespace,
-					},
+					Name:      "test-pvc",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: &storageClassName,
 					},
 				}
 				dv1 := cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "alpine-dv",
-						Namespace: testNamespace,
-					},
+					Name:      "alpine-dv",
+					Namespace: testNamespace,
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
@@ -2922,7 +2871,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updateCalled := false
 				vmInterface.EXPECT().
 					UpdateStatus(context.Background(), gomock.Any(), metav1.UpdateOptions{}).
-					Do(func(ctx context.Context, obj interface{}, options metav1.UpdateOptions) {
+					Do(func(ctx context.Context, obj any, options metav1.UpdateOptions) {
 						vm := obj.(*v1.VirtualMachine)
 
 						Expect(vm.Status.VolumeSnapshotStatuses).To(HaveLen(2))
@@ -2944,119 +2893,90 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm.Spec.Template.Spec.Volumes = []v1.Volume{
 					{
 						Name: "disk1",
-						VolumeSource: v1.VolumeSource{
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "test-pvc-unsnapshottable-storage-class",
-							}},
-						},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "test-pvc-unsnapshottable-storage-class"},
 					},
 					{
 						Name: "disk2",
-						VolumeSource: v1.VolumeSource{
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "test-pvc-ephemeral-pvc",
-								},
+						Ephemeral: &v1.EphemeralVolumeSource{
+							PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "test-pvc-ephemeral-pvc",
 							},
 						},
 					},
 					{
 						Name: "disk3",
-						VolumeSource: v1.VolumeSource{
-							DataVolume: &v1.DataVolumeSource{
-								Name: "dv-with-pvc-unsnapshottable-storage-class",
-							},
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv-with-pvc-unsnapshottable-storage-class",
 						},
 					},
 					{
 						Name: "disk4",
-						VolumeSource: v1.VolumeSource{
-							HostDisk: &v1.HostDisk{
-								Path:   "/some/path",
-								Type:   "test-type",
-								Shared: nil,
-							},
+						HostDisk: &v1.HostDisk{
+							Path:   "/some/path",
+							Type:   "test-type",
+							Shared: nil,
 						},
 					},
 					{
 						Name: "disk5",
-						VolumeSource: v1.VolumeSource{
-							DataVolume: &v1.DataVolumeSource{
-								Name: "dv-without-pvc-and-storageclass",
-							},
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv-without-pvc-and-storageclass",
 						},
 					},
 					{
 						Name: "disk6",
-						VolumeSource: v1.VolumeSource{
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "non-existent-pvc",
-							}},
-						},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "non-existent-pvc"},
 					},
 					{
 						Name: "disk7",
-						VolumeSource: v1.VolumeSource{
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "pvc-without-storage-class",
-							}},
-						},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "pvc-without-storage-class"},
 					},
 					{
 						Name: "disk8",
-						VolumeSource: v1.VolumeSource{
-							DataVolume: &v1.DataVolumeSource{
-								Name: "dv-with-pvc-without-storage-class",
-							},
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv-with-pvc-without-storage-class",
 						},
 					},
 				}
 
 				pvc1 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-pvc-unsnapshottable-storage-class",
-						Namespace: testNamespace,
-					},
+					Name:      "test-pvc-unsnapshottable-storage-class",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: &localStorageClassName,
 					},
 				}
 				pvc2 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-pvc-ephemeral-pvc",
-						Namespace: testNamespace,
-					},
+					Name:      "test-pvc-ephemeral-pvc",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadOnlyMany},
 						StorageClassName: &storageClassName,
 					},
 				}
 				pvc3 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "dv-with-pvc-unsnapshottable-storage-class",
-						Namespace: testNamespace,
-					},
+					Name:      "dv-with-pvc-unsnapshottable-storage-class",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: &localStorageClassName,
 					},
 				}
 				pvc7 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "pvc-without-storage-class",
-						Namespace: testNamespace,
-					},
+					Name:      "pvc-without-storage-class",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: nil,
 					},
 				}
 				pvc8 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "dv-with-pvc-without-storage-class",
-						Namespace: testNamespace,
-					},
+					Name:      "dv-with-pvc-without-storage-class",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: nil,
@@ -3071,10 +2991,8 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				emptyString := ""
 				dv3 := cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "dv-with-pvc-unsnapshottable-storage-class",
-						Namespace: testNamespace,
-					},
+					Name:      "dv-with-pvc-unsnapshottable-storage-class",
+					Namespace: testNamespace,
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &emptyString,
@@ -3082,10 +3000,8 @@ var _ = Describe("Snapshot controlleer", func() {
 					},
 				}
 				dv5 := cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "dv-without-pvc-and-storageclass",
-						Namespace: testNamespace,
-					},
+					Name:      "dv-without-pvc-and-storageclass",
+					Namespace: testNamespace,
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &localStorageClassName,
@@ -3093,10 +3009,8 @@ var _ = Describe("Snapshot controlleer", func() {
 					},
 				}
 				dv8 := cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "dv-with-pvc-without-storage-class",
-						Namespace: testNamespace,
-					},
+					Name:      "dv-with-pvc-without-storage-class",
+					Namespace: testNamespace,
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &corev1.PersistentVolumeClaimSpec{
 							StorageClassName: nil,
@@ -3108,9 +3022,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				dvSource.Add(&dv8)
 
 				localStorageClass := &storagev1.StorageClass{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: localStorageClassName,
-					},
+					Name:        localStorageClassName,
 					Provisioner: "kubernetes.io/no-provisioner",
 				}
 				storageClassSource.Add(createStorageClass())
@@ -3127,7 +3039,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updateCalled := false
 				vmInterface.EXPECT().
 					UpdateStatus(context.Background(), gomock.Any(), metav1.UpdateOptions{}).
-					Do(func(ctx context.Context, obj interface{}, options metav1.UpdateOptions) {
+					Do(func(ctx context.Context, obj any, options metav1.UpdateOptions) {
 						vm := obj.(*v1.VirtualMachine)
 
 						Expect(vm.Status.VolumeSnapshotStatuses).To(HaveLen(8))
@@ -3185,20 +3097,16 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createVM()
 
 				pvc := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "alpine-dv",
-						Namespace: testNamespace,
-					},
+					Name:      "alpine-dv",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: &storageClassName,
 					},
 				}
 				dv := cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "alpine-dv",
-						Namespace: testNamespace,
-					},
+					Name:      "alpine-dv",
+					Namespace: testNamespace,
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &corev1.PersistentVolumeClaimSpec{
 							StorageClassName: &storageClassName,
@@ -3216,7 +3124,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updateCalled := false
 				vmInterface.EXPECT().
 					UpdateStatus(context.Background(), gomock.Any(), metav1.UpdateOptions{}).
-					Do(func(ctx context.Context, obj interface{}, options metav1.UpdateOptions) {
+					Do(func(ctx context.Context, obj any, options metav1.UpdateOptions) {
 						vm := obj.(*v1.VirtualMachine)
 
 						Expect(vm.Status.VolumeSnapshotStatuses).To(HaveLen(1))
@@ -3235,7 +3143,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updateCalled = false
 				vmInterface.EXPECT().
 					UpdateStatus(context.Background(), gomock.Any(), metav1.UpdateOptions{}).
-					Do(func(ctx context.Context, obj interface{}, options metav1.UpdateOptions) {
+					Do(func(ctx context.Context, obj any, options metav1.UpdateOptions) {
 						vm := obj.(*v1.VirtualMachine)
 
 						Expect(vm.Status.VolumeSnapshotStatuses).To(HaveLen(1))
@@ -3252,18 +3160,13 @@ var _ = Describe("Snapshot controlleer", func() {
 				vm := createVM()
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "disk2",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "test-pvc",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "test-pvc"},
 				})
 
 				pvc1 := corev1.PersistentVolumeClaim{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "test-pvc",
-						Namespace: testNamespace,
-					},
+					Name:      "test-pvc",
+					Namespace: testNamespace,
 					Spec: corev1.PersistentVolumeClaimSpec{
 						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
 						StorageClassName: &storageClassName,
@@ -3271,14 +3174,12 @@ var _ = Describe("Snapshot controlleer", func() {
 				}
 				emptyString := ""
 				dv1 := cdiv1.DataVolume{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "alpine-dv",
-						Namespace: testNamespace,
-						OwnerReferences: []metav1.OwnerReference{
-							{
-								Kind: "VirtualMachine",
-								Name: vm.Name,
-							},
+					Name:      "alpine-dv",
+					Namespace: testNamespace,
+					OwnerReferences: []metav1.OwnerReference{
+						{
+							Kind: "VirtualMachine",
+							Name: vm.Name,
 						},
 					},
 					Spec: cdiv1.DataVolumeSpec{
@@ -3301,7 +3202,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				updateCalled := false
 				vmInterface.EXPECT().
 					UpdateStatus(context.Background(), gomock.Any(), metav1.UpdateOptions{}).
-					Do(func(ctx context.Context, obj interface{}, options metav1.UpdateOptions) {
+					Do(func(ctx context.Context, obj any, options metav1.UpdateOptions) {
 						vm := obj.(*v1.VirtualMachine)
 
 						Expect(vm.Status.VolumeSnapshotStatuses).To(HaveLen(2))
@@ -3335,7 +3236,7 @@ var _ = Describe("Snapshot controlleer", func() {
 					expectedSnapshotUpdate.ResourceVersion = "2"
 					expectedSnapshotUpdate.Status = &snapshotv1.VirtualMachineSnapshotStatus{
 						SourceUID:  &vmUID,
-						ReadyToUse: pointer.P(false),
+						ReadyToUse: new(false),
 						Phase:      snapshotv1.InProgress,
 						Conditions: []snapshotv1.Condition{
 							newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"),
@@ -3429,9 +3330,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 			DescribeTable("should create informer", func(crdName string) {
 				crd := &extv1.CustomResourceDefinition{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: crdName,
-					},
+					Name: crdName,
 					Spec: extv1.CustomResourceDefinitionSpec{
 						Versions: []extv1.CustomResourceDefinitionVersion{
 							{
@@ -3455,7 +3354,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 })
 
-func applyPatch(patch []byte, orig, patched interface{}) error {
+func applyPatch(patch []byte, orig, patched any) error {
 	originalBytes, err := json.Marshal(orig)
 	if err != nil {
 		return err
@@ -3623,13 +3522,11 @@ func expectVolumeSnapshotCreates(
 
 func createVirtualMachine(namespace, name string) *v1.VirtualMachine {
 	return &v1.VirtualMachine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-			UID:       vmUID,
-			Labels: map[string]string{
-				"kubevirt.io/vm": "vm-alpine-datavolume",
-			},
+		Name:      name,
+		Namespace: namespace,
+		UID:       vmUID,
+		Labels: map[string]string{
+			"kubevirt.io/vm": "vm-alpine-datavolume",
 		},
 		Spec: v1.VirtualMachineSpec{
 			RunStrategy: pointer.P(v1.RunStrategyHalted),
@@ -3645,10 +3542,8 @@ func createVirtualMachine(namespace, name string) *v1.VirtualMachine {
 							Disks: []v1.Disk{
 								{
 									Name: diskName,
-									DiskDevice: v1.DiskDevice{
-										Disk: &v1.DiskTarget{
-											Bus: v1.DiskBusVirtio,
-										},
+									Disk: &v1.DiskTarget{
+										Bus: v1.DiskBusVirtio,
 									},
 								},
 							},
@@ -3663,10 +3558,8 @@ func createVirtualMachine(namespace, name string) *v1.VirtualMachine {
 					Volumes: []v1.Volume{
 						{
 							Name: diskName,
-							VolumeSource: v1.VolumeSource{
-								DataVolume: &v1.DataVolumeSource{
-									Name: "alpine-dv",
-								},
+							DataVolume: &v1.DataVolumeSource{
+								Name: "alpine-dv",
 							},
 						},
 					},
@@ -3674,9 +3567,7 @@ func createVirtualMachine(namespace, name string) *v1.VirtualMachine {
 			},
 			DataVolumeTemplates: []v1.DataVolumeTemplateSpec{
 				{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "alpine-dv",
-					},
+					Name: "alpine-dv",
 					Spec: cdiv1.DataVolumeSpec{
 						Source: &cdiv1.DataVolumeSource{
 							HTTP: &cdiv1.DataVolumeSourceHTTP{
@@ -3701,11 +3592,9 @@ func createVirtualMachine(namespace, name string) *v1.VirtualMachine {
 
 func createVirtualMachineSnapshot(namespace, name, vmName string) *snapshotv1.VirtualMachineSnapshot {
 	return &snapshotv1.VirtualMachineSnapshot{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-			UID:       vmSnapshotUID,
-		},
+		Name:      name,
+		Namespace: namespace,
+		UID:       vmSnapshotUID,
 		Spec: snapshotv1.VirtualMachineSnapshotSpec{
 			Source: corev1.TypedLocalObjectReference{
 				APIGroup: &vmAPIGroup,
@@ -3743,11 +3632,9 @@ func createVirtualMachineSnapshotContent(vmSnapshot *snapshotv1.VirtualMachineSn
 	}
 
 	return &snapshotv1.VirtualMachineSnapshotContent{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "vmsnapshot-content-" + vmSnapshotUID,
-			Namespace:  testNamespace,
-			Finalizers: []string{"snapshot.kubevirt.io/vmsnapshotcontent-protection"},
-		},
+		Name:       "vmsnapshot-content-" + vmSnapshotUID,
+		Namespace:  testNamespace,
+		Finalizers: []string{"snapshot.kubevirt.io/vmsnapshotcontent-protection"},
 		Spec: snapshotv1.VirtualMachineSnapshotContentSpec{
 			VirtualMachineSnapshotName: &vmSnapshot.Name,
 			Source: snapshotv1.SourceSpec{
@@ -3762,11 +3649,9 @@ func createPVCsForVM(vm *v1.VirtualMachine) []corev1.PersistentVolumeClaim {
 	var pvcs []corev1.PersistentVolumeClaim
 	for i, dv := range vm.Spec.DataVolumeTemplates {
 		pvc := corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: vm.Namespace,
-				Name:      dv.Name,
-			},
-			Spec: *dv.Spec.PVC,
+			Namespace: vm.Namespace,
+			Name:      dv.Name,
+			Spec:      *dv.Spec.PVC,
 			Status: corev1.PersistentVolumeClaimStatus{
 				Phase: corev1.ClaimBound,
 			},
@@ -3783,18 +3668,14 @@ func createPodsUsingPVCs(vm *v1.VirtualMachine) []corev1.Pod {
 
 	for _, dv := range vm.Spec.DataVolumeTemplates {
 		pod := corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Namespace: vm.Namespace,
-				Name:      "pod-" + dv.Name,
-			},
+			Namespace: vm.Namespace,
+			Name:      "pod-" + dv.Name,
 			Spec: corev1.PodSpec{
 				Volumes: []corev1.Volume{
 					{
 						Name: "vol-" + dv.Name,
-						VolumeSource: corev1.VolumeSource{
-							PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-								ClaimName: dv.Name,
-							},
+						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+							ClaimName: dv.Name,
 						},
 					},
 				},
@@ -3808,11 +3689,9 @@ func createPodsUsingPVCs(vm *v1.VirtualMachine) []corev1.Pod {
 
 func memoryDumpPVC() corev1.PersistentVolumeClaim {
 	pvc := corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace:       testNamespace,
-			Name:            "memorydump",
-			ResourceVersion: "2",
-		},
+		Namespace:       testNamespace,
+		Name:            "memorydump",
+		ResourceVersion: "2",
 		Spec: corev1.PersistentVolumeClaimSpec{
 			VolumeName: "memorydump",
 			Resources: corev1.VolumeResourceRequirements{
@@ -3833,12 +3712,10 @@ func memoryDumpPVC() corev1.PersistentVolumeClaim {
 func updateVMWithMemoryDump(vm *v1.VirtualMachine) *v1.VirtualMachine {
 	vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 		Name: "memorydump",
-		VolumeSource: v1.VolumeSource{
-			MemoryDump: &v1.MemoryDumpVolumeSource{
-				PersistentVolumeClaimVolumeSource: v1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "memorydump",
-					},
+		MemoryDump: &v1.MemoryDumpVolumeSource{
+			PersistentVolumeClaimVolumeSource: v1.PersistentVolumeClaimVolumeSource{
+				PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
+					ClaimName: "memorydump",
 				},
 			},
 		},
@@ -3852,16 +3729,12 @@ func updateVMWithMemoryDump(vm *v1.VirtualMachine) *v1.VirtualMachine {
 
 func createInstancetype() *instancetypev1beta1.VirtualMachineInstancetype {
 	return &instancetypev1beta1.VirtualMachineInstancetype{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       instancetypeapi.SingularResourceName,
-			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "test-instancetype",
-			Namespace:  testNamespace,
-			UID:        instancetypeUID,
-			Generation: 1,
-		},
+		Kind:       instancetypeapi.SingularResourceName,
+		APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+		Name:       "test-instancetype",
+		Namespace:  testNamespace,
+		UID:        instancetypeUID,
+		Generation: 1,
 		Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 			CPU: instancetypev1beta1.CPUInstancetype{
 				Guest: uint32(2),
@@ -3873,16 +3746,12 @@ func createInstancetype() *instancetypev1beta1.VirtualMachineInstancetype {
 func createPreference() *instancetypev1beta1.VirtualMachinePreference {
 	preferredCPUTopology := instancetypev1beta1.Threads
 	return &instancetypev1beta1.VirtualMachinePreference{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       instancetypeapi.SingularPreferenceResourceName,
-			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "test-preference",
-			Namespace:  testNamespace,
-			UID:        preferenceUID,
-			Generation: 1,
-		},
+		Kind:       instancetypeapi.SingularPreferenceResourceName,
+		APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+		Name:       "test-preference",
+		Namespace:  testNamespace,
+		UID:        preferenceUID,
+		Generation: 1,
 		Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 			CPU: &instancetypev1beta1.CPUPreferences{
 				PreferredCPUTopology: &preferredCPUTopology,

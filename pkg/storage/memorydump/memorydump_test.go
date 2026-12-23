@@ -91,8 +91,8 @@ var _ = Describe("MemoryDump", func() {
 					Name:  testPVCName,
 					Phase: v1.MemoryDumpVolumeCompleted,
 					MemoryDumpVolume: &v1.DomainMemoryDumpInfo{
-						StartTimestamp: pointer.P(now),
-						EndTimestamp:   pointer.P(now),
+						StartTimestamp: new(now),
+						EndTimestamp:   new(now),
 						ClaimName:      testPVCName,
 						TargetFileName: targetFileName,
 					},
@@ -102,8 +102,8 @@ var _ = Describe("MemoryDump", func() {
 			updatedMemoryDump := &v1.VirtualMachineMemoryDumpRequest{
 				ClaimName:      testPVCName,
 				Phase:          v1.MemoryDumpUnmounting,
-				EndTimestamp:   pointer.P(now),
-				StartTimestamp: pointer.P(now),
+				EndTimestamp:   new(now),
+				StartTimestamp: new(now),
 				FileName:       &vmi.Status.VolumeStatus[0].MemoryDumpVolume.TargetFileName,
 			}
 
@@ -121,7 +121,7 @@ var _ = Describe("MemoryDump", func() {
 					Message: "Memory dump failed",
 					MemoryDumpVolume: &v1.DomainMemoryDumpInfo{
 						ClaimName:    testPVCName,
-						EndTimestamp: pointer.P(now),
+						EndTimestamp: new(now),
 					},
 				},
 			}
@@ -130,7 +130,7 @@ var _ = Describe("MemoryDump", func() {
 				ClaimName:    testPVCName,
 				Phase:        v1.MemoryDumpFailed,
 				Message:      vmi.Status.VolumeStatus[0].Message,
-				EndTimestamp: pointer.P(now),
+				EndTimestamp: new(now),
 			}
 
 			UpdateRequest(vm, vmi)
@@ -146,8 +146,8 @@ var _ = Describe("MemoryDump", func() {
 			updatedMemoryDump := &v1.VirtualMachineMemoryDumpRequest{
 				ClaimName:    testPVCName,
 				Phase:        v1.MemoryDumpCompleted,
-				EndTimestamp: pointer.P(now),
-				FileName:     pointer.P(targetFileName),
+				EndTimestamp: new(now),
+				FileName:     new(targetFileName),
 			}
 
 			UpdateRequest(vm, vmi)
@@ -181,10 +181,8 @@ var _ = Describe("MemoryDump", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		pvc := &k8score.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      testPVCName,
-				Namespace: vm.Namespace,
-			},
+			Name:      testPVCName,
+			Namespace: vm.Namespace,
 		}
 		pvc, err = k8sClient.CoreV1().PersistentVolumeClaims(pvc.Namespace).Create(context.TODO(), pvc, metav1.CreateOptions{})
 		Expect(err).NotTo(HaveOccurred())
@@ -216,9 +214,9 @@ var _ = Describe("MemoryDump", func() {
 		vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(vmi.Spec.UtilityVolumes).To(ConsistOf(v1.UtilityVolume{
-			Name:                              testPVCName,
-			PersistentVolumeClaimVolumeSource: k8score.PersistentVolumeClaimVolumeSource{ClaimName: testPVCName},
-			Type:                              new(v1.MemoryDump),
+			Name:      testPVCName,
+			ClaimName: testPVCName,
+			Type:      new(v1.MemoryDump),
 		}))
 	})
 
@@ -255,7 +253,7 @@ var _ = Describe("MemoryDump", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			pvc, err := k8sClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Create(context.TODO(), &k8score.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{Name: testPVCName, Namespace: vm.Namespace},
+				Name: testPVCName, Namespace: vm.Namespace,
 			}, metav1.CreateOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(pvcStore.Add(pvc)).To(Succeed())
@@ -309,12 +307,10 @@ var _ = Describe("MemoryDump", func() {
 func deprecatedMemoryDumpVolume() v1.Volume {
 	return v1.Volume{
 		Name: testPVCName,
-		VolumeSource: v1.VolumeSource{
-			MemoryDump: &v1.MemoryDumpVolumeSource{
-				PersistentVolumeClaimVolumeSource: v1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8score.PersistentVolumeClaimVolumeSource{ClaimName: testPVCName},
-					Hotpluggable:                      true,
-				},
+		MemoryDump: &v1.MemoryDumpVolumeSource{
+			PersistentVolumeClaimVolumeSource: v1.PersistentVolumeClaimVolumeSource{
+				PersistentVolumeClaimVolumeSource: k8score.PersistentVolumeClaimVolumeSource{ClaimName: testPVCName},
+				Hotpluggable:                      true,
 			},
 		},
 	}
@@ -322,11 +318,9 @@ func deprecatedMemoryDumpVolume() v1.Volume {
 
 func ApplyVMIMemoryDumpUtilityVol(spec *v1.VirtualMachineInstanceSpec) {
 	utilityVol := v1.UtilityVolume{
-		Name: testPVCName,
-		PersistentVolumeClaimVolumeSource: k8score.PersistentVolumeClaimVolumeSource{
-			ClaimName: testPVCName,
-		},
-		Type: new(v1.MemoryDump),
+		Name:      testPVCName,
+		ClaimName: testPVCName,
+		Type:      new(v1.MemoryDump),
 	}
 
 	spec.UtilityVolumes = append(spec.UtilityVolumes, utilityVol)
@@ -336,7 +330,7 @@ func createVirtualMachineWithMemoryDump(memoryDumpPhase v1.MemoryDumpPhase) (*v1
 	vmi := api.NewMinimalVMI(vmName)
 	vmi.Status.Phase = v1.Running
 	vm := &v1.VirtualMachine{
-		ObjectMeta: metav1.ObjectMeta{Name: vmName, Namespace: vmi.ObjectMeta.Namespace, ResourceVersion: "1", UID: "vm-uid"},
+		Name: vmName, Namespace: vmi.ObjectMeta.Namespace, ResourceVersion: "1", UID: "vm-uid",
 		Spec: v1.VirtualMachineSpec{
 			RunStrategy: pointer.P(v1.RunStrategyAlways),
 			Template: &v1.VirtualMachineInstanceTemplateSpec{
@@ -359,8 +353,8 @@ func createVirtualMachineWithMemoryDump(memoryDumpPhase v1.MemoryDumpPhase) (*v1
 		ApplyVMIMemoryDumpUtilityVol(&vmi.Spec)
 	case v1.MemoryDumpUnmounting:
 		ApplyVMIMemoryDumpUtilityVol(&vmi.Spec)
-		vm.Status.MemoryDumpRequest.EndTimestamp = pointer.P(now)
-		vm.Status.MemoryDumpRequest.FileName = pointer.P(targetFileName)
+		vm.Status.MemoryDumpRequest.EndTimestamp = new(now)
+		vm.Status.MemoryDumpRequest.FileName = new(targetFileName)
 	}
 	return vm, vmi
 }

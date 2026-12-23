@@ -141,11 +141,9 @@ var _ = Describe("Backup Target PVC with Utility Volumes", func() {
 
 		It("should successfully attach utility volume with Replace operation when list has existing volumes", func() {
 			existingVolume := v1.UtilityVolume{
-				Name: "existing-utility-volume",
-				PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: "existing-pvc",
-				},
-				Type: pointer.P(v1.MemoryDump),
+				Name:      "existing-utility-volume",
+				ClaimName: "existing-pvc",
+				Type:      pointer.P(v1.MemoryDump),
 			}
 			testVMI.Spec.UtilityVolumes = []v1.UtilityVolume{existingVolume}
 
@@ -178,18 +176,14 @@ var _ = Describe("Backup Target PVC with Utility Volumes", func() {
 
 		It("should remove only the backup-target-pvc volume with Replace operation", func() {
 			backupVolume := v1.UtilityVolume{
-				Name: testBackupVolumeName,
-				PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: testPVCName,
-				},
-				Type: pointer.P(v1.Backup),
+				Name:      testBackupVolumeName,
+				ClaimName: testPVCName,
+				Type:      pointer.P(v1.Backup),
 			}
 			otherVolume := v1.UtilityVolume{
-				Name: "other-utility-volume",
-				PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: "other-pvc",
-				},
-				Type: pointer.P(v1.MemoryDump),
+				Name:      "other-utility-volume",
+				ClaimName: "other-pvc",
+				Type:      pointer.P(v1.MemoryDump),
 			}
 
 			testVMI.Spec.UtilityVolumes = []v1.UtilityVolume{backupVolume, otherVolume}
@@ -215,11 +209,9 @@ var _ = Describe("Backup Target PVC with Utility Volumes", func() {
 		It("should use Remove operation when no volumes remain after detach", func() {
 			testVMI.Spec.UtilityVolumes = []v1.UtilityVolume{
 				{
-					Name: testBackupVolumeName,
-					PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-						ClaimName: testPVCName,
-					},
-					Type: pointer.P(v1.Backup),
+					Name:      testBackupVolumeName,
+					ClaimName: testPVCName,
+					Type:      pointer.P(v1.Backup),
 				},
 			}
 
@@ -258,10 +250,8 @@ var _ = Describe("Backup Target PVC with Utility Volumes", func() {
 
 		It("should fail when PVC is block mode", func() {
 			pvc := &corev1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      testPVCName,
-					Namespace: "default",
-				},
+				Name:      testPVCName,
+				Namespace: "default",
 				Spec: corev1.PersistentVolumeClaimSpec{
 					VolumeMode: pointer.P(corev1.PersistentVolumeBlock),
 				},
@@ -276,10 +266,8 @@ var _ = Describe("Backup Target PVC with Utility Volumes", func() {
 
 		It("should succeed when PVC is filesystem mode", func() {
 			pvc := &corev1.PersistentVolumeClaim{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      testPVCName,
-					Namespace: "default",
-				},
+				Name:      testPVCName,
+				Namespace: "default",
 				Spec: corev1.PersistentVolumeClaimSpec{
 					VolumeMode: pointer.P(corev1.PersistentVolumeFilesystem),
 				},
@@ -312,11 +300,9 @@ var _ = Describe("Backup Target PVC with Utility Volumes", func() {
 		It("should handle patch errors during detach", func() {
 			testVMI.Spec.UtilityVolumes = []v1.UtilityVolume{
 				{
-					Name: testBackupVolumeName,
-					PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-						ClaimName: testPVCName,
-					},
-					Type: pointer.P(v1.Backup),
+					Name:      testBackupVolumeName,
+					ClaimName: testPVCName,
+					Type:      pointer.P(v1.Backup),
 				},
 			}
 

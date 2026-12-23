@@ -35,7 +35,6 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/controller"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/vmispec"
 )
@@ -127,10 +126,10 @@ func (ctrl *VMBackupController) startOfflineBackup(backup *backupv1.VirtualMachi
 	for i := range volumes {
 		volumes[i].Type = backupType
 	}
-	backup.Status.CheckpointName = pointer.P(offlineCheckpointName(backup))
+	backup.Status.CheckpointName = new(offlineCheckpointName(backup))
 	backup.Status.IncludedVolumes = volumes
 	if backup.Status.StartTimestamp == nil {
-		backup.Status.StartTimestamp = pointer.P(metav1.Now())
+		backup.Status.StartTimestamp = new(metav1.Now())
 	}
 	setProgressing(backup)
 
@@ -413,7 +412,7 @@ func (ctrl *VMBackupController) holdSourceVM(backup *backupv1.VirtualMachineBack
 	}
 
 	vmCopy := vm.DeepCopy()
-	vmCopy.Status.BackupInProgress = pointer.P(backup.Name)
+	vmCopy.Status.BackupInProgress = new(backup.Name)
 	if _, err := ctrl.client.VirtualMachine(vm.Namespace).UpdateStatus(context.Background(), vmCopy, metav1.UpdateOptions{}); err != nil {
 		return false, fmt.Errorf("failed to hold VM %s for backup %s: %w", vm.Name, backup.Name, err)
 	}

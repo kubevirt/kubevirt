@@ -109,10 +109,8 @@ func (sv *sourceVolumes) configurePodVolumes(podManifest *corev1.Pod) {
 		}
 		podManifest.Spec.Volumes = append(podManifest.Spec.Volumes, corev1.Volume{
 			Name: volumeName,
-			VolumeSource: corev1.VolumeSource{
-				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: pvc.Name,
-				},
+			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+				ClaimName: pvc.Name,
 			},
 		})
 		volume.addEnvironmentVariables(&podManifest.Spec.Containers[0], i, mountPoint)

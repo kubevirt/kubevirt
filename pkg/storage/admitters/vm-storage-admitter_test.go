@@ -52,16 +52,14 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: "dv1",
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: "dv1",
 				},
 			})
 
 			vm = &v1.VirtualMachine{
 				Spec: v1.VirtualMachineSpec{
-					Running: pointer.P(false),
+					Running: new(false),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{
 						Spec: vmi.Spec,
 					},
@@ -71,9 +69,7 @@ var _ = Describe("Validating VM Admitter", func() {
 
 		It("should accept valid DataVolumeTemplate", func() {
 			vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "dv1",
-				},
+				Name: "dv1",
 				Spec: cdiv1.DataVolumeSpec{
 					PVC: &k8sv1.PersistentVolumeClaimSpec{},
 					Source: &cdiv1.DataVolumeSource{
@@ -95,19 +91,15 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: "testdisk",
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: "dv1",
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: "dv1",
 				},
 			})
 
 			vm := &v1.VirtualMachine{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: "vm-namespace",
-				},
+				Namespace: "vm-namespace",
 				Spec: v1.VirtualMachineSpec{
-					Running: pointer.P(false),
+					Running: new(false),
 					Template: &v1.VirtualMachineInstanceTemplateSpec{
 						Spec: vmi.Spec,
 					},
@@ -115,10 +107,8 @@ var _ = Describe("Validating VM Admitter", func() {
 			}
 
 			vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "dv1",
-					Namespace: "another-namespace",
-				},
+				Name:      "dv1",
+				Namespace: "another-namespace",
 				Spec: cdiv1.DataVolumeSpec{
 					PVC: &k8sv1.PersistentVolumeClaimSpec{},
 					Source: &cdiv1.DataVolumeSource{
@@ -136,9 +126,7 @@ var _ = Describe("Validating VM Admitter", func() {
 				vm.DeletionTimestamp = &now
 
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &k8sv1.PersistentVolumeClaimSpec{},
 						SourceRef: &cdiv1.DataVolumeSourceRef{
@@ -166,9 +154,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			It("should reject invalid DataVolumeTemplate with no PVC nor Storage", func() {
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						Source: &cdiv1.DataVolumeSource{
 							Blank: &cdiv1.DataVolumeBlankImage{},
@@ -181,9 +167,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			It("should reject invalid DataVolumeTemplate with both PVC and Storage", func() {
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC:     &k8sv1.PersistentVolumeClaimSpec{},
 						Storage: &cdiv1.StorageSpec{},
@@ -198,9 +182,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			It("should reject invalid DataVolumeTemplate with both datasource and Source", func() {
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &k8sv1.PersistentVolumeClaimSpec{
 							DataSource: &k8sv1.TypedLocalObjectReference{
@@ -218,9 +200,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			It("should reject invalid DataVolumeTemplate with no datasource, source or sourceref", func() {
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &k8sv1.PersistentVolumeClaimSpec{},
 					},
@@ -231,9 +211,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			It("should reject invalid DataVolumeTemplate with no valid Source", func() {
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC:    &k8sv1.PersistentVolumeClaimSpec{},
 						Source: &cdiv1.DataVolumeSource{},
@@ -245,9 +223,7 @@ var _ = Describe("Validating VM Admitter", func() {
 			})
 			It("should reject invalid DataVolumeTemplate with multiple Sources", func() {
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &k8sv1.PersistentVolumeClaimSpec{},
 						Source: &cdiv1.DataVolumeSource{
@@ -263,17 +239,13 @@ var _ = Describe("Validating VM Admitter", func() {
 			It("should reject invalid DataVolumeTemplate with no Volume reference in VMI template", func() {
 				vm.Spec.Template.Spec.Volumes = []v1.Volume{{
 					Name: "testdisk",
-					VolumeSource: v1.VolumeSource{
-						DataVolume: &v1.DataVolumeSource{
-							Name: "WRONG-DATAVOLUME",
-						},
+					DataVolume: &v1.DataVolumeSource{
+						Name: "WRONG-DATAVOLUME",
 					},
 				}}
 
 				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "dv1",
-					},
+					Name: "dv1",
 					Spec: cdiv1.DataVolumeSpec{
 						PVC: &k8sv1.PersistentVolumeClaimSpec{},
 						Source: &cdiv1.DataVolumeSource{
@@ -298,8 +270,8 @@ var _ = Describe("Validating VM Admitter", func() {
 			}
 			vmi.Spec.Volumes = []v1.Volume{
 				{
-					Name:         "orginalvolume",
-					VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}},
+					Name:      "orginalvolume",
+					EmptyDisk: &v1.EmptyDiskSource{},
 				},
 			}
 			vm := &v1.VirtualMachine{
@@ -339,8 +311,8 @@ var _ = Describe("Validating VM Admitter", func() {
 				}
 				vm.Spec.Template.Spec.Volumes = []v1.Volume{
 					{
-						Name:         "testvolume",
-						VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}},
+						Name:      "testvolume",
+						EmptyDisk: &v1.EmptyDiskSource{},
 					},
 				}
 				return false
@@ -350,8 +322,8 @@ var _ = Describe("Validating VM Admitter", func() {
 					Name: "testvolume",
 				})
 				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
-					Name:         "testvolume",
-					VolumeSource: v1.VolumeSource{EmptyDisk: &v1.EmptyDiskSource{}},
+					Name:      "testvolume",
+					EmptyDisk: &v1.EmptyDiskSource{},
 				})
 				return false
 			}),

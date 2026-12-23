@@ -51,7 +51,7 @@ var _ = Describe("Offline backup", func() {
 
 	offlineBackup := func() *backupv1.VirtualMachineBackup {
 		return &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{Name: "backup", Namespace: namespace},
+			Name: "backup", Namespace: namespace,
 			Spec: backupv1.VirtualMachineBackupSpec{
 				Source: corev1.TypedLocalObjectReference{Kind: "VirtualMachine", Name: vmName},
 			},
@@ -61,20 +61,20 @@ var _ = Describe("Offline backup", func() {
 
 	vmWithVolumes := func() *v1.VirtualMachine {
 		return &v1.VirtualMachine{
-			ObjectMeta: metav1.ObjectMeta{Name: vmName, Namespace: namespace},
+			Name: vmName, Namespace: namespace,
 			Spec: v1.VirtualMachineSpec{
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: v1.VirtualMachineInstanceSpec{
 						Domain: v1.DomainSpec{Devices: v1.Devices{Disks: []v1.Disk{
-							{Name: "rootdisk", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}},
-							{Name: "hostdisk", DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{}}},
+							{Name: "rootdisk", Disk: &v1.DiskTarget{}},
+							{Name: "hostdisk", Disk: &v1.DiskTarget{}},
 						}}},
 						Volumes: []v1.Volume{
-							{Name: "rootdisk", VolumeSource: v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "rootdisk"},
-							}}},
-							{Name: "cloudinit", VolumeSource: v1.VolumeSource{CloudInitNoCloud: &v1.CloudInitNoCloudSource{}}},
-							{Name: "hostdisk", VolumeSource: v1.VolumeSource{HostDisk: &v1.HostDisk{}}},
+							{Name: "rootdisk", PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "rootdisk",
+							}},
+							{Name: "cloudinit", CloudInitNoCloud: &v1.CloudInitNoCloudSource{}},
+							{Name: "hostdisk", HostDisk: &v1.HostDisk{}},
 						},
 					},
 				},
@@ -95,10 +95,10 @@ var _ = Describe("Offline backup", func() {
 			spec.Domain.Devices.Disks = []v1.Disk{{Name: "datadisk"}}
 			spec.Domain.Devices.Filesystems = []v1.Filesystem{{Name: "fsdisk", Virtiofs: &v1.FilesystemVirtiofs{}}}
 			spec.Volumes = append(spec.Volumes,
-				v1.Volume{Name: "datadisk", VolumeSource: v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "datadisk"}}},
-				v1.Volume{Name: "fsdisk", VolumeSource: v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{ClaimName: "fsdisk"},
-				}}},
+				v1.Volume{Name: "datadisk", DataVolume: &v1.DataVolumeSource{Name: "datadisk"}},
+				v1.Volume{Name: "fsdisk", PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					ClaimName: "fsdisk",
+				}},
 			)
 			stored := spec.DeepCopy()
 
@@ -223,13 +223,13 @@ var _ = Describe("Offline backup", func() {
 
 		It("is idempotent when the VM is already held by this backup and refuses a VM held by another", func() {
 			vm := stoppedVM()
-			vm.Status.BackupInProgress = pointer.P("backup")
+			vm.Status.BackupInProgress = new("backup")
 			ctrl, _ := newCtrl(vm)
 			held, err := ctrl.holdSourceVM(offlineBackup(), vmName)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(held).To(BeTrue())
 
-			vm.Status.BackupInProgress = pointer.P("other-backup")
+			vm.Status.BackupInProgress = new("other-backup")
 			ctrl2, _ := newCtrl(vm)
 			held, err = ctrl2.holdSourceVM(offlineBackup(), vmName)
 			Expect(err).ToNot(HaveOccurred())
@@ -238,7 +238,7 @@ var _ = Describe("Offline backup", func() {
 
 		It("releases only the VM it holds", func() {
 			vm := stoppedVM()
-			vm.Status.BackupInProgress = pointer.P("backup")
+			vm.Status.BackupInProgress = new("backup")
 			ctrl, cli := newCtrl(vm)
 			Expect(ctrl.releaseSourceVM(offlineBackup())).To(Succeed())
 			updated, err := cli.KubevirtV1().VirtualMachines(namespace).Get(context.Background(), vmName, metav1.GetOptions{})
@@ -246,7 +246,7 @@ var _ = Describe("Offline backup", func() {
 			Expect(updated.Status.BackupInProgress).To(BeNil())
 
 			vm2 := stoppedVM()
-			vm2.Status.BackupInProgress = pointer.P("other-backup")
+			vm2.Status.BackupInProgress = new("other-backup")
 			ctrl2, cli2 := newCtrl(vm2)
 			Expect(ctrl2.releaseSourceVM(offlineBackup())).To(Succeed())
 			updated2, err := cli2.KubevirtV1().VirtualMachines(namespace).Get(context.Background(), vmName, metav1.GetOptions{})
@@ -256,7 +256,7 @@ var _ = Describe("Offline backup", func() {
 
 		It("heldSourceVM reports whether this backup holds the VM", func() {
 			vm := stoppedVM()
-			vm.Status.BackupInProgress = pointer.P("backup")
+			vm.Status.BackupInProgress = new("backup")
 			ctrl, _ := newCtrl(vm)
 			_, held, err := ctrl.heldSourceVM(offlineBackup(), vmName)
 			Expect(err).ToNot(HaveOccurred())
@@ -291,13 +291,11 @@ var _ = Describe("Offline backup", func() {
 
 		launcherPod := func(phase corev1.PodPhase) *corev1.Pod {
 			return &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:        "virt-launcher-testvm",
-					Namespace:   namespace,
-					Labels:      map[string]string{v1.AppLabel: "virt-launcher"},
-					Annotations: map[string]string{v1.DomainAnnotation: vmName},
-				},
-				Status: corev1.PodStatus{Phase: phase},
+				Name:        "virt-launcher-testvm",
+				Namespace:   namespace,
+				Labels:      map[string]string{v1.AppLabel: "virt-launcher"},
+				Annotations: map[string]string{v1.DomainAnnotation: vmName},
+				Status:      corev1.PodStatus{Phase: phase},
 			}
 		}
 
@@ -337,16 +335,14 @@ var _ = Describe("Offline backup", func() {
 	Describe("applyOfflineVolumeBackupTypes", func() {
 		exporterPod := func(backupName, message string) *corev1.Pod {
 			return &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "virt-export-" + backupName,
-					Namespace: namespace,
-					Labels:    map[string]string{v1.AppLabel: exportv1.App},
-					OwnerReferences: []metav1.OwnerReference{{
-						Kind:       virtualMachineExportKind,
-						Name:       backupName,
-						Controller: pointer.P(true),
-					}},
-				},
+				Name:      "virt-export-" + backupName,
+				Namespace: namespace,
+				Labels:    map[string]string{v1.AppLabel: exportv1.App},
+				OwnerReferences: []metav1.OwnerReference{{
+					Kind:       virtualMachineExportKind,
+					Name:       backupName,
+					Controller: new(true),
+				}},
 				Status: corev1.PodStatus{
 					InitContainerStatuses: []corev1.ContainerStatus{{
 						Name:  backupTypeProbeContainerName,
@@ -414,13 +410,13 @@ var _ = Describe("Offline tracker advance gating", func() {
 
 	pullBackup := func() *backupv1.VirtualMachineBackup {
 		return &backupv1.VirtualMachineBackup{
-			ObjectMeta: metav1.ObjectMeta{Name: "backup", Namespace: testNamespace},
+			Name: "backup", Namespace: testNamespace,
 			Spec: backupv1.VirtualMachineBackupSpec{
 				Mode:   pointer.P(backupv1.PullMode),
 				Source: corev1.TypedLocalObjectReference{Kind: "VirtualMachine", Name: "testvm"},
 			},
 			Status: &backupv1.VirtualMachineBackupStatus{
-				CheckpointName:  pointer.P("backup-backup"),
+				CheckpointName:  new("backup-backup"),
 				IncludedVolumes: []backupv1.BackupVolumeInfo{{VolumeName: "rootdisk"}},
 			},
 		}
@@ -500,8 +496,8 @@ var _ = Describe("Offline tracker advance gating", func() {
 			backup := pullBackup()
 			backup.Spec.Mode = pointer.P(backupv1.PushMode)
 			Expect(exportInformer.GetStore().Add(&exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: backup.Namespace},
-				Status:     &exportv1.VirtualMachineExportStatus{Phase: exportv1.Terminated},
+				Name: backup.Name, Namespace: backup.Namespace,
+				Status: &exportv1.VirtualMachineExportStatus{Phase: exportv1.Terminated},
 			})).To(Succeed())
 			expectTrackerPatch()
 
@@ -514,8 +510,8 @@ var _ = Describe("Offline tracker advance gating", func() {
 			backup := pullBackup()
 			backup.Spec.Mode = pointer.P(backupv1.PushMode)
 			Expect(exportInformer.GetStore().Add(&exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{Name: backup.Name, Namespace: backup.Namespace},
-				Status:     &exportv1.VirtualMachineExportStatus{Phase: exportv1.Ready},
+				Name: backup.Name, Namespace: backup.Namespace,
+				Status: &exportv1.VirtualMachineExportStatus{Phase: exportv1.Ready},
 			})).To(Succeed())
 
 			Expect(ctrl.reconcileOfflineDeleting(backup, tracker)).To(Succeed())
@@ -561,12 +557,10 @@ var _ = Describe("Offline tracker advance gating", func() {
 
 		seedExport := func(backup *backupv1.VirtualMachineBackup, phase exportv1.VirtualMachineExportPhase) {
 			export := &exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      backup.Name,
-					Namespace: backup.Namespace,
-					OwnerReferences: []metav1.OwnerReference{
-						*metav1.NewControllerRef(backup, backupv1.VirtualMachineBackupGroupVersionKind),
-					},
+				Name:      backup.Name,
+				Namespace: backup.Namespace,
+				OwnerReferences: []metav1.OwnerReference{
+					*metav1.NewControllerRef(backup, backupv1.VirtualMachineBackupGroupVersionKind),
 				},
 				Status: &exportv1.VirtualMachineExportStatus{Phase: phase},
 			}
@@ -604,13 +598,11 @@ var _ = Describe("Offline tracker advance gating", func() {
 			seedExport(backup, exportv1.Terminated)
 
 			exporterPod := &corev1.Pod{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "virt-exporter-" + backup.Name,
-					Namespace: backup.Namespace,
-					Labels:    map[string]string{v1.AppLabel: exportv1.App},
-					OwnerReferences: []metav1.OwnerReference{
-						{Kind: "VirtualMachineExport", Name: backup.Name, Controller: pointer.P(true)},
-					},
+				Name:      "virt-exporter-" + backup.Name,
+				Namespace: backup.Namespace,
+				Labels:    map[string]string{v1.AppLabel: exportv1.App},
+				OwnerReferences: []metav1.OwnerReference{
+					{Kind: "VirtualMachineExport", Name: backup.Name, Controller: new(true)},
 				},
 				Status: corev1.PodStatus{Phase: corev1.PodRunning},
 			}
@@ -632,12 +624,10 @@ var _ = Describe("Offline tracker advance gating", func() {
 			tracker := seedTracker()
 			backup := pushBackup()
 			export := &exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      backup.Name,
-					Namespace: backup.Namespace,
-					OwnerReferences: []metav1.OwnerReference{
-						*metav1.NewControllerRef(backup, backupv1.VirtualMachineBackupGroupVersionKind),
-					},
+				Name:      backup.Name,
+				Namespace: backup.Namespace,
+				OwnerReferences: []metav1.OwnerReference{
+					*metav1.NewControllerRef(backup, backupv1.VirtualMachineBackupGroupVersionKind),
 				},
 				Status: &exportv1.VirtualMachineExportStatus{
 					Phase: exportv1.Pending,
@@ -660,12 +650,10 @@ var _ = Describe("Offline tracker advance gating", func() {
 			tracker := seedTracker()
 			backup := pullBackup()
 			export := &exportv1.VirtualMachineExport{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      backup.Name,
-					Namespace: backup.Namespace,
-					OwnerReferences: []metav1.OwnerReference{
-						*metav1.NewControllerRef(backup, backupv1.VirtualMachineBackupGroupVersionKind),
-					},
+				Name:      backup.Name,
+				Namespace: backup.Namespace,
+				OwnerReferences: []metav1.OwnerReference{
+					*metav1.NewControllerRef(backup, backupv1.VirtualMachineBackupGroupVersionKind),
 				},
 				Status: &exportv1.VirtualMachineExportStatus{
 					Phase: exportv1.Pending,

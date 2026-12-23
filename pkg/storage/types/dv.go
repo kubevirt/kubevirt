@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -47,12 +48,7 @@ func DataVolumeWFFC(dv *cdiv1.DataVolume) bool {
 }
 
 func HasWFFCDataVolumes(dvs []*cdiv1.DataVolume) bool {
-	for _, dv := range dvs {
-		if DataVolumeWFFC(dv) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(dvs, DataVolumeWFFC)
 }
 
 func DataVolumeFailed(dv *cdiv1.DataVolume) bool {
@@ -60,12 +56,7 @@ func DataVolumeFailed(dv *cdiv1.DataVolume) bool {
 }
 
 func HasFailedDataVolumes(dvs []*cdiv1.DataVolume) bool {
-	for _, dv := range dvs {
-		if DataVolumeFailed(dv) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(dvs, DataVolumeFailed)
 }
 
 // GetResolvedCloneSource resolves the clone source of a datavolume with sourceRef

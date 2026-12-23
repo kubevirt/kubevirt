@@ -117,11 +117,9 @@ func (ctrl *VMBackupController) attachBackupTargetPVC(vmi *v1.VirtualMachineInst
 	}
 
 	backupVolume := v1.UtilityVolume{
-		Name: volumeName,
-		PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-			ClaimName: pvcName,
-		},
-		Type: pointer.P(v1.Backup),
+		Name:      volumeName,
+		ClaimName: pvcName,
+		Type:      pointer.P(v1.Backup),
 	}
 
 	patchSet := patch.New(

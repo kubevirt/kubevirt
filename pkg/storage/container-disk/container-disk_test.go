@@ -584,13 +584,11 @@ func createImageVolumesSourcePod(vmi *v1.VirtualMachineInstance, expectedDigests
 		if !exists {
 			continue
 		}
-		baseImage := strings.Split(volume.ContainerDisk.Image, ":")[0]
+		baseImage, _, _ := strings.Cut(volume.ContainerDisk.Image, ":")
 		imageVolume := k8sv1.Volume{
 			Name: volume.Name,
-			VolumeSource: k8sv1.VolumeSource{
-				Image: &k8sv1.ImageVolumeSource{
-					Reference: fmt.Sprintf("%s@sha256:%s", baseImage, digest),
-				},
+			Image: &k8sv1.ImageVolumeSource{
+				Reference: fmt.Sprintf("%s@sha256:%s", baseImage, digest),
 			},
 		}
 		pod.Spec.Volumes = append(pod.Spec.Volumes, imageVolume)
@@ -612,17 +610,15 @@ func createImageVolumeSourcePodWithInitContainers(vmi *v1.VirtualMachineInstance
 		}
 		imageVolume := k8sv1.Volume{
 			Name: volume.Name,
-			VolumeSource: k8sv1.VolumeSource{
-				Image: &k8sv1.ImageVolumeSource{
-					// No digest, just the original image reference
-					Reference: volume.ContainerDisk.Image,
-				},
+			Image: &k8sv1.ImageVolumeSource{
+				// No digest, just the original image reference
+				Reference: volume.ContainerDisk.Image,
 			},
 		}
 		pod.Spec.Volumes = append(pod.Spec.Volumes, imageVolume)
 		digest, exists := expectedDigests[volume.Name]
 		if exists {
-			baseImage := strings.Split(volume.ContainerDisk.Image, ":")[0]
+			baseImage, _, _ := strings.Cut(volume.ContainerDisk.Image, ":")
 			initStatus := k8sv1.ContainerStatus{
 				Name:    fmt.Sprintf("volume%s", volume.Name),
 				Image:   volume.ContainerDisk.Image,
@@ -650,13 +646,11 @@ func createImageVolumeSourcePodWithBoth(vmi *v1.VirtualMachineInstance, digests 
 		if !exists {
 			continue
 		}
-		baseImage := strings.Split(volume.ContainerDisk.Image, ":")[0]
+		baseImage, _, _ := strings.Cut(volume.ContainerDisk.Image, ":")
 		imageVolume := k8sv1.Volume{
 			Name: volume.Name,
-			VolumeSource: k8sv1.VolumeSource{
-				Image: &k8sv1.ImageVolumeSource{
-					Reference: fmt.Sprintf("%s@sha256:%s", baseImage, digest),
-				},
+			Image: &k8sv1.ImageVolumeSource{
+				Reference: fmt.Sprintf("%s@sha256:%s", baseImage, digest),
 			},
 		}
 		initStatus := k8sv1.ContainerStatus{
@@ -686,13 +680,11 @@ func createImageVolumeSourcePodWithKernelBoot(vmi *v1.VirtualMachineInstance, ex
 		if !exists {
 			continue
 		}
-		baseImage := strings.Split(volume.ContainerDisk.Image, ":")[0]
+		baseImage, _, _ := strings.Cut(volume.ContainerDisk.Image, ":")
 		imageVolume := k8sv1.Volume{
 			Name: volume.Name,
-			VolumeSource: k8sv1.VolumeSource{
-				Image: &k8sv1.ImageVolumeSource{
-					Reference: fmt.Sprintf("%s@sha256:%s", baseImage, digest),
-				},
+			Image: &k8sv1.ImageVolumeSource{
+				Reference: fmt.Sprintf("%s@sha256:%s", baseImage, digest),
 			},
 		}
 		pod.Spec.Volumes = append(pod.Spec.Volumes, imageVolume)
@@ -701,7 +693,7 @@ func createImageVolumeSourcePodWithKernelBoot(vmi *v1.VirtualMachineInstance, ex
 	if vmitrait.HasKernelBootContainerImage(vmi) {
 		digest, exists := expectedDigests["kernel-boot-volume"]
 		if exists {
-			baseImage := strings.Split(vmi.Spec.Domain.Firmware.KernelBoot.Container.Image, ":")[0]
+			baseImage, _, _ := strings.Cut(vmi.Spec.Domain.Firmware.KernelBoot.Container.Image, ":")
 			kernelInitStatus := k8sv1.ContainerStatus{
 				Name:    "volumekernel-boot-volume",
 				Image:   vmi.Spec.Domain.Firmware.KernelBoot.Container.Image,
