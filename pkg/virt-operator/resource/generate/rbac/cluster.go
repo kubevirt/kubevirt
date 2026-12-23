@@ -21,6 +21,7 @@ package rbac
 
 import (
 	rbacv1 "k8s.io/api/rbac/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"kubevirt.io/api/backup"
 	"kubevirt.io/api/clone"
@@ -119,15 +120,19 @@ func GetAllCluster() []runtime.Object {
 
 func newDefaultClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRole",
-		Name:       defaultClusterRoleName,
-		Labels: map[string]string{
-			virtv1.AppLabel:               "",
-			"kubernetes.io/bootstrapping": "rbac-defaults",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
 		},
-		Annotations: map[string]string{
-			"rbac.authorization.kubernetes.io/autoupdate": "true",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: defaultClusterRoleName,
+			Labels: map[string]string{
+				virtv1.AppLabel:               "",
+				"kubernetes.io/bootstrapping": "rbac-defaults",
+			},
+			Annotations: map[string]string{
+				"rbac.authorization.kubernetes.io/autoupdate": "true",
+			},
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -159,14 +164,18 @@ func newDefaultClusterRole() *rbacv1.ClusterRole {
 
 func newDefaultClusterRoleBinding() *rbacv1.ClusterRoleBinding {
 	return &rbacv1.ClusterRoleBinding{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRoleBinding",
-		Name:       defaultClusterRoleName,
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRoleBinding",
 		},
-		Annotations: map[string]string{
-			"rbac.authorization.kubernetes.io/autoupdate": "true",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: defaultClusterRoleName,
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+			},
+			Annotations: map[string]string{
+				"rbac.authorization.kubernetes.io/autoupdate": "true",
+			},
 		},
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: VersionName,
@@ -185,12 +194,16 @@ func newDefaultClusterRoleBinding() *rbacv1.ClusterRoleBinding {
 
 func newAdminClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRole",
-		Name:       ClusterRoleAdmin,
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
-			"rbac.authorization.k8s.io/aggregate-to-admin": "true",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: ClusterRoleAdmin,
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+				"rbac.authorization.k8s.io/aggregate-to-admin": "true",
+			},
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -403,12 +416,16 @@ func newAdminClusterRole() *rbacv1.ClusterRole {
 
 func newEditClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRole",
-		Name:       ClusterRoleEdit,
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
-			"rbac.authorization.k8s.io/aggregate-to-edit": "true",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: ClusterRoleEdit,
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+				"rbac.authorization.k8s.io/aggregate-to-edit": "true",
+			},
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -620,11 +637,15 @@ func newEditClusterRole() *rbacv1.ClusterRole {
 
 func newMigrateClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRole",
-		Name:       "kubevirt.io:migrate",
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "kubevirt.io:migrate",
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+			},
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -655,12 +676,16 @@ func newMigrateClusterRole() *rbacv1.ClusterRole {
 
 func newViewClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRole",
-		Name:       ClusterRoleView,
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
-			"rbac.authorization.k8s.io/aggregate-to-view": "true",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: ClusterRoleView,
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+				"rbac.authorization.k8s.io/aggregate-to-view": "true",
+			},
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -817,11 +842,15 @@ func newViewClusterRole() *rbacv1.ClusterRole {
 }
 func newInstancetypeViewClusterRole() *rbacv1.ClusterRole {
 	return &rbacv1.ClusterRole{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRole",
-		Name:       instancetypeViewClusterRoleName,
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRole",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: instancetypeViewClusterRoleName,
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+			},
 		},
 		Rules: []rbacv1.PolicyRule{
 			{
@@ -842,14 +871,18 @@ func newInstancetypeViewClusterRole() *rbacv1.ClusterRole {
 
 func newInstancetypeViewClusterRoleBinding() *rbacv1.ClusterRoleBinding {
 	return &rbacv1.ClusterRoleBinding{
-		APIVersion: VersionNamev1,
-		Kind:       "ClusterRoleBinding",
-		Name:       instancetypeViewClusterRoleName,
-		Labels: map[string]string{
-			virtv1.AppLabel: "",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: VersionNamev1,
+			Kind:       "ClusterRoleBinding",
 		},
-		Annotations: map[string]string{
-			"rbac.authorization.kubernetes.io/autoupdate": "true",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: instancetypeViewClusterRoleName,
+			Labels: map[string]string{
+				virtv1.AppLabel: "",
+			},
+			Annotations: map[string]string{
+				"rbac.authorization.kubernetes.io/autoupdate": "true",
+			},
 		},
 		RoleRef: rbacv1.RoleRef{
 			APIGroup: VersionName,

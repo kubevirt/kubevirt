@@ -229,8 +229,10 @@ var _ = Describe("VirtTemplate", func() {
 	It("should override apiserver image when VirtTemplateApiserverImage is set", func() {
 		const image = "my-registry.io/custom-apiserver:v1.0.0"
 		config := &util.KubeVirtDeploymentConfig{
-			Namespace:                  testNamespace,
-			VirtTemplateApiserverImage: image,
+			Namespace: testNamespace,
+			ComponentImages: util.ComponentImages{
+				VirtTemplateApiserverImage: image,
+			},
 		}
 
 		resources, err := NewVirtTemplateResources(config)
@@ -247,8 +249,10 @@ var _ = Describe("VirtTemplate", func() {
 	It("should override controller image when VirtTemplateControllerImage is set", func() {
 		const image = "my-registry.io/custom-controller:v1.0.0"
 		config := &util.KubeVirtDeploymentConfig{
-			Namespace:                   testNamespace,
-			VirtTemplateControllerImage: image,
+			Namespace: testNamespace,
+			ComponentImages: util.ComponentImages{
+				VirtTemplateControllerImage: image,
+			},
 		}
 
 		resources, err := NewVirtTemplateResources(config)
@@ -268,9 +272,11 @@ var _ = Describe("VirtTemplate", func() {
 			registry = "my-custom-registry.io/kubevirt"
 		)
 		config := &util.KubeVirtDeploymentConfig{
-			Namespace:                  testNamespace,
-			Registry:                   registry,
-			VirtTemplateApiserverImage: image,
+			Namespace: testNamespace,
+			Registry:  registry,
+			ComponentImages: util.ComponentImages{
+				VirtTemplateApiserverImage: image,
+			},
 		}
 
 		resources, err := NewVirtTemplateResources(config)

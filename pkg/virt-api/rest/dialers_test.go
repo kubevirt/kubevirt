@@ -60,12 +60,14 @@ var _ = Describe("NetDialer", func() {
 
 	launcherPodForVMI := func(vmi *v1.VirtualMachineInstance, node, podIP string) *k8sv1.Pod {
 		return &k8sv1.Pod{
-			Name:            vmi.Name + "-launcher",
-			Namespace:       vmi.Namespace,
-			Labels:          map[string]string{v1.AppLabel: "virt-launcher"},
-			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
-			Spec:            k8sv1.PodSpec{NodeName: node},
-			Status:          k8sv1.PodStatus{PodIP: podIP},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:            vmi.Name + "-launcher",
+				Namespace:       vmi.Namespace,
+				Labels:          map[string]string{v1.AppLabel: "virt-launcher"},
+				OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
+			},
+			Spec:   k8sv1.PodSpec{NodeName: node},
+			Status: k8sv1.PodStatus{PodIP: podIP},
 		}
 	}
 

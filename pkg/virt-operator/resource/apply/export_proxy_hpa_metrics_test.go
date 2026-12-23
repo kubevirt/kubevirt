@@ -107,8 +107,10 @@ var _ = Describe("export-proxy HPA metrics detection", func() {
 		defer server.Close()
 
 		restClient, err := rest.UnversionedRESTClientFor(&rest.Config{
-			Host:                 server.URL,
-			NegotiatedSerializer: scheme.Codecs,
+			Host: server.URL,
+			ContentConfig: rest.ContentConfig{
+				NegotiatedSerializer: scheme.Codecs,
+			},
 		})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -123,8 +125,10 @@ var _ = Describe("export-proxy HPA metrics detection", func() {
 		defer server.Close()
 
 		restClient, err := rest.UnversionedRESTClientFor(&rest.Config{
-			Host:                 server.URL,
-			NegotiatedSerializer: scheme.Codecs,
+			Host: server.URL,
+			ContentConfig: rest.ContentConfig{
+				NegotiatedSerializer: scheme.Codecs,
+			},
 		})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -141,8 +145,10 @@ var _ = Describe("export-proxy HPA metrics detection", func() {
 		defer server.Close()
 
 		restClient, err := rest.UnversionedRESTClientFor(&rest.Config{
-			Host:                 server.URL,
-			NegotiatedSerializer: scheme.Codecs,
+			Host: server.URL,
+			ContentConfig: rest.ContentConfig{
+				NegotiatedSerializer: scheme.Codecs,
+			},
 		})
 		Expect(err).NotTo(HaveOccurred())
 

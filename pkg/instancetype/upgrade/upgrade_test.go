@@ -190,8 +190,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				cr := createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachineClusterInstancetype{
-						Name:      "instancetype",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "instancetype",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 							CPU: instancetypev1beta1.CPUInstancetype{
 								Guest: uint32(1),
@@ -209,8 +211,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				cr := createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachineClusterPreference{
-						Name:      "preference",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "preference",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 							CPU: &instancetypev1beta1.CPUPreferences{
 								PreferredCPUTopology: new(instancetypev1beta1.Sockets),
@@ -227,8 +231,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				cr := createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachineInstancetype{
-						Name:      "instancetype",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "instancetype",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 							CPU: instancetypev1beta1.CPUInstancetype{
 								Guest: uint32(1),
@@ -246,8 +252,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				cr := createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachinePreference{
-						Name:      "preference",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "preference",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 							CPU: &instancetypev1beta1.CPUPreferences{
 								PreferredCPUTopology: new(instancetypev1beta1.Sockets),
@@ -271,12 +279,16 @@ var _ = Describe("ControllerRevision upgrades", func() {
 		}
 
 		instancetypeCR := createControllerRevisionFromObject(&instancetypev1beta1.VirtualMachineClusterInstancetype{
-			Name:   vm.Spec.Instancetype.Name,
-			Labels: labels,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:   vm.Spec.Instancetype.Name,
+				Labels: labels,
+			},
 		})
 		preferenceCR := createControllerRevisionFromObject(&instancetypev1beta1.VirtualMachineClusterPreference{
-			Name:   vm.Spec.Preference.Name,
-			Labels: labels,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:   vm.Spec.Preference.Name,
+				Labels: labels,
+			},
 		})
 		Expect(upgrade.IsObjectLatestVersion(instancetypeCR)).To(BeTrue())
 		Expect(upgrade.IsObjectLatestVersion(preferenceCR)).To(BeTrue())
@@ -343,8 +355,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				return createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachineClusterInstancetype{
-						Name:      "instancetype",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "instancetype",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 							CPU: instancetypev1beta1.CPUInstancetype{
 								Guest: uint32(1),
@@ -359,8 +373,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				return createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachineClusterPreference{
-						Name:      "preference",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "preference",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 							CPU: &instancetypev1beta1.CPUPreferences{
 								PreferredCPUTopology: new(instancetypev1beta1.Sockets),
@@ -374,8 +390,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				return createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachineInstancetype{
-						Name:      "instancetype",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "instancetype",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 							CPU: instancetypev1beta1.CPUInstancetype{
 								Guest: uint32(1),
@@ -390,8 +408,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 			func() *appsv1.ControllerRevision {
 				return createControllerRevisionFromObject(
 					&instancetypev1beta1.VirtualMachinePreference{
-						Name:      "preference",
-						Namespace: vm.Namespace,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "preference",
+							Namespace: vm.Namespace,
+						},
 						Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 							CPU: &instancetypev1beta1.CPUPreferences{
 								PreferredCPUTopology: new(instancetypev1beta1.Sockets),
@@ -415,9 +435,11 @@ var _ = Describe("ControllerRevision upgrades", func() {
 				// Return a minimal VM with updated ResourceVersion
 				// This simulates what a real API server would return
 				return true, &virtv1.VirtualMachine{
-					Name:            patchAction.GetName(),
-					Namespace:       patchAction.GetNamespace(),
-					ResourceVersion: fmt.Sprintf("%d", resourceVersionCounter),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:            patchAction.GetName(),
+						Namespace:       patchAction.GetNamespace(),
+						ResourceVersion: fmt.Sprintf("%d", resourceVersionCounter),
+					},
 				}, nil
 			}
 			return false, nil, nil
@@ -426,8 +448,10 @@ var _ = Describe("ControllerRevision upgrades", func() {
 		// Create a ControllerRevision without version label to trigger upgrade
 		instancetypeCR := createControllerRevisionFromObject(
 			&instancetypev1beta1.VirtualMachineClusterInstancetype{
-				Name:      "test-instancetype",
-				Namespace: vm.Namespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-instancetype",
+					Namespace: vm.Namespace,
+				},
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{
 						Guest: uint32(2),

@@ -120,8 +120,10 @@ type option func(vmClone *clone.VirtualMachineClone)
 
 func newVirtualMachineClone(options ...option) *clone.VirtualMachineClone {
 	newVMClone := &clone.VirtualMachineClone{
-		Namespace: "kubevirt-test-default",
-		Name:      "testclone",
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: "kubevirt-test-default",
+			Name:      "testclone",
+		},
 	}
 
 	for _, optionFunc := range options {

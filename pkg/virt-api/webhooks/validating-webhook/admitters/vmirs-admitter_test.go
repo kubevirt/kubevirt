@@ -118,8 +118,10 @@ var _ = Describe("Validating VMIRS Admitter", func() {
 						Name: "testdisk",
 					}).
 					WithVolume(v1.Volume{
-						Name:          "testdisk",
-						ContainerDisk: testutils.NewFakeContainerDiskSource(),
+						Name: "testdisk",
+						VolumeSource: v1.VolumeSource{
+							ContainerDisk: testutils.NewFakeContainerDiskSource(),
+						},
 					}).
 					WithLabel("match", "me").
 					BuildTemplate(),
@@ -144,8 +146,10 @@ var _ = Describe("Validating VMIRS Admitter", func() {
 		template := newVirtualMachineBuilder().
 			WithDisk(v1.Disk{Name: "testdisk"}).
 			WithVolume(v1.Volume{
-				Name:          "testdisk",
-				ContainerDisk: testutils.NewFakeContainerDiskSource(),
+				Name: "testdisk",
+				VolumeSource: v1.VolumeSource{
+					ContainerDisk: testutils.NewFakeContainerDiskSource(),
+				},
 			}).
 			WithLabel("match", "me").
 			BuildTemplate()

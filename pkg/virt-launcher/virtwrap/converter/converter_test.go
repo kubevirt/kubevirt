@@ -37,6 +37,7 @@ import (
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/api/resource"
+	k8smeta "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 	kvapi "kubevirt.io/client-go/api"
@@ -254,12 +255,16 @@ var _ = Describe("Converter", func() {
 		BeforeEach(func() {
 
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "mynamespace",
+				},
 			}
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Clock = &v1.Clock{
-				UTC: &v1.ClockOffsetUTC{},
+				ClockOffset: v1.ClockOffset{
+					UTC: &v1.ClockOffsetUTC{},
+				},
 				Timer: &v1.Timer{
 					HPET: &v1.HPETTimer{
 						Enabled:    new(false),
@@ -290,21 +295,21 @@ var _ = Describe("Converter", func() {
 				Hyperv: &v1.FeatureHyperv{
 					Relaxed:   &v1.FeatureState{Enabled: new(false)},
 					VAPIC:     &v1.FeatureState{Enabled: new(true)},
-					Spinlocks: &v1.FeatureSpinlocks{Enabled: new(true)},
+					Spinlocks: &v1.FeatureSpinlocks{FeatureState: v1.FeatureState{Enabled: new(true)}},
 					VPIndex:   &v1.FeatureState{Enabled: new(true)},
 					Runtime:   &v1.FeatureState{Enabled: new(false)},
 					SyNIC:     &v1.FeatureState{Enabled: new(true)},
 					SyNICTimer: &v1.SyNICTimer{
-						Enabled: new(true),
-						Direct:  &v1.FeatureState{Enabled: new(true)},
+						FeatureState: v1.FeatureState{Enabled: new(true)},
+						Direct:       &v1.FeatureState{Enabled: new(true)},
 					},
 					Reset: &v1.FeatureState{Enabled: new(true)},
 					VendorID: &v1.FeatureVendorID{
-						Enabled:  new(false),
-						VendorID: "myvendor"},
+						FeatureState: v1.FeatureState{Enabled: new(false)},
+						VendorID:     "myvendor"},
 					Frequencies:     &v1.FeatureState{Enabled: new(false)},
 					Reenlightenment: &v1.FeatureState{Enabled: new(false)},
-					TLBFlush:        &v1.TLBFlush{Enabled: new(true)},
+					TLBFlush:        &v1.TLBFlush{FeatureState: v1.FeatureState{Enabled: new(true)}},
 					IPI:             &v1.FeatureState{Enabled: new(true)},
 					EVMCS:           &v1.FeatureState{Enabled: new(false)},
 				},
@@ -322,29 +327,37 @@ var _ = Describe("Converter", func() {
 			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
 				{
 					Name: "myvolume",
-					Disk: &v1.DiskTarget{
-						Bus: v1.VirtIO,
+					DiskDevice: v1.DiskDevice{
+						Disk: &v1.DiskTarget{
+							Bus: v1.VirtIO,
+						},
 					},
 					DedicatedIOThread: new(true),
 				},
 				{
 					Name: "nocloud",
-					Disk: &v1.DiskTarget{
-						Bus: v1.VirtIO,
+					DiskDevice: v1.DiskDevice{
+						Disk: &v1.DiskTarget{
+							Bus: v1.VirtIO,
+						},
 					},
 					DedicatedIOThread: new(true),
 				},
 				{
 					Name: "cdrom_tray_unspecified",
-					CDRom: &v1.CDRomTarget{
-						ReadOnly: new(false),
+					DiskDevice: v1.DiskDevice{
+						CDRom: &v1.CDRomTarget{
+							ReadOnly: new(false),
+						},
 					},
 					DedicatedIOThread: new(false),
 				},
 				{
 					Name: "cdrom_tray_open",
-					CDRom: &v1.CDRomTarget{
-						Tray: v1.TrayStateOpen,
+					DiskDevice: v1.DiskDevice{
+						CDRom: &v1.CDRomTarget{
+							Tray: v1.TrayStateOpen,
+						},
 					},
 				},
 				{
@@ -375,15 +388,19 @@ var _ = Describe("Converter", func() {
 				},
 				{
 					Name: "sysprep",
-					CDRom: &v1.CDRomTarget{
-						ReadOnly: new(false),
+					DiskDevice: v1.DiskDevice{
+						CDRom: &v1.CDRomTarget{
+							ReadOnly: new(false),
+						},
 					},
 					DedicatedIOThread: new(false),
 				},
 				{
 					Name: "sysprep_secret",
-					CDRom: &v1.CDRomTarget{
-						ReadOnly: new(false),
+					DiskDevice: v1.DiskDevice{
+						CDRom: &v1.CDRomTarget{
+							ReadOnly: new(false),
+						},
 					},
 					DedicatedIOThread: new(false),
 				},
@@ -391,92 +408,121 @@ var _ = Describe("Converter", func() {
 			vmi.Spec.Volumes = []v1.Volume{
 				{
 					Name: "myvolume",
-					HostDisk: &v1.HostDisk{
-						Path:     "/var/run/kubevirt-private/vmi-disks/myvolume/disk.img",
-						Type:     v1.HostDiskExistsOrCreate,
-						Capacity: resource.MustParse("1Gi"),
+					VolumeSource: v1.VolumeSource{
+						HostDisk: &v1.HostDisk{
+							Path:     "/var/run/kubevirt-private/vmi-disks/myvolume/disk.img",
+							Type:     v1.HostDiskExistsOrCreate,
+							Capacity: resource.MustParse("1Gi"),
+						},
 					},
 				},
 				{
 					Name: "nocloud",
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{
-						UserDataBase64:    "1234",
-						NetworkDataBase64: "1234",
+					VolumeSource: v1.VolumeSource{
+						CloudInitNoCloud: &v1.CloudInitNoCloudSource{
+							UserDataBase64:    "1234",
+							NetworkDataBase64: "1234",
+						},
 					},
 				},
 				{
 					Name: "cdrom_tray_unspecified",
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{
-						UserDataBase64:    "1234",
-						NetworkDataBase64: "1234",
+					VolumeSource: v1.VolumeSource{
+						CloudInitNoCloud: &v1.CloudInitNoCloudSource{
+							UserDataBase64:    "1234",
+							NetworkDataBase64: "1234",
+						},
 					},
 				},
 				{
 					Name: "cdrom_tray_open",
-					HostDisk: &v1.HostDisk{
-						Path:     "/var/run/kubevirt-private/vmi-disks/volume1/disk.img",
-						Type:     v1.HostDiskExistsOrCreate,
-						Capacity: resource.MustParse("1Gi"),
+					VolumeSource: v1.VolumeSource{
+						HostDisk: &v1.HostDisk{
+							Path:     "/var/run/kubevirt-private/vmi-disks/volume1/disk.img",
+							Type:     v1.HostDiskExistsOrCreate,
+							Capacity: resource.MustParse("1Gi"),
+						},
 					},
 				},
 				{
 					Name: "should_default_to_disk",
-					HostDisk: &v1.HostDisk{
-						Path:     "/var/run/kubevirt-private/vmi-disks/volume4/disk.img",
-						Type:     v1.HostDiskExistsOrCreate,
-						Capacity: resource.MustParse("1Gi"),
+					VolumeSource: v1.VolumeSource{
+						HostDisk: &v1.HostDisk{
+							Path:     "/var/run/kubevirt-private/vmi-disks/volume4/disk.img",
+							Type:     v1.HostDiskExistsOrCreate,
+							Capacity: resource.MustParse("1Gi"),
+						},
 					},
 				},
 				{
 					Name: "ephemeral_pvc",
-					Ephemeral: &v1.EphemeralVolumeSource{
-						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "testclaim",
+					VolumeSource: v1.VolumeSource{
+						Ephemeral: &v1.EphemeralVolumeSource{
+							PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "testclaim",
+							},
 						},
 					},
 				},
 				{
 					Name: "secret_test",
-					Secret: &v1.SecretVolumeSource{
-						SecretName: "testsecret",
+					VolumeSource: v1.VolumeSource{
+						Secret: &v1.SecretVolumeSource{
+							SecretName: "testsecret",
+						},
 					},
 				},
 				{
 					Name: "configmap_test",
-					ConfigMap: &v1.ConfigMapVolumeSource{
-						Name: "testconfig",
+					VolumeSource: v1.VolumeSource{
+						ConfigMap: &v1.ConfigMapVolumeSource{
+							LocalObjectReference: k8sv1.LocalObjectReference{
+								Name: "testconfig",
+							},
+						},
 					},
 				},
 				{
 					Name: blockPVCName,
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testblock"},
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testblock",
+						}},
+					},
 				},
 				{
 					Name: "dv_block_test",
-					DataVolume: &v1.DataVolumeSource{
-						Name: "dv_block_test",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv_block_test",
+						},
 					},
 				},
 				{
 					Name: "serviceaccount_test",
-					ServiceAccount: &v1.ServiceAccountVolumeSource{
-						ServiceAccountName: "testaccount",
+					VolumeSource: v1.VolumeSource{
+						ServiceAccount: &v1.ServiceAccountVolumeSource{
+							ServiceAccountName: "testaccount",
+						},
 					},
 				},
 				{
 					Name: "sysprep",
-					Sysprep: &v1.SysprepSource{
-						ConfigMap: &k8sv1.LocalObjectReference{
-							Name: "testconfig",
+					VolumeSource: v1.VolumeSource{
+						Sysprep: &v1.SysprepSource{
+							ConfigMap: &k8sv1.LocalObjectReference{
+								Name: "testconfig",
+							},
 						},
 					},
 				},
 				{
 					Name: "sysprep_secret",
-					Sysprep: &v1.SysprepSource{
-						Secret: &k8sv1.LocalObjectReference{
-							Name: "testsecret",
+					VolumeSource: v1.VolumeSource{
+						Sysprep: &v1.SysprepSource{
+							Secret: &k8sv1.LocalObjectReference{
+								Name: "testsecret",
+							},
 						},
 					},
 				},
@@ -877,17 +923,21 @@ var _ = Describe("Converter", func() {
 			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
 				{
 					Name: name,
-					Disk: nil,
-					LUN: &v1.LunTarget{
-						Bus:         "scsi",
-						Reservation: true,
+					DiskDevice: v1.DiskDevice{
+						Disk: nil,
+						LUN: &v1.LunTarget{
+							Bus:         "scsi",
+							Reservation: true,
+						},
 					},
 				}}
 			vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 				Name: name,
-				Ephemeral: &v1.EphemeralVolumeSource{
-					PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: name,
+				VolumeSource: v1.VolumeSource{
+					Ephemeral: &v1.EphemeralVolumeSource{
+						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: name,
+						},
 					},
 				},
 			})
@@ -907,8 +957,10 @@ var _ = Describe("Converter", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 				Name: name,
-				CDRom: &v1.CDRomTarget{
-					Bus: v1.DiskBusSATA,
+				DiskDevice: v1.DiskDevice{
+					CDRom: &v1.CDRomTarget{
+						Bus: v1.DiskBusSATA,
+					},
 				},
 			})
 			dom := &api.Domain{}
@@ -951,8 +1003,10 @@ var _ = Describe("Converter", func() {
 					v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 					vmi.Spec.Domain.Devices.Disks = []v1.Disk{{
 						Name: volumeName,
-						Disk: &v1.DiskTarget{
-							Bus: v1.DiskBusVirtio,
+						DiskDevice: v1.DiskDevice{
+							Disk: &v1.DiskTarget{
+								Bus: v1.DiskBusVirtio,
+							},
 						},
 					}}
 					vmi.Spec.Volumes = []v1.Volume{{
@@ -988,7 +1042,9 @@ var _ = Describe("Converter", func() {
 					func(name string) v1.VolumeSource {
 						return v1.VolumeSource{
 							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								ClaimName: name,
+								PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+									ClaimName: name,
+								},
 							},
 						}
 					},
@@ -1011,8 +1067,10 @@ var _ = Describe("Converter", func() {
 					v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 					vmi.Spec.Domain.Devices.Disks = []v1.Disk{{
 						Name: volumeName,
-						Disk: &v1.DiskTarget{
-							Bus: v1.DiskBusVirtio,
+						DiskDevice: v1.DiskDevice{
+							Disk: &v1.DiskTarget{
+								Bus: v1.DiskBusVirtio,
+							},
 						},
 					}}
 					vmi.Spec.Volumes = []v1.Volume{{
@@ -1050,7 +1108,9 @@ var _ = Describe("Converter", func() {
 					func(name string) v1.VolumeSource {
 						return v1.VolumeSource{
 							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								ClaimName: name,
+								PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+									ClaimName: name,
+								},
 							},
 						}
 					},
@@ -1216,9 +1276,11 @@ var _ = Describe("Converter", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Volumes[0] = v1.Volume{
 				Name: "disk",
-				Ephemeral: &v1.EphemeralVolumeSource{
-					PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testclaim",
+				VolumeSource: v1.VolumeSource{
+					Ephemeral: &v1.EphemeralVolumeSource{
+						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testclaim",
+						},
 					},
 				},
 			}
@@ -1459,16 +1521,20 @@ var _ = Describe("Converter", func() {
 		DescribeTable("Should set the error policy", func(epolicy *v1.DiskErrorPolicy, expected string) {
 			vmi.Spec.Domain.Devices.Disks[0] = v1.Disk{
 				Name: "mydisk",
-				Disk: &v1.DiskTarget{
-					Bus: v1.VirtIO,
+				DiskDevice: v1.DiskDevice{
+					Disk: &v1.DiskTarget{
+						Bus: v1.VirtIO,
+					},
 				},
 				ErrorPolicy: epolicy,
 			}
 			vmi.Spec.Volumes[0] = v1.Volume{
 				Name: "mydisk",
-				Ephemeral: &v1.EphemeralVolumeSource{
-					PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testclaim",
+				VolumeSource: v1.VolumeSource{
+					Ephemeral: &v1.EphemeralVolumeSource{
+						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testclaim",
+						},
 					},
 				},
 			}
@@ -1508,8 +1574,10 @@ var _ = Describe("Converter", func() {
 						Devices: v1.Devices{
 							Interfaces: []v1.Interface{
 								{
-									Name:       "default",
-									Masquerade: &v1.InterfaceMasquerade{},
+									Name: "default",
+									InterfaceBindingMethod: v1.InterfaceBindingMethod{
+										Masquerade: &v1.InterfaceMasquerade{},
+									},
 								},
 							},
 						},
@@ -1517,7 +1585,9 @@ var _ = Describe("Converter", func() {
 					Networks: []v1.Network{
 						{
 							Name: "default",
-							Pod:  &v1.PodNetwork{},
+							NetworkSource: v1.NetworkSource{
+								Pod: &v1.PodNetwork{},
+							},
 						},
 					},
 				},
@@ -1673,8 +1743,10 @@ var _ = Describe("Converter", func() {
 
 		BeforeEach(func() {
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "mynamespace",
+				},
 			}
 
 			c = &convertertypes.ConverterContext{
@@ -1713,16 +1785,22 @@ var _ = Describe("Converter", func() {
 			// 3rd network is the default pod network, name is "default"
 			vmi.Spec.Networks = []v1.Network{
 				{
-					Name:   netName1,
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
+					Name: netName1,
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{NetworkName: "red"},
+					},
 				},
 				{
-					Name:   netName2,
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
+					Name: netName2,
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{NetworkName: "red"},
+					},
 				},
 				{
 					Name: "default",
-					Pod:  &v1.PodNetwork{},
+					NetworkSource: v1.NetworkSource{
+						Pod: &v1.PodNetwork{},
+					},
 				},
 			}
 
@@ -1743,12 +1821,16 @@ var _ = Describe("Converter", func() {
 			vmi.Spec.Domain.Devices.Interfaces[1].Name = netName2
 			vmi.Spec.Networks = []v1.Network{
 				{
-					Name:   netName1,
-					Multus: &v1.MultusNetwork{NetworkName: "red", Default: true},
+					Name: netName1,
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{NetworkName: "red", Default: true},
+					},
 				},
 				{
-					Name:   netName2,
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
+					Name: netName2,
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{NetworkName: "red"},
+					},
 				},
 			}
 
@@ -1782,7 +1864,7 @@ var _ = Describe("Converter", func() {
 		It("Should create network configuration for masquerade interface", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 
-			iface1 := v1.Interface{Name: netName1, Masquerade: &v1.InterfaceMasquerade{}}
+			iface1 := v1.Interface{Name: netName1, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}}
 			net1 := v1.DefaultPodNetwork()
 			net1.Name = netName1
 
@@ -1797,7 +1879,7 @@ var _ = Describe("Converter", func() {
 		It("Should create network configuration for masquerade interface and the pod network and a secondary network using multus", func() {
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 
-			iface1 := v1.Interface{Name: netName1, Masquerade: &v1.InterfaceMasquerade{}}
+			iface1 := v1.Interface{Name: netName1, InterfaceBindingMethod: v1.InterfaceBindingMethod{Masquerade: &v1.InterfaceMasquerade{}}}
 			net1 := v1.DefaultPodNetwork()
 			net1.Name = netName1
 
@@ -1806,8 +1888,10 @@ var _ = Describe("Converter", func() {
 
 			vmi.Spec.Networks = []v1.Network{*net1,
 				{
-					Name:   "red1",
-					Multus: &v1.MultusNetwork{NetworkName: "red"},
+					Name: "red1",
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{NetworkName: "red"},
+					},
 				}}
 
 			domain := vmiToDomain(vmi, c)
@@ -1866,9 +1950,11 @@ var _ = Describe("Converter", func() {
 		DescribeTable("should check autoAttachGraphicsDevices", func(arch string, autoAttach *bool, devices int) {
 
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{Cores: 3},
@@ -1920,9 +2006,11 @@ var _ = Describe("Converter", func() {
 
 		DescribeTable("Should have one vnc", func(arch string) {
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{},
 				},
@@ -1941,9 +2029,11 @@ var _ = Describe("Converter", func() {
 	Context("HyperV", func() {
 		DescribeTable("should convert hyperv features", func(hyperV *v1.FeatureHyperv, result *api.FeatureHyperv) {
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						Features: &v1.Features{
@@ -1989,9 +2079,9 @@ var _ = Describe("Converter", func() {
 			}),
 			Entry("Convert TLBFlush with enabled features", &v1.FeatureHyperv{
 				TLBFlush: &v1.TLBFlush{
-					Enabled:  new(true),
-					Direct:   &v1.FeatureState{Enabled: new(true)},
-					Extended: &v1.FeatureState{Enabled: new(true)},
+					FeatureState: v1.FeatureState{Enabled: new(true)},
+					Direct:       &v1.FeatureState{Enabled: new(true)},
+					Extended:     &v1.FeatureState{Enabled: new(true)},
 				},
 			}, &api.FeatureHyperv{
 				TLBFlush: &api.TLBFlush{
@@ -2004,9 +2094,11 @@ var _ = Describe("Converter", func() {
 
 		It("should convert hyperv passthrough", func() {
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						Features: &v1.Features{
@@ -2026,9 +2118,11 @@ var _ = Describe("Converter", func() {
 		DescribeTable("should check autoAttachSerialConsole", func(autoAttach *bool, devices int) {
 
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{Cores: 3},
@@ -2078,9 +2172,11 @@ var _ = Describe("Converter", func() {
 
 		DescribeTable("Should use correct IOThreads policies", func(policy v1.IOThreadsPolicy, cpuCores int, threadCount int, threadIDs []int) {
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						IOThreadsPolicy: &policy,
@@ -2093,46 +2189,60 @@ var _ = Describe("Converter", func() {
 							Disks: []v1.Disk{
 								{
 									Name: "dedicated",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 									DedicatedIOThread: new(true),
 								},
 								{
 									Name: "shared",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 									DedicatedIOThread: new(false),
 								},
 								{
 									Name: "omitted1",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 								},
 								{
 									Name: "omitted2",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 								},
 								{
 									Name: "omitted3",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 								},
 								{
 									Name: "omitted4",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 								},
 								{
 									Name: "omitted5",
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 								},
 							},
@@ -2141,57 +2251,71 @@ var _ = Describe("Converter", func() {
 					Volumes: []v1.Volume{
 						{
 							Name: "dedicated",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
 						{
 							Name: "shared",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
 						{
 							Name: "omitted1",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
 						{
 							Name: "omitted2",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
 						{
 							Name: "omitted3",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
 						{
 							Name: "omitted4",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
 						{
 							Name: "omitted5",
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "testclaim",
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "testclaim",
+									},
 								},
 							},
 						},
@@ -2223,31 +2347,39 @@ var _ = Describe("Converter", func() {
 			incompatibleDiskName := "incompatible"
 			claimName := "claimName"
 			vmi := v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						Devices: v1.Devices{
 							Disks: []v1.Disk{
 								{
 									Name: dedicatedDiskName,
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 									DedicatedIOThread: new(true),
 								},
 								{
 									Name: sharedDiskName,
-									Disk: &v1.DiskTarget{
-										Bus: v1.VirtIO,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.VirtIO,
+										},
 									},
 									DedicatedIOThread: new(false),
 								},
 								{
 									Name: incompatibleDiskName,
-									Disk: &v1.DiskTarget{
-										Bus: v1.DiskBusSATA,
+									DiskDevice: v1.DiskDevice{
+										Disk: &v1.DiskTarget{
+											Bus: v1.DiskBusSATA,
+										},
 									},
 								},
 							},
@@ -2256,25 +2388,31 @@ var _ = Describe("Converter", func() {
 					Volumes: []v1.Volume{
 						{
 							Name: dedicatedDiskName,
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: claimName,
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: claimName,
+									},
 								},
 							},
 						},
 						{
 							Name: sharedDiskName,
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: claimName,
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: claimName,
+									},
 								},
 							},
 						},
 						{
 							Name: incompatibleDiskName,
-							Ephemeral: &v1.EphemeralVolumeSource{
-								PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-									ClaimName: claimName,
+							VolumeSource: v1.VolumeSource{
+								Ephemeral: &v1.EphemeralVolumeSource{
+									PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: claimName,
+									},
 								},
 							},
 						},
@@ -2694,25 +2832,31 @@ var _ = Describe("Converter", func() {
 
 		BeforeEach(func() {
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "mynamespace",
+				},
 			}
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
 				{
 					Name: "mydisk",
-					Disk: &v1.DiskTarget{
-						Bus: v1.VirtIO,
+					DiskDevice: v1.DiskDevice{
+						Disk: &v1.DiskTarget{
+							Bus: v1.VirtIO,
+						},
 					},
 				},
 			}
 			vmi.Spec.Volumes = []v1.Volume{
 				{
 					Name: "mydisk",
-					HostDisk: &v1.HostDisk{
-						Path:     "/var/run/kubevirt-private/vmi-disks/myvolume/disk.img",
-						Type:     v1.HostDiskExistsOrCreate,
-						Capacity: resource.MustParse("1Gi"),
+					VolumeSource: v1.VolumeSource{
+						HostDisk: &v1.HostDisk{
+							Path:     "/var/run/kubevirt-private/vmi-disks/myvolume/disk.img",
+							Type:     v1.HostDiskExistsOrCreate,
+							Capacity: resource.MustParse("1Gi"),
+						},
 					},
 				},
 			}
@@ -3073,9 +3217,11 @@ var _ = Describe("Converter", func() {
 
 		BeforeEach(func() {
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
-				UID:       "1234",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+					UID:       "1234",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						CPU: &v1.CPU{DedicatedCPUPlacement: true},
@@ -3174,8 +3320,10 @@ var _ = Describe("Converter", func() {
 
 		BeforeEach(func() {
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "mynamespace",
+				},
 			}
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
@@ -3249,8 +3397,10 @@ var _ = Describe("Converter", func() {
 			}
 
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "mynamespace",
+				},
 			}
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 			vmi.Spec.Domain.CPU = &v1.CPU{
@@ -3273,8 +3423,10 @@ var _ = Describe("Converter", func() {
 
 		BeforeEach(func() {
 			vmi = &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "mynamespace",
+				ObjectMeta: k8smeta.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "mynamespace",
+				},
 			}
 
 			v1.SetObjectDefaults_VirtualMachineInstance(vmi)
@@ -3536,27 +3688,35 @@ var _ = Describe("Converter", func() {
 			Entry("slic with secret",
 				"vol-slic", &v1.Volume{
 					Name: "vol-slic",
-					Secret: &v1.SecretVolumeSource{
-						SecretName: "secret-slic",
+					VolumeSource: v1.VolumeSource{
+						Secret: &v1.SecretVolumeSource{
+							SecretName: "secret-slic",
+						},
 					},
 				}, "", nil, ""),
 			Entry("msdm with secret", "", nil,
 				"vol-msdm", &v1.Volume{
 					Name: "vol-msdm",
-					Secret: &v1.SecretVolumeSource{
-						SecretName: "secret-msdm",
+					VolumeSource: v1.VolumeSource{
+						Secret: &v1.SecretVolumeSource{
+							SecretName: "secret-msdm",
+						},
 					},
 				}, ""),
 			// with not valid Volume source
 			Entry("slic with configmap",
 				"vol-slic", &v1.Volume{
-					Name:      "vol-slic",
-					ConfigMap: &v1.ConfigMapVolumeSource{},
+					Name: "vol-slic",
+					VolumeSource: v1.VolumeSource{
+						ConfigMap: &v1.ConfigMapVolumeSource{},
+					},
 				}, "", nil, "firmware's volume type is unsupported for slic"),
 			Entry("msdm with configmap", "", nil,
 				"vol-msdm", &v1.Volume{
-					Name:      "vol-msdm",
-					ConfigMap: &v1.ConfigMapVolumeSource{},
+					Name: "vol-msdm",
+					VolumeSource: v1.VolumeSource{
+						ConfigMap: &v1.ConfigMapVolumeSource{},
+					},
 				}, "firmware's volume type is unsupported for msdm"),
 			// without matching volume source
 			Entry("slic without volume", "vol-slic", &v1.Volume{}, "", &v1.Volume{}, "firmware's volume for slic was not found"),
@@ -3565,14 +3725,18 @@ var _ = Describe("Converter", func() {
 			Entry("slic and msdm with secret",
 				"vol-slic", &v1.Volume{
 					Name: "vol-slic",
-					Secret: &v1.SecretVolumeSource{
-						SecretName: "secret-slic",
+					VolumeSource: v1.VolumeSource{
+						Secret: &v1.SecretVolumeSource{
+							SecretName: "secret-slic",
+						},
 					},
 				},
 				"vol-msdm", &v1.Volume{
 					Name: "vol-msdm",
-					Secret: &v1.SecretVolumeSource{
-						SecretName: "secret-msdm",
+					VolumeSource: v1.VolumeSource{
+						Secret: &v1.SecretVolumeSource{
+							SecretName: "secret-msdm",
+						},
 					},
 				}, ""),
 		)
@@ -3638,8 +3802,10 @@ var _ = Describe("Converter", func() {
 		Context("disk", func() {
 			BeforeEach(func() {
 				vmi = &v1.VirtualMachineInstance{
-					Name:      "testvmi",
-					Namespace: "mynamespace",
+					ObjectMeta: k8smeta.ObjectMeta{
+						Name:      "testvmi",
+						Namespace: "mynamespace",
+					},
 				}
 
 				v1.SetObjectDefaults_VirtualMachineInstance(vmi)
@@ -3686,8 +3852,10 @@ var _ = Describe("Converter", func() {
 					v1.SetObjectDefaults_VirtualMachineInstance(vmi)
 					vmi.Spec.Domain.Devices.Disks = []v1.Disk{{
 						Name: volumeName,
-						Disk: &v1.DiskTarget{
-							Bus: v1.DiskBusVirtio,
+						DiskDevice: v1.DiskDevice{
+							Disk: &v1.DiskTarget{
+								Bus: v1.DiskBusVirtio,
+							},
 						},
 					}}
 					vmi.Spec.Volumes = []v1.Volume{{
@@ -3733,15 +3901,15 @@ var _ = Describe("Converter", func() {
 				},
 				Entry("filesystem PVC", "test-hotplug-pvc",
 					v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName:    "test-hotplug-pvc",
-						Hotpluggable: true,
+						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "test-hotplug-pvc"},
+						Hotpluggable:                      true,
 					}}, false),
 				Entry("filesystem DataVolume", "test-hotplug-dv",
 					v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "test-hotplug-dv", Hotpluggable: true}}, false),
 				Entry("block PVC", "test-hotplug-block-pvc",
 					v1.VolumeSource{PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName:    "test-hotplug-block-pvc",
-						Hotpluggable: true,
+						PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "test-hotplug-block-pvc"},
+						Hotpluggable:                      true,
 					}}, true),
 				Entry("block DataVolume", "test-hotplug-block-dv",
 					v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "test-hotplug-block-dv", Hotpluggable: true}}, true),
@@ -3885,16 +4053,20 @@ var _ = Describe("Converter", func() {
 			vmi.Spec.Domain.Devices.Disks = []v1.Disk{
 				{
 					Name: "myvolume",
-					Disk: &v1.DiskTarget{Bus: v1.VirtIO},
+					DiskDevice: v1.DiskDevice{
+						Disk: &v1.DiskTarget{Bus: v1.VirtIO},
+					},
 				},
 			}
 			vmi.Spec.Volumes = []v1.Volume{
 				{
 					Name: "myvolume",
-					HostDisk: &v1.HostDisk{
-						Path:     "/var/run/kubevirt-private/vmi-disks/myvolume/disk.img",
-						Type:     v1.HostDiskExistsOrCreate,
-						Capacity: resource.MustParse("1Gi"),
+					VolumeSource: v1.VolumeSource{
+						HostDisk: &v1.HostDisk{
+							Path:     "/var/run/kubevirt-private/vmi-disks/myvolume/disk.img",
+							Type:     v1.HostDiskExistsOrCreate,
+							Capacity: resource.MustParse("1Gi"),
+						},
 					},
 				},
 			}
@@ -4285,7 +4457,9 @@ var _ = Describe("Defaults", func() {
 				Domain: v1.DomainSpec{
 					Devices: v1.Devices{
 						Watchdog: &v1.Watchdog{
-							I6300ESB: &v1.I6300ESBWatchdog{},
+							WatchdogDevice: v1.WatchdogDevice{
+								I6300ESB: &v1.I6300ESBWatchdog{},
+							},
 						},
 					},
 				},
@@ -4320,7 +4494,9 @@ var _ = Describe("Defaults", func() {
 				Domain: v1.DomainSpec{
 					Devices: v1.Devices{
 						Watchdog: &v1.Watchdog{
-							Diag288: &v1.Diag288Watchdog{},
+							WatchdogDevice: v1.WatchdogDevice{
+								Diag288: &v1.Diag288Watchdog{},
+							},
 						},
 					},
 				},

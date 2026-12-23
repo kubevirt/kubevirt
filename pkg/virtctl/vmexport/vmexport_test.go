@@ -110,7 +110,9 @@ var _ = Describe("vmexport", func() {
 		}
 
 		secret = &k8sv1.Secret{
-			Name: "secret-" + vmeName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "secret-" + vmeName,
+			},
 			Type: k8sv1.SecretTypeOpaque,
 			Data: map[string][]byte{
 				"token": []byte("test"),
@@ -118,7 +120,9 @@ var _ = Describe("vmexport", func() {
 		}
 
 		vme = &exportv1.VirtualMachineExport{
-			Name: vmeName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: vmeName,
+			},
 			Spec: exportv1.VirtualMachineExportSpec{
 				TokenSecretRef: &secret.Name,
 				Source: k8sv1.TypedLocalObjectReference{
@@ -890,7 +894,9 @@ var _ = Describe("vmexport", func() {
 			}
 
 			vme = &exportv1.VirtualMachineExport{
-				Name: vmeName,
+				ObjectMeta: metav1.ObjectMeta{
+					Name: vmeName,
+				},
 				Spec: exportv1.VirtualMachineExportSpec{
 					TokenSecretRef: &secret.Name,
 					Source: k8sv1.TypedLocalObjectReference{
@@ -912,8 +918,10 @@ var _ = Describe("vmexport", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			service = &k8sv1.Service{
-				Name:      "virt-export-" + vme.Name,
-				Namespace: metav1.NamespaceDefault,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "virt-export-" + vme.Name,
+					Namespace: metav1.NamespaceDefault,
+				},
 				Spec: k8sv1.ServiceSpec{
 					ClusterIP: k8sv1.ClusterIPNone,
 					Ports: []k8sv1.ServicePort{{
@@ -926,7 +934,9 @@ var _ = Describe("vmexport", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			pod = &k8sv1.Pod{
-				Name: "virt-export-pod-" + vme.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "virt-export-pod-" + vme.Name,
+				},
 			}
 			_, err = kubeClient.CoreV1().Pods(metav1.NamespaceDefault).Create(context.Background(), pod, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())

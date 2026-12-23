@@ -292,11 +292,13 @@ func migratableVirtualMachine() *v1.VirtualMachineInstance {
 func newPodDisruptionBudget(vmi *v1.VirtualMachineInstance, pods int32) *policyv1.PodDisruptionBudget {
 	minAvailable := intstr.FromInt32(pods)
 	return &policyv1.PodDisruptionBudget{
-		OwnerReferences: []metav1.OwnerReference{
-			*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind),
+		ObjectMeta: metav1.ObjectMeta{
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind),
+			},
+			Name:      "pdb-" + vmi.Name,
+			Namespace: vmi.Namespace,
 		},
-		Name:      "pdb-" + vmi.Name,
-		Namespace: vmi.Namespace,
 		Spec: policyv1.PodDisruptionBudgetSpec{
 			MinAvailable: &minAvailable,
 			Selector: &metav1.LabelSelector{

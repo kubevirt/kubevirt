@@ -57,10 +57,14 @@ var _ = Describe("DiskSourcePathHook", func() {
 			libvmistatus.WithStatus(libvmistatus.New(
 				libvmistatus.WithMigrationState(v1.VirtualMachineInstanceMigrationState{
 					SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
-						DomainNamespace: &sourceNs,
+						VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+							DomainNamespace: &sourceNs,
+						},
 					},
 					TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
-						DomainNamespace: &targetNs,
+						VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+							DomainNamespace: &targetNs,
+						},
 					},
 				}),
 			)),
@@ -142,12 +146,16 @@ var _ = Describe("DiskSourcePathHook", func() {
 			libvmistatus.WithStatus(libvmistatus.New(
 				libvmistatus.WithMigrationState(v1.VirtualMachineInstanceMigrationState{
 					SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
-						DomainNamespace: &sourceNs,
-						DomainName:      &sourceName,
+						VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+							DomainNamespace: &sourceNs,
+							DomainName:      &sourceName,
+						},
 					},
 					TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
-						DomainNamespace: &targetNs,
-						DomainName:      &targetName,
+						VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+							DomainNamespace: &targetNs,
+							DomainName:      &targetName,
+						},
 					},
 				}),
 			)),
@@ -195,7 +203,9 @@ var _ = Describe("DiskSourcePathHook", func() {
 				libvmistatus.WithStatus(libvmistatus.New(
 					libvmistatus.WithMigrationState(v1.VirtualMachineInstanceMigrationState{
 						TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
-							DomainNamespace: nil,
+							VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+								DomainNamespace: nil,
+							},
 						},
 					}),
 				)),
@@ -213,7 +223,9 @@ var _ = Describe("DiskSourcePathHook", func() {
 				libvmistatus.WithStatus(libvmistatus.New(
 					libvmistatus.WithMigrationState(v1.VirtualMachineInstanceMigrationState{
 						TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
-							DomainNamespace: &sameNs,
+							VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{
+								DomainNamespace: &sameNs,
+							},
 						},
 					}),
 				)),

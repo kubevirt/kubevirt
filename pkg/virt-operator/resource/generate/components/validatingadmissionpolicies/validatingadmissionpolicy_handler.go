@@ -46,12 +46,16 @@ const (
 
 func NewHandlerV1ValidatingAdmissionPolicyBinding() *admissionregistrationv1.ValidatingAdmissionPolicyBinding {
 	return &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
-		APIVersion: "v1",
-		Kind:       "ValidatingAdmissionPolicyBinding",
-		Name:       validatingAdmissionPolicyBindingName,
-		Labels: map[string]string{
-			v1.AppLabel:       nodeRestrictionAppLabelValue,
-			v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "v1",
+			Kind:       "ValidatingAdmissionPolicyBinding",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: validatingAdmissionPolicyBindingName,
+			Labels: map[string]string{
+				v1.AppLabel:       nodeRestrictionAppLabelValue,
+				v1.ManagedByLabel: v1.ManagedByLabelOperatorValue,
+			},
 		},
 		Spec: admissionregistrationv1.ValidatingAdmissionPolicyBindingSpec{
 			PolicyName: validatingAdmissionPolicyName,
@@ -61,12 +65,16 @@ func NewHandlerV1ValidatingAdmissionPolicyBinding() *admissionregistrationv1.Val
 			MatchResources: &admissionregistrationv1.MatchResources{
 				ResourceRules: []admissionregistrationv1.NamedRuleWithOperations{
 					{
-						Operations: []admissionregistrationv1.OperationType{
-							admissionregistrationv1.OperationAll,
+						RuleWithOperations: admissionregistrationv1.RuleWithOperations{
+							Operations: []admissionregistrationv1.OperationType{
+								admissionregistrationv1.OperationAll,
+							},
+							Rule: admissionregistrationv1.Rule{
+								APIGroups:   []string{""},
+								APIVersions: []string{"*"},
+								Resources:   []string{"nodes"},
+							},
 						},
-						APIGroups:   []string{""},
-						APIVersions: []string{"*"},
-						Resources:   []string{"nodes"},
 					},
 				},
 			},
@@ -76,20 +84,28 @@ func NewHandlerV1ValidatingAdmissionPolicyBinding() *admissionregistrationv1.Val
 
 func NewHandlerV1ValidatingAdmissionPolicy(virtHandlerServiceAccount string) *admissionregistrationv1.ValidatingAdmissionPolicy {
 	return &admissionregistrationv1.ValidatingAdmissionPolicy{
-		APIVersion: "v1",
-		Kind:       "ValidatingAdmissionPolicy",
-		Name:       validatingAdmissionPolicyName,
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "v1",
+			Kind:       "ValidatingAdmissionPolicy",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: validatingAdmissionPolicyName,
+		},
 		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
 			FailurePolicy: pointer.P(admissionregistrationv1.Fail),
 			MatchConstraints: &admissionregistrationv1.MatchResources{
 				ResourceRules: []admissionregistrationv1.NamedRuleWithOperations{
 					{
-						Operations: []admissionregistrationv1.OperationType{
-							admissionregistrationv1.Update,
+						RuleWithOperations: admissionregistrationv1.RuleWithOperations{
+							Operations: []admissionregistrationv1.OperationType{
+								admissionregistrationv1.Update,
+							},
+							Rule: admissionregistrationv1.Rule{
+								APIGroups:   []string{""},
+								APIVersions: []string{"*"},
+								Resources:   []string{"nodes"},
+							},
 						},
-						APIGroups:   []string{""},
-						APIVersions: []string{"*"},
-						Resources:   []string{"nodes"},
 					},
 				},
 			},

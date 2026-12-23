@@ -193,7 +193,9 @@ var _ = Describe("VCPU pinning", func() {
 							Disks: []corev1.Disk{{
 								Name:              "rootdisk",
 								DedicatedIOThread: new(true),
-								Disk:              &corev1.DiskTarget{Bus: corev1.DiskBusVirtio},
+								DiskDevice: corev1.DiskDevice{
+									Disk: &corev1.DiskTarget{Bus: corev1.DiskBusVirtio},
+								},
 							}},
 						},
 					},

@@ -28,6 +28,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -39,11 +40,15 @@ var _ = Describe("Patches", func() {
 	namespace := "fake-namespace"
 
 	deployment := &appsv1.Deployment{
-		APIVersion: "apps/v1",
-		Kind:       "Deployment",
-		Namespace:  namespace,
-		Name:       components.VirtControllerName,
-		Spec:       appsv1.DeploymentSpec{},
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "apps/v1",
+			Kind:       "Deployment",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: namespace,
+			Name:      components.VirtControllerName,
+		},
+		Spec: appsv1.DeploymentSpec{},
 	}
 
 	flags := &v1.Flags{
@@ -111,8 +116,8 @@ var _ = Describe("Patches", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			job := &batchv1.Job{
-				APIVersion: "batch/v1", Kind: "Job",
-				Namespace: namespace, GenerateName: "my-job-",
+				TypeMeta:   metav1.TypeMeta{APIVersion: "batch/v1", Kind: "Job"},
+				ObjectMeta: metav1.ObjectMeta{Namespace: namespace, GenerateName: "my-job-"},
 			}
 			Expect(c.GenericApplyPatches([]*batchv1.Job{job})).To(Succeed())
 			Expect(job.Labels).To(HaveKeyWithValue("patched", "true"))

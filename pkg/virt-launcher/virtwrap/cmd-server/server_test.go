@@ -35,6 +35,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/json"
 	"k8s.io/apimachinery/pkg/watch"
@@ -109,7 +110,7 @@ var _ = Describe("Virt remote commands", func() {
 			previous := plugins.GetPlugins()
 			DeferCleanup(plugins.SetPlugins, previous)
 			vmi := v1.NewVMIReferenceFromName("testvmi")
-			pluginList := []pluginv1alpha1.Plugin{{Name: "migration-plugin"}}
+			pluginList := []pluginv1alpha1.Plugin{{ObjectMeta: metav1.ObjectMeta{Name: "migration-plugin"}}}
 			data, err := json.Marshal(pluginList)
 			Expect(err).NotTo(HaveOccurred())
 			syncOptions := &cmdv1.VirtualMachineOptions{PluginsJson: data}

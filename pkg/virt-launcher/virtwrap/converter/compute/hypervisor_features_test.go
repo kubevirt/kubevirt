@@ -79,7 +79,7 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 
 	DescribeTable("should convert APIC feature", func(enabled *bool, expectedFeatures *api.Features) {
 		vmi := libvmi.New(withFeatures(v1.Features{
-			APIC: &v1.FeatureAPIC{Enabled: enabled},
+			APIC: &v1.FeatureAPIC{FeatureState: v1.FeatureState{Enabled: enabled}},
 		}))
 		var domain api.Domain
 
@@ -184,21 +184,21 @@ var _ = Describe("HypervisorFeatures Domain Configurator", func() {
 					IPI:             &v1.FeatureState{Enabled: new(true)},
 					EVMCS:           &v1.FeatureState{Enabled: new(true)},
 					Spinlocks: &v1.FeatureSpinlocks{
-						Enabled: new(true),
-						Retries: &retries,
+						FeatureState: v1.FeatureState{Enabled: new(true)},
+						Retries:      &retries,
 					},
 					VendorID: &v1.FeatureVendorID{
-						Enabled:  new(true),
-						VendorID: "myvendor",
+						FeatureState: v1.FeatureState{Enabled: new(true)},
+						VendorID:     "myvendor",
 					},
 					SyNICTimer: &v1.SyNICTimer{
-						Enabled: new(true),
-						Direct:  &v1.FeatureState{Enabled: new(true)},
+						FeatureState: v1.FeatureState{Enabled: new(true)},
+						Direct:       &v1.FeatureState{Enabled: new(true)},
 					},
 					TLBFlush: &v1.TLBFlush{
-						Enabled:  new(true),
-						Direct:   &v1.FeatureState{Enabled: new(true)},
-						Extended: &v1.FeatureState{Enabled: new(true)},
+						FeatureState: v1.FeatureState{Enabled: new(true)},
+						Direct:       &v1.FeatureState{Enabled: new(true)},
+						Extended:     &v1.FeatureState{Enabled: new(true)},
 					},
 				},
 			}))

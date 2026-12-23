@@ -867,11 +867,13 @@ func (c *Controller) ensureControllerRevision(pool *poolv1.VirtualMachinePool) (
 	}
 
 	cr := &appsv1.ControllerRevision{
-		Name:            revisionName,
-		Namespace:       pool.Namespace,
-		OwnerReferences: []metav1.OwnerReference{poolOwnerRef(pool)},
-		Data:            runtime.RawExtension{Raw: bytes},
-		Revision:        pool.ObjectMeta.Generation,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:            revisionName,
+			Namespace:       pool.Namespace,
+			OwnerReferences: []metav1.OwnerReference{poolOwnerRef(pool)},
+		},
+		Data:     runtime.RawExtension{Raw: bytes},
+		Revision: pool.ObjectMeta.Generation,
 	}
 
 	c.expectations.RaiseExpectations(poolKey, 1, 0)

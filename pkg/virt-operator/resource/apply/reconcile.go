@@ -267,9 +267,11 @@ func (r *Reconciler) createDummyWebhookValidator() error {
 				Operations: []admissionregistrationv1.OperationType{
 					admissionregistrationv1.Create,
 				},
-				APIGroups:   []string{crd.Spec.Group},
-				APIVersions: v1.ApiSupportedWebhookVersions,
-				Resources:   []string{crd.Spec.Names.Plural},
+				Rule: admissionregistrationv1.Rule{
+					APIGroups:   []string{crd.Spec.Group},
+					APIVersions: v1.ApiSupportedWebhookVersions,
+					Resources:   []string{crd.Spec.Names.Plural},
+				},
 			}},
 			ClientConfig: admissionregistrationv1.WebhookClientConfig{
 				Service: &admissionregistrationv1.ServiceReference{
@@ -295,8 +297,10 @@ func (r *Reconciler) createDummyWebhookValidator() error {
 	}
 
 	validationWebhook := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		GenerateName: "virt-operator-tmp-webhook",
-		Webhooks:     webhooks,
+		ObjectMeta: metav1.ObjectMeta{
+			GenerateName: "virt-operator-tmp-webhook",
+		},
+		Webhooks: webhooks,
 	}
 	injectOperatorMetadata(r.kv, &validationWebhook.ObjectMeta, version, imageRegistry, id, true)
 

@@ -62,7 +62,8 @@ func linkByNames(handler driver.NetworkHandler, names []string) (netlink.Link, e
 		if err == nil {
 			return link, nil
 		}
-		if _, ok := errors.AsType[netlink.LinkNotFoundError](err); !ok {
+		var linkNotFoundErr netlink.LinkNotFoundError
+		if !errors.As(err, &linkNotFoundErr) {
 			errs = append(errs, fmt.Sprintf("could not get link with name %q: %v", name, err))
 		}
 	}

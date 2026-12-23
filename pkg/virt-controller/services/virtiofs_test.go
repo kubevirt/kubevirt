@@ -7,6 +7,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/api"
 
@@ -18,8 +19,10 @@ import (
 var _ = Describe("virtiofs container", func() {
 
 	kv := &v1.KubeVirt{
-		Name:      "kubevirt",
-		Namespace: "kubevirt",
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kubevirt",
+			Namespace: "kubevirt",
+		},
 		Spec: v1.KubeVirtSpec{
 			Configuration: v1.KubeVirtConfiguration{
 				DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -60,8 +63,10 @@ var _ = Describe("virtiofs container", func() {
 		vmi := api.NewMinimalVMI("testvm")
 
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-			Name:                  "sharedtestdisk",
-			PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			Name: "sharedtestdisk",
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
 			Name:     "sharedtestdisk",
@@ -70,8 +75,10 @@ var _ = Describe("virtiofs container", func() {
 
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "secret-volume",
-			Secret: &v1.SecretVolumeSource{
-				SecretName: "test-secret",
+			VolumeSource: v1.VolumeSource{
+				Secret: &v1.SecretVolumeSource{
+					SecretName: "test-secret",
+				},
 			},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
@@ -95,8 +102,10 @@ var _ = Describe("virtiofs container", func() {
 	It("should default imagePullPolicy to PullIfNotPresent when not configured", func() {
 		vmi := api.NewMinimalVMI("testvm")
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-			Name:                  "sharedtestdisk",
-			PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			Name: "sharedtestdisk",
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
 			Name:     "sharedtestdisk",
@@ -122,8 +131,10 @@ var _ = Describe("virtiofs container", func() {
 
 		vmi := api.NewMinimalVMI("testvm")
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-			Name:                  "sharedtestdisk",
-			PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			Name: "sharedtestdisk",
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
 			Name:     "sharedtestdisk",
@@ -140,8 +151,10 @@ var _ = Describe("virtiofs container", func() {
 
 		// Add a PVC volume with filesystem - should create container
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
-			Name:                  "pvc-volume",
-			PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			Name: "pvc-volume",
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: testutils.NewFakePersistentVolumeSource(),
+			},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
 			Name:     "pvc-volume",
@@ -151,8 +164,10 @@ var _ = Describe("virtiofs container", func() {
 		// Add a ContainerPath volume with filesystem - should be skipped
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "token-volume",
-			ContainerPath: &v1.ContainerPathVolumeSource{
-				Path: "/var/run/secrets/token",
+			VolumeSource: v1.VolumeSource{
+				ContainerPath: &v1.ContainerPathVolumeSource{
+					Path: "/var/run/secrets/token",
+				},
 			},
 		})
 		vmi.Spec.Domain.Devices.Filesystems = append(vmi.Spec.Domain.Devices.Filesystems, v1.Filesystem{
@@ -172,8 +187,10 @@ var _ = Describe("virtiofs container", func() {
 
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "sa-volume",
-			ServiceAccount: &v1.ServiceAccountVolumeSource{
-				ServiceAccountName: "default",
+			VolumeSource: v1.VolumeSource{
+				ServiceAccount: &v1.ServiceAccountVolumeSource{
+					ServiceAccountName: "default",
+				},
 			},
 		})
 

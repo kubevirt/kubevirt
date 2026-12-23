@@ -440,10 +440,12 @@ func CreateVirtualMachineExport(client kubecli.KubevirtClient, vmeInfo *VMExport
 
 	secretRef := getExportSecretName(vmeInfo.Name)
 	vmexport = &exportv1.VirtualMachineExport{
-		Name:        vmeInfo.Name,
-		Namespace:   vmeInfo.Namespace,
-		Labels:      vmeInfo.Labels,
-		Annotations: vmeInfo.Annotations,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        vmeInfo.Name,
+			Namespace:   vmeInfo.Namespace,
+			Labels:      vmeInfo.Labels,
+			Annotations: vmeInfo.Annotations,
+		},
 		Spec: exportv1.VirtualMachineExportSpec{
 			TokenSecretRef: &secretRef,
 			Source:         vmeInfo.ExportSource,
@@ -859,10 +861,12 @@ func getOrCreateTokenSecret(client kubecli.KubevirtClient, vmexport *exportv1.Vi
 	// This requires more RBAC on certain k8s distributions and isn't really needed
 	ownerRef.BlockOwnerDeletion = new(false)
 	secret := &k8sv1.Secret{
-		Name:      getExportSecretName(vmexport.Name),
-		Namespace: vmexport.Namespace,
-		OwnerReferences: []metav1.OwnerReference{
-			*ownerRef,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      getExportSecretName(vmexport.Name),
+			Namespace: vmexport.Namespace,
+			OwnerReferences: []metav1.OwnerReference{
+				*ownerRef,
+			},
 		},
 		Type: k8sv1.SecretTypeOpaque,
 		Data: map[string][]byte{
