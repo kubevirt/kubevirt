@@ -464,6 +464,27 @@ func withBackendStorage(vmi *v1.VirtualMachineInstance, backendStoragePVCName st
 	}
 }
 
+func withComputeTmp(vmi *v1.VirtualMachineInstance) VolumeRendererOption {
+	return func(renderer *VolumeRenderer) error {
+		if !vmitrait.IsNonRoot(vmi) {
+			// Root-mode compute's image root filesystem is writable, so /tmp
+			// is already available there without a dedicated mount.
+			return nil
+		}
+
+		// Non-root compute has a read-only root filesystem but still needs
+		// a scratch /tmp: swtpm_setup writes a hard-coded pidfile under
+		// /tmp while initializing a vTPM, and some libvirt/virsh workflows
+		// (e.g. staging a device XML for `virsh update-device`) do the same.
+		// The volume is named distinctively, rather than "tmp", so it can't
+		// collide with a user-chosen VMI volume of the same name.
+		renderer.podVolumes = append(renderer.podVolumes, emptyDirVolume(computeTmpVolumeName))
+		renderer.podVolumeMounts = append(renderer.podVolumeMounts, mountPath(computeTmpVolumeName, "/tmp"))
+
+		return nil
+	}
+}
+
 func withSidecarVolumes(hookSidecars hooks.HookSidecarList) VolumeRendererOption {
 	return func(renderer *VolumeRenderer) error {
 		if len(hookSidecars) != 0 {

@@ -45,6 +45,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/tools/cache"
 	v1 "kubevirt.io/api/core/v1"
+	exportv1 "kubevirt.io/api/export/v1"
 	"kubevirt.io/client-go/api"
 	"kubevirt.io/client-go/kubecli"
 
@@ -4596,6 +4597,91 @@ var _ = Describe("Template", func() {
 			}, "hook-sidecar-0", nil, []k8sv1.Capability{"ALL"}),
 		)
 
+		DescribeTable("should only set readOnlyRootFilesystem on containers verified safe for it", func(
+			getVMI func() *v1.VirtualMachineInstance,
+			containerName string,
+			expected gomegatypes.GomegaMatcher) {
+			config, kvStore, svc = configFactory(defaultArch)
+			vmi := getVMI()
+
+			pod, err := svc.RenderLaunchManifest(vmi)
+			Expect(err).ToNot(HaveOccurred())
+
+			for _, container := range pod.Spec.Containers {
+				if container.Name == containerName {
+					Expect(container.SecurityContext.ReadOnlyRootFilesystem).To(expected)
+					return
+				}
+			}
+			Fail(fmt.Sprintf("%s container not found", containerName))
+		},
+			Entry("on a root virt-launcher's compute container", func() *v1.VirtualMachineInstance {
+				return api.NewMinimalVMI("fake-vmi")
+			}, "compute", BeNil()),
+			Entry("on a non-root virt-launcher's compute container", func() *v1.VirtualMachineInstance {
+				vmi := api.NewMinimalVMI("fake-vmi")
+				vmi.Status.RuntimeUser = uint64(nonRootUser)
+				return vmi
+			}, "compute", HaveValue(BeTrue())),
+			Entry("on a non-root hook sidecar container, since its image is not ours to vouch for", func() *v1.VirtualMachineInstance {
+				vmi := api.NewMinimalVMI("fake-vmi")
+				vmi.Status.RuntimeUser = uint64(nonRootUser)
+				vmi.Annotations = map[string]string{
+					"hooks.kubevirt.io/hookSidecars": `[{"args": ["--version", "v1alpha2"],"image": "test/test:test", "imagePullPolicy": "IfNotPresent"}]`,
+				}
+				return vmi
+			}, "hook-sidecar-0", BeNil()),
+		)
+
+		DescribeTable("should mount a writable /tmp on the compute container only when it needs one", func(
+			getVMI func() *v1.VirtualMachineInstance,
+			expectTmpMount bool) {
+			config, kvStore, svc = configFactory(defaultArch)
+			vmi := getVMI()
+
+			pod, err := svc.RenderLaunchManifest(vmi)
+			Expect(err).ToNot(HaveOccurred())
+
+			var computeContainer *k8sv1.Container
+			for i := range pod.Spec.Containers {
+				if pod.Spec.Containers[i].Name == "compute" {
+					computeContainer = &pod.Spec.Containers[i]
+					break
+				}
+			}
+			Expect(computeContainer).ToNot(BeNil(), "compute container not found")
+
+			hasTmpMount := slices.ContainsFunc(computeContainer.VolumeMounts, func(m k8sv1.VolumeMount) bool {
+				return m.MountPath == "/tmp"
+			})
+			Expect(hasTmpMount).To(Equal(expectTmpMount))
+
+			hasTmpVolume := slices.ContainsFunc(pod.Spec.Volumes, func(v k8sv1.Volume) bool {
+				return v.Name == computeTmpVolumeName
+			})
+			Expect(hasTmpVolume).To(Equal(expectTmpMount))
+
+			if expectTmpMount {
+				tmpMountIdx := slices.IndexFunc(computeContainer.VolumeMounts, func(m k8sv1.VolumeMount) bool {
+					return m.MountPath == "/tmp"
+				})
+				tmpVolumeIdx := slices.IndexFunc(pod.Spec.Volumes, func(v k8sv1.Volume) bool {
+					return v.Name == computeTmpVolumeName
+				})
+				Expect(computeContainer.VolumeMounts[tmpMountIdx].Name).To(Equal(computeTmpVolumeName))
+				Expect(pod.Spec.Volumes[tmpVolumeIdx].EmptyDir).ToNot(BeNil())
+			}
+		},
+			Entry("on a root virt-launcher, since its image root filesystem is already writable", func() *v1.VirtualMachineInstance {
+				return api.NewMinimalVMI("fake-vmi")
+			}, false),
+			Entry("on a non-root virt-launcher, since its read-only root filesystem leaves /tmp otherwise unwritable", func() *v1.VirtualMachineInstance {
+				vmi := api.NewMinimalVMI("fake-vmi")
+				vmi.Status.RuntimeUser = uint64(nonRootUser)
+				return vmi
+			}, true),
+		)
+
 		DescribeTable("should compute the correct security context", func(
 			getVMI func() *v1.VirtualMachineInstance,
 			securityContext *k8sv1.PodSecurityContext) {
@@ -4653,6 +4739,7 @@ var _ = Describe("Template", func() {
 				AllowPrivilegeEscalation: new(false),
 				RunAsNonRoot:             new(true),
 				RunAsUser:                &runUser,
+				ReadOnlyRootFilesystem:   new(true),
 				SeccompProfile: &k8sv1.SeccompProfile{
 					Type: k8sv1.SeccompProfileTypeRuntimeDefault,
 				},
@@ -4926,6 +5013,7 @@ var _ = Describe("Template", func() {
 				AllowPrivilegeEscalation: new(false),
 				RunAsNonRoot:             new(true),
 				RunAsUser:                &runUser,
+				ReadOnlyRootFilesystem:   new(true),
 				SeccompProfile: &k8sv1.SeccompProfile{
 					Type: k8sv1.SeccompProfileTypeRuntimeDefault,
 				},
@@ -4940,6 +5028,25 @@ var _ = Describe("Template", func() {
 			Entry("when volume is a block device", true),
 			Entry("when volume is a filesystem", false),
 		)
+
+		It("should compute the correct security context when rendering the exporter pod", func() {
+			config, kvStore, svc = configFactory(defaultArch)
+			vmExport := &exportv1.VirtualMachineExport{
+				Name:      "test-export",
+				Namespace: "default",
+			}
+
+			pod := svc.RenderExporterManifest(vmExport, "virt-export")
+
+			Expect(pod.Spec.Containers).To(HaveLen(1))
+			Expect(*pod.Spec.Containers[0].SecurityContext).To(Equal(k8sv1.SecurityContext{
+				AllowPrivilegeEscalation: new(false),
+				ReadOnlyRootFilesystem:   new(true),
+				Capabilities: &k8sv1.Capabilities{
+					Drop: []k8sv1.Capability{"ALL"},
+				},
+			}))
+		})
 
 		verifyPodRequestLimits := func(pod *k8sv1.Pod) {
 			cpuLimit := pod.Spec.Containers[0].Resources.Limits.Cpu().MilliValue()
@@ -5915,6 +6022,28 @@ var _ = Describe("Template", func() {
 			Entry("without AutoattachSerialConsole but with LogSerialConsole", false, true, false),
 			Entry("without AutoattachSerialConsole and without LogSerialConsole", false, false, false),
 		)
+
+		It("should set a read-only, non-root, no-privilege-escalation security context on the guest-console-log container", func() {
+			config, kvStore, svc = configFactory(defaultArch)
+			vmi := api.NewMinimalVMI("fake-vmi")
+			autoattach := true
+			vmi.Spec.Domain.Devices.AutoattachSerialConsole = &autoattach
+			vmi.Spec.Domain.Devices.LogSerialConsole = &autoattach
+
+			pod, err := svc.RenderLaunchManifest(vmi)
+			Expect(err).NotTo(HaveOccurred())
+
+			idx := slices.IndexFunc(pod.Spec.InitContainers, func(c k8sv1.Container) bool {
+				return c.Name == "guest-console-log"
+			})
+			Expect(idx).To(BeNumerically(">=", 0))
+
+			gclContainer := pod.Spec.InitContainers[idx]
+			Expect(*gclContainer.SecurityContext.RunAsNonRoot).To(BeTrue())
+			Expect(*gclContainer.SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
+			Expect(*gclContainer.SecurityContext.ReadOnlyRootFilesystem).To(BeTrue())
+			Expect(gclContainer.SecurityContext.Capabilities.Drop).To(Equal([]k8sv1.Capability{"ALL"}))
+		})
 	})
 
 	Context("network-info", func() {
