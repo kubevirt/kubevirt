@@ -94,9 +94,11 @@ func createVMISForPhaseTransitionTime(
 	creation := metav1.NewTime(old.Time.Add(-time.Duration(int64(offset)) * time.Millisecond))
 
 	vmi := &v1.VirtualMachineInstance{
-		Namespace:         "test-ns",
-		Name:              "testvmi",
-		CreationTimestamp: creation,
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         "test-ns",
+			Name:              "testvmi",
+			CreationTimestamp: creation,
+		},
 		Status: v1.VirtualMachineInstanceStatus{
 			NodeName: "testNode",
 			Phase:    phase,

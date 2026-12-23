@@ -26,6 +26,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k6tv1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/testing"
@@ -37,12 +38,16 @@ var _ = Describe("domain stats collector", func() {
 	Context("Collect", func() {
 		vmis := []*k6tv1.VirtualMachineInstance{
 			{
-				Name:      "test-vmi-1",
-				Namespace: "test-ns-1",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-vmi-1",
+					Namespace: "test-ns-1",
+				},
 			},
 			{
-				Name:      "test-vmi-1",
-				Namespace: "test-ns-1",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-vmi-1",
+					Namespace: "test-ns-1",
+				},
 			},
 		}
 

@@ -30,6 +30,7 @@ import (
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
 
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-controller"
+	"kubevirt.io/kubevirt/pkg/pointer"
 )
 
 var _ = Describe("VMSnapshot Metrics Collector", func() {
@@ -38,18 +39,20 @@ var _ = Describe("VMSnapshot Metrics Collector", func() {
 			// Create vm snapshot and content objects
 			fixedTime := metav1.NewTime(time.Now())
 			vmSnapshot := &snapshotv1.VirtualMachineSnapshot{
-				Name:      "snapshot-name",
-				Namespace: "namespace",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "snapshot-name",
+					Namespace: "namespace",
+				},
 				Spec: snapshotv1.VirtualMachineSnapshotSpec{
 					Source: corev1.TypedLocalObjectReference{
-						APIGroup: new("kubevirt.io"),
+						APIGroup: pointer.P("kubevirt.io"),
 						Kind:     "VirtualMachine",
 						Name:     "vm-name",
 					},
 				},
 				Status: &snapshotv1.VirtualMachineSnapshotStatus{
 					CreationTime: &fixedTime,
-					ReadyToUse:   new(true),
+					ReadyToUse:   pointer.P(true),
 					Phase:        snapshotv1.Succeeded,
 				},
 			}

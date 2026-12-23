@@ -55,7 +55,7 @@ var (
 
 func CreateVMIMigrationHandler(informer cache.SharedIndexInformer) error {
 	_, err := informer.AddEventHandler(cache.ResourceEventHandlerFuncs{
-		UpdateFunc: func(oldVMIMigration, newVMIMigration any) {
+		UpdateFunc: func(oldVMIMigration, newVMIMigration interface{}) {
 			updateVMIMigrationPhaseTransitionTimeFromCreationTime(
 				oldVMIMigration.(*v1.VirtualMachineInstanceMigration),
 				newVMIMigration.(*v1.VirtualMachineInstanceMigration),

@@ -149,7 +149,7 @@ func (q *queue) all() ([]result, bool) {
 
 	var results []result
 
-	q.results.Do(func(r any) {
+	q.results.Do(func(r interface{}) {
 		if r != nil {
 			results = append(results, r.(result))
 		}
