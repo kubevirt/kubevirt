@@ -6,19 +6,19 @@ import (
 	"kubevirt.io/kubevirt/pkg/downwardmetrics/vhostmd/api"
 )
 
-func MustToUnitlessHostMetric(value interface{}, name string) api.Metric {
+func MustToUnitlessHostMetric(value any, name string) api.Metric {
 	return MustToMetric(value, name, "", api.MetricContextHost)
 }
 
-func MustToHostMetric(value interface{}, name string, unit string) api.Metric {
+func MustToHostMetric(value any, name string, unit string) api.Metric {
 	return MustToMetric(value, name, unit, api.MetricContextHost)
 }
 
-func MustToVMMetric(value interface{}, name string, unit string) api.Metric {
+func MustToVMMetric(value any, name string, unit string) api.Metric {
 	return MustToMetric(value, name, unit, api.MetricContextVM)
 }
 
-func MustToMetric(value interface{}, name string, unit string, context api.MetricContext) api.Metric {
+func MustToMetric(value any, name string, unit string, context api.MetricContext) api.Metric {
 	m, err := ToMetric(value, name, unit, context)
 	if err != nil {
 		panic(fmt.Errorf("MustToMetric faild which is a hint for a programming error: %v", err))
@@ -26,7 +26,7 @@ func MustToMetric(value interface{}, name string, unit string, context api.Metri
 	return m
 }
 
-func ToMetric(value interface{}, name string, unit string, context api.MetricContext) (api.Metric, error) {
+func ToMetric(value any, name string, unit string, context api.MetricContext) (api.Metric, error) {
 
 	metric := api.Metric{
 		Name:    name,

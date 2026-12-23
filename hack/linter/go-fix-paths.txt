@@ -2,8 +2,7 @@ pkg/apimachinery/wait
 pkg/certificates/bootstrap
 pkg/cloud-init
 pkg/config
-pkg/downwardmetrics/scraper
-pkg/downwardmetrics/vhostmd/api
+pkg/downwardmetrics
 pkg/dra
 pkg/ephemeral-disk
 pkg/ephemeral-disk-utils

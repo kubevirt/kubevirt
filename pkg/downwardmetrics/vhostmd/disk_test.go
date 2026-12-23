@@ -76,7 +76,7 @@ var _ = Describe("vhostmd", func() {
 					metricspkg.MustToVMMetric(2, "ResourceProcessorLimit", ""),
 				},
 			}
-			for x := 0; x < 5; x++ {
+			for range 5 {
 				Expect(metricsIO.Write(metrics)).To(Succeed())
 				readMetrics, err := metricsIO.Read()
 				Expect(err).ToNot(HaveOccurred())

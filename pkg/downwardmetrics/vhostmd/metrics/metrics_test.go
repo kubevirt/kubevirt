@@ -8,7 +8,7 @@ import (
 )
 
 var _ = Describe("metrics", func() {
-	DescribeTable("should write", func(value interface{}, result string, metricType api.MetricType) {
+	DescribeTable("should write", func(value any, result string, metricType api.MetricType) {
 		m := MustToMetric(value, "TotalCPUTime", "", api.MetricContextHost)
 		Expect(m.Value).To(Equal(result))
 		Expect(m.Type).To(Equal(metricType))
