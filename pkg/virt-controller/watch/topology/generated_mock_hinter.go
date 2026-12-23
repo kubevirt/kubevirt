@@ -15,7 +15,7 @@ import (
 	gomock "go.uber.org/mock/gomock"
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/tsc"
+	tsc "kubevirt.io/kubevirt/pkg/tsc"
 )
 
 // MockHinter is a mock of Hinter interface.
