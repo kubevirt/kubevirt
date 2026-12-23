@@ -53,6 +53,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/network/downwardapi"
 	"kubevirt.io/kubevirt/pkg/network/istio"
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	"kubevirt.io/kubevirt/pkg/storage/reservation"
@@ -122,9 +123,9 @@ const TdxDevice = K8sDevicePrefix + "/" + TdxDeviceName
 const IOMMUFDDeviceName = "iommufd"
 const IOMMUFDDevice = K8sDevicePrefix + "/" + IOMMUFDDeviceName
 
-const debugLogs = "debugLogs"
-const logVerbosity = "logVerbosity"
-const virtiofsDebugLogs = "virtiofsdDebugLogs"
+const debugLogs = metadata.DebugLogsLabel
+const logVerbosity = metadata.LogVerbosityLabel
+const virtiofsDebugLogs = metadata.VirtiofsdDebugLogsLabel
 
 const qemuTimeoutJitterRange = 120
 
@@ -1590,9 +1591,7 @@ func (t *TemplateService) generatePodAnnotations(vmi *v1.VirtualMachineInstance)
 func filterVMIAnnotationsForPod(vmiAnnotations map[string]string) map[string]string {
 	annotationsList := map[string]string{}
 	for k, v := range vmiAnnotations {
-		if strings.HasPrefix(k, "kubectl.kubernetes.io") ||
-			strings.HasPrefix(k, "kubevirt.io/storage-observed-api-version") ||
-			strings.HasPrefix(k, "kubevirt.io/latest-observed-api-version") {
+		if !metadata.StartupPodAnnotationAllowed(k) {
 			continue
 		}
 		annotationsList[k] = v
