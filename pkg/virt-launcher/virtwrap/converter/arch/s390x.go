@@ -87,6 +87,13 @@ func (converterS390X) SupportPCIePlacement() bool {
 	return false
 }
 
+func (converterS390X) UseLaunchSecurity() bool {
+	// We would want to set launchsecurity with type "s390-pv" here, but this does not work in privileged pod.
+	// Instead, virt-launcher will set iommu=on for all devices manually, which is the same action as what libvirt
+	// would do when the launchsecurity type is set.
+	return false
+}
+
 func (converterS390X) IsMemfdSupported() bool {
 	// s390x does not support NUMA, and memfd requires a NUMA topology definition.
 	return false
