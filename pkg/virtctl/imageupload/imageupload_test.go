@@ -524,6 +524,17 @@ var _ = Describe("ImageUpload", func() {
 			validatePVC()
 		})
 
+		It("uploadproxy URL given as host:port", func() {
+			testInit(http.StatusOK)
+			hostPort := strings.TrimPrefix(server.URL, "https://")
+			cmd := testing.NewRepeatableVirtctlCommand(commandName, "dv", targetName, "--size", pvcSize,
+				"--uploadproxy-url", hostPort, "--insecure", "--image-path", imagePath)
+			Expect(cmd()).To(Succeed())
+			Expect(dvCreateCalled.Load()).To(BeTrue())
+			validatePVC()
+			validateDataVolume()
+		})
+
 		It("PVC exists deprecated args", func() {
 			testInit(http.StatusOK, pvcSpec())
 			cmd := testing.NewRepeatableVirtctlCommand(commandName, "--pvc-name", targetName, "--no-create",
