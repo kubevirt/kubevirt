@@ -287,7 +287,7 @@ func (c *ClusterConfig) GetOVMFPath(arch string) string {
 	}
 }
 
-func (c *ClusterConfig) GetCPUAllocationRatio() int {
+func (c *ClusterConfig) GetCPUAllocationRatio() float64 {
 	return c.GetConfig().DeveloperConfiguration.CPUAllocationRatio
 }
 

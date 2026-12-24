@@ -5336,7 +5336,7 @@ var _ = Describe("VirtualMachine", func() {
 					vmi.Spec.Domain.Resources = resources
 
 					vcpusDelta := int64(vm.Spec.Template.Spec.Domain.CPU.Sockets - vmi.Spec.Domain.CPU.Sockets)
-					resourcesDelta := resource.NewMilliQuantity(vcpusDelta*int64(1000*(1.0/float32(config.GetCPUAllocationRatio()))), resource.DecimalSI)
+					resourcesDelta := resource.NewMilliQuantity(int64(float64(vcpusDelta)*1000/config.GetCPUAllocationRatio()), resource.DecimalSI)
 
 					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
 					Expect(err).NotTo(HaveOccurred())
@@ -5415,7 +5415,7 @@ var _ = Describe("VirtualMachine", func() {
 					By("second hotplug")
 					vm.Spec.Template.Spec.Domain.CPU.Sockets = 3
 					vcpusDelta := int64(vm.Spec.Template.Spec.Domain.CPU.Sockets - originalVMI.Spec.Domain.CPU.Sockets)
-					resourcesDelta := resource.NewMilliQuantity(vcpusDelta*int64(1000*(1.0/float32(config.GetCPUAllocationRatio()))), resource.DecimalSI)
+					resourcesDelta := resource.NewMilliQuantity(int64(float64(vcpusDelta)*1000/config.GetCPUAllocationRatio()), resource.DecimalSI)
 
 					err = controller.handleCPUChangeRequest(vm, vmi)
 					Expect(err).ToNot(HaveOccurred())
