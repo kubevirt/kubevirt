@@ -26,6 +26,7 @@ go_library(
 go_test(
     name = "go_default_test",
     srcs = [
+        "export_test.go",
         "memorydump_suite_test.go",
         "memorydump_test.go",
     ],
