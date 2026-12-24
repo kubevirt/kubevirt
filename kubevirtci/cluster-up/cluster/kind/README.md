@@ -10,4 +10,8 @@ A kind cluster must specify:
 
 The provider is supposed to copy a valid `kind.yaml` file under `${KUBEVIRTCI_CONFIG_PATH}/$KUBEVIRT_PROVIDER/kind.yaml`
 
+The shared setup in [common.sh](common.sh) enables IPv4 proxy ARP
+(`net.ipv4.conf.all.proxy_arp=1`) inside each control-plane and worker container
+after kind creates the cluster.
+
 Check [kind-1.36](../kind-1.36) or [kind-dra](../kind-dra) as examples on how to implement a kind cluster provider.
