@@ -575,16 +575,73 @@ func (c *Controller) handleDataVolumes(vm *virtv1.VirtualMachine) (bool, error) 
 	return ready, nil
 }
 
-func (c *Controller) VMICPUsPatch(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
+// getRunningCPUSockets returns the socket count the guest is running.
+// The count stays at the boot value until the hotplug is applied. If it has
+// not been recorded, the VMI spec socket count is used.
+func getRunningCPUSockets(vmi *virtv1.VirtualMachineInstance) uint32 {
+	if vmi.Status.CurrentCPUTopology != nil && vmi.Status.CurrentCPUTopology.Sockets > 0 {
+		return vmi.Status.CurrentCPUTopology.Sockets
+	}
+	return vmi.Spec.Domain.CPU.Sockets
+}
+
+// getLandedGuestMemory returns the guest memory already in use.
+// It stays at the boot value until a memory hotplug completes, even when the
+// VMI spec has already been increased.
+func getLandedGuestMemory(vmi *virtv1.VirtualMachineInstance) *resource.Quantity {
+	if vmi.Status.Memory != nil && vmi.Status.Memory.GuestRequested != nil {
+		return vmi.Status.Memory.GuestRequested
+	}
+	if vmi.Status.Memory != nil && vmi.Status.Memory.GuestCurrent != nil {
+		return vmi.Status.Memory.GuestCurrent
+	}
+	return vmi.Spec.Domain.Memory.Guest
+}
+
+// addHotplugConditionRemoval adds removal of conditionType to patchSet.
+// The condition list is read from the API so a later patch in the same sync
+// does not use an older copy. The removal is part of the spec patch.
+func (c *Controller) addHotplugConditionRemoval(patchSet *patch.PatchSet, vmi *virtv1.VirtualMachineInstance, conditionType virtv1.VirtualMachineInstanceConditionType) error {
+	fresh, err := c.clientset.VirtualMachineInstance(vmi.Namespace).Get(context.Background(), vmi.Name, v1.GetOptions{})
+	if apiErrors.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	conditionManager := controller.NewVirtualMachineInstanceConditionManager()
+	if !conditionManager.HasCondition(fresh, conditionType) {
+		return nil
+	}
+	updated := fresh.DeepCopy()
+	conditionManager.RemoveCondition(updated, conditionType)
+	if updated.Status.Conditions == nil {
+		updated.Status.Conditions = []virtv1.VirtualMachineInstanceCondition{}
+	}
+
+	patchSet.AddOption(
+		patch.WithTest("/status/conditions", fresh.Status.Conditions),
+		patch.WithReplace("/status/conditions", updated.Status.Conditions),
+	)
+	return nil
+}
+
+func (c *Controller) patchVMICpuSockets(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance, targetSockets uint32, clearCondition bool) error {
 	patchSet := patch.New(
 		patch.WithTest("/spec/domain/cpu/sockets", vmi.Spec.Domain.CPU.Sockets),
-		patch.WithReplace("/spec/domain/cpu/sockets", vm.Spec.Template.Spec.Domain.CPU.Sockets),
+		patch.WithReplace("/spec/domain/cpu/sockets", targetSockets),
 	)
 
-	vcpusDelta := hardware.GetNumberOfVCPUs(vm.Spec.Template.Spec.Domain.CPU) - hardware.GetNumberOfVCPUs(vmi.Spec.Domain.CPU)
+	targetCPU := vmi.Spec.Domain.CPU.DeepCopy()
+	targetCPU.Sockets = targetSockets
+	vcpusDelta := hardware.GetNumberOfVCPUs(targetCPU) - hardware.GetNumberOfVCPUs(vmi.Spec.Domain.CPU)
 	resourcesDelta := resource.NewMilliQuantity(vcpusDelta*int64(1000/c.clusterConfig.GetCPUAllocationRatio()), resource.DecimalSI)
 
-	logMsg := fmt.Sprintf("hotplugging cpu to %v sockets", vm.Spec.Template.Spec.Domain.CPU.Sockets)
+	logMsg := fmt.Sprintf("setting vmi cpu sockets to %v", targetSockets)
+	if targetSockets > vmi.Spec.Domain.CPU.Sockets {
+		logMsg = fmt.Sprintf("hotplugging cpu to %v sockets", targetSockets)
+	}
 
 	if !vm.Spec.Template.Spec.Domain.Resources.Requests.Cpu().IsZero() {
 		newCpuReq := vmi.Spec.Domain.Resources.Requests.Cpu().DeepCopy()
@@ -609,17 +666,55 @@ func (c *Controller) VMICPUsPatch(vm *virtv1.VirtualMachine, vmi *virtv1.Virtual
 		logMsg = fmt.Sprintf("%s, setting limits to %s", logMsg, newCpuLimit.String())
 	}
 
+	if clearCondition {
+		if err := c.addHotplugConditionRemoval(patchSet, vmi, virtv1.VirtualMachineInstanceVCPUChange); err != nil {
+			return err
+		}
+	}
+
 	patchBytes, err := patchSet.GeneratePayload()
 	if err != nil {
 		return err
 	}
 
 	_, err = c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, patchBytes, v1.PatchOptions{})
-	if err == nil {
-		log.Log.Object(vmi).Infof("%s", logMsg)
+	if err != nil {
+		return err
 	}
+	log.Log.Object(vmi).Infof("%s", logMsg)
+	return nil
+}
 
-	return err
+func (c *Controller) VMICPUsPatch(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
+	return c.patchVMICpuSockets(vm, vmi, vm.Spec.Template.Spec.Domain.CPU.Sockets, false)
+}
+
+// cpuHotplugRequiresRestart sets a RestartRequired condition on vm and
+// returns true if targetSockets cannot be hotplugged into vmi and a restart
+// is required instead, or false if the hotplug can proceed.
+func cpuHotplugRequiresRestart(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance, targetSockets uint32) bool {
+	if cpuSocketsExceedMax(vm, vmi, targetSockets) {
+		return true
+	}
+	if virtconfig.IsARM64(vm.Spec.Template.Spec.Architecture) {
+		setRestartRequired(vm, "ARM doesn't support CPU hotplug")
+		return true
+	}
+	return false
+}
+
+// cpuSocketsExceedMax sets a RestartRequired condition on vm and returns
+// true if targetSockets is higher than vmi's MaxSockets, requiring a
+// restart instead of a hotplug.
+func cpuSocketsExceedMax(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance, targetSockets uint32) bool {
+	// If the following is true, MaxSockets was calculated, not manually specified (or the validation webhook would have rejected the change).
+	// Since we're here, we can also assume MaxSockets was not changed in the VM spec since last boot.
+	// Therefore, bumping Sockets to a value higher than MaxSockets is fine, it just requires a reboot.
+	if targetSockets > vmi.Spec.Domain.CPU.MaxSockets {
+		setRestartRequired(vm, "CPU sockets updated in template spec to a value higher than what's available")
+		return true
+	}
+	return false
 }
 
 func (c *Controller) handleCPUChangeRequest(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
@@ -636,34 +731,56 @@ func (c *Controller) handleCPUChangeRequest(vm *virtv1.VirtualMachine, vmi *virt
 		return nil
 	}
 
-	if vmCopyWithInstancetype.Spec.Template.Spec.Domain.CPU.Sockets == vmi.Spec.Domain.CPU.Sockets {
+	desiredSockets := vmCopyWithInstancetype.Spec.Template.Spec.Domain.CPU.Sockets
+	specSockets := vmi.Spec.Domain.CPU.Sockets
+	if desiredSockets == specSockets {
 		return nil
 	}
 
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
-	if vmiConditions.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceVCPUChange, k8score.ConditionTrue) {
-		return fmt.Errorf("another CPU hotplug is in progress")
+	// Compare with the socket count the guest is running. The VMI spec may
+	// already be higher while that hotplug is still in progress.
+	runningCPUSockets := getRunningCPUSockets(vmi)
+	hotplugPending := specSockets > runningCPUSockets
+	// Once the pending hotplug's migration has started copying state, or its
+	// target is ready to take over, retargeting it would race the transfer:
+	// the target was already built for the old size. Leave it to land, and
+	// let the next reconcile request whatever delta is still outstanding.
+	migrationCommitted := migrations.IsMigrating(vmi) ||
+		(vmi.Status.MigrationState != nil && vmi.Status.MigrationState.TargetNodeDomainReadyTimestamp != nil)
+
+	if desiredSockets < runningCPUSockets {
+		setRestartRequired(vm, "Reduction of CPU socket count requires a restart")
+		if hotplugPending && !migrationCommitted {
+			return c.patchVMICpuSockets(vmCopyWithInstancetype, vmi, runningCPUSockets, true)
+		}
+		return nil
+	}
+
+	if hotplugPending {
+		if migrationCommitted {
+			return nil
+		}
+		switch {
+		case desiredSockets == runningCPUSockets:
+			// The request matches the running count, so cancel the hotplug.
+			return c.patchVMICpuSockets(vmCopyWithInstancetype, vmi, runningCPUSockets, true)
+		case desiredSockets < specSockets:
+			// The request is smaller than the VMI spec. Keep the hotplug and deliver this size.
+			return c.patchVMICpuSockets(vmCopyWithInstancetype, vmi, desiredSockets, false)
+		default:
+			// The request is larger than the VMI spec. Raise the pending hotplug's target.
+			if cpuSocketsExceedMax(vm, vmi, desiredSockets) {
+				return nil
+			}
+			return c.patchVMICpuSockets(vmCopyWithInstancetype, vmi, desiredSockets, false)
+		}
 	}
 
 	if migrations.IsMigrating(vmi) {
 		return fmt.Errorf("CPU hotplug is not allowed while VMI is migrating")
 	}
 
-	// If the following is true, MaxSockets was calculated, not manually specified (or the validation webhook would have rejected the change).
-	// Since we're here, we can also assume MaxSockets was not changed in the VM spec since last boot.
-	// Therefore, bumping Sockets to a value higher than MaxSockets is fine, it just requires a reboot.
-	if vmCopyWithInstancetype.Spec.Template.Spec.Domain.CPU.Sockets > vmi.Spec.Domain.CPU.MaxSockets {
-		setRestartRequired(vm, "CPU sockets updated in template spec to a value higher than what's available")
-		return nil
-	}
-
-	if vmCopyWithInstancetype.Spec.Template.Spec.Domain.CPU.Sockets < vmi.Spec.Domain.CPU.Sockets {
-		setRestartRequired(vm, "Reduction of CPU socket count requires a restart")
-		return nil
-	}
-
-	if virtconfig.IsARM64(vm.Spec.Template.Spec.Architecture) {
-		setRestartRequired(vm, "ARM doesn't support CPU hotplug")
+	if cpuHotplugRequiresRestart(vm, vmi, desiredSockets) {
 		return nil
 	}
 
@@ -3404,6 +3521,75 @@ func (c *Controller) resolveControllerRef(namespace string, controllerRef *metav
 	return vm.(*virtv1.VirtualMachine)
 }
 
+// patchVMIGuestMemory sets the VMI guest memory to target.
+// Memory requests and limits move by the difference from the current spec.
+func (c *Controller) patchVMIGuestMemory(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance, target *resource.Quantity, clearCondition bool) error {
+	memoryDelta := resource.NewQuantity(target.Value()-vmi.Spec.Domain.Memory.Guest.Value(), resource.BinarySI)
+	patchSet := patch.New(
+		patch.WithTest("/spec/domain/memory/guest", vmi.Spec.Domain.Memory.Guest.String()),
+		patch.WithReplace("/spec/domain/memory/guest", target.String()),
+	)
+	logMsg := fmt.Sprintf("setting vmi guest memory to %s", target.String())
+
+	if !vmi.Spec.Domain.Resources.Requests.Memory().IsZero() {
+		newMemoryReq := vmi.Spec.Domain.Resources.Requests.Memory().DeepCopy()
+		newMemoryReq.Add(*memoryDelta)
+
+		// Keep the memory request at least as large as the guest memory being set.
+		if newMemoryReq.Cmp(*target) < 0 {
+			newMemoryReq = *target
+			memoryDelta = resource.NewQuantity(target.Value()-newMemoryReq.Value(), resource.BinarySI)
+		}
+
+		patchSet.AddOption(
+			patch.WithTest("/spec/domain/resources/requests/memory", vmi.Spec.Domain.Resources.Requests.Memory().String()),
+			patch.WithReplace("/spec/domain/resources/requests/memory", newMemoryReq.String()),
+		)
+		logMsg = fmt.Sprintf("%s, setting requests to %s", logMsg, newMemoryReq.String())
+	}
+
+	if !vm.Spec.Template.Spec.Domain.Resources.Limits.Memory().IsZero() {
+		newMemoryLimit := vmi.Spec.Domain.Resources.Limits.Memory().DeepCopy()
+		newMemoryLimit.Add(*memoryDelta)
+
+		patchSet.AddOption(
+			patch.WithTest("/spec/domain/resources/limits/memory", vmi.Spec.Domain.Resources.Limits.Memory().String()),
+			patch.WithReplace("/spec/domain/resources/limits/memory", newMemoryLimit.String()),
+		)
+		logMsg = fmt.Sprintf("%s, setting limits to %s", logMsg, newMemoryLimit.String())
+	}
+
+	if clearCondition {
+		if err := c.addHotplugConditionRemoval(patchSet, vmi, virtv1.VirtualMachineInstanceMemoryChange); err != nil {
+			return err
+		}
+	}
+
+	patchBytes, err := patchSet.GeneratePayload()
+	if err != nil {
+		return err
+	}
+
+	_, err = c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, patchBytes, v1.PatchOptions{})
+	if err != nil {
+		return err
+	}
+	log.Log.Object(vmi).Infof("%s", logMsg)
+	return nil
+}
+
+// memoryHotplugRequiresRestart sets a RestartRequired condition on vm and
+// returns true if vmCopyWithInstancetype's desired guest memory cannot be
+// hotplugged into vmi and a restart is required instead, or false if the
+// hotplug can proceed.
+func memoryHotplugRequiresRestart(vm, vmCopyWithInstancetype *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
+	if err := memory.ValidateLiveUpdateMemory(&vmCopyWithInstancetype.Spec.Template.Spec, vmi.Spec.Domain.Memory.MaxGuest); err != nil {
+		setRestartRequired(vm, fmt.Sprintf("memory hotplug not supported, %s", err.Error()))
+		return true
+	}
+	return false
+}
+
 func (c *Controller) handleMemoryHotplugRequest(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
 	if vmi == nil || vmi.DeletionTimestamp != nil {
 		return nil
@@ -3430,8 +3616,49 @@ func (c *Controller) handleMemoryHotplugRequest(vm *virtv1.VirtualMachine, vmi *
 		return nil
 	}
 
-	if vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.Equal(*vmi.Spec.Domain.Memory.Guest) {
+	desiredGuest := vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest
+	specGuest := vmi.Spec.Domain.Memory.Guest
+	if desiredGuest.Equal(*specGuest) {
 		return nil
+	}
+
+	// Compare with the memory the guest is running. The VMI spec may already
+	// be higher while that hotplug is still in progress.
+	landedGuestMemory := getLandedGuestMemory(vmi)
+	hotplugPending := specGuest.Cmp(*landedGuestMemory) > 0
+	// Once the pending hotplug's migration has started copying state, or its
+	// target is ready to take over, retargeting it would race the transfer:
+	// the target was already built for the old size. Leave it to land, and
+	// let the next reconcile request whatever delta is still outstanding.
+	migrationCommitted := migrations.IsMigrating(vmi) ||
+		(vmi.Status.MigrationState != nil && vmi.Status.MigrationState.TargetNodeDomainReadyTimestamp != nil)
+
+	if vmi.Status.Memory.GuestAtBoot != nil && desiredGuest.Cmp(*vmi.Status.Memory.GuestAtBoot) < 0 {
+		setRestartRequired(vm, "memory updated in template spec to a value lower than what the VM started with")
+		if hotplugPending && !migrationCommitted {
+			return c.patchVMIGuestMemory(vmCopyWithInstancetype, vmi, landedGuestMemory, true)
+		}
+		return nil
+	}
+
+	if hotplugPending {
+		if migrationCommitted {
+			return nil
+		}
+		switch {
+		case desiredGuest.Cmp(*landedGuestMemory) == 0:
+			// The request matches the running memory, so cancel the hotplug.
+			return c.patchVMIGuestMemory(vmCopyWithInstancetype, vmi, landedGuestMemory, true)
+		case desiredGuest.Cmp(*specGuest) < 0:
+			// The request is smaller than the VMI spec. Keep the hotplug and deliver this size.
+			return c.patchVMIGuestMemory(vmCopyWithInstancetype, vmi, desiredGuest, false)
+		default:
+			// The request is larger than the VMI spec. Raise the pending hotplug's target.
+			if memoryHotplugRequiresRestart(vm, vmCopyWithInstancetype, vmi) {
+				return nil
+			}
+			return c.patchVMIGuestMemory(vmCopyWithInstancetype, vmi, desiredGuest, false)
+		}
 	}
 
 	if !vmi.IsMigratable() {
@@ -3444,88 +3671,15 @@ func (c *Controller) handleMemoryHotplugRequest(vm *virtv1.VirtualMachine, vmi *
 		return nil
 	}
 
-	if conditionManager.HasConditionWithStatus(vmi,
-		virtv1.VirtualMachineInstanceMemoryChange, k8score.ConditionTrue) {
-		return fmt.Errorf("another memory hotplug is in progress")
-	}
-
 	if migrations.IsMigrating(vmi) {
 		return fmt.Errorf("memory hotplug is not allowed while VMI is migrating")
 	}
 
-	if err := memory.ValidateLiveUpdateMemory(&vmCopyWithInstancetype.Spec.Template.Spec, vmi.Spec.Domain.Memory.MaxGuest); err != nil {
-		setRestartRequired(vm, fmt.Sprintf("memory hotplug not supported, %s", err.Error()))
+	if memoryHotplugRequiresRestart(vm, vmCopyWithInstancetype, vmi) {
 		return nil
 	}
 
-	if vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest != nil && vmi.Status.Memory.GuestAtBoot != nil &&
-		vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.Cmp(*vmi.Status.Memory.GuestAtBoot) == -1 {
-		setRestartRequired(vm, "memory updated in template spec to a value lower than what the VM started with")
-		return nil
-	}
-
-	// If the following is true, MaxGuest was calculated, not manually specified (or the validation webhook would have rejected the change).
-	// Since we're here, we can also assume MaxGuest was not changed in the VM spec since last boot.
-	// Therefore, bumping Guest to a value higher than MaxGuest is fine, it just requires a reboot.
-	if vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest != nil && vmi.Spec.Domain.Memory.MaxGuest != nil &&
-		vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.Cmp(*vmi.Spec.Domain.Memory.MaxGuest) == 1 {
-		setRestartRequired(vm, "memory updated in template spec to a value higher than what's available")
-		return nil
-	}
-
-	memoryDelta := resource.NewQuantity(vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.Value()-vmi.Status.Memory.GuestCurrent.Value(), resource.BinarySI)
-
-	patchSet := patch.New(
-		patch.WithTest("/spec/domain/memory/guest", vmi.Spec.Domain.Memory.Guest.String()),
-		patch.WithReplace("/spec/domain/memory/guest", vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.String()),
-	)
-
-	logMsg := fmt.Sprintf("hotplugging memory to %s", vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.String())
-
-	if !vmi.Spec.Domain.Resources.Requests.Memory().IsZero() {
-		newMemoryReq := vmi.Spec.Domain.Resources.Requests.Memory().DeepCopy()
-		newMemoryReq.Add(*memoryDelta)
-
-		// checking if the new memory req are at least equal to the memory being requested in the handleMemoryHotplugRequest
-		// this is necessary as weirdness can arise after hot-unplugs as not all memory is guaranteed to be released when doing hot-unplug.
-		if newMemoryReq.Cmp(*vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest) == -1 {
-			newMemoryReq = *vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest
-			// adjusting memoryDelta too for the new limits computation (if required)
-			memoryDelta = resource.NewQuantity(vmCopyWithInstancetype.Spec.Template.Spec.Domain.Memory.Guest.Value()-newMemoryReq.Value(), resource.BinarySI)
-		}
-
-		patchSet.AddOption(
-			patch.WithTest("/spec/domain/resources/requests/memory", vmi.Spec.Domain.Resources.Requests.Memory().String()),
-			patch.WithReplace("/spec/domain/resources/requests/memory", newMemoryReq.String()),
-		)
-		logMsg = fmt.Sprintf("%s, setting requests to %s", logMsg, newMemoryReq.String())
-	}
-
-	if !vmCopyWithInstancetype.Spec.Template.Spec.Domain.Resources.Limits.Memory().IsZero() {
-		newMemoryLimit := vmi.Spec.Domain.Resources.Limits.Memory().DeepCopy()
-		newMemoryLimit.Add(*memoryDelta)
-
-		patchSet.AddOption(
-			patch.WithTest("/spec/domain/resources/limits/memory", vmi.Spec.Domain.Resources.Limits.Memory().String()),
-			patch.WithReplace("/spec/domain/resources/limits/memory", newMemoryLimit.String()),
-		)
-
-		logMsg = fmt.Sprintf("%s, setting limits to %s", logMsg, newMemoryLimit.String())
-	}
-
-	patchBytes, err := patchSet.GeneratePayload()
-	if err != nil {
-		return err
-	}
-
-	_, err = c.clientset.VirtualMachineInstance(vmi.Namespace).Patch(context.Background(), vmi.Name, types.JSONPatchType, patchBytes, v1.PatchOptions{})
-	if err != nil {
-		return err
-	}
-
-	log.Log.Object(vmi).Infof("%s", logMsg)
-
-	return nil
+	return c.patchVMIGuestMemory(vmCopyWithInstancetype, vmi, desiredGuest, false)
 }
 
 func (c *Controller) handleDeclarativeVolumeHotplug(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) error {
