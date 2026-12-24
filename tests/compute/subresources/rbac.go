@@ -40,69 +40,71 @@ import (
 	"kubevirt.io/kubevirt/tests/testsuite"
 )
 
-var _ = Describe(compute.SIG("[rfe_id:1195][crit:medium][vendor:cnv-qe@redhat.com][level:component] Rbac authorization", decorators.WgS390x, func() {
-	var saClient kubecli.KubevirtClient
+var _ = Describe(compute.SIG(
+	"[rfe_id:1195][crit:medium][vendor:cnv-qe@redhat.com][level:component] Rbac authorization", decorators.WgS390x, func() {
+		var saClient kubecli.KubevirtClient
 
-	When("correct permissions are provided", func() {
-		BeforeEach(func() {
-			saClient = getClientForSA(kubevirt.Client(), testsuite.SubresourceServiceAccountName)
+		When("correct permissions are provided", func() {
+			BeforeEach(func() {
+				saClient = getClientForSA(kubevirt.Client(), testsuite.SubresourceServiceAccountName)
+			})
+
+			It("[test_id:3170]should allow access to vm subresource endpoint", func() {
+				vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless())
+				vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				err = saClient.VirtualMachine(testsuite.GetTestNamespace(nil)).Start(context.Background(), vm.Name, &v1.StartOptions{})
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("[test_id:3172]should allow access to version subresource endpoint", func() {
+				_, err := saClient.ServerVersion().Get()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should allow access to guestfs subresource endpoint", func() {
+				_, err := saClient.GuestfsVersion().Get()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should allow access to expand-vm-spec subresource", func() {
+				_, err := saClient.ExpandSpec(testsuite.GetTestNamespace(nil)).ForVirtualMachine(libvmi.NewVirtualMachine(libvmifact.NewGuestless()))
+				Expect(err).ToNot(HaveOccurred())
+			})
 		})
 
-		It("[test_id:3170]should allow access to vm subresource endpoint", func() {
-			vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless())
-			vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			err = saClient.VirtualMachine(testsuite.GetTestNamespace(nil)).Start(context.Background(), vm.Name, &v1.StartOptions{})
-			Expect(err).ToNot(HaveOccurred())
-		})
+		When("correct permissions are not provided", func() {
+			BeforeEach(func() {
+				saClient = getClientForSA(kubevirt.Client(), testsuite.SubresourceUnprivilegedServiceAccountName)
+			})
 
-		It("[test_id:3172]should allow access to version subresource endpoint", func() {
-			_, err := saClient.ServerVersion().Get()
-			Expect(err).ToNot(HaveOccurred())
-		})
+			It("[test_id:3171]should block access to vm subresource endpoint", func() {
+				vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless())
+				vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				err = saClient.VirtualMachine(testsuite.GetTestNamespace(nil)).Start(context.Background(), vm.Name, &v1.StartOptions{})
+				Expect(err).To(HaveOccurred())
+				Expect(errors.ReasonForError(err)).To(Equal(metav1.StatusReasonForbidden))
+			})
 
-		It("should allow access to guestfs subresource endpoint", func() {
-			_, err := saClient.GuestfsVersion().Get()
-			Expect(err).ToNot(HaveOccurred())
-		})
+			It("[test_id:3173]should allow access to version subresource endpoint", func() {
+				_, err := saClient.ServerVersion().Get()
+				Expect(err).ToNot(HaveOccurred())
+			})
 
-		It("should allow access to expand-vm-spec subresource", func() {
-			_, err := saClient.ExpandSpec(testsuite.GetTestNamespace(nil)).ForVirtualMachine(libvmi.NewVirtualMachine(libvmifact.NewGuestless()))
-			Expect(err).ToNot(HaveOccurred())
-		})
-	})
+			It("should allow access to guestfs subresource endpoint", func() {
+				_, err := saClient.GuestfsVersion().Get()
+				Expect(err).ToNot(HaveOccurred())
+			})
 
-	When("correct permissions are not provided", func() {
-		BeforeEach(func() {
-			saClient = getClientForSA(kubevirt.Client(), testsuite.SubresourceUnprivilegedServiceAccountName)
+			It("should block access to expand-vm-spec subresource", func() {
+				_, err := saClient.ExpandSpec(testsuite.GetTestNamespace(nil)).ForVirtualMachine(libvmi.NewVirtualMachine(libvmifact.NewGuestless()))
+				Expect(err).To(HaveOccurred())
+				Expect(errors.ReasonForError(err)).To(Equal(metav1.StatusReasonForbidden))
+			})
 		})
-
-		It("[test_id:3171]should block access to vm subresource endpoint", func() {
-			vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless())
-			vm, err := kubevirt.Client().VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			err = saClient.VirtualMachine(testsuite.GetTestNamespace(nil)).Start(context.Background(), vm.Name, &v1.StartOptions{})
-			Expect(err).To(HaveOccurred())
-			Expect(errors.ReasonForError(err)).To(Equal(metav1.StatusReasonForbidden))
-		})
-
-		It("[test_id:3173]should allow access to version subresource endpoint", func() {
-			_, err := saClient.ServerVersion().Get()
-			Expect(err).ToNot(HaveOccurred())
-		})
-
-		It("should allow access to guestfs subresource endpoint", func() {
-			_, err := saClient.GuestfsVersion().Get()
-			Expect(err).ToNot(HaveOccurred())
-		})
-
-		It("should block access to expand-vm-spec subresource", func() {
-			_, err := saClient.ExpandSpec(testsuite.GetTestNamespace(nil)).ForVirtualMachine(libvmi.NewVirtualMachine(libvmifact.NewGuestless()))
-			Expect(err).To(HaveOccurred())
-			Expect(errors.ReasonForError(err)).To(Equal(metav1.StatusReasonForbidden))
-		})
-	})
-}))
+	},
+))
 
 func getClientForSA(virtCli kubecli.KubevirtClient, saName string) kubecli.KubevirtClient {
 	secret, err := virtCli.CoreV1().Secrets(testsuite.GetTestNamespace(nil)).Get(context.Background(), saName, metav1.GetOptions{})

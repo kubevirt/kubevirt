@@ -39,7 +39,6 @@ import (
 )
 
 var _ = Describe(compute.SIG("Reset subresource", decorators.WgS390x, func() {
-
 	Describe("Reset a VirtualMachineInstance", func() {
 		It("should succeed", func() {
 			vmi := libvmops.RunVMIAndExpectLaunch(libvmifact.NewAlpineWithTestTooling(), flags.StartupTimeoutSecondsXHuge())
@@ -65,7 +64,9 @@ var _ = Describe(compute.SIG("Reset subresource", decorators.WgS390x, func() {
 			Expect(bTimePostReset).ToNot(BeEmpty())
 			Expect(bTimePreReset).ToNot(Equal(bTimePostReset))
 
-			vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+			vmi, err = kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Get(
+				context.Background(), vmi.Name, metav1.GetOptions{},
+			)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(vmi.UID).To(Equal(oldUID))
 		})
