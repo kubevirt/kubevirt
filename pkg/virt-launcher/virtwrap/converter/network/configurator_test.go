@@ -28,6 +28,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/network"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device"
 )
 
 var _ = Describe("Network Domain Configurator", func() {
@@ -147,6 +148,103 @@ var _ = Describe("Network Domain Configurator", func() {
 		),
 	)
 
+	It("should configure interface with a PCI address", func() {
+		const pciAddress = "0000:81:01.0"
+
+		vmi := libvmi.New(
+			libvmi.WithInterface(
+				libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithPciAddress(pciAddress)),
+			),
+			libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+		)
+
+		configurator := network.NewDomainConfigurator(
+			network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+			network.WithUseLaunchSecuritySEV(false),
+			network.WithUseLaunchSecurityPV(false),
+			network.WithROMTuningSupport(false),
+			network.WithVirtioModel(virtioModel),
+		)
+
+		var domain api.Domain
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		expectedAddress, err := device.NewPciAddressField(pciAddress)
+		Expect(err).ToNot(HaveOccurred())
+
+		expectedDomain := newDomainWithIfaces([]api.Interface{
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withAddress(expectedAddress)),
+		})
+		Expect(domain).To(Equal(expectedDomain))
+	})
+
+	DescribeTable("should configure interface ROM",
+		func(romTuningSupported bool, bootOrder *uint, expectedInterface api.Interface) {
+			iface := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())
+			iface.BootOrder = bootOrder
+
+			vmi := libvmi.New(
+				libvmi.WithInterface(iface),
+				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+			)
+
+			configurator := network.NewDomainConfigurator(
+				network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+				network.WithUseLaunchSecuritySEV(false),
+				network.WithUseLaunchSecurityPV(false),
+				network.WithROMTuningSupport(romTuningSupported),
+				network.WithVirtioModel(virtioModel),
+			)
+
+			var domain api.Domain
+			Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+			expectedDomain := newDomainWithIfaces([]api.Interface{expectedInterface})
+			Expect(domain).To(Equal(expectedDomain))
+		},
+		Entry(
+			"disabled when ROM tuning is supported and no boot order is specified",
+			true, nil,
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withRomDisabled()),
+		),
+		Entry(
+			"left unset when ROM tuning is not supported",
+			false, nil,
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet()),
+		),
+		Entry(
+			"left unset when a boot order is specified",
+			true, new(uint(1)),
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withBootOrder(1)),
+		),
+	)
+
+	It("should disable interface ROM and set IOMMU when launch security is enabled, even with a boot order", func() {
+		iface := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())
+		iface.BootOrder = new(uint(1))
+
+		vmi := libvmi.New(
+			libvmi.WithInterface(iface),
+			libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+		)
+
+		configurator := network.NewDomainConfigurator(
+			network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+			network.WithUseLaunchSecuritySEV(true),
+			network.WithUseLaunchSecurityPV(false),
+			network.WithROMTuningSupport(true),
+			network.WithVirtioModel(virtioModel),
+		)
+
+		var domain api.Domain
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		expectedDomain := newDomainWithIfaces([]api.Interface{
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withBootOrder(1), withRomDisabled(), withIOMMUDriver()),
+		})
+		Expect(domain).To(Equal(expectedDomain))
+	})
+
 	DescribeTable("should configure link state",
 		func(linkState v1.InterfaceState, expectedInterface api.Interface) {
 			ifaceWithLinkState := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithState(linkState))
@@ -222,6 +320,39 @@ var _ = Describe("Network Domain Configurator", func() {
 			newDomainInterface(network1Name, "e1000", withTypeEthernet()),
 		),
 	)
+
+	It("should cap the number of queues to the maximum", func() {
+		const (
+			capCores   uint32 = 512
+			capThreads uint32 = 2
+			capSockets uint32 = 1
+		)
+
+		ifaceWithModel := libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding(), libvmi.WithModel(v1.VirtIO))
+
+		vmi := libvmi.New(
+			libvmi.WithCPUCount(capCores, capThreads, capSockets),
+			libvmi.WithNetworkInterfaceMultiQueue(true),
+			libvmi.WithInterface(ifaceWithModel),
+			libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, nad1Name)),
+		)
+
+		configurator := network.NewDomainConfigurator(
+			network.WithDomainAttachmentByInterfaceName(map[string]string{network1Name: string(v1.Tap)}),
+			network.WithUseLaunchSecuritySEV(false),
+			network.WithUseLaunchSecurityPV(false),
+			network.WithROMTuningSupport(false),
+			network.WithVirtioModel(virtioModel),
+		)
+
+		var domain api.Domain
+		Expect(configurator.Configure(vmi, &domain)).To(Succeed())
+
+		expectedDomain := newDomainWithIfaces([]api.Interface{
+			newDomainInterface(network1Name, virtioModel, withTypeEthernet(), withVHostDriver(uint(network.MultiQueueMaxQueues))),
+		})
+		Expect(domain).To(Equal(expectedDomain))
+	})
 })
 
 func newDomainWithIfaces(interfaces []api.Interface) api.Domain {
@@ -264,5 +395,29 @@ func withVHostDriver(queues uint) option {
 func withLinkState(state string) option {
 	return func(iface *api.Interface) {
 		iface.LinkState = &api.LinkState{State: state}
+	}
+}
+
+func withAddress(addr *api.Address) option {
+	return func(iface *api.Interface) {
+		iface.Address = addr
+	}
+}
+
+func withRomDisabled() option {
+	return func(iface *api.Interface) {
+		iface.Rom = &api.Rom{Enabled: "no"}
+	}
+}
+
+func withBootOrder(order uint) option {
+	return func(iface *api.Interface) {
+		iface.BootOrder = &api.BootOrder{Order: order}
+	}
+}
+
+func withIOMMUDriver() option {
+	return func(iface *api.Interface) {
+		iface.Driver = &api.InterfaceDriver{Name: "vhost", IOMMU: "on"}
 	}
 }
