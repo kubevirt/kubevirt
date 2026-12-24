@@ -31,6 +31,7 @@ import (
 
 	"github.com/spf13/cobra"
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -41,6 +42,7 @@ import (
 
 	"kubevirt.io/client-go/kubecli"
 
+	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virtctl/clientconfig"
 	"kubevirt.io/kubevirt/pkg/virtctl/console"
 	"kubevirt.io/kubevirt/pkg/virtctl/templates"
@@ -139,7 +141,10 @@ func (c *guestfsCommand) run(cmd *cobra.Command, args []string) error {
 		}
 	}
 	fmt.Printf("Use image: %s \n", c.image)
-	exist, _ := client.existsPVC(c.pvc, namespace)
+	exist, err := client.existsPVC(c.pvc, namespace)
+	if err != nil {
+		return err
+	}
 	if !exist {
 		return fmt.Errorf("The PVC %s doesn't exist", c.pvc)
 	}
@@ -221,6 +226,9 @@ func CreateClient(virtClient kubecli.KubevirtClient) (*K8sClient, error) {
 func (client *K8sClient) existsPVC(pvc, ns string) (bool, error) {
 	p, err := client.Client.CoreV1().PersistentVolumeClaims(ns).Get(context.TODO(), pvc, metav1.GetOptions{})
 	if err != nil {
+		if k8serrors.IsNotFound(err) {
+			return false, nil
+		}
 		return false, err
 	}
 	if p.Name == "" {
@@ -234,10 +242,7 @@ func (client *K8sClient) isPVCVolumeBlock(pvc, ns string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if *p.Spec.VolumeMode == corev1.PersistentVolumeBlock {
-		return true, nil
-	}
-	return false, nil
+	return storagetypes.IsPVCBlock(p.Spec.VolumeMode), nil
 }
 
 func (client *K8sClient) isPVCinUse(pvc, ns string) (bool, error) {
