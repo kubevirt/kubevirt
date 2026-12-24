@@ -275,16 +275,16 @@ func getVMInstancetype(vm *k6tv1.VirtualMachine) string {
 		return none
 	}
 
-	if strings.EqualFold(instancetype.Kind, instancetypeapi.SingularResourceName) {
+	// same kinds as accepted when the resource is looked up, "" meaning cluster wide
+	switch strings.ToLower(instancetype.Kind) {
+	case instancetypeapi.SingularResourceName, instancetypeapi.PluralResourceName:
 		key := types.NamespacedName{
 			Namespace: vm.Namespace,
 			Name:      instancetype.Name,
 		}
 
 		return fetchResourceName(key.String(), stores.Instancetype)
-	}
-
-	if strings.EqualFold(instancetype.Kind, instancetypeapi.ClusterSingularResourceName) {
+	case instancetypeapi.ClusterSingularResourceName, instancetypeapi.ClusterPluralResourceName, "":
 		return fetchResourceName(instancetype.Name, stores.ClusterInstancetype)
 	}
 
@@ -298,16 +298,16 @@ func getVMPreference(vm *k6tv1.VirtualMachine) string {
 		return none
 	}
 
-	if strings.EqualFold(preference.Kind, instancetypeapi.SingularPreferenceResourceName) {
+	// same kinds as accepted when the resource is looked up, "" meaning cluster wide
+	switch strings.ToLower(preference.Kind) {
+	case instancetypeapi.SingularPreferenceResourceName, instancetypeapi.PluralPreferenceResourceName:
 		key := types.NamespacedName{
 			Namespace: vm.Namespace,
 			Name:      preference.Name,
 		}
 
 		return fetchResourceName(key.String(), stores.Preference)
-	}
-
-	if strings.EqualFold(preference.Kind, instancetypeapi.ClusterSingularPreferenceResourceName) {
+	case instancetypeapi.ClusterSingularPreferenceResourceName, instancetypeapi.ClusterPluralPreferenceResourceName, "":
 		return fetchResourceName(preference.Name, stores.ClusterPreference)
 	}
 
