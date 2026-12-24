@@ -80,8 +80,6 @@ const (
 	migrationBlockedByBackupWaitingMsgFmt     = "Waiting for backup %s to complete"
 )
 
-const vmiPodIndex = "vmiPodIndex"
-
 // This is the timeout used when a target pod is stuck in
 // a pending unschedulable state.
 const defaultUnschedulablePendingTimeoutSeconds = int64(60 * 5)
@@ -263,21 +261,11 @@ func NewController(templateService templateService,
 }
 
 func addVMIPodIndexer(podIndexer cache.Indexer) error {
+	if _, exists := podIndexer.GetIndexers()[controller.PodVMIUIDIndex]; exists {
+		return nil
+	}
 	return podIndexer.AddIndexers(cache.Indexers{
-		vmiPodIndex: func(obj any) ([]string, error) {
-			pod, ok := obj.(*k8sv1.Pod)
-			if !ok {
-				return nil, nil
-			}
-			if pod.Labels == nil {
-				return nil, nil
-			}
-			if value, ok := pod.Labels[virtv1.CreatedByLabel]; ok {
-				return []string{value}, nil
-			}
-
-			return nil, nil
-		},
+		controller.PodVMIUIDIndex: controller.PodVMIUIDIndexFunc,
 	})
 }
 
@@ -2030,7 +2018,7 @@ func (c *Controller) setupVMIRuntimeUser(vmi *virtv1.VirtualMachineInstance) *pa
 }
 
 func (c *Controller) listMatchingTargetPods(migration *virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) ([]*k8sv1.Pod, error) {
-	objs, err := c.podIndexer.ByIndex(vmiPodIndex, string(vmi.UID))
+	objs, err := c.podIndexer.ByIndex(controller.PodVMIUIDIndex, controller.PodVMIUIDIndexKey(vmi.Namespace, string(vmi.UID)))
 	if err != nil {
 		return nil, err
 	}
