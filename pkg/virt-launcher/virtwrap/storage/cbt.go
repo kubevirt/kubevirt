@@ -83,7 +83,7 @@ func createQCOW2Overlay(overlayPath, imagePath string) error {
 		return fmt.Errorf("failed to check QCOW2 overlay %s existence: %w", overlayPath, err)
 	}
 
-	info, err := osdisk.GetDiskInfo(imagePath)
+	info, err := osdisk.GetRawDiskInfo(imagePath)
 	if err != nil {
 		return fmt.Errorf("failed to get image info for image %q: %w", imagePath, err)
 	}
