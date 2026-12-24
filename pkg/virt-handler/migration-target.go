@@ -482,7 +482,7 @@ func (c *MigrationTargetController) finalCleanup(vmi *v1.VirtualMachineInstance,
 		if err = c.domainStore.Delete(vmi); err != nil {
 			return err
 		}
-		c.launcherClients.CloseLauncherClient(vmi)
+		c.closeLauncherClient(vmi)
 	} else {
 		options := &cmdv1.VirtualMachineOptions{}
 		options.InterfaceMigration = domainspec.BindingMigrationByInterfaceName(vmi.Spec.Domain.Devices.Interfaces, c.clusterConfig.GetNetworkBindings())
@@ -589,7 +589,7 @@ func (c *MigrationTargetController) execute(state *vmiState) error {
 		_ = c.unmountVolumes(vmi)
 		_ = c.netConf.Teardown(vmi)
 		c.netStat.Teardown(vmi)
-		c.launcherClients.CloseLauncherClient(vmi)
+		c.closeLauncherClient(vmi)
 		return nil
 	}
 

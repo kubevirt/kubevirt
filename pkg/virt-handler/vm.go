@@ -297,7 +297,7 @@ func (c *VirtualMachineController) execute(state *vmiState) error {
 		}
 		// If we found an outdated domain which is also not alive anymore, clean up
 		if !initialized {
-			c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
+			c.waitForLauncherSocket(oldVMI, key)
 			return nil
 		} else if expired {
 			c.logger.Object(oldVMI).Infof("Detected stale vmi %s that still needs cleanup before new vmi %s with identical name/namespace can be processed", oldVMI.UID, vmi.UID)
@@ -1514,7 +1514,7 @@ func (c *VirtualMachineController) processVmCleanup(vmi *v1.VirtualMachineInstan
 	c.sriovHotplugExecutorPool.Delete(vmi.UID)
 
 	// Watch dog file and command client must be the last things removed here
-	c.launcherClients.CloseLauncherClient(vmi)
+	c.closeLauncherClient(vmi)
 
 	// Remove the domain from cache in the event that we're performing
 	// a final cleanup and never received the "DELETE" event. This is
@@ -1683,7 +1683,7 @@ func (c *VirtualMachineController) processVmDelete(vmi *v1.VirtualMachineInstanc
 	// Only attempt to shutdown/destroy if we still have a connection established with the pod.
 	// Always clear the cached client afterward so that a stale entry from a
 	// dying launcher cannot poison the cache for subsequent controllers.
-	defer c.launcherClients.CloseLauncherClient(vmi)
+	defer c.closeLauncherClient(vmi)
 	client, err := c.launcherClients.GetVerifiedLauncherClient(vmi)
 
 	// If the pod has been torn down, we know the VirtualMachineInstance is down.
@@ -2216,7 +2216,7 @@ func (c *VirtualMachineController) calculateVmPhaseForStatusReason(domain *api.D
 				return vmi.Status.Phase, err
 			}
 			if !isInitialized {
-				c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
+				c.waitForLauncherSocket(vmi, controller.VirtualMachineInstanceKey(vmi))
 				return vmi.Status.Phase, nil
 			}
 			if isUnresponsive {
