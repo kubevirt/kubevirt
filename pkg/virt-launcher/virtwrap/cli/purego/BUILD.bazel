@@ -1,0 +1,45 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "conn.go",
+        "domain.go",
+        "errors.go",
+        "events.go",
+        "guest.go",
+        "migrate.go",
+        "stats.go",
+        "stream.go",
+    ],
+    importpath = "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/purego",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//pkg/apimachinery/wait:go_default_library",
+        "//pkg/virt-launcher/virtwrap/api:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
+        "//pkg/virt-launcher/virtwrap/stats:go_default_library",
+        "//pkg/virt-launcher/virtwrap/statsconv:go_default_library",
+        "//staging/src/kubevirt.io/client-go/log:go_default_library",
+        "//vendor/github.com/vladikr/go-libvirt:go_default_library",
+    ],
+)
+
+go_test(
+    name = "go_default_test",
+    srcs = [
+        "calls_test.go",
+        "purego_suite_test.go",
+        "purego_test.go",
+        "unix_test.go",
+    ],
+    embed = [":go_default_library"],
+    race = "on",
+    deps = [
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
+        "//pkg/virt-launcher/virtwrap/errors:go_default_library",
+        "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
+        "//vendor/github.com/vladikr/go-libvirt:go_default_library",
+    ],
+)

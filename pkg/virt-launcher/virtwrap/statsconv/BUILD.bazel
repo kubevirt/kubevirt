@@ -9,9 +9,9 @@ go_library(
     importpath = "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/statsconv",
     visibility = ["//visibility:public"],
     deps = [
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
         "//pkg/virt-launcher/virtwrap/stats:go_default_library",
         "//vendor/go.uber.org/mock/gomock:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
     ],
 )
 
@@ -24,6 +24,7 @@ go_test(
     embed = [":go_default_library"],
     race = "on",
     deps = [
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
         "//pkg/virt-launcher/virtwrap/stats:go_default_library",
         "//pkg/virt-launcher/virtwrap/statsconv/util:go_default_library",
         "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
@@ -31,6 +32,5 @@ go_test(
         "//vendor/github.com/onsi/gomega:go_default_library",
         "//vendor/go.uber.org/mock/gomock:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/api/equality:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
     ],
 )

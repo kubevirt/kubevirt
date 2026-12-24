@@ -33,8 +33,6 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
 
-	"libvirt.org/go/libvirt"
-
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
@@ -63,16 +61,12 @@ import (
 	agentpoller "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/agent-poller"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	virtcli "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/purego"
 	cmdserver "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cmd-server"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/util"
 )
 
 const defaultStartTimeout = 3 * time.Minute
-
-func init() {
-	// must registry the event impl before doing anything else.
-	libvirt.EventRegisterDefaultImpl()
-}
 
 func markReady() {
 	err := os.Rename(cmdclient.UninitializedSocketOnGuest(), cmdclient.SocketOnGuest())
@@ -130,11 +124,10 @@ func createLibvirtConnection(runWithNonRoot bool) virtcli.Connection {
 		libvirtUri = "qemu+unix:///session?socket=/var/run/libvirt/virtqemud-sock"
 	}
 
-	domainConn, err := virtcli.NewConnection(libvirtUri, user, "", 10*time.Second)
+	domainConn, err := purego.New(libvirtUri, user, "", 10*time.Second)
 	if err != nil {
 		panic(fmt.Sprintf("failed to connect to virtqemud: %v", err))
 	}
-
 	return domainConn
 }
 
@@ -153,15 +146,6 @@ func startDomainEventMonitoring(
 	metadataCache *metadata.Cache,
 	nonRoot bool,
 ) {
-	go func() {
-		for {
-			if res := libvirt.EventRunDefaultImpl(); res != nil {
-				log.Log.Reason(res).Error("Listening to libvirt events failed, retrying.")
-				time.Sleep(time.Second)
-			}
-		}
-	}()
-
 	err := notifier.StartDomainNotifier(domainConn, deleteNotificationSent, vmi, domainName, agentStore, qemuAgentSysInterval, qemuAgentFileInterval, qemuAgentUserInterval, qemuAgentVersionInterval, qemuAgentFSFreezeStatusInterval, metadataCache, nonRoot)
 	if err != nil {
 		panic(err)

@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/client-go/log"
 
@@ -35,11 +35,11 @@ import (
 const (
 	MaxConcurrentHotPlugDevicesEvents = 32
 
-	affectLiveAndConfigLibvirtFlags = libvirt.DOMAIN_DEVICE_MODIFY_LIVE | libvirt.DOMAIN_DEVICE_MODIFY_CONFIG
+	affectLiveAndConfigLibvirtFlags = lv.DOMAIN_DEVICE_MODIFY_LIVE | lv.DOMAIN_DEVICE_MODIFY_CONFIG
 )
 
 type DeviceDetacher interface {
-	DetachDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error
+	DetachDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error
 }
 
 type EventRegistrar interface {
@@ -137,7 +137,7 @@ func deviceLookup(hostDevices []api.HostDevice, deviceAlias string) *api.HostDev
 }
 
 type deviceAttacher interface {
-	AttachDeviceFlags(xmlData string, flags libvirt.DomainDeviceModifyFlags) error
+	AttachDeviceFlags(xmlData string, flags lv.DomainDeviceModifyFlags) error
 }
 
 func AttachHostDevices(dom deviceAttacher, hostDevices []api.HostDevice) error {

@@ -15,7 +15,8 @@ import (
 	time "time"
 
 	gomock "go.uber.org/mock/gomock"
-	libvirt "libvirt.org/go/libvirt"
+
+	lv "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	api "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	stats "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
@@ -46,7 +47,7 @@ func (m *MockConnection) EXPECT() *MockConnectionMockRecorder {
 }
 
 // AgentEventLifecycleRegister mocks base method.
-func (m *MockConnection) AgentEventLifecycleRegister(callback libvirt.DomainEventAgentLifecycleCallback) error {
+func (m *MockConnection) AgentEventLifecycleRegister(callback AgentLifecycleEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "AgentEventLifecycleRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -104,7 +105,7 @@ func (mr *MockConnectionMockRecorder) DomainEventDeregister(registrationID any) 
 }
 
 // DomainEventDeviceAddedRegister mocks base method.
-func (m *MockConnection) DomainEventDeviceAddedRegister(callback libvirt.DomainEventDeviceAddedCallback) error {
+func (m *MockConnection) DomainEventDeviceAddedRegister(callback DeviceAddedEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventDeviceAddedRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -118,7 +119,7 @@ func (mr *MockConnectionMockRecorder) DomainEventDeviceAddedRegister(callback an
 }
 
 // DomainEventDeviceRemovedRegister mocks base method.
-func (m *MockConnection) DomainEventDeviceRemovedRegister(callback libvirt.DomainEventDeviceRemovedCallback) error {
+func (m *MockConnection) DomainEventDeviceRemovedRegister(callback DeviceRemovedEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventDeviceRemovedRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -132,7 +133,7 @@ func (mr *MockConnectionMockRecorder) DomainEventDeviceRemovedRegister(callback 
 }
 
 // DomainEventJobCompletedRegister mocks base method.
-func (m *MockConnection) DomainEventJobCompletedRegister(callback libvirt.DomainEventJobCompletedCallback) error {
+func (m *MockConnection) DomainEventJobCompletedRegister(callback JobCompletedEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventJobCompletedRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -146,7 +147,7 @@ func (mr *MockConnectionMockRecorder) DomainEventJobCompletedRegister(callback a
 }
 
 // DomainEventLifecycleRegister mocks base method.
-func (m *MockConnection) DomainEventLifecycleRegister(callback libvirt.DomainEventLifecycleCallback) error {
+func (m *MockConnection) DomainEventLifecycleRegister(callback LifecycleEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventLifecycleRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -160,7 +161,7 @@ func (mr *MockConnectionMockRecorder) DomainEventLifecycleRegister(callback any)
 }
 
 // DomainEventMemoryDeviceSizeChangeRegister mocks base method.
-func (m *MockConnection) DomainEventMemoryDeviceSizeChangeRegister(callback libvirt.DomainEventMemoryDeviceSizeChangeCallback) error {
+func (m *MockConnection) DomainEventMemoryDeviceSizeChangeRegister(callback MemoryDeviceSizeChangeEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventMemoryDeviceSizeChangeRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -174,7 +175,7 @@ func (mr *MockConnectionMockRecorder) DomainEventMemoryDeviceSizeChangeRegister(
 }
 
 // DomainEventMigrationIterationRegister mocks base method.
-func (m *MockConnection) DomainEventMigrationIterationRegister(callback libvirt.DomainEventMigrationIterationCallback) (int, error) {
+func (m *MockConnection) DomainEventMigrationIterationRegister(callback MigrationIterationEventCallback) (int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventMigrationIterationRegister", callback)
 	ret0, _ := ret[0].(int)
@@ -189,7 +190,7 @@ func (mr *MockConnectionMockRecorder) DomainEventMigrationIterationRegister(call
 }
 
 // DomainEventRebootRegister mocks base method.
-func (m *MockConnection) DomainEventRebootRegister(callback libvirt.DomainEventGenericCallback) error {
+func (m *MockConnection) DomainEventRebootRegister(callback RebootEventCallback) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DomainEventRebootRegister", callback)
 	ret0, _ := ret[0].(error)
@@ -203,10 +204,10 @@ func (mr *MockConnectionMockRecorder) DomainEventRebootRegister(callback any) *g
 }
 
 // GetAllDomainStats mocks base method.
-func (m *MockConnection) GetAllDomainStats(statsTypes libvirt.DomainStatsTypes, flags libvirt.ConnectGetAllDomainStatsFlags) ([]libvirt.DomainStats, error) {
+func (m *MockConnection) GetAllDomainStats(statsTypes lv.DomainStatsTypes, flags lv.ConnectGetAllDomainStatsFlags) ([]lv.DomainStats, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetAllDomainStats", statsTypes, flags)
-	ret0, _ := ret[0].([]libvirt.DomainStats)
+	ret0, _ := ret[0].([]lv.DomainStats)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -218,7 +219,7 @@ func (mr *MockConnectionMockRecorder) GetAllDomainStats(statsTypes, flags any) *
 }
 
 // GetDomainDirtyRate mocks base method.
-func (m *MockConnection) GetDomainDirtyRate(calculationDuration time.Duration, flags libvirt.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
+func (m *MockConnection) GetDomainDirtyRate(calculationDuration time.Duration, flags lv.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetDomainDirtyRate", calculationDuration, flags)
 	ret0, _ := ret[0].([]*stats.DomainStatsDirtyRate)
@@ -233,7 +234,7 @@ func (mr *MockConnectionMockRecorder) GetDomainDirtyRate(calculationDuration, fl
 }
 
 // GetDomainStats mocks base method.
-func (m *MockConnection) GetDomainStats(statsTypes libvirt.DomainStatsTypes, l *stats.DomainJobInfo, flags libvirt.ConnectGetAllDomainStatsFlags) ([]*stats.DomainStats, error) {
+func (m *MockConnection) GetDomainStats(statsTypes lv.DomainStatsTypes, l *stats.DomainJobInfo, flags lv.ConnectGetAllDomainStatsFlags) ([]*stats.DomainStats, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetDomainStats", statsTypes, l, flags)
 	ret0, _ := ret[0].([]*stats.DomainStats)
@@ -278,7 +279,7 @@ func (mr *MockConnectionMockRecorder) GetSEVInfo() *gomock.Call {
 }
 
 // ListAllDomains mocks base method.
-func (m *MockConnection) ListAllDomains(flags libvirt.ConnectListAllDomainsFlags) ([]VirDomain, error) {
+func (m *MockConnection) ListAllDomains(flags lv.ConnectListAllDomainsFlags) ([]VirDomain, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListAllDomains", flags)
 	ret0, _ := ret[0].([]VirDomain)
@@ -308,7 +309,7 @@ func (mr *MockConnectionMockRecorder) LookupDomainByName(name any) *gomock.Call 
 }
 
 // NewStream mocks base method.
-func (m *MockConnection) NewStream(flags libvirt.StreamFlags) (Stream, error) {
+func (m *MockConnection) NewStream(flags lv.StreamFlags) (Stream, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "NewStream", flags)
 	ret0, _ := ret[0].(Stream)
@@ -350,7 +351,7 @@ func (mr *MockConnectionMockRecorder) SetReconnectChan(reconnect any) *gomock.Ca
 }
 
 // VolatileDomainEventBlockJobRegister mocks base method.
-func (m *MockConnection) VolatileDomainEventBlockJobRegister(callback libvirt.DomainEventBlockJobCallback) (int, error) {
+func (m *MockConnection) VolatileDomainEventBlockJobRegister(callback BlockJobEventCallback) (int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "VolatileDomainEventBlockJobRegister", callback)
 	ret0, _ := ret[0].(int)
@@ -365,7 +366,7 @@ func (mr *MockConnectionMockRecorder) VolatileDomainEventBlockJobRegister(callba
 }
 
 // VolatileDomainEventDeviceRemovedRegister mocks base method.
-func (m *MockConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback libvirt.DomainEventDeviceRemovedCallback) (int, error) {
+func (m *MockConnection) VolatileDomainEventDeviceRemovedRegister(domain VirDomain, callback DeviceRemovedEventCallback) (int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "VolatileDomainEventDeviceRemovedRegister", domain, callback)
 	ret0, _ := ret[0].(int)
@@ -432,20 +433,6 @@ func (mr *MockStreamMockRecorder) Read(p any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Read", reflect.TypeOf((*MockStream)(nil).Read), p)
 }
 
-// UnderlyingStream mocks base method.
-func (m *MockStream) UnderlyingStream() *libvirt.Stream {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UnderlyingStream")
-	ret0, _ := ret[0].(*libvirt.Stream)
-	return ret0
-}
-
-// UnderlyingStream indicates an expected call of UnderlyingStream.
-func (mr *MockStreamMockRecorder) UnderlyingStream() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnderlyingStream", reflect.TypeOf((*MockStream)(nil).UnderlyingStream))
-}
-
 // Write mocks base method.
 func (m *MockStream) Write(p []byte) (int, error) {
 	m.ctrl.T.Helper()
@@ -500,7 +487,7 @@ func (mr *MockVirDomainMockRecorder) AbortJob() *gomock.Call {
 }
 
 // AttachDeviceFlags mocks base method.
-func (m *MockVirDomain) AttachDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error {
+func (m *MockVirDomain) AttachDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "AttachDeviceFlags", xml, flags)
 	ret0, _ := ret[0].(error)
@@ -514,7 +501,7 @@ func (mr *MockVirDomainMockRecorder) AttachDeviceFlags(xml, flags any) *gomock.C
 }
 
 // AuthorizedSSHKeysSet mocks base method.
-func (m *MockVirDomain) AuthorizedSSHKeysSet(user string, keys []string, flags libvirt.DomainAuthorizedSSHKeysFlags) error {
+func (m *MockVirDomain) AuthorizedSSHKeysSet(user string, keys []string, flags lv.DomainAuthorizedSSHKeysFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "AuthorizedSSHKeysSet", user, keys, flags)
 	ret0, _ := ret[0].(error)
@@ -528,7 +515,7 @@ func (mr *MockVirDomainMockRecorder) AuthorizedSSHKeysSet(user, keys, flags any)
 }
 
 // BackupBegin mocks base method.
-func (m *MockVirDomain) BackupBegin(backupXML, checkpointXML string, flags libvirt.DomainBackupBeginFlags) error {
+func (m *MockVirDomain) BackupBegin(backupXML, checkpointXML string, flags lv.DomainBackupBeginFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "BackupBegin", backupXML, checkpointXML, flags)
 	ret0, _ := ret[0].(error)
@@ -542,7 +529,7 @@ func (mr *MockVirDomainMockRecorder) BackupBegin(backupXML, checkpointXML, flags
 }
 
 // BlockCommit mocks base method.
-func (m *MockVirDomain) BlockCommit(disk, base, top string, bandwidth uint64, flags libvirt.DomainBlockCommitFlags) error {
+func (m *MockVirDomain) BlockCommit(disk, base, top string, bandwidth uint64, flags lv.DomainBlockCommitFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "BlockCommit", disk, base, top, bandwidth, flags)
 	ret0, _ := ret[0].(error)
@@ -556,7 +543,7 @@ func (mr *MockVirDomainMockRecorder) BlockCommit(disk, base, top, bandwidth, fla
 }
 
 // BlockJobAbort mocks base method.
-func (m *MockVirDomain) BlockJobAbort(disk string, flags libvirt.DomainBlockJobAbortFlags) error {
+func (m *MockVirDomain) BlockJobAbort(disk string, flags lv.DomainBlockJobAbortFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "BlockJobAbort", disk, flags)
 	ret0, _ := ret[0].(error)
@@ -570,7 +557,7 @@ func (mr *MockVirDomainMockRecorder) BlockJobAbort(disk, flags any) *gomock.Call
 }
 
 // BlockResize mocks base method.
-func (m *MockVirDomain) BlockResize(disk string, size uint64, flags libvirt.DomainBlockResizeFlags) error {
+func (m *MockVirDomain) BlockResize(disk string, size uint64, flags lv.DomainBlockResizeFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "BlockResize", disk, size, flags)
 	ret0, _ := ret[0].(error)
@@ -584,7 +571,7 @@ func (mr *MockVirDomainMockRecorder) BlockResize(disk, size, flags any) *gomock.
 }
 
 // CoreDumpWithFormat mocks base method.
-func (m *MockVirDomain) CoreDumpWithFormat(to string, format libvirt.DomainCoreDumpFormat, flags libvirt.DomainCoreDumpFlags) error {
+func (m *MockVirDomain) CoreDumpWithFormat(to string, format lv.DomainCoreDumpFormat, flags lv.DomainCoreDumpFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CoreDumpWithFormat", to, format, flags)
 	ret0, _ := ret[0].(error)
@@ -598,10 +585,10 @@ func (mr *MockVirDomainMockRecorder) CoreDumpWithFormat(to, format, flags any) *
 }
 
 // CreateCheckpointXML mocks base method.
-func (m *MockVirDomain) CreateCheckpointXML(xmlConfig string, flags libvirt.DomainCheckpointCreateFlags) (*libvirt.DomainCheckpoint, error) {
+func (m *MockVirDomain) CreateCheckpointXML(xmlConfig string, flags lv.DomainCheckpointCreateFlags) (*lv.DomainCheckpoint, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateCheckpointXML", xmlConfig, flags)
-	ret0, _ := ret[0].(*libvirt.DomainCheckpoint)
+	ret0, _ := ret[0].(*lv.DomainCheckpoint)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -613,10 +600,10 @@ func (mr *MockVirDomainMockRecorder) CreateCheckpointXML(xmlConfig, flags any) *
 }
 
 // CreateSnapshotXML mocks base method.
-func (m *MockVirDomain) CreateSnapshotXML(xmlConfig string, flags libvirt.DomainSnapshotCreateFlags) (*libvirt.DomainSnapshot, error) {
+func (m *MockVirDomain) CreateSnapshotXML(xmlConfig string, flags lv.DomainSnapshotCreateFlags) (*lv.DomainSnapshot, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateSnapshotXML", xmlConfig, flags)
-	ret0, _ := ret[0].(*libvirt.DomainSnapshot)
+	ret0, _ := ret[0].(*lv.DomainSnapshot)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -628,7 +615,7 @@ func (mr *MockVirDomainMockRecorder) CreateSnapshotXML(xmlConfig, flags any) *go
 }
 
 // CreateWithFlags mocks base method.
-func (m *MockVirDomain) CreateWithFlags(flags libvirt.DomainCreateFlags) error {
+func (m *MockVirDomain) CreateWithFlags(flags lv.DomainCreateFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateWithFlags", flags)
 	ret0, _ := ret[0].(error)
@@ -642,7 +629,7 @@ func (mr *MockVirDomainMockRecorder) CreateWithFlags(flags any) *gomock.Call {
 }
 
 // DestroyFlags mocks base method.
-func (m *MockVirDomain) DestroyFlags(flags libvirt.DomainDestroyFlags) error {
+func (m *MockVirDomain) DestroyFlags(flags lv.DomainDestroyFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DestroyFlags", flags)
 	ret0, _ := ret[0].(error)
@@ -656,7 +643,7 @@ func (mr *MockVirDomainMockRecorder) DestroyFlags(flags any) *gomock.Call {
 }
 
 // DetachDeviceFlags mocks base method.
-func (m *MockVirDomain) DetachDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error {
+func (m *MockVirDomain) DetachDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "DetachDeviceFlags", xml, flags)
 	ret0, _ := ret[0].(error)
@@ -670,7 +657,7 @@ func (mr *MockVirDomainMockRecorder) DetachDeviceFlags(xml, flags any) *gomock.C
 }
 
 // FDAssociate mocks base method.
-func (m *MockVirDomain) FDAssociate(name string, files []os.File, flags libvirt.DomainFDAssociateFlags) error {
+func (m *MockVirDomain) FDAssociate(name string, files []os.File, flags lv.DomainFDAssociateFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "FDAssociate", name, files, flags)
 	ret0, _ := ret[0].(error)
@@ -726,10 +713,10 @@ func (mr *MockVirDomainMockRecorder) Free() *gomock.Call {
 }
 
 // GetBlockInfo mocks base method.
-func (m *MockVirDomain) GetBlockInfo(disk string, flags uint32) (*libvirt.DomainBlockInfo, error) {
+func (m *MockVirDomain) GetBlockInfo(disk string, flags uint32) (*lv.DomainBlockInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetBlockInfo", disk, flags)
-	ret0, _ := ret[0].(*libvirt.DomainBlockInfo)
+	ret0, _ := ret[0].(*lv.DomainBlockInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -741,10 +728,10 @@ func (mr *MockVirDomainMockRecorder) GetBlockInfo(disk, flags any) *gomock.Call 
 }
 
 // GetBlockJobInfo mocks base method.
-func (m *MockVirDomain) GetBlockJobInfo(disk string, flags libvirt.DomainBlockJobInfoFlags) (*libvirt.DomainBlockJobInfo, error) {
+func (m *MockVirDomain) GetBlockJobInfo(disk string, flags lv.DomainBlockJobInfoFlags) (*lv.DomainBlockJobInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetBlockJobInfo", disk, flags)
-	ret0, _ := ret[0].(*libvirt.DomainBlockJobInfo)
+	ret0, _ := ret[0].(*lv.DomainBlockJobInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -756,10 +743,10 @@ func (mr *MockVirDomainMockRecorder) GetBlockJobInfo(disk, flags any) *gomock.Ca
 }
 
 // GetDiskErrors mocks base method.
-func (m *MockVirDomain) GetDiskErrors(flags uint32) ([]libvirt.DomainDiskError, error) {
+func (m *MockVirDomain) GetDiskErrors(flags uint32) ([]lv.DomainDiskError, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetDiskErrors", flags)
-	ret0, _ := ret[0].([]libvirt.DomainDiskError)
+	ret0, _ := ret[0].([]lv.DomainDiskError)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -771,10 +758,10 @@ func (mr *MockVirDomainMockRecorder) GetDiskErrors(flags any) *gomock.Call {
 }
 
 // GetGuestInfo mocks base method.
-func (m *MockVirDomain) GetGuestInfo(types libvirt.DomainGuestInfoTypes, flags uint32) (*libvirt.DomainGuestInfo, error) {
+func (m *MockVirDomain) GetGuestInfo(types lv.DomainGuestInfoTypes, flags uint32) (*lv.DomainGuestInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetGuestInfo", types, flags)
-	ret0, _ := ret[0].(*libvirt.DomainGuestInfo)
+	ret0, _ := ret[0].(*lv.DomainGuestInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -786,10 +773,10 @@ func (mr *MockVirDomainMockRecorder) GetGuestInfo(types, flags any) *gomock.Call
 }
 
 // GetJobInfo mocks base method.
-func (m *MockVirDomain) GetJobInfo() (*libvirt.DomainJobInfo, error) {
+func (m *MockVirDomain) GetJobInfo() (*lv.DomainJobInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetJobInfo")
-	ret0, _ := ret[0].(*libvirt.DomainJobInfo)
+	ret0, _ := ret[0].(*lv.DomainJobInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -801,10 +788,10 @@ func (mr *MockVirDomainMockRecorder) GetJobInfo() *gomock.Call {
 }
 
 // GetJobStats mocks base method.
-func (m *MockVirDomain) GetJobStats(flags libvirt.DomainGetJobStatsFlags) (*libvirt.DomainJobInfo, error) {
+func (m *MockVirDomain) GetJobStats(flags lv.DomainGetJobStatsFlags) (*lv.DomainJobInfo, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetJobStats", flags)
-	ret0, _ := ret[0].(*libvirt.DomainJobInfo)
+	ret0, _ := ret[0].(*lv.DomainJobInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -816,10 +803,10 @@ func (mr *MockVirDomainMockRecorder) GetJobStats(flags any) *gomock.Call {
 }
 
 // GetLaunchSecurityInfo mocks base method.
-func (m *MockVirDomain) GetLaunchSecurityInfo(flags uint32) (*libvirt.DomainLaunchSecurityParameters, error) {
+func (m *MockVirDomain) GetLaunchSecurityInfo(flags uint32) (*lv.DomainLaunchSecurityParameters, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetLaunchSecurityInfo", flags)
-	ret0, _ := ret[0].(*libvirt.DomainLaunchSecurityParameters)
+	ret0, _ := ret[0].(*lv.DomainLaunchSecurityParameters)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -846,10 +833,10 @@ func (mr *MockVirDomainMockRecorder) GetName() *gomock.Call {
 }
 
 // GetState mocks base method.
-func (m *MockVirDomain) GetState() (libvirt.DomainState, int, error) {
+func (m *MockVirDomain) GetState() (lv.DomainState, int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetState")
-	ret0, _ := ret[0].(libvirt.DomainState)
+	ret0, _ := ret[0].(lv.DomainState)
 	ret1, _ := ret[1].(int)
 	ret2, _ := ret[2].(error)
 	return ret0, ret1, ret2
@@ -877,7 +864,7 @@ func (mr *MockVirDomainMockRecorder) GetUUIDString() *gomock.Call {
 }
 
 // GetXMLDesc mocks base method.
-func (m *MockVirDomain) GetXMLDesc(flags libvirt.DomainXMLFlags) (string, error) {
+func (m *MockVirDomain) GetXMLDesc(flags lv.DomainXMLFlags) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetXMLDesc", flags)
 	ret0, _ := ret[0].(string)
@@ -892,10 +879,10 @@ func (mr *MockVirDomainMockRecorder) GetXMLDesc(flags any) *gomock.Call {
 }
 
 // MemoryStats mocks base method.
-func (m *MockVirDomain) MemoryStats(nrStats, flags uint32) ([]libvirt.DomainMemoryStat, error) {
+func (m *MockVirDomain) MemoryStats(nrStats, flags uint32) ([]lv.DomainMemoryStat, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "MemoryStats", nrStats, flags)
-	ret0, _ := ret[0].([]libvirt.DomainMemoryStat)
+	ret0, _ := ret[0].([]lv.DomainMemoryStat)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -935,7 +922,7 @@ func (mr *MockVirDomainMockRecorder) MigrateStartPostCopy(flags any) *gomock.Cal
 }
 
 // MigrateToURI3 mocks base method.
-func (m *MockVirDomain) MigrateToURI3(arg0 string, arg1 *libvirt.DomainMigrateParameters, arg2 libvirt.DomainMigrateFlags) error {
+func (m *MockVirDomain) MigrateToURI3(arg0 string, arg1 *lv.DomainMigrateParameters, arg2 lv.DomainMigrateFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "MigrateToURI3", arg0, arg1, arg2)
 	ret0, _ := ret[0].(error)
@@ -949,7 +936,7 @@ func (mr *MockVirDomainMockRecorder) MigrateToURI3(arg0, arg1, arg2 any) *gomock
 }
 
 // PinEmulator mocks base method.
-func (m *MockVirDomain) PinEmulator(cpumap []bool, flags libvirt.DomainModificationImpact) error {
+func (m *MockVirDomain) PinEmulator(cpumap []bool, flags lv.DomainModificationImpact) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PinEmulator", cpumap, flags)
 	ret0, _ := ret[0].(error)
@@ -963,7 +950,7 @@ func (mr *MockVirDomainMockRecorder) PinEmulator(cpumap, flags any) *gomock.Call
 }
 
 // PinVcpuFlags mocks base method.
-func (m *MockVirDomain) PinVcpuFlags(vcpu uint, cpuMap []bool, flags libvirt.DomainModificationImpact) error {
+func (m *MockVirDomain) PinVcpuFlags(vcpu uint, cpuMap []bool, flags lv.DomainModificationImpact) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "PinVcpuFlags", vcpu, cpuMap, flags)
 	ret0, _ := ret[0].(error)
@@ -977,7 +964,7 @@ func (mr *MockVirDomainMockRecorder) PinVcpuFlags(vcpu, cpuMap, flags any) *gomo
 }
 
 // Reboot mocks base method.
-func (m *MockVirDomain) Reboot(flags libvirt.DomainRebootFlagValues) error {
+func (m *MockVirDomain) Reboot(flags lv.DomainRebootFlagValues) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Reboot", flags)
 	ret0, _ := ret[0].(error)
@@ -1019,7 +1006,7 @@ func (mr *MockVirDomainMockRecorder) Resume() *gomock.Call {
 }
 
 // Screenshot mocks base method.
-func (m *MockVirDomain) Screenshot(stream *libvirt.Stream, screen, flags uint32) (string, error) {
+func (m *MockVirDomain) Screenshot(stream Stream, screen, flags uint32) (string, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Screenshot", stream, screen, flags)
 	ret0, _ := ret[0].(string)
@@ -1034,7 +1021,7 @@ func (mr *MockVirDomainMockRecorder) Screenshot(stream, screen, flags any) *gomo
 }
 
 // SetLaunchSecurityState mocks base method.
-func (m *MockVirDomain) SetLaunchSecurityState(params *libvirt.DomainLaunchSecurityStateParameters, flags uint32) error {
+func (m *MockVirDomain) SetLaunchSecurityState(params *lv.DomainLaunchSecurityStateParameters, flags uint32) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetLaunchSecurityState", params, flags)
 	ret0, _ := ret[0].(error)
@@ -1048,7 +1035,7 @@ func (mr *MockVirDomainMockRecorder) SetLaunchSecurityState(params, flags any) *
 }
 
 // SetTime mocks base method.
-func (m *MockVirDomain) SetTime(secs int64, nsecs uint, flags libvirt.DomainSetTimeFlags) error {
+func (m *MockVirDomain) SetTime(secs int64, nsecs uint, flags lv.DomainSetTimeFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetTime", secs, nsecs, flags)
 	ret0, _ := ret[0].(error)
@@ -1062,7 +1049,7 @@ func (mr *MockVirDomainMockRecorder) SetTime(secs, nsecs, flags any) *gomock.Cal
 }
 
 // SetUserPassword mocks base method.
-func (m *MockVirDomain) SetUserPassword(user, password string, flags libvirt.DomainSetUserPasswordFlags) error {
+func (m *MockVirDomain) SetUserPassword(user, password string, flags lv.DomainSetUserPasswordFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetUserPassword", user, password, flags)
 	ret0, _ := ret[0].(error)
@@ -1076,7 +1063,7 @@ func (mr *MockVirDomainMockRecorder) SetUserPassword(user, password, flags any) 
 }
 
 // SetVcpusFlags mocks base method.
-func (m *MockVirDomain) SetVcpusFlags(vcpu uint, flags libvirt.DomainVcpuFlags) error {
+func (m *MockVirDomain) SetVcpusFlags(vcpu uint, flags lv.DomainVcpuFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetVcpusFlags", vcpu, flags)
 	ret0, _ := ret[0].(error)
@@ -1090,7 +1077,7 @@ func (mr *MockVirDomainMockRecorder) SetVcpusFlags(vcpu, flags any) *gomock.Call
 }
 
 // ShutdownFlags mocks base method.
-func (m *MockVirDomain) ShutdownFlags(flags libvirt.DomainShutdownFlags) error {
+func (m *MockVirDomain) ShutdownFlags(flags lv.DomainShutdownFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ShutdownFlags", flags)
 	ret0, _ := ret[0].(error)
@@ -1118,7 +1105,7 @@ func (mr *MockVirDomainMockRecorder) Suspend() *gomock.Call {
 }
 
 // UndefineFlags mocks base method.
-func (m *MockVirDomain) UndefineFlags(flags libvirt.DomainUndefineFlagsValues) error {
+func (m *MockVirDomain) UndefineFlags(flags lv.DomainUndefineFlagsValues) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UndefineFlags", flags)
 	ret0, _ := ret[0].(error)
@@ -1132,7 +1119,7 @@ func (mr *MockVirDomainMockRecorder) UndefineFlags(flags any) *gomock.Call {
 }
 
 // UpdateDeviceFlags mocks base method.
-func (m *MockVirDomain) UpdateDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error {
+func (m *MockVirDomain) UpdateDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpdateDeviceFlags", xml, flags)
 	ret0, _ := ret[0].(error)

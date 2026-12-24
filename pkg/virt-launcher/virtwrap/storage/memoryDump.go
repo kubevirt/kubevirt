@@ -26,7 +26,8 @@ import (
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"libvirt.org/go/libvirt"
+
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
@@ -75,7 +76,7 @@ func (m *StorageManager) memoryDump(vmi *v1.VirtualMachineInstance, dumpPath str
 	// cgroup, which for hugepages-backed guests is only the small overhead limit. On slow
 	// storage (e.g. NFS) the pages under writeback cannot be reclaimed and the dump gets
 	// virt-launcher OOM-killed.
-	err = dom.CoreDumpWithFormat(dumpPath, libvirt.DOMAIN_CORE_DUMP_FORMAT_RAW, libvirt.DUMP_MEMORY_ONLY|libvirt.DUMP_BYPASS_CACHE)
+	err = dom.CoreDumpWithFormat(dumpPath, lv.DOMAIN_CORE_DUMP_FORMAT_RAW, lv.DUMP_MEMORY_ONLY|lv.DUMP_BYPASS_CACHE)
 	if err != nil {
 		failed = true
 		reason = fmt.Sprintf("%s: %s", FailedDomainMemoryDump, err)

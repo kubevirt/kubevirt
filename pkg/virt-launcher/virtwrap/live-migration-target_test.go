@@ -31,7 +31,8 @@ import (
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 	api2 "kubevirt.io/client-go/api"
 	"kubevirt.io/client-go/log"
-	"libvirt.org/go/libvirt"
+
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/metadata"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -66,7 +67,7 @@ var _ = Describe("client", func() {
 		os.RemoveAll(shareDir)
 	})
 
-	DescribeTable("Should monitor the end of a migration", func(type1, type2 libvirt.DomainJobType, op1, op2 libvirt.DomainJobOperationType, err error) {
+	DescribeTable("Should monitor the end of a migration", func(type1, type2 lv.DomainJobType, op1, op2 lv.DomainJobOperationType, err error) {
 		var domainJobType = type1
 		var domainJobOperation = op1
 		var domainJobError = err
@@ -76,10 +77,10 @@ var _ = Describe("client", func() {
 		ctrl := gomock.NewController(GinkgoT())
 		mockLibvirt := testing.NewLibvirt(ctrl)
 		mockLibvirt.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(mockLibvirt.VirtDomain, nil).AnyTimes()
-		mockLibvirt.DomainEXPECT().GetJobInfo().DoAndReturn(func() (*libvirt.DomainJobInfo, error) {
+		mockLibvirt.DomainEXPECT().GetJobInfo().DoAndReturn(func() (*lv.DomainJobInfo, error) {
 			lock.Lock()
 			defer lock.Unlock()
-			return &libvirt.DomainJobInfo{
+			return &lv.DomainJobInfo{
 				Type:      domainJobType,
 				Operation: domainJobOperation,
 			}, domainJobError
@@ -110,16 +111,16 @@ var _ = Describe("client", func() {
 			return exists && migrationMetadata.EndTimestamp != nil
 		}).WithPolling(200 * time.Millisecond).WithTimeout(2 * time.Second).Should(BeTrue())
 	},
-		Entry("with a migration then no migration", libvirt.DOMAIN_JOB_BOUNDED, libvirt.DOMAIN_JOB_NONE,
-			libvirt.DOMAIN_JOB_OPERATION_MIGRATION_IN, libvirt.DOMAIN_JOB_OPERATION_UNKNOWN,
+		Entry("with a migration then no migration", lv.DOMAIN_JOB_BOUNDED, lv.DOMAIN_JOB_NONE,
+			lv.DOMAIN_JOB_OPERATION_MIGRATION_IN, lv.DOMAIN_JOB_OPERATION_UNKNOWN,
 			nil),
-		Entry("with an error then no migration", libvirt.DOMAIN_JOB_NONE, libvirt.DOMAIN_JOB_NONE,
-			libvirt.DOMAIN_JOB_OPERATION_UNKNOWN, libvirt.DOMAIN_JOB_OPERATION_UNKNOWN,
+		Entry("with an error then no migration", lv.DOMAIN_JOB_NONE, lv.DOMAIN_JOB_NONE,
+			lv.DOMAIN_JOB_OPERATION_UNKNOWN, lv.DOMAIN_JOB_OPERATION_UNKNOWN,
 			fmt.Errorf("error")),
-		Entry("with a migration then another operation", libvirt.DOMAIN_JOB_BOUNDED, libvirt.DOMAIN_JOB_BOUNDED,
-			libvirt.DOMAIN_JOB_OPERATION_MIGRATION_IN, libvirt.DOMAIN_JOB_OPERATION_BACKUP,
+		Entry("with a migration then another operation", lv.DOMAIN_JOB_BOUNDED, lv.DOMAIN_JOB_BOUNDED,
+			lv.DOMAIN_JOB_OPERATION_MIGRATION_IN, lv.DOMAIN_JOB_OPERATION_BACKUP,
 			nil),
-		Entry("with an error then another operation", libvirt.DOMAIN_JOB_NONE, libvirt.DOMAIN_JOB_BOUNDED,
-			libvirt.DOMAIN_JOB_OPERATION_UNKNOWN, libvirt.DOMAIN_JOB_OPERATION_BACKUP,
+		Entry("with an error then another operation", lv.DOMAIN_JOB_NONE, lv.DOMAIN_JOB_BOUNDED,
+			lv.DOMAIN_JOB_OPERATION_UNKNOWN, lv.DOMAIN_JOB_OPERATION_BACKUP,
 			fmt.Errorf("error")))
 })
