@@ -1599,6 +1599,30 @@ const (
 	// Remove the annotation (or set to a falsy value) to resume normal probe behavior.
 	PauseGuestAgentProbesAnnotation string = "kubevirt.io/pause-guest-agent-probes"
 
+	// ContinuousDirtyRateMetricAnnotation, when set to "true" on a VMI, opts that
+	// VMI into continuous collection of kubevirt_vmi_dirty_rate_bytes_per_second,
+	// and into the dirtyRate category of the virt-handler vmstats API. Collection
+	// is off unless the annotation is present and "true".
+	//
+	// The underlying measurement is libvirt's dirty rate calculation, which runs
+	// QEMU's calc-dirty-rate in page-sampling mode. That mode reads random guest
+	// pages, including pages the guest has never touched, so it is not free: with
+	// THP each read installs the huge zero page over the whole 2 MB region
+	// containing it, and on a host under memory pressure every sampled page that
+	// has been swapped out is faulted back in. Because the metric is collected on
+	// an interval, that cost would otherwise be paid for the lifetime of every
+	// VMI, whether or not it is ever migrated.
+	//
+	// Dirty rate during an actual migration is reported separately by
+	// kubevirt_vmi_migration_dirty_memory_rate_bytes, which is derived from
+	// libvirt's DomainJobInfo and costs nothing extra, so this annotation does
+	// not affect migration observability.
+	//
+	// The annotation is read on every scrape, and is kept in sync from a VM's
+	// spec.template.metadata.annotations to its running VMI, so it can be
+	// toggled on a running VM without a restart.
+	ContinuousDirtyRateMetricAnnotation string = "kubevirt.io/continuous-dirty-rate-metric"
+
 	// AllowAccessClusterServicesNPLabel is a pod label to be set by virt-components to indicate that they require
 	// access to cluster services otherwise blocked by the strict network policy (NP).
 	// This label will be applied to the following virt pods:

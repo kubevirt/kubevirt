@@ -3129,7 +3129,14 @@ func (c *Controller) syncDynamicAnnotationsAndLabelsToVMI(vm *virtv1.VirtualMach
 
 	dynamicLabels := []string{}
 	dynamicLabels = append(dynamicLabels, c.additionalLauncherLabelsSync...)
-	dynamicAnnotations := []string{descheduler.EvictPodAnnotationKeyAlpha, descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction}
+	dynamicAnnotations := []string{
+		descheduler.EvictPodAnnotationKeyAlpha,
+		descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction,
+		// Kept in sync so that dirty rate metric collection can be turned on and
+		// off on a running VM without restarting it; virt-handler reads the
+		// annotation from the VMI on every scrape.
+		virtv1.ContinuousDirtyRateMetricAnnotation,
+	}
 	dynamicAnnotations = append(dynamicAnnotations, c.additionalLauncherAnnotationsSync...)
 
 	syncMap(

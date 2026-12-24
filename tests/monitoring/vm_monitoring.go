@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"time"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -45,6 +46,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
+	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	virtcontroller "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-controller"
 	"kubevirt.io/kubevirt/tests/decorators"
@@ -328,6 +330,10 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 	})
 
 	Context("VM dirty rate metrics", func() {
+		// kubevirt_vmi_dirty_rate_bytes_per_second is only collected for VMIs that
+		// have explicitly opted into dirty rate sampling.
+		dirtyRateOptIn := libvmi.WithAnnotation(v1.ContinuousDirtyRateMetricAnnotation, "true")
+
 		getDirtyRateMetricValue := func(vm *v1.VirtualMachine) float64 {
 			const dirtyRateMetric = "kubevirt_vmi_dirty_rate_bytes_per_second"
 			metricLabels := map[string]string{"name": vm.Name, "namespace": vm.Namespace}
@@ -341,12 +347,54 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 			return metricValue
 		}
 
-		It("should ensure a running VM has dirty rate metrics", func() {
+		It("should ensure an opted-in running VM has dirty rate metrics", func() {
 			vm := createRunningVM(
-				virtClient, libvmifact.NewGuestless(), v1.RunStrategyAlways, false,
+				virtClient, libvmifact.NewGuestless(dirtyRateOptIn), v1.RunStrategyAlways, false,
 			)
 
 			By("Checking that the VM metrics are available")
+			getDirtyRateMetricValue(vm)
+		})
+
+		It("should not report dirty rate metrics for a VM that has not opted in", func() {
+			const dirtyRateMetric = "kubevirt_vmi_dirty_rate_bytes_per_second"
+
+			vm := createRunningVM(virtClient, libvmifact.NewGuestless(), v1.RunStrategyAlways, false)
+			metricLabels := map[string]string{"name": vm.Name, "namespace": vm.Namespace}
+
+			By("Checking that the metric is not reported while the opt-in annotation is absent")
+			const (
+				noMetricTimeout  = 90 * time.Second
+				noMetricInterval = 15 * time.Second
+			)
+			Consistently(func() error {
+				_, err := libmonitoring.GetMetricValueWithLabels(virtClient, dirtyRateMetric, metricLabels)
+				return err
+			}).WithTimeout(noMetricTimeout).WithPolling(noMetricInterval).Should(HaveOccurred(),
+				"dirty rate must not be collected for a VM that did not opt in")
+
+			By("Opting the running VM in and checking that the metric appears without a restart")
+			vm, err := virtClient.VirtualMachine(vm.Namespace).Get(
+				context.Background(), vm.Name, metav1.GetOptions{},
+			)
+			Expect(err).ToNot(HaveOccurred())
+			// Replace the whole map: the template may carry no annotations at all,
+			// in which case adding a single member would have no parent to add to.
+			annotations := maps.Clone(vm.Spec.Template.ObjectMeta.Annotations)
+			if annotations == nil {
+				annotations = map[string]string{}
+			}
+			annotations[v1.ContinuousDirtyRateMetricAnnotation] = "true"
+
+			patchBytes, err := patch.New(
+				patch.WithAdd("/spec/template/metadata/annotations", annotations),
+			).GeneratePayload()
+			Expect(err).ToNot(HaveOccurred())
+			_, err = virtClient.VirtualMachine(vm.Namespace).Patch(
+				context.Background(), vm.Name, k8stypes.JSONPatchType, patchBytes, metav1.PatchOptions{},
+			)
+			Expect(err).ToNot(HaveOccurred())
+
 			getDirtyRateMetricValue(vm)
 		})
 
@@ -359,12 +407,12 @@ var _ = Describe("[sig-monitoring]VM Monitoring", decorators.SigMonitoring, func
 
 			staleVM := createRunningVM(
 				virtClient,
-				libvmifact.NewFedora(libvmi.WithName("stale-vm-"+rand.String(randStrLen))),
+				libvmifact.NewFedora(libvmi.WithName("stale-vm-"+rand.String(randStrLen)), dirtyRateOptIn),
 				v1.RunStrategyOnce, true,
 			)
 			stressedVM := createRunningVM(
 				virtClient,
-				libvmifact.NewFedora(libvmi.WithName("stressed-vm-"+rand.String(randStrLen))),
+				libvmifact.NewFedora(libvmi.WithName("stressed-vm-"+rand.String(randStrLen)), dirtyRateOptIn),
 				v1.RunStrategyOnce, true,
 			)
 

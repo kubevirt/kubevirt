@@ -70,22 +70,50 @@ var _ = Describe("dirty rate metrics", func() {
 	})
 
 	Context("dirty rate collector filtering", func() {
-		It("should only collect from running, non-migrating VMIs", func() {
-			running := api.NewMinimalVMI("running")
+		optedIn := func(name string) *k6tv1.VirtualMachineInstance {
+			vmi := api.NewMinimalVMI(name)
+			if vmi.Annotations == nil {
+				vmi.Annotations = map[string]string{}
+			}
+			vmi.Annotations[k6tv1.ContinuousDirtyRateMetricAnnotation] = "true"
+			return vmi
+		}
+
+		It("should only collect from running, non-migrating, opted-in VMIs", func() {
+			running := optedIn("running")
 			running.Status.Phase = k6tv1.Running
 
-			scheduled := api.NewMinimalVMI("scheduled")
+			scheduled := optedIn("scheduled")
 			scheduled.Status.Phase = k6tv1.Scheduled
 
-			migrating := api.NewMinimalVMI("migrating")
+			migrating := optedIn("migrating")
 			migrating.Status.Phase = k6tv1.Running
 			now := metav1.Now()
 			migrating.Status.MigrationState = &k6tv1.VirtualMachineInstanceMigrationState{StartTimestamp: &now}
 
+			optedOut := api.NewMinimalVMI("opted-out")
+			optedOut.Status.Phase = k6tv1.Running
+
 			rc := &recCollector{}
-			execDomainDirtyRateStatsCollector(rc, []*k6tv1.VirtualMachineInstance{running, scheduled, migrating})
+			execDomainDirtyRateStatsCollector(rc,
+				[]*k6tv1.VirtualMachineInstance{running, scheduled, migrating, optedOut})
 			Expect(rc.collected).To(ConsistOf(HaveField("Name", "running")))
 		})
+
+		DescribeTable("should not collect from a running VMI whose opt-in annotation is",
+			func(value string) {
+				vmi := api.NewMinimalVMI("vmi")
+				vmi.Status.Phase = k6tv1.Running
+				vmi.Annotations = map[string]string{k6tv1.ContinuousDirtyRateMetricAnnotation: value}
+
+				rc := &recCollector{}
+				execDomainDirtyRateStatsCollector(rc, []*k6tv1.VirtualMachineInstance{vmi})
+				Expect(rc.collected).To(BeEmpty())
+			},
+			Entry("false", "false"),
+			Entry("empty", ""),
+			Entry("any other value", "yes"),
+		)
 	})
 })
 

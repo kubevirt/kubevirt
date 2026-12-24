@@ -204,9 +204,12 @@ var _ = Describe("VMIStatsSkipReason", func() {
 })
 
 var _ = Describe("DirtyRateSkipReason", func() {
+	optInAnnotations := map[string]string{k6tv1.ContinuousDirtyRateMetricAnnotation: "true"}
+
 	It("skips a VMI with an active migration", func() {
 		now := metav1.Now()
 		vmi := &k6tv1.VirtualMachineInstance{
+			Annotations: optInAnnotations,
 			Status: k6tv1.VirtualMachineInstanceStatus{
 				Phase: k6tv1.Running,
 				MigrationState: &k6tv1.VirtualMachineInstanceMigrationState{
@@ -225,6 +228,7 @@ var _ = Describe("DirtyRateSkipReason", func() {
 			{},
 		} {
 			vmi := &k6tv1.VirtualMachineInstance{
+				Annotations: optInAnnotations,
 				Status: k6tv1.VirtualMachineInstanceStatus{
 					Phase:          k6tv1.Running,
 					MigrationState: state,
@@ -234,4 +238,23 @@ var _ = Describe("DirtyRateSkipReason", func() {
 			Expect(VMIStatsSkipReason(vmi)).To(BeEmpty())
 		}
 	})
+
+	DescribeTable("skips a VMI that has not opted in", func(annotations map[string]string) {
+		vmi := &k6tv1.VirtualMachineInstance{
+			Annotations: annotations,
+			Status:      k6tv1.VirtualMachineInstanceStatus{Phase: k6tv1.Running},
+		}
+		Expect(DirtyRateSkipReason(vmi)).To(ContainSubstring("set the kubevirt.io/continuous-dirty-rate-metric annotation"))
+		// The opt-in governs dirty rate only; the other stats are unaffected.
+		Expect(VMIStatsSkipReason(vmi)).To(BeEmpty())
+	},
+		Entry("with no annotations at all", nil),
+		Entry("with the annotation absent", map[string]string{"kubevirt.io/domain": "vmi"}),
+		Entry("with the annotation set to false",
+			map[string]string{k6tv1.ContinuousDirtyRateMetricAnnotation: "false"}),
+		Entry("with the annotation set to an empty value",
+			map[string]string{k6tv1.ContinuousDirtyRateMetricAnnotation: ""}),
+		Entry("with the annotation set to a non-boolean value",
+			map[string]string{k6tv1.ContinuousDirtyRateMetricAnnotation: "yes"}),
+	)
 })

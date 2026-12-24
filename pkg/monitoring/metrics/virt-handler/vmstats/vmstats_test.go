@@ -219,12 +219,34 @@ var _ = Describe("VMStats handler", func() {
 
 	It("should refuse dirty rate collection for a VMI with an active migration", func() {
 		enableFeatureGate()
-		Expect(vmiStore.Add(migratingVMI("default", "migrating-vm"))).To(Succeed())
+		Expect(vmiStore.Add(dirtyRateOptedIn(migratingVMI("default", "migrating-vm")))).To(Succeed())
 
 		recorder := makeRequest(`{"vmis":{"default/migrating-vm":{"dirtyRate":{}}}}`)
 		Expect(recorder.Code).To(Equal(http.StatusOK))
 		Expect(recorder.Body.String()).To(MatchJSON(
 			`{"default/migrating-vm":{"error":"dirty rate calculation conflicts with an active migration"}}`,
+		))
+	})
+
+	It("should refuse dirty rate collection for a VMI that has not opted in", func() {
+		enableFeatureGate()
+		Expect(vmiStore.Add(runningVMI("default", "opted-out-vm"))).To(Succeed())
+
+		recorder := makeRequest(`{"vmis":{"default/opted-out-vm":{"dirtyRate":{}}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(
+			fmt.Sprintf(`{"default/opted-out-vm":{"error":%q}}`, dirtyRateNotEnabledReason),
+		))
+	})
+
+	It("should still collect other commands for a VMI that has not opted into dirty rate", func() {
+		enableFeatureGate()
+		Expect(vmiStore.Add(runningVMI("default", "opted-out-vm"))).To(Succeed())
+
+		recorder := makeRequest(`{"vmis":{"default/opted-out-vm":{"domainStats":{},"dirtyRate":{}}}}`)
+		Expect(recorder.Code).To(Equal(http.StatusOK))
+		Expect(recorder.Body.String()).To(MatchJSON(
+			`{"default/opted-out-vm":{"error":"stats not available: VMI socket not found or busy"}}`,
 		))
 	})
 
@@ -281,15 +303,67 @@ var _ = Describe("VMStats handler", func() {
 var _ = Describe("PrepareVMStatsCollection", func() {
 	migratingVMI := func() *v1.VirtualMachineInstance {
 		now := metav1.Now()
-		return &v1.VirtualMachineInstance{
+		return dirtyRateOptedIn(&v1.VirtualMachineInstance{
 			Status: v1.VirtualMachineInstanceStatus{
 				Phase: v1.Running,
 				MigrationState: &v1.VirtualMachineInstanceMigrationState{
 					StartTimestamp: &now,
 				},
 			},
+		})
+	}
+
+	optedOutVMI := func() *v1.VirtualMachineInstance {
+		return &v1.VirtualMachineInstance{
+			Status: v1.VirtualMachineInstanceStatus{Phase: v1.Running},
 		}
 	}
+
+	It("drops only dirty rate when the VMI has not opted in and keeps the other commands", func() {
+		req := &cmdv1.VMStatsRequest{
+			DomainStats: &cmdv1.DomainStatsRequest{},
+			DirtyRate:   &cmdv1.DirtyRateRequest{},
+		}
+
+		collect, skipped, vmiErr := vmstats.PrepareVMStatsCollection(optedOutVMI(), req)
+
+		Expect(vmiErr).To(BeEmpty())
+		Expect(skipped).To(Equal(map[string]string{stats.DirtyRateKey: dirtyRateNotEnabledReason}))
+		Expect(collect.DirtyRate).To(BeNil())
+		Expect(collect.DomainStats).ToNot(BeNil())
+	})
+
+	It("reports a VMI error when dirty rate is the only requested command and the VMI has not opted in", func() {
+		req := &cmdv1.VMStatsRequest{DirtyRate: &cmdv1.DirtyRateRequest{}}
+
+		collect, skipped, vmiErr := vmstats.PrepareVMStatsCollection(optedOutVMI(), req)
+
+		Expect(collect).To(BeNil())
+		Expect(skipped).To(BeEmpty())
+		Expect(vmiErr).To(Equal(dirtyRateNotEnabledReason))
+	})
+
+	It("keeps dirty rate for an opted-in VMI that is not migrating", func() {
+		req := &cmdv1.VMStatsRequest{DirtyRate: &cmdv1.DirtyRateRequest{}}
+
+		collect, skipped, vmiErr := vmstats.PrepareVMStatsCollection(
+			dirtyRateOptedIn(optedOutVMI()), req,
+		)
+
+		Expect(vmiErr).To(BeEmpty())
+		Expect(skipped).To(BeEmpty())
+		Expect(collect.DirtyRate).ToNot(BeNil())
+	})
+
+	It("does not require the opt-in for commands other than dirty rate", func() {
+		req := &cmdv1.VMStatsRequest{DomainStats: &cmdv1.DomainStatsRequest{}}
+
+		collect, skipped, vmiErr := vmstats.PrepareVMStatsCollection(optedOutVMI(), req)
+
+		Expect(vmiErr).To(BeEmpty())
+		Expect(skipped).To(BeEmpty())
+		Expect(collect.DomainStats).ToNot(BeNil())
+	})
 
 	It("drops only dirty rate during an active migration and keeps the other commands", func() {
 		req := &cmdv1.VMStatsRequest{
@@ -360,6 +434,19 @@ func migratingVMI(namespace, name string) *v1.VirtualMachineInstance {
 		},
 	}
 }
+
+// dirtyRateOptedIn marks vmi as having opted into dirty rate measurement, which
+// is a precondition for any dirty rate collection.
+func dirtyRateOptedIn(vmi *v1.VirtualMachineInstance) *v1.VirtualMachineInstance {
+	if vmi.Annotations == nil {
+		vmi.Annotations = map[string]string{}
+	}
+	vmi.Annotations[v1.ContinuousDirtyRateMetricAnnotation] = "true"
+	return vmi
+}
+
+const dirtyRateNotEnabledReason = "dirty rate calculation is not enabled for this VMI, " +
+	"set the kubevirt.io/continuous-dirty-rate-metric annotation to \"true\" to enable it"
 
 var _ = Describe("ParseVMStatsRequestBody", func() {
 	parse := func(body string) (*vmstats.VMStatsRequestBody, error) {
