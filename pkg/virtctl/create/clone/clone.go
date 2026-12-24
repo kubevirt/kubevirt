@@ -22,6 +22,7 @@ package clone
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -122,7 +123,8 @@ func NewCommand() *cobra.Command {
 func withNewMacAddresses(c *createClone, cloneSpec *cloneSpec) error {
 	const expectedMacParts = 2
 	for _, param := range c.newMacAddresses {
-		splitParam := strings.Split(param, ":")
+		// split at the first ":" only, the address itself may be colon separated
+		splitParam := strings.SplitN(param, ":", expectedMacParts)
 		if len(splitParam) != expectedMacParts {
 			return fmt.Errorf("newMacAddress parameter %s is invalid: exactly one ':' is expected. For example: 'interface0:address0'", param)
 		}
@@ -133,6 +135,12 @@ func withNewMacAddresses(c *createClone, cloneSpec *cloneSpec) error {
 		}
 		if newAddress == "" {
 			return fmt.Errorf("newMacAddress parameter %s has empty address name", param)
+		}
+
+		if strings.Contains(newAddress, ":") {
+			if _, err := net.ParseMAC(newAddress); err != nil {
+				return fmt.Errorf("newMacAddress parameter %s is invalid: %w", param, err)
+			}
 		}
 
 		if cloneSpec.NewMacAddresses == nil {
@@ -177,7 +185,7 @@ func (c *createClone) usage() string {
   {{ProgramName}} create clone --source-name sourceVM --template-annotation-filter '*' --template-annotation-filter '!some/key'
 
   # Create a manifest for a clone with new MAC addresses:
-  {{ProgramName}} create clone --source-name sourceVM --new-mac-address interface1:00-11-22 --new-mac-address interface2:00-11-33
+  {{ProgramName}} create clone --source-name sourceVM --new-mac-address interface1:02:00:00:00:00:01 --new-mac-address interface2:02-00-00-00-00-02
 
   # Create a manifest for a clone with new SMBIOS serial:
   {{ProgramName}} create clone --source-name sourceVM --new-smbios-serial "new-serial"
