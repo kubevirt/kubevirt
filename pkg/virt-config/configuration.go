@@ -519,12 +519,15 @@ func validateConfig(config *v1.KubeVirtConfiguration) error {
 	}
 
 	// set default network interface
-	switch config.NetworkConfiguration.NetworkInterface {
-	case "", string(v1.BridgeInterface), string(v1.DeprecatedSlirpInterface), string(v1.MasqueradeInterface):
-		break
-	default:
-		return fmt.Errorf("invalid default-network-interface in config: %v", config.NetworkConfiguration.NetworkInterface)
-	}
+	return ValidateDefaultNetworkInterface(config.NetworkConfiguration.NetworkInterface)
+}
 
-	return nil
+// ValidateDefaultNetworkInterface validates the cluster-wide defaultNetworkInterface setting.
+func ValidateDefaultNetworkInterface(networkInterface string) error {
+	switch networkInterface {
+	case "", string(v1.BridgeInterface), string(v1.DeprecatedSlirpInterface), string(v1.MasqueradeInterface):
+		return nil
+	default:
+		return fmt.Errorf("invalid default-network-interface in config: %v", networkInterface)
+	}
 }
