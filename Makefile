@@ -50,7 +50,16 @@ bazel-test:
 gen-proto:
 	hack/dockerized "DOCKER_PREFIX=${DOCKER_PREFIX} DOCKER_TAG=${DOCKER_TAG} IMAGE_PULL_POLICY=${IMAGE_PULL_POLICY} VERBOSITY=${VERBOSITY} ./hack/gen-proto.sh"
 
+# Set KUBEVIRT_GENERATE_INCREMENTAL=true to skip generate-full when nothing
+# changed since the last successful run (see hack/generate-incremental.sh).
+ifeq ($(KUBEVIRT_GENERATE_INCREMENTAL),true)
 generate:
+	./hack/generate-incremental.sh
+else
+generate: generate-full
+endif
+
+generate-full:
 	hack/dockerized hack/build-ginkgo.sh
 	hack/dockerized "DOCKER_PREFIX=${DOCKER_PREFIX} DOCKER_TAG=${DOCKER_TAG} IMAGE_PULL_POLICY=${IMAGE_PULL_POLICY} VERBOSITY=${VERBOSITY} ./hack/generate.sh"
 	SYNC_VENDOR=true hack/dockerized "./hack/bazel-generate.sh && hack/bazel-fmt.sh"
@@ -64,7 +73,7 @@ generate:
 # check verify-generate.sh runs afterwards; it is kept because it fails faster
 # and with a precise hint on how to refresh the map. Running it as the first
 # prerequisite relies on make executing prerequisites serially and in order.
-generate-verify: docs-map-verify generate
+generate-verify: docs-map-verify generate-full
 	./hack/verify-generate.sh
 	./hack/check-for-binaries.sh
 
@@ -293,6 +302,7 @@ rpm-mirror-checker:
 	go-test-cache-save \
 	go-all \
 	bazel-generate \
+	generate-full \
 	bazel-build \
 	bazel-build-images \
 	bazel-push-images \
