@@ -1847,7 +1847,7 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 	shouldStart := !vmi.IsRunning() && !vmi.IsFinal()
 
 	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
-		if err := storage.PrepareChangedBlockTrackingOverlays(vmi, c); err != nil {
+		if err := storage.PrepareChangedBlockTrackingOverlays(vmi, c, domState); err != nil {
 			logger.Reason(err).Error("failed to prepare CBT overlays")
 			return nil, err
 		}
