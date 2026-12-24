@@ -15,6 +15,7 @@ go_library(
     deps = [
         "//pkg/apimachinery/patch:go_default_library",
         "//pkg/defaults:go_default_library",
+        "//pkg/defaults/pcie:go_default_library",
         "//pkg/instancetype/webhooks/vm:go_default_library",
         "//pkg/pointer:go_default_library",
         "//pkg/storage/virtiofs:go_default_library",

@@ -31,7 +31,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 )
 
 func LookupVolumeTargetPath(vmi *v1.VirtualMachineInstance, volumeName string) string {
@@ -48,12 +48,12 @@ func WaitForCBTEnabled(virtClient kubecli.KubevirtClient, namespace, name string
 	Eventually(func() v1.ChangedBlockTrackingState {
 		vm, err := virtClient.VirtualMachine(namespace).Get(context.Background(), name, metav1.GetOptions{})
 		Expect(err).ShouldNot(HaveOccurred())
-		return cbt.CBTState(vm.Status.ChangedBlockTracking)
+		return cbtpaths.CBTState(vm.Status.ChangedBlockTracking)
 	}, 3*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingEnabled))
 
 	Eventually(func() v1.ChangedBlockTrackingState {
 		vmi, err := virtClient.VirtualMachineInstance(namespace).Get(context.Background(), name, metav1.GetOptions{})
 		Expect(err).ShouldNot(HaveOccurred())
-		return cbt.CBTState(vmi.Status.ChangedBlockTracking)
+		return cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)
 	}, 1*time.Minute, 3*time.Second).Should(Equal(v1.ChangedBlockTrackingEnabled))
 }

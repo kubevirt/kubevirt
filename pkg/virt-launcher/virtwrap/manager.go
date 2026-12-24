@@ -45,7 +45,7 @@ import (
 	"syscall"
 	"time"
 
-	"kubevirt.io/kubevirt/pkg/defaults"
+	"kubevirt.io/kubevirt/pkg/defaults/pcie"
 	drautil "kubevirt.io/kubevirt/pkg/dra"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device/hostdevice/dra"
@@ -67,7 +67,7 @@ import (
 
 	cloudinit "kubevirt.io/kubevirt/pkg/cloud-init"
 	"kubevirt.io/kubevirt/pkg/config"
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/downwardmetrics"
 	ephemeraldisk "kubevirt.io/kubevirt/pkg/ephemeral-disk"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
@@ -82,7 +82,7 @@ import (
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	"kubevirt.io/kubevirt/pkg/storage/disksize"
 	"kubevirt.io/kubevirt/pkg/storage/emptydisk"
@@ -1820,7 +1820,7 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		return nil, err
 	}
 
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+	if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 		if err := storage.ApplyChangedBlockTracking(vmi, c); err != nil {
 			logger.Reason(err).Error("failed to apply CBT")
 			return nil, err
@@ -1907,7 +1907,7 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 	if liveSpecErr != nil {
 		logger.Reason(liveSpecErr).Warning("Parsing post-sync domain XML failed.")
 	} else {
-		if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+		if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 			if err := storage.ReconcileChangedBlockTrackingOverlays(vmi, liveSpec); err != nil {
 				logger.Reason(err).Error("failed to reconcile CBT overlays")
 				return nil, err
@@ -2117,7 +2117,7 @@ func (l *LibvirtDomainManager) allocateHotplugPorts(
 ) (cli.VirDomain, error) {
 	logger := log.Log.Object(vmi)
 
-	if !defaults.SupportsPCIeHotplug(&vmi.Spec) {
+	if !pcie.SupportsPCIeHotplug(&vmi.Spec) {
 		logger.Infof("Skipping hotplug port allocation: spec does not support PCIe topology")
 		return l.setDomainSpecWithHooks(vmi, domainSpec)
 	}
@@ -2538,7 +2538,7 @@ func (l *LibvirtDomainManager) ResetVMI(vmi *v1.VirtualMachineInstance) error {
 
 func (l *LibvirtDomainManager) SoftRebootVMI(vmi *v1.VirtualMachineInstance) error {
 	domainRebootFlagValues := libvirt.DOMAIN_REBOOT_GUEST_AGENT
-	condManager := controller.NewVirtualMachineInstanceConditionManager()
+	condManager := vmicondition.NewManager()
 	if !condManager.HasConditionWithStatus(vmi, v1.VirtualMachineInstanceAgentConnected, k8sv1.ConditionTrue) {
 		if features := vmi.Spec.Domain.Features; features != nil && features.ACPI.Enabled != nil && !(*features.ACPI.Enabled) {
 			err := fmt.Errorf("VMI neither have the agent connected nor the ACPI feature enabled")

@@ -30,6 +30,7 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 )
@@ -171,7 +172,7 @@ func aggregateDataVolumesConditions(vmiCopy *v1.VirtualMachineInstance, dvs []*c
 		dvsReadyCondition.Message = "Not all of the VMI's DVs are ready"
 	}
 
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	vmiConditions.UpdateCondition(vmiCopy, &dvsReadyCondition)
 }
 

@@ -76,6 +76,7 @@ import (
 	"kubevirt.io/virt-template-api/core/v1beta1"
 	templateclient "kubevirt.io/virt-template-client-go/virttemplate"
 
+	"kubevirt.io/kubevirt/pkg/controller/index"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
 
@@ -87,12 +88,6 @@ const (
 	*/
 	OperatorLabel    = kubev1.ManagedByLabel + " in (" + kubev1.ManagedByLabelOperatorValue + "," + kubev1.ManagedByLabelOperatorOldValue + " )"
 	NotOperatorLabel = kubev1.ManagedByLabel + " notin (" + kubev1.ManagedByLabelOperatorValue + "," + kubev1.ManagedByLabelOperatorOldValue + " )"
-)
-
-const (
-	ByVMINameIndex      = "byVMIName"
-	ByMigrationUIDIndex = "byMigrationUID"
-	UnfinishedIndex     = "unfinished"
 )
 
 var unexpectedObjectError = errors.New("unexpected object")
@@ -563,27 +558,27 @@ func (f *kubeInformerFactory) VirtualMachinePreset() cache.SharedIndexInformer {
 func GetVirtualMachineInstanceMigrationInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		ByVMINameIndex: func(obj interface{}) ([]string, error) {
+		index.ByVMINameIndex: func(obj interface{}) ([]string, error) {
 			migration, ok := obj.(*kubev1.VirtualMachineInstanceMigration)
 			if !ok {
 				return nil, nil
 			}
 			return []string{fmt.Sprintf("%s/%s", migration.Namespace, migration.Spec.VMIName)}, nil
 		},
-		ByMigrationUIDIndex: func(obj interface{}) ([]string, error) {
+		index.ByMigrationUIDIndex: func(obj interface{}) ([]string, error) {
 			migration, ok := obj.(*kubev1.VirtualMachineInstanceMigration)
 			if !ok {
 				return nil, nil
 			}
 			return []string{string(migration.UID)}, nil
 		},
-		UnfinishedIndex: func(obj interface{}) ([]string, error) {
+		index.UnfinishedIndex: func(obj interface{}) ([]string, error) {
 			migration, ok := obj.(*kubev1.VirtualMachineInstanceMigration)
 			if !ok {
 				return nil, nil
 			}
 			if !migration.IsFinal() {
-				return []string{UnfinishedIndex}, nil
+				return []string{index.UnfinishedIndex}, nil
 			}
 			return nil, nil
 		},

@@ -29,6 +29,7 @@ import (
 
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmistatus "kubevirt.io/kubevirt/pkg/libvmi/status"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-controller"
@@ -509,7 +510,7 @@ var _ = Describe("Workload Updater", func() {
 				),
 			)
 
-			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &condition)
+			vmicondition.NewManager().UpdateCondition(vmi, &condition)
 
 			Expect(controller.doesRequireMigration(vmi)).To(BeTrue())
 		})
@@ -666,7 +667,7 @@ var _ = Describe("Workload Updater", func() {
 			queue := testutils.NewMockWorkQueue(controller.queue)
 			controller.queue = queue
 
-			manager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+			manager := vmicondition.NewManager()
 			withVolumesChangeCondition := func(base *v1.VirtualMachineInstance, status k8sv1.ConditionStatus, reason string) *v1.VirtualMachineInstance {
 				vmi := base.DeepCopy()
 				manager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
@@ -699,7 +700,7 @@ var _ = Describe("Workload Updater", func() {
 				Type:   v1.VirtualMachineInstanceVolumesChange,
 				Status: k8sv1.ConditionTrue,
 			}
-			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &condition)
+			vmicondition.NewManager().UpdateCondition(vmi, &condition)
 			pod := newLauncherPodForVMI(vmi)
 			kv := newKubeVirt(1)
 			kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
@@ -725,7 +726,7 @@ var _ = Describe("Workload Updater", func() {
 	DescribeTable("should set correct priority to the migration object", func(condition *v1.VirtualMachineInstanceCondition, expectedPriority string) {
 		vmi := newVirtualMachineInstance("testvm", true, "madeup")
 		if condition != nil {
-			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, condition)
+			vmicondition.NewManager().UpdateCondition(vmi, condition)
 		}
 		pod := newLauncherPodForVMI(vmi)
 		kv := newKubeVirt(1)

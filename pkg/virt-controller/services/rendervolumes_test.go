@@ -14,7 +14,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmistatus "kubevirt.io/kubevirt/pkg/libvmi/status"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/util"
 )
 
@@ -332,12 +332,12 @@ var _ = Describe("Container spec renderer", func() {
 			expectedMount := k8sv1.VolumeMount{
 				Name:      "vm-state",
 				ReadOnly:  false,
-				MountPath: cbt.PathForCBT(vmi),
-				SubPath:   cbt.CBTDirName,
+				MountPath: cbtpaths.PathForCBT(vmi),
+				SubPath:   cbtpaths.CBTDirName,
 			}
 
 			Expect(vsr.Mounts()).NotTo(ContainElement(expectedMount))
-			Expect(vsr.Mounts()).NotTo(ContainElement(HaveField("SubPath", cbt.BackupNBDSubPath)))
+			Expect(vsr.Mounts()).NotTo(ContainElement(HaveField("SubPath", cbtpaths.BackupNBDSubPath)))
 		})
 
 		It("should mount the vm state volume and CBT subpath when ChangedBlockTracking is initializing in VMI status", func() {
@@ -363,8 +363,8 @@ var _ = Describe("Container spec renderer", func() {
 			expectedMount := k8sv1.VolumeMount{
 				Name:      "vm-state",
 				ReadOnly:  false,
-				MountPath: cbt.PathForCBT(vmi),
-				SubPath:   cbt.CBTDirName,
+				MountPath: cbtpaths.PathForCBT(vmi),
+				SubPath:   cbtpaths.CBTDirName,
 			}
 
 			Expect(vsr.Mounts()).To(ContainElement(expectedMount))
@@ -372,8 +372,8 @@ var _ = Describe("Container spec renderer", func() {
 			expectedNBDMount := k8sv1.VolumeMount{
 				Name:      "vm-state",
 				ReadOnly:  false,
-				MountPath: cbt.PathForBackupNBD(vmi),
-				SubPath:   cbt.BackupNBDSubPath,
+				MountPath: cbtpaths.PathForBackupNBD(vmi),
+				SubPath:   cbtpaths.BackupNBDSubPath,
 			}
 
 			Expect(vsr.Mounts()).To(ContainElement(expectedNBDMount))
@@ -389,12 +389,12 @@ var _ = Describe("Container spec renderer", func() {
 			expectedMount := k8sv1.VolumeMount{
 				Name:      "vm-state",
 				ReadOnly:  false,
-				MountPath: cbt.PathForCBT(vmi),
-				SubPath:   cbt.CBTDirName,
+				MountPath: cbtpaths.PathForCBT(vmi),
+				SubPath:   cbtpaths.CBTDirName,
 			}
 
 			Expect(vsr.Mounts()).To(ContainElement(expectedMount))
-			Expect(vsr.Mounts()).NotTo(ContainElement(HaveField("SubPath", cbt.BackupNBDSubPath)))
+			Expect(vsr.Mounts()).NotTo(ContainElement(HaveField("SubPath", cbtpaths.BackupNBDSubPath)))
 		})
 	})
 

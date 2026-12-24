@@ -57,6 +57,7 @@ import (
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	backup "kubevirt.io/kubevirt/pkg/storage/cbt"
 	cbt "kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	exportapi "kubevirt.io/kubevirt/pkg/storage/export/export"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/velero"
@@ -729,7 +730,7 @@ var _ = Describe(SIG("Backup", func() {
 
 		pvcName := backendstorage.CurrentPVCName(vmi)
 		Expect(pvcName).ToNot(BeEmpty(), "Backend storage PVC name should not be empty")
-		cbtOverlayPath := cbt.GetQCOW2OverlayBackendPath(vm.Spec.Template.Spec.Volumes[0].Name, storagetypes.PVCNameFromVirtVolume(&vm.Spec.Template.Spec.Volumes[0]))
+		cbtOverlayPath := cbtpaths.GetQCOW2OverlayBackendPath(vm.Spec.Template.Spec.Volumes[0].Name, storagetypes.PVCNameFromVirtVolume(&vm.Spec.Template.Spec.Volumes[0]))
 
 		err = virtClient.VirtualMachine(vm.Namespace).Stop(context.Background(), vm.Name, &v1.StopOptions{})
 		Expect(err).ToNot(HaveOccurred())

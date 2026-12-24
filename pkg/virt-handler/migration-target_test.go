@@ -54,10 +54,11 @@ import (
 	"kubevirt.io/kubevirt/pkg/checkpoint"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	virtcache "kubevirt.io/kubevirt/pkg/virt-handler/cache"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
@@ -356,7 +357,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 	})
 
 	It("should hotplug memory in post-migration when target pod has the required conditions", func() {
-		conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		conditionManager := vmicondition.NewManager()
 
 		initialMemory := resource.MustParse("512Mi")
 		requestedMemory := resource.MustParse("1Gi")
@@ -395,7 +396,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 	})
 
 	It("should not hotplug memory if target pod does not have enough memory", func() {
-		conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		conditionManager := vmicondition.NewManager()
 
 		initialMemory := resource.MustParse("512Mi")
 		requestedMemory := resource.MustParse("1Gi")
@@ -429,7 +430,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 	})
 
 	It("should set HotMemoryChange condition to False if memory hotplug fails", func() {
-		conditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+		conditionManager := vmicondition.NewManager()
 
 		initialMemory := resource.MustParse("512Mi")
 		requestedMemory := resource.MustParse("1Gi")
@@ -686,7 +687,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		vmi.Labels[v1.MigrationTargetNodeNameLabel] = host
 		vmi.Status.Interfaces = make([]v1.VirtualMachineInstanceNetworkInterface, 0)
 		// Set CBT to Enabled before migration
-		cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+		cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 		vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
 			TargetNode:                     host,
 			TargetNodeAddress:              "127.0.0.1:12345",
@@ -718,7 +719,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(updatedVMI.Status.MigrationState.Completed).To(BeTrue())
 		// CBT should be set to Initializing to trigger checkpoint redefinition
-		Expect(cbt.CBTState(updatedVMI.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingInitializing))
+		Expect(cbtpaths.CBTState(updatedVMI.Status.ChangedBlockTracking)).To(Equal(v1.ChangedBlockTrackingInitializing))
 	})
 
 	It("should signal target pod to early exit on failed migration", func() {

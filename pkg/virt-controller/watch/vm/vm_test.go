@@ -44,10 +44,12 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	instancetypecontroller "kubevirt.io/kubevirt/pkg/instancetype/controller/vm"
 	"kubevirt.io/kubevirt/pkg/instancetype/revision"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/storage/snapshotoverlay"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/testutils"
@@ -2793,7 +2795,7 @@ var _ = Describe("VirtualMachine", func() {
 		})
 
 		unmarkReady := func(vmi *v1.VirtualMachineInstance) {
-			virtcontroller.NewVirtualMachineInstanceConditionManager().RemoveCondition(vmi, v1.VirtualMachineInstanceConditionType(k8sv1.PodReady))
+			vmicondition.NewManager().RemoveCondition(vmi, v1.VirtualMachineInstanceConditionType(k8sv1.PodReady))
 		}
 
 		DescribeTable("should add ready condition when VMI exists", func(setup func(vmi *v1.VirtualMachineInstance), status k8sv1.ConditionStatus) {
@@ -2831,7 +2833,7 @@ var _ = Describe("VirtualMachine", func() {
 			vm, vmi := watchtesting.DefaultVirtualMachine(true)
 			virtcontroller.NewVirtualMachineConditionManager().RemoveCondition(vm, v1.VirtualMachineReady)
 
-			cm := virtcontroller.NewVirtualMachineInstanceConditionManager()
+			cm := vmicondition.NewManager()
 			cmVM := virtcontroller.NewVirtualMachineConditionManager()
 
 			addCondList := []v1.VirtualMachineInstanceConditionType{
@@ -3439,8 +3441,8 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(err).To(Succeed())
 
 					// Verify states
-					Expect(cbt.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
-					Expect(cbt.CBTState(vmi.Status.ChangedBlockTracking)).To(Equal(expectedVMIState))
+					Expect(cbtpaths.CBTState(vm.Status.ChangedBlockTracking)).To(Equal(expectedVMState))
+					Expect(cbtpaths.CBTState(vmi.Status.ChangedBlockTracking)).To(Equal(expectedVMIState))
 				},
 				Entry("when IncrementalBackup FG is disabled",
 					false,
@@ -5513,7 +5515,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent:   &guestMemory,
 						GuestRequested: &guestMemory,
 					}
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5567,7 +5569,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestRequested: &guestMemory,
 					}
 
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5597,7 +5599,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent: &guestMemory,
 					}
 					vmi.Spec.Architecture = "amd64"
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5626,7 +5628,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent: &guestMemory,
 					}
 					vmi.Spec.Architecture = "amd64"
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5651,7 +5653,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent: &guestMemory,
 					}
 					vmi.Spec.Architecture = "amd64"
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5678,7 +5680,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent: &guestMemory,
 					}
 					vmi.Spec.Architecture = "amd64"
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5722,7 +5724,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent: &guestMemory,
 					}
 					vmi.Spec.Architecture = "amd64"
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5769,7 +5771,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestAtBoot:  &guestMemory,
 						GuestCurrent: &guestMemory,
 					}
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionTrue,
@@ -5813,7 +5815,7 @@ var _ = Describe("VirtualMachine", func() {
 						GuestCurrent: &guestMemory,
 					}
 
-					vmiCondManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+					vmiCondManager := vmicondition.NewManager()
 					vmiCondManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 						Type:   v1.VirtualMachineInstanceIsMigratable,
 						Status: k8sv1.ConditionFalse,
@@ -6116,7 +6118,7 @@ var _ = Describe("VirtualMachine", func() {
 
 							vmi = &v1.VirtualMachineInstance{}
 							Expect(json.Unmarshal(obj, vmi)).To(Succeed())
-							Expect(virtcontroller.NewVirtualMachineInstanceConditionManager().GetCondition(vmi,
+							Expect(vmicondition.NewManager().GetCondition(vmi,
 								v1.VirtualMachineInstanceVolumesChange)).Should(
 								gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
 									"Type":    Equal(v1.VirtualMachineInstanceVolumesChange),

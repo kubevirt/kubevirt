@@ -37,7 +37,7 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 )
@@ -135,7 +135,7 @@ func ValidateVolumes(vmi *virtv1.VirtualMachineInstance, vm *virtv1.VirtualMachi
 	if vm == nil {
 		return fmt.Errorf("cannot validate the migrated volumes for an empty VM")
 	}
-	if controller.NewVirtualMachineInstanceConditionManager().
+	if vmicondition.NewManager().
 		HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceOverlaySnapshotActive, k8sv1.ConditionTrue) {
 		return fmt.Errorf("cannot migrate the volumes of %s/%s, its disks are on snapshot overlays", vmi.Namespace, vmi.Name)
 	}
@@ -271,7 +271,7 @@ func cancelVolumeMigration(clientset kubecli.KubevirtClient, vmi *virtv1.Virtual
 		return fmt.Errorf("vmi is empty")
 	}
 	log.Log.V(2).Object(vmi).Infof("Cancel volume migration")
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	vmiCopy := vmi.DeepCopy()
 	vmiConditions.UpdateCondition(vmiCopy, &virtv1.VirtualMachineInstanceCondition{
 		Type:               virtv1.VirtualMachineInstanceVolumesChange,
@@ -302,7 +302,7 @@ func cancelVolumeMigration(clientset kubecli.KubevirtClient, vmi *virtv1.Virtual
 
 // IsVolumeMigrating checks the VMI condition for volume migration
 func IsVolumeMigrating(vmi *virtv1.VirtualMachineInstance) bool {
-	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi,
+	return vmicondition.NewManager().HasConditionWithStatus(vmi,
 		virtv1.VirtualMachineInstanceVolumesChange, k8sv1.ConditionTrue)
 }
 
@@ -552,7 +552,7 @@ func SetVolumesChangeCondition(clientset kubecli.KubevirtClient, vmi *virtv1.Vir
 		return fmt.Errorf("vmi is empty")
 	}
 	vmiCopy := vmi.DeepCopy()
-	controller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmiCopy, &virtv1.VirtualMachineInstanceCondition{
+	vmicondition.NewManager().UpdateCondition(vmiCopy, &virtv1.VirtualMachineInstanceCondition{
 		Type:               virtv1.VirtualMachineInstanceVolumesChange,
 		LastTransitionTime: metav1.Now(),
 		Status:             status,
@@ -567,7 +567,7 @@ func UnsetVolumeChangeCondition(clientset kubecli.KubevirtClient, vmi *virtv1.Vi
 		return fmt.Errorf("vmi is empty")
 	}
 	vmiCopy := vmi.DeepCopy()
-	controller.NewVirtualMachineInstanceConditionManager().RemoveCondition(vmiCopy,
+	vmicondition.NewManager().RemoveCondition(vmiCopy,
 		virtv1.VirtualMachineInstanceVolumesChange)
 	return patchConditions(clientset, vmi, vmiCopy)
 }
