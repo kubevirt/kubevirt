@@ -27,6 +27,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -471,10 +472,10 @@ type LocalDevices struct {
 }
 
 // finds by vendor and product
-func (l *LocalDevices) find(vendor, product int) *USBDevice {
+func (l *LocalDevices) find(vendor, product int, taken []*USBDevice) *USBDevice {
 	if devices, exist := l.devices[vendor]; exist {
 		for _, local := range devices {
-			if local.Product == product {
+			if local.Product == product && !slices.Contains(taken, local) {
 				return local
 			}
 		}
@@ -516,7 +517,7 @@ func (l *LocalDevices) fetch(selectors []v1.USBSelector) ([]*USBDevice, bool) {
 			return nil, false
 		}
 
-		local := l.find(vendor, product)
+		local := l.find(vendor, product, usbdevs)
 		if local == nil {
 			return nil, false
 		}
