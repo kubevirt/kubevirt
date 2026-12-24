@@ -287,39 +287,32 @@ func reconcileQCOW2OverlaysInDir(cbtDir string, desiredPaths sets.Set[string]) e
 	})
 }
 
-func ApplyChangedBlockTracking(vmi *v1.VirtualMachineInstance, c *convertertypes.ConverterContext) error {
-	logger := log.Log.Object(vmi)
-	applyCBTMap := make(map[string]string)
-
-	// create overlay for every disk supporting changedBlockTracking
+func ChangedBlockTrackingOverlayPaths(vmi *v1.VirtualMachineInstance) map[string]string {
+	paths := make(map[string]string)
 	for _, volume := range vmi.Spec.Volumes {
-		volumeName := volume.Name
-		logger.V(3).Infof("Creating QCOW2 overlay for %+v", volume)
+		if cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+			paths[volume.Name] = cbt.GetQCOW2OverlayPath(vmi, &volume)
+		}
+	}
+	return paths
+}
+
+func PrepareChangedBlockTrackingOverlays(vmi *v1.VirtualMachineInstance, c *convertertypes.ConverterContext) error {
+	for _, volume := range vmi.Spec.Volumes {
 		if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
-			logger.V(3).Infof("SKIP Creating QCOW2 overlay for %s", volume.Name)
 			continue
 		}
 
-		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
-		logger.V(3).Infof("QCOW2 overlay path is %s", overlayPath)
-
-		hotplugStatus, isHotplug := c.HotplugVolumes[volumeName]
-
+		hotplugStatus, isHotplug := c.HotplugVolumes[volume.Name]
 		if !shouldCreateQCOW2Overlay(vmi, isHotplug, hotplugStatus.Phase) {
-			applyCBTMap[volumeName] = overlayPath
 			continue
 		}
 
-		isBlock := c.IsBlockPVC[volumeName] || c.IsBlockDV[volumeName]
-		imagePath := volumepath.Image(volumeName, isBlock, isHotplug)
-
-		err := CreateQCOW2Overlay(overlayPath, imagePath)
-		if err != nil {
+		isBlock := c.IsBlockPVC[volume.Name] || c.IsBlockDV[volume.Name]
+		imagePath := volumepath.Image(volume.Name, isBlock, isHotplug)
+		if err := CreateQCOW2Overlay(cbt.GetQCOW2OverlayPath(vmi, &volume), imagePath); err != nil {
 			return err
 		}
-		applyCBTMap[volumeName] = overlayPath
 	}
-
-	c.ApplyCBT = applyCBTMap
 	return nil
 }

@@ -1724,6 +1724,9 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 		}
 
 		c.HotplugVolumes = hotplugVolumes
+		if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+			c.ApplyCBT = storage.ChangedBlockTrackingOverlayPaths(vmi)
+		}
 		c.SRIOVDevices = sriovDevices
 
 		genericHostDevices, err := generic.CreateHostDevices(vmi.Spec.Domain.Devices.HostDevices)
@@ -1814,17 +1817,10 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		return nil, err
 	}
 
-	// Must run before ApplyChangedBlockTracking, which could otherwise wipe cbt/ after overlay creation.
+	// Must run before PrepareChangedBlockTrackingOverlays, which could otherwise wipe cbt/ after overlay creation.
 	if err := l.prepareVMStateLayout(vmi, domain); err != nil {
 		logger.Reason(err).Error("failed to prepare VMState layout")
 		return nil, err
-	}
-
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
-		if err := storage.ApplyChangedBlockTracking(vmi, c); err != nil {
-			logger.Reason(err).Error("failed to apply CBT")
-			return nil, err
-		}
 	}
 
 	if err := converter.Convert_v1_VirtualMachineInstance_To_api_Domain(vmi, domain, c); err != nil {
@@ -1849,6 +1845,13 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		}
 	}
 	shouldStart := !vmi.IsRunning() && !vmi.IsFinal()
+
+	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+		if err := storage.PrepareChangedBlockTrackingOverlays(vmi, c); err != nil {
+			logger.Reason(err).Error("failed to prepare CBT overlays")
+			return nil, err
+		}
+	}
 
 	if dom == nil {
 		dom, err = l.createVirDomain(domain, vmi, options)
