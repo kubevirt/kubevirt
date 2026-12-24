@@ -57,6 +57,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/util/hardware"
 	"kubevirt.io/kubevirt/pkg/util/migrations"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/virt-controller/services"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	containerdisk "kubevirt.io/kubevirt/pkg/virt-handler/container-disk"
 	hotplugvolume "kubevirt.io/kubevirt/pkg/virt-handler/hotplug-disk"
@@ -1010,7 +1011,8 @@ func (c *MigrationTargetController) hotplugMemory(vmi *v1.VirtualMachineInstance
 		}
 	}
 
-	requiredMemory.Add(*vmi.Spec.Domain.Resources.Requests.Memory())
+	// The target pod must hold the guest's memory as virt-controller renders it for the VMI
+	requiredMemory.Add(services.MemoryRequest(vmi, c.clusterConfig.GetMemoryOvercommit()))
 
 	if podMemReq.Cmp(requiredMemory) < 0 {
 		vmiConditions.RemoveCondition(vmi, v1.VirtualMachineInstanceMemoryChange)
