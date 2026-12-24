@@ -24,6 +24,29 @@ import (
 )
 
 var _ = Describe("Defaults", func() {
+	It("should resolve VM architecture without supplying a default-stack machine", func() {
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+		vm := libvmi.NewVirtualMachine(libvmi.New())
+
+		defaults.SetVirtualMachineCoreDefaults(vm, clusterConfig, nil)
+		Expect(vm.Spec.Template.Spec.Architecture).To(Equal(runtime.GOARCH))
+		Expect(vm.Spec.Template.Spec.Domain.Machine).To(BeNil())
+
+		defaults.SetVirtualMachineDefaultStackDefaults(vm, clusterConfig)
+		Expect(vm.Spec.Template.Spec.Domain.Machine).NotTo(BeNil())
+		Expect(vm.Spec.Template.Spec.Domain.Machine.Type).To(Equal(clusterConfig.GetMachineType(runtime.GOARCH)))
+	})
+
+	It("should preserve an explicit machine type across both defaulting layers", func() {
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+		vm := libvmi.NewVirtualMachine(libvmi.New())
+		vm.Spec.Template.Spec.Domain.Machine = &v1.Machine{Type: "provider-machine"}
+
+		defaults.SetVirtualMachineCoreDefaults(vm, clusterConfig, nil)
+		defaults.SetVirtualMachineDefaultStackDefaults(vm, clusterConfig)
+		Expect(vm.Spec.Template.Spec.Domain.Machine.Type).To(Equal("provider-machine"))
+	})
+
 	DescribeTable("should preserve block multi-queue settings during defaulting",
 		func(setting, expected *bool) {
 			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
