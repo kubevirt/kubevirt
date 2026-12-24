@@ -108,8 +108,10 @@ func (c *DisruptionBudgetController) updateMigration(_, curr any) {
 	}
 
 	vmi := &virtv1.VirtualMachineInstance{
-		Namespace: vmim.GetNamespace(),
-		Name:      vmim.Spec.VMIName,
+		ObjectMeta: v1.ObjectMeta{
+			Namespace: vmim.GetNamespace(),
+			Name:      vmim.Spec.VMIName,
+		},
 	}
 	c.enqueueVirtualMachine(vmi)
 }
@@ -299,9 +301,11 @@ func (c *DisruptionBudgetController) resolveControllerRef(namespace string, cont
 	}
 
 	return &virtv1.VirtualMachineInstance{
-		Name:      controllerRef.Name,
-		Namespace: namespace,
-		UID:       controllerRef.UID,
+		ObjectMeta: v1.ObjectMeta{
+			Name:      controllerRef.Name,
+			Namespace: namespace,
+			UID:       controllerRef.UID,
+		},
 	}
 }
 

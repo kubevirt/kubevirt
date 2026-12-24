@@ -279,10 +279,12 @@ func CreateControllerRevision(vm *virtv1.VirtualMachine, object runtime.Object) 
 	metaObj.SetManagedFields(nil)
 
 	return &appsv1.ControllerRevision{
-		Name:            revisionName,
-		Namespace:       vm.Namespace,
-		OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, virtv1.VirtualMachineGroupVersionKind)},
-		Labels:          revisionLabels,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:            revisionName,
+			Namespace:       vm.Namespace,
+			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, virtv1.VirtualMachineGroupVersionKind)},
+			Labels:          revisionLabels,
+		},
 		Data: runtime.RawExtension{
 			Object: obj,
 		},

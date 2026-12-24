@@ -338,8 +338,10 @@ func GenerateNewMigration(vmi *virtv1.VirtualMachineInstance, key string) *virtv
 		virtv1.EvacuationMigrationAnnotation: key,
 	}
 	mig := &virtv1.VirtualMachineInstanceMigration{
-		Annotations:  annotations,
-		GenerateName: "kubevirt-evacuation-",
+		ObjectMeta: v1.ObjectMeta{
+			Annotations:  annotations,
+			GenerateName: "kubevirt-evacuation-",
+		},
 		Spec: virtv1.VirtualMachineInstanceMigrationSpec{
 			VMIName: vmi.Name,
 		},

@@ -246,15 +246,15 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 					*v1.DefaultPodNetwork(),
 					v1.Network{
 						Name: secondHotpluggedIfaceName,
-						Multus: &v1.MultusNetwork{
+						NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{
 							NetworkName: nadName,
-						},
+						}},
 					},
 					v1.Network{
 						Name: ifaceName,
-						Multus: &v1.MultusNetwork{
+						NetworkSource: v1.NetworkSource{Multus: &v1.MultusNetwork{
 							NetworkName: nadName,
-						},
+						}},
 					},
 				),
 			)

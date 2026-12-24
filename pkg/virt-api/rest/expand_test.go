@@ -35,6 +35,7 @@ import (
 	"go.uber.org/mock/gomock"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	k8smetav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
@@ -83,8 +84,10 @@ var _ = Describe("Instancetype expansion subresources", func() {
 		virtClient.EXPECT().VirtualMachinePreference(vmNamespace).Return(fakeInstancetypeClients.VirtualMachinePreferences(vmNamespace)).AnyTimes()
 
 		kv := &v1.KubeVirt{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
+			ObjectMeta: k8smetav1.ObjectMeta{
+				Name:      "kubevirt",
+				Namespace: "kubevirt",
+			},
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -104,9 +107,11 @@ var _ = Describe("Instancetype expansion subresources", func() {
 		response.SetRequestAccepts(restful.MIME_JSON)
 
 		vm = &v1.VirtualMachine{
-			TypeMeta:  metav1.TypeMeta{},
-			Name:      vmName,
-			Namespace: vmNamespace,
+			TypeMeta: metav1.TypeMeta{},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      vmName,
+				Namespace: vmNamespace,
+			},
 			Spec: v1.VirtualMachineSpec{
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: v1.VirtualMachineInstanceSpec{
@@ -164,9 +169,13 @@ var _ = Describe("Instancetype expansion subresources", func() {
 
 		DescribeTable("should expand instancetype and preference within VM", func(instancetypeKind, preferenceKind string) {
 			clusterInstancetype := &instancetypev1beta1.VirtualMachineClusterInstancetype{
-				Kind:       "VirtualMachineClusterInstancetype",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				Name:       "test-cluster-instancetype",
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachineClusterInstancetype",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-cluster-instancetype",
+				},
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{
 						Guest: uint32(2),
@@ -185,9 +194,13 @@ var _ = Describe("Instancetype expansion subresources", func() {
 			}
 
 			clusterPreference := &instancetypev1beta1.VirtualMachineClusterPreference{
-				Kind:       "VirtualMachineClusterPreference",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				Name:       "test-cluster-preference",
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachineClusterPreference",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-cluster-preference",
+				},
 				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 					CPU: &instancetypev1beta1.CPUPreferences{
 						PreferredCPUTopology: pointer.P(instancetypev1beta1.Cores),
@@ -232,9 +245,13 @@ var _ = Describe("Instancetype expansion subresources", func() {
 
 		DescribeTable("should fail, if there is a conflict when applying instancetype", func(kind string) {
 			clusterInstancetype := &instancetypev1beta1.VirtualMachineClusterInstancetype{
-				Kind:       "VirtualMachineClusterInstancetype",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				Name:       "test-cluster-instancetype",
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachineClusterInstancetype",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-cluster-instancetype",
+				},
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{
 						Guest: uint32(2),
@@ -294,10 +311,14 @@ var _ = Describe("Instancetype expansion subresources", func() {
 
 		DescribeTable("should expand namespace-scoped instancetype and preference within VM", func(instancetypeKind, preferenceKind string) {
 			namespacedInstancetype := &instancetypev1beta1.VirtualMachineInstancetype{
-				Kind:       "VirtualMachineInstancetype",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				Name:       "test-instancetype",
-				Namespace:  vmNamespace,
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachineInstancetype",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-instancetype",
+					Namespace: vmNamespace,
+				},
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{
 						Guest: uint32(2),
@@ -316,10 +337,14 @@ var _ = Describe("Instancetype expansion subresources", func() {
 			}
 
 			namespacedPreference := &instancetypev1beta1.VirtualMachinePreference{
-				Kind:       "VirtualMachinePreference",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				Name:       "test-preference",
-				Namespace:  vmNamespace,
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachinePreference",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-preference",
+					Namespace: vmNamespace,
+				},
 				Spec: instancetypev1beta1.VirtualMachinePreferenceSpec{
 					CPU: &instancetypev1beta1.CPUPreferences{
 						PreferredCPUTopology: pointer.P(instancetypev1beta1.Cores),
@@ -360,10 +385,14 @@ var _ = Describe("Instancetype expansion subresources", func() {
 
 		DescribeTable("should fail, if there is a conflict when applying namespace-scoped instancetype", func(kind string) {
 			namespacedInstancetype := &instancetypev1beta1.VirtualMachineInstancetype{
-				Kind:       "VirtualMachineInstancetype",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-				Name:       "test-instancetype",
-				Namespace:  vmNamespace,
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachineInstancetype",
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-instancetype",
+					Namespace: vmNamespace,
+				},
 				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 					CPU: instancetypev1beta1.CPUInstancetype{
 						Guest: uint32(2),

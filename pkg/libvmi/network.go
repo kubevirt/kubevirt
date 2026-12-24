@@ -154,8 +154,10 @@ func WithState(state kvirtv1.InterfaceState) InterfaceOption {
 func MultusNetwork(name, nadName string) *kvirtv1.Network {
 	return &kvirtv1.Network{
 		Name: name,
-		Multus: &kvirtv1.MultusNetwork{
-			NetworkName: nadName,
+		NetworkSource: kvirtv1.NetworkSource{
+			Multus: &kvirtv1.MultusNetwork{
+				NetworkName: nadName,
+			},
 		},
 	}
 }
@@ -164,9 +166,11 @@ func MultusNetwork(name, nadName string) *kvirtv1.Network {
 func DRANetwork(name, claimName, requestName string) *kvirtv1.Network {
 	return &kvirtv1.Network{
 		Name: name,
-		ResourceClaim: &kvirtv1.ClaimRequest{
-			ClaimName:   claimName,
-			RequestName: requestName,
+		NetworkSource: kvirtv1.NetworkSource{
+			ResourceClaim: &kvirtv1.ClaimRequest{
+				ClaimName:   claimName,
+				RequestName: requestName,
+			},
 		},
 	}
 }
@@ -174,8 +178,8 @@ func DRANetwork(name, claimName, requestName string) *kvirtv1.Network {
 // PodNetwork returns a pod Network with the given name.
 func PodNetwork(name string) *kvirtv1.Network {
 	return &kvirtv1.Network{
-		Name: name,
-		Pod:  &kvirtv1.PodNetwork{},
+		Name:          name,
+		NetworkSource: kvirtv1.NetworkSource{Pod: &kvirtv1.PodNetwork{}},
 	}
 }
 

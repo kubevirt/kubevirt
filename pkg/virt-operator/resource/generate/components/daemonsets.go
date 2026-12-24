@@ -95,12 +95,16 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 	podTemplateSpec.Annotations["openshift.io/required-scc"] = "kubevirt-handler"
 
 	daemonset := &appsv1.DaemonSet{
-		APIVersion: "apps/v1",
-		Kind:       "DaemonSet",
-		Namespace:  config.GetNamespace(),
-		Name:       VirtHandlerName,
-		Labels: map[string]string{
-			virtv1.AppLabel: VirtHandlerName,
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "apps/v1",
+			Kind:       "DaemonSet",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: config.GetNamespace(),
+			Name:      VirtHandlerName,
+			Labels: map[string]string{
+				virtv1.AppLabel: VirtHandlerName,
+			},
 		},
 		Spec: appsv1.DaemonSetSpec{
 			UpdateStrategy: appsv1.DaemonSetUpdateStrategy{
@@ -275,26 +279,30 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 
 	container.LivenessProbe = &corev1.Probe{
 		FailureThreshold: 3,
-		HTTPGet: &corev1.HTTPGetAction{
-			Scheme: corev1.URISchemeHTTPS,
-			Port: intstr.IntOrString{
-				Type:   intstr.Int,
-				IntVal: 8443,
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Scheme: corev1.URISchemeHTTPS,
+				Port: intstr.IntOrString{
+					Type:   intstr.Int,
+					IntVal: 8443,
+				},
+				Path: "/healthz",
 			},
-			Path: "/healthz",
 		},
 		InitialDelaySeconds: 15,
 		TimeoutSeconds:      10,
 		PeriodSeconds:       45,
 	}
 	container.ReadinessProbe = &corev1.Probe{
-		HTTPGet: &corev1.HTTPGetAction{
-			Scheme: corev1.URISchemeHTTPS,
-			Port: intstr.IntOrString{
-				Type:   intstr.Int,
-				IntVal: 8443,
+		ProbeHandler: corev1.ProbeHandler{
+			HTTPGet: &corev1.HTTPGetAction{
+				Scheme: corev1.URISchemeHTTPS,
+				Port: intstr.IntOrString{
+					Type:   intstr.Int,
+					IntVal: 8443,
+				},
+				Path: "/healthz",
 			},
-			Path: "/healthz",
 		},
 		InitialDelaySeconds: 15,
 		TimeoutSeconds:      10,
@@ -335,8 +343,10 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 		})
 		pod.Volumes = append(pod.Volumes, corev1.Volume{
 			Name: volume.name,
-			HostPath: &corev1.HostPathVolumeSource{
-				Path: volume.path,
+			VolumeSource: corev1.VolumeSource{
+				HostPath: &corev1.HostPathVolumeSource{
+					Path: volume.path,
+				},
 			},
 		})
 	}
@@ -360,18 +370,24 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 		directoryOrCreate := corev1.HostPathDirectoryOrCreate
 		pod.Volumes = append(pod.Volumes, corev1.Volume{
 			Name: prVolumeName,
-			HostPath: &corev1.HostPathVolumeSource{
-				Path: reservation.GetPrHelperSocketDir(),
-				Type: &directoryOrCreate,
+			VolumeSource: corev1.VolumeSource{
+				HostPath: &corev1.HostPathVolumeSource{
+					Path: reservation.GetPrHelperSocketDir(),
+					Type: &directoryOrCreate,
+				},
 			}}, corev1.Volume{
 			Name: devDirVol,
-			HostPath: &corev1.HostPathVolumeSource{
-				Path: "/dev",
+			VolumeSource: corev1.VolumeSource{
+				HostPath: &corev1.HostPathVolumeSource{
+					Path: "/dev",
+				},
 			}}, corev1.Volume{
 			Name: etcMultipath,
-			HostPath: &corev1.HostPathVolumeSource{
-				Path: "/etc/multipath",
-				Type: pointer.P(corev1.HostPathDirectoryOrCreate),
+			VolumeSource: corev1.VolumeSource{
+				HostPath: &corev1.HostPathVolumeSource{
+					Path: "/etc/multipath",
+					Type: pointer.P(corev1.HostPathDirectoryOrCreate),
+				},
 			}})
 		pod.Containers = append(pod.Containers, RenderPrHelperContainer(prHelperImage, config.GetImagePullPolicy()))
 	}

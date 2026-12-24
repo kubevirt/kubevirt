@@ -30,6 +30,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"k8s.io/apimachinery/pkg/api/resource"
 
@@ -54,7 +55,7 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 
 	BeforeEach(func() {
 		vmi = &v1.VirtualMachineInstance{
-			Name: "test-vmi",
+			ObjectMeta: metav1.ObjectMeta{Name: "test-vmi"},
 			Spec: v1.VirtualMachineInstanceSpec{
 				Domain: v1.DomainSpec{
 					Resources: v1.ResourceRequirements{
@@ -177,13 +178,13 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 		},
 			Entry("with hostDEV", v1.Devices{HostDevices: []v1.HostDevice{{Name: "test"}}}),
 			Entry("with GPU", v1.Devices{GPUs: []v1.GPU{{Name: "test"}}}),
-			Entry("with SRIOV", v1.Devices{Interfaces: []v1.Interface{{Name: "test", SRIOV: &v1.InterfaceSRIOV{}}}}),
+			Entry("with SRIOV", v1.Devices{Interfaces: []v1.Interface{{Name: "test", InterfaceBindingMethod: v1.InterfaceBindingMethod{SRIOV: &v1.InterfaceSRIOV{}}}}}),
 		)
 	})
 
 	When("the vmi has a downward metrics volume", func() {
 		BeforeEach(func() {
-			vmi.Spec.Volumes = []v1.Volume{{DownwardMetrics: &v1.DownwardMetricsVolumeSource{}}}
+			vmi.Spec.Volumes = []v1.Volume{{VolumeSource: v1.VolumeSource{DownwardMetrics: &v1.DownwardMetricsVolumeSource{}}}}
 		})
 		It("should add downwardMetrics overhead", func() {
 			expected := resource.NewScaledQuantity(0, resource.Kilo)
@@ -211,9 +212,9 @@ var _ = Describe("GetMemoryOverhead calculation", func() {
 			overhead := kvm.NewKvmHypervisorBackend().GetMemoryOverhead(vmi, "amd64", nil)
 			Expect(overhead.Value()).To(BeEquivalentTo(expected.Value()))
 		},
-			Entry("with livenessProbe only", &v1.Probe{Exec: &k8sv1.ExecAction{}}, nil, resource.MustParse("110Mi")),
-			Entry("with readinessProbe only", nil, &v1.Probe{Exec: &k8sv1.ExecAction{}}, resource.MustParse("110Mi")),
-			Entry("with both readinessProbe adn livenessProbe", &v1.Probe{Exec: &k8sv1.ExecAction{}}, &v1.Probe{Exec: &k8sv1.ExecAction{}}, resource.MustParse("120Mi")),
+			Entry("with livenessProbe only", &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, nil, resource.MustParse("110Mi")),
+			Entry("with readinessProbe only", nil, &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, resource.MustParse("110Mi")),
+			Entry("with both readinessProbe adn livenessProbe", &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, &v1.Probe{Handler: v1.Handler{Exec: &k8sv1.ExecAction{}}}, resource.MustParse("120Mi")),
 		)
 	})
 

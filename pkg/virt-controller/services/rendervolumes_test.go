@@ -54,8 +54,10 @@ var _ = Describe("Container spec renderer", func() {
 		BeforeEach(func() {
 			ephemeralVolumeOption := v1.Volume{
 				Name: ephemeralVolumeName,
-				Ephemeral: &v1.EphemeralVolumeSource{
-					PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{},
+				VolumeSource: v1.VolumeSource{
+					Ephemeral: &v1.EphemeralVolumeSource{
+						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{},
+					},
 				},
 			}
 
@@ -86,8 +88,10 @@ var _ = Describe("Container spec renderer", func() {
 				append(
 					defaultVolumes(),
 					k8sv1.Volume{
-						Name:                  ephemeralVolumeName,
-						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{},
+						Name: ephemeralVolumeName,
+						VolumeSource: k8sv1.VolumeSource{
+							PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{},
+						},
 					})))
 		})
 
@@ -110,9 +114,11 @@ var _ = Describe("Container spec renderer", func() {
 		BeforeEach(func() {
 			hostDisk := v1.Volume{
 				Name: hostDiskName,
-				HostDisk: &v1.HostDisk{
-					Path: hostDiskPath,
-					Type: expectedHostDiskType,
+				VolumeSource: v1.VolumeSource{
+					HostDisk: &v1.HostDisk{
+						Path: hostDiskPath,
+						Type: expectedHostDiskType,
+					},
 				},
 			}
 
@@ -142,10 +148,11 @@ var _ = Describe("Container spec renderer", func() {
 					defaultVolumes(),
 					k8sv1.Volume{
 						Name: hostDiskName,
-						HostPath: &k8sv1.HostPathVolumeSource{
-							Type: &expectedHostPathType,
-							Path: hostDiskPath[:strings.LastIndex(hostDiskPath, "/")],
-						},
+						VolumeSource: k8sv1.VolumeSource{
+							HostPath: &k8sv1.HostPathVolumeSource{
+								Type: &expectedHostPathType,
+								Path: hostDiskPath[:strings.LastIndex(hostDiskPath, "/")],
+							}},
 					})))
 		})
 
@@ -164,9 +171,11 @@ var _ = Describe("Container spec renderer", func() {
 		BeforeEach(func() {
 			cloudInitConfig := v1.Volume{
 				Name: cloudInitDriveName,
-				CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{
-					UserDataSecretRef:    &k8sv1.LocalObjectReference{Name: userData},
-					NetworkDataSecretRef: &k8sv1.LocalObjectReference{Name: networkData},
+				VolumeSource: v1.VolumeSource{
+					CloudInitConfigDrive: &v1.CloudInitConfigDriveSource{
+						UserDataSecretRef:    &k8sv1.LocalObjectReference{Name: userData},
+						NetworkDataSecretRef: &k8sv1.LocalObjectReference{Name: networkData},
+					},
 				},
 			}
 
@@ -214,12 +223,16 @@ var _ = Describe("Container spec renderer", func() {
 					defaultVolumes(),
 					k8sv1.Volume{
 						Name: "pepitos-drive-udata",
-						Secret: &k8sv1.SecretVolumeSource{
-							SecretName: "break-dancing-flamingo",
+						VolumeSource: k8sv1.VolumeSource{
+							Secret: &k8sv1.SecretVolumeSource{
+								SecretName: "break-dancing-flamingo",
+							},
 						}}, k8sv1.Volume{
 						Name: "pepitos-drive-ndata",
-						Secret: &k8sv1.SecretVolumeSource{
-							SecretName: "hoooonk.hooooonk",
+						VolumeSource: k8sv1.VolumeSource{
+							Secret: &k8sv1.SecretVolumeSource{
+								SecretName: "hoooonk.hooooonk",
+							},
 						}})))
 		})
 
@@ -236,9 +249,9 @@ var _ = Describe("Container spec renderer", func() {
 		BeforeEach(func() {
 			dataVolume := v1.Volume{
 				Name: dataVolumeName,
-				DataVolume: &v1.DataVolumeSource{
+				VolumeSource: v1.VolumeSource{DataVolume: &v1.DataVolumeSource{
 					Name: dataVolumeName,
-				},
+				}},
 			}
 
 			pvcStore := &cache.FakeCustomStore{
@@ -268,8 +281,10 @@ var _ = Describe("Container spec renderer", func() {
 					defaultVolumes(),
 					k8sv1.Volume{
 						Name: dataVolumeName,
-						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: dataVolumeName,
+						VolumeSource: k8sv1.VolumeSource{
+							PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+								ClaimName: dataVolumeName,
+							},
 						},
 					})))
 		})
@@ -286,8 +301,10 @@ var _ = Describe("Container spec renderer", func() {
 
 		BeforeEach(func() {
 			downwardAPIVolume := v1.Volume{
-				Name:        downwardAPIVolumeName,
-				DownwardAPI: &v1.DownwardAPIVolumeSource{}}
+				Name: downwardAPIVolumeName,
+				VolumeSource: v1.VolumeSource{
+					DownwardAPI: &v1.DownwardAPIVolumeSource{},
+				}}
 
 			disk := v1.Disk{Name: downwardAPIVolumeName}
 
@@ -312,8 +329,10 @@ var _ = Describe("Container spec renderer", func() {
 				append(
 					defaultVolumes(),
 					k8sv1.Volume{
-						Name:        downwardAPIVolumeName,
-						DownwardAPI: &k8sv1.DownwardAPIVolumeSource{},
+						Name: downwardAPIVolumeName,
+						VolumeSource: k8sv1.VolumeSource{
+							DownwardAPI: &k8sv1.DownwardAPIVolumeSource{},
+						},
 					})))
 		})
 
@@ -353,9 +372,11 @@ var _ = Describe("Container spec renderer", func() {
 
 			expectedVolume := k8sv1.Volume{
 				Name: "vm-state",
-				PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: backendStoragePVC,
-					ReadOnly:  false,
+				VolumeSource: k8sv1.VolumeSource{
+					PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: backendStoragePVC,
+						ReadOnly:  false,
+					},
 				},
 			}
 			Expect(vsr.Volumes()).To(ContainElement(expectedVolume))
@@ -443,26 +464,26 @@ func vmiDiskPath(volumeName string) string {
 func defaultVolumes() []k8sv1.Volume {
 	return []k8sv1.Volume{
 		{
-			Name:     "private",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "private",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		}, {
-			Name:     "public",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "public",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		}, {
-			Name:     "sockets",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "sockets",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		}, {
-			Name:     "virt-bin-share-dir",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "virt-bin-share-dir",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		}, {
-			Name:     "libvirt-runtime",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "libvirt-runtime",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		}, {
-			Name:     "ephemeral-disks",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "ephemeral-disks",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		}, {
-			Name:     "container-disks",
-			EmptyDir: &k8sv1.EmptyDirVolumeSource{},
+			Name:         "container-disks",
+			VolumeSource: k8sv1.VolumeSource{EmptyDir: &k8sv1.EmptyDirVolumeSource{}},
 		},
 	}
 }

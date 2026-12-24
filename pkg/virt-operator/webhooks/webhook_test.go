@@ -29,9 +29,11 @@ var _ = Describe("Webhook", func() {
 	BeforeEach(func() {
 		ctrl := gomock.NewController(GinkgoT())
 		kv := &v1.KubeVirt{
-			Name:      "kubevirt",
-			Namespace: "test",
-			Status:    v1.KubeVirtStatus{Phase: v1.KubeVirtPhaseDeployed},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "kubevirt",
+				Namespace: "test",
+			},
+			Status: v1.KubeVirtStatus{Phase: v1.KubeVirtPhaseDeployed},
 		}
 		fakeClient = kubevirtfake.NewSimpleClientset(kv)
 		kubeCli := kubecli.NewMockKubevirtClient(ctrl)
@@ -69,7 +71,7 @@ var _ = Describe("Webhook", func() {
 		})
 
 		It("should deny the deletion if a VMI exists", func() {
-			_, err := fakeClient.KubevirtV1().VirtualMachineInstances(k8sv1.NamespaceDefault).Create(context.TODO(), &v1.VirtualMachineInstance{Name: "vmi"}, metav1.CreateOptions{})
+			_, err := fakeClient.KubevirtV1().VirtualMachineInstances(k8sv1.NamespaceDefault).Create(context.TODO(), &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "vmi"}}, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
 			response := admitter.Admit(context.Background(), &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{Namespace: "test", Name: "kubevirt"}})
@@ -77,7 +79,7 @@ var _ = Describe("Webhook", func() {
 		})
 
 		It("should deny the deletion if a VM exists", func() {
-			_, err := fakeClient.KubevirtV1().VirtualMachines(k8sv1.NamespaceDefault).Create(context.TODO(), &v1.VirtualMachine{Name: "vm"}, metav1.CreateOptions{})
+			_, err := fakeClient.KubevirtV1().VirtualMachines(k8sv1.NamespaceDefault).Create(context.TODO(), &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: "vm"}}, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
 			response := admitter.Admit(context.Background(), &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{Namespace: "test", Name: "kubevirt"}})
@@ -85,7 +87,7 @@ var _ = Describe("Webhook", func() {
 		})
 
 		It("should deny the deletion if a VMIRS exists", func() {
-			_, err := fakeClient.KubevirtV1().VirtualMachineInstanceReplicaSets(k8sv1.NamespaceDefault).Create(context.TODO(), &v1.VirtualMachineInstanceReplicaSet{Name: "rs"}, metav1.CreateOptions{})
+			_, err := fakeClient.KubevirtV1().VirtualMachineInstanceReplicaSets(k8sv1.NamespaceDefault).Create(context.TODO(), &v1.VirtualMachineInstanceReplicaSet{ObjectMeta: metav1.ObjectMeta{Name: "rs"}}, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
 			response := admitter.Admit(context.Background(), &admissionv1.AdmissionReview{Request: &admissionv1.AdmissionRequest{Namespace: "test", Name: "kubevirt"}})

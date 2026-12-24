@@ -54,9 +54,11 @@ var _ = Describe("syncPCITopologyAnnotationsToVM", func() {
 			},
 		}
 		vmi := &v1.VirtualMachineInstance{
-			Annotations: map[string]string{
-				v1.PciTopologyVersionAnnotation:    v1.PciTopologyVersionV2,
-				v1.PciInterfaceSlotCountAnnotation: "8",
+			ObjectMeta: metav1.ObjectMeta{
+				Annotations: map[string]string{
+					v1.PciTopologyVersionAnnotation:    v1.PciTopologyVersionV2,
+					v1.PciInterfaceSlotCountAnnotation: "8",
+				},
 			},
 		}
 
@@ -72,8 +74,10 @@ var _ = Describe("syncPCITopologyAnnotationsToVM", func() {
 			},
 		}
 		vmi := &v1.VirtualMachineInstance{
-			Annotations: map[string]string{
-				v1.PciTopologyVersionAnnotation: v1.PciTopologyVersionV3,
+			ObjectMeta: metav1.ObjectMeta{
+				Annotations: map[string]string{
+					v1.PciTopologyVersionAnnotation: v1.PciTopologyVersionV3,
+				},
 			},
 		}
 
@@ -95,9 +99,11 @@ var _ = Describe("syncPCITopologyAnnotationsToVM", func() {
 			},
 		}
 		vmi := &v1.VirtualMachineInstance{
-			Annotations: map[string]string{
-				v1.PciTopologyVersionAnnotation:    v1.PciTopologyVersionV2,
-				v1.PciInterfaceSlotCountAnnotation: "11",
+			ObjectMeta: metav1.ObjectMeta{
+				Annotations: map[string]string{
+					v1.PciTopologyVersionAnnotation:    v1.PciTopologyVersionV2,
+					v1.PciInterfaceSlotCountAnnotation: "11",
+				},
 			},
 		}
 

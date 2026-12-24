@@ -61,7 +61,9 @@ var _ = Describe("VirtualMachineInstanceMigration Mutator", func() {
 
 func newMigration() *v1.VirtualMachineInstanceMigration {
 	return &v1.VirtualMachineInstanceMigration{
-		Labels: map[string]string{"test": "test"},
+		ObjectMeta: k8smetav1.ObjectMeta{
+			Labels: map[string]string{"test": "test"},
+		},
 		Spec: v1.VirtualMachineInstanceMigrationSpec{
 			VMIName: "testVmi",
 		},

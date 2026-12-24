@@ -451,8 +451,8 @@ func resetIfaceStatusForComparison(iface *nmstate.Interface) {
 
 func createVeth(name string) error {
 	link := &vishnetlink.Veth{
-		Name:     name,
-		PeerName: name + "peer",
+		LinkAttrs: vishnetlink.LinkAttrs{Name: name},
+		PeerName:  name + "peer",
 	}
 	return vishnetlink.LinkAdd(link)
 }

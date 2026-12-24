@@ -194,8 +194,8 @@ func (n NMState) setupInterface(iface Interface, link vishnetlink.Link) error {
 	}
 
 	if iface.Controller != "" {
-		bridgeLink := vishnetlink.Bridge{
-			Name: iface.Controller}
+		bridgeLink := vishnetlink.Bridge{}
+		bridgeLink.Name = iface.Controller
 		if err := n.adapter.LinkSetMaster(link, &bridgeLink); err != nil {
 			return err
 		}

@@ -48,8 +48,10 @@ var _ = Describe("Validating Instancetype Admitter", func() {
 		admitter = &webhooks.InstancetypeAdmitter{}
 
 		instancetypeObj = &instancetypev1beta1.VirtualMachineInstancetype{
-			Name:      "test-name",
-			Namespace: "test-namespace",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "test-name",
+				Namespace: "test-namespace",
+			},
 		}
 	})
 
@@ -128,8 +130,10 @@ var _ = Describe("Validating ClusterInstancetype Admitter", func() {
 		admitter = &webhooks.ClusterInstancetypeAdmitter{}
 
 		clusterInstancetypeObj = &instancetypev1beta1.VirtualMachineClusterInstancetype{
-			Name:      "test-name",
-			Namespace: "test-namespace",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "test-name",
+				Namespace: "test-namespace",
+			},
 		}
 	})
 

@@ -49,10 +49,10 @@ var _ = Describe("Hook", func() {
 			libvmistatus.WithStatus(libvmistatus.New(
 				libvmistatus.WithMigrationState(v1.VirtualMachineInstanceMigrationState{
 					SourceState: &v1.VirtualMachineInstanceMigrationSourceState{
-						DomainNamespace: &sourceNs,
+						VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{DomainNamespace: &sourceNs},
 					},
 					TargetState: &v1.VirtualMachineInstanceMigrationTargetState{
-						DomainNamespace: &targetNs,
+						VirtualMachineInstanceCommonMigrationState: v1.VirtualMachineInstanceCommonMigrationState{DomainNamespace: &targetNs},
 					},
 				}),
 			)),
