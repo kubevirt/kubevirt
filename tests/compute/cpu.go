@@ -33,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -52,6 +53,7 @@ import (
 
 var _ = Describe(SIG("CPU", func() {
 	const enoughMemForSafeBiosEmulation = "32Mi"
+	const testVMReadinessTimeoutSeconds = 30
 	var virtClient kubecli.KubevirtClient
 
 	BeforeEach(func() {
@@ -60,6 +62,7 @@ var _ = Describe(SIG("CPU", func() {
 
 	Context("[rfe_id:2065][crit:medium][vendor:cnv-qe@redhat.com][level:component]with 3 CPU cores", Serial, func() {
 		It("[test_id:1659]should report 3 cpu cores under guest OS", func() {
+			const expectedComputeMemoryMB int64 = 396
 			vmi := libvmifact.NewAlpine(
 				libvmi.WithCPUCount(3, 0, 0),
 				libvmi.WithMemoryRequest("128Mi"),
@@ -86,94 +89,52 @@ var _ = Describe(SIG("CPU", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			computeContainer := libpod.LookupComputeContainer(readyPod)
-			Expect(computeContainer.Resources.Requests.Memory().ToDec().ScaledValue(resource.Mega)).To(Equal(int64(396)))
+			Expect(computeContainer.Resources.Requests.Memory().ToDec().ScaledValue(resource.Mega)).To(Equal(expectedComputeMemoryMB))
 		})
 
-		It("[test_id:1660]should report 3 sockets under guest OS", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPUCount(2, 0, 3),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
-
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
-
-			By("Checking the number of sockets under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"},
-				&expect.BExp{R: console.RetValue("3")},
-			}, 60)).To(Succeed(), "should report number of sockets")
-		})
-
-		It("[test_id:1661]should report 2 sockets from spec.domain.resources.requests under guest OS ", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPURequest("1200m"),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
+		const (
+			socketCountCommand    = "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"
+			processorCountCommand = "grep -c ^processor /proc/cpuinfo\n"
+		)
+		withoutExplicitCPU := func(vmi *v1.VirtualMachineInstance) {
 			vmi.Spec.Domain.CPU = nil
+		}
+		DescribeTable("CPU topology reported by the guest",
+			func(options []libvmi.Option, command, expectedCount string) {
+				vmi := libvmifact.NewAlpine(options...)
 
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
+				By("Starting a VirtualMachineInstance")
+				vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).
+					Create(context.Background(), vmi, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred(), "should start vmi")
+				libwait.WaitForSuccessfulVMIStart(vmi)
 
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+				By("Expecting the VirtualMachineInstance console")
+				Expect(console.LoginToAlpine(vmi)).To(Succeed())
 
-			By("Checking the number of sockets under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"},
-				&expect.BExp{R: console.RetValue("2")},
-			}, 60)).To(Succeed(), "should report number of sockets")
-		})
-
-		It("[test_id:1662]should report 2 sockets from spec.domain.resources.limits under guest OS ", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPULimit("1200m"),
-				libvmi.WithMemoryRequest("128Mi"),
-			)
-			vmi.Spec.Domain.CPU = nil
-
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
-
-			By("Checking the number of sockets under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep '^physical id' /proc/cpuinfo | uniq | wc -l\n"},
-				&expect.BExp{R: console.RetValue("2")},
-			}, 60)).To(Succeed(), "should report number of sockets")
-		})
-
-		It("[test_id:1663]should report 2 vCPUs under guest OS", decorators.WgS390x, func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithCPUCount(1, 1, 2),
-				libvmi.WithMemoryRequest("128M"),
-			)
-
-			By("Starting a VirtualMachineInstance")
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred(), "should start vmi")
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			By("Expecting the VirtualMachineInstance console")
-			Expect(console.LoginToAlpine(vmi)).To(Succeed())
-
-			By("Checking the number of vCPUs under guest OS")
-			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
-				&expect.BSnd{S: "grep -c ^processor /proc/cpuinfo\n"},
-				&expect.BExp{R: console.RetValue("2")},
-			}, 60)).To(Succeed(), "should report number of threads")
-		})
+				By("Checking the CPU topology under guest OS")
+				Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
+					&expect.BSnd{S: command},
+					&expect.BExp{R: console.RetValue(expectedCount)},
+				}, 60)).To(Succeed(), "should report the expected CPU topology")
+			},
+			Entry("[test_id:1660]should report 3 sockets under guest OS",
+				[]libvmi.Option{libvmi.WithCPUCount(2, 0, 3), libvmi.WithMemoryRequest("128Mi")},
+				socketCountCommand, "3",
+			),
+			Entry("[test_id:1661]should report 2 sockets from spec.domain.resources.requests under guest OS ",
+				[]libvmi.Option{libvmi.WithCPURequest("1200m"), libvmi.WithMemoryRequest("128Mi"), withoutExplicitCPU},
+				socketCountCommand, "2",
+			),
+			Entry("[test_id:1662]should report 2 sockets from spec.domain.resources.limits under guest OS ",
+				[]libvmi.Option{libvmi.WithCPULimit("1200m"), libvmi.WithMemoryRequest("128Mi"), withoutExplicitCPU},
+				socketCountCommand, "2",
+			),
+			Entry("[test_id:1663]should report 2 vCPUs under guest OS", decorators.WgS390x,
+				[]libvmi.Option{libvmi.WithCPUCount(1, 1, 2), libvmi.WithMemoryRequest("128M")},
+				processorCountCommand, "2",
+			),
+		)
 
 		It("[test_id:1665]should map cores to virtio net queues", func() {
 			_false := false
@@ -210,14 +171,13 @@ var _ = Describe(SIG("CPU", func() {
 		var nodes *k8sv1.NodeList
 
 		parseCPUNiceName := func(name string) string {
-			updatedCPUName := strings.Replace(name, "\n", "", -1)
+			updatedCPUName := strings.ReplaceAll(name, "\n", "")
 			if strings.Contains(updatedCPUName, ":") {
 				updatedCPUName = strings.Split(name, ":")[1]
-
 			}
 			updatedCPUName = strings.Replace(updatedCPUName, " ", "", 1)
-			updatedCPUName = strings.Replace(updatedCPUName, "(", "", -1)
-			updatedCPUName = strings.Replace(updatedCPUName, ")", "", -1)
+			updatedCPUName = strings.ReplaceAll(updatedCPUName, "(", "")
+			updatedCPUName = strings.ReplaceAll(updatedCPUName, ")", "")
 
 			updatedCPUName = strings.Split(updatedCPUName, "-")[0]
 			updatedCPUName = strings.Split(updatedCPUName, "_")[0]
@@ -244,7 +204,8 @@ var _ = Describe(SIG("CPU", func() {
 				niceName := parseCPUNiceName(supportedCPUs[0])
 
 				By("Starting a VirtualMachineInstance")
-				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(cpuVmi)).Create(context.Background(), cpuVmi, metav1.CreateOptions{})
+				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(cpuVmi)).
+					Create(context.Background(), cpuVmi, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				libwait.WaitForSuccessfulVMIStart(cpuVmi)
 
@@ -264,7 +225,8 @@ var _ = Describe(SIG("CPU", func() {
 				cpuVmi := libvmifact.NewAlpine(libvmi.WithCPUModel("host-passthrough"))
 
 				By("Starting a VirtualMachineInstance")
-				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(cpuVmi)).Create(context.Background(), cpuVmi, metav1.CreateOptions{})
+				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(cpuVmi)).
+					Create(context.Background(), cpuVmi, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				libwait.WaitForSuccessfulVMIStart(cpuVmi)
 
@@ -287,7 +249,8 @@ var _ = Describe(SIG("CPU", func() {
 		Context("[rfe_id:140][crit:medium][vendor:cnv-qe@redhat.com][level:component]when CPU model not defined", func() {
 			It("[test_id:1680]should report CPU model from libvirt capabilities", func() {
 				By("Starting a VirtualMachineInstance")
-				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), libvmifact.NewAlpine(), metav1.CreateOptions{})
+				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).
+					Create(context.Background(), libvmifact.NewAlpine(), metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				libwait.WaitForSuccessfulVMIStart(cpuVmi)
 
@@ -313,7 +276,8 @@ var _ = Describe(SIG("CPU", func() {
 				cpuVmi := libvmifact.NewAlpine(libvmi.WithCPUFeature(supportedCPUFeatures[0], ""))
 
 				By("Starting a VirtualMachineInstance")
-				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(cpuVmi)).Create(context.Background(), cpuVmi, metav1.CreateOptions{})
+				cpuVmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(cpuVmi)).
+					Create(context.Background(), cpuVmi, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				libwait.WaitForSuccessfulVMIStart(cpuVmi)
 
@@ -324,13 +288,12 @@ var _ = Describe(SIG("CPU", func() {
 	})
 
 	Context("[rfe_id:140][crit:medium][vendor:cnv-qe@redhat.com][level:component]with CPU request settings", func() {
-
 		It("[test_id:3127]should set CPU request from VMI spec", func() {
 			vmi := libvmi.New(
 				libvmi.WithMemoryRequest(enoughMemForSafeBiosEmulation),
 				libvmi.WithCPURequest("500m"),
 			)
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, testVMReadinessTimeoutSeconds)
 
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 			Expect(err).ToNot(HaveOccurred())
@@ -341,7 +304,7 @@ var _ = Describe(SIG("CPU", func() {
 
 		It("[test_id:3128]should set CPU request when it is not provided", func() {
 			vmi := libvmifact.NewGuestless()
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, testVMReadinessTimeoutSeconds)
 
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 			Expect(err).ToNot(HaveOccurred())
@@ -359,7 +322,7 @@ var _ = Describe(SIG("CPU", func() {
 			kvconfig.UpdateKubeVirtConfigValueAndWait(config)
 
 			vmi := libvmifact.NewGuestless()
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, testVMReadinessTimeoutSeconds)
 
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
 			Expect(err).ToNot(HaveOccurred())
@@ -383,7 +346,7 @@ var _ = Describe(SIG("CPU", func() {
 		It("should not set a CPU limit if the namespace doesn't match the selector", func() {
 			By("Creating a running VMI")
 			vmi := libvmifact.NewGuestless()
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, testVMReadinessTimeoutSeconds)
 
 			By("Ensuring no CPU limit is set")
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))
@@ -400,7 +363,7 @@ var _ = Describe(SIG("CPU", func() {
 			Expect(libnamespace.AddLabelToNamespace(virtClient, testsuite.GetTestNamespace(vmi), autoCPULimitLabel, "true")).To(Succeed())
 
 			By("Starting the VMI")
-			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, 30)
+			runningVMI := libvmops.RunVMIAndExpectScheduling(vmi, testVMReadinessTimeoutSeconds)
 
 			By("Ensuring the CPU limit is set to the correct value")
 			readyPod, err := libpod.GetPodByVirtualMachineInstance(runningVMI, testsuite.GetTestNamespace(vmi))

@@ -104,6 +104,7 @@ linters:
         - ^console\.SafeExpectBatch$
         - ^console\.SafeExpectBatchWithResponse$
         - ^libnet\.VerifyDynamicInterfaceChange$
+        - ^libvmi\.WithCPUCount$
     nolintlint:
       require-explanation: false # don't require an explanation for nolint directives
       require-specific: false # don't require nolint directives to be specific about which linter is being skipped
@@ -186,7 +187,6 @@ linters:
           - mnd
         source: 'WithPolling\('
     paths:
-      - tests/compute/cpu\.go$
       - third_party$
       - builtin$
       - examples$
@@ -208,7 +208,6 @@ formatters:
   exclusions:
     generated: lax
     paths:
-      - tests/compute/cpu\.go$
       - third_party$
       - builtin$
       - examples$
