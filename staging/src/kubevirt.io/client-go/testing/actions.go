@@ -55,45 +55,45 @@ func (a PutActionImpl[T]) DeepCopy() testing.Action {
 }
 
 func NewRootPutAction[T any](resource schema.GroupVersionResource, name string, options T) PutActionImpl[T] {
-	action := PutActionImpl[T]{}
-	action.Verb = "put"
-	action.Resource = resource
-	action.Name = name
-	action.Options = options
+	action := PutActionImpl[T]{
+		Verb:     "put",
+		Resource: resource,
+		Name:     name,
+		Options:  options}
 
 	return action
 }
 
 func NewPutAction[T any](resource schema.GroupVersionResource, namespace, name string, options T) PutActionImpl[T] {
-	action := PutActionImpl[T]{}
-	action.Verb = "put"
-	action.Resource = resource
-	action.Namespace = namespace
-	action.Name = name
-	action.Options = options
+	action := PutActionImpl[T]{
+		Verb:      "put",
+		Resource:  resource,
+		Namespace: namespace,
+		Name:      name,
+		Options:   options}
 
 	return action
 }
 
 func NewRootPutSubresourceAction[T any](resource schema.GroupVersionResource, subresource, name string, options T) PutActionImpl[T] {
-	action := PutActionImpl[T]{}
-	action.Verb = "put"
-	action.Resource = resource
-	action.Subresource = subresource
-	action.Name = name
-	action.Options = options
+	action := PutActionImpl[T]{
+		Verb:        "put",
+		Resource:    resource,
+		Subresource: subresource,
+		Name:        name,
+		Options:     options}
 
 	return action
 }
 
 func NewPutSubresourceAction[T any](resource schema.GroupVersionResource, namespace, subresource, name string, options T) PutActionImpl[T] {
-	action := PutActionImpl[T]{}
-	action.Verb = "put"
-	action.Resource = resource
-	action.Subresource = subresource
-	action.Namespace = namespace
-	action.Name = name
-	action.Options = options
+	action := PutActionImpl[T]{
+		Verb:        "put",
+		Resource:    resource,
+		Subresource: subresource,
+		Namespace:   namespace,
+		Name:        name,
+		Options:     options}
 
 	return action
 }
@@ -129,45 +129,45 @@ func (a GetActionImpl[T]) DeepCopy() testing.Action {
 }
 
 func NewRootGetAction[T any](resource schema.GroupVersionResource, name string, options T) GetActionImpl[T] {
-	action := GetActionImpl[T]{}
-	action.Verb = "get"
-	action.Resource = resource
-	action.Name = name
-	action.Options = options
+	action := GetActionImpl[T]{
+		Verb:     "get",
+		Resource: resource,
+		Name:     name,
+		Options:  options}
 
 	return action
 }
 
 func NewGetAction[T any](resource schema.GroupVersionResource, namespace, name string, options T) GetActionImpl[T] {
-	action := GetActionImpl[T]{}
-	action.Verb = "get"
-	action.Resource = resource
-	action.Namespace = namespace
-	action.Name = name
-	action.Options = options
+	action := GetActionImpl[T]{
+		Verb:      "get",
+		Resource:  resource,
+		Namespace: namespace,
+		Name:      name,
+		Options:   options}
 
 	return action
 }
 
 func NewRootGetSubresourceAction[T any](resource schema.GroupVersionResource, subresource, name string, options T) GetActionImpl[T] {
-	action := GetActionImpl[T]{}
-	action.Verb = "get"
-	action.Resource = resource
-	action.Subresource = subresource
-	action.Name = name
-	action.Options = options
+	action := GetActionImpl[T]{
+		Verb:        "get",
+		Resource:    resource,
+		Subresource: subresource,
+		Name:        name,
+		Options:     options}
 
 	return action
 }
 
 func NewGetSubresourceAction[T any](resource schema.GroupVersionResource, namespace, subresource, name string, options T) GetActionImpl[T] {
-	action := GetActionImpl[T]{}
-	action.Verb = "get"
-	action.Resource = resource
-	action.Subresource = subresource
-	action.Namespace = namespace
-	action.Name = name
-	action.Options = options
+	action := GetActionImpl[T]{
+		Verb:        "get",
+		Resource:    resource,
+		Subresource: subresource,
+		Namespace:   namespace,
+		Name:        name,
+		Options:     options}
 
 	return action
 }

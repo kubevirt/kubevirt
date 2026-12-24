@@ -31,35 +31,35 @@ func (e *PreconditionError) Error() string {
 	return e.msg
 }
 
-func MustNotBeEmpty(str string, msg ...interface{}) string {
+func MustNotBeEmpty(str string, msg ...any) string {
 	panicOnError(CheckNotEmpty(str, msg...))
 	return str
 }
 
-func MustNotBeNil(obj interface{}, msg ...interface{}) interface{} {
+func MustNotBeNil(obj any, msg ...any) any {
 	panicOnError(CheckNotNil(obj, msg...))
 	return obj
 }
 
-func MustBeTrue(b bool, msg ...interface{}) {
+func MustBeTrue(b bool, msg ...any) {
 	panicOnError(CheckTrue(b, msg...))
 }
 
-func CheckNotEmpty(str string, msg ...interface{}) error {
+func CheckNotEmpty(str string, msg ...any) error {
 	if str == "" {
 		return newError("String must not be empty", msg...)
 	}
 	return nil
 }
 
-func CheckNotNil(obj interface{}, msg ...interface{}) error {
+func CheckNotNil(obj any, msg ...any) error {
 	if obj == nil {
 		return newError("Object must not be nil", msg...)
 	}
 	return nil
 }
 
-func CheckTrue(b bool, msg ...interface{}) error {
+func CheckTrue(b bool, msg ...any) error {
 	if b == false {
 		return newError("Expression must be true", msg...)
 	}
@@ -72,11 +72,11 @@ func panicOnError(e error) {
 	}
 }
 
-func newError(defaultMsg string, msg ...interface{}) *PreconditionError {
+func newError(defaultMsg string, msg ...any) *PreconditionError {
 	return &PreconditionError{msg: newErrMsg(defaultMsg, msg...)}
 }
 
-func newErrMsg(defaultMsg string, msg ...interface{}) string {
+func newErrMsg(defaultMsg string, msg ...any) string {
 	if msg != nil {
 		switch t := msg[0].(type) {
 		case string:
