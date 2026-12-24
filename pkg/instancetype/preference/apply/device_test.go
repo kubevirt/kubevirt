@@ -320,6 +320,22 @@ var _ = Describe("Preference.Devices", func() {
 		)
 	})
 
+	DescribeTable("PreferredBlockMultiQueue should", func(preferenceValue, vmiValue, expected *bool) {
+		preferenceSpec.Devices.PreferredBlockMultiQueue = preferenceValue
+		vmi.Spec.Domain.Devices.BlockMultiQueue = vmiValue
+
+		Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
+		Expect(vmi.Spec.Domain.Devices.BlockMultiQueue).To(Equal(expected))
+	},
+		Entry("apply true when VMI value is nil", pointer.P(true), nil, pointer.P(true)),
+		Entry("apply false when VMI value is nil", pointer.P(false), nil, pointer.P(false)),
+		Entry("leave unset when both values are nil", nil, nil, nil),
+		Entry("preserve true without a preference", nil, pointer.P(true), pointer.P(true)),
+		Entry("preserve false without a preference", nil, pointer.P(false), pointer.P(false)),
+		Entry("preserve explicit false over preference true", pointer.P(true), pointer.P(false), pointer.P(false)),
+		Entry("preserve explicit true over preference false", pointer.P(false), pointer.P(true), pointer.P(true)),
+	)
+
 	DescribeTable("PreferredAutoAttach should", func(preferenceValue, vmiValue *bool, match types.GomegaMatcher) {
 		type autoAttachField struct {
 			preference **bool

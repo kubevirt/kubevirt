@@ -160,6 +160,40 @@ var _ = Describe("Controllers Domain Configurator", func() {
 				{Type: "scsi", Index: "0", Model: "test-model"},
 			}),
 	)
+
+	DescribeTable("should respect block multi-queue settings on the SCSI controller",
+		func(setting *bool, autoThreads uint, dedicated bool, expectedDriver *api.ControllerDriver) {
+			vmi := libvmi.New(
+				libvmi.WithDisk("scsi-disk", v1.DiskBusSCSI, libvmi.WithDedicatedIOThreads(dedicated)),
+				libvmi.WithCPUCount(1, 2, 3),
+			)
+			vmi.Spec.Domain.Devices.BlockMultiQueue = setting
+
+			var domain api.Domain
+			Expect(compute.NewControllersDomainConfigurator(
+				compute.ControllersWithSCSIModel("virtio-scsi"),
+				compute.ControllersWithSCSIIOThreads(autoThreads),
+			).Configure(vmi, &domain)).To(Succeed())
+
+			var scsiController api.Controller
+			Expect(domain.Spec.Devices.Controllers).To(ContainElement(HaveField("Type", "scsi"), &scsiController))
+			Expect(scsiController.Driver).To(Equal(expectedDriver))
+		},
+		Entry("omitted without IOThreads keeps queues unspecified", nil, uint(0), true, nil),
+		Entry("true without IOThreads keeps queues unspecified", pointer.P(true), uint(0), true, nil),
+		Entry("false without IOThreads requests one queue", pointer.P(false), uint(0), true,
+			&api.ControllerDriver{Queues: pointer.P(uint(1))}),
+		Entry("false with a dedicated IOThread requests one queue", pointer.P(false), uint(4), true,
+			&api.ControllerDriver{Queues: pointer.P(uint(1)), IOThread: pointer.P(uint(1))}),
+		Entry("true retains the queue count and IOThread for the full CPU topology", pointer.P(true), uint(4), true,
+			&api.ControllerDriver{Queues: pointer.P(uint(6)), IOThread: pointer.P(uint(1))}),
+		Entry("omitted retains the queue count and IOThread", nil, uint(4), true,
+			&api.ControllerDriver{Queues: pointer.P(uint(6)), IOThread: pointer.P(uint(1))}),
+		Entry("omitted without a dedicated IOThread keeps queues unspecified", nil, uint(4), false, nil),
+		Entry("true without a dedicated IOThread keeps queues unspecified", pointer.P(true), uint(4), false, nil),
+		Entry("false without a dedicated IOThread requests one queue", pointer.P(false), uint(4), false,
+			&api.ControllerDriver{Queues: pointer.P(uint(1))}),
+	)
 })
 
 func withHotplugDisabled() libvmi.Option {
