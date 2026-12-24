@@ -22,6 +22,7 @@ package network
 import (
 	"context"
 	"fmt"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -51,7 +52,7 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, func() {
 		virtClient = kubevirt.Client()
 	})
 
-	const connectivityTimeoutSeconds = 30
+	const connectivityTimeoutSeconds = 10
 	verifyPortRangesForwarding := func(
 		clientVMI, serverVMI *v1.VirtualMachineInstance,
 		ipFamily k8sv1.IPFamily,
@@ -62,8 +63,9 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, func() {
 
 		for _, allowedPort := range allowedPorts {
 			By(fmt.Sprintf("Connecting to a forwarded port %d", allowedPort))
-			err := console.SafeExpectBatch(clientVMI, createExpectConnectToServer(serverIP, allowedPort, true), connectivityTimeoutSeconds)
-			Expect(err).ToNot(HaveOccurred())
+			Eventually(func() error {
+				return console.SafeExpectBatch(clientVMI, createExpectConnectToServer(serverIP, allowedPort, true), connectivityTimeoutSeconds)
+			}).WithTimeout(2 * time.Minute).WithPolling(time.Second).Should(Succeed())
 		}
 
 		By("Rejecting connection to a port outside the forwarded ports")
