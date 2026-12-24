@@ -148,24 +148,6 @@ func (admitter *MigrationPolicyAdmitter) Admit(_ context.Context, ar *admissionv
 		stallDetectorField := sourceField.Child("experimental", "stallDetector")
 		sd := spec.ExperimentalMigrationOptions.StallDetector
 		causes = append(causes, validateStallDetectorFactor(
-			stallDetectorField.Child("ewmaAlpha"),
-			sd.EwmaAlpha,
-			0, 1,
-			true,
-		)...)
-		causes = append(causes, validateStallDetectorFactor(
-			stallDetectorField.Child("precopyPossibleFactor"),
-			sd.PrecopyPossibleFactor,
-			1, math.MaxFloat64,
-			false,
-		)...)
-		causes = append(causes, validateStallDetectorFactor(
-			stallDetectorField.Child("patienceWindowDecayFactor"),
-			sd.PatienceWindowDecayFactor,
-			0, 1,
-			false,
-		)...)
-		causes = append(causes, validateStallDetectorFactor(
 			stallDetectorField.Child("completionTimeoutFactor"),
 			sd.CompletionTimeoutFactor,
 			1, math.MaxFloat64,
