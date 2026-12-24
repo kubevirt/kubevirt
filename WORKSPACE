@@ -220,6 +220,7 @@ http_archive(
     strip_prefix = "bazeldnf-v0.5.9-3",
     urls = [
         "https://github.com/Whitedyl/bazeldnf/releases/download/v0.5.9-3/bazeldnf-v0.5.9-3.tar.gz",
+        "https://storage.googleapis.com/builddeps/377e01159f51d9e61fe198a67837c8e8b880b36f5a98d7a836316f1572acc088",
     ],
 )
 
@@ -534,6 +535,7 @@ rpm(
     sha256 = "1d4ca14e2b7f2da10f486efe6d85822491cd961da95ba9218e155d671c095392",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/acl-2.4.0-2.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/1d4ca14e2b7f2da10f486efe6d85822491cd961da95ba9218e155d671c095392",
     ],
 )
 
@@ -542,6 +544,7 @@ rpm(
     sha256 = "d6199e8e6a09856716edbe6343fefed00d72f9bd7de9974671bc887275490f97",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/acl-2.4.0-2.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/d6199e8e6a09856716edbe6343fefed00d72f9bd7de9974671bc887275490f97",
     ],
 )
 
@@ -550,6 +553,7 @@ rpm(
     sha256 = "706c131ab22d2b8f0834d8747a36a06d1c4c905d4e8ba79dd2ebfc33b4d8fa66",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/acl-2.4.0-2.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/706c131ab22d2b8f0834d8747a36a06d1c4c905d4e8ba79dd2ebfc33b4d8fa66",
     ],
 )
 
@@ -630,6 +634,7 @@ rpm(
     sha256 = "144a644dbbc695d2099bfb4ece2dcf1b9d1109c1048c7ff7064d0447cef347c4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/audit-libs-3.1.5-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/144a644dbbc695d2099bfb4ece2dcf1b9d1109c1048c7ff7064d0447cef347c4",
     ],
 )
 
@@ -638,6 +643,7 @@ rpm(
     sha256 = "2c8ea291e1615866328efca00a69c10a4d65b27a366a805cc6d917a4a45a7ed1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/audit-libs-3.1.5-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/2c8ea291e1615866328efca00a69c10a4d65b27a366a805cc6d917a4a45a7ed1",
     ],
 )
 
@@ -646,6 +652,7 @@ rpm(
     sha256 = "c74a5b5c483ec2d8ed670619244b5a070248f9d66685065c6466a705ea042232",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/audit-libs-3.1.5-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c74a5b5c483ec2d8ed670619244b5a070248f9d66685065c6466a705ea042232",
     ],
 )
 
@@ -843,6 +850,7 @@ rpm(
     sha256 = "f74e53a94efc9ff2831b0b93f4091c7dcd4deb3698bee5d91a2d8c689af8d05a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/bash-5.1.8-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f74e53a94efc9ff2831b0b93f4091c7dcd4deb3698bee5d91a2d8c689af8d05a",
     ],
 )
 
@@ -851,6 +859,7 @@ rpm(
     sha256 = "9797a65cfb0623993f9b18ba1938eeccb22245f02c14c9df4833cb520f867e43",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/bash-5.1.8-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/9797a65cfb0623993f9b18ba1938eeccb22245f02c14c9df4833cb520f867e43",
     ],
 )
 
@@ -859,6 +868,7 @@ rpm(
     sha256 = "968497bebd1a39a163b8520e3e28a98759a864014b3138035ebce75a0e914f97",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/bash-5.1.8-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/968497bebd1a39a163b8520e3e28a98759a864014b3138035ebce75a0e914f97",
     ],
 )
 
@@ -903,6 +913,7 @@ rpm(
     sha256 = "d85ff5a91461f05ae2982d9162fd1a15016db227785018a481ee99aefe65683c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/binutils-2.35.2-73.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/d85ff5a91461f05ae2982d9162fd1a15016db227785018a481ee99aefe65683c",
     ],
 )
 
@@ -911,6 +922,7 @@ rpm(
     sha256 = "271e518b4b43b38768b4636299e74521d884a3af20a52ea31fd20d16ee470c54",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/binutils-2.35.2-73.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/271e518b4b43b38768b4636299e74521d884a3af20a52ea31fd20d16ee470c54",
     ],
 )
 
@@ -919,6 +931,7 @@ rpm(
     sha256 = "3a480e98accdda6fc639d661860073890524d806a5e9c6a28ca7f44af7e5dd1b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/binutils-2.35.2-73.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/3a480e98accdda6fc639d661860073890524d806a5e9c6a28ca7f44af7e5dd1b",
     ],
 )
 
@@ -954,6 +967,7 @@ rpm(
     sha256 = "2285223be0d1feacf11860cab376ad352791a883c698be4bcf1455a675657a70",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/binutils-gold-2.35.2-73.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/2285223be0d1feacf11860cab376ad352791a883c698be4bcf1455a675657a70",
     ],
 )
 
@@ -962,6 +976,7 @@ rpm(
     sha256 = "dc5e2f648f2a8ca0280037b26925f408306b163ca9bb3fb3d630811e60a37c25",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/binutils-gold-2.35.2-73.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/dc5e2f648f2a8ca0280037b26925f408306b163ca9bb3fb3d630811e60a37c25",
     ],
 )
 
@@ -970,6 +985,7 @@ rpm(
     sha256 = "cd9ecf1af1d1b8110192910762fe8b4f233d0f8d6127b249f00288ff595e3d33",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/binutils-gold-2.35.2-73.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/cd9ecf1af1d1b8110192910762fe8b4f233d0f8d6127b249f00288ff595e3d33",
     ],
 )
 
@@ -1167,6 +1183,7 @@ rpm(
     sha256 = "894b4f3b5502310f7fe0d73e708956e4ed6c8998cb8f482c14d214fb3059de96",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/ca-certificates-2026.2.92_v9.0.319-91.3.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/894b4f3b5502310f7fe0d73e708956e4ed6c8998cb8f482c14d214fb3059de96",
     ],
 )
 
@@ -1175,6 +1192,7 @@ rpm(
     sha256 = "894b4f3b5502310f7fe0d73e708956e4ed6c8998cb8f482c14d214fb3059de96",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/ca-certificates-2026.2.92_v9.0.319-91.3.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/894b4f3b5502310f7fe0d73e708956e4ed6c8998cb8f482c14d214fb3059de96",
     ],
 )
 
@@ -1183,6 +1201,7 @@ rpm(
     sha256 = "894b4f3b5502310f7fe0d73e708956e4ed6c8998cb8f482c14d214fb3059de96",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/ca-certificates-2026.2.92_v9.0.319-91.3.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/894b4f3b5502310f7fe0d73e708956e4ed6c8998cb8f482c14d214fb3059de96",
     ],
 )
 
@@ -1200,6 +1219,7 @@ rpm(
     sha256 = "d14f5d381bb865c5b83a34bf30c1eecb6be136a2f7c41230f58a9a2aba4237c7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/capstone-4.0.2-12.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/d14f5d381bb865c5b83a34bf30c1eecb6be136a2f7c41230f58a9a2aba4237c7",
     ],
 )
 
@@ -1208,6 +1228,7 @@ rpm(
     sha256 = "05270815c439fc33e0ea250b6008c5f1ba0c1ff5a0905b3508e98e59e02458ba",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/capstone-4.0.2-12.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/05270815c439fc33e0ea250b6008c5f1ba0c1ff5a0905b3508e98e59e02458ba",
     ],
 )
 
@@ -1216,6 +1237,7 @@ rpm(
     sha256 = "0fb298dd8d35902a9176ada92bc7254bc7dac4fca217a692f133ecb7bb48a166",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/capstone-4.0.2-12.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/0fb298dd8d35902a9176ada92bc7254bc7dac4fca217a692f133ecb7bb48a166",
     ],
 )
 
@@ -1284,6 +1306,7 @@ rpm(
     sha256 = "b6dcd5a16160ab017bf5e871975aef477d34ce61b660eeb3f4aa6973dcc6f916",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/centos-gpg-keys-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/b6dcd5a16160ab017bf5e871975aef477d34ce61b660eeb3f4aa6973dcc6f916",
     ],
 )
 
@@ -1292,6 +1315,7 @@ rpm(
     sha256 = "b6dcd5a16160ab017bf5e871975aef477d34ce61b660eeb3f4aa6973dcc6f916",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/centos-gpg-keys-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/b6dcd5a16160ab017bf5e871975aef477d34ce61b660eeb3f4aa6973dcc6f916",
     ],
 )
 
@@ -1300,6 +1324,7 @@ rpm(
     sha256 = "b6dcd5a16160ab017bf5e871975aef477d34ce61b660eeb3f4aa6973dcc6f916",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/centos-gpg-keys-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/b6dcd5a16160ab017bf5e871975aef477d34ce61b660eeb3f4aa6973dcc6f916",
     ],
 )
 
@@ -1341,6 +1366,7 @@ rpm(
     sha256 = "04a24747b2884f59d8ac5583f162dbc5ed043f5ccf602ef6274349f1d7ca9a8e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/centos-stream-release-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/04a24747b2884f59d8ac5583f162dbc5ed043f5ccf602ef6274349f1d7ca9a8e",
     ],
 )
 
@@ -1349,6 +1375,7 @@ rpm(
     sha256 = "04a24747b2884f59d8ac5583f162dbc5ed043f5ccf602ef6274349f1d7ca9a8e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/centos-stream-release-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/04a24747b2884f59d8ac5583f162dbc5ed043f5ccf602ef6274349f1d7ca9a8e",
     ],
 )
 
@@ -1357,6 +1384,7 @@ rpm(
     sha256 = "04a24747b2884f59d8ac5583f162dbc5ed043f5ccf602ef6274349f1d7ca9a8e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/centos-stream-release-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/04a24747b2884f59d8ac5583f162dbc5ed043f5ccf602ef6274349f1d7ca9a8e",
     ],
 )
 
@@ -1398,6 +1426,7 @@ rpm(
     sha256 = "ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/centos-stream-repos-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d",
     ],
 )
 
@@ -1406,6 +1435,7 @@ rpm(
     sha256 = "ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/centos-stream-repos-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d",
     ],
 )
 
@@ -1414,6 +1444,7 @@ rpm(
     sha256 = "ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/centos-stream-repos-9.0-38.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/ae98322c35b3eb7b013c8989a8b318993e3bec71018e213f729a156c2bbd508d",
     ],
 )
 
@@ -1431,6 +1462,7 @@ rpm(
     sha256 = "0038b2a665185463c22a447664949fe1836c245a9623c0c36802ec093355377f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/coreutils-single-8.32-44.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/0038b2a665185463c22a447664949fe1836c245a9623c0c36802ec093355377f",
     ],
 )
 
@@ -1439,6 +1471,7 @@ rpm(
     sha256 = "7381a24d0cfd01567080168660cbd0b34acc9a1517af37b46927ddef979ddeca",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/coreutils-single-8.32-44.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7381a24d0cfd01567080168660cbd0b34acc9a1517af37b46927ddef979ddeca",
     ],
 )
 
@@ -1447,6 +1480,7 @@ rpm(
     sha256 = "321743f0abe3b2119c1cf39e68df1b90d3bf41de173c7e321fa421b0d0d55956",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/coreutils-single-8.32-44.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/321743f0abe3b2119c1cf39e68df1b90d3bf41de173c7e321fa421b0d0d55956",
     ],
 )
 
@@ -1482,6 +1516,7 @@ rpm(
     sha256 = "4fac541927b4b0cd4f5479d36d9b8098e44b22e9f91d30f864bf415f8670f1fb",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/cpp-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/4fac541927b4b0cd4f5479d36d9b8098e44b22e9f91d30f864bf415f8670f1fb",
     ],
 )
 
@@ -1490,6 +1525,7 @@ rpm(
     sha256 = "28dc7ba3231a81ab412e9b333ffdc5a147cc11a2b75d9f05128c6dec2770e664",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/cpp-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/28dc7ba3231a81ab412e9b333ffdc5a147cc11a2b75d9f05128c6dec2770e664",
     ],
 )
 
@@ -1498,34 +1534,26 @@ rpm(
     sha256 = "0f7f1074355ea8922ff394bbd0ec5ecbebb2971ef4a4c194acf4161a2138bbe0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/cpp-11.5.0-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/0f7f1074355ea8922ff394bbd0ec5ecbebb2971ef4a4c194acf4161a2138bbe0",
     ],
 )
 
 rpm(
     name = "cpp-0__14.3.1-4.4.el10.aarch64",
     sha256 = "642cd24d9944392b6d55e2a32b137a0a4f31857a11b6e1c1c423bf66061b4864",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/cpp-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/642cd24d9944392b6d55e2a32b137a0a4f31857a11b6e1c1c423bf66061b4864",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/642cd24d9944392b6d55e2a32b137a0a4f31857a11b6e1c1c423bf66061b4864"],
 )
 
 rpm(
     name = "cpp-0__14.3.1-4.4.el10.s390x",
     sha256 = "29ee0eb088163e4b0ffa4166141bb2e40db37742870d57a96e461c3a2ad42fdb",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/cpp-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/29ee0eb088163e4b0ffa4166141bb2e40db37742870d57a96e461c3a2ad42fdb",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/29ee0eb088163e4b0ffa4166141bb2e40db37742870d57a96e461c3a2ad42fdb"],
 )
 
 rpm(
     name = "cpp-0__14.3.1-4.4.el10.x86_64",
     sha256 = "7668973ca6c7706025e30e4b557eb1ac8b55d05bda1ba3d8410d0b502ebfbf72",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/cpp-14.3.1-4.4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/7668973ca6c7706025e30e4b557eb1ac8b55d05bda1ba3d8410d0b502ebfbf72",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/7668973ca6c7706025e30e4b557eb1ac8b55d05bda1ba3d8410d0b502ebfbf72"],
 )
 
 rpm(
@@ -1692,6 +1720,7 @@ rpm(
     sha256 = "6946742c90dbbebb74840fd0b35101144b51bd7a93aaef3943a2ec87fcdafdfe",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/crypto-policies-20260714-1.git65b74f7.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6946742c90dbbebb74840fd0b35101144b51bd7a93aaef3943a2ec87fcdafdfe",
     ],
 )
 
@@ -1700,6 +1729,7 @@ rpm(
     sha256 = "6946742c90dbbebb74840fd0b35101144b51bd7a93aaef3943a2ec87fcdafdfe",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/crypto-policies-20260714-1.git65b74f7.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6946742c90dbbebb74840fd0b35101144b51bd7a93aaef3943a2ec87fcdafdfe",
     ],
 )
 
@@ -1708,43 +1738,32 @@ rpm(
     sha256 = "6946742c90dbbebb74840fd0b35101144b51bd7a93aaef3943a2ec87fcdafdfe",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/crypto-policies-20260714-1.git65b74f7.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6946742c90dbbebb74840fd0b35101144b51bd7a93aaef3943a2ec87fcdafdfe",
     ],
 )
 
 rpm(
     name = "curl-0__8.12.1-4.el10.aarch64",
     sha256 = "7fe56b8ad3db9141cd721455717109785447e79358f4541d27bec012230db8c4",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/curl-8.12.1-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/7fe56b8ad3db9141cd721455717109785447e79358f4541d27bec012230db8c4",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/7fe56b8ad3db9141cd721455717109785447e79358f4541d27bec012230db8c4"],
 )
 
 rpm(
     name = "curl-0__8.12.1-4.el10.s390x",
     sha256 = "2aa147ae00c5fc1a0264f785127771e6ced0f4ee3d82a9bd6c48d1f240e44c7c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/curl-8.12.1-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/2aa147ae00c5fc1a0264f785127771e6ced0f4ee3d82a9bd6c48d1f240e44c7c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/2aa147ae00c5fc1a0264f785127771e6ced0f4ee3d82a9bd6c48d1f240e44c7c"],
 )
 
 rpm(
     name = "curl-0__8.12.1-4.el10.x86_64",
     sha256 = "30b38c7b64e1a33c6b69634fcb4b9d9f1714f9bd6530ee0175fc3be149f23d9b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/curl-8.12.1-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/30b38c7b64e1a33c6b69634fcb4b9d9f1714f9bd6530ee0175fc3be149f23d9b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/30b38c7b64e1a33c6b69634fcb4b9d9f1714f9bd6530ee0175fc3be149f23d9b"],
 )
 
 rpm(
     name = "curl-minimal-0__7.76.1-31.el9.x86_64",
     sha256 = "be145eb1684cb38553b6611bca6c0fb562ff8485902c49131c5ed0b9ac0733f4",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/curl-minimal-7.76.1-31.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/be145eb1684cb38553b6611bca6c0fb562ff8485902c49131c5ed0b9ac0733f4",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/be145eb1684cb38553b6611bca6c0fb562ff8485902c49131c5ed0b9ac0733f4"],
 )
 
 rpm(
@@ -1752,6 +1771,7 @@ rpm(
     sha256 = "6c1103e081fe390045132eac51625bb9326f91aee12593e0b01b345229b859b1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/curl-minimal-7.76.1-45.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6c1103e081fe390045132eac51625bb9326f91aee12593e0b01b345229b859b1",
     ],
 )
 
@@ -1760,6 +1780,7 @@ rpm(
     sha256 = "401e062f4ea4b5e1ce1ce8657cddfb4f6093b592bab65161ce64b124803f6703",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/curl-minimal-7.76.1-45.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/401e062f4ea4b5e1ce1ce8657cddfb4f6093b592bab65161ce64b124803f6703",
     ],
 )
 
@@ -1768,6 +1789,7 @@ rpm(
     sha256 = "9475ce68eba457d3815cb3a76911eda0b907d49401002c480c7f9c599d62e9cf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/curl-minimal-7.76.1-45.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9475ce68eba457d3815cb3a76911eda0b907d49401002c480c7f9c599d62e9cf",
     ],
 )
 
@@ -1902,6 +1924,7 @@ rpm(
     sha256 = "3628a340989bddcecd2c490ad9a7ce3fecb85a1ca28d154bf4c82db804eac6b0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/dbus-1.12.20-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/3628a340989bddcecd2c490ad9a7ce3fecb85a1ca28d154bf4c82db804eac6b0",
     ],
 )
 
@@ -1910,6 +1933,7 @@ rpm(
     sha256 = "83a12ddb6d5c2d2f9f4f1a9e2f0e21848188177089fa57405b24644e218ac96d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/dbus-1.12.20-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/83a12ddb6d5c2d2f9f4f1a9e2f0e21848188177089fa57405b24644e218ac96d",
     ],
 )
 
@@ -1918,6 +1942,7 @@ rpm(
     sha256 = "c36fc19c6d1cd8d9d10499f5c9b6ac42db27b5cd525cb0b6480b16a476f2df5d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/dbus-1.12.20-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c36fc19c6d1cd8d9d10499f5c9b6ac42db27b5cd525cb0b6480b16a476f2df5d",
     ],
 )
 
@@ -1953,6 +1978,7 @@ rpm(
     sha256 = "101950b78684129b309aba96ac2cf5a4f7187ba9ac5184576494704451577f6a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/dbus-broker-28-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/101950b78684129b309aba96ac2cf5a4f7187ba9ac5184576494704451577f6a",
     ],
 )
 
@@ -1961,6 +1987,7 @@ rpm(
     sha256 = "3fa4015e543e3f099f4e32b1df93b26b6abdc362d2e5882deb7ae39f461b7add",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/dbus-broker-28-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/3fa4015e543e3f099f4e32b1df93b26b6abdc362d2e5882deb7ae39f461b7add",
     ],
 )
 
@@ -1969,6 +1996,7 @@ rpm(
     sha256 = "40743c77bb6514893e4aab880ad34b4cad500927b0afd4bf74a94d14e0bcbf9f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/dbus-broker-28-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/40743c77bb6514893e4aab880ad34b4cad500927b0afd4bf74a94d14e0bcbf9f",
     ],
 )
 
@@ -2004,6 +2032,7 @@ rpm(
     sha256 = "6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/dbus-common-1.12.20-10.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2",
     ],
 )
 
@@ -2012,6 +2041,7 @@ rpm(
     sha256 = "6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/dbus-common-1.12.20-10.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2",
     ],
 )
 
@@ -2020,6 +2050,7 @@ rpm(
     sha256 = "6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/dbus-common-1.12.20-10.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6e522cb85f206cdac3e1c6d9ed7400a35364c7e014687c17b17431a8d10d07e2",
     ],
 )
 
@@ -2055,6 +2086,7 @@ rpm(
     sha256 = "9fc99d3384248f79c8728b711941d22cc2d6d7a56e86c9484e87f320aa653a60",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/dbus-libs-1.12.20-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9fc99d3384248f79c8728b711941d22cc2d6d7a56e86c9484e87f320aa653a60",
     ],
 )
 
@@ -2063,6 +2095,7 @@ rpm(
     sha256 = "bc9487f80e2e70eb43616f751529b5bf81157ff6898f733d473495236f6617a3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/dbus-libs-1.12.20-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/bc9487f80e2e70eb43616f751529b5bf81157ff6898f733d473495236f6617a3",
     ],
 )
 
@@ -2071,6 +2104,7 @@ rpm(
     sha256 = "eda3c997ab3160ade50fa60f8a4bca725ca8ba9ce2e00050f37000083aa5b2a4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/dbus-libs-1.12.20-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/eda3c997ab3160ade50fa60f8a4bca725ca8ba9ce2e00050f37000083aa5b2a4",
     ],
 )
 
@@ -2131,10 +2165,7 @@ rpm(
 rpm(
     name = "device-mapper-9__1.02.202-6.el9.x86_64",
     sha256 = "0bf0cd224f72b8c6f3747d8c8d053418b13ff819601cc1293233b31e3a01998b",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/device-mapper-1.02.202-6.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/0bf0cd224f72b8c6f3747d8c8d053418b13ff819601cc1293233b31e3a01998b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0bf0cd224f72b8c6f3747d8c8d053418b13ff819601cc1293233b31e3a01998b"],
 )
 
 rpm(
@@ -2142,6 +2173,7 @@ rpm(
     sha256 = "51e6cd3ed002ebfeaebccbea2ed4ccda0ea5f3115f37a3973faaf65924d9fd78",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/device-mapper-1.02.207-6.el9.1.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/51e6cd3ed002ebfeaebccbea2ed4ccda0ea5f3115f37a3973faaf65924d9fd78",
     ],
 )
 
@@ -2150,6 +2182,7 @@ rpm(
     sha256 = "81d47f0edcc73a564751e18edabfff34fd5bf205334e5c350589e920c94edd26",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/device-mapper-1.02.207-6.el9.1.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/81d47f0edcc73a564751e18edabfff34fd5bf205334e5c350589e920c94edd26",
     ],
 )
 
@@ -2158,6 +2191,7 @@ rpm(
     sha256 = "c6c68a4ef5f46781f5110c2dbefe238690a30df8ba877454e090ddec116282c8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/device-mapper-1.02.207-6.el9.1.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c6c68a4ef5f46781f5110c2dbefe238690a30df8ba877454e090ddec116282c8",
     ],
 )
 
@@ -2191,10 +2225,7 @@ rpm(
 rpm(
     name = "device-mapper-libs-9__1.02.202-6.el9.x86_64",
     sha256 = "8efb6c63cb8dfa44329e6f47cc1f4d97f727ea1b21c619a8cc1244769e692af9",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/device-mapper-libs-1.02.202-6.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/8efb6c63cb8dfa44329e6f47cc1f4d97f727ea1b21c619a8cc1244769e692af9",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8efb6c63cb8dfa44329e6f47cc1f4d97f727ea1b21c619a8cc1244769e692af9"],
 )
 
 rpm(
@@ -2202,6 +2233,7 @@ rpm(
     sha256 = "f38e504b9993ecf7d9100bc4c962d012739ed013852e41b008b5f961e69963dc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/device-mapper-libs-1.02.207-6.el9.1.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f38e504b9993ecf7d9100bc4c962d012739ed013852e41b008b5f961e69963dc",
     ],
 )
 
@@ -2210,6 +2242,7 @@ rpm(
     sha256 = "128859c68cf89b2ae4afb3ab2fdf17a364c8c4f6661fef5fe8550ae256edd398",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/device-mapper-libs-1.02.207-6.el9.1.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/128859c68cf89b2ae4afb3ab2fdf17a364c8c4f6661fef5fe8550ae256edd398",
     ],
 )
 
@@ -2218,6 +2251,7 @@ rpm(
     sha256 = "5ff0cf72c89f73b4e3137eb03c95bf1db63c4c7d040f380345bdd0745e91c8ac",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/device-mapper-libs-1.02.207-6.el9.1.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/5ff0cf72c89f73b4e3137eb03c95bf1db63c4c7d040f380345bdd0745e91c8ac",
     ],
 )
 
@@ -2226,6 +2260,7 @@ rpm(
     sha256 = "096a11fda22f5cc82d9c40ddca7f41076043dcbd5a82da3337cb0f073ab2e4c8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/device-mapper-multipath-libs-0.8.7-48.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/096a11fda22f5cc82d9c40ddca7f41076043dcbd5a82da3337cb0f073ab2e4c8",
     ],
 )
 
@@ -2234,6 +2269,7 @@ rpm(
     sha256 = "7e62f90a1173872bd5ac973f32dfe2a7dc73bae5933164ba0efcc270b9ea7a44",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/device-mapper-multipath-libs-0.8.7-48.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/7e62f90a1173872bd5ac973f32dfe2a7dc73bae5933164ba0efcc270b9ea7a44",
     ],
 )
 
@@ -2501,10 +2537,7 @@ rpm(
 rpm(
     name = "edk2-aarch64-0__20251114-4.el10.aarch64",
     sha256 = "c45e0681ae57f12fc9cb5123c4a55d83b09906fc3d75f8cdb9f2e6b90e1e2f2c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/edk2-aarch64-20251114-4.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/c45e0681ae57f12fc9cb5123c4a55d83b09906fc3d75f8cdb9f2e6b90e1e2f2c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/c45e0681ae57f12fc9cb5123c4a55d83b09906fc3d75f8cdb9f2e6b90e1e2f2c"],
 )
 
 rpm(
@@ -2534,19 +2567,13 @@ rpm(
 rpm(
     name = "edk2-ovmf-0__20251114-4.el10.s390x",
     sha256 = "1e14d4051f43685a32596907775a33a6e2c94b7ea49d6779ea989a5db517edbf",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/s390x/os/Packages/edk2-ovmf-20251114-4.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/1e14d4051f43685a32596907775a33a6e2c94b7ea49d6779ea989a5db517edbf",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/1e14d4051f43685a32596907775a33a6e2c94b7ea49d6779ea989a5db517edbf"],
 )
 
 rpm(
     name = "edk2-ovmf-0__20251114-4.el10.x86_64",
     sha256 = "1e14d4051f43685a32596907775a33a6e2c94b7ea49d6779ea989a5db517edbf",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/edk2-ovmf-20251114-4.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/1e14d4051f43685a32596907775a33a6e2c94b7ea49d6779ea989a5db517edbf",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/1e14d4051f43685a32596907775a33a6e2c94b7ea49d6779ea989a5db517edbf"],
 )
 
 rpm(
@@ -2581,6 +2608,7 @@ rpm(
     sha256 = "3d25cad6a3255b04022ffef9289e4255082de81a8d5fcba6bb4bce8e079b754d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/elfutils-debuginfod-client-0.197-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/3d25cad6a3255b04022ffef9289e4255082de81a8d5fcba6bb4bce8e079b754d",
     ],
 )
 
@@ -2589,6 +2617,7 @@ rpm(
     sha256 = "28cc36038db0395d7387479c365e4028541164f8f700dec026e19e8d4a3c42b2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/elfutils-debuginfod-client-0.197-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/28cc36038db0395d7387479c365e4028541164f8f700dec026e19e8d4a3c42b2",
     ],
 )
 
@@ -2597,6 +2626,7 @@ rpm(
     sha256 = "07b5d56c4ec4b4932033f0125e90073e2336d2dbea7d9b5fa21c476a0c96b5a9",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/elfutils-debuginfod-client-0.197-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/07b5d56c4ec4b4932033f0125e90073e2336d2dbea7d9b5fa21c476a0c96b5a9",
     ],
 )
 
@@ -2632,6 +2662,7 @@ rpm(
     sha256 = "e193458f950f01dcd526fc379e5deaad659fe11fdbed24d3bf38a34b53be778e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/elfutils-default-yama-scope-0.197-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/e193458f950f01dcd526fc379e5deaad659fe11fdbed24d3bf38a34b53be778e",
     ],
 )
 
@@ -2640,6 +2671,7 @@ rpm(
     sha256 = "e193458f950f01dcd526fc379e5deaad659fe11fdbed24d3bf38a34b53be778e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/elfutils-default-yama-scope-0.197-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/e193458f950f01dcd526fc379e5deaad659fe11fdbed24d3bf38a34b53be778e",
     ],
 )
 
@@ -2648,6 +2680,7 @@ rpm(
     sha256 = "e193458f950f01dcd526fc379e5deaad659fe11fdbed24d3bf38a34b53be778e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/elfutils-default-yama-scope-0.197-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/e193458f950f01dcd526fc379e5deaad659fe11fdbed24d3bf38a34b53be778e",
     ],
 )
 
@@ -2692,6 +2725,7 @@ rpm(
     sha256 = "6d50fc226c08fa2aa17a567716e3d91f32dfabbbda49f429a9a2ade679f396c8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/elfutils-libelf-0.197-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6d50fc226c08fa2aa17a567716e3d91f32dfabbbda49f429a9a2ade679f396c8",
     ],
 )
 
@@ -2700,6 +2734,7 @@ rpm(
     sha256 = "2211165f10c0b9fb7417bf6f1def5155e508bcad8375aa3c17db4c4c5e370912",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/elfutils-libelf-0.197-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/2211165f10c0b9fb7417bf6f1def5155e508bcad8375aa3c17db4c4c5e370912",
     ],
 )
 
@@ -2708,6 +2743,7 @@ rpm(
     sha256 = "d3d18f2e8eabf629559df841fdc9e2d72edab9e77a0a072d078a915fff46264e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/elfutils-libelf-0.197-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/d3d18f2e8eabf629559df841fdc9e2d72edab9e77a0a072d078a915fff46264e",
     ],
 )
 
@@ -2743,6 +2779,7 @@ rpm(
     sha256 = "c08e479c41892da70cdf4c74b1eda8241cf0c8b45db08b9399dfc4d6d6d74e3b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/elfutils-libs-0.197-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/c08e479c41892da70cdf4c74b1eda8241cf0c8b45db08b9399dfc4d6d6d74e3b",
     ],
 )
 
@@ -2751,6 +2788,7 @@ rpm(
     sha256 = "5de2907e135f52f2b49360199e2caa6545811e1dc4e431993663030792699392",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/elfutils-libs-0.197-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/5de2907e135f52f2b49360199e2caa6545811e1dc4e431993663030792699392",
     ],
 )
 
@@ -2759,6 +2797,7 @@ rpm(
     sha256 = "36b0198959da47e3ed037639c7547049969d3839ae6036c85380fe59e24ecb39",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/elfutils-libs-0.197-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/36b0198959da47e3ed037639c7547049969d3839ae6036c85380fe59e24ecb39",
     ],
 )
 
@@ -2767,6 +2806,7 @@ rpm(
     sha256 = "aec76a89c41354215e95694adef1f01a07b5b18bd53fe7732810049b9df57797",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/expat-2.5.0-13.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/aec76a89c41354215e95694adef1f01a07b5b18bd53fe7732810049b9df57797",
     ],
 )
 
@@ -2775,6 +2815,7 @@ rpm(
     sha256 = "ea6c5cd0f4b6266134023541f3f0aa92daa4096428bd10262d2d96ad97fad39c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/expat-2.5.0-13.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/ea6c5cd0f4b6266134023541f3f0aa92daa4096428bd10262d2d96ad97fad39c",
     ],
 )
 
@@ -2783,16 +2824,14 @@ rpm(
     sha256 = "0320b6773eb39bea27c2a806d9be15626a82957b324e6afbe7d0d116b641f785",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/expat-2.5.0-13.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/0320b6773eb39bea27c2a806d9be15626a82957b324e6afbe7d0d116b641f785",
     ],
 )
 
 rpm(
     name = "expat-0__2.5.0-4.el9.x86_64",
     sha256 = "360ed994ea2af5b3a7f37694dfdf2249d97e5e5ec2492c9223a2aec72ff8f480",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/expat-2.5.0-4.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/360ed994ea2af5b3a7f37694dfdf2249d97e5e5ec2492c9223a2aec72ff8f480",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/360ed994ea2af5b3a7f37694dfdf2249d97e5e5ec2492c9223a2aec72ff8f480"],
 )
 
 rpm(
@@ -2933,10 +2972,7 @@ rpm(
 rpm(
     name = "fips-provider-next-0__1.2.0-3.el10.x86_64",
     sha256 = "d1314bd57fd4e4bb2030519cd79ab562f8ce64866d51827cd4e0f73c190a6c9c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/fips-provider-next-1.2.0-3.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/d1314bd57fd4e4bb2030519cd79ab562f8ce64866d51827cd4e0f73c190a6c9c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d1314bd57fd4e4bb2030519cd79ab562f8ce64866d51827cd4e0f73c190a6c9c"],
 )
 
 rpm(
@@ -2944,6 +2980,7 @@ rpm(
     sha256 = "a1cda0677bf015e3ed463c332953b88aa8300f562825801996e957555e94a94f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/fips-provider-next-1.5.5-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/a1cda0677bf015e3ed463c332953b88aa8300f562825801996e957555e94a94f",
     ],
 )
 
@@ -2952,6 +2989,7 @@ rpm(
     sha256 = "8f6297b8a0196c91e5db56b8f68b52c7bd48691d801e06bf33a01d0ebd6cf495",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/fips-provider-next-1.5.5-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/8f6297b8a0196c91e5db56b8f68b52c7bd48691d801e06bf33a01d0ebd6cf495",
     ],
 )
 
@@ -2960,6 +2998,7 @@ rpm(
     sha256 = "7486e2db7f6ddf4b3b7f3acf1041062d39db40efc25191832d7c1f820b6ad35e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/fips-provider-next-1.5.5-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/7486e2db7f6ddf4b3b7f3acf1041062d39db40efc25191832d7c1f820b6ad35e",
     ],
 )
 
@@ -3139,6 +3178,7 @@ rpm(
     sha256 = "fdeb8f68f67ca5ecdd080f761398df27c596510c02d2987f294444d61dd3868b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/gawk-5.1.0-7.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/fdeb8f68f67ca5ecdd080f761398df27c596510c02d2987f294444d61dd3868b",
     ],
 )
 
@@ -3147,6 +3187,7 @@ rpm(
     sha256 = "a3eb63ca88209b7395f3b72f6d3b16843566a08570b16b0ba030593af5ef51bf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/gawk-5.1.0-7.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/a3eb63ca88209b7395f3b72f6d3b16843566a08570b16b0ba030593af5ef51bf",
     ],
 )
 
@@ -3155,6 +3196,7 @@ rpm(
     sha256 = "1d3eb37bb494a30427658c55163200c5c056368cda68faf416bccbb276763ce2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/gawk-5.1.0-7.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/1d3eb37bb494a30427658c55163200c5c056368cda68faf416bccbb276763ce2",
     ],
 )
 
@@ -3190,6 +3232,7 @@ rpm(
     sha256 = "986d93fb20cce0bc69d2730911b1396295fd8bcb7308f8dfe35e5a176c010a67",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/gcc-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/986d93fb20cce0bc69d2730911b1396295fd8bcb7308f8dfe35e5a176c010a67",
     ],
 )
 
@@ -3198,6 +3241,7 @@ rpm(
     sha256 = "70b38c96055cb5f648ca3fd15289ca392253de78019b18eaacc39bc46366d381",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/gcc-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/70b38c96055cb5f648ca3fd15289ca392253de78019b18eaacc39bc46366d381",
     ],
 )
 
@@ -3206,34 +3250,26 @@ rpm(
     sha256 = "87d9030442e6ffcdad8e7bdab85a3c276e854c72f9563c1de0f1a8f9d63a81a3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/gcc-11.5.0-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/87d9030442e6ffcdad8e7bdab85a3c276e854c72f9563c1de0f1a8f9d63a81a3",
     ],
 )
 
 rpm(
     name = "gcc-0__14.3.1-4.4.el10.aarch64",
     sha256 = "fe754a0edcf74767003728f0f1b2ba99bcd070a07e3f68785886272abd40818d",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/gcc-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/fe754a0edcf74767003728f0f1b2ba99bcd070a07e3f68785886272abd40818d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/fe754a0edcf74767003728f0f1b2ba99bcd070a07e3f68785886272abd40818d"],
 )
 
 rpm(
     name = "gcc-0__14.3.1-4.4.el10.s390x",
     sha256 = "227501eb019e43934d83194f34ade61c6f0fee7ffbf6bc5e75aeb9035375965a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/gcc-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/227501eb019e43934d83194f34ade61c6f0fee7ffbf6bc5e75aeb9035375965a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/227501eb019e43934d83194f34ade61c6f0fee7ffbf6bc5e75aeb9035375965a"],
 )
 
 rpm(
     name = "gcc-0__14.3.1-4.4.el10.x86_64",
     sha256 = "e93acc10b23ee2b9ddef5e593307cdf68ebc72551be03057fa11f44095675803",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/gcc-14.3.1-4.4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/e93acc10b23ee2b9ddef5e593307cdf68ebc72551be03057fa11f44095675803",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/e93acc10b23ee2b9ddef5e593307cdf68ebc72551be03057fa11f44095675803"],
 )
 
 rpm(
@@ -3493,6 +3529,7 @@ rpm(
     sha256 = "f9927db9f1501ec8a9923cb8deaaae2884dbf4cdb04d84da92338fe8fc5dac7c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glib-networking-2.68.3-4.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/f9927db9f1501ec8a9923cb8deaaae2884dbf4cdb04d84da92338fe8fc5dac7c",
     ],
 )
 
@@ -3501,16 +3538,14 @@ rpm(
     sha256 = "d20b7bbff90d9fd15a2476b46ef7a73a03dc13b6aa13127959dacfa85c8f5048",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glib-networking-2.68.3-4.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/d20b7bbff90d9fd15a2476b46ef7a73a03dc13b6aa13127959dacfa85c8f5048",
     ],
 )
 
 rpm(
     name = "glib2-0__2.68.4-16.el9.x86_64",
     sha256 = "793cbb8b6f5885a3b8a501dd5e4c0fe19141c34beeb4410fbc680424ae02ed2d",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glib2-2.68.4-16.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/793cbb8b6f5885a3b8a501dd5e4c0fe19141c34beeb4410fbc680424ae02ed2d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/793cbb8b6f5885a3b8a501dd5e4c0fe19141c34beeb4410fbc680424ae02ed2d"],
 )
 
 rpm(
@@ -3518,6 +3553,7 @@ rpm(
     sha256 = "6434bbb795036a55ff8d0b6baf4747b66118783b83c03bd1cf5d5b3c06591b02",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glib2-2.68.4-30.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6434bbb795036a55ff8d0b6baf4747b66118783b83c03bd1cf5d5b3c06591b02",
     ],
 )
 
@@ -3526,6 +3562,7 @@ rpm(
     sha256 = "983a96be05d080bc672f085888f4db3a9c32c788f71059b9f2ee3398b629cfdf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glib2-2.68.4-30.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/983a96be05d080bc672f085888f4db3a9c32c788f71059b9f2ee3398b629cfdf",
     ],
 )
 
@@ -3534,34 +3571,26 @@ rpm(
     sha256 = "9ee48ef4444a5cbe11ca2310f1ff77867bcb96aa423666d8c80cbc5150be434e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glib2-2.68.4-30.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9ee48ef4444a5cbe11ca2310f1ff77867bcb96aa423666d8c80cbc5150be434e",
     ],
 )
 
 rpm(
     name = "glib2-0__2.80.4-12.el10.aarch64",
     sha256 = "6847ee0a0c10eecd66127502bcec4f9cab481827fb4ef206feea13a70ebdf132",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glib2-2.80.4-12.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/6847ee0a0c10eecd66127502bcec4f9cab481827fb4ef206feea13a70ebdf132",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/6847ee0a0c10eecd66127502bcec4f9cab481827fb4ef206feea13a70ebdf132"],
 )
 
 rpm(
     name = "glib2-0__2.80.4-12.el10.s390x",
     sha256 = "da6a273e029cf3b589ea071a4a73cdf24fd25fa48d4877e6fcbe448a1f930b46",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glib2-2.80.4-12.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/da6a273e029cf3b589ea071a4a73cdf24fd25fa48d4877e6fcbe448a1f930b46",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/da6a273e029cf3b589ea071a4a73cdf24fd25fa48d4877e6fcbe448a1f930b46"],
 )
 
 rpm(
     name = "glib2-0__2.80.4-12.el10.x86_64",
     sha256 = "a0f85a2eb4072da3f617a915f32775f3084f11076a5f0cca73c9827eafb7259f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glib2-2.80.4-12.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/a0f85a2eb4072da3f617a915f32775f3084f11076a5f0cca73c9827eafb7259f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a0f85a2eb4072da3f617a915f32775f3084f11076a5f0cca73c9827eafb7259f"],
 )
 
 rpm(
@@ -3575,6 +3604,7 @@ rpm(
     sha256 = "561015e248d6510464d98a0ac8c4253605342e6bfaa19941a26cfacd54ca328e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-2.34-295.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/561015e248d6510464d98a0ac8c4253605342e6bfaa19941a26cfacd54ca328e",
     ],
 )
 
@@ -3583,6 +3613,7 @@ rpm(
     sha256 = "ca35136c57412bfa1615c104da37f45757c79059abc28fa5cf924c715b8c1fcf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/ca35136c57412bfa1615c104da37f45757c79059abc28fa5cf924c715b8c1fcf",
     ],
 )
 
@@ -3591,34 +3622,26 @@ rpm(
     sha256 = "fb5ed5c228692ca83ddb79f3887437c80f52c07546e9d0ba0fa9d8670dbe86be",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/fb5ed5c228692ca83ddb79f3887437c80f52c07546e9d0ba0fa9d8670dbe86be",
     ],
 )
 
 rpm(
     name = "glibc-0__2.39-114.el10.aarch64",
     sha256 = "557936b920a631712b048faf3344402318b9c90f54aad15e310d1bbbe83edb51",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-2.39-114.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/557936b920a631712b048faf3344402318b9c90f54aad15e310d1bbbe83edb51",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/557936b920a631712b048faf3344402318b9c90f54aad15e310d1bbbe83edb51"],
 )
 
 rpm(
     name = "glibc-0__2.39-114.el10.s390x",
     sha256 = "74d5e5a846d03aad14189f8e5bd80c822d02c39669b72c19697cf58c351dcfca",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-2.39-114.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/74d5e5a846d03aad14189f8e5bd80c822d02c39669b72c19697cf58c351dcfca",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/74d5e5a846d03aad14189f8e5bd80c822d02c39669b72c19697cf58c351dcfca"],
 )
 
 rpm(
     name = "glibc-0__2.39-114.el10.x86_64",
     sha256 = "a7fe9a665fd25f878cbb677b6008a8014e3421a2ec6f49c43a9be6ab0526a69a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-2.39-114.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/a7fe9a665fd25f878cbb677b6008a8014e3421a2ec6f49c43a9be6ab0526a69a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a7fe9a665fd25f878cbb677b6008a8014e3421a2ec6f49c43a9be6ab0526a69a"],
 )
 
 rpm(
@@ -3632,6 +3655,7 @@ rpm(
     sha256 = "7bd0c92eea5c9da3b498b8401d8749c221951465948eeb2c6efb76521eaf5200",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-common-2.34-295.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/7bd0c92eea5c9da3b498b8401d8749c221951465948eeb2c6efb76521eaf5200",
     ],
 )
 
@@ -3640,6 +3664,7 @@ rpm(
     sha256 = "7d5277e216749afcc04260f5d2c3042321b781dbb663cce522834ca7c0266b8a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-common-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7d5277e216749afcc04260f5d2c3042321b781dbb663cce522834ca7c0266b8a",
     ],
 )
 
@@ -3648,34 +3673,26 @@ rpm(
     sha256 = "81ec7d416ebd6d23a6702a393efd988083dd6d99010dd6cf341ce6b8f54dc1bc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-common-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/81ec7d416ebd6d23a6702a393efd988083dd6d99010dd6cf341ce6b8f54dc1bc",
     ],
 )
 
 rpm(
     name = "glibc-common-0__2.39-114.el10.aarch64",
     sha256 = "10afbad1cfcd4ecb81b9ce318b26a019fda848bf35b346b89ae1f25bf930863e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-common-2.39-114.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/10afbad1cfcd4ecb81b9ce318b26a019fda848bf35b346b89ae1f25bf930863e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/10afbad1cfcd4ecb81b9ce318b26a019fda848bf35b346b89ae1f25bf930863e"],
 )
 
 rpm(
     name = "glibc-common-0__2.39-114.el10.s390x",
     sha256 = "cff86d74c2b95b100da2084c1eb20b16f37af19846df0157b284f7d47cdc4e93",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-common-2.39-114.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/cff86d74c2b95b100da2084c1eb20b16f37af19846df0157b284f7d47cdc4e93",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/cff86d74c2b95b100da2084c1eb20b16f37af19846df0157b284f7d47cdc4e93"],
 )
 
 rpm(
     name = "glibc-common-0__2.39-114.el10.x86_64",
     sha256 = "579ddb85fcb50d27e7ea0f496372d1428e9defe98a96dce85c8ddd7717dbc31b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-common-2.39-114.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/579ddb85fcb50d27e7ea0f496372d1428e9defe98a96dce85c8ddd7717dbc31b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/579ddb85fcb50d27e7ea0f496372d1428e9defe98a96dce85c8ddd7717dbc31b"],
 )
 
 rpm(
@@ -3683,6 +3700,7 @@ rpm(
     sha256 = "94f207c4938b3d9be929ff1b4e5ea7573de49056076d061b2d7b0613a348818d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/glibc-devel-2.34-295.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/94f207c4938b3d9be929ff1b4e5ea7573de49056076d061b2d7b0613a348818d",
     ],
 )
 
@@ -3691,6 +3709,7 @@ rpm(
     sha256 = "7695fb81635be3559e93addb89242de237ff9797484978572b07b7e500ffef0f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/glibc-devel-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7695fb81635be3559e93addb89242de237ff9797484978572b07b7e500ffef0f",
     ],
 )
 
@@ -3699,34 +3718,26 @@ rpm(
     sha256 = "d0dfda5f7fc0fb20f94f374ad8ed037dae0a5db084d5f762fb7a40a4a1367f86",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/glibc-devel-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/d0dfda5f7fc0fb20f94f374ad8ed037dae0a5db084d5f762fb7a40a4a1367f86",
     ],
 )
 
 rpm(
     name = "glibc-devel-0__2.39-114.el10.aarch64",
     sha256 = "2918c6a9222413215b4440a7f1b006f0ad4e2c12cd4ab2b6a0becb3d4ca09ec9",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/glibc-devel-2.39-114.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/2918c6a9222413215b4440a7f1b006f0ad4e2c12cd4ab2b6a0becb3d4ca09ec9",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/2918c6a9222413215b4440a7f1b006f0ad4e2c12cd4ab2b6a0becb3d4ca09ec9"],
 )
 
 rpm(
     name = "glibc-devel-0__2.39-114.el10.s390x",
     sha256 = "b3de42fdb58f49caa7f42f932d5daa91fcc603329609313534bc32c2ba19cd09",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/glibc-devel-2.39-114.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/b3de42fdb58f49caa7f42f932d5daa91fcc603329609313534bc32c2ba19cd09",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b3de42fdb58f49caa7f42f932d5daa91fcc603329609313534bc32c2ba19cd09"],
 )
 
 rpm(
     name = "glibc-devel-0__2.39-114.el10.x86_64",
     sha256 = "c632f2f80421b746a69851a9a95fb8e51301cf931ad084aba65ca139b6d63721",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/glibc-devel-2.39-114.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/c632f2f80421b746a69851a9a95fb8e51301cf931ad084aba65ca139b6d63721",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/c632f2f80421b746a69851a9a95fb8e51301cf931ad084aba65ca139b6d63721"],
 )
 
 rpm(
@@ -3734,6 +3745,7 @@ rpm(
     sha256 = "b6d57c39d56e3dba8cb4916e80f497337687f768787884c5d0fabae78b9a1a2a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/glibc-headers-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/b6d57c39d56e3dba8cb4916e80f497337687f768787884c5d0fabae78b9a1a2a",
     ],
 )
 
@@ -3742,6 +3754,7 @@ rpm(
     sha256 = "9624d8f793b5e5f6e8ac89b73ec276e344d742b3b57edd7c9e76c8303a8b239e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/glibc-headers-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9624d8f793b5e5f6e8ac89b73ec276e344d742b3b57edd7c9e76c8303a8b239e",
     ],
 )
 
@@ -3750,6 +3763,7 @@ rpm(
     sha256 = "0fd07b58a76b6756353465a92e329f56d6568026e199e7b69f47942c0605bf65",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-langpack-dz-2.34-295.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/0fd07b58a76b6756353465a92e329f56d6568026e199e7b69f47942c0605bf65",
     ],
 )
 
@@ -3758,16 +3772,14 @@ rpm(
     sha256 = "258838c48da27f49114eea6673e0bacd57ce02a53ee3632fd5848934f273c717",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-langpack-el-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/258838c48da27f49114eea6673e0bacd57ce02a53ee3632fd5848934f273c717",
     ],
 )
 
 rpm(
     name = "glibc-langpack-es-0__2.39-114.el10.aarch64",
     sha256 = "a565534b17a0e8f446b611fc6304be058c358bc941b41108944542068f1c4c6f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-langpack-es-2.39-114.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/a565534b17a0e8f446b611fc6304be058c358bc941b41108944542068f1c4c6f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a565534b17a0e8f446b611fc6304be058c358bc941b41108944542068f1c4c6f"],
 )
 
 rpm(
@@ -3775,25 +3787,20 @@ rpm(
     sha256 = "25026d89a6c7a9fe77fbcaf75daf78192b105eecfb0d73e015fd80eebf101dc5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-eu-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/25026d89a6c7a9fe77fbcaf75daf78192b105eecfb0d73e015fd80eebf101dc5",
     ],
 )
 
 rpm(
     name = "glibc-langpack-fa-0__2.39-114.el10.x86_64",
     sha256 = "0a2a7a3668677ac47648e1b229ad186d3c214939ac5a441d24a451478449e46d",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-langpack-fa-2.39-114.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/0a2a7a3668677ac47648e1b229ad186d3c214939ac5a441d24a451478449e46d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0a2a7a3668677ac47648e1b229ad186d3c214939ac5a441d24a451478449e46d"],
 )
 
 rpm(
     name = "glibc-langpack-ga-0__2.39-114.el10.s390x",
     sha256 = "7dac921346c64ffc84662f35936fa8c87aae47c9f5f46dd135b0ef1bc5ce7a87",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-langpack-ga-2.39-114.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/7dac921346c64ffc84662f35936fa8c87aae47c9f5f46dd135b0ef1bc5ce7a87",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/7dac921346c64ffc84662f35936fa8c87aae47c9f5f46dd135b0ef1bc5ce7a87"],
 )
 
 rpm(
@@ -3807,6 +3814,7 @@ rpm(
     sha256 = "494873503e1d80b9652eef93927f0495b4faf7a8f4d789385e1cb21d8d51ab0e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-minimal-langpack-2.34-295.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/494873503e1d80b9652eef93927f0495b4faf7a8f4d789385e1cb21d8d51ab0e",
     ],
 )
 
@@ -3815,6 +3823,7 @@ rpm(
     sha256 = "dc01626fd826e2ee5ba6f8e7af33caf52b3af99a6c53c961712f283cd7da84ee",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-minimal-langpack-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/dc01626fd826e2ee5ba6f8e7af33caf52b3af99a6c53c961712f283cd7da84ee",
     ],
 )
 
@@ -3823,34 +3832,26 @@ rpm(
     sha256 = "70b3b0ce6745c8e1692dc4eb486c993faa72f55151533c229fc1fd62ccdf82ac",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-minimal-langpack-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/70b3b0ce6745c8e1692dc4eb486c993faa72f55151533c229fc1fd62ccdf82ac",
     ],
 )
 
 rpm(
     name = "glibc-minimal-langpack-0__2.39-114.el10.aarch64",
     sha256 = "c701b9a0e218d373ecd4951465ed45c0f30c5bcce1697d8944d69cd8eb8cb1dd",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-minimal-langpack-2.39-114.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/c701b9a0e218d373ecd4951465ed45c0f30c5bcce1697d8944d69cd8eb8cb1dd",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/c701b9a0e218d373ecd4951465ed45c0f30c5bcce1697d8944d69cd8eb8cb1dd"],
 )
 
 rpm(
     name = "glibc-minimal-langpack-0__2.39-114.el10.s390x",
     sha256 = "619cf1f1feb3c79f561ed3d2954c93e65085ccc308c0449aaae1dbd1c5f07b1a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-minimal-langpack-2.39-114.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/619cf1f1feb3c79f561ed3d2954c93e65085ccc308c0449aaae1dbd1c5f07b1a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/619cf1f1feb3c79f561ed3d2954c93e65085ccc308c0449aaae1dbd1c5f07b1a"],
 )
 
 rpm(
     name = "glibc-minimal-langpack-0__2.39-114.el10.x86_64",
     sha256 = "17a35df7844ce8322dfbd877f47940d6d33c21885006c5f9e8a20530718ce304",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-minimal-langpack-2.39-114.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/17a35df7844ce8322dfbd877f47940d6d33c21885006c5f9e8a20530718ce304",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/17a35df7844ce8322dfbd877f47940d6d33c21885006c5f9e8a20530718ce304"],
 )
 
 rpm(
@@ -3858,6 +3859,7 @@ rpm(
     sha256 = "f7611d67d99d5e75fa5722b67f8a6a1df3b2429585a8d5d67fb75f916be1146c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/CRB/aarch64/os/Packages/glibc-static-2.34-295.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f7611d67d99d5e75fa5722b67f8a6a1df3b2429585a8d5d67fb75f916be1146c",
     ],
 )
 
@@ -3866,6 +3868,7 @@ rpm(
     sha256 = "32da5cf542b04143838208037ab836112a3158123e30bbb968d2909830a8d6f9",
     urls = [
         "http://mirror.stream.centos.org/9-stream/CRB/s390x/os/Packages/glibc-static-2.34-295.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/32da5cf542b04143838208037ab836112a3158123e30bbb968d2909830a8d6f9",
     ],
 )
 
@@ -3874,34 +3877,26 @@ rpm(
     sha256 = "44cd2a52ff6c5995dd8c9817a80a187061b08f51c37012c75710099f5691a139",
     urls = [
         "http://mirror.stream.centos.org/9-stream/CRB/x86_64/os/Packages/glibc-static-2.34-295.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/44cd2a52ff6c5995dd8c9817a80a187061b08f51c37012c75710099f5691a139",
     ],
 )
 
 rpm(
     name = "glibc-static-0__2.39-114.el10.aarch64",
     sha256 = "8187c65502242ffc476ea852cc3e63245fea69d4d3191c67f0502578a747f0e7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/aarch64/os/Packages/glibc-static-2.39-114.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/8187c65502242ffc476ea852cc3e63245fea69d4d3191c67f0502578a747f0e7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8187c65502242ffc476ea852cc3e63245fea69d4d3191c67f0502578a747f0e7"],
 )
 
 rpm(
     name = "glibc-static-0__2.39-114.el10.s390x",
     sha256 = "29bc94d97264749a2442d9304080043e07f1277cb31aef8108c8c18420e6233f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/s390x/os/Packages/glibc-static-2.39-114.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/29bc94d97264749a2442d9304080043e07f1277cb31aef8108c8c18420e6233f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/29bc94d97264749a2442d9304080043e07f1277cb31aef8108c8c18420e6233f"],
 )
 
 rpm(
     name = "glibc-static-0__2.39-114.el10.x86_64",
     sha256 = "49f80124ad4d72fcc6506ecf98123669d75dc6570010a9b20d5600cd7a8d584c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/x86_64/os/Packages/glibc-static-2.39-114.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/49f80124ad4d72fcc6506ecf98123669d75dc6570010a9b20d5600cd7a8d584c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/49f80124ad4d72fcc6506ecf98123669d75dc6570010a9b20d5600cd7a8d584c"],
 )
 
 rpm(
@@ -3972,6 +3967,7 @@ rpm(
     sha256 = "f36ea6537e36890c25ced456937b23837f78428fba35e23ed88f72b412af727e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/gnupg2-2.3.3-6.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/f36ea6537e36890c25ced456937b23837f78428fba35e23ed88f72b412af727e",
     ],
 )
 
@@ -3980,6 +3976,7 @@ rpm(
     sha256 = "2c5536bcbcb8477fd71a5b279c61967efd807a86f4ab8260166b3ab735cb6a82",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/gnupg2-2.3.3-6.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/2c5536bcbcb8477fd71a5b279c61967efd807a86f4ab8260166b3ab735cb6a82",
     ],
 )
 
@@ -4033,6 +4030,7 @@ rpm(
     sha256 = "e66ba816f9096fc7e1b5b10ed1a63877588116fb556bd801d165af93b3ac46c7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/gnutls-3.8.10-9.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/e66ba816f9096fc7e1b5b10ed1a63877588116fb556bd801d165af93b3ac46c7",
     ],
 )
 
@@ -4041,6 +4039,7 @@ rpm(
     sha256 = "17fa817d56dee152ebb1bd20934aceef90b009f097e8ef46b418d7dbc0ef80de",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/gnutls-3.8.10-9.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/17fa817d56dee152ebb1bd20934aceef90b009f097e8ef46b418d7dbc0ef80de",
     ],
 )
 
@@ -4049,6 +4048,7 @@ rpm(
     sha256 = "3efa64e7c374bbc01998641aa6a90394ea4a83e8bbc41c97f9dc1bba9baad434",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/gnutls-3.8.10-9.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/3efa64e7c374bbc01998641aa6a90394ea4a83e8bbc41c97f9dc1bba9baad434",
     ],
 )
 
@@ -4090,6 +4090,7 @@ rpm(
     sha256 = "1808ca269ff2c3c13120ca68f8c24b5e7f3d6f5aa150fda001700ce2bfe5d417",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/gnutls-dane-3.8.10-9.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/1808ca269ff2c3c13120ca68f8c24b5e7f3d6f5aa150fda001700ce2bfe5d417",
     ],
 )
 
@@ -4098,6 +4099,7 @@ rpm(
     sha256 = "668433b9ca52867dd60bc0f97a15d1390dc3386c0d0b4338eb5542cf92116eee",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/gnutls-dane-3.8.10-9.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/668433b9ca52867dd60bc0f97a15d1390dc3386c0d0b4338eb5542cf92116eee",
     ],
 )
 
@@ -4106,6 +4108,7 @@ rpm(
     sha256 = "c615525d0547a22eda640bcea5149eac2709dabd9a27cd32a5c9cd7d6cd01de0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/gnutls-dane-3.8.10-9.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c615525d0547a22eda640bcea5149eac2709dabd9a27cd32a5c9cd7d6cd01de0",
     ],
 )
 
@@ -4141,6 +4144,7 @@ rpm(
     sha256 = "a4f37e98ff67b7c7397bfa936321badae9c415aedbd49149a858a7682f20ee9f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/gnutls-utils-3.8.10-9.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/a4f37e98ff67b7c7397bfa936321badae9c415aedbd49149a858a7682f20ee9f",
     ],
 )
 
@@ -4149,6 +4153,7 @@ rpm(
     sha256 = "2cad011324a06a4621d0530707cde3a284261cfa7518685de119ff0bd36549d1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/gnutls-utils-3.8.10-9.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/2cad011324a06a4621d0530707cde3a284261cfa7518685de119ff0bd36549d1",
     ],
 )
 
@@ -4157,6 +4162,7 @@ rpm(
     sha256 = "b494f119d367f4a3f12c8204bfa3053697966d59d7da66fcc131292889d39e0c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/gnutls-utils-3.8.10-9.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/b494f119d367f4a3f12c8204bfa3053697966d59d7da66fcc131292889d39e0c",
     ],
 )
 
@@ -4325,19 +4331,13 @@ rpm(
 rpm(
     name = "guestfs-tools-0__1.54.0-7.el10.s390x",
     sha256 = "a8afff6d24bfb91072d2a0c98ad7d574ac5840da0f5a97e92b717862f8f28492",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/guestfs-tools-1.54.0-7.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/a8afff6d24bfb91072d2a0c98ad7d574ac5840da0f5a97e92b717862f8f28492",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a8afff6d24bfb91072d2a0c98ad7d574ac5840da0f5a97e92b717862f8f28492"],
 )
 
 rpm(
     name = "guestfs-tools-0__1.54.0-7.el10.x86_64",
     sha256 = "8e050750f08fbb8a0fd2b0600e8d3acd966e74155bccafe0cd6eb0aaf9d087a3",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/guestfs-tools-1.54.0-7.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/8e050750f08fbb8a0fd2b0600e8d3acd966e74155bccafe0cd6eb0aaf9d087a3",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8e050750f08fbb8a0fd2b0600e8d3acd966e74155bccafe0cd6eb0aaf9d087a3"],
 )
 
 rpm(
@@ -4354,6 +4354,7 @@ rpm(
     sha256 = "81572274cc28e7ea447d0768384f2540bbbbb709f13ceb829014e85f612655ca",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/gzip-1.12-2.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/81572274cc28e7ea447d0768384f2540bbbbb709f13ceb829014e85f612655ca",
     ],
 )
 
@@ -4362,6 +4363,7 @@ rpm(
     sha256 = "c61e628ecdf982657ba6897d171b3e090d0b719f5bb3b51a94bbc6854907eaae",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/gzip-1.12-2.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c61e628ecdf982657ba6897d171b3e090d0b719f5bb3b51a94bbc6854907eaae",
     ],
 )
 
@@ -4370,6 +4372,7 @@ rpm(
     sha256 = "2ee6442b3fda80cf356d62d8537f30a189196faa1d2a8325ae6c1e303608ce00",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/gzip-1.12-2.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/2ee6442b3fda80cf356d62d8537f30a189196faa1d2a8325ae6c1e303608ce00",
     ],
 )
 
@@ -4475,10 +4478,7 @@ rpm(
 rpm(
     name = "hwdata-0__0.348-9.18.el9.x86_64",
     sha256 = "b25f5743e2f54a34d41bb6b37602b301260629ef91713f0b894c8ed9dd37c137",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/hwdata-0.348-9.18.el9.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/b25f5743e2f54a34d41bb6b37602b301260629ef91713f0b894c8ed9dd37c137",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b25f5743e2f54a34d41bb6b37602b301260629ef91713f0b894c8ed9dd37c137"],
 )
 
 rpm(
@@ -4486,6 +4486,7 @@ rpm(
     sha256 = "ef9ff468eefa5655bc20eb0ace4fa4a54a6181e20b83f27167dd8d344485be9a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/hwdata-0.348-9.24.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/ef9ff468eefa5655bc20eb0ace4fa4a54a6181e20b83f27167dd8d344485be9a",
     ],
 )
 
@@ -4494,6 +4495,7 @@ rpm(
     sha256 = "ef9ff468eefa5655bc20eb0ace4fa4a54a6181e20b83f27167dd8d344485be9a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/hwdata-0.348-9.24.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/ef9ff468eefa5655bc20eb0ace4fa4a54a6181e20b83f27167dd8d344485be9a",
     ],
 )
 
@@ -4518,10 +4520,7 @@ rpm(
 rpm(
     name = "iproute-0__6.11.0-1.el9.x86_64",
     sha256 = "3780635befbf4a3c3b8a1a52e6b9eb666b64574189be3b9b13624355dae4a8a8",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/iproute-6.11.0-1.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/3780635befbf4a3c3b8a1a52e6b9eb666b64574189be3b9b13624355dae4a8a8",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/3780635befbf4a3c3b8a1a52e6b9eb666b64574189be3b9b13624355dae4a8a8"],
 )
 
 rpm(
@@ -4556,6 +4555,7 @@ rpm(
     sha256 = "775ce0b649bad27daa51a492e09691a935ab92c4ceb20987c2bd581b159c8093",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/iproute-7.3.0-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/775ce0b649bad27daa51a492e09691a935ab92c4ceb20987c2bd581b159c8093",
     ],
 )
 
@@ -4564,6 +4564,7 @@ rpm(
     sha256 = "a1771501c562d62b5d8fd5b6c0731f83306783c53f69c4e477dc8952b9024910",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/iproute-7.3.0-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/a1771501c562d62b5d8fd5b6c0731f83306783c53f69c4e477dc8952b9024910",
     ],
 )
 
@@ -4572,16 +4573,14 @@ rpm(
     sha256 = "8e2518a4693749eef9750e1b43578e6d94fb482f4fd5f10f443294015111cf0c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/iproute-7.3.0-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/8e2518a4693749eef9750e1b43578e6d94fb482f4fd5f10f443294015111cf0c",
     ],
 )
 
 rpm(
     name = "iproute-tc-0__6.11.0-1.el9.x86_64",
     sha256 = "0dd645d098e02a1ebc31cbddc8d1cd6f36a3bd92190bb496b2cfc1e9849958ed",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/iproute-tc-6.11.0-1.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/0dd645d098e02a1ebc31cbddc8d1cd6f36a3bd92190bb496b2cfc1e9849958ed",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0dd645d098e02a1ebc31cbddc8d1cd6f36a3bd92190bb496b2cfc1e9849958ed"],
 )
 
 rpm(
@@ -4616,6 +4615,7 @@ rpm(
     sha256 = "429e8aeb54a3ab047e6bdf11f18912fa38cce3805251503502d22205dfb9d572",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/iproute-tc-7.3.0-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/429e8aeb54a3ab047e6bdf11f18912fa38cce3805251503502d22205dfb9d572",
     ],
 )
 
@@ -4624,6 +4624,7 @@ rpm(
     sha256 = "0c83e271072076d0378c15f4c811120954ea7075b2caa16c264b6abb2f5f1abf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/iproute-tc-7.3.0-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/0c83e271072076d0378c15f4c811120954ea7075b2caa16c264b6abb2f5f1abf",
     ],
 )
 
@@ -4632,6 +4633,7 @@ rpm(
     sha256 = "bce3648b7c26992279adb2e161a681340d7991f376beb08d9d037ef0d6cd9f3c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/iproute-tc-7.3.0-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/bce3648b7c26992279adb2e161a681340d7991f376beb08d9d037ef0d6cd9f3c",
     ],
 )
 
@@ -4665,28 +4667,19 @@ rpm(
 rpm(
     name = "iptables-libs-0__1.8.11-12.el10.aarch64",
     sha256 = "4bf894764ed0f9e7e92228587b8ec02962197b6ff87db3c0562081daf54efb40",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/iptables-libs-1.8.11-12.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/4bf894764ed0f9e7e92228587b8ec02962197b6ff87db3c0562081daf54efb40",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4bf894764ed0f9e7e92228587b8ec02962197b6ff87db3c0562081daf54efb40"],
 )
 
 rpm(
     name = "iptables-libs-0__1.8.11-12.el10.s390x",
     sha256 = "c94759e8d3245cfbe43eb96964ee9a4031585e6874535d564a00596cd56a4d76",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/iptables-libs-1.8.11-12.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/c94759e8d3245cfbe43eb96964ee9a4031585e6874535d564a00596cd56a4d76",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/c94759e8d3245cfbe43eb96964ee9a4031585e6874535d564a00596cd56a4d76"],
 )
 
 rpm(
     name = "iptables-libs-0__1.8.11-12.el10.x86_64",
     sha256 = "450dfc1d463564d4955c3a244cf190bd4544cf56288b9703e2d39af238494f6c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/iptables-libs-1.8.11-12.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/450dfc1d463564d4955c3a244cf190bd4544cf56288b9703e2d39af238494f6c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/450dfc1d463564d4955c3a244cf190bd4544cf56288b9703e2d39af238494f6c"],
 )
 
 rpm(
@@ -4883,6 +4876,7 @@ rpm(
     sha256 = "4cf7a3afe14e4bfb9e0aeb366d5b4748df93dc7e0a24eae310b29803d470606f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/json-glib-1.6.6-2.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/4cf7a3afe14e4bfb9e0aeb366d5b4748df93dc7e0a24eae310b29803d470606f",
     ],
 )
 
@@ -4891,6 +4885,7 @@ rpm(
     sha256 = "fed9686ceaef87f6c591bc802b2bf238c574e352dc5242547cf64b45dbe84df4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/json-glib-1.6.6-2.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/fed9686ceaef87f6c591bc802b2bf238c574e352dc5242547cf64b45dbe84df4",
     ],
 )
 
@@ -4899,6 +4894,7 @@ rpm(
     sha256 = "1fe069c6f79bb9e422af4db98d5a03eacc7483b31dc5741d53b94af219bbb3e5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/json-glib-1.6.6-2.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/1fe069c6f79bb9e422af4db98d5a03eacc7483b31dc5741d53b94af219bbb3e5",
     ],
 )
 
@@ -4934,6 +4930,7 @@ rpm(
     sha256 = "b74e6be9327fd74c918dd6fe472d386374dbb1807fcc857200a72b6aded193c2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/kernel-headers-5.14.0-775.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/b74e6be9327fd74c918dd6fe472d386374dbb1807fcc857200a72b6aded193c2",
     ],
 )
 
@@ -4942,6 +4939,7 @@ rpm(
     sha256 = "908350e2496e540cb7c852757fe93a66dcff594b482abfff1cf47e364fa79960",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/kernel-headers-5.14.0-775.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/908350e2496e540cb7c852757fe93a66dcff594b482abfff1cf47e364fa79960",
     ],
 )
 
@@ -4950,34 +4948,26 @@ rpm(
     sha256 = "358280b68146bed9fa36e741389eb847cc33b475dcaaf39b48285f799dd6e223",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/kernel-headers-5.14.0-775.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/358280b68146bed9fa36e741389eb847cc33b475dcaaf39b48285f799dd6e223",
     ],
 )
 
 rpm(
     name = "kernel-headers-0__6.12.0-211.el10.aarch64",
     sha256 = "1109f3c8a5725d7ab10eea8b99ab4be56486e69f76866e87be988c79488135a7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/kernel-headers-6.12.0-211.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/1109f3c8a5725d7ab10eea8b99ab4be56486e69f76866e87be988c79488135a7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/1109f3c8a5725d7ab10eea8b99ab4be56486e69f76866e87be988c79488135a7"],
 )
 
 rpm(
     name = "kernel-headers-0__6.12.0-211.el10.s390x",
     sha256 = "d6850e41ac47e1c0f4e63822ac215f36cdc9c28af1e6e20afdfd1bd2de0cebfc",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/kernel-headers-6.12.0-211.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/d6850e41ac47e1c0f4e63822ac215f36cdc9c28af1e6e20afdfd1bd2de0cebfc",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d6850e41ac47e1c0f4e63822ac215f36cdc9c28af1e6e20afdfd1bd2de0cebfc"],
 )
 
 rpm(
     name = "kernel-headers-0__6.12.0-211.el10.x86_64",
     sha256 = "caf9650fceb96c996aaf30d1df27b4fe670e408e2a3398efef7bc9796c8cf7a7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/kernel-headers-6.12.0-211.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/caf9650fceb96c996aaf30d1df27b4fe670e408e2a3398efef7bc9796c8cf7a7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/caf9650fceb96c996aaf30d1df27b4fe670e408e2a3398efef7bc9796c8cf7a7"],
 )
 
 rpm(
@@ -5039,6 +5029,7 @@ rpm(
     sha256 = "9b0508124f70d8c08a838fd08dedf9a6ab8019b81edc8a9972ac470c3671aa9a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/kmod-31-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9b0508124f70d8c08a838fd08dedf9a6ab8019b81edc8a9972ac470c3671aa9a",
     ],
 )
 
@@ -5047,6 +5038,7 @@ rpm(
     sha256 = "1a1ae223de09dd1e19d5500420846f74317bc58c6e2836702caf5f86eb3c0e42",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/kmod-31-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/1a1ae223de09dd1e19d5500420846f74317bc58c6e2836702caf5f86eb3c0e42",
     ],
 )
 
@@ -5055,6 +5047,7 @@ rpm(
     sha256 = "71910c43934cbe758defbdc608bcfb3f468dbd68635238538cd1d0e18d8461e4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/kmod-31-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/71910c43934cbe758defbdc608bcfb3f468dbd68635238538cd1d0e18d8461e4",
     ],
 )
 
@@ -5099,6 +5092,7 @@ rpm(
     sha256 = "dc464dff03528eb2ec9be68d97590f881b6495ccc4e275a95c4d7b360321779b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/kmod-libs-31-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/dc464dff03528eb2ec9be68d97590f881b6495ccc4e275a95c4d7b360321779b",
     ],
 )
 
@@ -5107,6 +5101,7 @@ rpm(
     sha256 = "f4fd267e2cfe211e82ddf1232b3ebc205e8c0052ae57119c1dd94df2b2b25162",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/kmod-libs-31-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/f4fd267e2cfe211e82ddf1232b3ebc205e8c0052ae57119c1dd94df2b2b25162",
     ],
 )
 
@@ -5115,6 +5110,7 @@ rpm(
     sha256 = "7b3f774cd0f528a6fe09f6af220389ab1804d76b0ec236277e1dfd8251ac2475",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/kmod-libs-31-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/7b3f774cd0f528a6fe09f6af220389ab1804d76b0ec236277e1dfd8251ac2475",
     ],
 )
 
@@ -5186,6 +5182,7 @@ rpm(
     sha256 = "055517996e4005594489e32f5d5e1dcca76a76b3eebce924462dc0b6ac727cfe",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/krb5-libs-1.22.3-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/055517996e4005594489e32f5d5e1dcca76a76b3eebce924462dc0b6ac727cfe",
     ],
 )
 
@@ -5194,6 +5191,7 @@ rpm(
     sha256 = "f85e9ce0e8c3970a5a6c3b77cd30660c9bf00d0cab4ec5c7ad241ffcea90441b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/krb5-libs-1.22.3-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/f85e9ce0e8c3970a5a6c3b77cd30660c9bf00d0cab4ec5c7ad241ffcea90441b",
     ],
 )
 
@@ -5202,6 +5200,7 @@ rpm(
     sha256 = "855b21fbb6807cd906e203917b59069d93d4d2a0ec7925add16e38b53a039898",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/krb5-libs-1.22.3-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/855b21fbb6807cd906e203917b59069d93d4d2a0ec7925add16e38b53a039898",
     ],
 )
 
@@ -5291,6 +5290,7 @@ rpm(
     sha256 = "4b3f377d2ba55efbdc6c959e8216b383ce0b70fb2bf9f4b92776138f61ea47a4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libacl-2.4.0-2.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/4b3f377d2ba55efbdc6c959e8216b383ce0b70fb2bf9f4b92776138f61ea47a4",
     ],
 )
 
@@ -5299,6 +5299,7 @@ rpm(
     sha256 = "b73a437fdca38c419089d8bdec96a6717c93c10cf2d435ea2e1d12674c22ae27",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libacl-2.4.0-2.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/b73a437fdca38c419089d8bdec96a6717c93c10cf2d435ea2e1d12674c22ae27",
     ],
 )
 
@@ -5307,6 +5308,7 @@ rpm(
     sha256 = "2d928a27d32720058d90b415dcf24a9df070393a5a5947117fb45524a8a9654a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libacl-2.4.0-2.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/2d928a27d32720058d90b415dcf24a9df070393a5a5947117fb45524a8a9654a",
     ],
 )
 
@@ -5351,6 +5353,7 @@ rpm(
     sha256 = "c047909c71a961ab8c245a39acc0ff444c442f5c85d8d25e9a3456cc2860d09c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libaio-0.3.112-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/c047909c71a961ab8c245a39acc0ff444c442f5c85d8d25e9a3456cc2860d09c",
     ],
 )
 
@@ -5359,6 +5362,7 @@ rpm(
     sha256 = "7bedb4d49ec750cdd791ca9e4f68652eda2d2076ed3df66a06bdd47d1368bba2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libaio-0.3.112-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7bedb4d49ec750cdd791ca9e4f68652eda2d2076ed3df66a06bdd47d1368bba2",
     ],
 )
 
@@ -5367,6 +5371,7 @@ rpm(
     sha256 = "adca0bb84c8da2fdedfa49119e6071a9652e84c0c1a3abbc8d9d69bbc5ba1e83",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libaio-0.3.112-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/adca0bb84c8da2fdedfa49119e6071a9652e84c0c1a3abbc8d9d69bbc5ba1e83",
     ],
 )
 
@@ -5375,6 +5380,7 @@ rpm(
     sha256 = "c5535f5bbe5d7723d090778289852118fe27441bffef5b9bf17d544d28b257eb",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libarchive-3.5.3-11.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/c5535f5bbe5d7723d090778289852118fe27441bffef5b9bf17d544d28b257eb",
     ],
 )
 
@@ -5383,6 +5389,7 @@ rpm(
     sha256 = "c5915f17b9879c1916f9974b94ed2f016c05a93f3156dad90c986eb17b5e7d48",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libarchive-3.5.3-11.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c5915f17b9879c1916f9974b94ed2f016c05a93f3156dad90c986eb17b5e7d48",
     ],
 )
 
@@ -5391,16 +5398,14 @@ rpm(
     sha256 = "00e213f2fc47f84a5c26695c92e0260626824895fabe540b6f4558aa5c2ce1dc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libarchive-3.5.3-11.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/00e213f2fc47f84a5c26695c92e0260626824895fabe540b6f4558aa5c2ce1dc",
     ],
 )
 
 rpm(
     name = "libarchive-0__3.5.3-4.el9.x86_64",
     sha256 = "4c53176eafd8c449aef704b8fbc2d5401bb7d2ea0a67961956f318f2e9a2c7a4",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libarchive-3.5.3-4.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/4c53176eafd8c449aef704b8fbc2d5401bb7d2ea0a67961956f318f2e9a2c7a4",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4c53176eafd8c449aef704b8fbc2d5401bb7d2ea0a67961956f318f2e9a2c7a4"],
 )
 
 rpm(
@@ -5426,6 +5431,7 @@ rpm(
     sha256 = "bf7e706a40b7908868f099d07fae4d6b21512cd8eb64d2ebb319ab0cd60f7549",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libasan-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/bf7e706a40b7908868f099d07fae4d6b21512cd8eb64d2ebb319ab0cd60f7549",
     ],
 )
 
@@ -5434,25 +5440,20 @@ rpm(
     sha256 = "2e8a48192c35c7e4717f23195faf5ba072ec53f18a99be5b5aa8d8cb42fa99db",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libasan-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/2e8a48192c35c7e4717f23195faf5ba072ec53f18a99be5b5aa8d8cb42fa99db",
     ],
 )
 
 rpm(
     name = "libasan-0__14.3.1-4.4.el10.aarch64",
     sha256 = "1d1728b4d1ac7cdc05a696ef8b4f65346e788a79e11e25ddd38f4cc189539a8e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libasan-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/1d1728b4d1ac7cdc05a696ef8b4f65346e788a79e11e25ddd38f4cc189539a8e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/1d1728b4d1ac7cdc05a696ef8b4f65346e788a79e11e25ddd38f4cc189539a8e"],
 )
 
 rpm(
     name = "libasan-0__14.3.1-4.4.el10.s390x",
     sha256 = "cb18cf1281793fac52d882eb27c367da6551ee7e9802d1a329770f4dd2edd8a7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libasan-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/cb18cf1281793fac52d882eb27c367da6551ee7e9802d1a329770f4dd2edd8a7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/cb18cf1281793fac52d882eb27c367da6551ee7e9802d1a329770f4dd2edd8a7"],
 )
 
 rpm(
@@ -5496,6 +5497,7 @@ rpm(
     sha256 = "7b6db386c76fe0eaa2caeffaf46f2007cc55992dcf325b5eca71b694aa631075",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libatomic-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/7b6db386c76fe0eaa2caeffaf46f2007cc55992dcf325b5eca71b694aa631075",
     ],
 )
 
@@ -5504,25 +5506,20 @@ rpm(
     sha256 = "18ca438532d17ff9a53759e42e75d62353a7cee2788507dd0ff124bf9a1ddd1a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libatomic-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/18ca438532d17ff9a53759e42e75d62353a7cee2788507dd0ff124bf9a1ddd1a",
     ],
 )
 
 rpm(
     name = "libatomic-0__14.3.1-4.4.el10.aarch64",
     sha256 = "be72dc41f36eb4e8f01003b4ed4f45b921db5b8eced1fcde29b055a224b5d6d2",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libatomic-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/be72dc41f36eb4e8f01003b4ed4f45b921db5b8eced1fcde29b055a224b5d6d2",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/be72dc41f36eb4e8f01003b4ed4f45b921db5b8eced1fcde29b055a224b5d6d2"],
 )
 
 rpm(
     name = "libatomic-0__14.3.1-4.4.el10.s390x",
     sha256 = "bde0e892caec40bb5a2460e0b470d2e996b60678d50700927373fbcdd011fc7e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libatomic-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/bde0e892caec40bb5a2460e0b470d2e996b60678d50700927373fbcdd011fc7e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/bde0e892caec40bb5a2460e0b470d2e996b60678d50700927373fbcdd011fc7e"],
 )
 
 rpm(
@@ -5566,6 +5563,7 @@ rpm(
     sha256 = "111a4f7ffe93fc2dd3b3155146d31045b04a1a74d1a4e58d56386db414d28c05",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libattr-2.6.0-2.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/111a4f7ffe93fc2dd3b3155146d31045b04a1a74d1a4e58d56386db414d28c05",
     ],
 )
 
@@ -5574,6 +5572,7 @@ rpm(
     sha256 = "8aceb6196eb757cf3810e0dd864b4bb1866b50dea1f9231bdb9c06e077bcd14b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libattr-2.6.0-2.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/8aceb6196eb757cf3810e0dd864b4bb1866b50dea1f9231bdb9c06e077bcd14b",
     ],
 )
 
@@ -5582,6 +5581,7 @@ rpm(
     sha256 = "4077e93ea08373cc9c65bcf6cb7cad8e88831c3a91d5814af238dfb3c9b54d10",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libattr-2.6.0-2.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/4077e93ea08373cc9c65bcf6cb7cad8e88831c3a91d5814af238dfb3c9b54d10",
     ],
 )
 
@@ -5599,6 +5599,7 @@ rpm(
     sha256 = "5a132373b0063af29b055bafc540625545d5ed01e9e6962fb399a6921caf7a6a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libblkid-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/5a132373b0063af29b055bafc540625545d5ed01e9e6962fb399a6921caf7a6a",
     ],
 )
 
@@ -5607,6 +5608,7 @@ rpm(
     sha256 = "691133649b80bf613f823a4973b6f1a854d7eadab20dc4ffc0457070e7463aa0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libblkid-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/691133649b80bf613f823a4973b6f1a854d7eadab20dc4ffc0457070e7463aa0",
     ],
 )
 
@@ -5615,6 +5617,7 @@ rpm(
     sha256 = "66d81b0a5892865d91612988b444c47c46599c91800ea5ab6938b977565b973a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libblkid-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/66d81b0a5892865d91612988b444c47c46599c91800ea5ab6938b977565b973a",
     ],
 )
 
@@ -5713,6 +5716,7 @@ rpm(
     sha256 = "32cb6bb3850a240119e7e1adcb0504a86d529e7a5a15e6f0af91be63575293f7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libbrotli-1.0.9-11.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/32cb6bb3850a240119e7e1adcb0504a86d529e7a5a15e6f0af91be63575293f7",
     ],
 )
 
@@ -5721,6 +5725,7 @@ rpm(
     sha256 = "948369a7ae870e9c47bd14a82de884bb34878e3da72a446b59093823204bf914",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libbrotli-1.0.9-11.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/948369a7ae870e9c47bd14a82de884bb34878e3da72a446b59093823204bf914",
     ],
 )
 
@@ -6051,10 +6056,7 @@ rpm(
 rpm(
     name = "libcurl-minimal-0__7.76.1-31.el9.x86_64",
     sha256 = "6438485e38465ee944e25abedcf4a1761564fe5202f05a02c71e4c880255b539",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libcurl-minimal-7.76.1-31.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/6438485e38465ee944e25abedcf4a1761564fe5202f05a02c71e4c880255b539",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/6438485e38465ee944e25abedcf4a1761564fe5202f05a02c71e4c880255b539"],
 )
 
 rpm(
@@ -6062,6 +6064,7 @@ rpm(
     sha256 = "82a6d70d653b98cee033fa31d1529c37c9e97e82067e5e87586c211abdbc0246",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libcurl-minimal-7.76.1-45.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/82a6d70d653b98cee033fa31d1529c37c9e97e82067e5e87586c211abdbc0246",
     ],
 )
 
@@ -6070,6 +6073,7 @@ rpm(
     sha256 = "845701f77103ef532c42eeb1dcef6dd860b1d847bd3fbf26efc78417a186fda5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libcurl-minimal-7.76.1-45.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/845701f77103ef532c42eeb1dcef6dd860b1d847bd3fbf26efc78417a186fda5",
     ],
 )
 
@@ -6078,34 +6082,26 @@ rpm(
     sha256 = "2bc477a5d448b8242861cc59ac4d0e561a63f86f36f8541e7aacd3eb8367d55b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libcurl-minimal-7.76.1-45.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/2bc477a5d448b8242861cc59ac4d0e561a63f86f36f8541e7aacd3eb8367d55b",
     ],
 )
 
 rpm(
     name = "libcurl-minimal-0__8.12.1-4.el10.aarch64",
     sha256 = "17a02035eee04463ae727468fb756a7088e83fe3db93138b8a1e5a6d8a7b2904",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libcurl-minimal-8.12.1-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/17a02035eee04463ae727468fb756a7088e83fe3db93138b8a1e5a6d8a7b2904",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/17a02035eee04463ae727468fb756a7088e83fe3db93138b8a1e5a6d8a7b2904"],
 )
 
 rpm(
     name = "libcurl-minimal-0__8.12.1-4.el10.s390x",
     sha256 = "4acfbb95ccb0ba29bd9598472942f3df90a6e3bbe7e4ec7893ec92dd97636a66",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libcurl-minimal-8.12.1-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/4acfbb95ccb0ba29bd9598472942f3df90a6e3bbe7e4ec7893ec92dd97636a66",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4acfbb95ccb0ba29bd9598472942f3df90a6e3bbe7e4ec7893ec92dd97636a66"],
 )
 
 rpm(
     name = "libcurl-minimal-0__8.12.1-4.el10.x86_64",
     sha256 = "053872b16ba35bdac16d7e3b3bed01fde3143face1ac9292dde9ac9b44a96758",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libcurl-minimal-8.12.1-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/053872b16ba35bdac16d7e3b3bed01fde3143face1ac9292dde9ac9b44a96758",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/053872b16ba35bdac16d7e3b3bed01fde3143face1ac9292dde9ac9b44a96758"],
 )
 
 rpm(
@@ -6158,6 +6154,7 @@ rpm(
     sha256 = "d2adf4f7d6c66c2962c1b7024d0b9514895d813aa50010ca6d1d652f3f73a87f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libeconf-0.4.1-7.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/d2adf4f7d6c66c2962c1b7024d0b9514895d813aa50010ca6d1d652f3f73a87f",
     ],
 )
 
@@ -6166,6 +6163,7 @@ rpm(
     sha256 = "19b54d80020f15ff5753d0d116faa4dd2b358f1a55c4854ea7843aa89379954a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libeconf-0.4.1-7.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/19b54d80020f15ff5753d0d116faa4dd2b358f1a55c4854ea7843aa89379954a",
     ],
 )
 
@@ -6174,6 +6172,7 @@ rpm(
     sha256 = "5d852e2a7fbb298efeb05303c783afcebb369021337ca934df518362618de8f3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libeconf-0.4.1-7.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/5d852e2a7fbb298efeb05303c783afcebb369021337ca934df518362618de8f3",
     ],
 )
 
@@ -6245,6 +6244,7 @@ rpm(
     sha256 = "d45257fe396987c39878d31dba86e550b40487683c1260ea55c154b704d43743",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libevent-2.1.13-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/d45257fe396987c39878d31dba86e550b40487683c1260ea55c154b704d43743",
     ],
 )
 
@@ -6253,6 +6253,7 @@ rpm(
     sha256 = "6e1bb22c20d1c04d349e5fda848d5939fcc40014ef315a6bcf181ee322a75acd",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libevent-2.1.13-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/6e1bb22c20d1c04d349e5fda848d5939fcc40014ef315a6bcf181ee322a75acd",
     ],
 )
 
@@ -6261,6 +6262,7 @@ rpm(
     sha256 = "800aa5a3daffc25ecda732c3d2b4fe87105a03288b4425695def4bda18d7aae3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libevent-2.1.13-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/800aa5a3daffc25ecda732c3d2b4fe87105a03288b4425695def4bda18d7aae3",
     ],
 )
 
@@ -6278,6 +6280,7 @@ rpm(
     sha256 = "2ae747206879c75f0b14e08eda7460eee4f87c347b5b8933a031b75c6ee27c8b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libfdisk-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/2ae747206879c75f0b14e08eda7460eee4f87c347b5b8933a031b75c6ee27c8b",
     ],
 )
 
@@ -6286,6 +6289,7 @@ rpm(
     sha256 = "667fa0a54e62528a3f2b1abdba3f3d1072e17df8aad2a05476c6fe7f7422b259",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libfdisk-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/667fa0a54e62528a3f2b1abdba3f3d1072e17df8aad2a05476c6fe7f7422b259",
     ],
 )
 
@@ -6294,6 +6298,7 @@ rpm(
     sha256 = "b548802a8ca756bd0968969beeb5c1bb7836ec22755faed921b748b8c3b6828a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libfdisk-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/b548802a8ca756bd0968969beeb5c1bb7836ec22755faed921b748b8c3b6828a",
     ],
 )
 
@@ -6464,6 +6469,7 @@ rpm(
     sha256 = "0fec13bd2a86a744e3d896e9ddf7eda099450c8c29589315851010b566f768ba",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libgcc-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/0fec13bd2a86a744e3d896e9ddf7eda099450c8c29589315851010b566f768ba",
     ],
 )
 
@@ -6472,6 +6478,7 @@ rpm(
     sha256 = "d0aa47bd0880e57ecad9c63620d9838f650d1079f0b113df9613d5bed5cadead",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libgcc-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/d0aa47bd0880e57ecad9c63620d9838f650d1079f0b113df9613d5bed5cadead",
     ],
 )
 
@@ -6480,43 +6487,32 @@ rpm(
     sha256 = "07bf89c295b1bce911ee939993b2bef7e822b041292990a6d23160aa8b3b70d2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libgcc-11.5.0-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/07bf89c295b1bce911ee939993b2bef7e822b041292990a6d23160aa8b3b70d2",
     ],
 )
 
 rpm(
     name = "libgcc-0__11.5.0-5.el9.x86_64",
     sha256 = "442c065a815212ac21760ff9f0bd93e9f5d5972925d9e987a421cbf6ebba41d2",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libgcc-11.5.0-5.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/442c065a815212ac21760ff9f0bd93e9f5d5972925d9e987a421cbf6ebba41d2",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/442c065a815212ac21760ff9f0bd93e9f5d5972925d9e987a421cbf6ebba41d2"],
 )
 
 rpm(
     name = "libgcc-0__14.3.1-4.4.el10.aarch64",
     sha256 = "0f93f59846c59092b90d4170499f7b4c61de30c2b359cf853f4251dc09c7629e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libgcc-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/0f93f59846c59092b90d4170499f7b4c61de30c2b359cf853f4251dc09c7629e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0f93f59846c59092b90d4170499f7b4c61de30c2b359cf853f4251dc09c7629e"],
 )
 
 rpm(
     name = "libgcc-0__14.3.1-4.4.el10.s390x",
     sha256 = "bbbc0d0e0ca942e402d9ab30b693566e596ce4b6a404f2e2c9f3d9e5fcb56924",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libgcc-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/bbbc0d0e0ca942e402d9ab30b693566e596ce4b6a404f2e2c9f3d9e5fcb56924",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/bbbc0d0e0ca942e402d9ab30b693566e596ce4b6a404f2e2c9f3d9e5fcb56924"],
 )
 
 rpm(
     name = "libgcc-0__14.3.1-4.4.el10.x86_64",
     sha256 = "ffbc36198762cf0ea31e129109744f85fbc9b708faf5a34201e9d4c54c9a1422",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libgcc-14.3.1-4.4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/ffbc36198762cf0ea31e129109744f85fbc9b708faf5a34201e9d4c54c9a1422",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/ffbc36198762cf0ea31e129109744f85fbc9b708faf5a34201e9d4c54c9a1422"],
 )
 
 rpm(
@@ -6533,6 +6529,7 @@ rpm(
     sha256 = "dd1b8da929a138573303d096391893f6ebf72a2964771d793b2c65334dbefe0f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libgcrypt-1.10.0-13.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/dd1b8da929a138573303d096391893f6ebf72a2964771d793b2c65334dbefe0f",
     ],
 )
 
@@ -6541,6 +6538,7 @@ rpm(
     sha256 = "46bc0123d8d988b3cd91c76cf6ef7c4c4c61482a83ad919bb001a6f7809ce69e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libgcrypt-1.10.0-13.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/46bc0123d8d988b3cd91c76cf6ef7c4c4c61482a83ad919bb001a6f7809ce69e",
     ],
 )
 
@@ -6549,6 +6547,7 @@ rpm(
     sha256 = "71026b5a461fc0c4777db81a529dea0f9205f74c175bbdfbc0f5bab8475d05c9",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libgcrypt-1.10.0-13.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/71026b5a461fc0c4777db81a529dea0f9205f74c175bbdfbc0f5bab8475d05c9",
     ],
 )
 
@@ -6575,6 +6574,7 @@ rpm(
     sha256 = "5420be4f24d8060922242631f4d24a7dbe6ba3e998e5e09c4029525ac362aa2e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libgomp-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/5420be4f24d8060922242631f4d24a7dbe6ba3e998e5e09c4029525ac362aa2e",
     ],
 )
 
@@ -6583,6 +6583,7 @@ rpm(
     sha256 = "7b1c6e4f31621e9010c339b9179fd6d06f323425f86ee04036661a0f1fe4ddb2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libgomp-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7b1c6e4f31621e9010c339b9179fd6d06f323425f86ee04036661a0f1fe4ddb2",
     ],
 )
 
@@ -6591,43 +6592,32 @@ rpm(
     sha256 = "f30f34338dae3d3b6118b6a18fcae6d1b2ad391b20081a64347f799a2358cddc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libgomp-11.5.0-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/f30f34338dae3d3b6118b6a18fcae6d1b2ad391b20081a64347f799a2358cddc",
     ],
 )
 
 rpm(
     name = "libgomp-0__11.5.0-5.el9.x86_64",
     sha256 = "0158d5640d1f4b3841b681fa26a17361c56d7b1231e64eb163e3d75155913053",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libgomp-11.5.0-5.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/0158d5640d1f4b3841b681fa26a17361c56d7b1231e64eb163e3d75155913053",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0158d5640d1f4b3841b681fa26a17361c56d7b1231e64eb163e3d75155913053"],
 )
 
 rpm(
     name = "libgomp-0__14.3.1-4.4.el10.aarch64",
     sha256 = "63c5829dbcc69c44de060cee7ee1f8a68c93d81107808f7b6941642b52694e3c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libgomp-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/63c5829dbcc69c44de060cee7ee1f8a68c93d81107808f7b6941642b52694e3c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/63c5829dbcc69c44de060cee7ee1f8a68c93d81107808f7b6941642b52694e3c"],
 )
 
 rpm(
     name = "libgomp-0__14.3.1-4.4.el10.s390x",
     sha256 = "a9e15dd3591b45f9c71bac57a880f9e2edee06842ff475e67d27469dbb7b573c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libgomp-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/a9e15dd3591b45f9c71bac57a880f9e2edee06842ff475e67d27469dbb7b573c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a9e15dd3591b45f9c71bac57a880f9e2edee06842ff475e67d27469dbb7b573c"],
 )
 
 rpm(
     name = "libgomp-0__14.3.1-4.4.el10.x86_64",
     sha256 = "6f9e43fe4ff233974a5f9405c8ee5535b6999e2214cab947f57250133816c6a0",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libgomp-14.3.1-4.4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/6f9e43fe4ff233974a5f9405c8ee5535b6999e2214cab947f57250133816c6a0",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/6f9e43fe4ff233974a5f9405c8ee5535b6999e2214cab947f57250133816c6a0"],
 )
 
 rpm(
@@ -6702,28 +6692,19 @@ rpm(
 rpm(
     name = "libguestfs-1__1.58.1-2.el10.s390x",
     sha256 = "5546a48cbc10fe6dac94e219d9458be67cfb047a60482e4429987461a4f7ee71",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libguestfs-1.58.1-2.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/5546a48cbc10fe6dac94e219d9458be67cfb047a60482e4429987461a4f7ee71",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5546a48cbc10fe6dac94e219d9458be67cfb047a60482e4429987461a4f7ee71"],
 )
 
 rpm(
     name = "libguestfs-1__1.58.1-2.el10.x86_64",
     sha256 = "9e258c41aeb346fd4e37d13a3346f89c9a5d1354586da91567a948e520da78bd",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libguestfs-1.58.1-2.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/9e258c41aeb346fd4e37d13a3346f89c9a5d1354586da91567a948e520da78bd",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/9e258c41aeb346fd4e37d13a3346f89c9a5d1354586da91567a948e520da78bd"],
 )
 
 rpm(
     name = "libibverbs-0__54.0-1.el9.x86_64",
     sha256 = "b57effbc14e02e546a6e94bf8247f2dbfe24b5da0b95691ba3979b3652002b77",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libibverbs-54.0-1.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/b57effbc14e02e546a6e94bf8247f2dbfe24b5da0b95691ba3979b3652002b77",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b57effbc14e02e546a6e94bf8247f2dbfe24b5da0b95691ba3979b3652002b77"],
 )
 
 rpm(
@@ -6758,6 +6739,7 @@ rpm(
     sha256 = "e3fe266c6b536f60d547fa41f75f77667d753afdbd62dd71451ffce960cc94e8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libibverbs-61.0-3.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/e3fe266c6b536f60d547fa41f75f77667d753afdbd62dd71451ffce960cc94e8",
     ],
 )
 
@@ -6766,6 +6748,7 @@ rpm(
     sha256 = "704039868cbf242a386222ca25ad7c255986dd2d68207c680de0c40d6d8ec73f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libibverbs-61.0-3.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/704039868cbf242a386222ca25ad7c255986dd2d68207c680de0c40d6d8ec73f",
     ],
 )
 
@@ -6774,6 +6757,7 @@ rpm(
     sha256 = "8178c3e22908b95afdb7da69e89862b2229c656039e12bf6b76e366147afe2c2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libibverbs-61.0-3.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/8178c3e22908b95afdb7da69e89862b2229c656039e12bf6b76e366147afe2c2",
     ],
 )
 
@@ -7043,6 +7027,7 @@ rpm(
     sha256 = "6beb74f9495aaf4bd05becb9341ec4c1abae1f61fa83f4ffb85f9d98d0819a76",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libmount-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6beb74f9495aaf4bd05becb9341ec4c1abae1f61fa83f4ffb85f9d98d0819a76",
     ],
 )
 
@@ -7051,6 +7036,7 @@ rpm(
     sha256 = "11e43d8647f79a6aa0928cb49c2f167de5783aa484d184fbe541405d699e4a11",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libmount-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/11e43d8647f79a6aa0928cb49c2f167de5783aa484d184fbe541405d699e4a11",
     ],
 )
 
@@ -7059,6 +7045,7 @@ rpm(
     sha256 = "c9a9db91ef7911a1a88b2716cbde213c2a627f0d8ac5444438b03808afbabfdf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libmount-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c9a9db91ef7911a1a88b2716cbde213c2a627f0d8ac5444438b03808afbabfdf",
     ],
 )
 
@@ -7436,6 +7423,7 @@ rpm(
     sha256 = "59ec0019cc96ae6ac5d2ec21e4688a6d2ecd309e64ff0dec30326d161317f058",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libnghttp2-1.43.0-8.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/59ec0019cc96ae6ac5d2ec21e4688a6d2ecd309e64ff0dec30326d161317f058",
     ],
 )
 
@@ -7444,6 +7432,7 @@ rpm(
     sha256 = "0d20f0659ec2bc88bcd269a32beadcebc744cb74a630c43dd2dbf7937e198826",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libnghttp2-1.43.0-8.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/0d20f0659ec2bc88bcd269a32beadcebc744cb74a630c43dd2dbf7937e198826",
     ],
 )
 
@@ -7452,6 +7441,7 @@ rpm(
     sha256 = "e854ce03f03d2d0501df8c821bed6cbe77d02e93c306f61fbe4f96c57fd37445",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libnghttp2-1.43.0-8.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/e854ce03f03d2d0501df8c821bed6cbe77d02e93c306f61fbe4f96c57fd37445",
     ],
 )
 
@@ -7577,6 +7567,7 @@ rpm(
     sha256 = "04d6c1348e0191a222f454c499ac7071f19cbb145b82c39e982dbe0aa022b20b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libpcap-1.10.0-6.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/04d6c1348e0191a222f454c499ac7071f19cbb145b82c39e982dbe0aa022b20b",
     ],
 )
 
@@ -7585,6 +7576,7 @@ rpm(
     sha256 = "6f4a0f02e0d341cc1188509a9bce78de4e75816fe5af51e056ba8c2cc47771b9",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libpcap-1.10.0-6.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/6f4a0f02e0d341cc1188509a9bce78de4e75816fe5af51e056ba8c2cc47771b9",
     ],
 )
 
@@ -7593,6 +7585,7 @@ rpm(
     sha256 = "9ad4d5bb3c8f07132e720f73af3e5656a5981329d0597caf636fd221fc590671",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libpcap-1.10.0-6.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9ad4d5bb3c8f07132e720f73af3e5656a5981329d0597caf636fd221fc590671",
     ],
 )
 
@@ -7689,10 +7682,7 @@ rpm(
 rpm(
     name = "libpng-2__1.6.37-12.el9.x86_64",
     sha256 = "b3f3a689918dc50a9bc41c33abf1a36bdb8e4a707daac77a91e0814407b07ae3",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libpng-1.6.37-12.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/b3f3a689918dc50a9bc41c33abf1a36bdb8e4a707daac77a91e0814407b07ae3",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b3f3a689918dc50a9bc41c33abf1a36bdb8e4a707daac77a91e0814407b07ae3"],
 )
 
 rpm(
@@ -7700,6 +7690,7 @@ rpm(
     sha256 = "7dc02f8279ac6310a1b6b7da7e30aad988289f0199325c508361c7a09569ba4e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libpng-1.6.37-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/7dc02f8279ac6310a1b6b7da7e30aad988289f0199325c508361c7a09569ba4e",
     ],
 )
 
@@ -7708,6 +7699,7 @@ rpm(
     sha256 = "9553cad040d3b6c4b972392148365b82ba117a11d33113a24bf63d1d8094afb4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libpng-1.6.37-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/9553cad040d3b6c4b972392148365b82ba117a11d33113a24bf63d1d8094afb4",
     ],
 )
 
@@ -7716,6 +7708,7 @@ rpm(
     sha256 = "d9b73980df44529d8abf0be618640cbb0651ca5c8dd545f1612ed35c6fd74fab",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libpng-1.6.37-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/d9b73980df44529d8abf0be618640cbb0651ca5c8dd545f1612ed35c6fd74fab",
     ],
 )
 
@@ -7857,10 +7850,7 @@ rpm(
 rpm(
     name = "librdmacm-0__54.0-1.el9.x86_64",
     sha256 = "82d2d2eecace0a17f97e44e42d766a0ef5cf67f5c42e139c58e18406dfc38f4d",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/librdmacm-54.0-1.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/82d2d2eecace0a17f97e44e42d766a0ef5cf67f5c42e139c58e18406dfc38f4d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/82d2d2eecace0a17f97e44e42d766a0ef5cf67f5c42e139c58e18406dfc38f4d"],
 )
 
 rpm(
@@ -7868,6 +7858,7 @@ rpm(
     sha256 = "2dd53e6e11a1db61364e7fb5dfc7772dc1c7c9b0da40ea12e3e75491182279e7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/librdmacm-61.0-3.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/2dd53e6e11a1db61364e7fb5dfc7772dc1c7c9b0da40ea12e3e75491182279e7",
     ],
 )
 
@@ -7876,6 +7867,7 @@ rpm(
     sha256 = "60c0f58a700cddcad4c61f8b5468fd41f5969327e75b522b750421bc524ee0c0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/librdmacm-61.0-3.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/60c0f58a700cddcad4c61f8b5468fd41f5969327e75b522b750421bc524ee0c0",
     ],
 )
 
@@ -7920,6 +7912,7 @@ rpm(
     sha256 = "74a99b069ffe2fdd6f2ee19c73197c0ad1b71353df39c5af8c404932a5817974",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libseccomp-2.5.6-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/74a99b069ffe2fdd6f2ee19c73197c0ad1b71353df39c5af8c404932a5817974",
     ],
 )
 
@@ -7928,6 +7921,7 @@ rpm(
     sha256 = "155ef4319fc1fffa926ba688e12cd3d49e616f55474278b5df2e3a75d971d1a8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libseccomp-2.5.6-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/155ef4319fc1fffa926ba688e12cd3d49e616f55474278b5df2e3a75d971d1a8",
     ],
 )
 
@@ -7936,6 +7930,7 @@ rpm(
     sha256 = "73779d9eb83b4334fb312a7a6bcf7764780777f168724d7e57f6477fd912ac0a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libseccomp-2.5.6-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/73779d9eb83b4334fb312a7a6bcf7764780777f168724d7e57f6477fd912ac0a",
     ],
 )
 
@@ -7980,6 +7975,7 @@ rpm(
     sha256 = "8e30beb74dc4ea63e66fe778c056cbf867bc0822db195d2174191525db0a2f7f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libselinux-3.6-6.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/8e30beb74dc4ea63e66fe778c056cbf867bc0822db195d2174191525db0a2f7f",
     ],
 )
 
@@ -7988,6 +7984,7 @@ rpm(
     sha256 = "0e1a9a4364364d3f0c3745b2e36703c2206b0f7d36b8a0013a8f95cb212ca2f8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libselinux-3.6-6.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/0e1a9a4364364d3f0c3745b2e36703c2206b0f7d36b8a0013a8f95cb212ca2f8",
     ],
 )
 
@@ -7996,6 +7993,7 @@ rpm(
     sha256 = "cd5c8f3cb1b7ea0a89c9fdab8be81314df4bc12e250ccbd6438782e4868585fe",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libselinux-3.6-6.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/cd5c8f3cb1b7ea0a89c9fdab8be81314df4bc12e250ccbd6438782e4868585fe",
     ],
 )
 
@@ -8040,6 +8038,7 @@ rpm(
     sha256 = "7f9a51c8c7d02c2d06de01fb84cd37f853f0c124a7b89f802d7881081b5b0ac8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libselinux-utils-3.6-6.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/7f9a51c8c7d02c2d06de01fb84cd37f853f0c124a7b89f802d7881081b5b0ac8",
     ],
 )
 
@@ -8048,6 +8047,7 @@ rpm(
     sha256 = "788861e7c3bdeb641820793f73838db6c0c58accae4807dfd455df235dc05482",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libselinux-utils-3.6-6.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/788861e7c3bdeb641820793f73838db6c0c58accae4807dfd455df235dc05482",
     ],
 )
 
@@ -8056,6 +8056,7 @@ rpm(
     sha256 = "3b9bbffd5f74517634e3d5a8a0fb2ef7f7ead2223b3e314b49a5e84181fc812f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libselinux-utils-3.6-6.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/3b9bbffd5f74517634e3d5a8a0fb2ef7f7ead2223b3e314b49a5e84181fc812f",
     ],
 )
 
@@ -8271,6 +8272,7 @@ rpm(
     sha256 = "f6648e8dd5905217a243accada1bb419898f32b90e4fc26ecbafa0d1a5d8c960",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libsmartcols-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f6648e8dd5905217a243accada1bb419898f32b90e4fc26ecbafa0d1a5d8c960",
     ],
 )
 
@@ -8279,6 +8281,7 @@ rpm(
     sha256 = "90103d1637ee65ae39b1f1a5172f49b641597d7d41e30d71f593a1bf9e8d5dff",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libsmartcols-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/90103d1637ee65ae39b1f1a5172f49b641597d7d41e30d71f593a1bf9e8d5dff",
     ],
 )
 
@@ -8287,6 +8290,7 @@ rpm(
     sha256 = "207adc3397575338e49eb87bc94e9bf67a5600ec1318ee3f9da134cacba74ba7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libsmartcols-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/207adc3397575338e49eb87bc94e9bf67a5600ec1318ee3f9da134cacba74ba7",
     ],
 )
 
@@ -8331,6 +8335,7 @@ rpm(
     sha256 = "0d0b93ddc66090539b164546a86d5220e0a3af0e9bb5b9fc150ddcc96c71e121",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libsoup-2.72.0-24.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/0d0b93ddc66090539b164546a86d5220e0a3af0e9bb5b9fc150ddcc96c71e121",
     ],
 )
 
@@ -8339,6 +8344,7 @@ rpm(
     sha256 = "838ed5dd6bfc87828482dd6f721be2703ae248ef5466399b62c812a9362af9d7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libsoup-2.72.0-24.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/838ed5dd6bfc87828482dd6f721be2703ae248ef5466399b62c812a9362af9d7",
     ],
 )
 
@@ -8428,6 +8434,7 @@ rpm(
     sha256 = "0cdaf918ef9d358f1fdacdd1b5ed5fc657101ad48755e0bae174ddb6e5d52be0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libssh-0.10.4-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/0cdaf918ef9d358f1fdacdd1b5ed5fc657101ad48755e0bae174ddb6e5d52be0",
     ],
 )
 
@@ -8436,6 +8443,7 @@ rpm(
     sha256 = "4f1b00fa6bb2dc9290758df139d40fadc990ddc67479d99d0b1033717997f647",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libssh-0.10.4-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/4f1b00fa6bb2dc9290758df139d40fadc990ddc67479d99d0b1033717997f647",
     ],
 )
 
@@ -8444,6 +8452,7 @@ rpm(
     sha256 = "24c237051b62331be224b4c926a7f683e50c7cde2c4a5e64ea93fafb7ac5fb88",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libssh-0.10.4-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/24c237051b62331be224b4c926a7f683e50c7cde2c4a5e64ea93fafb7ac5fb88",
     ],
 )
 
@@ -8488,6 +8497,7 @@ rpm(
     sha256 = "6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libssh-config-0.10.4-19.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca",
     ],
 )
 
@@ -8496,6 +8506,7 @@ rpm(
     sha256 = "6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libssh-config-0.10.4-19.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca",
     ],
 )
 
@@ -8504,6 +8515,7 @@ rpm(
     sha256 = "6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libssh-config-0.10.4-19.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/6d7eba17a30c2e0cf871ab1879e69311055c8a68c89357c007eb0edba65500ca",
     ],
 )
 
@@ -8537,28 +8549,19 @@ rpm(
 rpm(
     name = "libsss_idmap-0__2.12.0-1.el10.aarch64",
     sha256 = "5d56064a3fe65a8eb6b9e02b239587bc9a3e132a947d836c5edf4f02d538fd03",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libsss_idmap-2.12.0-1.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/5d56064a3fe65a8eb6b9e02b239587bc9a3e132a947d836c5edf4f02d538fd03",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5d56064a3fe65a8eb6b9e02b239587bc9a3e132a947d836c5edf4f02d538fd03"],
 )
 
 rpm(
     name = "libsss_idmap-0__2.12.0-1.el10.s390x",
     sha256 = "573803676a86b4f7d8ed234ce70c8a40412249a4bdbd8256c4fac09fb52eb2c9",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libsss_idmap-2.12.0-1.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/573803676a86b4f7d8ed234ce70c8a40412249a4bdbd8256c4fac09fb52eb2c9",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/573803676a86b4f7d8ed234ce70c8a40412249a4bdbd8256c4fac09fb52eb2c9"],
 )
 
 rpm(
     name = "libsss_idmap-0__2.12.0-1.el10.x86_64",
     sha256 = "fbfda0b5f6b73eb4b75196370ea91361afb736e08212f291f6c5328ecab401de",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libsss_idmap-2.12.0-1.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/fbfda0b5f6b73eb4b75196370ea91361afb736e08212f291f6c5328ecab401de",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/fbfda0b5f6b73eb4b75196370ea91361afb736e08212f291f6c5328ecab401de"],
 )
 
 rpm(
@@ -8566,6 +8569,7 @@ rpm(
     sha256 = "18d2932d46d948156035553d56f1cad0f07605794e0c96b6a8a9559f1eee5820",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libsss_idmap-2.9.10-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/18d2932d46d948156035553d56f1cad0f07605794e0c96b6a8a9559f1eee5820",
     ],
 )
 
@@ -8574,6 +8578,7 @@ rpm(
     sha256 = "3f67e2e7164df927e30bed90ad2578c029a939b0d546165c18a3e523f36353f4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libsss_idmap-2.9.10-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/3f67e2e7164df927e30bed90ad2578c029a939b0d546165c18a3e523f36353f4",
     ],
 )
 
@@ -8582,34 +8587,26 @@ rpm(
     sha256 = "835dce6dca4a6642d6e253fe57a8d34daeba6e866370abebc5ec4f6f7f065e98",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libsss_idmap-2.9.10-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/835dce6dca4a6642d6e253fe57a8d34daeba6e866370abebc5ec4f6f7f065e98",
     ],
 )
 
 rpm(
     name = "libsss_nss_idmap-0__2.12.0-1.el10.aarch64",
     sha256 = "fff9355f09c72d9e9f6eddf6a9b5ae5d91d03d34c9e09acd4790af60ef7e2fb5",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libsss_nss_idmap-2.12.0-1.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/fff9355f09c72d9e9f6eddf6a9b5ae5d91d03d34c9e09acd4790af60ef7e2fb5",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/fff9355f09c72d9e9f6eddf6a9b5ae5d91d03d34c9e09acd4790af60ef7e2fb5"],
 )
 
 rpm(
     name = "libsss_nss_idmap-0__2.12.0-1.el10.s390x",
     sha256 = "cd8c9d8edca4e2658839230d7afd66c8e5c52c782169eb1cd1354b8683f9d606",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libsss_nss_idmap-2.12.0-1.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/cd8c9d8edca4e2658839230d7afd66c8e5c52c782169eb1cd1354b8683f9d606",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/cd8c9d8edca4e2658839230d7afd66c8e5c52c782169eb1cd1354b8683f9d606"],
 )
 
 rpm(
     name = "libsss_nss_idmap-0__2.12.0-1.el10.x86_64",
     sha256 = "690e064654f7f3ede0eed89565408970258329a37580c61ee04872a64c489b32",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libsss_nss_idmap-2.12.0-1.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/690e064654f7f3ede0eed89565408970258329a37580c61ee04872a64c489b32",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/690e064654f7f3ede0eed89565408970258329a37580c61ee04872a64c489b32"],
 )
 
 rpm(
@@ -8617,6 +8614,7 @@ rpm(
     sha256 = "fdb51d5567b5a1b881cb6503d6d8b8e72096e02382963da1f7bc1a322650c905",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libsss_nss_idmap-2.9.10-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/fdb51d5567b5a1b881cb6503d6d8b8e72096e02382963da1f7bc1a322650c905",
     ],
 )
 
@@ -8625,6 +8623,7 @@ rpm(
     sha256 = "ddb4a793d36c870c833b32c180dba995702b9cbf1bcc2b2ade4e3e9df1fe85ae",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libsss_nss_idmap-2.9.10-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/ddb4a793d36c870c833b32c180dba995702b9cbf1bcc2b2ade4e3e9df1fe85ae",
     ],
 )
 
@@ -8633,6 +8632,7 @@ rpm(
     sha256 = "2e3652944ffbfbd2aaf2668e2d36921b897ed94a3c95d20041e1387924de30d0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libsss_nss_idmap-2.9.10-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/2e3652944ffbfbd2aaf2668e2d36921b897ed94a3c95d20041e1387924de30d0",
     ],
 )
 
@@ -8641,6 +8641,7 @@ rpm(
     sha256 = "46dadfbc37cc0aa8acc6af0eb17856e3a073b2888c6498b072ff5a12b46f62b0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libstdc++-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/46dadfbc37cc0aa8acc6af0eb17856e3a073b2888c6498b072ff5a12b46f62b0",
     ],
 )
 
@@ -8649,6 +8650,7 @@ rpm(
     sha256 = "866de92ceba5c9028da0333bc6ac0480add41abe7feee9a5c1ee5d9b86315029",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libstdc++-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/866de92ceba5c9028da0333bc6ac0480add41abe7feee9a5c1ee5d9b86315029",
     ],
 )
 
@@ -8657,43 +8659,32 @@ rpm(
     sha256 = "9c2e637d2cdb71dbbb5fc65d283f620d08d642eee9b3beeb1e2b0039262e5f6c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libstdc++-11.5.0-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9c2e637d2cdb71dbbb5fc65d283f620d08d642eee9b3beeb1e2b0039262e5f6c",
     ],
 )
 
 rpm(
     name = "libstdc__plus____plus__-0__11.5.0-5.el9.x86_64",
     sha256 = "6628a0027a113c8687d0cd52ed5725ee6cb1ee2a02897349289d683fc6453223",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libstdc++-11.5.0-5.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/6628a0027a113c8687d0cd52ed5725ee6cb1ee2a02897349289d683fc6453223",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/6628a0027a113c8687d0cd52ed5725ee6cb1ee2a02897349289d683fc6453223"],
 )
 
 rpm(
     name = "libstdc__plus____plus__-0__14.3.1-4.4.el10.aarch64",
     sha256 = "315a351328eee84276c8a8d955b815ec952a8644af3bd16e51fa38d3b48fa6a5",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libstdc++-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/315a351328eee84276c8a8d955b815ec952a8644af3bd16e51fa38d3b48fa6a5",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/315a351328eee84276c8a8d955b815ec952a8644af3bd16e51fa38d3b48fa6a5"],
 )
 
 rpm(
     name = "libstdc__plus____plus__-0__14.3.1-4.4.el10.s390x",
     sha256 = "8fc9f5265996b38b2f60128c3c77372db20a9d86aeab260e6c6d391d4d5c478b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libstdc++-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/8fc9f5265996b38b2f60128c3c77372db20a9d86aeab260e6c6d391d4d5c478b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8fc9f5265996b38b2f60128c3c77372db20a9d86aeab260e6c6d391d4d5c478b"],
 )
 
 rpm(
     name = "libstdc__plus____plus__-0__14.3.1-4.4.el10.x86_64",
     sha256 = "b218d06d603585ed9e29b5aae21ecaafa2619620fa56f5a8afb3a010252a32ba",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libstdc++-14.3.1-4.4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/b218d06d603585ed9e29b5aae21ecaafa2619620fa56f5a8afb3a010252a32ba",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b218d06d603585ed9e29b5aae21ecaafa2619620fa56f5a8afb3a010252a32ba"],
 )
 
 rpm(
@@ -8701,6 +8692,7 @@ rpm(
     sha256 = "18fee5d9b7dc486f774d1fac61238a6d6ac1a2dbdf61fdc38496838015e61712",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libtasn1-4.16.0-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/18fee5d9b7dc486f774d1fac61238a6d6ac1a2dbdf61fdc38496838015e61712",
     ],
 )
 
@@ -8709,6 +8701,7 @@ rpm(
     sha256 = "ce71d8eb0cfb625616683e3db2db40bcb8bb7506c46dbea6097c2cc2b2d360fe",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libtasn1-4.16.0-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/ce71d8eb0cfb625616683e3db2db40bcb8bb7506c46dbea6097c2cc2b2d360fe",
     ],
 )
 
@@ -8717,6 +8710,7 @@ rpm(
     sha256 = "05f75ceb9f083ec511756eb9ed4078368c56ad55a6fe0abb819b8948e50b0d90",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libtasn1-4.16.0-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/05f75ceb9f083ec511756eb9ed4078368c56ad55a6fe0abb819b8948e50b0d90",
     ],
 )
 
@@ -8761,6 +8755,7 @@ rpm(
     sha256 = "a88a82268d29f4342fc37799421eeec3373af78f0e1345bfe1447fa778162952",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libtirpc-1.3.3-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/a88a82268d29f4342fc37799421eeec3373af78f0e1345bfe1447fa778162952",
     ],
 )
 
@@ -8769,6 +8764,7 @@ rpm(
     sha256 = "7505b4a6d78cbc3bdef34b1408e3c63fc869874c420dcd71a36fe0e6564ad79b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libtirpc-1.3.3-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7505b4a6d78cbc3bdef34b1408e3c63fc869874c420dcd71a36fe0e6564ad79b",
     ],
 )
 
@@ -8777,6 +8773,7 @@ rpm(
     sha256 = "b2b2998b07403ddc65b9292f5b8efe11055f5c6eacdc6fddb81e218e899a6009",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libtirpc-1.3.3-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/b2b2998b07403ddc65b9292f5b8efe11055f5c6eacdc6fddb81e218e899a6009",
     ],
 )
 
@@ -8893,6 +8890,7 @@ rpm(
     sha256 = "9f1578a4d5b841b9c79b219fbad368f212616ae8de420b167abbc08f76c0a9af",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libubsan-11.5.0-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9f1578a4d5b841b9c79b219fbad368f212616ae8de420b167abbc08f76c0a9af",
     ],
 )
 
@@ -8901,25 +8899,20 @@ rpm(
     sha256 = "2c1a96844277478d00728dac68ce10875127f5b30c369e48bf6043e953299562",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libubsan-11.5.0-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/2c1a96844277478d00728dac68ce10875127f5b30c369e48bf6043e953299562",
     ],
 )
 
 rpm(
     name = "libubsan-0__14.3.1-4.4.el10.aarch64",
     sha256 = "db7102b99ef2e935f97f0fbf9dff45076c0fd3fb44cce77ef33d17b07302083d",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libubsan-14.3.1-4.4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/db7102b99ef2e935f97f0fbf9dff45076c0fd3fb44cce77ef33d17b07302083d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/db7102b99ef2e935f97f0fbf9dff45076c0fd3fb44cce77ef33d17b07302083d"],
 )
 
 rpm(
     name = "libubsan-0__14.3.1-4.4.el10.s390x",
     sha256 = "79db4832af64077ba6546b8aa25dac7821f6292f65e8090df960eaa0648f5a80",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libubsan-14.3.1-4.4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/79db4832af64077ba6546b8aa25dac7821f6292f65e8090df960eaa0648f5a80",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/79db4832af64077ba6546b8aa25dac7821f6292f65e8090df960eaa0648f5a80"],
 )
 
 rpm(
@@ -9080,6 +9073,7 @@ rpm(
     sha256 = "b480be150230167d7b9fb230eca6017471a400587b51cdff52a542b2802fe4f4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libusbx-1.0.30-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/b480be150230167d7b9fb230eca6017471a400587b51cdff52a542b2802fe4f4",
     ],
 )
 
@@ -9088,6 +9082,7 @@ rpm(
     sha256 = "fdebd9892ed1b44bde02308b0017b73c78696f60659a4bc8fd6331c7e9147fcf",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libusbx-1.0.30-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/fdebd9892ed1b44bde02308b0017b73c78696f60659a4bc8fd6331c7e9147fcf",
     ],
 )
 
@@ -9096,6 +9091,7 @@ rpm(
     sha256 = "89937542b4af7b56fc1f13a93bff7e601597e77159a0007a929bc01469a739df",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libusbx-1.0.30-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/89937542b4af7b56fc1f13a93bff7e601597e77159a0007a929bc01469a739df",
     ],
 )
 
@@ -9167,6 +9163,7 @@ rpm(
     sha256 = "4fe31a3a82650ab3192e1c81351a5591d2d7e057798b2f759714e85741fbb3a5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libuuid-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/4fe31a3a82650ab3192e1c81351a5591d2d7e057798b2f759714e85741fbb3a5",
     ],
 )
 
@@ -9175,6 +9172,7 @@ rpm(
     sha256 = "effba51dcf357dc7352ade83de53ef4835895c55bb9ade09bd1dcc978c6538e0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libuuid-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/effba51dcf357dc7352ade83de53ef4835895c55bb9ade09bd1dcc978c6538e0",
     ],
 )
 
@@ -9183,6 +9181,7 @@ rpm(
     sha256 = "2e340e7920662e24867f38f624b199102384f9142010a0d10223ee5acc31a0d5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libuuid-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/2e340e7920662e24867f38f624b199102384f9142010a0d10223ee5acc31a0d5",
     ],
 )
 
@@ -9272,6 +9271,7 @@ rpm(
     sha256 = "c023b04ef61c8b5919d07641f9faae8fd5a58fa6a1fa66a626cd48962b96117b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libvirt-client-11.10.0-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/c023b04ef61c8b5919d07641f9faae8fd5a58fa6a1fa66a626cd48962b96117b",
     ],
 )
 
@@ -9280,6 +9280,7 @@ rpm(
     sha256 = "cb20973c3bc71893c4ec03d13aabb87c2f7e333deb70a69edcafba3971ba1303",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-client-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/cb20973c3bc71893c4ec03d13aabb87c2f7e333deb70a69edcafba3971ba1303",
     ],
 )
 
@@ -9288,34 +9289,26 @@ rpm(
     sha256 = "ce84bdf68047d01588ca0820292c21164a99d501bacc5dfb3469abbe7a9a4b0c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-client-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/ce84bdf68047d01588ca0820292c21164a99d501bacc5dfb3469abbe7a9a4b0c",
     ],
 )
 
 rpm(
     name = "libvirt-client-0__11.10.0-4.el10.aarch64",
     sha256 = "4c05f497b2faf1527211b60d3772b9fea720f03ac26bffe2ee9d38aa1c715ce4",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libvirt-client-11.10.0-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/4c05f497b2faf1527211b60d3772b9fea720f03ac26bffe2ee9d38aa1c715ce4",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4c05f497b2faf1527211b60d3772b9fea720f03ac26bffe2ee9d38aa1c715ce4"],
 )
 
 rpm(
     name = "libvirt-client-0__11.10.0-4.el10.s390x",
     sha256 = "4d2baf90ed93b4708f72ebff5df384be9490044d206990c4f4dbe12dd01c4b4b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-client-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/4d2baf90ed93b4708f72ebff5df384be9490044d206990c4f4dbe12dd01c4b4b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4d2baf90ed93b4708f72ebff5df384be9490044d206990c4f4dbe12dd01c4b4b"],
 )
 
 rpm(
     name = "libvirt-client-0__11.10.0-4.el10.x86_64",
     sha256 = "48c49b704b24a882f034b1dcf9faf74298e51401991dfec269823475a3f1bf07",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-client-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/48c49b704b24a882f034b1dcf9faf74298e51401991dfec269823475a3f1bf07",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/48c49b704b24a882f034b1dcf9faf74298e51401991dfec269823475a3f1bf07"],
 )
 
 rpm(
@@ -9329,6 +9322,7 @@ rpm(
     sha256 = "ee8d58a373bd2cb77468116a4e96ef2702f391ff99fac74f2330fc8081629e9f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libvirt-daemon-common-11.10.0-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/ee8d58a373bd2cb77468116a4e96ef2702f391ff99fac74f2330fc8081629e9f",
     ],
 )
 
@@ -9337,6 +9331,7 @@ rpm(
     sha256 = "395b8ef5e6d5e5992d7af8a1b5eac40c8567f9929e863eea43fa899292a94e60",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-daemon-common-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/395b8ef5e6d5e5992d7af8a1b5eac40c8567f9929e863eea43fa899292a94e60",
     ],
 )
 
@@ -9345,34 +9340,26 @@ rpm(
     sha256 = "265a47423adbb9d05fa03980182c3a2a4fc314731240269cd31ecffde649cc66",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-daemon-common-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/265a47423adbb9d05fa03980182c3a2a4fc314731240269cd31ecffde649cc66",
     ],
 )
 
 rpm(
     name = "libvirt-daemon-common-0__11.10.0-4.el10.aarch64",
     sha256 = "677f36668c0e5cac8a8425054c5d136194b5cc61781a5a9c08e5f4d401f89bc1",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libvirt-daemon-common-11.10.0-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/677f36668c0e5cac8a8425054c5d136194b5cc61781a5a9c08e5f4d401f89bc1",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/677f36668c0e5cac8a8425054c5d136194b5cc61781a5a9c08e5f4d401f89bc1"],
 )
 
 rpm(
     name = "libvirt-daemon-common-0__11.10.0-4.el10.s390x",
     sha256 = "5c44b4d1185db40077551f0cfe30827b7fa4a40225c27e8b007a8cbe849ddd8b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-daemon-common-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/5c44b4d1185db40077551f0cfe30827b7fa4a40225c27e8b007a8cbe849ddd8b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5c44b4d1185db40077551f0cfe30827b7fa4a40225c27e8b007a8cbe849ddd8b"],
 )
 
 rpm(
     name = "libvirt-daemon-common-0__11.10.0-4.el10.x86_64",
     sha256 = "3f686ca53e62e80bca34d189e3a7589dacacba65e116faaa758c51047bb33f4f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-daemon-common-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/3f686ca53e62e80bca34d189e3a7589dacacba65e116faaa758c51047bb33f4f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/3f686ca53e62e80bca34d189e3a7589dacacba65e116faaa758c51047bb33f4f"],
 )
 
 rpm(
@@ -9386,6 +9373,7 @@ rpm(
     sha256 = "07da6d03dbcc74ee47bd024e5e6fb5d7a704bdee9d836c52f3ac67c2441e891a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libvirt-daemon-driver-qemu-11.10.0-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/07da6d03dbcc74ee47bd024e5e6fb5d7a704bdee9d836c52f3ac67c2441e891a",
     ],
 )
 
@@ -9394,6 +9382,7 @@ rpm(
     sha256 = "bdfe6bc87e5164ea18e15f3f5b598246d2925a8b03ff2aa18e9de53a2f3a61f1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-daemon-driver-qemu-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/bdfe6bc87e5164ea18e15f3f5b598246d2925a8b03ff2aa18e9de53a2f3a61f1",
     ],
 )
 
@@ -9402,34 +9391,26 @@ rpm(
     sha256 = "0ffeea50f7d3c9c8009bf14cac3b69c7d6295722ce4be0f03eb8a42a5f0b2c45",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-qemu-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/0ffeea50f7d3c9c8009bf14cac3b69c7d6295722ce4be0f03eb8a42a5f0b2c45",
     ],
 )
 
 rpm(
     name = "libvirt-daemon-driver-qemu-0__11.10.0-4.el10.aarch64",
     sha256 = "3a5c8ef45f7896d7053c92e797fc66942468e7c1d6250bbfea2cb60809400add",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libvirt-daemon-driver-qemu-11.10.0-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/3a5c8ef45f7896d7053c92e797fc66942468e7c1d6250bbfea2cb60809400add",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/3a5c8ef45f7896d7053c92e797fc66942468e7c1d6250bbfea2cb60809400add"],
 )
 
 rpm(
     name = "libvirt-daemon-driver-qemu-0__11.10.0-4.el10.s390x",
     sha256 = "cd0845cace051f6a4a87fa57120a96de535c7725c673dce9c7f858c1cc15aaa8",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-daemon-driver-qemu-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/cd0845cace051f6a4a87fa57120a96de535c7725c673dce9c7f858c1cc15aaa8",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/cd0845cace051f6a4a87fa57120a96de535c7725c673dce9c7f858c1cc15aaa8"],
 )
 
 rpm(
     name = "libvirt-daemon-driver-qemu-0__11.10.0-4.el10.x86_64",
     sha256 = "cc0c643b2070610bdbec7f23c7451e19a2baa18d5d589e53389c4ef8d2e97d92",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-qemu-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/cc0c643b2070610bdbec7f23c7451e19a2baa18d5d589e53389c4ef8d2e97d92",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/cc0c643b2070610bdbec7f23c7451e19a2baa18d5d589e53389c4ef8d2e97d92"],
 )
 
 rpm(
@@ -9443,6 +9424,7 @@ rpm(
     sha256 = "43cc77b8a7bb4d68ff717cf3fe09f3aa016986518547413ddeb429eb9fd19c65",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-daemon-driver-secret-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/43cc77b8a7bb4d68ff717cf3fe09f3aa016986518547413ddeb429eb9fd19c65",
     ],
 )
 
@@ -9451,25 +9433,20 @@ rpm(
     sha256 = "1b8b2f145ca17f1a80fb8be562b984f8ec8daeee16608b101738ac4af90727b0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-secret-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/1b8b2f145ca17f1a80fb8be562b984f8ec8daeee16608b101738ac4af90727b0",
     ],
 )
 
 rpm(
     name = "libvirt-daemon-driver-secret-0__11.10.0-4.el10.s390x",
     sha256 = "d257e7f382fd2bcf1007116183caa2e1ddb680ad2867c778112d53caeda1c324",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-daemon-driver-secret-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/d257e7f382fd2bcf1007116183caa2e1ddb680ad2867c778112d53caeda1c324",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d257e7f382fd2bcf1007116183caa2e1ddb680ad2867c778112d53caeda1c324"],
 )
 
 rpm(
     name = "libvirt-daemon-driver-secret-0__11.10.0-4.el10.x86_64",
     sha256 = "008ec042342fb4d63fe3c27ab89e4a533285ac00ec11dcffa7d1c2f4e50bb356",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-secret-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/008ec042342fb4d63fe3c27ab89e4a533285ac00ec11dcffa7d1c2f4e50bb356",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/008ec042342fb4d63fe3c27ab89e4a533285ac00ec11dcffa7d1c2f4e50bb356"],
 )
 
 rpm(
@@ -9483,6 +9460,7 @@ rpm(
     sha256 = "a1c8a55aaedfda9d630733d1b45c76ab58f073367f51d5642b7cfec6a1caa356",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-daemon-driver-storage-core-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/a1c8a55aaedfda9d630733d1b45c76ab58f073367f51d5642b7cfec6a1caa356",
     ],
 )
 
@@ -9491,25 +9469,20 @@ rpm(
     sha256 = "cc360fd786b1fa2b47a02a393ea9e0426821e5de21a5059c6da8f6cc60850fa6",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-storage-core-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/cc360fd786b1fa2b47a02a393ea9e0426821e5de21a5059c6da8f6cc60850fa6",
     ],
 )
 
 rpm(
     name = "libvirt-daemon-driver-storage-core-0__11.10.0-4.el10.s390x",
     sha256 = "e237f8b650e604ea58b35695ef7250f9c32d27081eb9081f446b938e8632c42b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-daemon-driver-storage-core-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/e237f8b650e604ea58b35695ef7250f9c32d27081eb9081f446b938e8632c42b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/e237f8b650e604ea58b35695ef7250f9c32d27081eb9081f446b938e8632c42b"],
 )
 
 rpm(
     name = "libvirt-daemon-driver-storage-core-0__11.10.0-4.el10.x86_64",
     sha256 = "3fe4d761cbe82fc8c7db6043b282529533473a113b45f88c4aa13355bc9f4b9f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-daemon-driver-storage-core-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/3fe4d761cbe82fc8c7db6043b282529533473a113b45f88c4aa13355bc9f4b9f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/3fe4d761cbe82fc8c7db6043b282529533473a113b45f88c4aa13355bc9f4b9f"],
 )
 
 rpm(
@@ -9523,6 +9496,7 @@ rpm(
     sha256 = "03029b9ef60e4c786ed113385ee9c8d816dfdfc50e636479dd947338c1467e03",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libvirt-daemon-log-11.10.0-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/03029b9ef60e4c786ed113385ee9c8d816dfdfc50e636479dd947338c1467e03",
     ],
 )
 
@@ -9531,6 +9505,7 @@ rpm(
     sha256 = "b0b544a927043b6d7453675fb8ae1484e6340fd47a9ec2ef446e361713acb485",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-daemon-log-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/b0b544a927043b6d7453675fb8ae1484e6340fd47a9ec2ef446e361713acb485",
     ],
 )
 
@@ -9539,34 +9514,26 @@ rpm(
     sha256 = "9e5fece7aeb837ba05399697910c5e8f7ca227e6a2efb3df7d745e35af5c7972",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-daemon-log-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9e5fece7aeb837ba05399697910c5e8f7ca227e6a2efb3df7d745e35af5c7972",
     ],
 )
 
 rpm(
     name = "libvirt-daemon-log-0__11.10.0-4.el10.aarch64",
     sha256 = "37bcf091904af712adc8cbd158b99029264d4e72013c1cdc30429b2aed95d278",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libvirt-daemon-log-11.10.0-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/37bcf091904af712adc8cbd158b99029264d4e72013c1cdc30429b2aed95d278",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/37bcf091904af712adc8cbd158b99029264d4e72013c1cdc30429b2aed95d278"],
 )
 
 rpm(
     name = "libvirt-daemon-log-0__11.10.0-4.el10.s390x",
     sha256 = "e4373dea00854c968dd23c25a834787579aacd8541bac140a64ba86ffdc6117b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-daemon-log-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/e4373dea00854c968dd23c25a834787579aacd8541bac140a64ba86ffdc6117b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/e4373dea00854c968dd23c25a834787579aacd8541bac140a64ba86ffdc6117b"],
 )
 
 rpm(
     name = "libvirt-daemon-log-0__11.10.0-4.el10.x86_64",
     sha256 = "5ab4233af33887cac2cfb40a3190a8874ffaf6e32b05f1cd750bbf374ff14023",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-daemon-log-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/5ab4233af33887cac2cfb40a3190a8874ffaf6e32b05f1cd750bbf374ff14023",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5ab4233af33887cac2cfb40a3190a8874ffaf6e32b05f1cd750bbf374ff14023"],
 )
 
 rpm(
@@ -9574,6 +9541,7 @@ rpm(
     sha256 = "39b291b9c710de61170722360ea0e552ab401483c50029ffcfdcba146703cd93",
     urls = [
         "http://mirror.stream.centos.org/9-stream/CRB/aarch64/os/Packages/libvirt-devel-11.10.0-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/39b291b9c710de61170722360ea0e552ab401483c50029ffcfdcba146703cd93",
     ],
 )
 
@@ -9582,6 +9550,7 @@ rpm(
     sha256 = "c931beafb29c7047f8beff562b563811b21bf1a09f0c76cbfe3ae6f9631460d2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/CRB/s390x/os/Packages/libvirt-devel-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c931beafb29c7047f8beff562b563811b21bf1a09f0c76cbfe3ae6f9631460d2",
     ],
 )
 
@@ -9590,34 +9559,26 @@ rpm(
     sha256 = "efbb32dca5b7d9d8e8aa8793dba35aa84ccdaa9018834dd8ce6d2a77d1584a45",
     urls = [
         "http://mirror.stream.centos.org/9-stream/CRB/x86_64/os/Packages/libvirt-devel-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/efbb32dca5b7d9d8e8aa8793dba35aa84ccdaa9018834dd8ce6d2a77d1584a45",
     ],
 )
 
 rpm(
     name = "libvirt-devel-0__11.10.0-4.el10.aarch64",
     sha256 = "d1453ff4ae60dc4b1347590ea9d430e1b6309134c0a2a04144eac4abde1792a0",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/aarch64/os/Packages/libvirt-devel-11.10.0-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/d1453ff4ae60dc4b1347590ea9d430e1b6309134c0a2a04144eac4abde1792a0",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d1453ff4ae60dc4b1347590ea9d430e1b6309134c0a2a04144eac4abde1792a0"],
 )
 
 rpm(
     name = "libvirt-devel-0__11.10.0-4.el10.s390x",
     sha256 = "7d0f7f4f0a5f46796f24ca556665c76c3210487a7940181618f4499af1936d46",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/s390x/os/Packages/libvirt-devel-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/7d0f7f4f0a5f46796f24ca556665c76c3210487a7940181618f4499af1936d46",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/7d0f7f4f0a5f46796f24ca556665c76c3210487a7940181618f4499af1936d46"],
 )
 
 rpm(
     name = "libvirt-devel-0__11.10.0-4.el10.x86_64",
     sha256 = "651811e137f348e4c0dc18012fe119a2410e8cfa6e88a3758486ef378246a605",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/CRB/x86_64/os/Packages/libvirt-devel-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/651811e137f348e4c0dc18012fe119a2410e8cfa6e88a3758486ef378246a605",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/651811e137f348e4c0dc18012fe119a2410e8cfa6e88a3758486ef378246a605"],
 )
 
 rpm(
@@ -9631,6 +9592,7 @@ rpm(
     sha256 = "b98ad65472e0b814b4f7a574da9a4bafcbbdecdc56831350174e573a0a5966ec",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/libvirt-libs-11.10.0-19.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/b98ad65472e0b814b4f7a574da9a4bafcbbdecdc56831350174e573a0a5966ec",
     ],
 )
 
@@ -9639,6 +9601,7 @@ rpm(
     sha256 = "bcdabf7d4ab8019b033e099575b7858451b94ca2c7c5fc49cefdc6de2de60c24",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libvirt-libs-11.10.0-19.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/bcdabf7d4ab8019b033e099575b7858451b94ca2c7c5fc49cefdc6de2de60c24",
     ],
 )
 
@@ -9647,34 +9610,26 @@ rpm(
     sha256 = "f77a605e079d0f9d79fd4f607ff9fba2a906b0757e3ec21281f2233de0bbb253",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libvirt-libs-11.10.0-19.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/f77a605e079d0f9d79fd4f607ff9fba2a906b0757e3ec21281f2233de0bbb253",
     ],
 )
 
 rpm(
     name = "libvirt-libs-0__11.10.0-4.el10.aarch64",
     sha256 = "b3409350a0917743e019fb4bad9c9a1268829404772ebffe0f3b0d7eddfc1326",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/libvirt-libs-11.10.0-4.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/b3409350a0917743e019fb4bad9c9a1268829404772ebffe0f3b0d7eddfc1326",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b3409350a0917743e019fb4bad9c9a1268829404772ebffe0f3b0d7eddfc1326"],
 )
 
 rpm(
     name = "libvirt-libs-0__11.10.0-4.el10.s390x",
     sha256 = "5e0f33b641cad02eb7a4a5bb1b934d39d0d13f918fdecaad0199ae03364f2079",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/libvirt-libs-11.10.0-4.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/5e0f33b641cad02eb7a4a5bb1b934d39d0d13f918fdecaad0199ae03364f2079",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5e0f33b641cad02eb7a4a5bb1b934d39d0d13f918fdecaad0199ae03364f2079"],
 )
 
 rpm(
     name = "libvirt-libs-0__11.10.0-4.el10.x86_64",
     sha256 = "9eee6b008dc0fb35237bdd4e2f4e0bb4555369d11a3adfc3d9e684590b4f0d7d",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/libvirt-libs-11.10.0-4.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/9eee6b008dc0fb35237bdd4e2f4e0bb4555369d11a3adfc3d9e684590b4f0d7d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/9eee6b008dc0fb35237bdd4e2f4e0bb4555369d11a3adfc3d9e684590b4f0d7d"],
 )
 
 rpm(
@@ -9842,28 +9797,19 @@ rpm(
 rpm(
     name = "libxml2-0__2.12.5-10.el10.aarch64",
     sha256 = "25832e149d6f0252eaf3f885466c9d470205c5d1e80d0be4fa43559715d4b92a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/libxml2-2.12.5-10.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/25832e149d6f0252eaf3f885466c9d470205c5d1e80d0be4fa43559715d4b92a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/25832e149d6f0252eaf3f885466c9d470205c5d1e80d0be4fa43559715d4b92a"],
 )
 
 rpm(
     name = "libxml2-0__2.12.5-10.el10.s390x",
     sha256 = "873d65d7d52716dfd36c38820b883e92edc5b315bc5cdefd546d615580645cfa",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/libxml2-2.12.5-10.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/873d65d7d52716dfd36c38820b883e92edc5b315bc5cdefd546d615580645cfa",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/873d65d7d52716dfd36c38820b883e92edc5b315bc5cdefd546d615580645cfa"],
 )
 
 rpm(
     name = "libxml2-0__2.12.5-10.el10.x86_64",
     sha256 = "671967be1ee8285e84ed241404ed05721b14a8530ccf640401f998f3c8931df5",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/libxml2-2.12.5-10.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/671967be1ee8285e84ed241404ed05721b14a8530ccf640401f998f3c8931df5",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/671967be1ee8285e84ed241404ed05721b14a8530ccf640401f998f3c8931df5"],
 )
 
 rpm(
@@ -9871,6 +9817,7 @@ rpm(
     sha256 = "17e89c738c514ee67acac888cc2f5ebd963830ac4f235922ca3479aad5ea0a63",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/libxml2-2.9.13-20.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/17e89c738c514ee67acac888cc2f5ebd963830ac4f235922ca3479aad5ea0a63",
     ],
 )
 
@@ -9879,6 +9826,7 @@ rpm(
     sha256 = "d61711b7bcf806b69a64c6666cd3d50b90f885dc4a9d70d1b5e1900a6dc04334",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/libxml2-2.9.13-20.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/d61711b7bcf806b69a64c6666cd3d50b90f885dc4a9d70d1b5e1900a6dc04334",
     ],
 )
 
@@ -9887,16 +9835,14 @@ rpm(
     sha256 = "161f7ac96136b309d1fe018d09e381fe3cd4d611d87ae82dcfd722fa664b6cac",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libxml2-2.9.13-20.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/161f7ac96136b309d1fe018d09e381fe3cd4d611d87ae82dcfd722fa664b6cac",
     ],
 )
 
 rpm(
     name = "libxml2-0__2.9.13-9.el9.x86_64",
     sha256 = "70b74fdfab02d40caad350cf83bc676a782de69b25beb3d37dc193aaf381d9e0",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/libxml2-2.9.13-9.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/70b74fdfab02d40caad350cf83bc676a782de69b25beb3d37dc193aaf381d9e0",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/70b74fdfab02d40caad350cf83bc676a782de69b25beb3d37dc193aaf381d9e0"],
 )
 
 rpm(
@@ -9904,6 +9850,7 @@ rpm(
     sha256 = "7accf4895407cb33ca81659341b9977af5daf769eb72dc81d1f72400fe3148b7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/libxslt-1.1.34-16.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7accf4895407cb33ca81659341b9977af5daf769eb72dc81d1f72400fe3148b7",
     ],
 )
 
@@ -9912,6 +9859,7 @@ rpm(
     sha256 = "7695356471d253e2017cf4b3aa56e1d00cca841950bdf01c6963fc6a9e3162dc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/libxslt-1.1.34-16.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/7695356471d253e2017cf4b3aa56e1d00cca841950bdf01c6963fc6a9e3162dc",
     ],
 )
 
@@ -10523,6 +10471,7 @@ rpm(
     sha256 = "5330e373b967b94b6eb20c5a8ca36881e1bffd7d80a26f9ca09db0a2e6e13cb7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/nftables-1.0.9-9.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/5330e373b967b94b6eb20c5a8ca36881e1bffd7d80a26f9ca09db0a2e6e13cb7",
     ],
 )
 
@@ -10531,6 +10480,7 @@ rpm(
     sha256 = "103c8ce379ffc363dcd563797d9b10df26dee2c44f3baded3f156001154e3b47",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/nftables-1.0.9-9.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/103c8ce379ffc363dcd563797d9b10df26dee2c44f3baded3f156001154e3b47",
     ],
 )
 
@@ -10539,6 +10489,7 @@ rpm(
     sha256 = "073e9b6bc30fe9e1cf9a0228c24a9555eda3d0eb9f6f59c86e9dbb68a2ad610b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/nftables-1.0.9-9.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/073e9b6bc30fe9e1cf9a0228c24a9555eda3d0eb9f6f59c86e9dbb68a2ad610b",
     ],
 )
 
@@ -10754,6 +10705,7 @@ rpm(
     sha256 = "4aad2f9ae73cee80a2cb7d4443f08ec77de9e24f6ccf9b5b0ba0e1d8b2833244",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/numad-0.5-50.20251104git.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/4aad2f9ae73cee80a2cb7d4443f08ec77de9e24f6ccf9b5b0ba0e1d8b2833244",
     ],
 )
 
@@ -10762,6 +10714,7 @@ rpm(
     sha256 = "e35e13a43887728741cb976b02ab2a99455964f374c44a23421a7970c814f19e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/numad-0.5-50.20251104git.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/e35e13a43887728741cb976b02ab2a99455964f374c44a23421a7970c814f19e",
     ],
 )
 
@@ -10788,6 +10741,7 @@ rpm(
     sha256 = "b8a4974ea6b1e8b307bf73054a22b6f4d3c34724ca6fa960d0b97978ab52290f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/openldap-2.6.13-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/b8a4974ea6b1e8b307bf73054a22b6f4d3c34724ca6fa960d0b97978ab52290f",
     ],
 )
 
@@ -10796,6 +10750,7 @@ rpm(
     sha256 = "6bed5684275d340e78f9300c4da665a6a0ea6779f7cee7217ddee868af81d8eb",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/openldap-2.6.13-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/6bed5684275d340e78f9300c4da665a6a0ea6779f7cee7217ddee868af81d8eb",
     ],
 )
 
@@ -10819,6 +10774,7 @@ rpm(
     sha256 = "917798ea800aafa295f6702948961f927d4c73ca89f039519f6d45b6c250670b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/openssl-3.5.10-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/917798ea800aafa295f6702948961f927d4c73ca89f039519f6d45b6c250670b",
     ],
 )
 
@@ -10827,6 +10783,7 @@ rpm(
     sha256 = "f555160a566135cbb6abfe81c97e899de40ac911de0566bf67ab93f83446509a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/openssl-3.5.10-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/f555160a566135cbb6abfe81c97e899de40ac911de0566bf67ab93f83446509a",
     ],
 )
 
@@ -10835,6 +10792,7 @@ rpm(
     sha256 = "87d47aace79dca86d299773d181f32d269e2e31d74cf05299dc05c0af6e21e01",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/openssl-3.5.10-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/87d47aace79dca86d299773d181f32d269e2e31d74cf05299dc05c0af6e21e01",
     ],
 )
 
@@ -10843,6 +10801,7 @@ rpm(
     sha256 = "e0e39a55399450a9371f7d8698a0b5529c442bdfaac18a415d1a1da0c44852b3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/openssl-fips-provider-3.5.10-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/e0e39a55399450a9371f7d8698a0b5529c442bdfaac18a415d1a1da0c44852b3",
     ],
 )
 
@@ -10851,6 +10810,7 @@ rpm(
     sha256 = "7d5142a7d24c96f9a561210c50992859ac3dd9df4d295b58f9c7169b9582f787",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/openssl-fips-provider-3.5.10-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7d5142a7d24c96f9a561210c50992859ac3dd9df4d295b58f9c7169b9582f787",
     ],
 )
 
@@ -10859,34 +10819,26 @@ rpm(
     sha256 = "7dddf0e7eb0c73a5899e00fce7a0c17598fa2c0d75bd6be9476c5d18a2d5c0f1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/openssl-fips-provider-3.5.10-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/7dddf0e7eb0c73a5899e00fce7a0c17598fa2c0d75bd6be9476c5d18a2d5c0f1",
     ],
 )
 
 rpm(
     name = "openssl-fips-provider-1__3.5.5-1.el10.aarch64",
     sha256 = "8508a817efb181727d4cbed2ef81ddbde1f1da487709f0a6aaaea4ac265acea2",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/openssl-fips-provider-3.5.5-1.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/8508a817efb181727d4cbed2ef81ddbde1f1da487709f0a6aaaea4ac265acea2",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8508a817efb181727d4cbed2ef81ddbde1f1da487709f0a6aaaea4ac265acea2"],
 )
 
 rpm(
     name = "openssl-fips-provider-1__3.5.5-1.el10.s390x",
     sha256 = "d9844964d1c85617b43d0a9a9cc92a98d50008925abfc6766edecda075085047",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/openssl-fips-provider-3.5.5-1.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/d9844964d1c85617b43d0a9a9cc92a98d50008925abfc6766edecda075085047",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d9844964d1c85617b43d0a9a9cc92a98d50008925abfc6766edecda075085047"],
 )
 
 rpm(
     name = "openssl-fips-provider-1__3.5.5-1.el10.x86_64",
     sha256 = "8cd0358b2f324315431e075aa4f96aba00f2be2fbea15929808d77b38c450b7b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/openssl-fips-provider-3.5.5-1.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/8cd0358b2f324315431e075aa4f96aba00f2be2fbea15929808d77b38c450b7b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8cd0358b2f324315431e075aa4f96aba00f2be2fbea15929808d77b38c450b7b"],
 )
 
 rpm(
@@ -10900,6 +10852,7 @@ rpm(
     sha256 = "b055d8023ec8f3d6715f6d93bcebf2bcda50348e673b67cc28b95d8d632337e1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/openssl-libs-3.5.10-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/b055d8023ec8f3d6715f6d93bcebf2bcda50348e673b67cc28b95d8d632337e1",
     ],
 )
 
@@ -10908,6 +10861,7 @@ rpm(
     sha256 = "d9ba6cb482e4982834535438fd6a11933f1d010071ad9cfc5c515e276b609fb2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/openssl-libs-3.5.10-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/d9ba6cb482e4982834535438fd6a11933f1d010071ad9cfc5c515e276b609fb2",
     ],
 )
 
@@ -10916,34 +10870,26 @@ rpm(
     sha256 = "ec421953455775373296c030340784c2c8d1dfb03d1ad682b130b377bc7833d8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/openssl-libs-3.5.10-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/ec421953455775373296c030340784c2c8d1dfb03d1ad682b130b377bc7833d8",
     ],
 )
 
 rpm(
     name = "openssl-libs-1__3.5.5-1.el10.aarch64",
     sha256 = "b57aea518dd32913ada2d53def2aa2b67ddd97f9826c95392a9ff8942c0bc992",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/openssl-libs-3.5.5-1.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/b57aea518dd32913ada2d53def2aa2b67ddd97f9826c95392a9ff8942c0bc992",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b57aea518dd32913ada2d53def2aa2b67ddd97f9826c95392a9ff8942c0bc992"],
 )
 
 rpm(
     name = "openssl-libs-1__3.5.5-1.el10.s390x",
     sha256 = "63346962f9adf622da34b1727f33e5abddbedd9ad47dfea2526f2f28ca0dcd47",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/openssl-libs-3.5.5-1.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/63346962f9adf622da34b1727f33e5abddbedd9ad47dfea2526f2f28ca0dcd47",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/63346962f9adf622da34b1727f33e5abddbedd9ad47dfea2526f2f28ca0dcd47"],
 )
 
 rpm(
     name = "openssl-libs-1__3.5.5-1.el10.x86_64",
     sha256 = "f398762ae421f1aa605af7e3e8770da8b3fa6fbb0afcf74a2d82945dc4670c39",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/openssl-libs-3.5.5-1.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/f398762ae421f1aa605af7e3e8770da8b3fa6fbb0afcf74a2d82945dc4670c39",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f398762ae421f1aa605af7e3e8770da8b3fa6fbb0afcf74a2d82945dc4670c39"],
 )
 
 rpm(
@@ -10978,6 +10924,7 @@ rpm(
     sha256 = "2e0b287036b9f9c11a0f5ed3be631ba4dd5d54e4a68d0ac036382bf537fc9d8b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/osinfo-db-20260812-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/2e0b287036b9f9c11a0f5ed3be631ba4dd5d54e4a68d0ac036382bf537fc9d8b",
     ],
 )
 
@@ -10986,6 +10933,7 @@ rpm(
     sha256 = "2e0b287036b9f9c11a0f5ed3be631ba4dd5d54e4a68d0ac036382bf537fc9d8b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/osinfo-db-20260812-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/2e0b287036b9f9c11a0f5ed3be631ba4dd5d54e4a68d0ac036382bf537fc9d8b",
     ],
 )
 
@@ -11066,6 +11014,7 @@ rpm(
     sha256 = "9769d2d2bfa7db493218bdba14075df2428543817e125c45f8775482236ce2aa",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/p11-kit-0.26.4-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9769d2d2bfa7db493218bdba14075df2428543817e125c45f8775482236ce2aa",
     ],
 )
 
@@ -11074,6 +11023,7 @@ rpm(
     sha256 = "b9a14789372202a1b4d0d30c57756d8bce2a22342c90f63479343415b866495e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/p11-kit-0.26.4-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/b9a14789372202a1b4d0d30c57756d8bce2a22342c90f63479343415b866495e",
     ],
 )
 
@@ -11082,6 +11032,7 @@ rpm(
     sha256 = "185c0ee8f5470fe94b492f11c1e0c1674be3051062e906cdd32473a5ff8db045",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/p11-kit-0.26.4-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/185c0ee8f5470fe94b492f11c1e0c1674be3051062e906cdd32473a5ff8db045",
     ],
 )
 
@@ -11126,6 +11077,7 @@ rpm(
     sha256 = "89535f163fd9f6d78be992d9145e7e628fd1d7308bc8f9d6fb4744b5e14a7628",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/p11-kit-trust-0.26.4-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/89535f163fd9f6d78be992d9145e7e628fd1d7308bc8f9d6fb4744b5e14a7628",
     ],
 )
 
@@ -11134,6 +11086,7 @@ rpm(
     sha256 = "66c57115a29f40b23a6cf8b522033e5731850ea4e7df2769871db794816588f5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/p11-kit-trust-0.26.4-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/66c57115a29f40b23a6cf8b522033e5731850ea4e7df2769871db794816588f5",
     ],
 )
 
@@ -11142,16 +11095,14 @@ rpm(
     sha256 = "8dc277e3855df15bf2db2e8acd03e08311cd565152fa958ac75cbb862f98ebe1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/p11-kit-trust-0.26.4-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/8dc277e3855df15bf2db2e8acd03e08311cd565152fa958ac75cbb862f98ebe1",
     ],
 )
 
 rpm(
     name = "pam-0__1.5.1-23.el9.x86_64",
     sha256 = "fba392096cbf59204549bca23d4060cdf8aaaa9ce35ade8194c111f519033e10",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/pam-1.5.1-23.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/fba392096cbf59204549bca23d4060cdf8aaaa9ce35ade8194c111f519033e10",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/fba392096cbf59204549bca23d4060cdf8aaaa9ce35ade8194c111f519033e10"],
 )
 
 rpm(
@@ -11159,6 +11110,7 @@ rpm(
     sha256 = "4cfbf288aae8a577ecc1af7b0a0aeb560fae1e25e8d7a26d45ced083bebea7e4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/pam-1.5.1-30.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/4cfbf288aae8a577ecc1af7b0a0aeb560fae1e25e8d7a26d45ced083bebea7e4",
     ],
 )
 
@@ -11167,6 +11119,7 @@ rpm(
     sha256 = "99e9c68c8da890da50dedcc0f25637b232c9925e7e8199205d4b5a021c982dce",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/pam-1.5.1-30.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/99e9c68c8da890da50dedcc0f25637b232c9925e7e8199205d4b5a021c982dce",
     ],
 )
 
@@ -11175,6 +11128,7 @@ rpm(
     sha256 = "bd114843bfc3e1e51c3180a77bf453381854420e19bc1c0f0d65ea99dedc7782",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/pam-1.5.1-30.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/bd114843bfc3e1e51c3180a77bf453381854420e19bc1c0f0d65ea99dedc7782",
     ],
 )
 
@@ -11246,6 +11200,7 @@ rpm(
     sha256 = "16207d84f9294aa5c53f63bda868732a3dccd0ab2c7b48fb822df11ae5d9229b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/parted-3.5-4.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/16207d84f9294aa5c53f63bda868732a3dccd0ab2c7b48fb822df11ae5d9229b",
     ],
 )
 
@@ -11254,6 +11209,7 @@ rpm(
     sha256 = "5967c510f9c3493641c04cf93d741cb589c15ad72ed156eed9988c350efe314a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/parted-3.5-4.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/5967c510f9c3493641c04cf93d741cb589c15ad72ed156eed9988c350efe314a",
     ],
 )
 
@@ -11307,6 +11263,7 @@ rpm(
     sha256 = "79e82a17e04499d1903f8919d4faaa397208660d97dec233bb8fa4fa09a0a949",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/passt-0%5E20251210.gd04c480-3.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/79e82a17e04499d1903f8919d4faaa397208660d97dec233bb8fa4fa09a0a949",
     ],
 )
 
@@ -11315,6 +11272,7 @@ rpm(
     sha256 = "f7552b72b12988fe371a01b2b597f4dc1cc428fe0c97cec525cbe5b8f3f40c9c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/passt-0%5E20251210.gd04c480-3.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/f7552b72b12988fe371a01b2b597f4dc1cc428fe0c97cec525cbe5b8f3f40c9c",
     ],
 )
 
@@ -11323,6 +11281,7 @@ rpm(
     sha256 = "7071cee49af0aa56957ac9352224be6403e08753cd9bb0cf1f3ecff58bf9c0ea",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/passt-0%5E20251210.gd04c480-3.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/7071cee49af0aa56957ac9352224be6403e08753cd9bb0cf1f3ecff58bf9c0ea",
     ],
 )
 
@@ -11367,6 +11326,7 @@ rpm(
     sha256 = "abd38e4c65ec3b34db973f792d052551b879431b4744ccced2e9685fc4802fea",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/pcre2-10.40-7.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/abd38e4c65ec3b34db973f792d052551b879431b4744ccced2e9685fc4802fea",
     ],
 )
 
@@ -11375,6 +11335,7 @@ rpm(
     sha256 = "2bdf16092e34b00d3ea148882ede7eaed78c9e77f9427054b02de20c213d686d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/pcre2-10.40-7.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/2bdf16092e34b00d3ea148882ede7eaed78c9e77f9427054b02de20c213d686d",
     ],
 )
 
@@ -11383,6 +11344,7 @@ rpm(
     sha256 = "04792d0a1254310e4848240c8f604a35e6b576594986934455275f4148323fb3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/pcre2-10.40-7.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/04792d0a1254310e4848240c8f604a35e6b576594986934455275f4148323fb3",
     ],
 )
 
@@ -11427,6 +11389,7 @@ rpm(
     sha256 = "737b26a6aa9b4b7e5d77608c90aa437d777b114c5b569e475710a34c416cafd5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/pcre2-syntax-10.40-7.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/737b26a6aa9b4b7e5d77608c90aa437d777b114c5b569e475710a34c416cafd5",
     ],
 )
 
@@ -11435,6 +11398,7 @@ rpm(
     sha256 = "737b26a6aa9b4b7e5d77608c90aa437d777b114c5b569e475710a34c416cafd5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/pcre2-syntax-10.40-7.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/737b26a6aa9b4b7e5d77608c90aa437d777b114c5b569e475710a34c416cafd5",
     ],
 )
 
@@ -11443,6 +11407,7 @@ rpm(
     sha256 = "737b26a6aa9b4b7e5d77608c90aa437d777b114c5b569e475710a34c416cafd5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/pcre2-syntax-10.40-7.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/737b26a6aa9b4b7e5d77608c90aa437d777b114c5b569e475710a34c416cafd5",
     ],
 )
 
@@ -11719,10 +11684,7 @@ rpm(
 rpm(
     name = "policycoreutils-0__3.6-2.1.el9.x86_64",
     sha256 = "a87874363af6432b1c96b40f8b79b90616df22bff3bd4f9aa39da24f5bddd3e9",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/policycoreutils-3.6-2.1.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/a87874363af6432b1c96b40f8b79b90616df22bff3bd4f9aa39da24f5bddd3e9",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a87874363af6432b1c96b40f8b79b90616df22bff3bd4f9aa39da24f5bddd3e9"],
 )
 
 rpm(
@@ -11730,6 +11692,7 @@ rpm(
     sha256 = "d8d1dcfc6d03cf990fd33c22963c7d9c35749c0892d6eabf68e1e4362cf2060f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/policycoreutils-3.6-9.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/d8d1dcfc6d03cf990fd33c22963c7d9c35749c0892d6eabf68e1e4362cf2060f",
     ],
 )
 
@@ -11738,6 +11701,7 @@ rpm(
     sha256 = "6190d31e908eb89f16e79c49cbbc0935ecf577b70a9438095885ac74562ec598",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/policycoreutils-3.6-9.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/6190d31e908eb89f16e79c49cbbc0935ecf577b70a9438095885ac74562ec598",
     ],
 )
 
@@ -11746,6 +11710,7 @@ rpm(
     sha256 = "9a1141e930c4d2c16d22939568587675e515344f4272b0addf93b6b7bafefcd5",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/policycoreutils-3.6-9.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9a1141e930c4d2c16d22939568587675e515344f4272b0addf93b6b7bafefcd5",
     ],
 )
 
@@ -11763,6 +11728,7 @@ rpm(
     sha256 = "e20ae48a247d67d7652f1be006e091f3b7d700b96a0c0a1327ed5262bba4308f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/polkit-0.117-16.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/e20ae48a247d67d7652f1be006e091f3b7d700b96a0c0a1327ed5262bba4308f",
     ],
 )
 
@@ -11771,6 +11737,7 @@ rpm(
     sha256 = "d56371add066e8459a01f1c9689fc77e1d9b64c8134a7f3f20385b381006b1cc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/polkit-0.117-16.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/d56371add066e8459a01f1c9689fc77e1d9b64c8134a7f3f20385b381006b1cc",
     ],
 )
 
@@ -11779,6 +11746,7 @@ rpm(
     sha256 = "c3a1e822081a1b68b558de9d3484577c07a69538e6fb845b2be323fc53c9bb09",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/polkit-0.117-16.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c3a1e822081a1b68b558de9d3484577c07a69538e6fb845b2be323fc53c9bb09",
     ],
 )
 
@@ -11823,6 +11791,7 @@ rpm(
     sha256 = "f4e7bdf11050e796b52adaf515d1a73b75bb53abfc7352f762ae35849a7b9312",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/polkit-libs-0.117-16.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f4e7bdf11050e796b52adaf515d1a73b75bb53abfc7352f762ae35849a7b9312",
     ],
 )
 
@@ -11831,6 +11800,7 @@ rpm(
     sha256 = "4e7d9fb88baf3956c939d42bdac698b0b8f65e713ce2f9bdf5ccf81813f4c27b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/polkit-libs-0.117-16.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/4e7d9fb88baf3956c939d42bdac698b0b8f65e713ce2f9bdf5ccf81813f4c27b",
     ],
 )
 
@@ -11839,6 +11809,7 @@ rpm(
     sha256 = "4b8616d20a53c5e7d48ee04020359e6090e32064387c441dde3fe8b486aeee09",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/polkit-libs-0.117-16.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/4b8616d20a53c5e7d48ee04020359e6090e32064387c441dde3fe8b486aeee09",
     ],
 )
 
@@ -11883,6 +11854,7 @@ rpm(
     sha256 = "2877bb3867d078c39ff2ab46e656c61d1bd00e3e75e6ef4f75176810934e379f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/popt-1.18-9.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/2877bb3867d078c39ff2ab46e656c61d1bd00e3e75e6ef4f75176810934e379f",
     ],
 )
 
@@ -11891,6 +11863,7 @@ rpm(
     sha256 = "5ee41e1bde509f713bf64a9dfb511d5ffdc6fe04f328457a055152a15fdf2b9a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/popt-1.18-9.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/5ee41e1bde509f713bf64a9dfb511d5ffdc6fe04f328457a055152a15fdf2b9a",
     ],
 )
 
@@ -11899,6 +11872,7 @@ rpm(
     sha256 = "10e0ad420044c3c548fa97e65dbb3b7a33f0c9e0c69942c5f7ddc5dd90941cfa",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/popt-1.18-9.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/10e0ad420044c3c548fa97e65dbb3b7a33f0c9e0c69942c5f7ddc5dd90941cfa",
     ],
 )
 
@@ -11934,6 +11908,7 @@ rpm(
     sha256 = "f761273cb213c1c5644298dbb0c00a6e85b3b47b0a03d07357dfc88d7e5404fc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/procps-ng-3.3.17-15.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f761273cb213c1c5644298dbb0c00a6e85b3b47b0a03d07357dfc88d7e5404fc",
     ],
 )
 
@@ -11942,6 +11917,7 @@ rpm(
     sha256 = "4e5cf7e16181b83dbe0c4cba44def345038f8224bc7cb8535350c440805e1311",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/procps-ng-3.3.17-15.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/4e5cf7e16181b83dbe0c4cba44def345038f8224bc7cb8535350c440805e1311",
     ],
 )
 
@@ -11950,6 +11926,7 @@ rpm(
     sha256 = "92732e06c5bd35dd5eb4d8e0c568a6563db0cd2dbef65031f0bb2e4341de2fc3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/procps-ng-3.3.17-15.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/92732e06c5bd35dd5eb4d8e0c568a6563db0cd2dbef65031f0bb2e4341de2fc3",
     ],
 )
 
@@ -12127,28 +12104,19 @@ rpm(
 rpm(
     name = "python3-0__3.12.12-3.el10.aarch64",
     sha256 = "21775dabf6661090390f8c62c21d436de108d0487e1cc2530c0523b869bd2b45",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/python3-3.12.12-3.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/21775dabf6661090390f8c62c21d436de108d0487e1cc2530c0523b869bd2b45",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/21775dabf6661090390f8c62c21d436de108d0487e1cc2530c0523b869bd2b45"],
 )
 
 rpm(
     name = "python3-0__3.12.12-3.el10.s390x",
     sha256 = "a6bd9d3a578d948bb4deca00b9f0dbc9c6f3d44a318a97ebd469a8d89ca3d39e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/python3-3.12.12-3.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/a6bd9d3a578d948bb4deca00b9f0dbc9c6f3d44a318a97ebd469a8d89ca3d39e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a6bd9d3a578d948bb4deca00b9f0dbc9c6f3d44a318a97ebd469a8d89ca3d39e"],
 )
 
 rpm(
     name = "python3-0__3.12.12-3.el10.x86_64",
     sha256 = "cd420c83445309ee7ded2740579742da574ab210ed2209d11472a34307fc1b5c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/python3-3.12.12-3.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/cd420c83445309ee7ded2740579742da574ab210ed2209d11472a34307fc1b5c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/cd420c83445309ee7ded2740579742da574ab210ed2209d11472a34307fc1b5c"],
 )
 
 rpm(
@@ -12156,6 +12124,7 @@ rpm(
     sha256 = "f3080fccd9617b155c9eb9832c4c6153f7e92b43c3d21475a320c7cbfd53ccc6",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/python3-3.9.25-18.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f3080fccd9617b155c9eb9832c4c6153f7e92b43c3d21475a320c7cbfd53ccc6",
     ],
 )
 
@@ -12164,6 +12133,7 @@ rpm(
     sha256 = "760f18df58d75036abd7f45ca3915e73eb15d2e47de1abfb78755acecad3321d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/python3-3.9.25-18.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/760f18df58d75036abd7f45ca3915e73eb15d2e47de1abfb78755acecad3321d",
     ],
 )
 
@@ -12172,6 +12142,7 @@ rpm(
     sha256 = "9c7239bbf9c692ab47ce8f21d5554074eb215e4008d07bf9dd37833e2a8f466b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/python3-3.9.25-18.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9c7239bbf9c692ab47ce8f21d5554074eb215e4008d07bf9dd37833e2a8f466b",
     ],
 )
 
@@ -12448,28 +12419,19 @@ rpm(
 rpm(
     name = "python3-libs-0__3.12.12-3.el10.aarch64",
     sha256 = "9f56d7dd4675899a19162cce8b778a232afc8f4513b6c69c2e66dd6a4fe0bf5e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/python3-libs-3.12.12-3.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/9f56d7dd4675899a19162cce8b778a232afc8f4513b6c69c2e66dd6a4fe0bf5e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/9f56d7dd4675899a19162cce8b778a232afc8f4513b6c69c2e66dd6a4fe0bf5e"],
 )
 
 rpm(
     name = "python3-libs-0__3.12.12-3.el10.s390x",
     sha256 = "0103b4031a7fb202d5361241ddfcee0d96e0ec33bc7161ca617a9a019d6f30f8",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/python3-libs-3.12.12-3.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/0103b4031a7fb202d5361241ddfcee0d96e0ec33bc7161ca617a9a019d6f30f8",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0103b4031a7fb202d5361241ddfcee0d96e0ec33bc7161ca617a9a019d6f30f8"],
 )
 
 rpm(
     name = "python3-libs-0__3.12.12-3.el10.x86_64",
     sha256 = "d20b719ab3bd3456197544ea9f8e14d0c566987153480ca264ce1e15056b6da8",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/python3-libs-3.12.12-3.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/d20b719ab3bd3456197544ea9f8e14d0c566987153480ca264ce1e15056b6da8",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d20b719ab3bd3456197544ea9f8e14d0c566987153480ca264ce1e15056b6da8"],
 )
 
 rpm(
@@ -12477,6 +12439,7 @@ rpm(
     sha256 = "178cc8d64161818674309f0bd3651d6810b4ae03779ce833784de68e510a9adc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/python3-libs-3.9.25-18.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/178cc8d64161818674309f0bd3651d6810b4ae03779ce833784de68e510a9adc",
     ],
 )
 
@@ -12485,6 +12448,7 @@ rpm(
     sha256 = "8f3089d71e087b5f40f6a274c64adc23d9723e54e76e8cc06d55e2a6cc959089",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/python3-libs-3.9.25-18.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/8f3089d71e087b5f40f6a274c64adc23d9723e54e76e8cc06d55e2a6cc959089",
     ],
 )
 
@@ -12493,6 +12457,7 @@ rpm(
     sha256 = "4993291cec00bd1d5b2825984b8ced3307d870ae89e76558b9ff48dda6d25c50",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/python3-libs-3.9.25-18.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/4993291cec00bd1d5b2825984b8ced3307d870ae89e76558b9ff48dda6d25c50",
     ],
 )
 
@@ -12501,6 +12466,7 @@ rpm(
     sha256 = "c8a53917081942a659da7f98c64137c5a7aab2b25fc6cb948a3ce4bef0b59309",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/python3-pip-wheel-21.3.1-2.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/c8a53917081942a659da7f98c64137c5a7aab2b25fc6cb948a3ce4bef0b59309",
     ],
 )
 
@@ -12509,6 +12475,7 @@ rpm(
     sha256 = "c8a53917081942a659da7f98c64137c5a7aab2b25fc6cb948a3ce4bef0b59309",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/python3-pip-wheel-21.3.1-2.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/c8a53917081942a659da7f98c64137c5a7aab2b25fc6cb948a3ce4bef0b59309",
     ],
 )
 
@@ -12517,6 +12484,7 @@ rpm(
     sha256 = "c8a53917081942a659da7f98c64137c5a7aab2b25fc6cb948a3ce4bef0b59309",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/python3-pip-wheel-21.3.1-2.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/c8a53917081942a659da7f98c64137c5a7aab2b25fc6cb948a3ce4bef0b59309",
     ],
 )
 
@@ -12822,6 +12790,7 @@ rpm(
     sha256 = "9f386b3aadcd5ba5d30622df80da5c1abfbab86439e2b288165a283e52db6a7f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/python3-urwid-2.1.2-6.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9f386b3aadcd5ba5d30622df80da5c1abfbab86439e2b288165a283e52db6a7f",
     ],
 )
 
@@ -12830,6 +12799,7 @@ rpm(
     sha256 = "28c79344f7adda1279ca82a2160ac23d33bbdd16ea0d3394b5dbba7b2ead261f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/python3-urwid-2.1.2-6.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/28c79344f7adda1279ca82a2160ac23d33bbdd16ea0d3394b5dbba7b2ead261f",
     ],
 )
 
@@ -12838,6 +12808,7 @@ rpm(
     sha256 = "a6326a5bcc8df277388f7bfe3445141828b0919efe3fc94e43d1c09d46ee012d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/python3-urwid-2.1.2-6.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/a6326a5bcc8df277388f7bfe3445141828b0919efe3fc94e43d1c09d46ee012d",
     ],
 )
 
@@ -12900,6 +12871,7 @@ rpm(
     sha256 = "7eb78017fb02f5e52d914c26138404f418e306007409aac20e54040f7d382e55",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-img-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/7eb78017fb02f5e52d914c26138404f418e306007409aac20e54040f7d382e55",
     ],
 )
 
@@ -12908,6 +12880,7 @@ rpm(
     sha256 = "c28c4c99e647e7c3c9ed3b8cf0c6736aed873caaecbb3681fb7b0e31f24c182d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/qemu-img-10.1.0-25.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c28c4c99e647e7c3c9ed3b8cf0c6736aed873caaecbb3681fb7b0e31f24c182d",
     ],
 )
 
@@ -12916,6 +12889,7 @@ rpm(
     sha256 = "fd26a5593e853885ad8fe186274a0ea999e7e8a825e56923161dffb4a6ce6948",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-img-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/fd26a5593e853885ad8fe186274a0ea999e7e8a825e56923161dffb4a6ce6948",
     ],
 )
 
@@ -12928,28 +12902,19 @@ rpm(
 rpm(
     name = "qemu-img-18__10.1.0-13.el10.aarch64",
     sha256 = "c334bac151735990b5942f1e76682d90a61e7fe46a8cdb184d14d273c7ae0f8a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-img-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/c334bac151735990b5942f1e76682d90a61e7fe46a8cdb184d14d273c7ae0f8a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/c334bac151735990b5942f1e76682d90a61e7fe46a8cdb184d14d273c7ae0f8a"],
 )
 
 rpm(
     name = "qemu-img-18__10.1.0-13.el10.s390x",
     sha256 = "2f2f9b0eaa327acf3c8480d7c34971d212fb2c4c649cf635be680148ad90f8e0",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/qemu-img-10.1.0-13.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/2f2f9b0eaa327acf3c8480d7c34971d212fb2c4c649cf635be680148ad90f8e0",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/2f2f9b0eaa327acf3c8480d7c34971d212fb2c4c649cf635be680148ad90f8e0"],
 )
 
 rpm(
     name = "qemu-img-18__10.1.0-13.el10.x86_64",
     sha256 = "eddf85aa1c66c902f296086d9ee9209eedaf7756b88b021becbf52250d57ff84",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-img-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/eddf85aa1c66c902f296086d9ee9209eedaf7756b88b021becbf52250d57ff84",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/eddf85aa1c66c902f296086d9ee9209eedaf7756b88b021becbf52250d57ff84"],
 )
 
 rpm(
@@ -12957,6 +12922,7 @@ rpm(
     sha256 = "3d906870255f2e04c4fec6eb09d1767038455eaf565dd1e009ef64eac8d2abbb",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-kvm-common-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/3d906870255f2e04c4fec6eb09d1767038455eaf565dd1e009ef64eac8d2abbb",
     ],
 )
 
@@ -12965,6 +12931,7 @@ rpm(
     sha256 = "22e97f702431fa8e6c8f1bbb4d635ce90a8ea4fe015e6cc46aa5c851cc0b8719",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/qemu-kvm-common-10.1.0-25.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/22e97f702431fa8e6c8f1bbb4d635ce90a8ea4fe015e6cc46aa5c851cc0b8719",
     ],
 )
 
@@ -12973,6 +12940,7 @@ rpm(
     sha256 = "a456593b4a97ca9c41c4ae984ab3d4a8bbac74d8687503f8e570cbf6208e6b15",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-common-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/a456593b4a97ca9c41c4ae984ab3d4a8bbac74d8687503f8e570cbf6208e6b15",
     ],
 )
 
@@ -12985,28 +12953,19 @@ rpm(
 rpm(
     name = "qemu-kvm-common-18__10.1.0-13.el10.aarch64",
     sha256 = "291dd37954e59493a89223ad9f81a9314640d199defa685c8673b1966c4cdbc7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-kvm-common-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/291dd37954e59493a89223ad9f81a9314640d199defa685c8673b1966c4cdbc7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/291dd37954e59493a89223ad9f81a9314640d199defa685c8673b1966c4cdbc7"],
 )
 
 rpm(
     name = "qemu-kvm-common-18__10.1.0-13.el10.s390x",
     sha256 = "4da254d139019a8f383a647eae10e7346f9b81223455be5c085274ca7e6683cb",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/qemu-kvm-common-10.1.0-13.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/4da254d139019a8f383a647eae10e7346f9b81223455be5c085274ca7e6683cb",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4da254d139019a8f383a647eae10e7346f9b81223455be5c085274ca7e6683cb"],
 )
 
 rpm(
     name = "qemu-kvm-common-18__10.1.0-13.el10.x86_64",
     sha256 = "bf468ce8b8c945949bab6a483aa5a2d37972388603a1d263a0f7abe4371c48da",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-common-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/bf468ce8b8c945949bab6a483aa5a2d37972388603a1d263a0f7abe4371c48da",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/bf468ce8b8c945949bab6a483aa5a2d37972388603a1d263a0f7abe4371c48da"],
 )
 
 rpm(
@@ -13014,6 +12973,7 @@ rpm(
     sha256 = "09ac5307d142b4379d03dae8f91d3f212f7c1345fda15c76da5c0de076dadd7e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-kvm-core-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/09ac5307d142b4379d03dae8f91d3f212f7c1345fda15c76da5c0de076dadd7e",
     ],
 )
 
@@ -13022,6 +12982,7 @@ rpm(
     sha256 = "da722beb5345b7ba01fc938034b3b97ad7c1cb13cfba2a554133837fc5a1db8d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/qemu-kvm-core-10.1.0-25.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/da722beb5345b7ba01fc938034b3b97ad7c1cb13cfba2a554133837fc5a1db8d",
     ],
 )
 
@@ -13030,6 +12991,7 @@ rpm(
     sha256 = "6c08a02748e80143c17dc53c9955b517996d4b844cc09b60b12b0dbbe3197c2f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-core-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/6c08a02748e80143c17dc53c9955b517996d4b844cc09b60b12b0dbbe3197c2f",
     ],
 )
 
@@ -13042,28 +13004,19 @@ rpm(
 rpm(
     name = "qemu-kvm-core-18__10.1.0-13.el10.aarch64",
     sha256 = "e1351b19e80bf371530b8d49d8d589e1a789cc0464a2f999a1770b5c43320a52",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-kvm-core-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/e1351b19e80bf371530b8d49d8d589e1a789cc0464a2f999a1770b5c43320a52",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/e1351b19e80bf371530b8d49d8d589e1a789cc0464a2f999a1770b5c43320a52"],
 )
 
 rpm(
     name = "qemu-kvm-core-18__10.1.0-13.el10.s390x",
     sha256 = "d2b3095a770314729c41aee04e9ffca1b4f8d9c79bc6b93d9e58620411b7592a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/qemu-kvm-core-10.1.0-13.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/d2b3095a770314729c41aee04e9ffca1b4f8d9c79bc6b93d9e58620411b7592a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d2b3095a770314729c41aee04e9ffca1b4f8d9c79bc6b93d9e58620411b7592a"],
 )
 
 rpm(
     name = "qemu-kvm-core-18__10.1.0-13.el10.x86_64",
     sha256 = "f2651a1a227fef8b5fc1848763d001a9ca40743334643e469f7258486d07b10a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-core-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/f2651a1a227fef8b5fc1848763d001a9ca40743334643e469f7258486d07b10a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f2651a1a227fef8b5fc1848763d001a9ca40743334643e469f7258486d07b10a"],
 )
 
 rpm(
@@ -13071,6 +13024,7 @@ rpm(
     sha256 = "6200d667ca35122abc289ba6989968c3ca7e36712df2c1574c7bd7003f4aa2f3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-display-virtio-gpu-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6200d667ca35122abc289ba6989968c3ca7e36712df2c1574c7bd7003f4aa2f3",
     ],
 )
 
@@ -13079,6 +13033,7 @@ rpm(
     sha256 = "97266fb998dfdd0a8925f57a09afca666b8fb705c64ca4e1f6ef0b4b3d6a6f13",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/qemu-kvm-device-display-virtio-gpu-10.1.0-25.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/97266fb998dfdd0a8925f57a09afca666b8fb705c64ca4e1f6ef0b4b3d6a6f13",
     ],
 )
 
@@ -13087,34 +13042,26 @@ rpm(
     sha256 = "a7b26cc8ed63bf3e0891208e24e295f7da9846f979a3c27556875d8ca6f6ebc7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-display-virtio-gpu-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/a7b26cc8ed63bf3e0891208e24e295f7da9846f979a3c27556875d8ca6f6ebc7",
     ],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-gpu-18__10.1.0-13.el10.aarch64",
     sha256 = "7d99b599a9fc94ab0e3f64904814d651093bd56e7fdffdd7541cdf4f4759dc50",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-display-virtio-gpu-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/7d99b599a9fc94ab0e3f64904814d651093bd56e7fdffdd7541cdf4f4759dc50",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/7d99b599a9fc94ab0e3f64904814d651093bd56e7fdffdd7541cdf4f4759dc50"],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-gpu-18__10.1.0-13.el10.s390x",
     sha256 = "2a8e4788a6c853da54727e737ec1e1b26356610d3725dd55bba7ea7e1f4cc6d5",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/qemu-kvm-device-display-virtio-gpu-10.1.0-13.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/2a8e4788a6c853da54727e737ec1e1b26356610d3725dd55bba7ea7e1f4cc6d5",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/2a8e4788a6c853da54727e737ec1e1b26356610d3725dd55bba7ea7e1f4cc6d5"],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-gpu-18__10.1.0-13.el10.x86_64",
     sha256 = "b70e259b1255e70cc87ebf3613199a501da745c08d48c7d4a2e5d8b18ca7e4fe",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-display-virtio-gpu-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/b70e259b1255e70cc87ebf3613199a501da745c08d48c7d4a2e5d8b18ca7e4fe",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/b70e259b1255e70cc87ebf3613199a501da745c08d48c7d4a2e5d8b18ca7e4fe"],
 )
 
 rpm(
@@ -13122,16 +13069,14 @@ rpm(
     sha256 = "3fb878738686104a627deb96502fd52eab9f2551fc24fe06a53d1ae82cd24338",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/qemu-kvm-device-display-virtio-gpu-ccw-10.1.0-25.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/3fb878738686104a627deb96502fd52eab9f2551fc24fe06a53d1ae82cd24338",
     ],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-gpu-ccw-18__10.1.0-13.el10.s390x",
     sha256 = "1fee5e6c7115e83a8739f82b51c1288b278b03eec3c7f2e00ed7eeded562d98f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/qemu-kvm-device-display-virtio-gpu-ccw-10.1.0-13.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/1fee5e6c7115e83a8739f82b51c1288b278b03eec3c7f2e00ed7eeded562d98f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/1fee5e6c7115e83a8739f82b51c1288b278b03eec3c7f2e00ed7eeded562d98f"],
 )
 
 rpm(
@@ -13139,6 +13084,7 @@ rpm(
     sha256 = "6f985ca43e894d3f59ff3e3a60c01c6e032143c3018be141afd646286c83ce8c",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-display-virtio-gpu-pci-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6f985ca43e894d3f59ff3e3a60c01c6e032143c3018be141afd646286c83ce8c",
     ],
 )
 
@@ -13147,25 +13093,20 @@ rpm(
     sha256 = "e09f44e3d27516adcaca5aa9b7a47451795b6ddb0e311f87404dc0bf081f405b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-display-virtio-gpu-pci-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/e09f44e3d27516adcaca5aa9b7a47451795b6ddb0e311f87404dc0bf081f405b",
     ],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-gpu-pci-18__10.1.0-13.el10.aarch64",
     sha256 = "dbed8391729d60c658e7f548e9fa3e3070d25bc8b609e2432bdc875700999828",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-display-virtio-gpu-pci-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/dbed8391729d60c658e7f548e9fa3e3070d25bc8b609e2432bdc875700999828",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/dbed8391729d60c658e7f548e9fa3e3070d25bc8b609e2432bdc875700999828"],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-gpu-pci-18__10.1.0-13.el10.x86_64",
     sha256 = "35bb029888dc5143dc869aca7e731979270074982bad51e6cc13b35d2ac771fe",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-display-virtio-gpu-pci-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/35bb029888dc5143dc869aca7e731979270074982bad51e6cc13b35d2ac771fe",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/35bb029888dc5143dc869aca7e731979270074982bad51e6cc13b35d2ac771fe"],
 )
 
 rpm(
@@ -13173,16 +13114,14 @@ rpm(
     sha256 = "9ca39632edea5b3a2ed89442c22267689f650419844d510cba96059df0d002e7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-display-virtio-vga-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9ca39632edea5b3a2ed89442c22267689f650419844d510cba96059df0d002e7",
     ],
 )
 
 rpm(
     name = "qemu-kvm-device-display-virtio-vga-18__10.1.0-13.el10.x86_64",
     sha256 = "364ce3b445a7adda3bf16965ba2a1ea8f0847079999fc6ff5ab0baede02daabc",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-display-virtio-vga-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/364ce3b445a7adda3bf16965ba2a1ea8f0847079999fc6ff5ab0baede02daabc",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/364ce3b445a7adda3bf16965ba2a1ea8f0847079999fc6ff5ab0baede02daabc"],
 )
 
 rpm(
@@ -13190,6 +13129,7 @@ rpm(
     sha256 = "9e3948899429357bfc03360f2871bf0db3b7986b07dd2451a70209949b7db3f6",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-usb-host-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9e3948899429357bfc03360f2871bf0db3b7986b07dd2451a70209949b7db3f6",
     ],
 )
 
@@ -13198,6 +13138,7 @@ rpm(
     sha256 = "20f7b792fec9e52ab22ec129845a1af8354bd952060607f481d2032e547c30f8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/s390x/os/Packages/qemu-kvm-device-usb-host-10.1.0-25.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/20f7b792fec9e52ab22ec129845a1af8354bd952060607f481d2032e547c30f8",
     ],
 )
 
@@ -13206,34 +13147,26 @@ rpm(
     sha256 = "4163c71fdcbe58636c63cbc9215e0dc718d19291b3b3e5a5a52d775fbd1aa52d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-usb-host-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/4163c71fdcbe58636c63cbc9215e0dc718d19291b3b3e5a5a52d775fbd1aa52d",
     ],
 )
 
 rpm(
     name = "qemu-kvm-device-usb-host-18__10.1.0-13.el10.aarch64",
     sha256 = "2b0e780aebb78d567bedc65556d19b83929a2b5ac1114d7d7f745b120149db02",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-usb-host-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/2b0e780aebb78d567bedc65556d19b83929a2b5ac1114d7d7f745b120149db02",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/2b0e780aebb78d567bedc65556d19b83929a2b5ac1114d7d7f745b120149db02"],
 )
 
 rpm(
     name = "qemu-kvm-device-usb-host-18__10.1.0-13.el10.s390x",
     sha256 = "dc15b2d6dc2608866fc811f6dc3bc825d2e09e6fd3b75e977904da5e0af3e297",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/s390x/os/Packages/qemu-kvm-device-usb-host-10.1.0-13.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/dc15b2d6dc2608866fc811f6dc3bc825d2e09e6fd3b75e977904da5e0af3e297",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/dc15b2d6dc2608866fc811f6dc3bc825d2e09e6fd3b75e977904da5e0af3e297"],
 )
 
 rpm(
     name = "qemu-kvm-device-usb-host-18__10.1.0-13.el10.x86_64",
     sha256 = "5ced8d0c7f3cff2e2fdc40020ca2b4d84e1b50b1fa6ce692859ff79fcb3bcc3b",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-usb-host-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/5ced8d0c7f3cff2e2fdc40020ca2b4d84e1b50b1fa6ce692859ff79fcb3bcc3b",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5ced8d0c7f3cff2e2fdc40020ca2b4d84e1b50b1fa6ce692859ff79fcb3bcc3b"],
 )
 
 rpm(
@@ -13241,6 +13174,7 @@ rpm(
     sha256 = "2a652d2da115b01185e0a2cdbe26911d544f748f3d1f8ac9d5f0b48f4a3dd821",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-usb-redirect-10.1.0-25.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/2a652d2da115b01185e0a2cdbe26911d544f748f3d1f8ac9d5f0b48f4a3dd821",
     ],
 )
 
@@ -13249,25 +13183,20 @@ rpm(
     sha256 = "c2e1a30453adb76f397d7c473b4be62eb519bcbe35e0a8f8bc0b430d3e9ae271",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-usb-redirect-10.1.0-25.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c2e1a30453adb76f397d7c473b4be62eb519bcbe35e0a8f8bc0b430d3e9ae271",
     ],
 )
 
 rpm(
     name = "qemu-kvm-device-usb-redirect-18__10.1.0-13.el10.aarch64",
     sha256 = "0cd21fde592c387c98f1891756edda010de0080749333303aeb92de88de84c31",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-kvm-device-usb-redirect-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/0cd21fde592c387c98f1891756edda010de0080749333303aeb92de88de84c31",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0cd21fde592c387c98f1891756edda010de0080749333303aeb92de88de84c31"],
 )
 
 rpm(
     name = "qemu-kvm-device-usb-redirect-18__10.1.0-13.el10.x86_64",
     sha256 = "84b0a0390040c9a3742d5d45441b7cf29fe88d9f71a3fe7be890e2d244fd1886",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-kvm-device-usb-redirect-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/84b0a0390040c9a3742d5d45441b7cf29fe88d9f71a3fe7be890e2d244fd1886",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/84b0a0390040c9a3742d5d45441b7cf29fe88d9f71a3fe7be890e2d244fd1886"],
 )
 
 rpm(
@@ -13275,6 +13204,7 @@ rpm(
     sha256 = "f2a31ea0903fc1e057da2dc89b7d9b18ccd0d41125e3cfe407f6f8b6f0d62a24",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/qemu-pr-helper-10.1.0-28.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f2a31ea0903fc1e057da2dc89b7d9b18ccd0d41125e3cfe407f6f8b6f0d62a24",
     ],
 )
 
@@ -13283,25 +13213,20 @@ rpm(
     sha256 = "c361cef9618d2c92a35a7e6391fa8dfac15aa7812c1f56787294e453e85a949d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/qemu-pr-helper-10.1.0-28.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/c361cef9618d2c92a35a7e6391fa8dfac15aa7812c1f56787294e453e85a949d",
     ],
 )
 
 rpm(
     name = "qemu-pr-helper-18__10.1.0-13.el10.aarch64",
     sha256 = "e8f5eba7dbae62f05ff4dbc977ba7b9c91235abc1f01d24e5b0a3556a10cf77f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/aarch64/os/Packages/qemu-pr-helper-10.1.0-13.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/e8f5eba7dbae62f05ff4dbc977ba7b9c91235abc1f01d24e5b0a3556a10cf77f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/e8f5eba7dbae62f05ff4dbc977ba7b9c91235abc1f01d24e5b0a3556a10cf77f"],
 )
 
 rpm(
     name = "qemu-pr-helper-18__10.1.0-13.el10.x86_64",
     sha256 = "a69bcbe10ab4e2ca16c737671e590854cc420adfc50e4348019b32f01a9b5a4d",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/AppStream/x86_64/os/Packages/qemu-pr-helper-10.1.0-13.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/a69bcbe10ab4e2ca16c737671e590854cc420adfc50e4348019b32f01a9b5a4d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a69bcbe10ab4e2ca16c737671e590854cc420adfc50e4348019b32f01a9b5a4d"],
 )
 
 rpm(
@@ -13361,10 +13286,7 @@ rpm(
 rpm(
     name = "rpm-0__4.16.1.3-37.el9.x86_64",
     sha256 = "84caf776cfb5175fbe960dd8bb4bd10d799c45c3c0fd9d6b01bdf4d0c254d40d",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/rpm-4.16.1.3-37.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/84caf776cfb5175fbe960dd8bb4bd10d799c45c3c0fd9d6b01bdf4d0c254d40d",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/84caf776cfb5175fbe960dd8bb4bd10d799c45c3c0fd9d6b01bdf4d0c254d40d"],
 )
 
 rpm(
@@ -13372,6 +13294,7 @@ rpm(
     sha256 = "9fd9ceb4b87246f8b53a26383a8aac0de44c0b957a6bd43f36b4f7f21a1d46a2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/rpm-4.16.1.3-45.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/9fd9ceb4b87246f8b53a26383a8aac0de44c0b957a6bd43f36b4f7f21a1d46a2",
     ],
 )
 
@@ -13380,6 +13303,7 @@ rpm(
     sha256 = "44e30e5c91288858221d3f5150536041e726a7c5a6d06f8fce22cdc69328d924",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/rpm-4.16.1.3-45.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/44e30e5c91288858221d3f5150536041e726a7c5a6d06f8fce22cdc69328d924",
     ],
 )
 
@@ -13388,34 +13312,26 @@ rpm(
     sha256 = "083dddf03d137d271cd4d2e8970eba5766d9fdfd332ae72187476cfc24ec3a30",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/rpm-4.16.1.3-45.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/083dddf03d137d271cd4d2e8970eba5766d9fdfd332ae72187476cfc24ec3a30",
     ],
 )
 
 rpm(
     name = "rpm-0__4.19.1.1-23.el10.s390x",
     sha256 = "05eda18d5bf13fa1b646db11f11c6a39f5f042d5dd1bc2737c2bc7c590086381",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/rpm-4.19.1.1-23.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/05eda18d5bf13fa1b646db11f11c6a39f5f042d5dd1bc2737c2bc7c590086381",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/05eda18d5bf13fa1b646db11f11c6a39f5f042d5dd1bc2737c2bc7c590086381"],
 )
 
 rpm(
     name = "rpm-0__4.19.1.1-23.el10.x86_64",
     sha256 = "65da87ed114dad6baedbb4f536c3cb492079ffde58223992124b1ddfaa80527c",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/rpm-4.19.1.1-23.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/65da87ed114dad6baedbb4f536c3cb492079ffde58223992124b1ddfaa80527c",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/65da87ed114dad6baedbb4f536c3cb492079ffde58223992124b1ddfaa80527c"],
 )
 
 rpm(
     name = "rpm-libs-0__4.16.1.3-37.el9.x86_64",
     sha256 = "ff504743e1b532c3825d1c6d4d72109a998de862f3d8e4896b49aecd3f33d3ed",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/rpm-libs-4.16.1.3-37.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/ff504743e1b532c3825d1c6d4d72109a998de862f3d8e4896b49aecd3f33d3ed",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/ff504743e1b532c3825d1c6d4d72109a998de862f3d8e4896b49aecd3f33d3ed"],
 )
 
 rpm(
@@ -13423,6 +13339,7 @@ rpm(
     sha256 = "bf446d58dbb2042aa99d893f027b4c50cbf890e36c04f4decea62827db859993",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/rpm-libs-4.16.1.3-45.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/bf446d58dbb2042aa99d893f027b4c50cbf890e36c04f4decea62827db859993",
     ],
 )
 
@@ -13431,6 +13348,7 @@ rpm(
     sha256 = "4c92883a64c24d41ac048b2bff65118c7275bf56e3824176e1e3bf2e46d9fb06",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/rpm-libs-4.16.1.3-45.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/4c92883a64c24d41ac048b2bff65118c7275bf56e3824176e1e3bf2e46d9fb06",
     ],
 )
 
@@ -13439,34 +13357,26 @@ rpm(
     sha256 = "3350db5bcd88920cfa10cc4ff3f751f37894c6bfebdaea73272a248d24273aed",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/rpm-libs-4.16.1.3-45.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/3350db5bcd88920cfa10cc4ff3f751f37894c6bfebdaea73272a248d24273aed",
     ],
 )
 
 rpm(
     name = "rpm-libs-0__4.19.1.1-23.el10.s390x",
     sha256 = "d2f001506bd3564cda8ca18612ed21f2ab4cbf9fb30538364fbf88920247c3e7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/rpm-libs-4.19.1.1-23.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/d2f001506bd3564cda8ca18612ed21f2ab4cbf9fb30538364fbf88920247c3e7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d2f001506bd3564cda8ca18612ed21f2ab4cbf9fb30538364fbf88920247c3e7"],
 )
 
 rpm(
     name = "rpm-libs-0__4.19.1.1-23.el10.x86_64",
     sha256 = "8952882f16d10aab6a9024bea682baed30fdd412a9a85cab7ae0695acda1950a",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/rpm-libs-4.19.1.1-23.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/8952882f16d10aab6a9024bea682baed30fdd412a9a85cab7ae0695acda1950a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/8952882f16d10aab6a9024bea682baed30fdd412a9a85cab7ae0695acda1950a"],
 )
 
 rpm(
     name = "rpm-plugin-selinux-0__4.16.1.3-37.el9.x86_64",
     sha256 = "0abb8313e99600887e851d249d914968a0b5623aead736831077f7d53be25837",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/rpm-plugin-selinux-4.16.1.3-37.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/0abb8313e99600887e851d249d914968a0b5623aead736831077f7d53be25837",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/0abb8313e99600887e851d249d914968a0b5623aead736831077f7d53be25837"],
 )
 
 rpm(
@@ -13474,6 +13384,7 @@ rpm(
     sha256 = "f8dd707e9b14798f676e3930cc304e807532f91152e22602682f0ec285a31047",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/rpm-plugin-selinux-4.16.1.3-45.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/f8dd707e9b14798f676e3930cc304e807532f91152e22602682f0ec285a31047",
     ],
 )
 
@@ -13482,6 +13393,7 @@ rpm(
     sha256 = "b10afe42cfe7ecb8a9e2f30973c036fcab7c1f8be0ba8ea081bf7e96629428f2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/rpm-plugin-selinux-4.16.1.3-45.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/b10afe42cfe7ecb8a9e2f30973c036fcab7c1f8be0ba8ea081bf7e96629428f2",
     ],
 )
 
@@ -13490,6 +13402,7 @@ rpm(
     sha256 = "a66504b9a09fcfdda0451cb6a6191d69dfc5bbc79fe6683e63cc9b80f0d7b209",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/rpm-plugin-selinux-4.16.1.3-45.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/a66504b9a09fcfdda0451cb6a6191d69dfc5bbc79fe6683e63cc9b80f0d7b209",
     ],
 )
 
@@ -13606,6 +13519,7 @@ rpm(
     sha256 = "5a2930318f5ca770e800b2a42c05c945ccb02cd8ea3ed2b177d759d0e9090d5d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/sed-4.8-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/5a2930318f5ca770e800b2a42c05c945ccb02cd8ea3ed2b177d759d0e9090d5d",
     ],
 )
 
@@ -13614,6 +13528,7 @@ rpm(
     sha256 = "a515c69e92880844e6fbcf690421bd0d44304b642e5e56392a00ede362da5056",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/sed-4.8-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/a515c69e92880844e6fbcf690421bd0d44304b642e5e56392a00ede362da5056",
     ],
 )
 
@@ -13622,6 +13537,7 @@ rpm(
     sha256 = "8db670e1de34148e71c07f4ed8dbd5f41e1d6717325d5912a8651aa4e063b9e7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/sed-4.8-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/8db670e1de34148e71c07f4ed8dbd5f41e1d6717325d5912a8651aa4e063b9e7",
     ],
 )
 
@@ -13672,6 +13588,7 @@ rpm(
     sha256 = "73ae1948755e70b106f3c49f3b6fbf09907db89c208ed6c28dcdad83c3e6f850",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/selinux-policy-38.1.89-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/73ae1948755e70b106f3c49f3b6fbf09907db89c208ed6c28dcdad83c3e6f850",
     ],
 )
 
@@ -13680,6 +13597,7 @@ rpm(
     sha256 = "73ae1948755e70b106f3c49f3b6fbf09907db89c208ed6c28dcdad83c3e6f850",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/selinux-policy-38.1.89-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/73ae1948755e70b106f3c49f3b6fbf09907db89c208ed6c28dcdad83c3e6f850",
     ],
 )
 
@@ -13688,34 +13606,26 @@ rpm(
     sha256 = "73ae1948755e70b106f3c49f3b6fbf09907db89c208ed6c28dcdad83c3e6f850",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/selinux-policy-38.1.89-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/73ae1948755e70b106f3c49f3b6fbf09907db89c208ed6c28dcdad83c3e6f850",
     ],
 )
 
 rpm(
     name = "selinux-policy-0__42.1.18-1.el10.aarch64",
     sha256 = "d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/selinux-policy-42.1.18-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53"],
 )
 
 rpm(
     name = "selinux-policy-0__42.1.18-1.el10.s390x",
     sha256 = "d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/selinux-policy-42.1.18-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53"],
 )
 
 rpm(
     name = "selinux-policy-0__42.1.18-1.el10.x86_64",
     sha256 = "d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/selinux-policy-42.1.18-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/d21ac667e6418d0379245ecb8c9592a09c3df71251ba1164723356964888bf53"],
 )
 
 rpm(
@@ -13729,6 +13639,7 @@ rpm(
     sha256 = "aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/selinux-policy-targeted-38.1.89-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f",
     ],
 )
 
@@ -13737,6 +13648,7 @@ rpm(
     sha256 = "aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/selinux-policy-targeted-38.1.89-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f",
     ],
 )
 
@@ -13745,34 +13657,26 @@ rpm(
     sha256 = "aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/selinux-policy-targeted-38.1.89-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/aa048262838def15871c01dfb505f40143570bbba37c58c614b0bc8df4d9799f",
     ],
 )
 
 rpm(
     name = "selinux-policy-targeted-0__42.1.18-1.el10.aarch64",
     sha256 = "f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/selinux-policy-targeted-42.1.18-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679"],
 )
 
 rpm(
     name = "selinux-policy-targeted-0__42.1.18-1.el10.s390x",
     sha256 = "f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/selinux-policy-targeted-42.1.18-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679"],
 )
 
 rpm(
     name = "selinux-policy-targeted-0__42.1.18-1.el10.x86_64",
     sha256 = "f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/selinux-policy-targeted-42.1.18-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f1172e2fe9c60cc6c80751e8fbb4af7e5e3a5ca7acf35099f9a1a2b1f0c76679"],
 )
 
 rpm(
@@ -13906,6 +13810,7 @@ rpm(
     sha256 = "3edd4c583815a1e74b05972137144264bd2fe062106f63697fddffc4a5fc957d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/shadow-utils-4.9-17.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/3edd4c583815a1e74b05972137144264bd2fe062106f63697fddffc4a5fc957d",
     ],
 )
 
@@ -13914,6 +13819,7 @@ rpm(
     sha256 = "df349811eb3501d6653321753b4bd37f15c69a024f9601208c974b53058b66ae",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/shadow-utils-4.9-17.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/df349811eb3501d6653321753b4bd37f15c69a024f9601208c974b53058b66ae",
     ],
 )
 
@@ -13922,6 +13828,7 @@ rpm(
     sha256 = "1b9b0829668ce68f0ff0904fa651005e9c0c5e53b7481adb41f8f6b758d9e36a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/shadow-utils-4.9-17.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/1b9b0829668ce68f0ff0904fa651005e9c0c5e53b7481adb41f8f6b758d9e36a",
     ],
 )
 
@@ -13984,6 +13891,7 @@ rpm(
     sha256 = "b57c9ff52a8fefd04fd224fe517ecc1f248a06e36997ff761ffb1c3e0412c3ba",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/sqlite-libs-3.34.1-12.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/b57c9ff52a8fefd04fd224fe517ecc1f248a06e36997ff761ffb1c3e0412c3ba",
     ],
 )
 
@@ -13992,6 +13900,7 @@ rpm(
     sha256 = "49694c7cf7639c3f296e7cfa0c6b8d60e50a11db0771a3c86ae8c02635bc15fd",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/sqlite-libs-3.34.1-12.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/49694c7cf7639c3f296e7cfa0c6b8d60e50a11db0771a3c86ae8c02635bc15fd",
     ],
 )
 
@@ -14000,16 +13909,14 @@ rpm(
     sha256 = "a00604d1e29feec6dfac96c132c2ac6486b9f63fd185c668491cecd6e4718344",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/sqlite-libs-3.34.1-12.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/a00604d1e29feec6dfac96c132c2ac6486b9f63fd185c668491cecd6e4718344",
     ],
 )
 
 rpm(
     name = "sqlite-libs-0__3.34.1-7.el9.x86_64",
     sha256 = "eddc9570ff3c2f672034888a57eac371e166671fee8300c3c4976324d502a00f",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/sqlite-libs-3.34.1-7.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/eddc9570ff3c2f672034888a57eac371e166671fee8300c3c4976324d502a00f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/eddc9570ff3c2f672034888a57eac371e166671fee8300c3c4976324d502a00f"],
 )
 
 rpm(
@@ -14042,28 +13949,19 @@ rpm(
 rpm(
     name = "sssd-client-0__2.12.0-1.el10.aarch64",
     sha256 = "38b0c51913fee7468a2e585c2e9ae811cbcd682ac266f3681da43dcd223d7718",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/sssd-client-2.12.0-1.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/38b0c51913fee7468a2e585c2e9ae811cbcd682ac266f3681da43dcd223d7718",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/38b0c51913fee7468a2e585c2e9ae811cbcd682ac266f3681da43dcd223d7718"],
 )
 
 rpm(
     name = "sssd-client-0__2.12.0-1.el10.s390x",
     sha256 = "a7455c34c936bd13af3360275301ad413fc246e65a969cc32b3fb1b25c7870c0",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/sssd-client-2.12.0-1.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/a7455c34c936bd13af3360275301ad413fc246e65a969cc32b3fb1b25c7870c0",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/a7455c34c936bd13af3360275301ad413fc246e65a969cc32b3fb1b25c7870c0"],
 )
 
 rpm(
     name = "sssd-client-0__2.12.0-1.el10.x86_64",
     sha256 = "83b0d541eaed2737ab42036d731df94094458b6f0fa39db2e23391b947d59ff0",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/sssd-client-2.12.0-1.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/83b0d541eaed2737ab42036d731df94094458b6f0fa39db2e23391b947d59ff0",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/83b0d541eaed2737ab42036d731df94094458b6f0fa39db2e23391b947d59ff0"],
 )
 
 rpm(
@@ -14071,6 +13969,7 @@ rpm(
     sha256 = "d5a76ed320b42b046e44eddfa57e91fddafc60cd9a065d65c28a5612b7f9beb3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/sssd-client-2.9.10-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/d5a76ed320b42b046e44eddfa57e91fddafc60cd9a065d65c28a5612b7f9beb3",
     ],
 )
 
@@ -14079,6 +13978,7 @@ rpm(
     sha256 = "c40cc07fa7757de56aaa09f56aa8830d3d50b3fd072639c2454d4f2fc04ff0c6",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/sssd-client-2.9.10-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c40cc07fa7757de56aaa09f56aa8830d3d50b3fd072639c2454d4f2fc04ff0c6",
     ],
 )
 
@@ -14087,6 +13987,7 @@ rpm(
     sha256 = "e9b4782ac79a984c7233122cfd9671e8f281a011cb89b5ddfa4a0172d933e02e",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/sssd-client-2.9.10-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/e9b4782ac79a984c7233122cfd9671e8f281a011cb89b5ddfa4a0172d933e02e",
     ],
 )
 
@@ -14263,6 +14164,7 @@ rpm(
     sha256 = "c97950426da2186056fdf1d1900ac2c4ade8cd8db44072a8865bc52cf1b46e50",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/systemd-252-78.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/c97950426da2186056fdf1d1900ac2c4ade8cd8db44072a8865bc52cf1b46e50",
     ],
 )
 
@@ -14271,6 +14173,7 @@ rpm(
     sha256 = "7342457c7ed8515b806f156170ce6493382f73f59d058d970e5b21c233207558",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/systemd-252-78.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/7342457c7ed8515b806f156170ce6493382f73f59d058d970e5b21c233207558",
     ],
 )
 
@@ -14279,34 +14182,26 @@ rpm(
     sha256 = "8928a714a1804b3f1e5cef750d2f3c10f3b2054c009aa11a5cb5747eb3b174a6",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-252-78.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/8928a714a1804b3f1e5cef750d2f3c10f3b2054c009aa11a5cb5747eb3b174a6",
     ],
 )
 
 rpm(
     name = "systemd-0__257-23.el10.aarch64",
     sha256 = "4684bf8f477cd151d14eba31913a9e4f5a09612d96dd218f1c2d22bff4810300",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/systemd-257-23.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/4684bf8f477cd151d14eba31913a9e4f5a09612d96dd218f1c2d22bff4810300",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/4684bf8f477cd151d14eba31913a9e4f5a09612d96dd218f1c2d22bff4810300"],
 )
 
 rpm(
     name = "systemd-0__257-23.el10.s390x",
     sha256 = "375fd1c97eb57bc8c409d1906302b9e736fc1c5cb556f0854635d401ad754661",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/systemd-257-23.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/375fd1c97eb57bc8c409d1906302b9e736fc1c5cb556f0854635d401ad754661",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/375fd1c97eb57bc8c409d1906302b9e736fc1c5cb556f0854635d401ad754661"],
 )
 
 rpm(
     name = "systemd-0__257-23.el10.x86_64",
     sha256 = "ff0792bda28ac710de4e01c8d0d48bc592eff2cde037cf10c7dccae57b056d3e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/systemd-257-23.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/ff0792bda28ac710de4e01c8d0d48bc592eff2cde037cf10c7dccae57b056d3e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/ff0792bda28ac710de4e01c8d0d48bc592eff2cde037cf10c7dccae57b056d3e"],
 )
 
 rpm(
@@ -14320,6 +14215,7 @@ rpm(
     sha256 = "47ff321201e18e9b95fc7e3d1376ed898239c27c436216b95583330eb318cab1",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/systemd-container-252-78.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/47ff321201e18e9b95fc7e3d1376ed898239c27c436216b95583330eb318cab1",
     ],
 )
 
@@ -14328,6 +14224,7 @@ rpm(
     sha256 = "c9b6768758cfb9f326239fa8a30a235c307eb98764170660d50c6bd04dc0b80b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/systemd-container-252-78.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c9b6768758cfb9f326239fa8a30a235c307eb98764170660d50c6bd04dc0b80b",
     ],
 )
 
@@ -14336,34 +14233,26 @@ rpm(
     sha256 = "ac5d97e82586c1baf8dec2f67b923125d55cfbd088d6e36b46afb0f0aeb2d78a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-container-252-78.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/ac5d97e82586c1baf8dec2f67b923125d55cfbd088d6e36b46afb0f0aeb2d78a",
     ],
 )
 
 rpm(
     name = "systemd-container-0__257-23.el10.aarch64",
     sha256 = "7dde1f56f3e67618de6ea0a45a24dd3d12b7643498f3802275d36493baade015",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/systemd-container-257-23.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/7dde1f56f3e67618de6ea0a45a24dd3d12b7643498f3802275d36493baade015",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/7dde1f56f3e67618de6ea0a45a24dd3d12b7643498f3802275d36493baade015"],
 )
 
 rpm(
     name = "systemd-container-0__257-23.el10.s390x",
     sha256 = "70d4b61453fdff467a3c45972cefe2f81412c513426773e443341a43e0c9b9bb",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/systemd-container-257-23.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/70d4b61453fdff467a3c45972cefe2f81412c513426773e443341a43e0c9b9bb",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/70d4b61453fdff467a3c45972cefe2f81412c513426773e443341a43e0c9b9bb"],
 )
 
 rpm(
     name = "systemd-container-0__257-23.el10.x86_64",
     sha256 = "47ffcef3faf64d7cc24824ed2d478de67f5add0ed2e504652c73ba8c2c8c6639",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/systemd-container-257-23.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/47ffcef3faf64d7cc24824ed2d478de67f5add0ed2e504652c73ba8c2c8c6639",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/47ffcef3faf64d7cc24824ed2d478de67f5add0ed2e504652c73ba8c2c8c6639"],
 )
 
 rpm(
@@ -14377,6 +14266,7 @@ rpm(
     sha256 = "176eab1534229e86c93e94630da085287e0a93d260bae66503b4167632eda244",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/systemd-libs-252-78.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/176eab1534229e86c93e94630da085287e0a93d260bae66503b4167632eda244",
     ],
 )
 
@@ -14385,6 +14275,7 @@ rpm(
     sha256 = "ec9a39e00b29d8b65fd7ca5efbeea13c719b7611451f5c7bdae0aa39622d0240",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/systemd-libs-252-78.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/ec9a39e00b29d8b65fd7ca5efbeea13c719b7611451f5c7bdae0aa39622d0240",
     ],
 )
 
@@ -14393,34 +14284,26 @@ rpm(
     sha256 = "10cf9e4fe79afee84cf06ea989fcb2544ada5f39fda301cda81efd970381808d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-libs-252-78.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/10cf9e4fe79afee84cf06ea989fcb2544ada5f39fda301cda81efd970381808d",
     ],
 )
 
 rpm(
     name = "systemd-libs-0__257-23.el10.aarch64",
     sha256 = "6f03fbfb279a1709e4bba64fef36e795fae2159bf74fac27e5a19c4090fd452e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/systemd-libs-257-23.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/6f03fbfb279a1709e4bba64fef36e795fae2159bf74fac27e5a19c4090fd452e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/6f03fbfb279a1709e4bba64fef36e795fae2159bf74fac27e5a19c4090fd452e"],
 )
 
 rpm(
     name = "systemd-libs-0__257-23.el10.s390x",
     sha256 = "9029d9b583bb222bc5d0e2dcfec772d503ef9177128f89da73e8c59e68ced1eb",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/systemd-libs-257-23.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/9029d9b583bb222bc5d0e2dcfec772d503ef9177128f89da73e8c59e68ced1eb",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/9029d9b583bb222bc5d0e2dcfec772d503ef9177128f89da73e8c59e68ced1eb"],
 )
 
 rpm(
     name = "systemd-libs-0__257-23.el10.x86_64",
     sha256 = "42ad35c61c6d4d7cdbdbd2f4af668c18ae79968a569fc73dda74bac77c5be666",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/systemd-libs-257-23.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/42ad35c61c6d4d7cdbdbd2f4af668c18ae79968a569fc73dda74bac77c5be666",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/42ad35c61c6d4d7cdbdbd2f4af668c18ae79968a569fc73dda74bac77c5be666"],
 )
 
 rpm(
@@ -14434,6 +14317,7 @@ rpm(
     sha256 = "6845e3290cf7ce8085ea6f160681070df506b031deb1a2d1acd79b36ce5a00d6",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/systemd-pam-252-78.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/6845e3290cf7ce8085ea6f160681070df506b031deb1a2d1acd79b36ce5a00d6",
     ],
 )
 
@@ -14442,6 +14326,7 @@ rpm(
     sha256 = "ea09ff68aab5229212b8167c1aefb2d6b4ff648a524df2adbe5c9dfad8c315c4",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/systemd-pam-252-78.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/ea09ff68aab5229212b8167c1aefb2d6b4ff648a524df2adbe5c9dfad8c315c4",
     ],
 )
 
@@ -14450,34 +14335,26 @@ rpm(
     sha256 = "a1fce5fb7bf0c6ac86e738dbb21c5e02361015f1858d22b0c368de76e8a152c7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-pam-252-78.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/a1fce5fb7bf0c6ac86e738dbb21c5e02361015f1858d22b0c368de76e8a152c7",
     ],
 )
 
 rpm(
     name = "systemd-pam-0__257-23.el10.aarch64",
     sha256 = "9c3f19ef4f5d0124b8d4a0a159496a2a9ee14240e361a20de959d33e7d8d8436",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/systemd-pam-257-23.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/9c3f19ef4f5d0124b8d4a0a159496a2a9ee14240e361a20de959d33e7d8d8436",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/9c3f19ef4f5d0124b8d4a0a159496a2a9ee14240e361a20de959d33e7d8d8436"],
 )
 
 rpm(
     name = "systemd-pam-0__257-23.el10.s390x",
     sha256 = "92d4541ed37d8fd9c1be28f81c37cea83e59a37faa04f7ac2914df6018f075af",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/systemd-pam-257-23.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/92d4541ed37d8fd9c1be28f81c37cea83e59a37faa04f7ac2914df6018f075af",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/92d4541ed37d8fd9c1be28f81c37cea83e59a37faa04f7ac2914df6018f075af"],
 )
 
 rpm(
     name = "systemd-pam-0__257-23.el10.x86_64",
     sha256 = "27345eb8c57d09df897f802c2dc96652db21e0ec62d51e78908af794ba90d4c7",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/systemd-pam-257-23.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/27345eb8c57d09df897f802c2dc96652db21e0ec62d51e78908af794ba90d4c7",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/27345eb8c57d09df897f802c2dc96652db21e0ec62d51e78908af794ba90d4c7"],
 )
 
 rpm(
@@ -14491,6 +14368,7 @@ rpm(
     sha256 = "a0ee77264681d14a9298dc6d9e3ca4c4abb4a546619d2075b6c666e376cf78d0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/systemd-rpm-macros-252-78.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/a0ee77264681d14a9298dc6d9e3ca4c4abb4a546619d2075b6c666e376cf78d0",
     ],
 )
 
@@ -14499,6 +14377,7 @@ rpm(
     sha256 = "a0ee77264681d14a9298dc6d9e3ca4c4abb4a546619d2075b6c666e376cf78d0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/systemd-rpm-macros-252-78.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/a0ee77264681d14a9298dc6d9e3ca4c4abb4a546619d2075b6c666e376cf78d0",
     ],
 )
 
@@ -14507,6 +14386,7 @@ rpm(
     sha256 = "a0ee77264681d14a9298dc6d9e3ca4c4abb4a546619d2075b6c666e376cf78d0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/systemd-rpm-macros-252-78.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/a0ee77264681d14a9298dc6d9e3ca4c4abb4a546619d2075b6c666e376cf78d0",
     ],
 )
 
@@ -14515,6 +14395,7 @@ rpm(
     sha256 = "1a76f91090e909c3cac78d572e528a9047ffb9b4df80bb2c847869fe79c4ba55",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/tar-1.34-13.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/1a76f91090e909c3cac78d572e528a9047ffb9b4df80bb2c847869fe79c4ba55",
     ],
 )
 
@@ -14523,6 +14404,7 @@ rpm(
     sha256 = "c2c23987237142f81360eb75f4bd8f6b69b24051116e565470be56a5e0f059e2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/tar-1.34-13.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/c2c23987237142f81360eb75f4bd8f6b69b24051116e565470be56a5e0f059e2",
     ],
 )
 
@@ -14531,6 +14413,7 @@ rpm(
     sha256 = "f2b2023c1bf3f527851ff07c860719c70e5fed850377fee92ca599fd64aa5e1a",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/tar-1.34-13.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/f2b2023c1bf3f527851ff07c860719c70e5fed850377fee92ca599fd64aa5e1a",
     ],
 )
 
@@ -14708,37 +14591,25 @@ rpm(
 rpm(
     name = "tzdata-0__2025a-1.el9.x86_64",
     sha256 = "655945e6a0e95b960a422828bc1cb3bac2232fe9b76590e35ad00069097f087a",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/tzdata-2025a-1.el9.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/655945e6a0e95b960a422828bc1cb3bac2232fe9b76590e35ad00069097f087a",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/655945e6a0e95b960a422828bc1cb3bac2232fe9b76590e35ad00069097f087a"],
 )
 
 rpm(
     name = "tzdata-0__2025c-1.el10.aarch64",
     sha256 = "f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/tzdata-2025c-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846"],
 )
 
 rpm(
     name = "tzdata-0__2025c-1.el10.s390x",
     sha256 = "f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/tzdata-2025c-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846"],
 )
 
 rpm(
     name = "tzdata-0__2025c-1.el10.x86_64",
     sha256 = "f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/tzdata-2025c-1.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/f42431990a112a5a422eae042de7d28bd2e9d9a971d9082771962b18a2951846"],
 )
 
 rpm(
@@ -14746,6 +14617,7 @@ rpm(
     sha256 = "d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/tzdata-2026f-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc",
     ],
 )
 
@@ -14754,6 +14626,7 @@ rpm(
     sha256 = "d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/tzdata-2026f-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc",
     ],
 )
 
@@ -14762,6 +14635,7 @@ rpm(
     sha256 = "d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/tzdata-2026f-1.el9.noarch.rpm",
+        "https://storage.googleapis.com/builddeps/d0abd6b7451e1eacef260ddd15c49c18528a06535a45d673d3c38a56d568edbc",
     ],
 )
 
@@ -14797,6 +14671,7 @@ rpm(
     sha256 = "3a84671015ab7b16283137a1ce58690d4b65bd583a969496f8d9725f51e66fc8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/unbound-libs-1.26.3-1.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/3a84671015ab7b16283137a1ce58690d4b65bd583a969496f8d9725f51e66fc8",
     ],
 )
 
@@ -14805,6 +14680,7 @@ rpm(
     sha256 = "5040c12962172c729232c9cf19b36d476ca8d9e874107258ccc0ec53eb73c4a3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/unbound-libs-1.26.3-1.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/5040c12962172c729232c9cf19b36d476ca8d9e874107258ccc0ec53eb73c4a3",
     ],
 )
 
@@ -14813,6 +14689,7 @@ rpm(
     sha256 = "9688fe50e39f2caea8088bcfa211bd71e2597bc186b214a732a3f35c484cf2a9",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/unbound-libs-1.26.3-1.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/9688fe50e39f2caea8088bcfa211bd71e2597bc186b214a732a3f35c484cf2a9",
     ],
 )
 
@@ -14902,6 +14779,7 @@ rpm(
     sha256 = "5e38d7b9b460d714e833889d1c49272feb40f0eb190ae936b5a0265d95c51df2",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/util-linux-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/5e38d7b9b460d714e833889d1c49272feb40f0eb190ae936b5a0265d95c51df2",
     ],
 )
 
@@ -14910,6 +14788,7 @@ rpm(
     sha256 = "693d363ed7d1f5f296468281f3c1110261b3a4619b4a839d9e5eb96a9802d57b",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/util-linux-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/693d363ed7d1f5f296468281f3c1110261b3a4619b4a839d9e5eb96a9802d57b",
     ],
 )
 
@@ -14918,6 +14797,7 @@ rpm(
     sha256 = "3cfa4add546aa6f87319c685980c1e451e9772d12fcd95cea6237288cc299eb7",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/util-linux-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/3cfa4add546aa6f87319c685980c1e451e9772d12fcd95cea6237288cc299eb7",
     ],
 )
 
@@ -14962,6 +14842,7 @@ rpm(
     sha256 = "30796f54ae7f633cc724739c9ae147b9cecfd55bf92b980d8461c394ce0a05b0",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/util-linux-core-2.37.4-27.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/30796f54ae7f633cc724739c9ae147b9cecfd55bf92b980d8461c394ce0a05b0",
     ],
 )
 
@@ -14970,6 +14851,7 @@ rpm(
     sha256 = "5cba0141e9c9c1e11718ce53bf2e62e2a0140481b9c6f1f90b5406dcf0c4ca70",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/util-linux-core-2.37.4-27.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/5cba0141e9c9c1e11718ce53bf2e62e2a0140481b9c6f1f90b5406dcf0c4ca70",
     ],
 )
 
@@ -14978,6 +14860,7 @@ rpm(
     sha256 = "dafdde295a33cea8ac397372808d2a958020790045be6cf1fefae1ce81919a77",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/util-linux-core-2.37.4-27.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/dafdde295a33cea8ac397372808d2a958020790045be6cf1fefae1ce81919a77",
     ],
 )
 
@@ -15011,37 +14894,25 @@ rpm(
 rpm(
     name = "vim-data-2__9.1.083-8.el10.aarch64",
     sha256 = "94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/vim-data-9.1.083-8.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e"],
 )
 
 rpm(
     name = "vim-data-2__9.1.083-8.el10.s390x",
     sha256 = "94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/vim-data-9.1.083-8.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e"],
 )
 
 rpm(
     name = "vim-data-2__9.1.083-8.el10.x86_64",
     sha256 = "94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/vim-data-9.1.083-8.el10.noarch.rpm",
-        "https://storage.googleapis.com/builddeps/94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/94b8e2937e8b1268914528e978929e9138f3ab3c7f107eb87fd422e417edac0e"],
 )
 
 rpm(
     name = "vim-minimal-2__8.2.2637-21.el9.x86_64",
     sha256 = "1b15304790e4b2e7d4ff378b7bf0363b6ecb1c852fc42f984267296538de0c16",
-    urls = [
-        "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/vim-minimal-8.2.2637-21.el9.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/1b15304790e4b2e7d4ff378b7bf0363b6ecb1c852fc42f984267296538de0c16",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/1b15304790e4b2e7d4ff378b7bf0363b6ecb1c852fc42f984267296538de0c16"],
 )
 
 rpm(
@@ -15049,6 +14920,7 @@ rpm(
     sha256 = "48b00b37f8f6db0d119d56c8005b0cf5f8224b64d96c5ae3c3d37578aa821547",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/vim-minimal-8.2.2637-44.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/48b00b37f8f6db0d119d56c8005b0cf5f8224b64d96c5ae3c3d37578aa821547",
     ],
 )
 
@@ -15057,6 +14929,7 @@ rpm(
     sha256 = "63cb383678b6b5fad7a531c53667c25df84b229a931209a49252e45400c2dea3",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/vim-minimal-8.2.2637-44.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/63cb383678b6b5fad7a531c53667c25df84b229a931209a49252e45400c2dea3",
     ],
 )
 
@@ -15065,34 +14938,26 @@ rpm(
     sha256 = "ae48fe2567b60f846182d6dd90833b285fc4c372efea2bd3a7a9854445244f07",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/vim-minimal-8.2.2637-44.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/ae48fe2567b60f846182d6dd90833b285fc4c372efea2bd3a7a9854445244f07",
     ],
 )
 
 rpm(
     name = "vim-minimal-2__9.1.083-8.el10.aarch64",
     sha256 = "5dfefb6f7ad8a74dce3d949186c786696d9952b1b36d0cfd5b5ef4cbac60e2f2",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/vim-minimal-9.1.083-8.el10.aarch64.rpm",
-        "https://storage.googleapis.com/builddeps/5dfefb6f7ad8a74dce3d949186c786696d9952b1b36d0cfd5b5ef4cbac60e2f2",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/5dfefb6f7ad8a74dce3d949186c786696d9952b1b36d0cfd5b5ef4cbac60e2f2"],
 )
 
 rpm(
     name = "vim-minimal-2__9.1.083-8.el10.s390x",
     sha256 = "67d40bfbc864cee9b0e0196a20d08c589ca2a75fb7921af4e5e20189dc02732f",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/vim-minimal-9.1.083-8.el10.s390x.rpm",
-        "https://storage.googleapis.com/builddeps/67d40bfbc864cee9b0e0196a20d08c589ca2a75fb7921af4e5e20189dc02732f",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/67d40bfbc864cee9b0e0196a20d08c589ca2a75fb7921af4e5e20189dc02732f"],
 )
 
 rpm(
     name = "vim-minimal-2__9.1.083-8.el10.x86_64",
     sha256 = "59c8f2f3685dfe987fffea7608fbadc1a268fb3379f22d7f5d7f6109cdf05094",
-    urls = [
-        "http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/vim-minimal-9.1.083-8.el10.x86_64.rpm",
-        "https://storage.googleapis.com/builddeps/59c8f2f3685dfe987fffea7608fbadc1a268fb3379f22d7f5d7f6109cdf05094",
-    ],
+    urls = ["https://storage.googleapis.com/builddeps/59c8f2f3685dfe987fffea7608fbadc1a268fb3379f22d7f5d7f6109cdf05094"],
 )
 
 rpm(
@@ -15271,6 +15136,7 @@ rpm(
     sha256 = "88cf29b6f499591281fd1bbc97bd8947b63b43e4287a115e28013fd535eb4713",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/xz-5.2.5-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/88cf29b6f499591281fd1bbc97bd8947b63b43e4287a115e28013fd535eb4713",
     ],
 )
 
@@ -15279,6 +15145,7 @@ rpm(
     sha256 = "3398bd5ba207ff1a49655d33f381b7a52f424766c9933213c303f9bc288fec7d",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/xz-5.2.5-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/3398bd5ba207ff1a49655d33f381b7a52f424766c9933213c303f9bc288fec7d",
     ],
 )
 
@@ -15287,6 +15154,7 @@ rpm(
     sha256 = "5fa1fb9361036442b0cde240f9d7b2fd3aa8dd1d12645ad4cd03740557bb9455",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/xz-5.2.5-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/5fa1fb9361036442b0cde240f9d7b2fd3aa8dd1d12645ad4cd03740557bb9455",
     ],
 )
 
@@ -15331,6 +15199,7 @@ rpm(
     sha256 = "8b7d74a5b393286cf898d39119bcf33de80add5e52f3aca02adaf887e10e8a56",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/xz-libs-5.2.5-10.el9.aarch64.rpm",
+        "https://storage.googleapis.com/builddeps/8b7d74a5b393286cf898d39119bcf33de80add5e52f3aca02adaf887e10e8a56",
     ],
 )
 
@@ -15339,6 +15208,7 @@ rpm(
     sha256 = "23fdd5882f3b1270a2569812f5bbaf1a740f945cdc4bfb3f2f410de0d5bbce45",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/xz-libs-5.2.5-10.el9.s390x.rpm",
+        "https://storage.googleapis.com/builddeps/23fdd5882f3b1270a2569812f5bbaf1a740f945cdc4bfb3f2f410de0d5bbce45",
     ],
 )
 
@@ -15347,6 +15217,7 @@ rpm(
     sha256 = "50abdfa9d23ad825d1956a5ecf08d2950d6a0189771f2d5601ba11a61caaa1f8",
     urls = [
         "http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/xz-libs-5.2.5-10.el9.x86_64.rpm",
+        "https://storage.googleapis.com/builddeps/50abdfa9d23ad825d1956a5ecf08d2950d6a0189771f2d5601ba11a61caaa1f8",
     ],
 )
 
