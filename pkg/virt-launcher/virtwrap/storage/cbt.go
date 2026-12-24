@@ -26,6 +26,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
+	"libvirt.org/go/libvirt"
 
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
@@ -149,6 +151,31 @@ func DeleteQCOW2Overlay(disk api.Disk) error {
 		return fmt.Errorf("failed to delete QCOW2 overlay %s: %w", target, err)
 	}
 	log.Log.Infof("QCOW2 overlay %s deleted", target)
+	return nil
+}
+
+func isOverlayUsable(info *osdisk.DiskInfo) bool {
+	qcow2 := info.FormatSpecific.Data
+	return info.Format == "qcow2" && !qcow2.Corrupt && !slices.ContainsFunc(qcow2.Bitmaps, osdisk.Bitmap.InUse)
+}
+
+// deleteUnusableOverlay must only run while QEMU is down, since every bitmap
+// of an open overlay is in use.
+func deleteUnusableOverlay(overlayPath string) error {
+	if _, err := os.Lstat(overlayPath); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	info, err := osdisk.GetDiskInfo(overlayPath)
+	if err != nil {
+		return fmt.Errorf("failed to inspect QCOW2 overlay %s: %w", overlayPath, err)
+	}
+	if isOverlayUsable(info) {
+		return nil
+	}
+	if err := os.Remove(overlayPath); err != nil {
+		return fmt.Errorf("failed to delete unusable QCOW2 overlay %s: %w", overlayPath, err)
+	}
+	log.Log.Infof("Deleted QCOW2 overlay %s, which was corrupt or had inconsistent bitmaps", overlayPath)
 	return nil
 }
 
@@ -297,20 +324,32 @@ func ChangedBlockTrackingOverlayPaths(vmi *v1.VirtualMachineInstance) map[string
 	return paths
 }
 
-func PrepareChangedBlockTrackingOverlays(vmi *v1.VirtualMachineInstance, c *convertertypes.ConverterContext) error {
+// PrepareChangedBlockTrackingOverlays creates the missing overlays. When the VM is
+// about to start it also replaces the unusable ones.
+func PrepareChangedBlockTrackingOverlays(vmi *v1.VirtualMachineInstance, c *convertertypes.ConverterContext, domState libvirt.DomainState) error {
+	// Not cli.IsDown, since QEMU still has the overlays open while the domain shuts down.
+	aboutToStart := !vmi.IsRunning() && !vmi.IsFinal() && domState == libvirt.DOMAIN_SHUTOFF
 	for _, volume := range vmi.Spec.Volumes {
 		if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
 			continue
 		}
 
 		hotplugStatus, isHotplug := c.HotplugVolumes[volume.Name]
-		if !shouldCreateQCOW2Overlay(vmi, isHotplug, hotplugStatus.Phase) {
+		isBlock := c.IsBlockPVC[volume.Name] || c.IsBlockDV[volume.Name]
+		imagePath := volumepath.Image(volume.Name, isBlock, isHotplug)
+		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
+
+		if aboutToStart {
+			if err := deleteUnusableOverlay(overlayPath); err != nil {
+				return err
+			}
+		}
+
+		if !aboutToStart && !shouldCreateQCOW2Overlay(vmi, isHotplug, hotplugStatus.Phase) {
 			continue
 		}
 
-		isBlock := c.IsBlockPVC[volume.Name] || c.IsBlockDV[volume.Name]
-		imagePath := volumepath.Image(volume.Name, isBlock, isHotplug)
-		if err := CreateQCOW2Overlay(cbt.GetQCOW2OverlayPath(vmi, &volume), imagePath); err != nil {
+		if err := CreateQCOW2Overlay(overlayPath, imagePath); err != nil {
 			return err
 		}
 	}
