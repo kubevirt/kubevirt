@@ -7,22 +7,59 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
+	"time"
 )
 
 type DiskInfo struct {
-	Format      string `json:"format"`
-	BackingFile string `json:"backing-filename"`
-	ActualSize  int64  `json:"actual-size"`
-	VirtualSize int64  `json:"virtual-size"`
+	Format         string         `json:"format"`
+	BackingFile    string         `json:"backing-filename"`
+	ActualSize     int64          `json:"actual-size"`
+	VirtualSize    int64          `json:"virtual-size"`
+	FormatSpecific FormatSpecific `json:"format-specific"`
+}
+
+type FormatSpecific struct {
+	Data FormatSpecificData `json:"data"`
+}
+
+type FormatSpecificData struct {
+	Bitmaps []Bitmap `json:"bitmaps"`
+	Corrupt bool     `json:"corrupt"`
+}
+
+type Bitmap struct {
+	Name  string   `json:"name"`
+	Flags []string `json:"flags"`
 }
 
 const (
 	QEMUIMGPath = "/usr/bin/qemu-img"
+
+	bitmapFlagInUse = "in-use"
+	infoTimeout     = 30 * time.Second
 )
 
+func (b Bitmap) InUse() bool {
+	return slices.Contains(b.Flags, bitmapFlagInUse)
+}
+
 func GetDiskInfo(imagePath string) (*DiskInfo, error) {
+	return getDiskInfo(imagePath)
+}
+
+// GetRawDiskInfo is for disks the guest writes to. Without -f raw, qemu-img
+// would trust a qcow2 header written by the guest and report its size.
+func GetRawDiskInfo(imagePath string) (*DiskInfo, error) {
+	return getDiskInfo(imagePath, "-f", "raw")
+}
+
+func getDiskInfo(imagePath string, extraArgs ...string) (*DiskInfo, error) {
+	args := append([]string{imagePath, "--output", "json"}, extraArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), infoTimeout)
+	defer cancel()
 	// #nosec No risk for attacker injection. Only get information about an image
-	out, err := QEMUImg(context.Background(), nil, "info", imagePath, "--output", "json")
+	out, err := QEMUImg(ctx, nil, "info", args...)
 	if err != nil {
 		return nil, err
 	}

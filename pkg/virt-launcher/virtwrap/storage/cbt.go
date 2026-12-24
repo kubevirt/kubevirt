@@ -26,6 +26,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
+	"libvirt.org/go/libvirt"
 
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
@@ -83,7 +85,7 @@ func createQCOW2Overlay(overlayPath, imagePath string) error {
 		return fmt.Errorf("failed to check QCOW2 overlay %s existence: %w", overlayPath, err)
 	}
 
-	info, err := osdisk.GetDiskInfo(imagePath)
+	info, err := osdisk.GetRawDiskInfo(imagePath)
 	if err != nil {
 		return fmt.Errorf("failed to get image info for image %q: %w", imagePath, err)
 	}
@@ -149,6 +151,31 @@ func DeleteQCOW2Overlay(disk api.Disk) error {
 		return fmt.Errorf("failed to delete QCOW2 overlay %s: %w", target, err)
 	}
 	log.Log.Infof("QCOW2 overlay %s deleted", target)
+	return nil
+}
+
+func isOverlayUsable(info *osdisk.DiskInfo) bool {
+	qcow2 := info.FormatSpecific.Data
+	return info.Format == "qcow2" && !qcow2.Corrupt && !slices.ContainsFunc(qcow2.Bitmaps, osdisk.Bitmap.InUse)
+}
+
+// deleteUnusableOverlay must only run while QEMU is down, since every bitmap
+// of an open overlay is in use.
+func deleteUnusableOverlay(overlayPath string) error {
+	if _, err := os.Lstat(overlayPath); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	info, err := osdisk.GetDiskInfo(overlayPath)
+	if err != nil {
+		return fmt.Errorf("failed to inspect QCOW2 overlay %s: %w", overlayPath, err)
+	}
+	if isOverlayUsable(info) {
+		return nil
+	}
+	if err := os.Remove(overlayPath); err != nil {
+		return fmt.Errorf("failed to delete unusable QCOW2 overlay %s: %w", overlayPath, err)
+	}
+	log.Log.Infof("Deleted QCOW2 overlay %s, which was corrupt or had inconsistent bitmaps", overlayPath)
 	return nil
 }
 
@@ -287,39 +314,44 @@ func reconcileQCOW2OverlaysInDir(cbtDir string, desiredPaths sets.Set[string]) e
 	})
 }
 
-func ApplyChangedBlockTracking(vmi *v1.VirtualMachineInstance, c *convertertypes.ConverterContext) error {
-	logger := log.Log.Object(vmi)
-	applyCBTMap := make(map[string]string)
-
-	// create overlay for every disk supporting changedBlockTracking
+func ChangedBlockTrackingOverlayPaths(vmi *v1.VirtualMachineInstance) map[string]string {
+	paths := make(map[string]string)
 	for _, volume := range vmi.Spec.Volumes {
-		volumeName := volume.Name
-		logger.V(3).Infof("Creating QCOW2 overlay for %+v", volume)
+		if cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+			paths[volume.Name] = cbt.GetQCOW2OverlayPath(vmi, &volume)
+		}
+	}
+	return paths
+}
+
+// PrepareChangedBlockTrackingOverlays creates the missing overlays. When the VM is
+// about to start it also replaces the unusable ones.
+func PrepareChangedBlockTrackingOverlays(vmi *v1.VirtualMachineInstance, c *convertertypes.ConverterContext, domState libvirt.DomainState) error {
+	// Not cli.IsDown, since QEMU still has the overlays open while the domain shuts down.
+	aboutToStart := !vmi.IsRunning() && !vmi.IsFinal() && domState == libvirt.DOMAIN_SHUTOFF
+	for _, volume := range vmi.Spec.Volumes {
 		if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
-			logger.V(3).Infof("SKIP Creating QCOW2 overlay for %s", volume.Name)
 			continue
 		}
 
+		hotplugStatus, isHotplug := c.HotplugVolumes[volume.Name]
+		isBlock := c.IsBlockPVC[volume.Name] || c.IsBlockDV[volume.Name]
+		imagePath := volumepath.Image(volume.Name, isBlock, isHotplug)
 		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
-		logger.V(3).Infof("QCOW2 overlay path is %s", overlayPath)
 
-		hotplugStatus, isHotplug := c.HotplugVolumes[volumeName]
+		if aboutToStart {
+			if err := deleteUnusableOverlay(overlayPath); err != nil {
+				return err
+			}
+		}
 
-		if !shouldCreateQCOW2Overlay(vmi, isHotplug, hotplugStatus.Phase) {
-			applyCBTMap[volumeName] = overlayPath
+		if !aboutToStart && !shouldCreateQCOW2Overlay(vmi, isHotplug, hotplugStatus.Phase) {
 			continue
 		}
 
-		isBlock := c.IsBlockPVC[volumeName] || c.IsBlockDV[volumeName]
-		imagePath := volumepath.Image(volumeName, isBlock, isHotplug)
-
-		err := CreateQCOW2Overlay(overlayPath, imagePath)
-		if err != nil {
+		if err := CreateQCOW2Overlay(overlayPath, imagePath); err != nil {
 			return err
 		}
-		applyCBTMap[volumeName] = overlayPath
 	}
-
-	c.ApplyCBT = applyCBTMap
 	return nil
 }

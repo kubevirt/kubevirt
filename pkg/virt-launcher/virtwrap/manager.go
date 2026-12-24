@@ -1724,6 +1724,9 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 		}
 
 		c.HotplugVolumes = hotplugVolumes
+		if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+			c.ApplyCBT = storage.ChangedBlockTrackingOverlayPaths(vmi)
+		}
 		c.SRIOVDevices = sriovDevices
 
 		genericHostDevices, err := generic.CreateHostDevices(vmi.Spec.Domain.Devices.HostDevices)
@@ -1814,17 +1817,10 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 		return nil, err
 	}
 
-	// Must run before ApplyChangedBlockTracking, which could otherwise wipe cbt/ after overlay creation.
+	// Must run before PrepareChangedBlockTrackingOverlays, which could otherwise wipe cbt/ after overlay creation.
 	if err := l.prepareVMStateLayout(vmi, domain); err != nil {
 		logger.Reason(err).Error("failed to prepare VMState layout")
 		return nil, err
-	}
-
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
-		if err := storage.ApplyChangedBlockTracking(vmi, c); err != nil {
-			logger.Reason(err).Error("failed to apply CBT")
-			return nil, err
-		}
 	}
 
 	if err := converter.Convert_v1_VirtualMachineInstance_To_api_Domain(vmi, domain, c); err != nil {
@@ -1835,22 +1831,41 @@ func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmul
 	// Set defaults which are not coming from the cluster
 	api.NewDefaulter(c.Architecture.GetArchitecture()).SetObjectDefaults_Domain(domain)
 
-	dom, err := l.lookupOrCreateVirDomain(domain, vmi, options)
+	dom, err := l.lookupVirDomain(vmi)
 	if err != nil {
 		return nil, err
 	}
-	defer dom.Free()
-	domState, reason, err := dom.GetState()
-	if err != nil {
-		logger.Reason(err).Error(failedGetDomainState)
-		return nil, err
+	domState, reason := libvirt.DOMAIN_SHUTOFF, 0
+	if dom != nil {
+		defer dom.Free()
+		domState, reason, err = dom.GetState()
+		if err != nil {
+			logger.Reason(err).Error(failedGetDomainState)
+			return nil, err
+		}
+	}
+	shouldStart := !vmi.IsRunning() && !vmi.IsFinal()
+
+	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+		if err := storage.PrepareChangedBlockTrackingOverlays(vmi, c, domState); err != nil {
+			logger.Reason(err).Error("failed to prepare CBT overlays")
+			return nil, err
+		}
+	}
+
+	if dom == nil {
+		dom, err = l.createVirDomain(domain, vmi, options)
+		if err != nil {
+			return nil, err
+		}
+		defer dom.Free()
 	}
 
 	// TODO Suspend, Pause, ..., for now we only support reaching the running state
 	// TODO for migration and error detection we also need the state change reason
 	// TODO blocked state
 	switch {
-	case cli.IsDown(domState) && !vmi.IsRunning() && !vmi.IsFinal():
+	case shouldStart && cli.IsDown(domState):
 		// Associate IOMMUFD FD with the domain before starting.
 		// libvirt will use this FD (named "iommu") for hostdev elements
 		// that specify fdgroup='iommu' in their driver configuration.
@@ -2076,30 +2091,32 @@ func (l *LibvirtDomainManager) preBootArtifactPaths(vmi *v1.VirtualMachineInstan
 	return paths
 }
 
-func (l *LibvirtDomainManager) lookupOrCreateVirDomain(
+func (l *LibvirtDomainManager) lookupVirDomain(vmi *v1.VirtualMachineInstance) (cli.VirDomain, error) {
+	dom, err := l.virConn.LookupDomainByName(api.VMINamespaceKeyFunc(vmi))
+	if domainerrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		log.Log.Object(vmi).Reason(err).Error(failedGetDomain)
+		return nil, err
+	}
+	return dom, nil
+}
+
+func (l *LibvirtDomainManager) createVirDomain(
 	domain *api.Domain,
 	vmi *v1.VirtualMachineInstance,
 	options *cmdv1.VirtualMachineOptions,
 ) (cli.VirDomain, error) {
 	logger := log.Log.Object(vmi)
 
-	dom, err := l.virConn.LookupDomainByName(domain.Spec.Name)
-	if err == nil {
-		return dom, nil
-	}
-
-	if !domainerrors.IsNotFound(err) {
-		logger.Reason(err).Error(failedGetDomain)
-		return nil, err
-	}
-
-	// We need the domain but it does not exist, so create it
-	if _, err = l.preStartHook(vmi, domain, false, options); err != nil {
+	if _, err := l.preStartHook(vmi, domain, false, options); err != nil {
 		logger.Reason(err).Error("pre start setup for VirtualMachineInstance failed.")
 		return nil, err
 	}
 
-	if dom, err = l.allocateHotplugPorts(vmi, &domain.Spec); err != nil {
+	dom, err := l.allocateHotplugPorts(vmi, &domain.Spec)
+	if err != nil {
 		logger.Reason(err).Error("failed to allocate hotplug ports")
 		return nil, err
 	}
@@ -2108,7 +2125,7 @@ func (l *LibvirtDomainManager) lookupOrCreateVirDomain(
 		api.GracePeriodMetadata{DeletionGracePeriodSeconds: gracePeriodSeconds(vmi)},
 	)
 	logger.Info("Domain defined.")
-	return dom, err
+	return dom, nil
 }
 
 func (l *LibvirtDomainManager) allocateHotplugPorts(
