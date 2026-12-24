@@ -3383,6 +3383,82 @@ var _ = Describe("VirtualMachineInstance", func() {
 			Expect(updatedVMI.Status.GuestOSInfo.KernelVersion).To(Equal(domain.Status.OSInfo.KernelVersion))
 		})
 
+		Context("updateGuestInfoFromDomain", func() {
+			const (
+				oldKernelRelease = "6.8.0-106-generic"
+				newKernelRelease = "6.8.0-155-generic"
+			)
+
+			newGuestOSInfo := func(kernelRelease string) api.GuestOSInfo {
+				return api.GuestOSInfo{
+					Id:            "ubuntu",
+					Name:          "Ubuntu",
+					PrettyName:    "Ubuntu 24.04.4 LTS",
+					Version:       "24.04.4 LTS (Noble Numbat)",
+					VersionId:     "24.04",
+					Machine:       "x86_64",
+					KernelRelease: kernelRelease,
+					KernelVersion: "#" + kernelRelease + " SMP PREEMPT_DYNAMIC",
+				}
+			}
+
+			newVMIWithGuestOSInfo := func(kernelRelease string) *v1.VirtualMachineInstance {
+				vmi := api2.NewMinimalVMI("testvmi")
+				vmi.Status.GuestOSInfo = v1.VirtualMachineInstanceGuestOSInfo{
+					ID:            "ubuntu",
+					Name:          "Ubuntu",
+					PrettyName:    "Ubuntu 24.04.4 LTS",
+					Version:       "24.04.4 LTS (Noble Numbat)",
+					VersionID:     "24.04",
+					Machine:       "x86_64",
+					KernelRelease: kernelRelease,
+					KernelVersion: "#" + kernelRelease + " SMP PREEMPT_DYNAMIC",
+				}
+				return vmi
+			}
+
+			It("should update kernel info when only the kernel changed and the OS name stayed the same", func() {
+				vmi := newVMIWithGuestOSInfo(oldKernelRelease)
+				domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+				domain.Status.OSInfo = newGuestOSInfo(newKernelRelease)
+
+				controller.updateGuestInfoFromDomain(vmi, domain)
+
+				Expect(vmi.Status.GuestOSInfo).To(Equal(newVMIWithGuestOSInfo(newKernelRelease).Status.GuestOSInfo))
+			})
+
+			It("should update OS version when the OS name stayed the same", func() {
+				vmi := newVMIWithGuestOSInfo(oldKernelRelease)
+				domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+				domain.Status.OSInfo = newGuestOSInfo(oldKernelRelease)
+				domain.Status.OSInfo.PrettyName = "Ubuntu 24.04.5 LTS"
+				domain.Status.OSInfo.Version = "24.04.5 LTS (Noble Numbat)"
+
+				controller.updateGuestInfoFromDomain(vmi, domain)
+
+				Expect(vmi.Status.GuestOSInfo.PrettyName).To(Equal("Ubuntu 24.04.5 LTS"))
+				Expect(vmi.Status.GuestOSInfo.Version).To(Equal("24.04.5 LTS (Noble Numbat)"))
+			})
+
+			DescribeTable("should keep the existing guest OS info", func(nilDomain bool) {
+				vmi := newVMIWithGuestOSInfo(oldKernelRelease)
+				expected := vmi.Status.GuestOSInfo
+
+				var domain *api.Domain
+				if !nilDomain {
+					// guest agent did not report OS info, OSInfo is left empty
+					domain = api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+				}
+
+				controller.updateGuestInfoFromDomain(vmi, domain)
+
+				Expect(vmi.Status.GuestOSInfo).To(Equal(expected))
+			},
+				Entry("when domain is nil", true),
+				Entry("when the guest agent did not report OS info", false),
+			)
+		})
+
 		It("should update Guest FSFreeze Status in VMI status if fs frozen", func() {
 			vmi := clientgoapi.NewMinimalVMI("testvmi")
 			vmi.UID = vmiTestUUID

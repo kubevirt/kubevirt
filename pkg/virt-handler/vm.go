@@ -520,18 +520,28 @@ func (c *VirtualMachineController) updateVolumeStatusesFromDomain(vmi *v1.Virtua
 
 func (c *VirtualMachineController) updateGuestInfoFromDomain(vmi *v1.VirtualMachineInstance, domain *api.Domain) {
 
-	if domain == nil || domain.Status.OSInfo.Name == "" || vmi.Status.GuestOSInfo.Name == domain.Status.OSInfo.Name {
+	// An empty Name means the guest agent has not reported OS info (yet),
+	// keep the last known value instead of wiping it.
+	if domain == nil || domain.Status.OSInfo.Name == "" {
 		return
 	}
 
-	vmi.Status.GuestOSInfo.Name = domain.Status.OSInfo.Name
-	vmi.Status.GuestOSInfo.Version = domain.Status.OSInfo.Version
-	vmi.Status.GuestOSInfo.KernelRelease = domain.Status.OSInfo.KernelRelease
-	vmi.Status.GuestOSInfo.PrettyName = domain.Status.OSInfo.PrettyName
-	vmi.Status.GuestOSInfo.VersionID = domain.Status.OSInfo.VersionId
-	vmi.Status.GuestOSInfo.KernelVersion = domain.Status.OSInfo.KernelVersion
-	vmi.Status.GuestOSInfo.Machine = domain.Status.OSInfo.Machine
-	vmi.Status.GuestOSInfo.ID = domain.Status.OSInfo.Id
+	// Compare every field instead of only the Name, otherwise e.g. a new
+	// kernel after an in-guest reboot is never reflected.
+	guestOSInfo := v1.VirtualMachineInstanceGuestOSInfo{
+		Name:          domain.Status.OSInfo.Name,
+		Version:       domain.Status.OSInfo.Version,
+		KernelRelease: domain.Status.OSInfo.KernelRelease,
+		PrettyName:    domain.Status.OSInfo.PrettyName,
+		VersionID:     domain.Status.OSInfo.VersionId,
+		KernelVersion: domain.Status.OSInfo.KernelVersion,
+		Machine:       domain.Status.OSInfo.Machine,
+		ID:            domain.Status.OSInfo.Id,
+	}
+
+	if !equality.Semantic.DeepEqual(vmi.Status.GuestOSInfo, guestOSInfo) {
+		vmi.Status.GuestOSInfo = guestOSInfo
+	}
 }
 
 func (c *VirtualMachineController) updateAccessCredentialConditions(vmi *v1.VirtualMachineInstance, domain *api.Domain, condManager *controller.VirtualMachineInstanceConditionManager) {
