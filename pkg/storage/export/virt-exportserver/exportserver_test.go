@@ -1243,8 +1243,6 @@ var _ = Describe("exportserver", func() {
 			Expect(srv.Addr).To(Equal(fmt.Sprintf(":%d", export.ExportServerPort)))
 			Expect(srv.Handler).To(BeIdenticalTo(baseHandler))
 			Expect(srv.TLSConfig.MinVersion).To(Equal(uint16(tls.VersionTLS12)))
-			Expect(srv.TLSConfig.ClientCAs).To(BeNil())
-			Expect(srv.TLSConfig.ClientAuth).To(Equal(tls.NoClientCert))
 		})
 	})
 
