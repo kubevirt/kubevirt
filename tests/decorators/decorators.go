@@ -83,6 +83,7 @@ var (
 	GuestAgentProbes                     = Label("guest-agent-probes")
 	ImageVolume                          = Label("ImageVolume")
 	RebootPolicy                         = Label("RebootPolicy")
+	RequiresPrometheusRule               = Label("RequiresPrometheusRule")
 
 	/* Storage classes */
 
