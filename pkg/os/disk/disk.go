@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"time"
 )
 
 type DiskInfo struct {
@@ -36,6 +37,7 @@ const (
 	QEMUIMGPath = "/usr/bin/qemu-img"
 
 	bitmapFlagInUse = "in-use"
+	infoTimeout     = 30 * time.Second
 )
 
 func (b Bitmap) InUse() bool {
@@ -54,8 +56,10 @@ func GetRawDiskInfo(imagePath string) (*DiskInfo, error) {
 
 func getDiskInfo(imagePath string, extraArgs ...string) (*DiskInfo, error) {
 	args := append([]string{imagePath, "--output", "json"}, extraArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), infoTimeout)
+	defer cancel()
 	// #nosec No risk for attacker injection. Only get information about an image
-	out, err := QEMUImg(context.Background(), nil, "info", args...)
+	out, err := QEMUImg(ctx, nil, "info", args...)
 	if err != nil {
 		return nil, err
 	}
