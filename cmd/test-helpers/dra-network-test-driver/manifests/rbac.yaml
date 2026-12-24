@@ -33,6 +33,8 @@ metadata:
 subjects:
 - kind: ServiceAccount
   name: dra-network-test-driver
+  # Cluster-scoped bindings cannot take a namespace at apply time, so this must
+  # match the namespace defined in namespace.yaml.
   namespace: kubevirt-test-dra
 roleRef:
   kind: ClusterRole
