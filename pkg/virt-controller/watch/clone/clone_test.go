@@ -729,6 +729,19 @@ var _ = Describe("Clone", func() {
 				expectRestoreDoesNotExist()
 			})
 
+			It("should fail the clone when its snapshot is Failed", func() {
+				snapshot := createVirtualMachineSnapshot(sourceVM)
+				snapshot.Status.ReadyToUse = new(false)
+				snapshot.Status.Phase = snapshotv1.Failed
+				setSnapshotSource(vmClone, snapshot.Name)
+
+				addClone(vmClone)
+				addSnapshot(snapshot)
+
+				sanityExecute()
+				expectCloneBeInPhase(clone.Failed)
+			})
+
 			It("should fail clone if snaphshot ready - but snapshotcontent is invalid", func() {
 				snapshot := createVirtualMachineSnapshot(sourceVM)
 				snapshot.Status.ReadyToUse = new(true)

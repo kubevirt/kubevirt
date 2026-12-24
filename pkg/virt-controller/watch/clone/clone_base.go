@@ -39,6 +39,7 @@ const (
 
 	SnapshotDeleted          Event = "SnapshotDeleted"
 	SnapshotContentInvalid   Event = "SnapshotContentInvalid"
+	SnapshotFailed           Event = "SnapshotFailed"
 	SourceDoesNotExist       Event = "SourceDoesNotExist"
 	VMVolumeSnapshotsInvalid Event = "VMVolumeSnapshotsInvalid"
 )
