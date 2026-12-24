@@ -22,7 +22,7 @@ into the  test base image, you can simply add the RPM package to
 `make rpm-deps` can periodically be run to just update to the latest RPM
 packages. The resolved RPMs are then added to the [MODULE.bazel](../MODULE.bazel) and
 the `rpmtree` targets in [rpm/BUILD.bazel](../rpm/BUILD.bazel) are updated.
-Finally no longer needed RPM definitions are removed from the WORKSPACE.  The
+Finally no longer needed RPM definitions are removed from `MODULE.bazel`.  The
 updated `rpmtree` dependencies are the base for the test image containers.
 
 To update the RPM repositories in use, change [rpm/repo.yaml](../rpm/repo.yaml).
