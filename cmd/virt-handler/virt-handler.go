@@ -252,17 +252,6 @@ func (app *virtHandlerApp) Run() {
 		os.Exit(2)
 	}
 
-	go func() {
-		sigint := make(chan os.Signal, 1)
-
-		signal.Notify(sigint, syscall.SIGTERM)
-
-		<-sigint
-
-		app.markNodeAsUnschedulable(logger)
-		os.Exit(0)
-	}()
-
 	// Create event recorder
 	broadcaster := record.NewBroadcaster()
 	broadcaster.StartRecordingToSink(&k8coresv1.EventSinkImpl{Interface: app.k8sClient.CoreV1().Events(k8sv1.NamespaceAll)})
@@ -659,6 +648,7 @@ func (app *virtHandlerApp) Run() {
 		s := <-c
 		log.Log.Infof("Received signal %s, initiating graceful shutdown", s.String())
 
+		app.markNodeAsUnschedulable(logger)
 		metrics.SetVirtHandlerNotReady()
 
 		// This triggers the migration proxy to no longer accept new connections
@@ -672,6 +662,8 @@ func (app *virtHandlerApp) Run() {
 			}
 			return true, nil
 		})
+
+		app.markNodeAsUnschedulable(logger)
 
 		if err != nil {
 			errCh <- fmt.Errorf("Timed out waiting for migration listeners to terminate: %v", err)
