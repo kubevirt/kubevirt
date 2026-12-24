@@ -830,3 +830,14 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			"Unable to remove volume [cloudinitdisk] because it is not hotpluggable"),
 	)
 })
+
+var _ = Describe("Remove volume verification", func() {
+	It("should reject removal by DataVolume name, which would remove nothing", func() {
+		volumes := []v1.Volume{{
+			Name:         "disk1",
+			VolumeSource: v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "my-dv", Hotpluggable: true}},
+		}}
+		request := &v1.VirtualMachineVolumeRequest{RemoveVolumeOptions: &v1.RemoveVolumeOptions{Name: "my-dv"}}
+		Expect(verifyVolumeOption(volumes, request)).To(MatchError(ContainSubstring("does not exist")))
+	})
+})
