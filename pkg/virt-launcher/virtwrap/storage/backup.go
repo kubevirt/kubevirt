@@ -437,10 +437,32 @@ func jobFailure(reason string, job *libvirt.DomainJobInfo) string {
 
 func (m *StorageManager) AbortVirtualMachineBackup(vmi *v1.VirtualMachineInstance, backupOptions *backupv1.BackupOptions) error {
 	backupMetadata, exists := m.metadataCache.Backup.Load()
-	if err := checkBackupEligibility(exists, backupMetadata, backupOptions); err != nil {
-		return fmt.Errorf("failed to abort backup: %w", err)
+	if !exists || !isOngoingBackup(backupMetadata, backupOptions) {
+		m.recordAbortBeforeStart(vmi, backupOptions)
+		return nil
 	}
 	return m.abortBackup(vmi, backupMetadata)
+}
+
+// The VMI may already be claimed for a backup that has not started. Only a
+// reported result releases that claim.
+func (m *StorageManager) recordAbortBeforeStart(vmi *v1.VirtualMachineInstance, backupOptions *backupv1.BackupOptions) {
+	m.metadataCache.Backup.WithSafeBlock(func(md *api.BackupMetadata, _ bool) {
+		sameBackup := md.Name == backupOptions.BackupName && md.StartTimestamp.Equal(backupOptions.BackupStartTime)
+		anotherRunning := md.Name != "" && md.EndTimestamp == nil
+		if sameBackup || anotherRunning {
+			return
+		}
+		log.Log.Object(vmi).Infof("backup %s is not running, recording it as aborted", backupOptions.BackupName)
+		*md = api.BackupMetadata{
+			Name:           backupOptions.BackupName,
+			StartTimestamp: backupOptions.BackupStartTime,
+			EndTimestamp:   new(metav1.Now()),
+			Completed:      true,
+			Failed:         true,
+			BackupMsg:      backupAbortedMsg,
+		}
+	})
 }
 
 func (m *StorageManager) abortBackup(vmi *v1.VirtualMachineInstance, backupMetadata api.BackupMetadata) error {
@@ -604,18 +626,9 @@ func redefineCheckpoint(dom cli.VirDomain, domainCheckpoint *api.DomainCheckpoin
 	return nil
 }
 
-func checkBackupEligibility(exists bool, backupMetadata api.BackupMetadata, backupOptions *backupv1.BackupOptions) error {
-	if !exists || backupMetadata.Name == "" {
-		return fmt.Errorf("could not find ongoing backup")
-	}
-	if backupMetadata.StartTimestamp == nil {
-		return fmt.Errorf("backup did not start yet")
-	}
-	if backupMetadata.Name != backupOptions.BackupName || !backupMetadata.StartTimestamp.Equal(backupOptions.BackupStartTime) {
-		return fmt.Errorf("requested backup differs from ongoing one")
-	}
-	if backupMetadata.Completed {
-		return fmt.Errorf("backup already completed")
-	}
-	return nil
+func isOngoingBackup(backupMetadata api.BackupMetadata, backupOptions *backupv1.BackupOptions) bool {
+	return backupMetadata.Name != "" &&
+		backupMetadata.Name == backupOptions.BackupName &&
+		backupMetadata.StartTimestamp.Equal(backupOptions.BackupStartTime) &&
+		!backupMetadata.Completed
 }

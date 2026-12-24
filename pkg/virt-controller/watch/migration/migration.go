@@ -1650,10 +1650,8 @@ func (c *Controller) handleVMBackup(migration *virtv1.VirtualMachineInstanceMigr
 	}
 
 	if migration.Spec.Priority != nil && *migration.Spec.Priority == virtv1.PrioritySystemCritical {
-		if !conditionManager.HasCondition(migration, virtv1.VirtualMachineInstanceMigrationBlockedByBackup) {
-			if err := c.abortBackupForCriticalMigration(migration, vmi); err != nil {
-				return true, err
-			}
+		if err := c.abortBackupForCriticalMigration(migration, vmi); err != nil {
+			return true, err
 		}
 		c.setBlockedByBackupCondition(migration, fmt.Sprintf(migrationBlockedByBackupAbortingMsgFmt, vmi.Status.ChangedBlockTracking.BackupStatus.BackupName))
 	} else {
@@ -1689,8 +1687,6 @@ func (c *Controller) abortBackupForCriticalMigration(migration *virtv1.VirtualMa
 			"Failed to abort backup %s for critical migration: %v", backupStatus.BackupName, err)
 		return err
 	}
-	c.recorder.Eventf(migration, k8sv1.EventTypeNormal, "BackupAbortedForMigration",
-		migrationBlockedByBackupAbortingMsgFmt, backupStatus.BackupName)
 	return nil
 }
 

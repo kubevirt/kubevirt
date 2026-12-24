@@ -846,59 +846,74 @@ var _ = Describe("Backup", func() {
 
 	Describe("AbortVirtualMachineBackup", func() {
 		Context("abort backup", func() {
-			DescribeTable("should fail to abort a backup that is not associated with the domain", func(name string, timestamp metav1.Time) {
-				backupMetadata := api.BackupMetadata{
-					Name:           name,
-					Mode:           string(backupv1.PushMode),
-					StartTimestamp: &timestamp,
-				}
+			DescribeTable("should succeed without touching the domain when the backup is not running", func(backupMetadata api.BackupMetadata) {
 				metadataCache.Backup.Store(backupMetadata)
-				backupOptions.BackupStartTime = pointer.P(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local))
+				backupOptions.BackupStartTime = new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local))
 
-				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
-					MatchError(
-						ContainSubstring("failed to abort backup: requested backup differs from ongoing one"),
-					),
-				)
+				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(Succeed())
 			},
-				Entry("with backup name mismatch",
-					"wrong-name",
-					metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local),
-				),
-				Entry("with start timestamp mismatch",
-					backupName,
-					metav1.Date(2, 2, 2, 2, 2, 2, 2, time.Local),
-				),
+				Entry("with no backup recorded", api.BackupMetadata{}),
+				Entry("with another backup's name recorded", api.BackupMetadata{
+					Name:           "wrong-name",
+					StartTimestamp: new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local)),
+				}),
+				Entry("with another start timestamp recorded", api.BackupMetadata{
+					Name:           backupName,
+					StartTimestamp: new(metav1.Date(2, 2, 2, 2, 2, 2, 2, time.Local)),
+				}),
+				Entry("with the backup already completed", api.BackupMetadata{
+					Name:           backupName,
+					StartTimestamp: new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local)),
+					Completed:      true,
+				}),
 			)
 
-			It("should fail to abort a backup that hasn't started yet", func() {
-				backupMetadata := api.BackupMetadata{
-					Name:           backupOptions.BackupName,
-					StartTimestamp: nil,
-				}
+			DescribeTable("should record the abort as the result of a backup that did not start", func(backupMetadata api.BackupMetadata) {
 				metadataCache.Backup.Store(backupMetadata)
+				backupOptions.BackupStartTime = new(metav1.Now())
 
-				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
-					MatchError(
-						ContainSubstring("failed to abort backup: backup did not start yet"),
-					),
-				)
-			})
+				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(Succeed())
 
-			It("should fail to abort a backup that already completed", func() {
-				backupMetadata := api.BackupMetadata{
-					Name:           backupOptions.BackupName,
-					StartTimestamp: backupOptions.BackupStartTime,
+				md, _ := metadataCache.Backup.Load()
+				Expect(md.Name).To(Equal(backupOptions.BackupName))
+				Expect(md.StartTimestamp).To(Equal(backupOptions.BackupStartTime))
+				Expect(md.EndTimestamp).ToNot(BeNil())
+				Expect(md.Completed).To(BeTrue())
+				Expect(md.Failed).To(BeTrue())
+				Expect(md.BackupMsg).To(Equal(backupAbortedMsg))
+
+				Expect(manager.BackupVirtualMachine(vmi, backupOptions)).To(MatchError(ContainSubstring("already executed")))
+			},
+				Entry("with no backup recorded", api.BackupMetadata{}),
+				Entry("with another backup completed", api.BackupMetadata{
+					Name:           "other-backup",
+					StartTimestamp: new(metav1.Now()),
+					EndTimestamp:   new(metav1.Now()),
 					Completed:      true,
-				}
-				metadataCache.Backup.Store(backupMetadata)
+				}),
+			)
 
-				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(
-					MatchError(
-						ContainSubstring("failed to abort backup: backup already completed"),
-					),
-				)
-			})
+			DescribeTable("should keep the recorded backup", func(backupMetadata api.BackupMetadata) {
+				metadataCache.Backup.Store(backupMetadata)
+				backupOptions.BackupStartTime = new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local))
+
+				Expect(manager.AbortVirtualMachineBackup(vmi, backupOptions)).To(Succeed())
+
+				md, _ := metadataCache.Backup.Load()
+				Expect(md).To(Equal(backupMetadata))
+			},
+				Entry("when another backup is running", api.BackupMetadata{
+					Name:           "other-backup",
+					StartTimestamp: new(metav1.Now()),
+					JobStarted:     true,
+				}),
+				Entry("when the backup already completed", api.BackupMetadata{
+					Name:           backupName,
+					StartTimestamp: new(metav1.Date(1, 1, 1, 1, 1, 1, 1, time.Local)),
+					EndTimestamp:   new(metav1.Now()),
+					Completed:      true,
+				}),
+			)
 
 			It("should return an error when the libvirt domain is not found", func() {
 				backupMetadata := api.BackupMetadata{
