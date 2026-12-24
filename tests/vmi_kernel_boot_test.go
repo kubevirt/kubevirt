@@ -53,6 +53,14 @@ var _ = Describe("[sig-compute]VMI with external kernel boot", decorators.SigCom
 		virtClient = kubevirt.Client()
 	})
 
+	It("should boot Fedora using the kernel and initramfs from its container disk", func() {
+		vmi := libvmifact.NewKernelBootFedora()
+		vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		libwait.WaitForSuccessfulVMIStart(vmi)
+		Expect(console.LoginToFedora(vmi)).To(Succeed())
+	})
+
 	Context("with external alpine-based kernel & initrd images", func() {
 		It("[test_id:7748]ensure successful boot", func() {
 			vmi := utils.GetVMIKernelBootWithRandName()

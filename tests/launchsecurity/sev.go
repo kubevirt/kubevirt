@@ -321,6 +321,31 @@ var _ = Describe("[sig-compute]AMD Secure Encrypted Virtualization (SEV)", decor
 	})
 
 	Context("lifecycle", func() {
+		It("should boot a SEV-SNP guest from a measured direct kernel boot", decorators.SEVSNP, func() {
+			vmi := libvmifact.NewKernelBootFedora(
+				libvmi.WithUefi(false),
+				libvmi.WithSEV(false, true),
+				libvmi.WithCPUModel("EPYC-v4"),
+			)
+			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsXHuge())
+
+			By("Verifying that the domain measures the direct kernel boot")
+			domainSpec, err := libdomain.GetRunningVMIDomainSpec(vmi)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(domainSpec.OS.Kernel).ToNot(BeEmpty())
+			Expect(domainSpec.OS.Initrd).ToNot(BeEmpty())
+			Expect(domainSpec.LaunchSecurity).ToNot(BeNil())
+			Expect(domainSpec.LaunchSecurity.Type).To(Equal("sev-snp"))
+			Expect(domainSpec.LaunchSecurity.KernelHashes).To(Equal("yes"))
+			Expect(console.LoginToFedora(vmi)).To(Succeed())
+
+			By("Verifying that SEV-SNP is active in the guest")
+			Expect(console.SafeExpectBatch(vmi, []expect.Batcher{
+				&expect.BSnd{S: "dmesg | grep --color=never SEV\n"},
+				&expect.BExp{R: "Memory Encryption Features active: AMD SEV SEV-ES SEV-SNP"},
+			}, 60)).To(Succeed())
+		})
+
 		DescribeTable("should start a SEV or SEV-ES VM",
 			func(withES, withSNP bool, sevstr string) {
 				vmi := newSEVFedora(withES, withSNP)
