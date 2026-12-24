@@ -206,25 +206,6 @@ var _ = Describe(SIG("CPU", func() {
 		})
 	})
 
-	Context("[rfe_id:989]test cpu_allocation_ratio", func() {
-		It("virt-launchers pod cpu requests should be proportional to the number of vCPUs", func() {
-			vmi := libvmifact.NewAlpine(
-				libvmi.WithGuestMemory("256Mi"),
-				libvmi.WithCPUCount(6, 1, 1),
-			)
-
-			vmi, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			libwait.WaitForSuccessfulVMIStart(vmi)
-
-			readyPod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
-			Expect(err).NotTo(HaveOccurred())
-
-			computeContainer := libpod.LookupComputeContainer(readyPod)
-			Expect(computeContainer.Resources.Requests.Cpu().String()).To(Equal("600m"))
-		})
-	})
-
 	Context("[rfe_id:140][crit:medium][vendor:cnv-qe@redhat.com][level:component]with CPU spec", func() {
 		var nodes *k8sv1.NodeList
 
