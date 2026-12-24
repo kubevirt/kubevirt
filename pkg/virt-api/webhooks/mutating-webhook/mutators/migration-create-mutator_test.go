@@ -21,6 +21,7 @@ package mutators_test
 
 import (
 	"encoding/json"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -29,6 +30,7 @@ import (
 
 	k8smetav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -56,6 +58,20 @@ var _ = Describe("VirtualMachineInstanceMigration Mutator", func() {
 				Patch:     expectedJSONPatch,
 			},
 		))
+	})
+
+	It("Should set a valid selector label for a VMI name longer than 63 characters", func() {
+		migration := newMigration()
+		migration.Spec.VMIName = strings.Repeat("a", 64)
+
+		admissionReview, err := newAdmissionReviewForVMIMCreation(migration)
+		Expect(err).ToNot(HaveOccurred())
+
+		value := v1.MigrationSelectorValue(migration.Spec.VMIName)
+		Expect(validation.IsValidLabelValue(value)).To(BeEmpty())
+		Expect(value).ToNot(Equal(v1.MigrationSelectorValue(strings.Repeat("a", 65))))
+		response := (&mutators.MigrationCreateMutator{}).Mutate(admissionReview)
+		Expect(string(response.Patch)).To(ContainSubstring(`"%s":"%s"`, v1.MigrationSelectorLabel, value))
 	})
 })
 

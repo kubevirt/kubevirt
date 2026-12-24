@@ -326,9 +326,9 @@ func (c *Controller) Execute() bool {
 
 func ensureSelectorLabelPresent(migration *virtv1.VirtualMachineInstanceMigration) {
 	if migration.Labels == nil {
-		migration.Labels = map[string]string{virtv1.MigrationSelectorLabel: migration.Spec.VMIName}
+		migration.Labels = map[string]string{virtv1.MigrationSelectorLabel: virtv1.MigrationSelectorValue(migration.Spec.VMIName)}
 	} else if _, exist := migration.Labels[virtv1.MigrationSelectorLabel]; !exist {
-		migration.Labels[virtv1.MigrationSelectorLabel] = migration.Spec.VMIName
+		migration.Labels[virtv1.MigrationSelectorLabel] = virtv1.MigrationSelectorValue(migration.Spec.VMIName)
 	}
 }
 

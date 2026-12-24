@@ -24,6 +24,7 @@ package v1
 */
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 
@@ -4443,4 +4444,15 @@ type PersistentReservationConfiguration struct {
 	// for enabling the use of the SCSI persistent reservation VMs, defaults to False.
 	// +nullable
 	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// MigrationSelectorValue is the MigrationSelectorLabel value for a VMI. VMI names can be longer
+// than the 63 characters a label value allows, those are shortened and made unique with a hash.
+func MigrationSelectorValue(vmiName string) string {
+	const maxLabelLength, hashBytes = 63, 8
+	if len(vmiName) <= maxLabelLength {
+		return vmiName
+	}
+	hash := sha256.Sum256([]byte(vmiName))
+	return fmt.Sprintf("%s-%x", vmiName[:maxLabelLength-2*hashBytes-1], hash[:hashBytes])
 }

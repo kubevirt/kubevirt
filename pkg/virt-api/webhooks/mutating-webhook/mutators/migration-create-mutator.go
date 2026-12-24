@@ -75,7 +75,7 @@ func addMigrationSelectorLabel(migration *v1.VirtualMachineInstanceMigration) {
 		migration.Labels = make(map[string]string)
 	}
 
-	migration.Labels[v1.MigrationSelectorLabel] = migration.Spec.VMIName
+	migration.Labels[v1.MigrationSelectorLabel] = v1.MigrationSelectorValue(migration.Spec.VMIName)
 }
 
 func addMigrationFinalizer(migration *v1.VirtualMachineInstanceMigration) {
