@@ -217,6 +217,14 @@ func (k *Handler) handleNodePressure(currentState bool) (ksmEnabledByUs bool) {
 }
 
 func (k *Handler) patchKSM(ksmEligible, ksmEnabledByUs bool) {
+	enabledLabel := strconv.FormatBool(ksmEligible)
+	managedAnnotation := strconv.FormatBool(ksmEnabledByUs)
+	if node, err := k.getNode(); err == nil &&
+		node.Labels[v1.KSMEnabledLabel] == enabledLabel &&
+		node.Annotations[v1.KSMHandlerManagedAnnotation] == managedAnnotation {
+		return
+	}
+
 	// merge patch is being used here to handle the case in which the node has an empty/nil labels/annotations map,
 	// which would cause a JSON patch to fail.
 	patchPayload := struct {
@@ -224,10 +232,10 @@ func (k *Handler) patchKSM(ksmEligible, ksmEnabledByUs bool) {
 	}{
 		Metadata: metav1.ObjectMeta{
 			Labels: map[string]string{
-				v1.KSMEnabledLabel: fmt.Sprintf("%t", ksmEligible),
+				v1.KSMEnabledLabel: enabledLabel,
 			},
 			Annotations: map[string]string{
-				v1.KSMHandlerManagedAnnotation: fmt.Sprintf("%t", ksmEnabledByUs),
+				v1.KSMHandlerManagedAnnotation: managedAnnotation,
 			},
 		},
 	}
