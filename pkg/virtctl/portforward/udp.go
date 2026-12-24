@@ -7,7 +7,8 @@ import (
 	"kubevirt.io/client-go/log"
 )
 
-const bufSize = 1500
+// the largest datagram, a smaller buffer silently truncates
+const bufSize = 65535
 
 func (p *portForwarder) startForwardingUDP(address *net.IPAddr, port forwardedPort) error {
 	listener, err := net.ListenUDP(
