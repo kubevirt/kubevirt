@@ -33,6 +33,8 @@ import (
 type VirtRuntime interface {
 	HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain) error
 	AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) error
+	// GetHypervFeatures returns the supported Hyper-V enlightenment label suffixes.
+	GetHypervFeatures() []string
 }
 
 func GetVirtRuntime(podIsolationDetector isolation.PodIsolationDetector, hypervisorName string) VirtRuntime {

@@ -69,6 +69,7 @@ import (
 	virtwait "kubevirt.io/kubevirt/pkg/apimachinery/wait"
 	"kubevirt.io/kubevirt/pkg/certificates/bootstrap"
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	clientmetrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/client"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/collector"
@@ -348,39 +349,6 @@ func (app *virtHandlerApp) Run() {
 
 	ksmHandler := ksm.NewHandler(app.HostOverride, app.k8sClient.CoreV1(), nodeInformer.GetStore(), app.clusterConfig)
 
-	var capabilities libvirtxml.Caps
-	var hostCpuModel string
-
-	hostCapsFile, err := os.ReadFile(filepath.Join(nodelabeller.NodeLabellerVolumePath, "capabilities.xml"))
-	if err != nil {
-		panic(err)
-	}
-
-	if err := capabilities.Unmarshal(string(hostCapsFile)); err != nil {
-		panic(err)
-	}
-
-	machines := getMachines(capabilities)
-
-	nodeLabellerrecorder := broadcaster.NewRecorder(scheme.Scheme, k8sv1.EventSource{Component: "node-labeller", Host: app.HostOverride})
-	nodeLabellerController, err := nodelabeller.NewNodeLabeller(app.clusterConfig,
-		app.k8sClient.CoreV1().Nodes(),
-		nodeInformer.GetStore(),
-		app.HostOverride,
-		nodeLabellerrecorder,
-		capabilities.Host.CPU.Counter,
-		machines,
-	)
-	if err != nil {
-		panic(err)
-	}
-
-	hostCpuModel = nodeLabellerController.GetHostCpuModel().Name
-
-	if app.enableNodeLabeller {
-		go nodeLabellerController.Run(stop)
-	}
-
 	downwardMetricsManager := dmetricsmanager.NewDownwardMetricsManager(app.HostOverride)
 
 	notifyManager := notifymanager.NewPipeManager(podIsolationDetector, app.VirtShareDir)
@@ -395,7 +363,7 @@ func (app *virtHandlerApp) Run() {
 	factory.Start(stop)
 	go domainSharedInformer.Run(stop)
 	go nodeInformer.Run(stop)
-	cache.WaitForCacheSync(
+	if !cache.WaitForCacheSync(
 		stop,
 		vmiInformer.HasSynced,
 		vmiSourceInformer.HasSynced,
@@ -405,7 +373,43 @@ func (app *virtHandlerApp) Run() {
 		factory.KubeVirt().HasSynced,
 		nodeInformer.HasSynced,
 		pluginInformer.HasSynced,
+	) {
+		panic("failed to sync virt-handler informer caches")
+	}
+
+	var capabilities libvirtxml.Caps
+
+	hostCapsFile, err := os.ReadFile(filepath.Join(nodelabeller.NodeLabellerVolumePath, "capabilities.xml"))
+	if err != nil {
+		panic(err)
+	}
+
+	if err := capabilities.Unmarshal(string(hostCapsFile)); err != nil {
+		panic(err)
+	}
+
+	machines := getMachines(capabilities)
+
+	nodeLabellerrecorder := broadcaster.NewRecorder(scheme.Scheme, k8sv1.EventSource{Component: "node-labeller", Host: app.HostOverride})
+	virtRuntime := hypervisor.GetVirtRuntime(podIsolationDetector, app.clusterConfig.GetHypervisor().Name)
+	nodeLabellerController, err := nodelabeller.NewNodeLabeller(app.clusterConfig,
+		virtRuntime,
+		app.k8sClient.CoreV1().Nodes(),
+		nodeInformer.GetStore(),
+		app.HostOverride,
+		nodeLabellerrecorder,
+		capabilities.Host.CPU.Counter,
+		machines,
 	)
+	if err != nil {
+		panic(err)
+	}
+
+	hostCpuModel := nodeLabellerController.GetHostCpuModel().Name
+
+	if app.enableNodeLabeller {
+		go nodeLabellerController.Run(stop)
+	}
 
 	nodeHookManager, err := virthandlerplugins.NewNodeHookManager(pluginInformer.GetStore(), app.clusterConfig)
 	if err != nil {
@@ -442,6 +446,7 @@ func (app *virtHandlerApp) Run() {
 		domainSharedInformer,
 		app.clusterConfig,
 		podIsolationDetector,
+		virtRuntime,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		netStat,
@@ -494,6 +499,7 @@ func (app *virtHandlerApp) Run() {
 		domainSharedInformer,
 		app.clusterConfig,
 		podIsolationDetector,
+		virtRuntime,
 		migrationProxy,
 		"/proc/%d/root/var/run",
 		&capabilities,
@@ -528,6 +534,7 @@ func (app *virtHandlerApp) Run() {
 		app.MaxDevices,
 		app.clusterConfig,
 		podIsolationDetector,
+		virtRuntime,
 		migrationProxy,
 		downwardMetricsManager,
 		&capabilities,

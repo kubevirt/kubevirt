@@ -22,7 +22,6 @@ package util
 const (
 	DefaultMinCPUModel = "Penryn"
 	RequirePolicy      = "require"
-	KVMPath            = "/dev/kvm"
 	VmxFeature         = "vmx"
 )
 
