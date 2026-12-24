@@ -255,3 +255,16 @@ func expectMatch(a, b *USBDevice) {
 	Expect(a.BCD).To(Equal(b.BCD))
 	Expect(a.DevicePath).To(Equal(b.DevicePath))
 }
+
+var _ = Describe("USB Device selection", func() {
+	It("should match two different devices for two identical selectors", func() {
+		devices := &LocalDevices{devices: map[int][]*USBDevice{1: {
+			{Vendor: 1, Product: 2, Bus: 1, DeviceNumber: 1},
+			{Vendor: 1, Product: 2, Bus: 1, DeviceNumber: 2},
+		}}}
+		selector := v1.USBSelector{Vendor: "1", Product: "2"}
+		found, ok := devices.fetch([]v1.USBSelector{selector, selector})
+		Expect(ok).To(BeTrue())
+		Expect(found[0].DeviceNumber).ToNot(Equal(found[1].DeviceNumber))
+	})
+})
