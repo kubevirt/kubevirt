@@ -135,6 +135,7 @@ type BaseController struct {
 	hypervisorRuntime  hypervisor.VirtRuntime
 	pluginStore        cache.Store
 	pluginCache        pluginCache
+	socketWatch        *launcherSocketWatch
 }
 
 func NewBaseController(
@@ -174,6 +175,7 @@ func NewBaseController(
 		hypervisorNodeInfo:          hypervisorNodeInfo,
 		hypervisorRuntime:           hypervisorRuntime,
 		pluginStore:                 pluginStore,
+		socketWatch:                 newLauncherSocketWatch(queue, logger),
 	}
 
 	return c, nil
@@ -429,8 +431,7 @@ func (c *BaseController) checkLauncherClient(vmi *v1.VirtualMachineInstance) (bo
 		return true, err
 	}
 	if !isInitialized {
-		c.logger.Object(vmi).V(4).Info("launcher client is not initialized")
-		c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
+		c.waitForLauncherSocket(vmi, controller.VirtualMachineInstanceKey(vmi))
 		return true, nil
 	} else if isUnresponsive {
 		return true, fmt.Errorf("Can not update a VirtualMachineInstance with unresponsive command server.")

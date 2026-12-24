@@ -241,6 +241,9 @@ var _ = Describe("VirtualMachineInstance", func() {
 	})
 
 	AfterEach(func() {
+		if controller != nil {
+			controller.socketWatch.close()
+		}
 		var events []string
 		// Ensure that we add checks for expected events to every test
 		for len(recorder.Events) > 0 {
@@ -556,10 +559,15 @@ var _ = Describe("VirtualMachineInstance", func() {
 
 			Expect(mockQueue.Len()).To(Equal(0))
 			Expect(mockQueue.GetRateLimitedEnqueueCount()).To(Equal(0))
-			Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeNumerically(">", 1))
+			Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(0))
 			updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(updatedVMI.Status.Phase).To(Equal(v1.Scheduled))
+
+			initSocket := filepath.Join(filepath.Dir(sockFile), cmdclient.StandardInitLauncherSocketFileName)
+			Expect(os.WriteFile(initSocket, []byte{}, 0o600)).To(Succeed())
+			Expect(os.Rename(initSocket, sockFile)).To(Succeed())
+			Eventually(mockQueue.Len, 3*time.Second, 20*time.Millisecond).Should(Equal(1))
 		})
 
 		It("should fail if the command socket is not ready after the suppress timeout of three minutes", func() {
@@ -599,7 +607,8 @@ var _ = Describe("VirtualMachineInstance", func() {
 
 				sanityExecute()
 
-				Expect(mockQueue.GetAddAfterEnqueueCount()).To(BeNumerically(">", 0))
+				Expect(mockQueue.GetAddAfterEnqueueCount()).To(Equal(0))
+				Expect(mockQueue.Len()).To(Equal(1))
 				updatedVMI, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(metav1.NamespaceDefault).Get(context.TODO(), vmi.Name, metav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(updatedVMI.Status.Phase).To(Equal(v1.Running))
