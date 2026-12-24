@@ -817,7 +817,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		syncCaches(stop)
-		mockVMExportQueue.ExpectAdds(2)
+		// both adds, and the requeue for when the TTL is reached
+		mockVMExportQueue.ExpectAdds(3)
 		vmExportSource.Add(vmExport)
 		controller.processVMExportWorkItem()
 		pvcInformer.GetStore().Add(pvc)
@@ -860,7 +861,8 @@ var _ = Describe("Export controller", func() {
 			},
 		}
 		syncCaches(stop)
-		mockVMExportQueue.ExpectAdds(1)
+		// the add, and the requeue for when the TTL is reached
+		mockVMExportQueue.ExpectAdds(2)
 		vmExportSource.Add(vmExport)
 		controller.processVMExportWorkItem()
 		vmiInformer.GetStore().Add(vmi)
@@ -1778,6 +1780,20 @@ var _ = Describe("Export controller", func() {
 		// since requeue will back out of the reconcile loop if a deletion timestamp is set
 		Expect(err).To(HaveOccurred())
 		Expect(retry).To(BeEquivalentTo(0))
+	})
+
+	It("should delete an expired VM export whose source never became available", func() {
+		deleted := false
+		testVMExport := createPVCVMExport()
+		testVMExport.Spec.TTLDuration = &metav1.Duration{Duration: time.Minute}
+		testVMExport.SetCreationTimestamp(metav1.NewTime(time.Now().Add(-time.Hour)))
+		// the source PVC does not exist, so no exporter pod is ever created
+		vmExportClient.Fake.PrependReactor("delete", "virtualmachineexports", func(action testing.Action) (bool, runtime.Object, error) {
+			deleted = true
+			return true, nil, nil
+		})
+		_, _ = controller.updateVMExport(testVMExport)
+		Expect(deleted).To(BeTrue(), "export is an hour past its 1m TTL")
 	})
 
 	DescribeTable("Should ignore invalid VMExports kind/api combinations", func(kind, apigroup string) {
