@@ -118,6 +118,7 @@ func testStringList(values ...string) *pluginsv1alpha1.StringList {
 // protoc-gen-go used by this repo generates no Unimplemented server stub, so the
 // hook points the tests do not program must be stubbed out explicitly.
 type fakeHookSidecar struct {
+	preBoot            func(context.Context, *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error)
 	preMigrationSource func(context.Context, *pluginsv1alpha1.PreMigrationSourceRequest) (*pluginsv1alpha1.PreMigrationSourceResponse, error)
 }
 
@@ -125,11 +126,17 @@ func (s *fakeHookSidecar) GuestDefinition(context.Context, *pluginsv1alpha1.Gues
 	return nil, status.Errorf(codes.Unimplemented, "not implemented in this test double")
 }
 
-func (s *fakeHookSidecar) PreBoot(context.Context, *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "not implemented in this test double")
+func (s *fakeHookSidecar) PreBoot(ctx context.Context, req *pluginsv1alpha1.PreBootRequest) (*pluginsv1alpha1.PreBootResponse, error) {
+	if s.preBoot == nil {
+		return nil, status.Errorf(codes.Unimplemented, "not implemented in this test double")
+	}
+	return s.preBoot(ctx, req)
 }
 
 func (s *fakeHookSidecar) PreMigrationSource(ctx context.Context, req *pluginsv1alpha1.PreMigrationSourceRequest) (*pluginsv1alpha1.PreMigrationSourceResponse, error) {
+	if s.preMigrationSource == nil {
+		return nil, status.Errorf(codes.Unimplemented, "not implemented in this test double")
+	}
 	return s.preMigrationSource(ctx, req)
 }
 

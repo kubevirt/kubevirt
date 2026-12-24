@@ -34,6 +34,10 @@ import (
 // Calls are sequential and may repeat after a failed start. Ignore cannot undo
 // filesystem changes made by a failed hook.
 func ApplyPreBootHooks(plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineInstance, preBootArtifactPaths func(vmi *v1.VirtualMachineInstance) map[string]string) error {
+	return applyPreBootHooks(context.Background(), plugins, vmi, preBootArtifactPaths, defaultSidecarCallOptions())
+}
+
+func applyPreBootHooks(ctx context.Context, plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineInstance, preBootArtifactPaths func(vmi *v1.VirtualMachineInstance) map[string]string, opts sidecarCallOptions) error {
 	if len(plugins) == 0 {
 		return nil
 	}
@@ -51,9 +55,7 @@ func ApplyPreBootHooks(plugins []pluginv1alpha1.Plugin, vmi *v1.VirtualMachineIn
 		return fmt.Errorf("marshal VMI: %w", err)
 	}
 
-	opts := defaultSidecarCallOptions()
 	artifactPaths := preBootArtifactPaths(vmi)
-	ctx := context.Background()
 
 	for _, hook := range hooks {
 		// PreBoot is sidecar-only, so selectHooks never returns a CEL hook here.
