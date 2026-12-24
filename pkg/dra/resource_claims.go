@@ -21,6 +21,7 @@ package dra
 
 import (
 	k8sv1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
 
 	v1 "kubevirt.io/api/core/v1"
 )
@@ -41,6 +42,27 @@ func toPodResourceClaims(resourceClaims []v1.VirtualMachineInstanceResourceClaim
 	return podResourceClaims
 }
 
+// referencedResourceClaims returns the resourceClaims that at least one of the containers consumes.
+func referencedResourceClaims(
+	resourceClaims []v1.VirtualMachineInstanceResourceClaim,
+	containers []k8sv1.Container,
+) []v1.VirtualMachineInstanceResourceClaim {
+	referencedNames := sets.New[string]()
+	for _, container := range containers {
+		for _, claim := range container.Resources.Claims {
+			referencedNames.Insert(claim.Name)
+		}
+	}
+
+	var referenced []v1.VirtualMachineInstanceResourceClaim
+	for _, resourceClaim := range resourceClaims {
+		if referencedNames.Has(resourceClaim.Name) {
+			referenced = append(referenced, resourceClaim)
+		}
+	}
+	return referenced
+}
+
 func CPUsFromDRA(vmi *v1.VirtualMachineInstance, cpuDRAEnabled bool) bool {
 	if !cpuDRAEnabled || !vmi.IsCPUDedicated() {
 		return false
@@ -54,8 +76,14 @@ func CPUsFromDRA(vmi *v1.VirtualMachineInstance, cpuDRAEnabled bool) bool {
 
 // PodResourceClaimsForVMI returns pod.spec.resourceClaims for the VMI, declaring the generated
 // CPU claim alongside them when the caller decided this pod takes its CPUs from DRA.
-func PodResourceClaimsForVMI(vmi *v1.VirtualMachineInstance, cpusFromDRA bool) []k8sv1.PodResourceClaim {
-	claims := toPodResourceClaims(vmi.Spec.ResourceClaims)
+// Kubernetes allocates every claim a pod declares, so VMI claims that none of the pod's containers
+// consume are left out.
+func PodResourceClaimsForVMI(
+	vmi *v1.VirtualMachineInstance,
+	cpusFromDRA bool,
+	containers []k8sv1.Container,
+) []k8sv1.PodResourceClaim {
+	claims := toPodResourceClaims(referencedResourceClaims(vmi.Spec.ResourceClaims, containers))
 	if !cpusFromDRA {
 		return claims
 	}

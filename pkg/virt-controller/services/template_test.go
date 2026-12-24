@@ -220,7 +220,90 @@ var _ = Describe("Template", func() {
 				containers := pod.Spec.Containers
 				Expect(containers[0].Name).To(Equal(computeContainerName))
 				Expect(containers[0].Resources.Claims).To(BeEmpty())
+				Expect(pod.Spec.ResourceClaims).To(BeEmpty())
 			})
+		})
+
+		Context("unreferenced resource claims", func() {
+			newVMIWithUnreferencedClaims := func() *v1.VirtualMachineInstance {
+				vmi := newVMIWithDRANetwork("testvmi")
+				vmi.Spec.ResourceClaims = append(vmi.Spec.ResourceClaims,
+					v1.VirtualMachineInstanceResourceClaim{
+						Name:              "unused-direct",
+						ResourceClaimName: new("unused-claim"),
+					},
+					v1.VirtualMachineInstanceResourceClaim{
+						Name:                      "unused-template",
+						ResourceClaimTemplateName: new("unused-claim-template"),
+					},
+				)
+				return vmi
+			}
+
+			DescribeTable("should be omitted from", func(render func(vmi *v1.VirtualMachineInstance) (*k8sv1.Pod, error)) {
+				config, kvStore, svc = configFactory(defaultArch)
+
+				pod, err := render(newVMIWithUnreferencedClaims())
+				Expect(err).ToNot(HaveOccurred())
+				Expect(pod.Spec.ResourceClaims).To(Equal([]k8sv1.PodResourceClaim{
+					{
+						Name:                      "net-claim",
+						ResourceClaimTemplateName: new("net-claim-template"),
+					},
+				}))
+			},
+				Entry("the launcher pod", func(vmi *v1.VirtualMachineInstance) (*k8sv1.Pod, error) {
+					return svc.RenderLaunchManifest(vmi)
+				}),
+				Entry("the temporary pod", func(vmi *v1.VirtualMachineInstance) (*k8sv1.Pod, error) {
+					return svc.RenderLaunchManifestNoVm(vmi)
+				}),
+				Entry("the migration target pod", func(vmi *v1.VirtualMachineInstance) (*k8sv1.Pod, error) {
+					sourcePod, err := svc.RenderLaunchManifest(vmi)
+					if err != nil {
+						return nil, err
+					}
+					return svc.RenderMigrationManifest(vmi, &v1.VirtualMachineInstanceMigration{}, sourcePod)
+				}),
+			)
+
+			DescribeTable("should be told apart from claims of GPUs and host devices", func(expectedClaims []string, disabledGates ...string) {
+				config, kvStore, svc = configFactory(defaultArch)
+				disableFeatureGate(disabledGates...)
+
+				pod, err := svc.RenderLaunchManifest(libvmi.New(
+					libvmi.WithName("testvmi"),
+					libvmi.WithNamespace("default"),
+					libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
+						Name: "gpu-claim", ResourceClaimName: new("gpu-rc"),
+					}),
+					libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
+						Name: "unused-claim", ResourceClaimName: new("unused-rc"),
+					}),
+					libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
+						Name: "hostdevice-claim", ResourceClaimName: new("hostdevice-rc"),
+					}),
+					libvmi.WithGPU(v1.GPU{
+						Name:         "gpu",
+						ClaimRequest: &v1.ClaimRequest{ClaimName: "gpu-claim", RequestName: "gpu-request"},
+					}),
+					libvmi.WithHostDevice(v1.HostDevice{
+						Name:         "hostdevice",
+						ClaimRequest: &v1.ClaimRequest{ClaimName: "hostdevice-claim", RequestName: "hostdevice-request"},
+					}),
+				))
+				Expect(err).ToNot(HaveOccurred())
+
+				var claims []string
+				for _, claim := range pod.Spec.ResourceClaims {
+					claims = append(claims, claim.Name)
+				}
+				Expect(claims).To(Equal(expectedClaims))
+			},
+				Entry("with all gates enabled", []string{"gpu-claim", "hostdevice-claim"}),
+				Entry("with the GPU gate disabled", []string{"hostdevice-claim"}, featuregate.GPUsWithDRAGate),
+				Entry("with the host device gate disabled", []string{"gpu-claim"}, featuregate.HostDevicesWithDRAGate),
+			)
 		})
 
 		Context("CPU DRA resource claims", func() {
@@ -3264,7 +3347,13 @@ var _ = Describe("Template", func() {
 				WithMemoryOverheadCalculators(&stubMemoryOverheadCalculator{}),
 			)
 			vmi := v1.VirtualMachineInstance{
-				Name: "testvmi", Namespace: "default", UID: "1234"}
+				Name: "testvmi", Namespace: "default", UID: "1234",
+				Spec: v1.VirtualMachineInstanceSpec{
+					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
+						{Name: "test-claim", ResourceClaimName: new("test-rc")},
+					},
+				},
+			}
 			pod, err := svc.RenderLaunchManifest(&vmi)
 			Expect(err).ToNot(HaveOccurred())
 
@@ -3283,6 +3372,11 @@ var _ = Describe("Template", func() {
 			}))
 
 			Expect(pod.Spec.Containers[1].Resources.Claims).To(Equal(testHookSidecar.ResourceClaims))
+			// Only the sidecar references the claim, and a container claiming a name the pod spec
+			// does not declare is rejected on create.
+			Expect(pod.Spec.ResourceClaims).To(Equal([]k8sv1.PodResourceClaim{
+				{Name: "test-claim", ResourceClaimName: new("test-rc")},
+			}))
 		})
 
 		Context("with pod networking", func() {
