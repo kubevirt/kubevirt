@@ -346,13 +346,12 @@ func (c *command) run(args []string) error {
 		}
 	}
 
-	u, err := url.Parse(c.uploadProxyURL)
-	if err != nil {
-		return err
+	if !strings.Contains(c.uploadProxyURL, "://") {
+		c.uploadProxyURL = fmt.Sprintf("https://%s", c.uploadProxyURL)
 	}
 
-	if u.Scheme == "" {
-		c.uploadProxyURL = fmt.Sprintf("https://%s", c.uploadProxyURL)
+	if _, err := url.Parse(c.uploadProxyURL); err != nil {
+		return err
 	}
 
 	c.cmd.Printf("Uploading data to %s\n", c.uploadProxyURL)
