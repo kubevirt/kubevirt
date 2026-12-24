@@ -33,17 +33,22 @@ import (
 	"github.com/onsi/gomega/ghttp"
 	"go.uber.org/mock/gomock"
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	authclientv1 "k8s.io/client-go/kubernetes/typed/authorization/v1"
 	"k8s.io/client-go/tools/clientcmd"
 	aggregatorclient "k8s.io/kube-aggregator/pkg/client/clientset_generated/clientset"
 	handler3 "k8s.io/kube-openapi/pkg/handler3"
 	"k8s.io/kube-openapi/pkg/spec3"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
+	kubevirtfake "kubevirt.io/client-go/kubevirt/fake"
 
 	kvtls "kubevirt.io/kubevirt/pkg/util/tls"
 
+	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-api/rest"
+	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
 const namespaceKubevirt = "kubevirt"
@@ -292,3 +297,30 @@ var _ = Describe("Virt-api", func() {
 		server.Close()
 	})
 })
+
+var _ = DescribeTable("serveLegacyPodEvictionValidation", func(status *v1.KubeVirtStatus, expectedCode int) {
+	virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+	virtClient.EXPECT().GeneratedKubeVirtClient().Return(kubevirtfake.NewSimpleClientset()).AnyTimes()
+
+	kv := &v1.KubeVirt{
+		ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: "kubevirt"},
+		Status:     *status,
+	}
+	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKV(kv)
+	app := &virtAPIApp{virtClient: virtClient, clusterConfig: clusterConfig}
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodPost, components.LegacyPodEvictionValidatePath, nil)
+	app.serveLegacyPodEvictionValidation(recorder, request)
+
+	// An empty body makes the pod eviction webhook return 400, so anything but 404
+	// means the request reached it.
+	Expect(recorder.Code).To(Equal(expectedCode))
+},
+	Entry("should return 404 when the deployment is finished",
+		&v1.KubeVirtStatus{TargetDeploymentID: "new", ObservedDeploymentID: "new"}, http.StatusNotFound),
+	Entry("should serve the request during an upgrade",
+		&v1.KubeVirtStatus{TargetDeploymentID: "new", ObservedDeploymentID: "old"}, http.StatusBadRequest),
+	Entry("should serve the request during the initial deployment",
+		&v1.KubeVirtStatus{TargetDeploymentID: "new"}, http.StatusBadRequest),
+)

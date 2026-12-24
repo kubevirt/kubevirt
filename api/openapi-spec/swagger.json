@@ -10253,6 +10253,29 @@
      }
     ]
    },
+   "/apis/subresources.kubevirt.io/v1/pod-eviction-validate": {
+    "post": {
+     "description": "Admission webhook for pod evictions. Only meant to be called by kube-apiserver.",
+     "consumes": [
+      "application/json"
+     ],
+     "operationId": "v1PodEvictionValidate",
+     "responses": {
+      "200": {
+       "description": "OK",
+       "schema": {
+        "type": "string"
+       }
+      },
+      "401": {
+       "description": "Unauthorized",
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
    "/apis/subresources.kubevirt.io/v1/start-cluster-profiler": {
     "get": {
      "produces": [
@@ -12151,6 +12174,29 @@
      }
     ]
    },
+   "/apis/subresources.kubevirt.io/v1alpha3/pod-eviction-validate": {
+    "post": {
+     "description": "Admission webhook for pod evictions. Only meant to be called by kube-apiserver.",
+     "consumes": [
+      "application/json"
+     ],
+     "operationId": "v1alpha3PodEvictionValidate",
+     "responses": {
+      "200": {
+       "description": "OK",
+       "schema": {
+        "type": "string"
+       }
+      },
+      "401": {
+       "description": "Unauthorized",
+       "schema": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
    "/apis/subresources.kubevirt.io/v1alpha3/start-cluster-profiler": {
     "get": {
      "produces": [
@@ -12220,7 +12266,7 @@
      "produces": [
       "application/json"
      ],
-     "operationId": "func6",
+     "operationId": "func7",
      "responses": {
       "401": {
        "description": "Unauthorized"

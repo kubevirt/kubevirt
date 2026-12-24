@@ -303,7 +303,7 @@ func NewVirtAPIValidatingWebhookConfiguration(installNamespace string) *admissio
 		},
 		Webhooks: []admissionregistrationv1.ValidatingWebhook{
 			{
-				Name:                    "virt-launcher-eviction-interceptor.kubevirt.io",
+				Name:                    VirtLauncherEvictionInterceptorWebhookName,
 				AdmissionReviewVersions: []string{"v1"},
 				// We don't want to block evictions in the cluster in a case where this webhook is down.
 				// The eviction of virt-launcher will still be protected by our pdb.
@@ -320,8 +320,8 @@ func NewVirtAPIValidatingWebhookConfiguration(installNamespace string) *admissio
 				}},
 				ClientConfig: admissionregistrationv1.WebhookClientConfig{
 					Service: &admissionregistrationv1.ServiceReference{
-						Namespace: installNamespace,
-						Name:      VirtApiServiceName,
+						Namespace: KubernetesServiceNamespace,
+						Name:      KubernetesServiceName,
 						Path:      &podEvictionValidatePath,
 					},
 				},
@@ -333,7 +333,7 @@ func NewVirtAPIValidatingWebhookConfiguration(installNamespace string) *admissio
 				},
 			},
 			{
-				Name:                    "hotplug-pod-eviction-interceptor.kubevirt.io",
+				Name:                    HotplugPodEvictionInterceptorWebhookName,
 				AdmissionReviewVersions: []string{"v1", "v1beta1"},
 				// We don't want to block evictions in the cluster in a case where this webhook is down.
 				FailurePolicy:  &failurePolicy,
@@ -349,8 +349,8 @@ func NewVirtAPIValidatingWebhookConfiguration(installNamespace string) *admissio
 				}},
 				ClientConfig: admissionregistrationv1.WebhookClientConfig{
 					Service: &admissionregistrationv1.ServiceReference{
-						Namespace: installNamespace,
-						Name:      VirtApiServiceName,
+						Namespace: KubernetesServiceNamespace,
+						Name:      KubernetesServiceName,
 						Path:      &podEvictionValidatePath,
 					},
 				},
@@ -928,7 +928,44 @@ const VMClusterPreferenceValidatePath = "/virtualmachineclusterpreferences-valid
 
 const StatusValidatePath = "/status-validate"
 
-const PodEvictionValidatePath = "/pod-eviction-validate"
+// PodEvictionValidateResource is a virtual, cluster-scoped resource served by
+// virt-api on the subresources.kubevirt.io aggregated API. It handles the
+// AdmissionReviews for pod evictions.
+const PodEvictionValidateResource = "pod-eviction-validate"
+
+// PodEvictionValidatePath is the aggregated API path of PodEvictionValidateResource.
+//
+// The pod eviction webhooks have side effects (they trigger live migrations), so
+// they must only be reachable by kube-apiserver. Instead of pointing the webhooks
+// directly at the virt-api service, which accepts connections without a client
+// certificate, they point at the kubernetes.default service. kube-apiserver calls
+// such webhooks with its loopback (system:apiserver) identity and proxies the
+// request through the aggregation layer, so virt-api receives it with the
+// front-proxy client certificate and authorizes it like any other subresource.
+const PodEvictionValidatePath = "/apis/" + virtv1.SubresourceGroupName + "/v1/" + PodEvictionValidateResource
+
+// LegacyPodEvictionValidatePath is the path the pod eviction webhooks used before they
+// were moved to PodEvictionValidatePath. virt-api keeps serving it only while a KubeVirt
+// deployment is in progress, so that evictions keep working during an upgrade from a
+// version that still points the webhooks at it.
+const LegacyPodEvictionValidatePath = "/pod-eviction-validate"
+
+// Names of the webhooks that intercept pod evictions.
+const (
+	VirtLauncherEvictionInterceptorWebhookName = "virt-launcher-eviction-interceptor.kubevirt.io"
+	HotplugPodEvictionInterceptorWebhookName   = "hotplug-pod-eviction-interceptor.kubevirt.io"
+)
+
+// IsPodEvictionWebhook returns true for the webhooks that intercept pod evictions.
+func IsPodEvictionWebhook(name string) bool {
+	return name == VirtLauncherEvictionInterceptorWebhookName || name == HotplugPodEvictionInterceptorWebhookName
+}
+
+// KubernetesServiceName and KubernetesServiceNamespace identify the kube-apiserver service.
+const (
+	KubernetesServiceName      = "kubernetes"
+	KubernetesServiceNamespace = "default"
+)
 
 const MigrationPolicyCreateValidatePath = "/migration-policy-validate-create"
 
