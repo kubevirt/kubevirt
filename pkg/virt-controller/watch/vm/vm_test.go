@@ -5496,6 +5496,37 @@ var _ = Describe("VirtualMachine", func() {
 					Expect(*vmi.Spec.Domain.Memory.MaxGuest).To(Equal(maxGuestFromSpec))
 				})
 
+				It("should keep memory requests within limits when hotplugging an overcommitted VM", func() {
+					vm, _ := watchtesting.DefaultVirtualMachine(true)
+					resources := v1.ResourceRequirements{
+						Requests: k8sv1.ResourceList{k8sv1.ResourceMemory: resource.MustParse("2Gi")},
+						Limits:   k8sv1.ResourceList{k8sv1.ResourceMemory: resource.MustParse("4Gi")},
+					}
+					newMemory := resource.MustParse("6Gi")
+					vm.Spec.Template.Spec.Domain.Resources = resources
+					vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: &newMemory}
+					vm.Spec.Template.Spec.Architecture = "amd64"
+
+					vmi := api.NewMinimalVMI(vm.Name)
+					guestMemory := resource.MustParse("4Gi")
+					maxGuest := resource.MustParse("16Gi")
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guestMemory, MaxGuest: &maxGuest}
+					vmi.Spec.Domain.Resources = *resources.DeepCopy()
+					vmi.Status.Memory = &v1.MemoryStatus{GuestAtBoot: &guestMemory, GuestCurrent: &guestMemory, GuestRequested: &guestMemory}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type: v1.VirtualMachineInstanceIsMigratable, Status: k8sv1.ConditionTrue,
+					})
+					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(controller.handleMemoryHotplugRequest(vm, vmi)).To(Succeed())
+
+					vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+					Expect(err).NotTo(HaveOccurred())
+					requests, limits := vmi.Spec.Domain.Resources.Requests.Memory(), vmi.Spec.Domain.Resources.Limits.Memory()
+					Expect(requests.Cmp(*limits)).To(BeNumerically("<=", 0), "requests %s exceed limits %s", requests.String(), limits.String())
+				})
+
 				DescribeTable("should patch VMI when memory hotplug is requested", func(resources v1.ResourceRequirements) {
 					vm, _ := watchtesting.DefaultVirtualMachine(true)
 					newMemory := resource.MustParse("2Gi")
