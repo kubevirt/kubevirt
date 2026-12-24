@@ -17,6 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/rand"
+	"sigs.k8s.io/yaml"
 
 	v1 "kubevirt.io/api/core/v1"
 	instancetypeapi "kubevirt.io/api/instancetype"
@@ -1979,3 +1980,30 @@ func randomMultipleKeysMultipleFlags() ([]string, string) {
 	}
 	return args, keys.String()
 }
+
+var _ = Describe("create vm cloud-init config", func() {
+	DescribeTable("should keep the password as given", func(password string) {
+		path := filepath.Join(GinkgoT().TempDir(), "password")
+		Expect(os.WriteFile(path, []byte(password), 0o600)).To(Succeed())
+		out, err := runCmd("--user=cloud-user", "--password-file="+path)
+		Expect(err).ToNot(HaveOccurred())
+		vm, err := decodeVM(out)
+		Expect(err).ToNot(HaveOccurred())
+
+		var userData string
+		for _, volume := range vm.Spec.Template.Spec.Volumes {
+			if volume.CloudInitNoCloud != nil {
+				decoded, err := base64.StdEncoding.DecodeString(volume.CloudInitNoCloud.UserDataBase64)
+				Expect(err).ToNot(HaveOccurred())
+				userData = string(decoded) + volume.CloudInitNoCloud.UserData
+			}
+		}
+		parsed := map[string]any{}
+		Expect(yaml.Unmarshal([]byte(userData), &parsed)).To(Succeed(), userData)
+		Expect(parsed["password"]).To(Equal(password), userData)
+	},
+		Entry("with a space followed by #", "Secr3t #1"),
+		Entry("with a leading asterisk", "*Secr3t"),
+		Entry("with digits only", "0123456"),
+	)
+})
