@@ -452,7 +452,7 @@ func (f *kubeInformerFactory) Namespace() cache.SharedIndexInformer {
 			&k8sv1.Namespace{},
 			f.defaultResync,
 			cache.Indexers{
-				"namespace_name": func(obj interface{}) ([]string, error) {
+				"namespace_name": func(obj any) ([]string, error) {
 					return []string{obj.(*k8sv1.Namespace).GetName()}, nil
 				},
 			},
@@ -463,10 +463,10 @@ func (f *kubeInformerFactory) Namespace() cache.SharedIndexInformer {
 func GetVMIInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		"node": func(obj interface{}) (strings []string, e error) {
+		"node": func(obj any) (strings []string, e error) {
 			return []string{obj.(*kubev1.VirtualMachineInstance).Status.NodeName}, nil
 		},
-		"dv": func(obj interface{}) ([]string, error) {
+		"dv": func(obj any) ([]string, error) {
 			vmi, ok := obj.(*kubev1.VirtualMachineInstance)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -479,7 +479,7 @@ func GetVMIInformerIndexers() cache.Indexers {
 			}
 			return dvs, nil
 		},
-		"pvc": func(obj interface{}) ([]string, error) {
+		"pvc": func(obj any) ([]string, error) {
 			vmi, ok := obj.(*kubev1.VirtualMachineInstance)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -515,7 +515,7 @@ func (f *kubeInformerFactory) VMISourceHost(hostName string) cache.SharedIndexIn
 		lw := NewListWatchFromClient(f.restClient, "virtualmachineinstances", k8sv1.NamespaceAll, fields.Everything(), labelSelector)
 		return cache.NewSharedIndexInformer(lw, &kubev1.VirtualMachineInstance{}, f.defaultResync, cache.Indexers{
 			cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-			"node": func(obj interface{}) (strings []string, e error) {
+			"node": func(obj any) (strings []string, e error) {
 				return []string{obj.(*kubev1.VirtualMachineInstance).Status.NodeName}, nil
 			},
 		})
@@ -532,7 +532,7 @@ func (f *kubeInformerFactory) VMITargetHost(hostName string) cache.SharedIndexIn
 		lw := NewListWatchFromClient(f.restClient, "virtualmachineinstances", k8sv1.NamespaceAll, fields.Everything(), labelSelector)
 		return cache.NewSharedIndexInformer(lw, &kubev1.VirtualMachineInstance{}, f.defaultResync, cache.Indexers{
 			cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-			"node": func(obj interface{}) (strings []string, e error) {
+			"node": func(obj any) (strings []string, e error) {
 				return []string{obj.(*kubev1.VirtualMachineInstance).Status.NodeName}, nil
 			},
 		})
@@ -563,21 +563,21 @@ func (f *kubeInformerFactory) VirtualMachinePreset() cache.SharedIndexInformer {
 func GetVirtualMachineInstanceMigrationInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		ByVMINameIndex: func(obj interface{}) ([]string, error) {
+		ByVMINameIndex: func(obj any) ([]string, error) {
 			migration, ok := obj.(*kubev1.VirtualMachineInstanceMigration)
 			if !ok {
 				return nil, nil
 			}
 			return []string{fmt.Sprintf("%s/%s", migration.Namespace, migration.Spec.VMIName)}, nil
 		},
-		ByMigrationUIDIndex: func(obj interface{}) ([]string, error) {
+		ByMigrationUIDIndex: func(obj any) ([]string, error) {
 			migration, ok := obj.(*kubev1.VirtualMachineInstanceMigration)
 			if !ok {
 				return nil, nil
 			}
 			return []string{string(migration.UID)}, nil
 		},
-		UnfinishedIndex: func(obj interface{}) ([]string, error) {
+		UnfinishedIndex: func(obj any) ([]string, error) {
 			migration, ok := obj.(*kubev1.VirtualMachineInstanceMigration)
 			if !ok {
 				return nil, nil
@@ -620,7 +620,7 @@ func (f *kubeInformerFactory) KubeVirtNode() cache.SharedIndexInformer {
 func GetVirtualMachineInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		"dv": func(obj interface{}) ([]string, error) {
+		"dv": func(obj any) ([]string, error) {
 			vm, ok := obj.(*kubev1.VirtualMachine)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -633,7 +633,7 @@ func GetVirtualMachineInformerIndexers() cache.Indexers {
 			}
 			return dvs, nil
 		},
-		"pvc": func(obj interface{}) ([]string, error) {
+		"pvc": func(obj any) ([]string, error) {
 			vm, ok := obj.(*kubev1.VirtualMachine)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -659,7 +659,7 @@ func (f *kubeInformerFactory) VirtualMachine() cache.SharedIndexInformer {
 func GetVirtualMachineBackupInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		"vmi": func(obj interface{}) ([]string, error) {
+		"vmi": func(obj any) ([]string, error) {
 			backup, ok := obj.(*backupv1.VirtualMachineBackup)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -671,7 +671,7 @@ func GetVirtualMachineBackupInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		"backupTracker": func(obj interface{}) ([]string, error) {
+		"backupTracker": func(obj any) ([]string, error) {
 			backup, ok := obj.(*backupv1.VirtualMachineBackup)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -696,7 +696,7 @@ func (f *kubeInformerFactory) VirtualMachineBackup() cache.SharedIndexInformer {
 func GetVirtualMachineBackupTrackerInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		"vmi": func(obj interface{}) ([]string, error) {
+		"vmi": func(obj any) ([]string, error) {
 			tracker, ok := obj.(*backupv1.VirtualMachineBackupTracker)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -723,7 +723,7 @@ func (f *kubeInformerFactory) VirtualMachineBackupTracker() cache.SharedIndexInf
 
 func GetVirtualMachineExportInformerIndexers() cache.Indexers {
 	return cache.Indexers{
-		"pvc": func(obj interface{}) ([]string, error) {
+		"pvc": func(obj any) ([]string, error) {
 			export, ok := obj.(*exportv1.VirtualMachineExport)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -737,7 +737,7 @@ func GetVirtualMachineExportInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		"vmsnapshot": func(obj interface{}) ([]string, error) {
+		"vmsnapshot": func(obj any) ([]string, error) {
 			export, ok := obj.(*exportv1.VirtualMachineExport)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -751,7 +751,7 @@ func GetVirtualMachineExportInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		"vm": func(obj interface{}) ([]string, error) {
+		"vm": func(obj any) ([]string, error) {
 			export, ok := obj.(*exportv1.VirtualMachineExport)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -765,7 +765,7 @@ func GetVirtualMachineExportInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		"virtualmachinebackup": func(obj interface{}) ([]string, error) {
+		"virtualmachinebackup": func(obj any) ([]string, error) {
 			export, ok := obj.(*exportv1.VirtualMachineExport)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -779,7 +779,7 @@ func GetVirtualMachineExportInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		templateapi.SingularResourceName: func(obj interface{}) ([]string, error) {
+		templateapi.SingularResourceName: func(obj any) ([]string, error) {
 			export, ok := obj.(*exportv1.VirtualMachineExport)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -816,7 +816,7 @@ func (f *kubeInformerFactory) VirtualMachineTemplate() cache.SharedIndexInformer
 
 func GetVirtualMachineSnapshotInformerIndexers() cache.Indexers {
 	return cache.Indexers{
-		"vm": func(obj interface{}) ([]string, error) {
+		"vm": func(obj any) ([]string, error) {
 			vms, ok := obj.(*snapshotv1.VirtualMachineSnapshot)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -842,7 +842,7 @@ func (f *kubeInformerFactory) VirtualMachineSnapshot() cache.SharedIndexInformer
 
 func GetVirtualMachineSnapshotContentInformerIndexers() cache.Indexers {
 	return cache.Indexers{
-		"volumeSnapshot": func(obj interface{}) ([]string, error) {
+		"volumeSnapshot": func(obj any) ([]string, error) {
 			vmsc, ok := obj.(*snapshotv1.VirtualMachineSnapshotContent)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -869,7 +869,7 @@ func (f *kubeInformerFactory) VirtualMachineSnapshotContent() cache.SharedIndexI
 func GetVirtualMachineRestoreInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
-		"vm": func(obj interface{}) ([]string, error) {
+		"vm": func(obj any) ([]string, error) {
 			vmr, ok := obj.(*snapshotv1.VirtualMachineRestore)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -915,7 +915,7 @@ func GetVirtualMachineCloneInformerIndexers() cache.Indexers {
 	return cache.Indexers{
 		cache.NamespaceIndex: cache.MetaNamespaceIndexFunc,
 		// Gets: vm key. Returns: clones that their source or target is the specified vm
-		"vmSource": func(obj interface{}) ([]string, error) {
+		"vmSource": func(obj any) ([]string, error) {
 			vmClone, ok := obj.(*clone.VirtualMachineClone)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -928,7 +928,7 @@ func GetVirtualMachineCloneInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		"vmTarget": func(obj interface{}) ([]string, error) {
+		"vmTarget": func(obj any) ([]string, error) {
 			vmClone, ok := obj.(*clone.VirtualMachineClone)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -942,7 +942,7 @@ func GetVirtualMachineCloneInformerIndexers() cache.Indexers {
 			return nil, nil
 		},
 		// Gets: snapshot key. Returns: clones that their source is the specified snapshot
-		"snapshotSource": func(obj interface{}) ([]string, error) {
+		"snapshotSource": func(obj any) ([]string, error) {
 			vmClone, ok := obj.(*clone.VirtualMachineClone)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -956,7 +956,7 @@ func GetVirtualMachineCloneInformerIndexers() cache.Indexers {
 			return nil, nil
 		},
 		// Gets: snapshot key. Returns: clones in phase SnapshotInProgress that wait for the specified snapshot
-		string(clone.SnapshotInProgress): func(obj interface{}) ([]string, error) {
+		string(clone.SnapshotInProgress): func(obj any) ([]string, error) {
 			vmClone, ok := obj.(*clone.VirtualMachineClone)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -969,7 +969,7 @@ func GetVirtualMachineCloneInformerIndexers() cache.Indexers {
 			return nil, nil
 		},
 		// Gets: restore key. Returns: clones in phase RestoreInProgress that wait for the specified restore
-		string(clone.RestoreInProgress): func(obj interface{}) ([]string, error) {
+		string(clone.RestoreInProgress): func(obj any) ([]string, error) {
 			vmClone, ok := obj.(*clone.VirtualMachineClone)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -982,7 +982,7 @@ func GetVirtualMachineCloneInformerIndexers() cache.Indexers {
 			return nil, nil
 		},
 		// Gets: restore key. Returns: clones in phase Succeeded
-		string(clone.Succeeded): func(obj interface{}) ([]string, error) {
+		string(clone.Succeeded): func(obj any) ([]string, error) {
 			vmClone, ok := obj.(*clone.VirtualMachineClone)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -1181,7 +1181,7 @@ func (f *kubeInformerFactory) PersistentVolumeClaim() cache.SharedIndexInformer 
 
 func GetControllerRevisionInformerIndexers() cache.Indexers {
 	return cache.Indexers{
-		"vm": func(obj interface{}) ([]string, error) {
+		"vm": func(obj any) ([]string, error) {
 			cr, ok := obj.(*appsv1.ControllerRevision)
 			if !ok {
 				return nil, unexpectedObjectError
@@ -1195,7 +1195,7 @@ func GetControllerRevisionInformerIndexers() cache.Indexers {
 
 			return nil, nil
 		},
-		"vmpool": func(obj interface{}) ([]string, error) {
+		"vmpool": func(obj any) ([]string, error) {
 			cr, ok := obj.(*appsv1.ControllerRevision)
 			if !ok {
 				return nil, unexpectedObjectError

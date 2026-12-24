@@ -29,7 +29,7 @@ type interf interface {
 	Execute() bool
 }
 
-func deepCopyList(objects []interface{}) []interface{} {
+func deepCopyList(objects []any) []any {
 	for i := range objects {
 		objects[i] = objects[i].(runtime.Object).DeepCopyObject()
 	}
@@ -37,7 +37,7 @@ func deepCopyList(objects []interface{}) []interface{} {
 }
 
 func SanityExecute(c interf, stores []cache.Store, g gomega.Gomega) {
-	listOfObjects := [][]interface{}{}
+	listOfObjects := [][]any{}
 
 	for _, store := range stores {
 		listOfObjects = append(listOfObjects, deepCopyList(store.List()))

@@ -31,7 +31,6 @@ import (
 	. "github.com/onsi/gomega"
 
 	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/apimachinery/pkg/util/uuid"
 	"k8s.io/client-go/tools/cache"
@@ -101,22 +100,18 @@ func NewFakeControllerExpectationsLookup(ttl time.Duration) (*ControllerExpectat
 func newReplicationController(replicas int) *v1.ReplicationController {
 
 	rc := &v1.ReplicationController{
-		TypeMeta: metav1.TypeMeta{APIVersion: "v1"},
-		ObjectMeta: metav1.ObjectMeta{
-			UID:             uuid.NewUUID(),
-			Name:            "foobar",
-			Namespace:       namespaceKubevirt,
-			ResourceVersion: "18",
-		},
+		APIVersion:      "v1",
+		UID:             uuid.NewUUID(),
+		Name:            "foobar",
+		Namespace:       namespaceKubevirt,
+		ResourceVersion: "18",
 		Spec: v1.ReplicationControllerSpec{
 			Replicas: func() *int32 { i := int32(replicas); return &i }(),
 			Selector: map[string]string{"foo": "bar"},
 			Template: &v1.PodTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"name": "foo",
-						"type": "production",
-					},
+				Labels: map[string]string{
+					"name": "foo",
+					"type": "production",
 				},
 				Spec: v1.PodSpec{
 					Containers: []v1.Container{
@@ -142,14 +137,12 @@ func newReplicationController(replicas int) *v1.ReplicationController {
 // create count pods with the given phase for the given rc (same selectors and kubevirtNamespace), and add them to the store.
 func newPodList(count int, status v1.PodPhase, rc *v1.ReplicationController) *v1.PodList {
 	pods := make([]v1.Pod, 0, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		pods = append(pods, v1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("pod%d", i),
-				Labels:    rc.Spec.Selector,
-				Namespace: rc.Namespace,
-			},
-			Status: v1.PodStatus{Phase: status},
+			Name:      fmt.Sprintf("pod%d", i),
+			Labels:    rc.Spec.Selector,
+			Namespace: rc.Namespace,
+			Status:    v1.PodStatus{Phase: status},
 		})
 	}
 	return &v1.PodList{
@@ -174,13 +167,11 @@ func TestControllerExpectations(t *testing.T) {
 	e.SetExpectations(rcKey, adds, dels)
 	var wg sync.WaitGroup
 	for i := 0; i < adds+1; i++ {
-		wg.Add(1)
-		go func() {
+		wg.Go(func() {
 			// In prod this can happen either because of a failed create by the rc
 			// or after having observed a create via informer
 			e.CreationObserved(rcKey)
-			wg.Done()
-		}()
+		})
 	}
 	wg.Wait()
 
@@ -189,11 +180,9 @@ func TestControllerExpectations(t *testing.T) {
 		t.Errorf("Rc will sync before expectations are met")
 	}
 	for i := 0; i < dels+1; i++ {
-		wg.Add(1)
-		go func() {
+		wg.Go(func() {
 			e.DeletionObserved(rcKey)
-			wg.Done()
-		}()
+		})
 	}
 	wg.Wait()
 
