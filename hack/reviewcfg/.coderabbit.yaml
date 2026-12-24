@@ -69,8 +69,6 @@ knowledge_base:
     enabled: true
     filePatterns:
       - CONTRIBUTING.md
-      - docs/commit-message-guidelines.md
-      - docs/pr-description-guidelines.md
       - pkg/libvmi/README.md
       - pkg/virt-launcher/virtwrap/converter/README.md
       - tests/README.md
