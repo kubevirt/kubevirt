@@ -883,9 +883,11 @@ func setTargetPodSELinuxLevel(pod *k8sv1.Pod, vmiSeContext string) error {
 			if pod.Spec.SecurityContext == nil {
 				pod.Spec.SecurityContext = &k8sv1.PodSecurityContext{}
 			}
-			pod.Spec.SecurityContext.SELinuxOptions = &k8sv1.SELinuxOptions{
-				Level: level,
+			// Keep the type the template set from selinuxLauncherType
+			if pod.Spec.SecurityContext.SELinuxOptions == nil {
+				pod.Spec.SecurityContext.SELinuxOptions = &k8sv1.SELinuxOptions{}
 			}
+			pod.Spec.SecurityContext.SELinuxOptions.Level = level
 		}
 	}
 

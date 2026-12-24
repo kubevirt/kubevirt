@@ -2989,6 +2989,18 @@ var _ = Describe("Migration watcher", func() {
 			expectTargetPodWithSELinuxLevel(vmi.Namespace, vmi.UID, migration.UID, "s0:c1,c2")
 		})
 
+		It("should keep the SELinux type of the target pod when setting the level", func() {
+			pod := &k8sv1.Pod{Spec: k8sv1.PodSpec{SecurityContext: &k8sv1.PodSecurityContext{
+				SELinuxOptions: &k8sv1.SELinuxOptions{Type: "container_kvm_t"},
+			}}}
+
+			Expect(setTargetPodSELinuxLevel(pod, "system_u:system_r:container_kvm_t:s0:c1,c2")).To(Succeed())
+			Expect(pod.Spec.SecurityContext.SELinuxOptions).To(Equal(&k8sv1.SELinuxOptions{
+				Type:  "container_kvm_t",
+				Level: "s0:c1,c2",
+			}))
+		})
+
 		It("should not be forced to the SELinux level of the source if the CR option is set to false", func() {
 			setConfig(&v1.KubeVirtConfiguration{
 				MigrationConfiguration: &v1.MigrationConfiguration{
