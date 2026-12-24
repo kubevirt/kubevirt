@@ -786,10 +786,31 @@ else
   add_to_label_filter '!(single-replica)' '&&'
 fi
 
-# Single stack IPv6 cluster should skip tests that require dual stack cluster,
-# and the network DRA driver tests, as the driver does not support IPv6
-if [[ ${KUBEVIRT_SINGLE_STACK} == "true" ]]; then
-  add_to_label_filter '(!requires-dual-stack-cluster)' '&&'
+# IP-family label filters derived from the actual cluster, in one authoritative
+# place (mirrors tests/libnet cluster detection). Ground truth first; env vars
+# are consulted only as a fallback when the cluster can't be probed.
+handler_ips=$(kubectl get pods -n "${namespace}" -l kubevirt.io=virt-handler \
+  -o jsonpath='{.items[0].status.podIPs[*].ip}')
+
+has_v4=false; has_v6=false
+if [[ -n "$handler_ips" ]]; then
+  for ip in $handler_ips; do [[ "$ip" == *:* ]] && has_v6=true || has_v4=true; done
+else
+  case "${IPFAMILY:-}" in
+    ipv4)            has_v4=true ;;
+    ipv6)            has_v6=true ;;
+    dual|dualstack)  has_v4=true; has_v6=true ;;
+    *)               if [[ "${KUBEVIRT_SINGLE_STACK}" == "true" ]]; then has_v6=true; else has_v4=true; has_v6=true; fi ;;
+  esac
+fi
+{ $has_v4 || $has_v6; } || { echo "FATAL: could not detect cluster IP family"; exit 1; }
+
+# A test requiring an IP family not present on the cluster can never run; skip it.
+$has_v4 || add_to_label_filter '(!IPv4)' '&&'
+$has_v6 || add_to_label_filter '(!IPv6)' '&&'
+{ $has_v4 && $has_v6; } || add_to_label_filter '(!requires-dual-stack-cluster)' '&&'
+
+if [[ "${KUBEVIRT_DEPLOY_NET_DRA_DRIVER}" != "true" ]]; then
   add_to_label_filter '(!DRA-Network)' '&&'
 fi
 

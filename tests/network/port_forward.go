@@ -58,7 +58,7 @@ var _ = Describe(SIG("Port-forward", func() {
 		virtClient = kubevirt.Client()
 	})
 
-	Context("VMI With masquerade binding", func() {
+	Context("VMI With masquerade binding", decorators.IPv4, func() {
 		var (
 			localPort         int
 			portForwardCmd    *exec.Cmd
@@ -67,8 +67,6 @@ var _ = Describe(SIG("Port-forward", func() {
 		)
 
 		setup := func(ipFamily k8sv1.IPFamily) {
-			libnet.SkipWhenClusterNotSupportIPFamily(ipFamily)
-
 			if ipFamily == k8sv1.IPv6Protocol {
 				Skip(skipIPv6Message) //nolint:forbidigo
 			}
