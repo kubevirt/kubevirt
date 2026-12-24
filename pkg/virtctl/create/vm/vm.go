@@ -20,6 +20,7 @@
 package vm
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -781,7 +782,11 @@ func (c *createVM) buildCloudInitConfig() (string, error) {
 	config.WriteString(cloudInitConfigHeader)
 
 	if c.user != "" {
-		config.WriteString("\nuser: " + c.user)
+		user, err := yamlScalar(c.user)
+		if err != nil {
+			return "", params.FlagErr(UserFlag, "%w", err)
+		}
+		config.WriteString("\nuser: " + user)
 	}
 
 	if c.passwordFile != "" {
@@ -790,14 +795,22 @@ func (c *createVM) buildCloudInitConfig() (string, error) {
 			return "", params.FlagErr(PasswordFileFlag, "%w", err)
 		}
 		if password := strings.TrimSpace(string(data)); password != "" {
-			fmt.Fprintf(&config, "\npassword: %s\nchpasswd: { expire: False }", password)
+			scalar, err := yamlScalar(password)
+			if err != nil {
+				return "", params.FlagErr(PasswordFileFlag, "%w", err)
+			}
+			fmt.Fprintf(&config, "\npassword: %s\nchpasswd: { expire: False }", scalar)
 		}
 	}
 
 	if len(c.sshKeys) > 0 {
 		config.WriteString("\nssh_authorized_keys:")
 		for _, key := range c.sshKeys {
-			config.WriteString("\n  - " + key)
+			scalar, err := yamlScalar(key)
+			if err != nil {
+				return "", params.FlagErr(SSHKeyFlag, "%w", err)
+			}
+			config.WriteString("\n  - " + scalar)
 		}
 	}
 
@@ -806,6 +819,25 @@ func (c *createVM) buildCloudInitConfig() (string, error) {
 	}
 
 	return config.String(), nil
+}
+
+func yamlScalar(value string) (string, error) {
+	value = strings.TrimSpace(value)
+
+	encoded, err := yaml.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+
+	if !strings.HasPrefix(string(encoded), `"`) && !strings.HasPrefix(string(encoded), `'`) {
+		parsed := map[string]any{}
+		if yaml.Unmarshal([]byte("key: "+value), &parsed) == nil && parsed["key"] == value {
+			return value, nil
+		}
+	}
+
+	quoted, err := json.Marshal(value)
+	return string(quoted), err
 }
 
 func (c *createVM) withRunStrategy(vm *v1.VirtualMachine) error {

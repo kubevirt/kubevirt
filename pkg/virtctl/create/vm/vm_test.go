@@ -22,6 +22,7 @@ import (
 	instancetypeapi "kubevirt.io/api/instancetype"
 	generatedscheme "kubevirt.io/client-go/kubevirt/scheme"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
+	"sigs.k8s.io/yaml"
 
 	"kubevirt.io/kubevirt/pkg/virtctl/create"
 	. "kubevirt.io/kubevirt/pkg/virtctl/create/vm"
@@ -830,6 +831,58 @@ chpasswd: { expire: False }`
 			Entry("with CloudInitNoCloud (default)", noCloudUserData),
 			Entry("with CloudInitNoCloud (explicit)", noCloudUserData, setFlag(CloudInitFlag, cloudInitNoCloud)),
 			Entry("with CloudInitConfigDrive (explicit)", configDriveUserData, setFlag(CloudInitFlag, cloudInitConfigDrive)),
+		)
+
+		DescribeTable("VM with cloud-init values that are special in YAML", func(value, fileSuffix string) {
+			path := filepath.Join(GinkgoT().TempDir(), "pw")
+			Expect(os.WriteFile(path, []byte(value+fileSuffix), 0o600)).To(Succeed())
+			sshKey := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl " + value
+
+			out, err := runCmd(
+				setFlag(UserFlag, value),
+				setFlag(PasswordFileFlag, path),
+				setFlag(SSHKeyFlag, `"`+strings.ReplaceAll(sshKey, `"`, `""`)+`"`),
+			)
+			Expect(err).ToNot(HaveOccurred())
+			vm, err := decodeVM(out)
+			Expect(err).ToNot(HaveOccurred())
+
+			userData := noCloudUserData(vm)
+			parsed := map[string]any{}
+			Expect(yaml.Unmarshal([]byte(userData), &parsed)).To(Succeed(), userData)
+			Expect(parsed).To(HaveKeyWithValue("user", value), userData)
+			Expect(parsed).To(HaveKeyWithValue("password", value), userData)
+			Expect(parsed).To(HaveKeyWithValue("ssh_authorized_keys", ConsistOf(sshKey)), userData)
+		},
+			Entry("with a comment marker", "Secr3t #1", ""),
+			Entry("with a leading asterisk", "*Secr3t", ""),
+			Entry("with a mapping indicator", "Secr3t: 1", ""),
+			Entry("with a leading zero", "0123456", ""),
+			Entry("reading as a boolean", "true", ""),
+			Entry("reading as a YAML 1.1 boolean", "yes", ""),
+			Entry("reading as null", "null", ""),
+			Entry("reading as a float", "1e3", ""),
+			Entry("reading as a base 60 number", "1:30", ""),
+			Entry("with quotes and a backslash", `'Secr3t' "\n"`, ""),
+			Entry("spanning multiple lines", "first\nsecond", ""),
+			Entry("followed by a newline in the file", "Secr3t #1", "\n"),
+		)
+
+		DescribeTable("VM with cloud-init value written as", func(value, expected string) {
+			out, err := runCmd(setFlag(UserFlag, value), setFlag(SSHKeyFlag, value))
+			Expect(err).ToNot(HaveOccurred())
+			vm, err := decodeVM(out)
+			Expect(err).ToNot(HaveOccurred())
+
+			Expect(noCloudUserData(vm)).To(Equal(cloudInitConfigHeader +
+				"\nuser: " + expected + "\nssh_authorized_keys:\n  - " + expected))
+		},
+			Entry("plain for an ordinary value", "user", "user"),
+			Entry("plain for a long ssh key with a comment",
+				"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl user@example.com laptop key",
+				"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl user@example.com laptop key"),
+			Entry("plain for a value with an inner comment marker", "Secr3t#1", "Secr3t#1"),
+			Entry("quoted for a base 60 number", "1:30", `"1:30"`),
 		)
 
 		DescribeTable("VM with ssh key in cloud-init user data", func(argsFn func() ([]string, string), userDataFn func(*v1.VirtualMachine) string, extraArgs ...string) {
