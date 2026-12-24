@@ -347,6 +347,16 @@ const (
 	// VMs already created with the field keep using the declarative path even if
 	// the gate is later disabled.
 	DeclarativeVMState = "DeclarativeVMState"
+
+	// Owner: sig-compute / @elmarco
+	// Alpha: v1.11.0
+	//
+	// VMCoreInfo enables the spec.domain.features.vmcoreinfo API field and the
+	// default that adds QEMU's vmcoreinfo device to newly created VMIs. The
+	// device exposes an etc/vmcoreinfo fw_cfg entry that the guest fills with a
+	// note QEMU embeds in memory dumps, which lets dump tools find a KASLR
+	// kernel and makes Windows win-dmp dumps possible. See VEP #578.
+	VMCoreInfo = "VMCoreInfo"
 )
 
 func init() {
@@ -399,5 +409,6 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: SCSIMultiIOThread, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ARM64SecureBoot, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: DeclarativeVMState, State: Alpha})
+	RegisterFeatureGate(FeatureGate{Name: VMCoreInfo, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: ExternalVMSnapshotGate, State: Alpha})
 }

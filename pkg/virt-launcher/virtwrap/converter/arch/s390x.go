@@ -73,6 +73,11 @@ func (converterS390X) HasVMPort() bool {
 	return false
 }
 
+func (converterS390X) HasVMCoreInfo() bool {
+	// s390x has no fw_cfg, which the vmcoreinfo device depends on.
+	return false
+}
+
 func (converterS390X) SupportPCIHole64Disabling() bool {
 	return false
 }
