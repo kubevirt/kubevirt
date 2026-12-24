@@ -2204,9 +2204,24 @@ func (c *Controller) updateResourceQuota(_, cur any) {
 // When a resourceQuota is deleted, figure out if there are pending migration in the namespace
 // if there are we should push them into the queue to accelerate the target creation process
 func (c *Controller) deleteResourceQuota(obj any) {
-	resourceQuota := obj.(*k8sv1.ResourceQuota)
-	log.Log.V(4).Object(resourceQuota).Infof("ResourceQuota deleted")
-	objs, _ := c.migrationIndexer.ByIndex(cache.NamespaceIndex, resourceQuota.Namespace)
+	var namespace string
+	switch deleted := obj.(type) {
+	case *k8sv1.ResourceQuota:
+		namespace = deleted.Namespace
+	case cache.DeletedFinalStateUnknown:
+		// Only the namespace is needed, and the key holds it even when Obj is nil or of another type.
+		ns, _, err := cache.SplitMetaNamespaceKey(deleted.Key)
+		if err != nil {
+			log.Log.Reason(err).Error(failedToProcessDeleteNotificationErrMsg)
+			return
+		}
+		namespace = ns
+	default:
+		log.Log.Reason(fmt.Errorf("unexpected object in resource quota delete %T", obj)).Error(failedToProcessDeleteNotificationErrMsg)
+		return
+	}
+	log.Log.V(4).Infof("ResourceQuota deleted in namespace %s", namespace)
+	objs, _ := c.migrationIndexer.ByIndex(cache.NamespaceIndex, namespace)
 	for _, obj := range objs {
 		migration := obj.(*virtv1.VirtualMachineInstanceMigration)
 		if migration.Status.Conditions == nil {
