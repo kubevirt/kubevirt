@@ -43,8 +43,19 @@ func (b Bitmap) InUse() bool {
 }
 
 func GetDiskInfo(imagePath string) (*DiskInfo, error) {
+	return getDiskInfo(imagePath)
+}
+
+// GetRawDiskInfo is for disks the guest writes to. Without -f raw, qemu-img
+// would trust a qcow2 header written by the guest and report its size.
+func GetRawDiskInfo(imagePath string) (*DiskInfo, error) {
+	return getDiskInfo(imagePath, "-f", "raw")
+}
+
+func getDiskInfo(imagePath string, extraArgs ...string) (*DiskInfo, error) {
+	args := append([]string{imagePath, "--output", "json"}, extraArgs...)
 	// #nosec No risk for attacker injection. Only get information about an image
-	out, err := QEMUImg(context.Background(), nil, "info", imagePath, "--output", "json")
+	out, err := QEMUImg(context.Background(), nil, "info", args...)
 	if err != nil {
 		return nil, err
 	}
