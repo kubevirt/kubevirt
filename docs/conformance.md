@@ -132,7 +132,7 @@ DOCKER_TAG=mybuild make conformance
 ## Generate manifests
 
 Conformance tests plugin manifest template under
-`manifests/release/conformance.yaml` was generated with following commands:
+`manifests/release/conformance.yaml.in` was generated with following commands:
 
 ```bash
 sonobuoy gen plugin --name kubevirt-conformance --cmd /usr/bin/conformance --image IMAGE -f junit > manifests/release/conformance.yaml.in
