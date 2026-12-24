@@ -358,6 +358,40 @@ var _ = Describe("vmexport", func() {
 			Expect(err).ToNot(HaveOccurred())
 		})
 
+		It("should retry an existing export with --delete-vme", func() {
+			first := true
+			server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if first {
+					w.WriteHeader(http.StatusInternalServerError)
+				} else {
+					w.WriteHeader(http.StatusOK)
+				}
+				first = false
+			})
+
+			vme.Status = vmeStatusReady([]exportv1.VirtualMachineExportVolume{{
+				Name: volumeName,
+				Formats: []exportv1.VirtualMachineExportVolumeFormat{{
+					Format: exportv1.KubeVirtRaw,
+					Url:    server.URL,
+				}},
+			}})
+			_, err := virtClient.ExportV1().VirtualMachineExports(metav1.NamespaceDefault).Create(context.Background(), vme, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			_, err = kubeClient.CoreV1().Secrets(metav1.NamespaceDefault).Create(context.Background(), secret, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			err = runDownloadCmd(
+				setFlag(vmexport.VOLUME_FLAG, volumeName),
+				setFlag(vmexport.OUTPUT_FLAG, outputPath),
+				setFlag(vmexport.RETRY_FLAG, "2"),
+				vmexport.DELETE_FLAG,
+				setFlag(vmexport.READINESS_TIMEOUT_FLAG, "3s"),
+			)
+			Expect(err).ToNot(HaveOccurred())
+		})
+
 		DescribeTable("Bad flag combination", func(expected string, runFn func(args ...string) error, args ...string) {
 			Expect(runFn(args...)).To(MatchError(expected))
 		},

@@ -484,6 +484,22 @@ func DeleteVirtualMachineExport(client kubecli.KubevirtClient, vmeInfo *VMExport
 
 // DownloadVirtualMachineExport handles the process of downloading the requested volume from a VirtualMachineExport object
 func DownloadVirtualMachineExport(client kubecli.KubevirtClient, vmeInfo *VMExportInfo) error {
+	// created and deleted here, not per attempt, so that retries still find the export
+	if vmeInfo.ShouldCreate {
+		if err := CreateVirtualMachineExport(client, vmeInfo); err != nil {
+			if errExportAlreadyExists(err) {
+				// Don't delete VMExports that already exist unless specified explicitely
+				vmeInfo.KeepVme = true
+			} else {
+				return err
+			}
+		}
+	}
+
+	if shouldDeleteVMExport(vmeInfo) {
+		defer DeleteVirtualMachineExport(client, vmeInfo)
+	}
+
 	for attempt := 0; attempt <= vmeInfo.DownloadRetries; attempt++ {
 		succeeded, err := downloadVirtualMachineExport(client, vmeInfo)
 		if err != nil {
@@ -501,21 +517,6 @@ func DownloadVirtualMachineExport(client kubecli.KubevirtClient, vmeInfo *VMExpo
 }
 
 func downloadVirtualMachineExport(client kubecli.KubevirtClient, vmeInfo *VMExportInfo) (bool, error) {
-	if vmeInfo.ShouldCreate {
-		if err := CreateVirtualMachineExport(client, vmeInfo); err != nil {
-			if errExportAlreadyExists(err) {
-				// Don't delete VMExports that already exist unless specified explicitely
-				vmeInfo.KeepVme = true
-			} else {
-				return false, err
-			}
-		}
-	}
-
-	if shouldDeleteVMExport(vmeInfo) {
-		defer DeleteVirtualMachineExport(client, vmeInfo)
-	}
-
 	if vmeInfo.PortForward {
 		stopChan, err := setupPortForward(client, vmeInfo)
 		if err != nil {
