@@ -3320,6 +3320,10 @@ type KubeVirtConfiguration struct {
 	// KSMConfiguration holds the information regarding the enabling the KSM in the nodes (if available).
 	KSMConfiguration *KSMConfiguration `json:"ksmConfiguration,omitempty"`
 
+	// Hugepages configures defaults for VMIs that request hugepages.
+	// +optional
+	Hugepages *HugepagesConfiguration `json:"hugepages,omitempty"`
+
 	// When set, AutoCPULimitNamespaceLabelSelector will set a CPU limit on virt-launcher for VMIs running inside
 	// namespaces that match the label selector.
 	// The CPU limit will equal the number of requested vCPUs.
@@ -4106,6 +4110,14 @@ type NodeMediatedDeviceTypesConfig struct {
 	// +optional
 	// +listType=atomic
 	MediatedDeviceTypes []string `json:"mediatedDeviceTypes"`
+}
+
+// HugepagesConfiguration defines cluster-wide hugepage defaults.
+type HugepagesConfiguration struct {
+	// DefaultMode applies when a VMI requests hugepages without specifying a mode.
+	// Defaults to static. The transparent mode requires the THPMemoryBacking feature gate.
+	// +optional
+	DefaultMode *HugepagesMode `json:"defaultMode,omitempty"`
 }
 
 // KSMConfiguration holds information about KSM.

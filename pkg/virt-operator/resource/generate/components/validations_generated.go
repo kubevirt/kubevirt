@@ -1234,6 +1234,15 @@ var CRDsValidation map[string]string = map[string]string{
                       type: object
                   type: object
               type: object
+            hugepages:
+              description: Hugepages configures defaults for VMIs that request hugepages.
+              properties:
+                defaultMode:
+                  description: |-
+                    DefaultMode applies when a VMI requests hugepages without specifying a mode.
+                    Defaults to static. The transparent mode requires the THPMemoryBacking feature gate.
+                  type: string
+              type: object
             hypervisors:
               description: Hypervisors holds information regarding the hypervisor
                 configurations supported on this cluster.
@@ -8863,6 +8872,14 @@ var CRDsValidation map[string]string = map[string]string{
                           description: Hugepages allow to use hugepages for the VirtualMachineInstance
                             instead of regular memory.
                           properties:
+                            mode:
+                              description: |-
+                                Mode specifies how hugepages are provided.
+                                If omitted, the cluster default applies, falling back to static.
+                                static - use pre-allocated static hugepages on the node.
+                                transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                                Requires the THPMemoryBacking feature gate when set to transparent.
+                              type: string
                             pageSize:
                               description: PageSize specifies the hugepage size, for
                                 x86_64 architecture valid values are 1Gi and 2Mi.
@@ -12016,6 +12033,14 @@ var CRDsValidation map[string]string = map[string]string{
               description: Optionally enables the use of hugepages for the VirtualMachineInstance
                 instead of regular memory.
               properties:
+                mode:
+                  description: |-
+                    Mode specifies how hugepages are provided.
+                    If omitted, the cluster default applies, falling back to static.
+                    static - use pre-allocated static hugepages on the node.
+                    transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                    Requires the THPMemoryBacking feature gate when set to transparent.
+                  type: string
                 pageSize:
                   description: PageSize specifies the hugepage size, for x86_64 architecture
                     valid values are 1Gi and 2Mi.
@@ -15519,6 +15544,14 @@ var CRDsValidation map[string]string = map[string]string{
                   description: Hugepages allow to use hugepages for the VirtualMachineInstance
                     instead of regular memory.
                   properties:
+                    mode:
+                      description: |-
+                        Mode specifies how hugepages are provided.
+                        If omitted, the cluster default applies, falling back to static.
+                        static - use pre-allocated static hugepages on the node.
+                        transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                        Requires the THPMemoryBacking feature gate when set to transparent.
+                      type: string
                     pageSize:
                       description: PageSize specifies the hugepage size, for x86_64
                         architecture valid values are 1Gi and 2Mi.
@@ -20137,6 +20170,14 @@ var CRDsValidation map[string]string = map[string]string{
                   description: Hugepages allow to use hugepages for the VirtualMachineInstance
                     instead of regular memory.
                   properties:
+                    mode:
+                      description: |-
+                        Mode specifies how hugepages are provided.
+                        If omitted, the cluster default applies, falling back to static.
+                        static - use pre-allocated static hugepages on the node.
+                        transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                        Requires the THPMemoryBacking feature gate when set to transparent.
+                      type: string
                     pageSize:
                       description: PageSize specifies the hugepage size, for x86_64
                         architecture valid values are 1Gi and 2Mi.
@@ -22751,6 +22792,14 @@ var CRDsValidation map[string]string = map[string]string{
                           description: Hugepages allow to use hugepages for the VirtualMachineInstance
                             instead of regular memory.
                           properties:
+                            mode:
+                              description: |-
+                                Mode specifies how hugepages are provided.
+                                If omitted, the cluster default applies, falling back to static.
+                                static - use pre-allocated static hugepages on the node.
+                                transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                                Requires the THPMemoryBacking feature gate when set to transparent.
+                              type: string
                             pageSize:
                               description: PageSize specifies the hugepage size, for
                                 x86_64 architecture valid values are 1Gi and 2Mi.
@@ -24593,6 +24642,14 @@ var CRDsValidation map[string]string = map[string]string{
               description: Optionally enables the use of hugepages for the VirtualMachineInstance
                 instead of regular memory.
               properties:
+                mode:
+                  description: |-
+                    Mode specifies how hugepages are provided.
+                    If omitted, the cluster default applies, falling back to static.
+                    static - use pre-allocated static hugepages on the node.
+                    transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                    Requires the THPMemoryBacking feature gate when set to transparent.
+                  type: string
                 pageSize:
                   description: PageSize specifies the hugepage size, for x86_64 architecture
                     valid values are 1Gi and 2Mi.
@@ -28214,6 +28271,14 @@ var CRDsValidation map[string]string = map[string]string{
                                     the VirtualMachineInstance instead of regular
                                     memory.
                                   properties:
+                                    mode:
+                                      description: |-
+                                        Mode specifies how hugepages are provided.
+                                        If omitted, the cluster default applies, falling back to static.
+                                        static - use pre-allocated static hugepages on the node.
+                                        transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                                        Requires the THPMemoryBacking feature gate when set to transparent.
+                                      type: string
                                     pageSize:
                                       description: PageSize specifies the hugepage
                                         size, for x86_64 architecture valid values
@@ -34194,6 +34259,14 @@ var CRDsValidation map[string]string = map[string]string{
                                         for the VirtualMachineInstance instead of
                                         regular memory.
                                       properties:
+                                        mode:
+                                          description: |-
+                                            Mode specifies how hugepages are provided.
+                                            If omitted, the cluster default applies, falling back to static.
+                                            static - use pre-allocated static hugepages on the node.
+                                            transparent - regular anonymous memory with locked immediate preallocation; THP promotion is left to the kernel.
+                                            Requires the THPMemoryBacking feature gate when set to transparent.
+                                          type: string
                                         pageSize:
                                           description: PageSize specifies the hugepage
                                             size, for x86_64 architecture valid values

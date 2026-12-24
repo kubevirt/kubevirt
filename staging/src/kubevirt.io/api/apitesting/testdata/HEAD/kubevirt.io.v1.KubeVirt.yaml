@@ -150,6 +150,8 @@ spec:
           tokenBucketRateLimiter:
             burst: -5
             qps: -3
+    hugepages:
+      defaultMode: defaultModeValue
     hypervisors:
     - name: nameValue
     imagePullPolicy: imagePullPolicyValue

@@ -21,9 +21,44 @@ import (
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 var _ = Describe("Defaults", func() {
+	static, transparent := new(v1.HugepagesModeStatic), new(v1.HugepagesModeTransparent)
+	DescribeTable("hugepages mode", func(clusterMode, vmiMode *v1.HugepagesMode, enabled bool, expected *v1.HugepagesMode) {
+		config := &v1.KubeVirtConfiguration{}
+		if clusterMode != nil {
+			config.Hugepages = &v1.HugepagesConfiguration{DefaultMode: clusterMode}
+		}
+		if enabled {
+			config.DeveloperConfiguration = &v1.DeveloperConfiguration{FeatureGates: []string{featuregate.THPMemoryBacking}}
+		}
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(config)
+		vmi := libvmi.New(libvmi.WithHugepages("2Mi"))
+		vmi.Spec.Domain.Memory.Hugepages.Mode = vmiMode
+
+		Expect(defaults.SetDefaultVirtualMachineInstanceSpec(clusterConfig, &vmi.Spec)).To(Succeed())
+		Expect(vmi.Spec.Domain.Memory.Hugepages).To(Equal(&v1.Hugepages{PageSize: "2Mi", Mode: expected}))
+	},
+		Entry("gate alone preserves the implicit static mode", nil, nil, true, nil),
+		Entry("disabled gate ignores a transparent default", transparent, nil, false, nil),
+		Entry("inherit transparent", transparent, nil, true, transparent),
+		Entry("inherit static", static, nil, false, static),
+		Entry("override transparent", transparent, static, true, static),
+		Entry("override static", static, transparent, true, transparent),
+	)
+
+	It("should leave regular memory unchanged with a transparent hugepages default", func() {
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+			DeveloperConfiguration: &v1.DeveloperConfiguration{FeatureGates: []string{featuregate.THPMemoryBacking}},
+			Hugepages:              &v1.HugepagesConfiguration{DefaultMode: transparent},
+		})
+		vmi := libvmi.New(libvmi.WithGuestMemory("128Mi"))
+		Expect(defaults.SetDefaultVirtualMachineInstanceSpec(clusterConfig, &vmi.Spec)).To(Succeed())
+		Expect(vmi.Spec.Domain.Memory.Hugepages).To(BeNil())
+	})
+
 	DescribeTable("should preserve block multi-queue settings during defaulting",
 		func(setting, expected *bool) {
 			clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})

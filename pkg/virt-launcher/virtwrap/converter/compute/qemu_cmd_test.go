@@ -108,7 +108,18 @@ var _ = Describe("QemuCmd Domain Configurator", func() {
 		),
 	)
 
-	It("should configure both ignition and verbose logging arguments", func() {
+	DescribeTable("memory locking arguments", func(vmi *v1.VirtualMachineInstance, expected *api.Commandline) {
+		var domain api.Domain
+		Expect(compute.NewQemuCmdDomainConfigurator(false).Configure(vmi, &domain)).To(Succeed())
+		Expect(domain).To(Equal(newDomainWithQEMUCmd(expected)))
+	},
+		Entry("transparent hugepages", libvmi.New(libvmi.WithHugepagesMode(v1.HugepagesModeTransparent)),
+			&api.Commandline{QEMUArg: []api.Arg{{Value: "-overcommit"}, {Value: "mem-lock=on-fault"}}}),
+		Entry("static hugepages", libvmi.New(libvmi.WithHugepages("2Mi")), nil),
+		Entry("no hugepages", libvmi.New(), nil),
+	)
+
+	It("should preserve ignition and verbose logging arguments with transparent hugepages", func() {
 		os.Setenv(util.ENV_VAR_VIRT_LAUNCHER_LOG_VERBOSITY, strconv.Itoa(util.EXT_LOG_VERBOSITY_THRESHOLD+1))
 		DeferCleanup(os.Unsetenv, util.ENV_VAR_VIRT_LAUNCHER_LOG_VERBOSITY)
 
@@ -116,6 +127,7 @@ var _ = Describe("QemuCmd Domain Configurator", func() {
 			libvmi.WithName(vmiName),
 			libvmi.WithNamespace(vmiNamespace),
 			libvmi.WithAnnotation(v1.IgnitionAnnotation, "ignition"),
+			libvmi.WithHugepagesMode(v1.HugepagesModeTransparent),
 		)
 		var domain api.Domain
 
@@ -131,6 +143,8 @@ var _ = Describe("QemuCmd Domain Configurator", func() {
 				{Value: fmt.Sprintf("file,id=firmwarelog,path=%s", compute.QEMUSeaBiosDebugPipe)},
 				{Value: "-device"},
 				{Value: "isa-debugcon,iobase=0x402,chardev=firmwarelog"},
+				{Value: "-overcommit"},
+				{Value: "mem-lock=on-fault"},
 			},
 		})))
 	})
