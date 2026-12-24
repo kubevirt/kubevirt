@@ -23,12 +23,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 
 	dutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
 	kfs "kubevirt.io/kubevirt/pkg/os/fs"
+)
+
+const (
+	cacheDirPerm  os.FileMode = 0o750
+	cacheFilePerm os.FileMode = 0o604
 )
 
 type Cache struct {
@@ -41,12 +45,12 @@ type cacheFS interface {
 	MkdirAll(path string, perm os.FileMode) error
 	RemoveAll(path string) error
 	ReadFile(filename string) ([]byte, error)
-	WriteFile(filename string, data []byte, perm fs.FileMode) error
+	WriteFile(filename string, data []byte, perm os.FileMode) error
 }
 
 type CacheCreator struct{}
 
-func (_ CacheCreator) New(filePath string) *Cache {
+func (CacheCreator) New(filePath string) *Cache {
 	return NewCustomCache(filePath, kfs.New())
 }
 
@@ -54,7 +58,7 @@ func (_ CacheCreator) New(filePath string) *Cache {
 // anchor with a strictly no-follow walk. It is the same Cache as New's, only its
 // filesystem backend is symlink-safe; use it when writing into a filesystem the
 // caller does not fully control (e.g. a container root at /proc/<pid>/root).
-func (_ CacheCreator) NewAnchored(rootBase, filePath string) *Cache {
+func (CacheCreator) NewAnchored(rootBase, filePath string) *Cache {
 	return NewCustomCacheAnchored(rootBase, filePath)
 }
 
@@ -116,7 +120,7 @@ type fileOwnerSettingFS interface {
 }
 
 func writeToCachedFile(fs cacheFS, obj any, fileName string) error {
-	if err := fs.MkdirAll(filepath.Dir(fileName), 0750); err != nil {
+	if err := fs.MkdirAll(filepath.Dir(fileName), cacheDirPerm); err != nil {
 		return err
 	}
 	buf, err := json.MarshalIndent(&obj, "", "  ")
@@ -124,7 +128,7 @@ func writeToCachedFile(fs cacheFS, obj any, fileName string) error {
 		return fmt.Errorf("error marshaling cached object: %v", err)
 	}
 
-	err = fs.WriteFile(fileName, buf, 0604)
+	err = fs.WriteFile(fileName, buf, cacheFilePerm)
 	if err != nil {
 		return fmt.Errorf("error writing cached object: %v", err)
 	}
@@ -133,6 +137,9 @@ func writeToCachedFile(fs cacheFS, obj any, fileName string) error {
 		// would reintroduce a symlink-following ownership change.
 		return nil
 	}
+	// The plain backend intentionally uses the by-path (symlink-following) chown; the
+	// anchored backend sets ownership no-follow during WriteFile and returns above.
+	//nolint:staticcheck // deliberate use of the unsafe by-path ownership set
 	return dutils.DefaultOwnershipManager.UnsafeSetFileOwnership(fileName)
 }
 
