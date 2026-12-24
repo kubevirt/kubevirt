@@ -181,7 +181,7 @@ func restoreDVName(vmRestore *snapshotv1.VirtualMachineRestore, volumeName, dvNa
 	return restoreVolumeName(vmRestore, volumeName, dvName)
 }
 
-func vmRestoreFailed(vmRestore *snapshotv1.VirtualMachineRestore) bool {
+func VmRestoreFailed(vmRestore *snapshotv1.VirtualMachineRestore) bool {
 	return vmRestore.Status != nil &&
 		hasConditionType(vmRestore.Status.Conditions, snapshotv1.ConditionFailure)
 }
@@ -191,7 +191,7 @@ func vmRestoreCompleted(vmRestore *snapshotv1.VirtualMachineRestore) bool {
 }
 
 func VmRestoreProgressing(vmRestore *snapshotv1.VirtualMachineRestore) bool {
-	return !vmRestoreCompleted(vmRestore) && !vmRestoreFailed(vmRestore)
+	return !vmRestoreCompleted(vmRestore) && !VmRestoreFailed(vmRestore)
 }
 
 func vmRestoreDeleting(vmRestore *snapshotv1.VirtualMachineRestore) bool {
