@@ -40,11 +40,10 @@ func Images(vmi *v1.VirtualMachineInstance) []diskimg.Image {
 	var images []diskimg.Image
 	for _, volume := range vmi.Spec.Volumes {
 		if hostDisk := volume.HostDisk; shouldCreateImage(hostDisk) {
-			size, _ := hostDisk.Capacity.AsInt64()
 			images = append(images, diskimg.Image{
 				Dir:  GetMountedHostDiskDir(volume.Name),
 				Name: filepath.Base(hostDisk.Path),
-				Size: size,
+				Size: hostDisk.Capacity.Value(),
 			})
 		}
 	}
