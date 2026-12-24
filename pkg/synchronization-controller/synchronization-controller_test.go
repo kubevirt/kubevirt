@@ -49,7 +49,6 @@ import (
 	kvcontroller "kubevirt.io/kubevirt/pkg/controller"
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	syncv1 "kubevirt.io/kubevirt/pkg/synchronizer-com/synchronization/v1"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
@@ -160,7 +159,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 		It("should prefer KubeVirt CR synchronizationAddresses when proxy is enabled", func() {
 			kvStore := cache.NewStore(cache.MetaNamespaceKeyFunc)
 			Expect(kvStore.Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: "kubevirt"},
+				Name: "kubevirt", Namespace: "kubevirt",
 				Status: virtv1.KubeVirtStatus{
 					SynchronizationAddresses: []string{"sync.example.com:443"},
 				},
@@ -183,8 +182,8 @@ var _ = Describe("VMI status synchronization controller", func() {
 		It("should fall through to cross-cluster IP when proxy is enabled but CR has no addresses", func() {
 			kvStore := cache.NewStore(cache.MetaNamespaceKeyFunc)
 			Expect(kvStore.Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: "kubevirt"},
-				Status:     virtv1.KubeVirtStatus{},
+				Name: "kubevirt", Namespace: "kubevirt",
+				Status: virtv1.KubeVirtStatus{},
 			})).To(Succeed())
 			tm := NewMigrationTunnelManager(nil, nil)
 			tm.Initialize("10.0.0.2", "10.0.0.3")
@@ -204,7 +203,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 		It("should ignore KubeVirt CR synchronizationAddresses when proxy is disabled", func() {
 			kvStore := cache.NewStore(cache.MetaNamespaceKeyFunc)
 			Expect(kvStore.Add(&virtv1.KubeVirt{
-				ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: "kubevirt"},
+				Name: "kubevirt", Namespace: "kubevirt",
 				Status: virtv1.KubeVirtStatus{
 					SynchronizationAddresses: []string{"sync.example.com:443"},
 				},
@@ -373,55 +372,39 @@ var _ = Describe("VMI status synchronization controller", func() {
 			Entry("no vmi status and source status", nil, &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node2",
-						},
+						Node: "node2",
 					},
 				},
 			}, "", false),
 			Entry("no vmi status and source status, but vmi not found", nil, &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node2",
-						},
+						Node: "node2",
 					},
 				},
 			}, "not found", true),
 			Entry("sources are different", &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node3",
-						},
+						Node: "node3",
 					},
 				},
 			}, &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node2",
-						},
+						Node: "node2",
 					},
 				},
 			}, "", false),
@@ -444,9 +427,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteStatus := &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 				},
 			}
@@ -485,9 +466,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteStatus := &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 				},
 			}
@@ -516,9 +495,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteStatus := &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "source-node",
-						},
+						Node: "source-node",
 					},
 				},
 				MigrationTransport: virtv1.MigrationTransportUnix,
@@ -717,55 +694,39 @@ var _ = Describe("VMI status synchronization controller", func() {
 			Entry("no vmi status and remote target status", nil, &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node2",
-						},
+						Node: "node2",
 					},
 				},
 			}, "", false),
 			Entry("no vmi status and target status, but vmi not found, patch will fail", nil, &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node2",
-						},
+						Node: "node2",
 					},
 				},
 			}, "not found", true),
 			Entry("target are different", &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node3",
-						},
+						Node: "node3",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 				},
 			}, &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node2",
-						},
+						Node: "node2",
 					},
 					SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 				},
 			}, "", false),
@@ -788,9 +749,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteStatus := &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 				},
 			}
@@ -829,9 +788,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteStatus := &virtv1.VirtualMachineInstanceStatus{
 				MigrationState: &virtv1.VirtualMachineInstanceMigrationState{
 					TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-						VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-							Node: "node1",
-						},
+						Node: "node1",
 					},
 				},
 			}
@@ -952,16 +909,12 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 			It("should error and fail to update target VMI if target VMI doesn't exist", func() {
 				sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: sourceTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: sourceTestMigrationUID,
 				}
 				sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: targetTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: targetTestMigrationUID,
 				}
 				err = controller.vmiInformer.GetStore().Delete(targetVMI)
 				Expect(err).ToNot(HaveOccurred())
@@ -972,16 +925,12 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 			It("should update target VMI source migration from source VMI", func() {
 				sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: sourceTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: sourceTestMigrationUID,
 				}
 				sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: targetTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: targetTestMigrationUID,
 				}
 				err := controller.handleSourceState(context.TODO(), sourceVMI, sourceMigration)
 				Expect(err).ToNot(HaveOccurred())
@@ -1016,16 +965,12 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 			It("should error and fail to update target VMI if source VMI doesn't exist", func() {
 				targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: targetTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: targetTestMigrationUID,
 				}
 				targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: sourceTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: sourceTestMigrationUID,
 				}
 				err = controller.vmiInformer.GetStore().Delete(sourceVMI)
 				Expect(err).ToNot(HaveOccurred())
@@ -1036,16 +981,12 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 			It("should update source VMI target migration from target VMI", func() {
 				targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: targetTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: targetTestMigrationUID,
 				}
 				targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-						MigrationUID: sourceTestMigrationUID,
-					},
+					SyncAddress:  new(localTCPConn.Addr().String()),
+					MigrationUID: sourceTestMigrationUID,
 				}
 				err := controller.handleTargetState(context.TODO(), targetVMI, targetMigration)
 				Expect(err).ToNot(HaveOccurred())
@@ -1057,27 +998,19 @@ var _ = Describe("VMI status synchronization controller", func() {
 			setupConnectedAbortMigration := func() {
 				sourceVMI.Status.MigrationState.MigrationUID = sourceTestMigrationUID
 				sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: sourceTestMigrationUID,
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-					},
+					MigrationUID: sourceTestMigrationUID,
+					SyncAddress:  new(localTCPConn.Addr().String()),
 				}
 				sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: targetTestMigrationUID,
-						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
-					},
+					MigrationUID: targetTestMigrationUID,
+					SyncAddress:  new(localTCPConn.Addr().String()),
 				}
 				targetVMI.Status.MigrationState.MigrationUID = targetTestMigrationUID
 				targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: targetTestMigrationUID,
-					},
+					MigrationUID: targetTestMigrationUID,
 				}
 				targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						SyncAddress: pointer.P(localTCPConn.Addr().String()),
-					},
+					SyncAddress: new(localTCPConn.Addr().String()),
 				}
 				err = controller.vmiInformer.GetStore().Update(sourceVMI)
 				Expect(err).ToNot(HaveOccurred())
@@ -1133,7 +1066,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 				setupConnectedAbortMigration()
 				setSourceAbortCompleted()
 
-				sourceMigration.DeletionTimestamp = pointer.P(metav1.Now())
+				sourceMigration.DeletionTimestamp = new(metav1.Now())
 				err = migrationInformer.GetStore().Update(sourceMigration)
 				Expect(err).ToNot(HaveOccurred())
 
@@ -1148,25 +1081,17 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 		It("should properly update both source and target if both handlers are called", func() {
 			targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: targetTestMigrationUID,
-				},
+				MigrationUID: targetTestMigrationUID,
 			}
 			targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(localTCPConn.Addr().String()),
-				},
+				SyncAddress: new(localTCPConn.Addr().String()),
 			}
 
 			sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: sourceTestMigrationUID,
-				},
+				MigrationUID: sourceTestMigrationUID,
 			}
 			sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(localTCPConn.Addr().String()),
-				},
+				SyncAddress: new(localTCPConn.Addr().String()),
 			}
 			err = controller.vmiInformer.GetStore().Update(targetVMI)
 			Expect(err).ToNot(HaveOccurred())
@@ -1261,24 +1186,16 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 		It("should properly update both source and target if both handlers are called", func() {
 			targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: targetTestMigrationUID,
-				},
+				MigrationUID: targetTestMigrationUID,
 			}
 			targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(localURL),
-				},
+				SyncAddress: new(localURL),
 			}
 			sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: sourceTestMigrationUID,
-				},
+				MigrationUID: sourceTestMigrationUID,
 			}
 			sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(remoteURL),
-				},
+				SyncAddress: new(remoteURL),
 			}
 			By("setting up the clients and informers")
 			err = remoteController.vmiInformer.GetStore().Update(targetVMI)
@@ -1420,14 +1337,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteURL, err := remoteController.getLocalSynchronizationAddress()
 			Expect(err).ToNot(HaveOccurred())
 			targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(remoteURL),
-				},
+				SyncAddress: new(remoteURL),
 			}
 			targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: targetTestMigrationUID,
-				},
+				MigrationUID: targetTestMigrationUID,
 			}
 			_, err = remoteController.client.VirtualMachineInstance(targetVMI.Namespace).Update(context.Background(), targetVMI, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -1452,14 +1365,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 			remoteURL, err := controller.getLocalSynchronizationAddress()
 			Expect(err).ToNot(HaveOccurred())
 			sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(remoteURL),
-				},
+				SyncAddress: new(remoteURL),
 			}
 			sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: sourceTestMigrationUID,
-				},
+				MigrationUID: sourceTestMigrationUID,
 			}
 			_, err = controller.client.VirtualMachineInstance(sourceVMI.Namespace).Update(context.Background(), sourceVMI, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -1482,24 +1391,16 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 		It("should cancel remote migration", func() {
 			targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: targetTestMigrationUID,
-				},
+				MigrationUID: targetTestMigrationUID,
 			}
 			targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(localURL),
-				},
+				SyncAddress: new(localURL),
 			}
 			sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: sourceTestMigrationUID,
-				},
+				MigrationUID: sourceTestMigrationUID,
 			}
 			sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(remoteURL),
-				},
+				SyncAddress: new(remoteURL),
 			}
 			By("setting up the clients and informers")
 			err = remoteController.vmiInformer.GetStore().Update(targetVMI)
@@ -1510,7 +1411,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			Expect(err).ToNot(HaveOccurred())
 			_, err = controller.client.VirtualMachineInstance(sourceVMI.Namespace).Update(context.Background(), sourceVMI, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
-			targetMigration.DeletionTimestamp = pointer.P(metav1.Now())
+			targetMigration.DeletionTimestamp = new(metav1.Now())
 			err = remoteController.migrationInformer.GetStore().Update(targetMigration)
 			Expect(err).ToNot(HaveOccurred())
 
@@ -1526,14 +1427,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 				MigrationUID:   sourceTestMigrationUID,
 				AbortRequested: true,
 				SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: sourceTestMigrationUID,
-					},
+					MigrationUID: sourceTestMigrationUID,
 				},
 				TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: targetTestMigrationUID,
-					},
+					MigrationUID: targetTestMigrationUID,
 				},
 			}
 			Expect(needsOrphanSourceAbortSync(sourceVMI)).To(BeFalse())
@@ -1541,24 +1438,16 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 		It("should request source cancel when target migration is deleted", func() {
 			targetVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: targetTestMigrationUID,
-				},
+				MigrationUID: targetTestMigrationUID,
 			}
 			targetVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(localURL),
-				},
+				SyncAddress: new(localURL),
 			}
 			sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					MigrationUID: sourceTestMigrationUID,
-				},
+				MigrationUID: sourceTestMigrationUID,
 			}
 			sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
-				VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-					SyncAddress: pointer.P(remoteURL),
-				},
+				SyncAddress: new(remoteURL),
 			}
 			err = remoteController.vmiInformer.GetStore().Update(targetVMI)
 			Expect(err).ToNot(HaveOccurred())
@@ -1569,7 +1458,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 			_, err = controller.client.VirtualMachineInstance(sourceVMI.Namespace).Update(context.Background(), sourceVMI, metav1.UpdateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
-			targetMigration.DeletionTimestamp = pointer.P(metav1.Now())
+			targetMigration.DeletionTimestamp = new(metav1.Now())
 			err = remoteController.migrationInformer.GetStore().Update(targetMigration)
 			Expect(err).ToNot(HaveOccurred())
 
@@ -1590,14 +1479,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 						AbortRequested: true,
 						EndTimestamp:   &endTimestamp,
 						SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-							VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-								MigrationUID: sourceTestMigrationUID,
-							},
+							MigrationUID: sourceTestMigrationUID,
 						},
 						TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-							VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-								MigrationUID: targetTestMigrationUID,
-							},
+							MigrationUID: targetTestMigrationUID,
 						},
 					},
 				},
@@ -1612,14 +1497,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 						MigrationUID:   sourceTestMigrationUID,
 						AbortRequested: true,
 						SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-							VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-								MigrationUID: sourceTestMigrationUID,
-							},
+							MigrationUID: sourceTestMigrationUID,
 						},
 						TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-							VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-								MigrationUID: targetTestMigrationUID,
-							},
+							MigrationUID: targetTestMigrationUID,
 						},
 					},
 				},
@@ -1636,14 +1517,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 						AbortRequested: true,
 						EndTimestamp:   &endTimestamp,
 						SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-							VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-								MigrationUID: sourceTestMigrationUID,
-							},
+							MigrationUID: sourceTestMigrationUID,
 						},
 						TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-							VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-								MigrationUID: targetTestMigrationUID,
-							},
+							MigrationUID: targetTestMigrationUID,
 						},
 					},
 				},
@@ -1660,14 +1537,10 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 			migrationState := &virtv1.VirtualMachineInstanceMigrationState{
 				SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: sourceTestMigrationUID,
-					},
+					MigrationUID: sourceTestMigrationUID,
 				},
 				TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						MigrationUID: targetTestMigrationUID,
-					},
+					MigrationUID: targetTestMigrationUID,
 				},
 			}
 
@@ -1693,10 +1566,8 @@ var _ = Describe("VMI status synchronization controller", func() {
 				AbortStatus:    virtv1.MigrationAbortSucceeded,
 				FailureReason:  "Live migration has been aborted",
 				SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						Node: "node03",
-						Pod:  "source-pod",
-					},
+					Node: "node03",
+					Pod:  "source-pod",
 				},
 			}
 
@@ -1723,9 +1594,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 				Completed:      true,
 				AbortStatus:    virtv1.MigrationAbortSucceeded,
 				SourceState: &virtv1.VirtualMachineInstanceMigrationSourceState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						Node: "node03",
-					},
+					Node: "node03",
 				},
 			}
 
@@ -1753,10 +1622,8 @@ var _ = Describe("VMI status synchronization controller", func() {
 				Completed:    false,
 				Failed:       false,
 				TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						Node: "node02",
-						Pod:  "target-pod",
-					},
+					Node:           "node02",
+					Pod:            "target-pod",
 					DomainDetected: true,
 				},
 			}
@@ -1782,9 +1649,7 @@ var _ = Describe("VMI status synchronization controller", func() {
 				Completed:    false,
 				Failed:       true,
 				TargetState: &virtv1.VirtualMachineInstanceMigrationTargetState{
-					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
-						Node: "node02",
-					},
+					Node: "node02",
 				},
 			}
 
@@ -2573,11 +2438,9 @@ var _ = Describe("VMI status synchronization controller", func() {
 
 func createSourceMigration(migrationID, vmiName, connectionURL, namespace string) *virtv1.VirtualMachineInstanceMigration {
 	return &virtv1.VirtualMachineInstanceMigration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      sourceTestMigrationName,
-			Namespace: namespace,
-			UID:       sourceTestMigrationUID,
-		},
+		Name:      sourceTestMigrationName,
+		Namespace: namespace,
+		UID:       sourceTestMigrationUID,
 		Spec: virtv1.VirtualMachineInstanceMigrationSpec{
 			SendTo: &virtv1.VirtualMachineInstanceMigrationSource{
 				MigrationID: migrationID,
@@ -2590,11 +2453,9 @@ func createSourceMigration(migrationID, vmiName, connectionURL, namespace string
 
 func createTargetMigration(migrationID, vmiName, namespace string) *virtv1.VirtualMachineInstanceMigration {
 	return &virtv1.VirtualMachineInstanceMigration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      targetTestMigrationName,
-			Namespace: namespace,
-			UID:       targetTestMigrationUID,
-		},
+		Name:      targetTestMigrationName,
+		Namespace: namespace,
+		UID:       targetTestMigrationUID,
 		Spec: virtv1.VirtualMachineInstanceMigrationSpec{
 			Receive: &virtv1.VirtualMachineInstanceMigrationTarget{
 				MigrationID: migrationID,

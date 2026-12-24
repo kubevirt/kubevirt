@@ -446,19 +446,19 @@ func (s *SynchronizationController) setupSourceProxiesFromTarget(
 	return nil
 }
 
-func (s *SynchronizationController) addVmiFunc(addObj interface{}) {
+func (s *SynchronizationController) addVmiFunc(addObj any) {
 	s.enqueueVirtualMachineInstance(addObj)
 }
 
-func (s *SynchronizationController) deleteVmiFunc(addObj interface{}) {
+func (s *SynchronizationController) deleteVmiFunc(addObj any) {
 	s.enqueueVirtualMachineInstance(addObj)
 }
 
-func (s *SynchronizationController) updateVmiFunc(_, curr interface{}) {
+func (s *SynchronizationController) updateVmiFunc(_, curr any) {
 	s.enqueueVirtualMachineInstance(curr)
 }
 
-func (s *SynchronizationController) enqueueVirtualMachineInstance(obj interface{}) {
+func (s *SynchronizationController) enqueueVirtualMachineInstance(obj any) {
 	vmi, ok := obj.(*virtv1.VirtualMachineInstance)
 	if ok {
 		key, err := controller.KeyFunc(vmi)
@@ -470,11 +470,11 @@ func (s *SynchronizationController) enqueueVirtualMachineInstance(obj interface{
 	}
 }
 
-func (s *SynchronizationController) addMigrationFunc(addObj interface{}) {
+func (s *SynchronizationController) addMigrationFunc(addObj any) {
 	s.enqueueVirtualMachineInstanceFromMigration(addObj)
 }
 
-func (s *SynchronizationController) deleteMigrationFunc(delObj interface{}) {
+func (s *SynchronizationController) deleteMigrationFunc(delObj any) {
 	// Clean up any synchronization connections in the map.
 	s.enqueueVirtualMachineInstanceFromMigration(delObj)
 	// Close any connections associated with this migration.
@@ -533,11 +533,11 @@ func (s *SynchronizationController) closeConnectionForMigrationID(syncMap *sync.
 	return nil
 }
 
-func (s *SynchronizationController) updateMigrationFunc(_, curr interface{}) {
+func (s *SynchronizationController) updateMigrationFunc(_, curr any) {
 	s.enqueueVirtualMachineInstanceFromMigration(curr)
 }
 
-func (s *SynchronizationController) enqueueVirtualMachineInstanceFromMigration(obj interface{}) {
+func (s *SynchronizationController) enqueueVirtualMachineInstanceFromMigration(obj any) {
 	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
 	if ok {
 		key := controller.NamespacedKey(migration.Namespace, migration.Spec.VMIName)
@@ -568,7 +568,7 @@ func (s *SynchronizationController) Run(threadiness int, stopCh <-chan struct{})
 	cache.WaitForCacheSync(stopCh, s.hasSynced)
 
 	// Start the actual work
-	for i := 0; i < threadiness; i++ {
+	for range threadiness {
 		go wait.Until(func() { s.runWorker(runCtx) }, time.Second, stopCh)
 	}
 	go wait.Until(s.runConnectionCleanup, 5*time.Second, stopCh)
@@ -610,7 +610,7 @@ func (s *SynchronizationController) closeConnections() {
 	}
 }
 
-func closeMapConnections(k, obj interface{}) bool {
+func closeMapConnections(k, obj any) bool {
 	outboundConnection, ok := obj.(*SynchronizationConnection)
 	if ok && outboundConnection != nil {
 		log.Log.V(1).Infof("closing connection for migration ID: %s", outboundConnection.migrationID)
@@ -1923,7 +1923,7 @@ func patchMigrationStateField[T any](patchSet *patch.PatchSet, field string, ori
 	}
 }
 
-func indexByActiveVmiName(obj interface{}) ([]string, error) {
+func indexByActiveVmiName(obj any) ([]string, error) {
 	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
 	if !ok {
 		return nil, nil
@@ -1931,7 +1931,7 @@ func indexByActiveVmiName(obj interface{}) ([]string, error) {
 	return []string{migration.Spec.VMIName}, nil
 }
 
-func indexByTargetMigrationID(obj interface{}) ([]string, error) {
+func indexByTargetMigrationID(obj any) ([]string, error) {
 	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
 	if !ok {
 		return nil, nil
@@ -1942,7 +1942,7 @@ func indexByTargetMigrationID(obj interface{}) ([]string, error) {
 	return []string{}, nil
 }
 
-func indexBySourceMigrationID(obj interface{}) ([]string, error) {
+func indexBySourceMigrationID(obj any) ([]string, error) {
 	migration, ok := obj.(*virtv1.VirtualMachineInstanceMigration)
 	if !ok {
 		return nil, nil
@@ -2039,7 +2039,7 @@ func copyCommonLegacyFields(targetMigrationState, sourceMigrationState *virtv1.V
 }
 
 func (s *SynchronizationController) runConnectionCleanup() {
-	s.failedCloseConnections.Range(func(k, v interface{}) bool {
+	s.failedCloseConnections.Range(func(k, v any) bool {
 		retryCount, ok := v.(int)
 		if !ok {
 			log.Log.Warningf("invalid retry count type during connection cleanup: %v", v)
