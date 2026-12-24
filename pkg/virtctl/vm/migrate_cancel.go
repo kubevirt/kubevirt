@@ -66,7 +66,7 @@ func migrateCancelRun(cmd *cobra.Command, args []string) error {
 
 func migrateCancel(ctx context.Context, virtClient kubecli.KubevirtClient, vmiName string, namespace string) error {
 	// get a list of migrations for vmiName (use LabelSelector filter)
-	labelSelector := fmt.Sprintf("%s==%s", v1.MigrationSelectorLabel, vmiName)
+	labelSelector := fmt.Sprintf("%s==%s", v1.MigrationSelectorLabel, v1.MigrationSelectorValue(vmiName))
 	migrations, err := virtClient.VirtualMachineInstanceMigration(namespace).List(ctx, metav1.ListOptions{
 		LabelSelector: labelSelector})
 	if err != nil {
