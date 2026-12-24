@@ -213,6 +213,13 @@ var _ = Describe("create clone", func() {
 			}
 		})
 
+		It("should accept a colon-separated MAC address", func() {
+			flags := addFlag(getSourceNameFlags(), virtctlclone.NewMacAddressesFlag, "interface0:02:00:00:00:00:01")
+			cloneObj, err := newCommand(flags...)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(cloneObj.Spec.NewMacAddresses).To(HaveKeyWithValue("interface0", "02:00:00:00:00:01"))
+		})
+
 		DescribeTable("with invalid arguments", func(interfaceName, newMacAddress string) {
 			flags := getSourceNameFlags()
 			flags = addFlag(flags, virtctlclone.NewMacAddressesFlag, fmt.Sprintf(newMacAddressValueFmt, interfaceName, newMacAddress))
