@@ -495,25 +495,33 @@ func (c *Controller) syncVolumesUpdate(vmi *virtv1.VirtualMachineInstance) {
 }
 
 func (c *Controller) requireVolumesUpdate(vmi *virtv1.VirtualMachineInstance) bool {
-	if len(vmi.Status.MigratedVolumes) < 1 {
+	migrated := vmi.Status.MigratedVolumes
+	if len(migrated) == 0 {
 		return false
 	}
 	if controller.NewVirtualMachineInstanceConditionManager().HasCondition(vmi, virtv1.VirtualMachineInstanceVolumesChange) {
 		return false
 	}
-	migVolsMap := make(map[string]string)
-	for _, v := range vmi.Status.MigratedVolumes {
-		migVolsMap[v.SourcePVCInfo.ClaimName] = v.DestinationPVCInfo.ClaimName
-	}
-	for _, v := range vmi.Spec.Volumes {
-		claim := storagetypes.PVCNameFromVirtVolume(&v)
-		if claim == "" {
-			continue
+
+	// Wait until every migrating volume references its destination.
+	claims := storagetypes.GetPVCsFromVolumes(vmi.Spec.Volumes)
+	for _, mv := range migrated {
+		src, dst := mv.SourcePVCInfo, mv.DestinationPVCInfo
+		if mv.VolumeName == "" || src == nil || dst == nil {
+			return false
 		}
-		if _, ok := migVolsMap[claim]; !ok {
-			return true
+		if src.ClaimName == "" || dst.ClaimName == "" {
+			return false
+		}
+		// Decentralized migration initially records the same claim as both source
+		// and destination on the source VMI. This must not trigger a volume update.
+		if src.ClaimName == dst.ClaimName {
+			return false
+		}
+		if claim, ok := claims[mv.VolumeName]; !ok || claim != dst.ClaimName {
+			return false
 		}
 	}
 
-	return false
+	return true
 }
