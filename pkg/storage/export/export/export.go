@@ -645,6 +645,19 @@ func (ctrl *VMExportController) updateVMExport(vmExport *exportv1.VirtualMachine
 	return 0, nil
 }
 
+// expireWithoutPod deletes an export past its TTL, or queues it for when the TTL is reached.
+func (ctrl *VMExportController) expireWithoutPod(vmExport *exportv1.VirtualMachineExport) error {
+	if remaining := time.Until(getExpirationTime(vmExport)); remaining > 0 {
+		ctrl.vmExportQueue.AddAfter(controller.NamespacedKey(vmExport.Namespace, vmExport.Name), remaining)
+		return nil
+	}
+	err := ctrl.Client.VirtualMachineExport(vmExport.Namespace).Delete(context.Background(), vmExport.Name, metav1.DeleteOptions{})
+	if k8serrors.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
 func (ctrl *VMExportController) handleSource(vmExport *exportv1.VirtualMachineExport, source exportSource) (time.Duration, error) {
 	service, err := ctrl.getOrCreateExportService(vmExport)
 	if err != nil {
@@ -658,6 +671,13 @@ func (ctrl *VMExportController) handleSource(vmExport *exportv1.VirtualMachineEx
 	// Update the status even on failure, so the export does not stay empty.
 	pod, podErr := ctrl.manageExporterPod(vmExport, service, source)
 	requeue, statusErr := ctrl.updateStatus(vmExport, pod, service, source, podErr)
+	// checkPod applies the TTL to an export that has an exporter pod, this covers the others.
+	// An offline push has no deadline.
+	if pod == nil && !isOfflinePushSource(source) && !vmExport.CreationTimestamp.IsZero() {
+		if err := ctrl.expireWithoutPod(vmExport); err != nil {
+			return 0, errors.Join(podErr, statusErr, err)
+		}
+	}
 	if podErr != nil {
 		return 0, errors.Join(podErr, statusErr)
 	}
