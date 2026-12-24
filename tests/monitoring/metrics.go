@@ -303,14 +303,14 @@ func fetchPrometheusMetrics(virtClient kubecli.KubevirtClient, query string) *li
 func setupSharedVM(virtClient kubecli.KubevirtClient) *v1.VirtualMachine {
 	vmDiskPVC := "test-vm-pvc"
 	dv := libstorage.CreateBlankFSDataVolume(vmDiskPVC, testsuite.GetTestNamespace(nil), "512Mi", nil)
-	iface := *v1.DefaultMasqueradeNetworkInterface()
+	iface := libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())
 
 	vmi := libvmifact.NewFedora(
 		libvmi.WithNamespace(testsuite.GetTestNamespace(nil)),
 		libvmi.WithMemoryLimit(libvmifact.FedoraMemory),
 		libvmi.WithDataVolume("testdisk", dv.Name),
 		libvmi.WithInterface(iface),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithLabel("vm.kubevirt.io/test", "test-vm-labels"),
 	)
 

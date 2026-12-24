@@ -95,8 +95,8 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 		BeforeEach(func() {
 			By("Creating a VM")
 			vmi := libvmifact.NewAlpineWithTestTooling(
-				libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			hotPluggedVM = libvmi.NewVirtualMachine(vmi, libvmi.WithRunStrategy(v1.RunStrategyAlways))
 			var err error
@@ -185,8 +185,8 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			anotherVmi := libvmifact.NewFedora(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithInterface(libvmi.NewInterface(ifaceName, libvmi.WithBridgeBinding())),
 				libvmi.WithNetwork(libvmi.MultusNetwork(ifaceName, nadName)),
 				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
@@ -243,7 +243,7 @@ var _ = Describe(SIG("bridge nic-hotplug", Serial, func() {
 				return hotPluggedVMI.Spec.Networks
 			}, 30*time.Second).Should(
 				ConsistOf(
-					*v1.DefaultPodNetwork(),
+					*libvmi.PodNetwork("default"),
 					v1.Network{
 						Name: secondHotpluggedIfaceName,
 						Multus: &v1.MultusNetwork{

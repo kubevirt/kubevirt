@@ -238,9 +238,9 @@ var istioTests = func(vmType VMType) {
 
 			BeforeEach(func() {
 				bastionVMI = libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						"default", libvmi.WithMasqueradeBinding(),
 					)),
 				)
 
@@ -351,9 +351,9 @@ var istioTests = func(vmType VMType) {
 				networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 
 				serverVMI = libvmifact.NewAlpineWithTestTooling(
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+						"default", libvmi.WithMasqueradeBinding(),
 					)),
 					libvmi.WithLabel("version", "v1"),
 					libvmi.WithLabel(vmiAppSelectorKey, vmiServerAppSelectorValue),
@@ -563,9 +563,9 @@ const cloudInitSSHUserData = "#cloud-config\nssh_pwauth: true\n"
 func createMasqueradeVM(ports []v1.Port) *v1.VirtualMachineInstance {
 	networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 	vmi := libvmifact.NewAlpineWithTestTooling(
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithInterface(libvmi.NewInterface(
-			v1.DefaultPodNetwork().Name,
+			"default",
 			libvmi.WithMasqueradeBinding(),
 			libvmi.WithPorts(ports...),
 		)),
@@ -581,10 +581,10 @@ func createMasqueradeVM(ports []v1.Port) *v1.VirtualMachineInstance {
 
 func createPasstVM(ports []v1.Port) *v1.VirtualMachineInstance {
 	passtIface := libvmi.NewInterface(
-		v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(ports...),
+		"default", libvmi.WithPasstBinding(), libvmi.WithPorts(ports...),
 	)
 	vmi := libvmifact.NewAlpineWithTestTooling(
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithInterface(passtIface),
 		libvmi.WithLabel(vmiAppSelectorKey, vmiAppSelectorValue),
 		libvmi.WithAnnotation(istio.InjectSidecarAnnotation, "true"),

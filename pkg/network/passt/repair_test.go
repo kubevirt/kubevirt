@@ -39,8 +39,8 @@ var _ = Describe("Passt Repair Handler", func() {
 		var vmi *v1.VirtualMachineInstance
 		BeforeEach(func() {
 			vmi = libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 		})
 
@@ -80,15 +80,15 @@ var _ = Describe("Passt Repair Handler", func() {
 	},
 		Entry("When an iface is connected to pod network using passt binding",
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 		),
 		Entry("When an iface is connected to Multus default network using passt binding",
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
 				libvmi.WithNetwork(&v1.Network{
-					Name: v1.DefaultPodNetwork().Name,
+					Name: "default",
 					Multus: &v1.MultusNetwork{
 						NetworkName: "alternative",
 						Default:     true,
@@ -115,15 +115,15 @@ var _ = Describe("Passt Repair Handler", func() {
 	},
 		Entry("When an iface is connected to pod network using passt binding",
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 		),
 		Entry("When an iface is connected to Multus default network using passt binding",
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
 				libvmi.WithNetwork(&v1.Network{
-					Name: v1.DefaultPodNetwork().Name,
+					Name: "default",
 					Multus: &v1.MultusNetwork{
 						NetworkName: "alternative",
 						Default:     true,
@@ -134,8 +134,8 @@ var _ = Describe("Passt Repair Handler", func() {
 	)
 
 	vmi := libvmi.New(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 
 	expectedError := errors.New("test function error")
@@ -181,8 +181,8 @@ var _ = Describe("Passt Repair Handler", func() {
 
 	It("Should not run HandleMigrationSource because it is already running", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		passtRepairCalledCounter := 0
@@ -210,8 +210,8 @@ var _ = Describe("Passt Repair Handler", func() {
 		}
 
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		handler := passt.NewRepairManagerWithOptions(

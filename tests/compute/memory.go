@@ -51,8 +51,8 @@ const (
 var _ = Describe(SIG("VMI memory", decorators.WgS390x, func() {
 	It("should opt out of mergeable guest RAM when annotated", func() {
 		vmi := libvmifact.NewGuestless(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithMemoryRequest(guestMemoryRequest),
 			libvmi.WithAnnotation(v1.MergeableMemory, "false"),
 		)

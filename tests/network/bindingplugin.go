@@ -76,13 +76,13 @@ var _ = Describe(SIG("network binding plugin", Serial, decorators.NetCustomBindi
 				macAddress = "02:00:00:00:00:02"
 			)
 			passtIface := libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name,
+				"default",
 				libvmi.WithBindingPlugin(v1.PluginBinding{Name: "passt"}),
 				libvmi.WithMac(macAddress),
 			)
 			vmi := libvmifact.NewAlpineWithTestTooling(
 				libvmi.WithInterface(passtIface),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 
 			var err error
@@ -179,7 +179,7 @@ var _ = Describe(SIG("network binding plugin", Serial, decorators.NetCustomBindi
 			)
 			vmi = libvmifact.NewAlpineWithTestTooling(
 				libvmi.WithInterface(primaryIface),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 
 			namespace := testsuite.GetTestNamespace(nil)

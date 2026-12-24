@@ -26,6 +26,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	k8sv1 "k8s.io/api/core/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -50,9 +51,9 @@ var _ = Describe("IsRestartRequired", func() {
 			libvmi.New(libvmi.WithAutoAttachPodInterface(false))),
 		Entry("With interfaces and networks",
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, secondaryNADName1)),
 			),
 		),
@@ -66,8 +67,8 @@ var _ = Describe("IsRestartRequired", func() {
 
 	It("should not require restart when networks are added", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 		vm := libvmi.NewVirtualMachine(vmi).DeepCopy()
 
@@ -113,8 +114,8 @@ var _ = Describe("IsRestartRequired", func() {
 
 	It("should not require restart when secondary NICs are hotplugged", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		vm := libvmi.NewVirtualMachine(vmi).DeepCopy()
@@ -141,10 +142,10 @@ var _ = Describe("IsRestartRequired", func() {
 
 	It("should not require restart when interfaces or networks order is changed", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName2, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, secondaryNADName1)),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName2, secondaryNADName2)),
 		)
@@ -166,7 +167,7 @@ var _ = Describe("IsRestartRequired", func() {
 		)
 
 		vm := libvmi.NewVirtualMachine(vmi).DeepCopy()
-		vm.Spec.Template.Spec.Domain.Devices.Interfaces[0] = libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())
+		vm.Spec.Template.Spec.Domain.Devices.Interfaces[0] = libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())
 
 		Expect(vmliveupdate.IsRestartRequired(vm, vmi)).To(BeTrue())
 	})
@@ -176,7 +177,7 @@ var _ = Describe("IsRestartRequired", func() {
 		desired v1.Network,
 	) {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithNetwork(&current),
 		)
 
@@ -185,10 +186,10 @@ var _ = Describe("IsRestartRequired", func() {
 
 		Expect(vmliveupdate.IsRestartRequired(vm, vmi)).To(BeTrue())
 	},
-		Entry("From Pod to Multus", *v1.DefaultPodNetwork(),
+		Entry("From Pod to Multus", *libvmi.PodNetwork("default"),
 			*libvmi.MultusNetwork("default", secondaryNADName1)),
 		Entry("From Multus to Pod", *libvmi.MultusNetwork("default", secondaryNADName1),
-			*v1.DefaultPodNetwork()),
+			*libvmi.PodNetwork("default")),
 	)
 
 	DescribeTable("should set restart requirement for NAD name changes based on migratability",
@@ -215,9 +216,9 @@ var _ = Describe("IsRestartRequired", func() {
 
 	It("Should require restart when interfaces and networks are removed", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, secondaryNADName1)),
 		)
 
@@ -233,8 +234,8 @@ var _ = Describe("IsRestartRequired", func() {
 
 		vm := libvmi.NewVirtualMachine(
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 		)
 
@@ -243,9 +244,9 @@ var _ = Describe("IsRestartRequired", func() {
 
 	It("should require restart when a DRA network is added", func() {
 		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface("dra-net", libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.DRANetwork("dra-net", "claim1", "vf")),
 		)
 

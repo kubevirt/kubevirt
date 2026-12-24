@@ -64,8 +64,8 @@ var _ = Describe(SIG("[crit:high][vendor:cnv-qe@redhat.com][level:component]", d
 					libnet.SkipWhenClusterNotSupportIpv4()
 
 					vmiOptions = []libvmi.Option{
-						libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					}
 				}
 
@@ -115,8 +115,8 @@ var _ = Describe(SIG("[crit:high][vendor:cnv-qe@redhat.com][level:component]", d
 				libnet.SkipWhenClusterNotSupportIpv4()
 
 				bridgeVMI := libvmifact.NewFedora(
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				)
 
 				By("creating a VMI with bridged network on a node")

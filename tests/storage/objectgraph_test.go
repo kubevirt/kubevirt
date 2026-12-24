@@ -81,8 +81,8 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 			By("Creating a VM with dependencies")
 			vm = libvmi.NewVirtualMachine(
 				libvmi.New(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithPersistentVolumeClaim("disk0", pvc.Name),
 					libvmi.WithAccessCredentialUserPassword(secret.Name),
 					libvmi.WithMemoryRequest("100M"),
@@ -273,8 +273,8 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 			By("Creating and starting a VMI")
 			vmi = libvmi.New(
 				libvmi.WithMemoryRequest("128Mi"),
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			var err error
 			vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(context.Background(), vmi, metav1.CreateOptions{})
@@ -314,8 +314,8 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 			By("Creating a VM with instance type")
 			vm = libvmi.NewVirtualMachine(
 				libvmi.New(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				),
 			)
 

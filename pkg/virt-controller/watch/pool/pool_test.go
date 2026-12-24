@@ -42,6 +42,7 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 	"k8s.io/client-go/tools/cache"
 	"k8s.io/client-go/tools/record"
+
 	cdiv1fake "kubevirt.io/client-go/containerizeddataimporter/fake"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -1554,7 +1555,7 @@ func PoolFromVM(name string, vm *v1.VirtualMachine, replicas int32) *poolv1.Virt
 func DefaultPool(replicas int32) (*poolv1.VirtualMachinePool, *v1.VirtualMachine) {
 	vmi := libvmi.New(
 		libvmi.WithNamespace(k8sv1.NamespaceDefault),
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 	)
 	vm := libvmi.NewVirtualMachine(vmi)
 	vm.Labels = map[string]string{}

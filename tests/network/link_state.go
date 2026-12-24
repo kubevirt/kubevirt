@@ -30,6 +30,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
@@ -74,7 +75,7 @@ var _ = Describe(SIG("interface state up/down", decorators.WgS390x, func() {
 				MacAddress: mac1.String(),
 				State:      v1.InterfaceStateLinkUp,
 			}),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithInterface(v1.Interface{
 				Name:       secondary2LogicalNetName,
 				Bridge:     &v1.InterfaceBridge{},
@@ -152,7 +153,7 @@ var _ = Describe(SIG("interface state up/down", decorators.WgS390x, func() {
 				MacAddress: mac1.String(),
 				State:      v1.InterfaceStateLinkDown,
 			}),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithInterface(v1.Interface{
 				Name:       secondary2LogicalNetName,
 				Bridge:     &v1.InterfaceBridge{},

@@ -31,10 +31,10 @@ import (
 
 func ConformancePodNetworkInterface(ports ...v1.Port) v1.Interface {
 	if flags.PrimaryNetworkBindingPlugin == "" {
-		return libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(), libvmi.WithPorts(ports...))
+		return libvmi.NewInterface("default", libvmi.WithMasqueradeBinding(), libvmi.WithPorts(ports...))
 	}
 	return libvmi.NewInterface(
-		v1.DefaultPodNetwork().Name,
+		"default",
 		libvmi.WithBindingPlugin(v1.PluginBinding{Name: flags.PrimaryNetworkBindingPlugin}),
 		libvmi.WithPorts(ports...),
 	)
@@ -43,8 +43,8 @@ func ConformancePodNetworkInterface(ports ...v1.Port) v1.Interface {
 func WithMasqueradeNetworking(ports ...v1.Port) libvmi.Option {
 	networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 	return func(vmi *v1.VirtualMachineInstance) {
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(), libvmi.WithPorts(ports...)))(vmi)
-		libvmi.WithNetwork(v1.DefaultPodNetwork())(vmi)
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding(), libvmi.WithPorts(ports...)))(vmi)
+		libvmi.WithNetwork(libvmi.PodNetwork("default"))(vmi)
 		libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData))(vmi)
 	}
 }
