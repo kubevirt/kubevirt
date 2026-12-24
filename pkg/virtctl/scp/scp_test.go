@@ -9,15 +9,17 @@ import (
 )
 
 var _ = Describe("SCP", func() {
-	DescribeTable("ParseTarget", func(arg0, arg1 string, expLocal *scp.LocalArgument, expRemote *scp.RemoteArgument, expToRemote bool) {
-		local, remote, toRemote, err := scp.ParseTarget(arg0, arg1)
+	DescribeTable("ParseTarget", func(
+		goos, arg0, arg1 string, expLocal *scp.LocalArgument, expRemote *scp.RemoteArgument, expToRemote bool,
+	) {
+		local, remote, toRemote, err := scp.ParseTarget(arg0, arg1, goos)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(local).To(Equal(expLocal))
 		Expect(remote).To(Equal(expRemote))
 		Expect(toRemote).To(Equal(expToRemote))
 	},
 		Entry("copy to remote location",
-			"myfile.yaml", "cirros@vmi/remote/mynamespace:myfile.yaml",
+			"linux", "myfile.yaml", "cirros@vmi/remote/mynamespace:myfile.yaml",
 			&scp.LocalArgument{Path: "myfile.yaml"},
 			&scp.RemoteArgument{
 				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
@@ -25,26 +27,75 @@ var _ = Describe("SCP", func() {
 			true,
 		),
 		Entry("copy from remote location",
-			"cirros@vmi/remote/mynamespace:myfile.yaml", "myfile.yaml",
+			"linux", "cirros@vmi/remote/mynamespace:myfile.yaml", "myfile.yaml",
 			&scp.LocalArgument{Path: "myfile.yaml"},
 			&scp.RemoteArgument{
 				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
 			},
 			false,
 		),
+		Entry("copy to remote location on Windows from a path with backslashes",
+			"windows", `C:\Users\cirros\myfile.yaml`, "cirros@vmi/remote/mynamespace:myfile.yaml",
+			&scp.LocalArgument{Path: `C:\Users\cirros\myfile.yaml`},
+			&scp.RemoteArgument{
+				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
+			},
+			true,
+		),
+		Entry("copy to remote location on Windows from a path with forward slashes",
+			"windows", "c:/Users/cirros/myfile.yaml", "cirros@vmi/remote/mynamespace:myfile.yaml",
+			&scp.LocalArgument{Path: "c:/Users/cirros/myfile.yaml"},
+			&scp.RemoteArgument{
+				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
+			},
+			true,
+		),
+		Entry("copy to remote location on Windows from a drive-relative path",
+			"windows", "D:myfile.yaml", "cirros@vmi/remote/mynamespace:myfile.yaml",
+			&scp.LocalArgument{Path: "D:myfile.yaml"},
+			&scp.RemoteArgument{
+				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
+			},
+			true,
+		),
+		Entry("copy from remote location on Windows to a path with backslashes",
+			"windows", "cirros@vmi/remote/mynamespace:myfile.yaml", `C:\Users\cirros\`,
+			&scp.LocalArgument{Path: `C:\Users\cirros\`},
+			&scp.RemoteArgument{
+				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
+			},
+			false,
+		),
+		Entry("copy to remote location on Windows from a relative path",
+			"windows", "myfile.yaml", "cirros@vmi/remote/mynamespace:myfile.yaml",
+			&scp.LocalArgument{Path: "myfile.yaml"},
+			&scp.RemoteArgument{
+				Kind: "vmi", Namespace: "mynamespace", Name: "remote", Username: "cirros", Path: "myfile.yaml",
+			},
+			true,
+		),
 	)
 
-	DescribeTable("ParseTarget should fail", func(arg0, arg1, expectedError string) {
-		_, _, _, err := scp.ParseTarget(arg0, arg1)
+	DescribeTable("ParseTarget should fail", func(goos, arg0, arg1, expectedError string) {
+		_, _, _, err := scp.ParseTarget(arg0, arg1, goos)
 		Expect(err).To(MatchError(expectedError))
 	},
 		Entry("when two local locations are specified",
-			"myfile.yaml", "otherfile.yaml",
+			"linux", "myfile.yaml", "otherfile.yaml",
 			"none of the two provided locations seems to be a remote location: \"myfile.yaml\" to \"otherfile.yaml\"",
 		),
 		Entry("when two remote locations are specified",
-			"remotenode:myfile.yaml", "othernode:otherfile.yaml",
+			"linux", "remotenode:myfile.yaml", "othernode:otherfile.yaml",
 			"copying from a remote location to another remote location is not supported: \"remotenode:myfile.yaml\" to \"othernode:otherfile.yaml\"",
+		),
+		Entry("when two local paths with drive letters are specified on Windows",
+			"windows", `C:\myfile.yaml`, `D:\otherfile.yaml`,
+			`none of the two provided locations seems to be a remote location: "C:\\myfile.yaml" to "D:\\otherfile.yaml"`,
+		),
+		Entry("when a path with a drive letter is specified on Linux, where it is not a local path",
+			"linux", "C:/myfile.yaml", "cirros@vmi/remote/mynamespace:myfile.yaml",
+			`copying from a remote location to another remote location is not supported: `+
+				`"C:/myfile.yaml" to "cirros@vmi/remote/mynamespace:myfile.yaml"`,
 		),
 	)
 
