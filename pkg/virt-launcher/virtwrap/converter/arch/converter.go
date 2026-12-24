@@ -33,6 +33,8 @@ type Converter interface {
 	SCSIControllerModel(virtioModel string) string
 	DefaultVideoModel() string
 	IsUSBNeeded(vmi *v1.VirtualMachineInstance) bool
+	// An empty bus means that input device is not added by default.
+	DefaultInputDeviceBuses() (tabletBus, keyboardBus v1.InputBus)
 	SupportCPUHotplug() bool
 	IsSMBiosNeeded() bool
 	HasVMPort() bool

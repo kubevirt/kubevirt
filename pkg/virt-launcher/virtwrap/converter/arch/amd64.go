@@ -65,6 +65,10 @@ func (converterAMD64) IsUSBNeeded(vmi *v1.VirtualMachineInstance) bool {
 	return false
 }
 
+func (converterAMD64) DefaultInputDeviceBuses() (tabletBus, keyboardBus v1.InputBus) {
+	return "", ""
+}
+
 func (converterAMD64) SupportCPUHotplug() bool {
 	return true
 }
