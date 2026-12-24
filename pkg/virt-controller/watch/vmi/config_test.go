@@ -39,6 +39,7 @@ var _ = Describe("Informer synchronization", func() {
 			VMI: shared, VM: shared, Pod: shared, PVC: shared,
 			Migration: shared, StorageClass: shared, DataVolume: shared,
 			StorageProfile: shared, CDI: shared, CDIConfig: shared, KubeVirt: shared,
+			LaunchData: shared,
 		}
 	})
 

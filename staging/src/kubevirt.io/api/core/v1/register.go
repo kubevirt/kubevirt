@@ -29,6 +29,9 @@ import (
 )
 
 const SubresourceGroupName = "subresources.kubevirt.io"
+
+// ResourceLaunchDataPlural is the plural resource name of the LaunchData CRD.
+const ResourceLaunchDataPlural = "launchdatas"
 const KubeVirtClientGoSchemeRegistrationVersionEnvVar = "KUBEVIRT_CLIENT_GO_SCHEME_REGISTRATION_VERSION"
 
 var (
@@ -105,6 +108,8 @@ func AddKnownTypesGenerator(groupVersions []schema.GroupVersion) func(scheme *ru
 				&VirtualMachineList{},
 				&KubeVirt{},
 				&KubeVirtList{},
+				&LaunchData{},
+				&LaunchDataList{},
 			)
 			metav1.AddToGroupVersion(scheme, groupVersion)
 		}
