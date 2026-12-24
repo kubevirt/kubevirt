@@ -255,3 +255,15 @@ func expectMatch(a, b *USBDevice) {
 	Expect(a.BCD).To(Equal(b.BCD))
 	Expect(a.DevicePath).To(Equal(b.DevicePath))
 }
+
+var _ = Describe("USB Device discovery", func() {
+	It("should skip a resource without selectors", func() {
+		original := discoverLocalUSBDevicesFunc
+		DeferCleanup(func() { discoverLocalUSBDevicesFunc = original })
+		discoverLocalUSBDevicesFunc = func() *LocalDevices { return &LocalDevices{devices: map[int][]*USBDevice{}} }
+
+		done := make(chan map[string][]*PluginDevices, 1)
+		go func() { done <- discoverAllowedUSBDevices([]v1.USBHostDevice{{ResourceName: "kubevirt.io/usb"}}) }()
+		Eventually(done, "2s").Should(Receive(BeEmpty()))
+	})
+})
