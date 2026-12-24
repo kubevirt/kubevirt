@@ -1883,6 +1883,39 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(*snapshotCreates).To(Equal(1))
 			})
 
+			It("should not set creationTime while a later VolumeSnapshot is not cut", func() {
+				vm := createLockedVM()
+				vmSnapshot := createVMSnapshotInProgress()
+				vmSnapshotContent := createVMSnapshotContent()
+				vmSnapshotContent.UID = contentUID
+				second := *vmSnapshotContent.Spec.VolumeBackups[0].DeepCopy()
+				second.VolumeName = "disk2"
+				second.VolumeSnapshotName = pointer.P("vs-disk2")
+				vmSnapshotContent.Spec.VolumeBackups = append(vmSnapshotContent.Spec.VolumeBackups[:1], second)
+
+				volumeSnapshots := createVolumeSnapshots(vmSnapshotContent)
+				volumeSnapshots[0].Status.CreationTime = timeFunc()
+				volumeSnapshots[0].Status.Error = &vsv1.VolumeSnapshotError{Message: pointer.P("upload failed")}
+
+				var got *snapshotv1.VirtualMachineSnapshotContent
+				vmSnapshotClient.Fake.PrependReactor("update", "virtualmachinesnapshotcontents", func(action testing.Action) (bool, runtime.Object, error) {
+					got = action.(testing.UpdateAction).GetObject().(*snapshotv1.VirtualMachineSnapshotContent)
+					return true, got, nil
+				})
+				vmSource.Add(vm)
+				storageClassSource.Add(createStorageClass())
+				vmSnapshotSource.Add(vmSnapshot)
+				for i := range volumeSnapshots {
+					volumeSnapshotSource.Add(&volumeSnapshots[i])
+				}
+				syncCaches(stop)
+				Eventually(func() int { return len(volumeSnapshotInformer.GetStore().List()) }).Should(Equal(2))
+				addVirtualMachineSnapshotContent(vmSnapshotContent)
+				controller.processVMSnapshotContentWorkItem()
+				Expect(got).ToNot(BeNil())
+				Expect(got.Status.CreationTime).To(BeNil(), "the second disk has not been snapshotted yet")
+			})
+
 			It("should create VolumeSnapshot with multiple VolumeSnapshotClasses", func() {
 				vm := createLockedVM()
 				storageClass := createStorageClass()

@@ -599,9 +599,9 @@ func (ctrl *VMSnapshotController) updateVMSnapshotContent(content *snapshotv1.Vi
 			if vss.ReadyToUse == nil || !*vss.ReadyToUse {
 				ready = false
 			}
-			if vss.Error != nil && vss.Error.Message != nil {
+			// no break: every volume has to be checked for a creation time
+			if errorMessage == "" && vss.Error != nil && vss.Error.Message != nil {
 				errorMessage = fmt.Sprintf("VolumeSnapshot %s error: %s", vss.VolumeSnapshotName, *vss.Error.Message)
-				break
 			}
 		}
 	}
