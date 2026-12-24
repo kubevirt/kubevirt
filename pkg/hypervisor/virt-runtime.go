@@ -31,15 +31,15 @@ import (
 )
 
 type VirtRuntime interface {
-	HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain) error
-	AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) error
+	HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain, detector isolation.PodIsolationDetector) error
+	AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration, detector isolation.PodIsolationDetector) error
 }
 
-func GetVirtRuntime(podIsolationDetector isolation.PodIsolationDetector, hypervisorName string) VirtRuntime {
+func GetVirtRuntime(hypervisorName string) VirtRuntime {
 	switch hypervisorName {
 	case v1.HyperVDirectHypervisorName:
-		return mshv.NewMshvVirtRuntime(podIsolationDetector, log.Log.With("controller", "vm"))
+		return mshv.NewMshvVirtRuntime(log.Log.With("controller", "vm"))
 	default:
-		return kvm.NewKvmVirtRuntime(podIsolationDetector, log.Log.With("controller", "vm"))
+		return kvm.NewKvmVirtRuntime(log.Log.With("controller", "vm"))
 	}
 }

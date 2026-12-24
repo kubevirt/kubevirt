@@ -41,25 +41,23 @@ import (
 var ListProcesses = ps.Processes
 
 type KvmVirtRuntime struct {
-	podIsolationDetector isolation.PodIsolationDetector
-	logger               *log.FilteredLogger
+	logger *log.FilteredLogger
 	KvmHypervisorBackend
 }
 
-func NewKvmVirtRuntime(podIsoDetector isolation.PodIsolationDetector, logger *log.FilteredLogger) *KvmVirtRuntime {
+func NewKvmVirtRuntime(logger *log.FilteredLogger) *KvmVirtRuntime {
 	return &KvmVirtRuntime{
-		podIsolationDetector: podIsoDetector,
 		logger:               logger,
 		KvmHypervisorBackend: KvmHypervisorBackend{},
 	}
 }
 
-func (k *KvmVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) error {
+func (k *KvmVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration, detector isolation.PodIsolationDetector) error {
 	if !vmitrait.HasVFIO(vmi) && !vmi.IsRealtimeEnabled() && !util.IsSEVVMI(vmi) && !vmitrait.RequiresLockingMemory(vmi) {
 		return nil
 	}
 
-	isolationResult, err := k.podIsolationDetector.Detect(vmi)
+	isolationResult, err := detector.Detect(vmi)
 	if err != nil {
 		return err
 	}
@@ -102,7 +100,7 @@ func (k *KvmVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config 
 	return nil
 }
 
-func (k *KvmVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain) error {
+func (k *KvmVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain, detector isolation.PodIsolationDetector) error {
 	if vmi.IsCPUDedicated() && vmi.Spec.Domain.CPU.IsolateEmulatorThread {
 		err := k.configureHousekeepingCgroup(vmi, cgroupManager, domain)
 		if err != nil {
@@ -113,21 +111,21 @@ func (k *KvmVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgro
 	// Configure vcpu scheduler for realtime workloads and affine PIT thread for dedicated CPU
 	if vmi.IsRealtimeEnabled() && !vmi.IsRunning() && !vmi.IsFinal() {
 		k.logger.Object(vmi).Info("Configuring vcpus for real time workloads")
-		if err := k.configureVCPUScheduler(vmi); err != nil {
+		if err := k.configureVCPUScheduler(vmi, detector); err != nil {
 			return err
 		}
 	}
 	if vmi.IsCPUDedicated() && !vmi.IsRunning() && !vmi.IsFinal() {
 		k.logger.V(3).Object(vmi).Info("Affining PIT thread")
-		if err := k.affinePitThread(vmi); err != nil {
+		if err := k.affinePitThread(vmi, detector); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (k *KvmVirtRuntime) affinePitThread(vmi *v1.VirtualMachineInstance) error {
-	res, err := k.podIsolationDetector.Detect(vmi)
+func (k *KvmVirtRuntime) affinePitThread(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
+	res, err := detector.Detect(vmi)
 	if err != nil {
 		return err
 	}
