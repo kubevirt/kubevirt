@@ -3552,6 +3552,36 @@ var _ = Describe("Manager", func() {
 			Expect(converterContext.PCINUMAAwareTopologyEnabled).To(BeFalse())
 		})
 
+		Context("with changed block tracking", func() {
+			BeforeEach(func() {
+				vmi.Spec.Domain.Devices.Disks = []v1.Disk{{
+					Name:       "disk0",
+					DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio}},
+				}}
+				vmi.Spec.Volumes = []v1.Volume{{
+					Name: "disk0",
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc0"},
+						},
+					},
+				}}
+				vmi.Status.ChangedBlockTracking = &v1.ChangedBlockTrackingStatus{State: v1.ChangedBlockTrackingEnabled}
+			})
+
+			It("should point the disks at their overlays", func() {
+				c, err := manager.(*LibvirtDomainManager).generateConverterContext(vmi, true, nil, false)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(c.ApplyCBT).To(HaveKey("disk0"))
+			})
+
+			It("should leave the disks of a migration target on their images", func() {
+				c, err := manager.(*LibvirtDomainManager).generateConverterContext(vmi, true, nil, true)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(c.ApplyCBT).To(BeEmpty())
+			})
+		})
+
 		assertGraceConversionSucceeded := func(c *convertertypes.ConverterContext, err error) {
 			GinkgoHelper()
 			Expect(err).ToNot(HaveOccurred())
