@@ -24,9 +24,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"golang.org/x/sys/unix"
 	"k8s.io/client-go/tools/record"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -70,6 +72,12 @@ var _ = Describe("Creator", func() {
 
 	imagePath := func(img Image) string {
 		return filepath.Join(img.Dir, img.Name)
+	}
+
+	allocatedBytes := func(img Image) int64 {
+		var st syscall.Stat_t
+		Expect(syscall.Stat(imagePath(img), &st)).To(Succeed())
+		return st.Blocks * 512
 	}
 
 	Context("with non existing images", func() {
@@ -179,6 +187,54 @@ var _ = Describe("Creator", func() {
 		})
 	})
 
+	Context("with preallocation", func() {
+		It("should create a sparse image when preallocation is not requested", func() {
+			img := image("volume1", size64Mi)
+
+			Expect(creator.Create(libvmi.New(), []Image{img})).To(Succeed())
+
+			info, err := os.Stat(imagePath(img))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(info.Size()).To(Equal(size64Mi))
+			Expect(allocatedBytes(img)).To(BeNumerically("<", size64Mi))
+		})
+
+		It("should allocate the whole image when preallocation is requested", func() {
+			probe, err := os.Create(filepath.Join(tempDir, "probe"))
+			Expect(err).NotTo(HaveOccurred())
+			defer probe.Close()
+			if err := unix.Fallocate(int(probe.Fd()), 0, 0, 4096); err != nil {
+				Skip(fmt.Sprintf("the test filesystem does not support fallocate: %v", err))
+			}
+			img := image("volume1", size64Mi)
+			img.Preallocate = true
+
+			Expect(creator.Create(libvmi.New(), []Image{img})).To(Succeed())
+
+			info, err := os.Stat(imagePath(img))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(info.Size()).To(Equal(size64Mi))
+			Expect(allocatedBytes(img)).To(BeNumerically(">=", size64Mi))
+			Expect(recorder.Events).To(BeEmpty())
+		})
+
+		It("should fall back to a sparse image and warn when preallocation fails", func() {
+			img := image("volume1", size64Mi)
+			img.Preallocate = true
+			creator.fallocateFunc = func(int, int64) error {
+				return unix.EOPNOTSUPP
+			}
+
+			Expect(creator.Create(libvmi.New(), []Image{img})).To(Succeed())
+
+			info, err := os.Stat(imagePath(img))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(info.Size()).To(Equal(size64Mi))
+			Expect(allocatedBytes(img)).To(BeNumerically("<", size64Mi))
+			testutils.ExpectEvent(recorder, EventReasonPreallocationFailed)
+		})
+	})
+
 	Context("with an existing image", func() {
 		AfterEach(func() {
 			ephemeraldiskutils.MockDefaultOwnershipManager()
@@ -189,7 +245,7 @@ var _ = Describe("Creator", func() {
 			existing := image("volume1", size64Mi)
 			dir, err := safepath.JoinAndResolveWithRelativeRoot(existing.Dir)
 			Expect(err).NotTo(HaveOccurred())
-			_, err = createSparseRaw(dir, existing.Name, existing.Size)
+			_, err = creator.createRaw(libvmi.New(), dir, existing, existing.Size)
 			Expect(err).NotTo(HaveOccurred())
 			before, err := os.Stat(imagePath(existing))
 			Expect(err).NotTo(HaveOccurred())

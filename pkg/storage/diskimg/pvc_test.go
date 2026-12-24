@@ -85,6 +85,18 @@ var _ = Describe("ImageBackedPVCImages", func() {
 		Entry("aligned down to 1MiB", "", "1537Ki", "1Mi"),
 	)
 
+	It("should request preallocation for a preallocated PVC", func() {
+		status := pvcStatus(k8sv1.PersistentVolumeFilesystem, "2Gi", "2Gi")
+		status.PersistentVolumeClaimInfo.Preallocated = true
+		vmi := libvmi.New(
+			libvmi.WithPersistentVolumeClaim(volumeName, "claim"),
+			libvmistatus.WithStatus(libvmistatus.New(libvmistatus.WithVolumeStatus(status))),
+		)
+		expected := image("2Gi")
+		expected.Preallocate = true
+		Expect(diskimg.ImageBackedPVCImages(vmi)).To(ConsistOf(expected))
+	})
+
 	It("should create an image for a filesystem DataVolume", func() {
 		vmi := libvmi.New(
 			libvmi.WithDataVolume(volumeName, "dv"),
