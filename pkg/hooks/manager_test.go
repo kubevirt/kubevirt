@@ -339,3 +339,22 @@ var _ = Describe("HooksManager", func() {
 		})
 	})
 })
+
+var _ = Describe("PreCloudInitIso with two sidecars", func() {
+	It("should call every sidecar", func() {
+		socketDir := GinkgoT().TempDir()
+		var cases []*testCase
+		for _, name := range []string{"hook1", "hook2"} {
+			t := newTestCase(socketDir, name)
+			t.info.HookPoints = append(t.info.HookPoints, &hooksInfo.HookPoint{Name: hooksInfo.PreCloudInitIsoHookPointName})
+			t.Run()
+			DeferCleanup(func() { Expect(t.Stop()).ToNot(HaveOccurred()) })
+			cases = append(cases, t)
+		}
+		manager := newManager(socketDir)
+		Expect(manager.Collect(2, collectTimeout)).To(Succeed())
+		_, err := manager.PreCloudInitIso(&v1.VirtualMachineInstance{}, &cloudinit.CloudInitData{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(cases[0].callback.countPreCloudInitIso+cases[1].callback.countPreCloudInitIso).To(Equal(2), "sidecars called")
+	})
+})
