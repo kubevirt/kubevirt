@@ -22,6 +22,7 @@ package upgrade_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -468,5 +469,55 @@ var _ = Describe("ControllerRevision upgrades", func() {
 
 		// Verify that the upgrade actually happened
 		Expect(vm.Status.InstancetypeRef.ControllerRevisionRef.Name).ToNot(Equal(instancetypeCR.Name))
+	})
+})
+
+var _ = Describe("ControllerRevision upgrade collisions", func() {
+	setup := func(crName string) (*virtv1.VirtualMachine, *fakeclientset.Clientset, func() error) {
+		informer, _ := testutils.NewFakeInformerFor(&appsv1.ControllerRevision{})
+		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+		vmClient := fakeclientset.NewSimpleClientset()
+		k8sClient := k8sfake.NewSimpleClientset()
+		virtClient.EXPECT().AppsV1().Return(k8sClient.AppsV1()).AnyTimes()
+		virtClient.EXPECT().VirtualMachine(k8sv1.NamespaceDefault).Return(vmClient.KubevirtV1().VirtualMachines(k8sv1.NamespaceDefault)).AnyTimes()
+
+		vm := libvmi.NewVirtualMachine(libvmi.New(libvmi.WithNamespace(k8sv1.NamespaceDefault)), libvmi.WithInstancetype("foo"))
+		cr, err := revision.CreateControllerRevision(vm, &instancetypev1beta1.VirtualMachineInstancetype{
+			ObjectMeta: metav1.ObjectMeta{Name: "foo", Namespace: vm.Namespace, UID: "uid", Generation: 1},
+		})
+		Expect(err).ToNot(HaveOccurred())
+		cr.Data.Raw, err = json.Marshal(cr.Data.Object)
+		Expect(err).ToNot(HaveOccurred())
+		if crName != "" {
+			cr.Name = crName
+		}
+		delete(cr.Labels, instancetypeapi.ControllerRevisionObjectVersionLabel)
+		_, err = k8sClient.AppsV1().ControllerRevisions(vm.Namespace).Create(context.Background(), cr, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(informer.GetStore().Add(cr)).To(Succeed())
+		vm.Status.InstancetypeRef = &virtv1.InstancetypeStatusRef{ControllerRevisionRef: &virtv1.ControllerRevisionRef{Name: cr.Name}}
+		vm, err = vmClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		u := upgrade.New(informer.GetStore(), virtClient)
+		return vm, vmClient, func() error { return u.Upgrade(vm.DeepCopy()) }
+	}
+
+	It("should upgrade an unlabelled revision that has the default name", func() {
+		_, _, run := setup("")
+		Expect(run()).To(Succeed())
+	})
+
+	It("should succeed on retry after a failed status patch", func() {
+		_, vmClient, run := setup("legacy-name")
+		failed := false
+		vmClient.PrependReactor("patch", "virtualmachines", func(testing.Action) (bool, runtime.Object, error) {
+			if failed {
+				return false, nil, nil
+			}
+			failed = true
+			return true, nil, errors.New("conflict")
+		})
+		Expect(run()).ToNot(Succeed())
+		Expect(run()).To(Succeed())
 	})
 })
