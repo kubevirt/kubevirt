@@ -82,7 +82,8 @@ func checkCPU(
 	case v1beta1.DeprecatedPreferSpread, v1beta1.Spread:
 		return checkSpread(preferenceSpec, vmiSpec)
 	case v1beta1.DeprecatedPreferAny, v1beta1.Any:
-		cpuResources := vmiSpec.Domain.CPU.Cores * vmiSpec.Domain.CPU.Sockets * vmiSpec.Domain.CPU.Threads
+		sockets, cores, threads := topology(vmiSpec.Domain.CPU)
+		cpuResources := sockets * cores * threads
 		if cpuResources < preferenceSpec.Requirements.CPU.Guest {
 			return conflict.Conflicts{
 					baseConflict.NewChild("cores"),
@@ -107,21 +108,22 @@ func checkSpread(
 	)
 	baseConflict := conflict.New("spec", "template", "spec", "domain", "cpu")
 	_, across := preferenceApply.GetSpreadOptions(preferenceSpec)
+	sockets, cores, threads := topology(vmiSpec.Domain.CPU)
 	switch across {
 	case v1beta1.SpreadAcrossSocketsCores:
-		vCPUs = vmiSpec.Domain.CPU.Sockets * vmiSpec.Domain.CPU.Cores
+		vCPUs = sockets * cores
 		conflicts = conflict.Conflicts{
 			baseConflict.NewChild("sockets"),
 			baseConflict.NewChild("cores"),
 		}
 	case v1beta1.SpreadAcrossCoresThreads:
-		vCPUs = vmiSpec.Domain.CPU.Cores * vmiSpec.Domain.CPU.Threads
+		vCPUs = cores * threads
 		conflicts = conflict.Conflicts{
 			baseConflict.NewChild("cores"),
 			baseConflict.NewChild("threads"),
 		}
 	case v1beta1.SpreadAcrossSocketsCoresThreads:
-		vCPUs = vmiSpec.Domain.CPU.Sockets * vmiSpec.Domain.CPU.Cores * vmiSpec.Domain.CPU.Threads
+		vCPUs = sockets * cores * threads
 		conflicts = conflict.Conflicts{
 			baseConflict.NewChild("sockets"),
 			baseConflict.NewChild("cores"),
@@ -132,4 +134,9 @@ func checkSpread(
 		return conflicts, fmt.Errorf(InsufficientVMCPUResourcesErrorFmt, vCPUs, preferenceSpec.Requirements.CPU.Guest, across)
 	}
 	return nil, nil
+}
+
+// topology counts an unset field as one, as the VM only gets defaults when all three are unset.
+func topology(cpu *virtv1.CPU) (sockets, cores, threads uint32) {
+	return max(cpu.Sockets, 1), max(cpu.Cores, 1), max(cpu.Threads, 1)
 }
