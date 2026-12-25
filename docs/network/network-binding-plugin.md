@@ -50,8 +50,8 @@ and integrate it into Kubevirt in a modular manner.
 Kubevirt is providing several network binding plugins as references.
 The following plugins are available:
 
-- [passt](https://kubevirt.io/user-guide/virtual_machines/net_binding_plugins/passt/) [v1.1.0]
-- [macvtap](https://kubevirt.io/user-guide/virtual_machines/net_binding_plugins/macvtap/) [v1.1.1]
+- [passt](https://kubevirt.io/user-guide/network/net_binding_plugins/passt/) [v1.1.0]
+- [macvtap](https://kubevirt.io/user-guide/network/net_binding_plugins/macvtap/) [v1.1.1]
 
 ## The Zero Code Plugin
 
@@ -162,7 +162,7 @@ This is a snippet of the configuration:
 ```
 
 A classic example of such a plugin is the
-[macvtap](https://kubevirt.io/user-guide/virtual_machines/net_binding_plugins/macvtap/)
+[macvtap](https://kubevirt.io/user-guide/network/net_binding_plugins/macvtap/)
 plugin.
 
 ## The Sidecar Plugin
