@@ -283,6 +283,25 @@ var _ = Describe("Backup", func() {
 				]`))
 			})
 
+            It("should preserve case in backup and checkpoint XML passed to BackupBegin", func() {
+                expectBaseRedefinition()
+                mixedCaseName := "MyBackup-CaseTest"
+                backupOptions.BackupName = mixedCaseName
+
+                var capturedBackupXML, capturedCheckpointXML string
+                mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).
+                    DoAndReturn(func(backupXML, checkpointXML string, _ libvirt.DomainBackupBeginFlags) error {
+                        capturedBackupXML = backupXML
+                        capturedCheckpointXML = checkpointXML
+                        return nil
+                    })
+                mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+
+                Expect(manager.BackupVirtualMachine(vmi, backupOptions)).To(Succeed())
+                Expect(capturedCheckpointXML).To(ContainSubstring(mixedCaseName))
+                Expect(capturedBackupXML).To(ContainSubstring(baseCheckpoint))
+            })
+
 			It("should back up in full only the disks that lost the base bitmap", func() {
 				expectBaseRedefinition("vdb")
 				domainBackup := captureBackupXML()
