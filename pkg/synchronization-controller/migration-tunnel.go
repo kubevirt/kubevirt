@@ -282,30 +282,55 @@ func (t *migrationTunnel) runClaimedChannel(proxyType string, ch *tunnelChannel)
 		t.removeChannel(ch)
 	}()
 
-	errChan := make(chan error, 2)
+	sendDone := make(chan error, 1)
+	recvDone := make(chan error, 1)
 	go func() {
-		errChan <- ch.proxyConnToStream(t.migrationID, proxyType)
+		sendDone <- ch.proxyConnToStream(t.migrationID, proxyType)
 	}()
 	go func() {
-		errChan <- ch.proxyStreamToConn(t.migrationID, proxyType)
+		recvDone <- ch.proxyStreamToConn(t.migrationID, proxyType)
 	}()
 	go ch.monitorIdle(t.migrationID)
 
+	var err error
+	var other <-chan error
 	select {
 	case <-t.stopChan:
 		ch.close()
 		return nil
-	case err := <-errChan:
-		ch.close()
-		// Drain the other side without blocking forever
-		select {
-		case <-errChan:
-		case <-time.After(time.Second):
-		}
-		if err != nil && !isExpectedProxyCloseErr(err) {
-			return err
-		}
-		return nil
+	case err = <-sendDone:
+		other = recvDone
+		t.flushStream(ch, recvDone)
+	case err = <-recvDone:
+		other = sendDone
+	}
+
+	ch.close()
+	// Drain the other side without blocking forever
+	select {
+	case <-other:
+	case <-time.After(time.Second):
+	}
+	if err != nil && !isExpectedProxyCloseErr(err) {
+		return err
+	}
+	return nil
+}
+
+// flushStream half-closes a client stream and waits for the peer to finish, because
+// cancelling the stream right after the last Send discards the frames still queued.
+func (t *migrationTunnel) flushStream(ch *tunnelChannel, recvDone chan error) {
+	stream, ok := ch.stream.(syncv1.Synchronize_MigrationTunnelClient)
+	if !ok {
+		return
+	}
+	_ = stream.CloseSend()
+	select {
+	case err := <-recvDone:
+		recvDone <- err
+	case <-t.stopChan:
+	case <-time.After(streamFlushTimeout):
+		t.logger.Warningf("Timed out flushing channel %d of migration %s", ch.channelID, t.migrationID)
 	}
 }
 
