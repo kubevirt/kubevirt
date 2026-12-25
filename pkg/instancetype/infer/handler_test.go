@@ -1369,3 +1369,27 @@ var _ = Describe("InferFromVolume", func() {
 		Entry("it should not clear guest memory when rejecting inference failures", v1.RejectInferFromVolumeFailure, false),
 	)
 })
+
+var _ = Describe("inference from a source PVC without namespace", func() {
+	It("should look in the VM namespace", func() {
+		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+		core := k8sfake.NewSimpleClientset()
+		virtClient.EXPECT().CoreV1().Return(core.CoreV1()).AnyTimes()
+		_, err := core.CoreV1().PersistentVolumeClaims("default").Create(context.Background(), &k8sv1.PersistentVolumeClaim{
+			ObjectMeta: k8smetav1.ObjectMeta{Name: "golden", Namespace: "default", Labels: map[string]string{apiinstancetype.DefaultInstancetypeLabel: "u1.medium"}},
+		}, k8smetav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+
+		vm := &v1.VirtualMachine{ObjectMeta: k8smetav1.ObjectMeta{Name: "vm", Namespace: "default"}}
+		vm.Spec.Instancetype = &v1.InstancetypeMatcher{InferFromVolume: "disk"}
+		vm.Spec.DataVolumeTemplates = []v1.DataVolumeTemplateSpec{{
+			ObjectMeta: k8smetav1.ObjectMeta{Name: "dv"},
+			Spec:       cdiv1.DataVolumeSpec{Source: &cdiv1.DataVolumeSource{PVC: &cdiv1.DataVolumeSourcePVC{Name: "golden"}}},
+		}}
+		vm.Spec.Template = &v1.VirtualMachineInstanceTemplateSpec{}
+		vm.Spec.Template.Spec.Volumes = []v1.Volume{{Name: "disk", VolumeSource: v1.VolumeSource{DataVolume: &v1.DataVolumeSource{Name: "dv"}}}}
+
+		Expect(infer.New(virtClient).Infer(vm)).To(Succeed())
+		Expect(vm.Spec.Instancetype.Name).To(Equal("u1.medium"))
+	})
+})

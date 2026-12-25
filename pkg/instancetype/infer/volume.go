@@ -19,6 +19,7 @@
 package infer
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -166,11 +167,11 @@ func (h *volumeHandler) fromDataVolumeSpec(
 ) (defaultName, defaultKind string, err error) {
 	if dataVolumeSpec != nil && dataVolumeSpec.Source != nil {
 		if dataVolumeSpec.Source.PVC != nil {
-			return h.fromPVC(dataVolumeSpec.Source.PVC.Name, dataVolumeSpec.Source.PVC.Namespace)
+			return h.fromPVC(dataVolumeSpec.Source.PVC.Name, cmp.Or(dataVolumeSpec.Source.PVC.Namespace, vmNameSpace))
 		}
 		if dataVolumeSpec.Source.Snapshot != nil {
 			return h.fromVolumeSnapshot(
-				dataVolumeSpec.Source.Snapshot.Name, dataVolumeSpec.Source.Snapshot.Namespace,
+				dataVolumeSpec.Source.Snapshot.Name, cmp.Or(dataVolumeSpec.Source.Snapshot.Namespace, vmNameSpace),
 			)
 		}
 	}
@@ -195,10 +196,10 @@ func (h *volumeHandler) fromDataSource(
 		return defaultName, defaultKind, nil
 	}
 	if ds.Spec.Source.PVC != nil {
-		return h.fromPVC(ds.Spec.Source.PVC.Name, ds.Spec.Source.PVC.Namespace)
+		return h.fromPVC(ds.Spec.Source.PVC.Name, cmp.Or(ds.Spec.Source.PVC.Namespace, dataSourceNamespace))
 	}
 	if ds.Spec.Source.Snapshot != nil {
-		return h.fromVolumeSnapshot(ds.Spec.Source.Snapshot.Name, ds.Spec.Source.Snapshot.Namespace)
+		return h.fromVolumeSnapshot(ds.Spec.Source.Snapshot.Name, cmp.Or(ds.Spec.Source.Snapshot.Namespace, dataSourceNamespace))
 	}
 	return "", "", NewIgnoreableInferenceError(errors.New(missingDataSourceSource))
 }
