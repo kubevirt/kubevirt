@@ -731,3 +731,35 @@ var _ = Describe("Object Graph", func() {
 		})
 	})
 })
+
+var _ = Describe("Object graph dependencies", func() {
+	names := func(obj any) []string {
+		root, err := NewObjectGraph(nil, fake.NewSimpleClientset(), nil).GetObjectGraph(obj)
+		Expect(err).ToNot(HaveOccurred())
+		var n []string
+		for _, c := range root.Children {
+			n = append(n, c.ObjectReference.Name)
+		}
+		return n
+	}
+
+	It("should list sysprep and ephemeral volume sources", func() {
+		vmi := &v1.VirtualMachineInstance{}
+		vmi.Name, vmi.Namespace = "vmi", "default"
+		vmi.Spec.Volumes = []v1.Volume{
+			{Name: "a", VolumeSource: v1.VolumeSource{Sysprep: &v1.SysprepSource{ConfigMap: &k8sv1.LocalObjectReference{Name: "sysprep-cm"}}}},
+			{Name: "b", VolumeSource: v1.VolumeSource{Sysprep: &v1.SysprepSource{Secret: &k8sv1.LocalObjectReference{Name: "sysprep-secret"}}}},
+			{Name: "c", VolumeSource: v1.VolumeSource{Ephemeral: &v1.EphemeralVolumeSource{PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "base-pvc"}}}},
+		}
+		Expect(names(vmi)).To(ContainElements("sysprep-cm", "sysprep-secret", "base-pvc"))
+	})
+
+	It("should list an instancetype referenced without a kind", func() {
+		vm := &v1.VirtualMachine{Spec: v1.VirtualMachineSpec{
+			Instancetype: &v1.InstancetypeMatcher{Name: "u1.medium"},
+			Template:     &v1.VirtualMachineInstanceTemplateSpec{},
+		}}
+		vm.Name, vm.Namespace = "vm", "default"
+		Expect(names(vm)).To(ContainElement("u1.medium"))
+	})
+})
