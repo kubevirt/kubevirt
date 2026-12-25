@@ -36,6 +36,7 @@ import (
 
 	"k8s.io/client-go/kubernetes"
 	v1 "kubevirt.io/api/core/v1"
+	instancetypeapi "kubevirt.io/api/instancetype"
 	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/log"
 
@@ -355,6 +356,18 @@ func (og *ObjectGraph) addVolumeGraph(obj any, namespace string) ([]v1.ObjectGra
 			if node != nil {
 				nodes = append(nodes, *node)
 			}
+		case volume.Ephemeral != nil && volume.Ephemeral.PersistentVolumeClaim != nil:
+			node := og.newGraphNode(volume.Ephemeral.PersistentVolumeClaim.ClaimName, namespace, "persistentvolumeclaims", nil, false)
+			if node != nil {
+				nodes = append(nodes, *node)
+			}
+		case volume.Sysprep != nil:
+			if volume.Sysprep.ConfigMap != nil {
+				nodes = append(nodes, *og.newGraphNode(volume.Sysprep.ConfigMap.Name, namespace, "configmaps", nil, false))
+			}
+			if volume.Sysprep.Secret != nil {
+				nodes = append(nodes, *og.newGraphNode(volume.Sysprep.Secret.Name, namespace, "secrets", nil, false))
+			}
 		case volume.CloudInitNoCloud != nil:
 			if volume.CloudInitNoCloud.UserDataSecretRef != nil {
 				node := og.newGraphNode(volume.CloudInitNoCloud.UserDataSecretRef.Name, namespace, "secrets", nil, false)
@@ -421,21 +434,47 @@ func (og *ObjectGraph) getAccessCredentialNodes(acs []v1.AccessCredential, names
 
 func (og *ObjectGraph) getInstanceTypeNode(vm *v1.VirtualMachine) []v1.ObjectGraphNode {
 	if vm.Spec.Instancetype != nil {
-		return og.getInstanceTypeMatcherResource(vm.Spec.Instancetype, vm.Status.InstancetypeRef, vm.GetNamespace())
+		return og.getInstanceTypeMatcherResource(vm.Spec.Instancetype, instancetypeResource(vm.Spec.Instancetype.Kind),
+			vm.Status.InstancetypeRef, vm.GetNamespace())
 	}
 	return nil
 }
 
 func (og *ObjectGraph) getPreferenceNode(vm *v1.VirtualMachine) []v1.ObjectGraphNode {
 	if vm.Spec.Preference != nil {
-		return og.getInstanceTypeMatcherResource(vm.Spec.Preference, vm.Status.PreferenceRef, vm.GetNamespace())
+		return og.getInstanceTypeMatcherResource(vm.Spec.Preference, preferenceResource(vm.Spec.Preference.Kind),
+			vm.Status.PreferenceRef, vm.GetNamespace())
 	}
 	return nil
 }
 
-func (og *ObjectGraph) getInstanceTypeMatcherResource(matcher v1.Matcher, statusRef *v1.InstancetypeStatusRef, namespace string) []v1.ObjectGraphNode {
+// instancetypeResource maps a matcher kind to its resource, an empty kind means cluster wide.
+func instancetypeResource(kind string) string {
+	switch strings.ToLower(kind) {
+	case instancetypeapi.SingularResourceName, instancetypeapi.PluralResourceName:
+		return instancetypeapi.PluralResourceName
+	case instancetypeapi.ClusterSingularResourceName, instancetypeapi.ClusterPluralResourceName, "":
+		return instancetypeapi.ClusterPluralResourceName
+	}
+	return ""
+}
+
+// preferenceResource maps a matcher kind to its resource, an empty kind means cluster wide.
+func preferenceResource(kind string) string {
+	switch strings.ToLower(kind) {
+	case instancetypeapi.SingularPreferenceResourceName, instancetypeapi.PluralPreferenceResourceName:
+		return instancetypeapi.PluralPreferenceResourceName
+	case instancetypeapi.ClusterSingularPreferenceResourceName, instancetypeapi.ClusterPluralPreferenceResourceName, "":
+		return instancetypeapi.ClusterPluralPreferenceResourceName
+	}
+	return ""
+}
+
+func (og *ObjectGraph) getInstanceTypeMatcherResource(
+	matcher v1.Matcher, resource string, statusRef *v1.InstancetypeStatusRef, namespace string,
+) []v1.ObjectGraphNode {
 	var nodes []v1.ObjectGraphNode
-	switch resource := strings.ToLower(matcher.GetKind()) + "s"; resource {
+	switch resource {
 	case "virtualmachineclusterinstancetypes", "virtualmachineclusterpreferences":
 		nodes = append(nodes, *og.newGraphNode(matcher.GetName(), "", resource, nil, true))
 	case "virtualmachineinstancetypes", "virtualmachinepreferences":
