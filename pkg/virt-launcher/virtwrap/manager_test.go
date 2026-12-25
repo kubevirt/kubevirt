@@ -5883,3 +5883,25 @@ var _ = Describe("VMState layout normalization", func() {
 		})
 	})
 })
+
+var _ = Describe("metadata of a tagged GPU", func() {
+	build := func(vmi *v1.VirtualMachineInstance, alias, source string) (int, error) {
+		dom := cli.NewMockVirDomain(gomock.NewController(GinkgoT()))
+		dom.EXPECT().GetXMLDesc(gomock.Any()).Return(`<domain><devices><hostdev mode="subsystem" type="pci">
+<source><address `+source+`/></source><alias name="ua-`+alias+`"/>
+<address type="pci" domain="0x0000" bus="0x01" slot="0x00" function="0x0"/></hostdev></devices></domain>`, nil)
+		data, err := (&LibvirtDomainManager{}).buildDevicesMetadata(vmi, dom)
+		return len(data), err
+	}
+	newVMI := func() *v1.VirtualMachineInstance {
+		return &v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{CPU: &v1.CPU{}}}}
+	}
+
+	It("should include a tagged GPU", func() {
+		vmi := newVMI()
+		vmi.Spec.Domain.Devices.GPUs = []v1.GPU{{Name: "gpu1", DeviceName: "x/y", Tag: "t"}}
+		n, err := build(vmi, "gpu-gpu1", `domain="0x0000" bus="0x81" slot="0x00" function="0x0"`)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(n).To(Equal(1))
+	})
+})

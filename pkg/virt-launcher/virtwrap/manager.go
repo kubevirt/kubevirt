@@ -2882,7 +2882,8 @@ func addToDeviceMetadata(metadataType cloudinit.DeviceMetadataType, address *api
 }
 
 func getDeviceNUMACPUAffinity(dev api.HostDevice, vmi *v1.VirtualMachineInstance, domainSpec *api.DomainSpec) (numaNodePtr *uint32, cpuList []uint32) {
-	if dev.Source.Address != nil {
+	// Only PCI source addresses have these fields, a mediated device is identified by its UUID.
+	if dev.Type == api.HostDevicePCI && dev.Source.Address != nil {
 		pciAddress := formatPCIAddressStr(dev.Source.Address)
 		if vmi.Spec.Domain.CPU.NUMA != nil && vmi.Spec.Domain.CPU.NUMA.GuestMappingPassthrough != nil {
 			if numa, err := hardware.GetDeviceNumaNode(pciAddress); err == nil {
@@ -2986,7 +2987,7 @@ func (l *LibvirtDomainManager) buildDevicesMetadata(vmi *v1.VirtualMachineInstan
 				deviceAlignedCPUs,
 			)
 		}
-		if data, exist := taggedHostDevices[gpuDevAliasNoPrefix]; exist {
+		if data, exist := taggedGPUs[gpuDevAliasNoPrefix]; exist {
 			deviceNumaNode, deviceAlignedCPUs := getDeviceNUMACPUAffinity(dev, vmi, domainSpec)
 			devicesMetadata = addToDeviceMetadata(cloudinit.HostDevMetadataType,
 				dev.Address,
