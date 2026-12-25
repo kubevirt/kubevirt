@@ -47,6 +47,7 @@ const (
 
 	tlsHandshakeTimeout = 30 * time.Second
 	targetDialTimeout   = 30 * time.Second
+	streamFlushTimeout  = 10 * time.Second
 
 	defaultChannelIdleTimeout       = 5 * time.Minute
 	defaultChannelIdleCheckInterval = 1 * time.Minute
