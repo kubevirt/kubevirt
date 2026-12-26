@@ -35,6 +35,7 @@ import (
 	v1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
 	k8smetav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/cache"
 	virtv1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
@@ -745,7 +746,7 @@ var _ = Describe("Backend Storage", func() {
 		})
 
 		Context("createOrAdoptDeclarativePVC via CreatePVCForVMI", func() {
-			It("adopts an existing resolvable PVC and stamps the owner label", func() {
+			It("adopts an existing resolvable PVC without re-owning it before the lock is acquired", func() {
 				vmi := newDeclarativeVMI()
 				vmi.Spec.VirtualMachineState.Source = &virtv1.VirtualMachineStateSource{Name: "existing-pvc"}
 				existing, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
@@ -756,11 +757,12 @@ var _ = Describe("Backend Storage", func() {
 
 				pvc, err := backendStorage.CreatePVCForVMI(vmi)
 				Expect(err).NotTo(HaveOccurred())
-				Expect(pvc.Labels).To(HaveKeyWithValue(VMStateOwnerLabel, vmiUID))
+				Expect(pvc.Name).To(Equal("existing-pvc"))
+				Expect(pvc.Labels).NotTo(HaveKey(VMStateOwnerLabel))
 
 				got, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), "existing-pvc", k8smetav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
-				Expect(got.Labels).To(HaveKeyWithValue(VMStateOwnerLabel, vmiUID))
+				Expect(got.Labels).NotTo(HaveKey(VMStateOwnerLabel))
 			})
 
 			It("returns ErrVMStatePVCNotFound when the source PVC is missing", func() {
@@ -812,81 +814,79 @@ var _ = Describe("Backend Storage", func() {
 			})
 		})
 
-		Context("ensureOwnerLabel", func() {
-			DescribeTable("adds the owner label when absent", func(initial map[string]string) {
-				vmi := newDeclarativeVMI()
-				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"}},
-					k8smetav1.CreateOptions{})
-				Expect(err).NotTo(HaveOccurred())
-
-				updated, err := backendStorage.ensureOwnerLabel(vmi, created)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(updated.Labels).To(HaveKeyWithValue(VMStateOwnerLabel, vmiUID))
-			},
-				Entry("PVC with no labels", nil),
-				Entry("PVC with an unrelated label", map[string]string{"foo": "bar"}),
-			)
-
-			It("is a no-op when the PVC is already owned", func() {
-				pvc := &v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      "pvc",
-					Namespace: nsName,
-					Labels:    map[string]string{VMStateOwnerLabel: vmiUID},
-				}}
-				updated, err := backendStorage.ensureOwnerLabel(newDeclarativeVMI(), pvc)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(updated).To(Equal(pvc))
-			})
-
-			DescribeTable("fails instead of clobbering a label another adopter just won the race to set", func(initial map[string]string) {
-				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"}},
-					k8smetav1.CreateOptions{})
-				Expect(err).NotTo(HaveOccurred())
-				stale := created.DeepCopy()
-
-				raced := created.DeepCopy()
-				raced.ResourceVersion = "2"
-				if raced.Labels == nil {
-					raced.Labels = map[string]string{}
-				}
-				raced.Labels[VMStateOwnerLabel] = "other-uid"
-				_, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Update(context.TODO(), raced, k8smetav1.UpdateOptions{})
-				Expect(err).NotTo(HaveOccurred())
-
-				_, err = backendStorage.ensureOwnerLabel(newDeclarativeVMI(), stale)
-				Expect(err).To(HaveOccurred())
-			},
-				Entry("PVC with no labels", nil),
-				Entry("PVC with an unrelated label", map[string]string{"foo": "bar"}),
-			)
-		})
-
 		Context("AcquireVMStateLock", func() {
-			DescribeTable("records the holder UID", func(initial map[string]string) {
+			lockVMI := func(uid string) *virtv1.VirtualMachineInstance {
+				return &virtv1.VirtualMachineInstance{ObjectMeta: k8smetav1.ObjectMeta{Name: vmiName, Namespace: nsName, UID: types.UID(uid)}}
+			}
+
+			DescribeTable("records the holder UID and stamps the owner UID", func(initial map[string]string) {
 				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
-					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "lock-pvc", Namespace: nsName, Labels: initial}},
+					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "lock-pvc", Namespace: nsName, Labels: initial, ResourceVersion: "1"}},
 					k8smetav1.CreateOptions{})
 				Expect(err).NotTo(HaveOccurred())
 
-				Expect(backendStorage.AcquireVMStateLock(created, "holder-uid")).To(Succeed())
+				Expect(backendStorage.AcquireVMStateLock(created, lockVMI("holder-uid"))).To(Succeed())
 
 				got, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), "lock-pvc", k8smetav1.GetOptions{})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(got.Labels).To(HaveKeyWithValue(VMStateInUseByLabel, "holder-uid"))
+				Expect(got.Labels).To(HaveKeyWithValue(VMStateOwnerLabel, "holder-uid"))
 			},
 				Entry("PVC with no labels", nil),
 				Entry("PVC with existing labels", map[string]string{"foo": "bar"}),
 			)
 
+			It("rejects a stale first acquisition of an unlabeled PVC", func() {
+				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
+					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{Name: "lock-pvc", Namespace: nsName, ResourceVersion: "1"}},
+					k8smetav1.CreateOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				stale := created.DeepCopy()
+
+				// The fake clientset doesn't change resourceVersion on writes, so set a newer one by hand to simulate a concurrent write.
+				raced := created.DeepCopy()
+				raced.ResourceVersion = "2"
+				_, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Update(context.TODO(), raced, k8smetav1.UpdateOptions{})
+				Expect(err).NotTo(HaveOccurred())
+
+				Expect(backendStorage.AcquireVMStateLock(stale, lockVMI("second-holder"))).To(HaveOccurred())
+			})
+
 			It("is a no-op when already held by the same UID", func() {
 				pvc := &v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
 					Name:      "lock-pvc",
 					Namespace: nsName,
-					Labels:    map[string]string{VMStateInUseByLabel: "holder-uid"},
+					Labels:    map[string]string{VMStateInUseByLabel: "holder-uid", VMStateOwnerLabel: "holder-uid"},
 				}}
-				Expect(backendStorage.AcquireVMStateLock(pvc, "holder-uid")).To(Succeed())
+				Expect(backendStorage.AcquireVMStateLock(pvc, lockVMI("holder-uid"))).To(Succeed())
+			})
+
+			It("corrects a stale owner label while the VMI keeps holding the lock", func() {
+				isController := true
+				vmi := &virtv1.VirtualMachineInstance{ObjectMeta: k8smetav1.ObjectMeta{
+					Name:      vmiName,
+					Namespace: nsName,
+					UID:       types.UID("holder-uid"),
+					OwnerReferences: []k8smetav1.OwnerReference{{
+						Kind: "VirtualMachine", Name: vmiName, UID: types.UID("vm-uid"), Controller: &isController,
+					}},
+				}}
+				created, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(),
+					&v1.PersistentVolumeClaim{ObjectMeta: k8smetav1.ObjectMeta{
+						Name:            "lock-pvc",
+						Namespace:       nsName,
+						Labels:          map[string]string{VMStateInUseByLabel: "holder-uid", VMStateOwnerLabel: "stale-vm-uid"},
+						ResourceVersion: "1",
+					}},
+					k8smetav1.CreateOptions{})
+				Expect(err).NotTo(HaveOccurred())
+
+				Expect(backendStorage.AcquireVMStateLock(created, vmi)).To(Succeed())
+
+				got, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), "lock-pvc", k8smetav1.GetOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(got.Labels).To(HaveKeyWithValue(VMStateInUseByLabel, "holder-uid"))
+				Expect(got.Labels).To(HaveKeyWithValue(VMStateOwnerLabel, "vm-uid"))
 			})
 
 			It("fails when another holder has raced in since the labels were read", func() {
@@ -900,9 +900,9 @@ var _ = Describe("Backend Storage", func() {
 				Expect(err).NotTo(HaveOccurred())
 				stale := created.DeepCopy()
 
-				Expect(backendStorage.AcquireVMStateLock(created, "first-holder")).To(Succeed())
+				Expect(backendStorage.AcquireVMStateLock(created, lockVMI("first-holder"))).To(Succeed())
 
-				Expect(backendStorage.AcquireVMStateLock(stale, "second-holder")).To(HaveOccurred())
+				Expect(backendStorage.AcquireVMStateLock(stale, lockVMI("second-holder"))).To(HaveOccurred())
 			})
 		})
 

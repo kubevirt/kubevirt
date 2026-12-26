@@ -776,49 +776,30 @@ func (bs *BackendStorage) createPVCFromTemplate(vmi *corev1.VirtualMachineInstan
 	return pvc, nil
 }
 
-func addLabelPatch(pvc *v1.PersistentVolumeClaim, key, value string) ([]byte, error) {
-	labelPatch := patch.New()
-	// Guard against a concurrent adopter racing to set the same label first.
-	labelPatch.AddOption(patch.WithTest("/metadata/resourceVersion", pvc.ResourceVersion))
-	if len(pvc.Labels) == 0 {
-		labelPatch.AddOption(patch.WithAdd("/metadata/labels", map[string]string{key: value}))
-	} else {
-		labelPatch.AddOption(patch.WithAdd("/metadata/labels/"+patch.EscapeJSONPointer(key), value))
-	}
-	return labelPatch.GeneratePayload()
-}
-
-// ensureOwnerLabel stamps the owner-UID label onto an adopted PVC that doesn't carry it yet.
-func (bs *BackendStorage) ensureOwnerLabel(vmi *corev1.VirtualMachineInstance, pvc *v1.PersistentVolumeClaim) (*v1.PersistentVolumeClaim, error) {
+// AcquireVMStateLock marks the PVC as in use by vmi and sets its owner label to vmi's owner.
+// Call it only after checking that no other running VMI holds the PVC.
+func (bs *BackendStorage) AcquireVMStateLock(pvc *v1.PersistentVolumeClaim, vmi *corev1.VirtualMachineInstance) error {
+	holderUID := string(vmi.UID)
 	owner := ownerUIDForVMI(vmi)
-	if pvc.Labels[VMStateOwnerLabel] == owner {
-		return pvc, nil
-	}
-
-	payload, err := addLabelPatch(pvc, VMStateOwnerLabel, owner)
-	if err != nil {
-		return nil, err
-	}
-	return bs.client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Patch(context.Background(), pvc.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
-}
-
-// AcquireVMStateLock records the holder VMI's UID in the PVC's in-use lock label.
-func (bs *BackendStorage) AcquireVMStateLock(pvc *v1.PersistentVolumeClaim, holderUID string) error {
-	if pvc.Labels[VMStateInUseByLabel] == holderUID {
+	if pvc.Labels[VMStateInUseByLabel] == holderUID && pvc.Labels[VMStateOwnerLabel] == owner {
 		return nil
 	}
 
-	newLabels := make(map[string]string, len(pvc.Labels)+1)
+	newLabels := make(map[string]string, len(pvc.Labels)+2)
 	for k, v := range pvc.Labels {
 		newLabels[k] = v
 	}
 	newLabels[VMStateInUseByLabel] = holderUID
+	newLabels[VMStateOwnerLabel] = owner
 
 	patchSet := patch.New()
 	if len(pvc.Labels) == 0 {
-		// A PVC reaches here already carrying the owner label stamped at creation/adoption time, so
-		// this is purely defensive; there's no prior state worth a test-and-set against.
-		patchSet.AddOption(patch.WithAdd("/metadata/labels", newLabels))
+		// The PVC has no labels to compare against, so guard the write with the resourceVersion we read
+		// instead. If another VMI wrote to the PVC first, the version has changed and this patch fails.
+		patchSet.AddOption(
+			patch.WithTest("/metadata/resourceVersion", pvc.ResourceVersion),
+			patch.WithAdd("/metadata/labels", newLabels),
+		)
 	} else {
 		// Tested against the labels we just read, so a concurrent holder racing in first aborts this patch.
 		patchSet.AddOption(
@@ -857,7 +838,8 @@ func (bs *BackendStorage) CreatePVCForVMI(vmi *corev1.VirtualMachineInstance) (*
 
 func (bs *BackendStorage) createOrAdoptDeclarativePVC(vmi *corev1.VirtualMachineInstance) (*v1.PersistentVolumeClaim, error) {
 	if pvc := PVCForVMI(bs.pvcStore, vmi); pvc != nil {
-		return bs.ensureOwnerLabel(vmi, pvc)
+		// The owner label is set by AcquireVMStateLock, after the in-use check.
+		return pvc, nil
 	}
 
 	if vmi.Spec.VirtualMachineState.Source != nil {

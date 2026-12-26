@@ -792,10 +792,33 @@ func (t *vmRestoreTarget) removeBackendLabelFromPVC(pvc *corev1.PersistentVolume
 			}
 		}
 
-		// Remove the backend label.
+		// The legacy label points at a different VM, for example a PVC that VM adopted through
+		// virtualMachineState.source. Keep that label and don't mark the PVC for cleanup, or that VM
+		// can no longer find its state.
+		labelVM, hasLegacyLabel := pvc.Labels[backendstorage.PVCPrefix]
+		legacyOtherVM := hasLegacyLabel && labelVM != snapshotVMName
+
 		newLabels := getFilteredLabels(pvc.Labels)
-		// Adding this label to identify the original backend PVC and garbage-collect it.
-		newLabels[restoreCleanupBackendPVCLabel] = getCleanupLabelValue(t.vmRestore)
+		if legacyOtherVM {
+			newLabels[backendstorage.PVCPrefix] = labelVM
+		} else {
+			var targetUID types.UID
+			if t.Exists() {
+				targetUID = t.UID()
+			}
+			if !backendstorage.IsControllerOwnedPVC(pvc) || backendstorage.IsControllerOwnedPVCByUID(pvc, string(targetUID)) {
+				newLabels[restoreCleanupBackendPVCLabel] = getCleanupLabelValue(t.vmRestore)
+			}
+		}
+		// A declarative owner label that still names the target on a PVC someone else controls would make a
+		// fresh start pick the original over the restored claim. Drop it; the PVC itself is left in place.
+		if t.Exists() && pvc.Labels[backendstorage.VMStateOwnerLabel] == string(t.UID()) &&
+			!backendstorage.IsControllerOwnedPVCByUID(pvc, string(t.UID())) {
+			delete(newLabels, backendstorage.VMStateOwnerLabel)
+		}
+		if equality.Semantic.DeepEqual(newLabels, pvc.Labels) {
+			return nil
+		}
 
 		// Generate patch to remove the backend label
 		patchBytes, err := patch.New(
@@ -1456,8 +1479,8 @@ func (ctrl *VMRestoreController) deleteObsoleteBackendPVC(vmRestore *snapshotv1.
 			return err
 		}
 		for _, pvc := range pvcs.Items {
-			// A source-adopted PVC may not have been created by Kubevirt, so don't delete it.
-			if !backendstorage.IsControllerOwnedPVC(&pvc) {
+			// Skip PVCs controlled by anyone else, such as a source-adopted PVC.
+			if !backendstorage.IsControllerOwnedPVCByUID(&pvc, string(target.UID())) {
 				continue
 			}
 			err = ctrl.Client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Delete(context.Background(), pvc.Name, metav1.DeleteOptions{})

@@ -174,17 +174,15 @@ func (c *Controller) handleDeclarativeBackendStorage(vmi *virtv1.VirtualMachineI
 
 // acquireVMStateLock is an advisory lock blocking a second VM from starting against state a running one still holds.
 func (c *Controller) acquireVMStateLock(vmi *virtv1.VirtualMachineInstance, pvc *k8sv1.PersistentVolumeClaim) common.SyncError {
+	// Runs even when this VMI already holds the lock, so a mismatched label pair from an older adoption gets repaired.
 	holder := pvc.Labels[backendstorage.VMStateInUseByLabel]
-	if holder == string(vmi.UID) {
-		return nil
-	}
-	if holder != "" && c.isVMStateHolderRunning(vmi.Namespace, holder) {
+	if holder != "" && holder != string(vmi.UID) && c.isVMStateHolderRunning(vmi.Namespace, holder) {
 		return common.NewSyncError(
 			fmt.Errorf("VirtualMachineState PVC %s is already in use by another running VirtualMachine", pvc.Name),
 			controller.VirtualMachineStateInUseReason,
 		)
 	}
-	if err := c.backendStorage.AcquireVMStateLock(pvc, string(vmi.UID)); err != nil {
+	if err := c.backendStorage.AcquireVMStateLock(pvc, vmi); err != nil {
 		return common.NewSyncError(err, controller.FailedBackendStorageCreateReason)
 	}
 	return nil
