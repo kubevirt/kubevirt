@@ -134,6 +134,11 @@ func getHypervFeatureDependencies(field *k8sfield.Path, spec *v1.VirtualMachineI
 		Field: hypervField.Child("vapic"),
 	}
 
+	relaxed := HypervFeature{
+		State: &hyperv.Relaxed,
+		Field: hypervField.Child("relaxed"),
+	}
+
 	syNICTimer := &v1.FeatureState{}
 	if hyperv.SyNICTimer != nil {
 		syNICTimer.Enabled = hyperv.SyNICTimer.Enabled
@@ -167,6 +172,11 @@ func getHypervFeatureDependencies(field *k8sfield.Path, spec *v1.VirtualMachineI
 			State:    &syNICTimer,
 			Field:    hypervField.Child("synictimer"),
 			Requires: &synic,
+		},
+		{
+			State:    &syNICTimer,
+			Field:    hypervField.Child("synictimer"),
+			Requires: &relaxed,
 		},
 		synic,
 	}
