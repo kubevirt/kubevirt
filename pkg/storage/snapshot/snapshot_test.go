@@ -1883,6 +1883,18 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(*snapshotCreates).To(Equal(1))
 			})
 
+			It("should not panic when the VolumeSnapshotClass is gone", func() {
+				vm := createLockedVM()
+				vmSnapshot := createVMSnapshotInProgress()
+				vmSnapshotContent := createVMSnapshotContent()
+				vmSnapshotContent.UID = contentUID
+				vmSource.Add(vm)
+				storageClassSource.Add(createStorageClass())
+				vmSnapshotSource.Add(vmSnapshot)
+				addVirtualMachineSnapshotContent(vmSnapshotContent)
+				Expect(func() { controller.processVMSnapshotContentWorkItem() }).ToNot(Panic())
+			})
+
 			It("should create VolumeSnapshot with multiple VolumeSnapshotClasses", func() {
 				vm := createLockedVM()
 				storageClass := createStorageClass()
