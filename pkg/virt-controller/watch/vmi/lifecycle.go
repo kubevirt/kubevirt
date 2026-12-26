@@ -642,19 +642,7 @@ func (c *Controller) addTopologyHints(vmi *virtv1.VirtualMachineInstance, vmiCop
 func prepareVMIPatch(oldVMI, newVMI *virtv1.VirtualMachineInstance) *patch.PatchSet {
 	patchSet := patch.New()
 
-	// TODO(vladikr): Move to storage
-	if !equality.Semantic.DeepEqual(newVMI.Status.VolumeStatus, oldVMI.Status.VolumeStatus) {
-		// VolumeStatus changed which means either removed or added volumes.
-		if oldVMI.Status.VolumeStatus == nil {
-			patchSet.AddOption(patch.WithAdd("/status/volumeStatus", newVMI.Status.VolumeStatus))
-		} else {
-			patchSet.AddOption(
-				patch.WithTest("/status/volumeStatus", oldVMI.Status.VolumeStatus),
-				patch.WithReplace("/status/volumeStatus", newVMI.Status.VolumeStatus),
-			)
-		}
-		log.Log.V(3).Object(oldVMI).Infof("Patching Volume Status")
-	}
+	addVolumeStatusPatch(patchSet, oldVMI, newVMI)
 	// We don't own the object anymore, so patch instead of update
 	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
 	if !vmiConditions.ConditionsEqual(oldVMI, newVMI) {

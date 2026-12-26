@@ -1052,6 +1052,76 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 			Expect(patch).ToNot(BeNil(), "Patch should not be nil")
 			Expect(patch.IsEmpty()).To(BeFalse(), "Patch should not be empty")
 		})
+
+		Context("backend storage status", func() {
+			BeforeEach(func() {
+				source := virtv1.VolumeStatus{
+					Name:                      backendstorage.VolumeName,
+					PersistentVolumeClaimInfo: &virtv1.PersistentVolumeClaimInfo{ClaimName: "source-pvc"},
+				}
+				oldVMI.Status.VolumeStatus = []virtv1.VolumeStatus{source}
+				oldVMI.Status.VirtualMachineStateVolume = source.DeepCopy()
+				newVMI = oldVMI.DeepCopy()
+			})
+
+			expectPatch := func(expected string) {
+				GinkgoHelper()
+				payload, err := prepareVMIPatch(oldVMI, newVMI).GeneratePayload()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(payload).To(MatchJSON(expected))
+			}
+
+			It("should add both storage status fields when first populated", func() {
+				oldVMI.Status.VolumeStatus = nil
+				oldVMI.Status.VirtualMachineStateVolume = nil
+				expectPatch(`[
+					{"op":"add","path":"/status/volumeStatus",
+					 "value":[{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"source-pvc"}}]},
+					{"op":"add","path":"/status/virtualMachineStateVolume",
+					 "value":{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"source-pvc"}}}
+				]`)
+			})
+
+			It("should replace both storage status fields in one patch when the backend claim changes", func() {
+				newVMI.Status.VolumeStatus[0].PersistentVolumeClaimInfo.ClaimName = "target-pvc"
+				newVMI.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName = "target-pvc"
+				expectPatch(`[
+					{"op":"test","path":"/status/volumeStatus",
+					 "value":[{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"source-pvc"}}]},
+					{"op":"replace","path":"/status/volumeStatus",
+					 "value":[{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"target-pvc"}}]},
+					{"op":"test","path":"/status/virtualMachineStateVolume",
+					 "value":{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"source-pvc"}}},
+					{"op":"replace","path":"/status/virtualMachineStateVolume",
+					 "value":{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"target-pvc"}}}
+				]`)
+			})
+
+			It("should fix a stale state-volume claim when VolumeStatus already points to the target", func() {
+				oldVMI.Status.VolumeStatus[0].PersistentVolumeClaimInfo.ClaimName = "target-pvc"
+				newVMI.Status.VolumeStatus[0].PersistentVolumeClaimInfo.ClaimName = "target-pvc"
+				newVMI.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName = "target-pvc"
+				expectPatch(`[
+					{"op":"test","path":"/status/virtualMachineStateVolume",
+					 "value":{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"source-pvc"}}},
+					{"op":"replace","path":"/status/virtualMachineStateVolume",
+					 "value":{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"target-pvc"}}}
+				]`)
+			})
+
+			It("should test the previous value before clearing the state volume", func() {
+				newVMI.Status.VirtualMachineStateVolume = nil
+				expectPatch(`[
+					{"op":"test","path":"/status/virtualMachineStateVolume",
+					 "value":{"name":"persistent-state-for-this-vm","target":"","persistentVolumeClaimInfo":{"claimName":"source-pvc"}}},
+					{"op":"remove","path":"/status/virtualMachineStateVolume"}
+				]`)
+			})
+
+			It("should skip the patch when neither storage status field changes", func() {
+				Expect(prepareVMIPatch(oldVMI, newVMI).IsEmpty()).To(BeTrue())
+			})
+		})
 	})
 
 	It("should fail which when network VMI spec validator fail", func() {
