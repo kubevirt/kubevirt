@@ -407,6 +407,12 @@ func (c *WorkloadUpdateController) getUpdateData(kv *virtv1.KubeVirt) *updateDat
 		case !vmi.IsRunning() || vmi.IsFinal() || vmi.DeletionTimestamp != nil:
 			// only consider running VMIs that aren't being shutdown
 			continue
+		case volumemig.IsCancellationRequested(vmi):
+			// Count outdated launchers, but leave the volume decision to the VM controller.
+			if c.isOutdated(vmi) {
+				data.allOutdatedVMIs = append(data.allOutdatedVMIs, vmi)
+			}
+			continue
 		case c.shouldAbortMigration(vmi) && !c.isOutdated(vmi):
 			data.abortChangeVMIs = append(data.abortChangeVMIs, vmi)
 			continue
