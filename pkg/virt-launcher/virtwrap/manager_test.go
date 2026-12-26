@@ -3893,6 +3893,17 @@ var _ = Describe("Manager", func() {
 			Entry("agent command timeout", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_TIMEOUT}),
 		)
 
+		It("should not re-issue a failing agent command within its TTL", func() {
+			manager := newVMStatsCollectorManager()
+			agentErr := libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(devicesCmd, testDomainName).Return("", agentErr).Times(1)
+
+			for range 5 {
+				_, err := manager.GetAgentData("guest-get-devices")
+				Expect(err).To(HaveOccurred(), "the failure is expected to stay visible to the caller")
+			}
+		})
+
 		It("should return an error for an unknown command", func() {
 			manager := newVMStatsCollectorManager()
 			_, err := manager.GetAgentData("guest-get-unknown")
