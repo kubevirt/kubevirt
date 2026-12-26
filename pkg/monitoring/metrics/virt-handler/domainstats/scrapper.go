@@ -100,10 +100,18 @@ func (d DomainstatsScraper) gatherMetrics(socketFile string) (bool, *VirtualMach
 		return false, nil, fmt.Errorf("failed to update domain stats from socket %s: %w", socketFile, err)
 	}
 
-	vmStats.FsStats, err = cli.GetFilesystems()
-	if err != nil {
-		return false, nil, fmt.Errorf("failed to update filesystem stats from socket %s: %w", socketFile, err)
-	}
-
 	return exists, vmStats, nil
+}
+
+func report(vmi *k6tv1.VirtualMachineInstance, vmStats *VirtualMachineInstanceStats, ch chan *VirtualMachineInstanceReport) {
+	// GetDomainStats() can outlive the collection timeout. The channel is
+	// already closed in that case, and writing to it panics. Aborting this
+	// goroutine is the intended outcome; don't dump a stack trace for it.
+	defer func() {
+		if err := recover(); err != nil {
+			log.Log.Warningf("collector goroutine panicked for VM %s: %v", vmi.Name, err)
+		}
+	}()
+
+	ch <- newVirtualMachineInstanceReport(vmi, vmStats)
 }
