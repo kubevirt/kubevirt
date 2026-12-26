@@ -2623,14 +2623,6 @@
 			]
 		},
 		{
-			"name": "glibc-all-langpacks-0__2.34-295.el9.aarch64",
-			"integrity": "sha256-GSxUEtGqUp3dHygaq/uaojXHyi3Se3uzC8VMEESp8Js=",
-			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-all-langpacks-2.34-295.el9.aarch64.rpm",
-				"https://storage.googleapis.com/builddeps/192c5412d1aa529ddd1f281aabfb9aa235c7ca2dd27b7bb30bc54c1044a9f09b"
-			]
-		},
-		{
 			"name": "glibc-all-langpacks-0__2.39-153.el10.aarch64",
 			"integrity": "sha256-it2x6aNwr2SPyLA7bvi8ZeCP/ELKvcOU0LqFTSOcYfc=",
 			"urls": [
@@ -2766,6 +2758,14 @@
 			]
 		},
 		{
+			"name": "glibc-langpack-aa-0__2.34-295.el9.aarch64",
+			"integrity": "sha256-hgzGbR1fj+YyHcEsqMY/REeFDtKJEt4ROUf9eBQhWm8=",
+			"urls": [
+				"http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-langpack-aa-2.34-295.el9.aarch64.rpm",
+				"https://storage.googleapis.com/builddeps/860cc66d1d5f8fe6321dc12ca8c63f4447850ed28912de113947fd7814215a6f"
+			]
+		},
+		{
 			"name": "glibc-langpack-fy-0__2.39-153.el10.s390x",
 			"integrity": "sha256-PhRXl0vrNtS2tWkVB+OsNseJ5vZ3D9iIFbeYUrRSu3Y=",
 			"urls": [
@@ -2774,11 +2774,11 @@
 			]
 		},
 		{
-			"name": "glibc-langpack-hi-0__2.34-295.el9.s390x",
-			"integrity": "sha256-Yw3r31I5HcHkjI8srawo6DxT20sjSUR8+GLjp4S9+Jo=",
+			"name": "glibc-langpack-gd-0__2.34-295.el9.s390x",
+			"integrity": "sha256-JgN+zi2lOzcTIZPs3F/WdfPSaGuvS2yS1oAPF1neV9s=",
 			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-hi-2.34-295.el9.s390x.rpm",
-				"https://storage.googleapis.com/builddeps/630debdf52391dc1e48c8f2cadac28e83c53db4b2349447cf862e3a784bdf89a"
+				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-gd-2.34-295.el9.s390x.rpm",
+				"https://storage.googleapis.com/builddeps/26037ece2da53b37132193ecdc5fd675f3d2686baf4b6c92d6800f1759de57db"
 			]
 		},
 		{
