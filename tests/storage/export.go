@@ -1371,21 +1371,13 @@ var _ = Describe(SIG("Export", func() {
 		Expect(err).ToNot(HaveOccurred())
 	}
 
-	waitSnapshotReady := func(snapshot *snapshotv1.VirtualMachineSnapshot) {
-		Eventually(func() bool {
-			snapshot, err := virtClient.VirtualMachineSnapshot(snapshot.Namespace).Get(context.Background(), snapshot.Name, metav1.GetOptions{})
-			Expect(err).ToNot(HaveOccurred())
-			return snapshot.Status != nil && snapshot.Status.ReadyToUse != nil && *snapshot.Status.ReadyToUse
-		}, 180*time.Second, time.Second).Should(BeTrue())
-	}
-
 	createAndVerifyVMSnapshot := func(vm *v1.VirtualMachine) *snapshotv1.VirtualMachineSnapshot {
 		snapshot := newSnapshot(vm)
 
 		_, err := virtClient.VirtualMachineSnapshot(vm.Namespace).Create(context.Background(), snapshot, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
-		waitSnapshotReady(snapshot)
+		libstorage.WaitSnapshotReady(virtClient, snapshot.Namespace, snapshot.Name)
 		snapshot, err = virtClient.VirtualMachineSnapshot(vm.Namespace).Get(context.Background(), snapshot.Name, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -1503,7 +1495,7 @@ var _ = Describe(SIG("Export", func() {
 		snapshot := newSnapshot(vm)
 		_, err = virtClient.VirtualMachineSnapshot(vm.Namespace).Create(context.Background(), snapshot, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		waitSnapshotReady(snapshot)
+		libstorage.WaitSnapshotReady(virtClient, snapshot.Namespace, snapshot.Name)
 		defer deleteSnapshot(snapshot)
 
 		By("Restoring the VM from the snapshot")
