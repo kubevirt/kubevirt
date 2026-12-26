@@ -22,6 +22,7 @@ package patch
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 )
 
@@ -116,6 +117,22 @@ func WithReplace(path string, value interface{}) PatchOption {
 func WithRemove(path string) PatchOption {
 	return func(p *PatchSet) {
 		p.addOp(PatchRemoveOp, path, nil)
+	}
+}
+
+// WithMapUpdate returns an option that turns the string map at path from original into updated.
+// The original map is tested first, so that a concurrent change makes the patch fail. An empty map
+// is not stored by the API server, so an empty original map is replaced without a test. Nothing is
+// added when both maps have the same content.
+func WithMapUpdate(path string, original, updated map[string]string) PatchOption {
+	return func(p *PatchSet) {
+		switch {
+		case maps.Equal(original, updated):
+		case len(original) == 0:
+			p.AddOption(WithAdd(path, updated))
+		default:
+			p.AddOption(WithTest(path, original), WithReplace(path, updated))
+		}
 	}
 }
 

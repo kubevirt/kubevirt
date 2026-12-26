@@ -55,6 +55,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/network/istio"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
@@ -5609,6 +5610,43 @@ var _ = Describe("Template", func() {
 			Expect(*pod.Spec.AutomountServiceAccountToken).To(BeTrue())
 		})
 
+	})
+
+	Context("render-affecting labels and annotations", func() {
+		const logFilters = "3:remote 1:*"
+
+		BeforeEach(func() {
+			config, kvStore, svc = configFactory(defaultArch)
+		})
+
+		newVMI := func() *v1.VirtualMachineInstance {
+			vmi := api.NewMinimalVMI("fake-vmi")
+			vmi.Labels = map[string]string{metadata.DebugLogsLabel: "true", "example.com/team": "a"}
+			vmi.Annotations = map[string]string{
+				v1.CustomLibvirtLogFiltersAnnotation:       logFilters,
+				"example.com/owner":                        "b",
+				metadata.RenderAffectingMetadataAnnotation: "{\"annotations\":{\"user\":\"supplied\"}}",
+			}
+			return vmi
+		}
+
+		expected := metadata.RenderedInputs{
+			Labels:      map[string]string{metadata.DebugLogsLabel: "true"},
+			Annotations: map[string]string{v1.CustomLibvirtLogFiltersAnnotation: logFilters},
+		}.Encode()
+
+		It("should be recorded on the virt-launcher pod", func() {
+			pod, err := svc.RenderLaunchManifest(newVMI())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(pod.Annotations).To(HaveKeyWithValue(metadata.RenderAffectingMetadataAnnotation, expected))
+		})
+
+		It("should be recorded on the migration target pod", func() {
+			migration := &v1.VirtualMachineInstanceMigration{Name: "test-migration", Namespace: metav1.NamespaceDefault}
+			pod, err := svc.RenderMigrationManifest(newVMI(), migration, &k8sv1.Pod{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(pod.Annotations).To(HaveKeyWithValue(metadata.RenderAffectingMetadataAnnotation, expected))
+		})
 	})
 
 	Context("with VSOCK enabled", func() {

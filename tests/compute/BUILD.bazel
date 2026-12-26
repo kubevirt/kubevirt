@@ -15,6 +15,7 @@ go_library(
         "guest_agent_probe_pause.go",
         "memory.go",
         "pcihole64.go",
+        "template_metadata_sync.go",
         "vm_lifecycle.go",
         "vmi_memory_overhead.go",
         "vmi_slow_startup.go",

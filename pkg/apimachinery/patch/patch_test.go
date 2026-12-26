@@ -94,4 +94,24 @@ var _ = Describe("PatchSet", func() {
 		patches := patch.New()
 		Expect(patches.IsEmpty()).To(BeTrue())
 	})
+
+	DescribeTable("WithMapUpdate", func(original, updated map[string]string, expected string) {
+		patchSet := patch.New(patch.WithMapUpdate("/metadata/labels", original, updated))
+		if expected == "" {
+			Expect(patchSet.IsEmpty()).To(BeTrue())
+			return
+		}
+		payload, err := patchSet.GeneratePayload()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(payload)).To(Equal(expected))
+	},
+		Entry("does nothing when the maps are equal", map[string]string{"a": "1"}, map[string]string{"a": "1"}, ""),
+		Entry("does nothing when both maps are empty", nil, map[string]string{}, ""),
+		Entry("adds the map when the original is empty", map[string]string{}, map[string]string{"a": "1"},
+			`[{"op":"add","path":"/metadata/labels","value":{"a":"1"}}]`),
+		Entry("tests and replaces a changed map", map[string]string{"a": "1"}, map[string]string{"a": "2"},
+			`[{"op":"test","path":"/metadata/labels","value":{"a":"1"}},{"op":"replace","path":"/metadata/labels","value":{"a":"2"}}]`),
+		Entry("tests and replaces a map that becomes empty", map[string]string{"a": "1"}, map[string]string{},
+			`[{"op":"test","path":"/metadata/labels","value":{"a":"1"}},{"op":"replace","path":"/metadata/labels","value":{}}]`),
+	)
 })

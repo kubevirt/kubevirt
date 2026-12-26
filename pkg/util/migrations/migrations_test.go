@@ -25,6 +25,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/testutils"
@@ -51,4 +53,20 @@ var _ = Describe("ToVMIMConfigurationOptions", func() {
 			migrations.ToVMIMConfigurationOptions(nil)
 		}).To(Panic())
 	})
+})
+
+var _ = Describe("IsLiveMigrateWorkloadUpdateEnabled", func() {
+	DescribeTable("should report whether workloads may be live migrated", func(methods []v1.WorkloadUpdateMethod, expected bool) {
+		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKV(&v1.KubeVirt{
+			ObjectMeta: metav1.ObjectMeta{Name: "kubevirt", Namespace: "kubevirt"},
+			Spec: v1.KubeVirtSpec{
+				WorkloadUpdateStrategy: v1.KubeVirtWorkloadUpdateStrategy{WorkloadUpdateMethods: methods},
+			},
+		})
+		Expect(migrations.IsLiveMigrateWorkloadUpdateEnabled(clusterConfig)).To(Equal(expected))
+	},
+		Entry("with LiveMigrate", []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}, true),
+		Entry("with Evict only", []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodEvict}, false),
+		Entry("without methods", nil, false),
+	)
 })
