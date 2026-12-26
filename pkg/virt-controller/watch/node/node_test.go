@@ -122,6 +122,11 @@ var _ = Describe("Node controller with", func() {
 		}, Default)
 	}
 
+	It("should enqueue a node delivered as a delete tombstone", func() {
+		controller.deleteNode(cache.DeletedFinalStateUnknown{Key: "testnode", Obj: NewHealthyNode("testnode")})
+		Expect(controller.Queue.Len()).To(Equal(1))
+	})
+
 	Context("pods and vmis given", func() {
 		It("should only select stuck vmis", func() {
 			node := NewHealthyNode("test")
