@@ -13,6 +13,7 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -515,6 +516,118 @@ var _ = Describe("Workload Updater", func() {
 		})
 	})
 
+	Context("hotplug migration size annotations", func() {
+		DescribeTable("hotplugSizeAnnotations", func(configureVMI func(*v1.VirtualMachineInstance), expected map[string]string) {
+			vmi := libvmi.New()
+			configureVMI(vmi)
+
+			Expect(hotplugSizeAnnotations(vmi)).To(Equal(expected))
+		},
+			Entry("records CPU sockets while a vCPU change is in progress",
+				func(vmi *v1.VirtualMachineInstance) {
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 4}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type: v1.VirtualMachineInstanceVCPUChange, Status: k8sv1.ConditionTrue,
+					})
+				},
+				map[string]string{v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "4"},
+			),
+			Entry("records guest memory while a memory change is in progress",
+				func(vmi *v1.VirtualMachineInstance) {
+					guest := resource.MustParse("2Gi")
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guest}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type: v1.VirtualMachineInstanceMemoryChange, Status: k8sv1.ConditionTrue,
+					})
+				},
+				map[string]string{v1.WorkloadUpdateMigrationGuestMemoryAnnotation: "2Gi"},
+			),
+			Entry("records neither annotation for a migration driven by something other than CPU/memory hotplug",
+				func(vmi *v1.VirtualMachineInstance) {
+					guest := resource.MustParse("2Gi")
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 4}
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guest}
+					virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+						Type: v1.VirtualMachineInstanceMigrationRequired, Status: k8sv1.ConditionTrue,
+					})
+				},
+				map[string]string{},
+			),
+		)
+
+		DescribeTable("isHotplugSizeStale", func(annotations map[string]string, configureVMI func(*v1.VirtualMachineInstance), expectStale bool) {
+			vmi := libvmi.New()
+			configureVMI(vmi)
+			migration := v1.VirtualMachineInstanceMigration{ObjectMeta: metav1.ObjectMeta{Annotations: annotations}}
+
+			Expect(isHotplugSizeStale([]v1.VirtualMachineInstanceMigration{migration}, vmi)).To(Equal(expectStale))
+		},
+			Entry("CPU sockets still match",
+				map[string]string{v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "4"},
+				func(vmi *v1.VirtualMachineInstance) { vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 4} },
+				false,
+			),
+			Entry("CPU sockets no longer match",
+				map[string]string{v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "4"},
+				func(vmi *v1.VirtualMachineInstance) { vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 6} },
+				true,
+			),
+			Entry("guest memory still matches despite a different string form of the same quantity",
+				map[string]string{v1.WorkloadUpdateMigrationGuestMemoryAnnotation: "4Gi"},
+				func(vmi *v1.VirtualMachineInstance) {
+					guest := resource.MustParse("4294967296")
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guest}
+				},
+				false,
+			),
+			Entry("guest memory no longer matches",
+				map[string]string{v1.WorkloadUpdateMigrationGuestMemoryAnnotation: "4Gi"},
+				func(vmi *v1.VirtualMachineInstance) {
+					guest := resource.MustParse("6Gi")
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guest}
+				},
+				true,
+			),
+			Entry("no recorded size at all is never stale, even though the spec has since changed",
+				map[string]string{},
+				func(vmi *v1.VirtualMachineInstance) {
+					guest := resource.MustParse("6Gi")
+					vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 6}
+					vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guest}
+				},
+				false,
+			),
+		)
+	})
+
+	Context("waking up for a hotplug cancellation", func() {
+		It("should enqueue once a pending hotplug's condition clears, and not again for an unrelated update", func() {
+			Expect(controller.kubeVirtStore.Add(newKubeVirt(0))).To(Succeed())
+			queue := testutils.NewMockWorkQueue(controller.queue)
+			controller.queue = queue
+
+			baseVMI := newVirtualMachineInstance("testvm", true, expectedImage)
+			baseVMI.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{StartTimestamp: new(metav1.Now())}
+			pending := baseVMI.DeepCopy()
+			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(pending, &v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceVCPUChange,
+				Status: k8sv1.ConditionTrue,
+			})
+
+			By("not waking up while the hotplug is still pending and the migration is already running")
+			controller.updateVmi(pending, pending.DeepCopy())
+			Expect(queue.GetAddAfterEnqueueCount()).To(BeZero())
+
+			By("waking up as soon as the hotplug condition clears")
+			controller.updateVmi(pending, baseVMI)
+			Expect(queue.GetAddAfterEnqueueCount()).To(Equal(1))
+
+			By("not waking up again once nothing is pending anymore")
+			controller.updateVmi(baseVMI, baseVMI.DeepCopy())
+			Expect(queue.GetAddAfterEnqueueCount()).To(Equal(1))
+		})
+	})
+
 	Context("Abort changes due to an automated live update", func() {
 		const (
 			withAnnotation               = true
@@ -558,6 +671,38 @@ var _ = Describe("Workload Updater", func() {
 			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Create(context.Background(), mig, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			return mig
+		}
+		// createMigWithSize is like createMig, but also stamps the CPU/memory
+		// size annotations the migration was created to deliver, as needed to
+		// exercise the staleness checks in shouldAbortMigration.
+		createMigWithSize := func(vmiName string, phase v1.VirtualMachineInstanceMigrationPhase, sizeAnnotations map[string]string) *v1.VirtualMachineInstanceMigration {
+			mig := newMigration("test", vmiName, phase)
+			mig.Annotations = map[string]string{v1.WorkloadUpdateMigrationAnnotation: ""}
+			for key, value := range sizeAnnotations {
+				mig.Annotations[key] = value
+			}
+			controller.migrationIndexer.Add(mig)
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Create(context.Background(), mig, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			return mig
+		}
+		createCPUHotplugVMI := func(sockets uint32) *v1.VirtualMachineInstance {
+			vmi := libvmi.New(
+				libvmi.WithName("testvm"),
+				libvmi.WithNamespace(k8sv1.NamespaceDefault),
+				libvmi.WithCPUCount(1, 1, sockets),
+				libvmistatus.WithStatus(libvmistatus.New(
+					libvmistatus.WithPhase(v1.Running),
+					libvmistatus.WithCondition(v1.VirtualMachineInstanceCondition{
+						Type: v1.VirtualMachineInstanceIsMigratable, Status: k8sv1.ConditionTrue}),
+				)),
+			)
+			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceVCPUChange,
+				Status: k8sv1.ConditionTrue,
+			})
+			controller.vmiStore.Add(vmi)
+			return vmi
 		}
 
 		BeforeEach(func() {
@@ -657,6 +802,108 @@ var _ = Describe("Workload Updater", func() {
 			// Ensure that the deletion operation isn't called. The test reproduces the race when the migration operation
 			// was completed, but the migration object was still in running phase and it was accidentally deleted.
 			Expect(testing.FilterActions(&fakeVirtClient.Fake, "delete", "virtualmachineinstancemigrations")).To(BeEmpty())
+		})
+
+		It("should delete the migration when its recorded CPU size no longer matches the VMI spec", func() {
+			vmi := createCPUHotplugVMI(4)
+			mig := createMigWithSize(vmi.Name, v1.MigrationScheduling, map[string]string{
+				v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "2",
+			})
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, SuccessfulChangeAbortionReason)
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+		})
+
+		It("should keep the migration when its recorded size is stale but the target domain is already ready", func() {
+			vmi := createCPUHotplugVMI(4)
+			vmi.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				StartTimestamp:                 new(metav1.Now()),
+				TargetNodeDomainReadyTimestamp: new(metav1.Now()),
+			}
+			mig := createMigWithSize(vmi.Name, v1.MigrationRunning, map[string]string{
+				v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "2",
+			})
+
+			sanityExecute()
+			Expect(recorder.Events).To(BeEmpty())
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("should keep the migration when it has no recorded size, even if the VMI spec has moved on", func() {
+			vmi := createCPUHotplugVMI(4)
+			mig := createMig(vmi.Name, v1.MigrationScheduling)
+
+			sanityExecute()
+			Expect(recorder.Events).To(BeEmpty())
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("should delete a migration whose hotplug portion is stale even though a volume update is also in progress", func() {
+			vmi := libvmi.New(
+				libvmi.WithName("testvm"),
+				libvmi.WithNamespace(k8sv1.NamespaceDefault),
+				libvmi.WithCPUCount(1, 1, 1),
+				libvmistatus.WithStatus(libvmistatus.New(
+					libvmistatus.WithPhase(v1.Running),
+					libvmistatus.WithCondition(v1.VirtualMachineInstanceCondition{
+						Type: v1.VirtualMachineInstanceIsMigratable, Status: k8sv1.ConditionTrue}),
+				)),
+			)
+			// No VCPUChange condition: the CPU hotplug this migration was
+			// created for has already been cancelled. Only the volume update
+			// is still in progress.
+			virtcontroller.NewVirtualMachineInstanceConditionManager().UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceVolumesChange,
+				Status: k8sv1.ConditionTrue,
+			})
+			controller.vmiStore.Add(vmi)
+			mig := createMigWithSize(vmi.Name, v1.MigrationScheduling, map[string]string{
+				v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "2",
+			})
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, SuccessfulChangeAbortionReason)
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+		})
+
+		It("should stamp a freshly created migration with the current size once the stale one it replaced is gone", func() {
+			vmi := createCPUHotplugVMI(4)
+			mig := createMigWithSize(vmi.Name, v1.MigrationScheduling, map[string]string{
+				v1.WorkloadUpdateMigrationCPUSocketsAnnotation: "2",
+			})
+
+			sanityExecute()
+			testutils.ExpectEvent(recorder, SuccessfulChangeAbortionReason)
+			_, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+
+			// The deletion above only reached the fake API server; mimic the
+			// informer catching up so the next pass sees an empty migration
+			// list, the way a real reconcile would once the watch delivers
+			// the delete event.
+			Expect(controller.migrationIndexer.Delete(mig)).To(Succeed())
+
+			// Re-enqueue explicitly rather than rely on sync's own periodic
+			// resync: periodicReEnqueueIntervalSeconds (see workload-updater.go)
+			// is a bare int, not a time.Duration multiplied by time.Second, so
+			// that self-requeue fires after 30ns, not 30s. Depending on that
+			// here would tie this test's determinism to a bug in unrelated
+			// code, rather than to what this test is actually proving.
+			kv := newKubeVirt(0)
+			kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}
+			addKubeVirt(kv)
+			sanityExecute()
+
+			testutils.ExpectEvent(recorder, SuccessfulCreateVirtualMachineInstanceMigrationReason)
+			migrations, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace).List(context.Background(), metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(migrations.Items).To(HaveLen(1))
+			Expect(migrations.Items[0].Annotations[v1.WorkloadUpdateMigrationCPUSocketsAnnotation]).To(Equal("4"))
 		})
 	})
 
