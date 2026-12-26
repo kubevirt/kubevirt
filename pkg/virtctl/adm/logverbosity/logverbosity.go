@@ -136,7 +136,7 @@ func NewCommand() *cobra.Command {
 // https://github.com/kubevirt/kubevirt/blob/main/vendor/github.com/spf13/pflag/flag.go#L983C1-L998C3
 func usage() string {
 	return `  # reset (to default) log-verbosity for all components:
-  {{ProgramName}} adm logVerbosity --reset
+  {{ProgramName}} adm log-verbosity --reset
 
   # show log-verbosity for all components:
   {{ProgramName}} adm log-verbosity --all
