@@ -90,6 +90,9 @@ func (c *Creator) createIfMissing(vmi *v1.VirtualMachineInstance, img Image) err
 		return fmt.Errorf("failed to resolve disk image %s in %s: %w", img.Name, diskDir, err)
 	}
 
+	if img.Size <= 0 {
+		return fmt.Errorf("unable to create %s, the size must be greater than 0", filepath.Join(img.Dir, img.Name))
+	}
 	size, err := c.imageSize(diskDir, img)
 	if err != nil {
 		return err
