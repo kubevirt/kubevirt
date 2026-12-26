@@ -124,11 +124,9 @@ var _ = Describe(SIG("Declarative Hotplug", func() {
 		newVolumes := vm.DeepCopy().Spec.Template.Spec.Volumes
 		newVolumes = append(newVolumes, v1.Volume{
 			Name: volumeName,
-			VolumeSource: v1.VolumeSource{
-				DataVolume: &v1.DataVolumeSource{
-					Name:         pvcName,
-					Hotpluggable: true,
-				},
+			DataVolume: &v1.DataVolumeSource{
+				Name:         pvcName,
+				Hotpluggable: true,
 			},
 		})
 		return patchVM(vm, nil, newVolumes)
@@ -141,11 +139,9 @@ var _ = Describe(SIG("Declarative Hotplug", func() {
 		newVolumes := vm.DeepCopy().Spec.Template.Spec.Volumes
 		newVolume := v1.Volume{
 			Name: volumeName,
-			VolumeSource: v1.VolumeSource{
-				DataVolume: &v1.DataVolumeSource{
-					Name:         pvcName,
-					Hotpluggable: true,
-				},
+			DataVolume: &v1.DataVolumeSource{
+				Name:         pvcName,
+				Hotpluggable: true,
 			},
 		}
 		// Prepend volume at the beginning

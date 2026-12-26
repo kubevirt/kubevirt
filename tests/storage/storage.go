@@ -44,7 +44,6 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/diskimg"
 	hostdisk "kubevirt.io/kubevirt/pkg/storage/host-disk"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
@@ -202,7 +201,7 @@ var _ = Describe(SIG("Storage", func() {
 				vmi = libvmifact.NewAlpine(libvmi.WithPersistentVolumeClaim(diskName, pvc.Name))
 				for i, d := range vmi.Spec.Domain.Devices.Disks {
 					if d.Name == diskName {
-						vmi.Spec.Domain.Devices.Disks[i].ErrorPolicy = pointer.P(v1.DiskErrorPolicyReport)
+						vmi.Spec.Domain.Devices.Disks[i].ErrorPolicy = new(v1.DiskErrorPolicyReport)
 					}
 				}
 				vmi = libvmops.RunVMIAndExpectLaunchIgnoreWarnings(vmi, flags.StartupTimeoutSecondsXLarge())
@@ -333,18 +332,14 @@ var _ = Describe(SIG("Storage", func() {
 				vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 					Name:   "emptydisk1",
 					Serial: diskSerial,
-					DiskDevice: v1.DiskDevice{
-						Disk: &v1.DiskTarget{
-							Bus: v1.DiskBusVirtio,
-						},
+					Disk: &v1.DiskTarget{
+						Bus: v1.DiskBusVirtio,
 					},
 				})
 				vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 					Name: "emptydisk1",
-					VolumeSource: v1.VolumeSource{
-						EmptyDisk: &v1.EmptyDiskSource{
-							Capacity: resource.MustParse("1Gi"),
-						},
+					EmptyDisk: &v1.EmptyDiskSource{
+						Capacity: resource.MustParse("1Gi"),
 					},
 				})
 				vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsMedium())
@@ -703,7 +698,7 @@ var _ = Describe(SIG("Storage", func() {
 				var node string
 
 				BeforeEach(func() {
-					for i := 0; i < 3; i++ {
+					for i := range 3 {
 						pvcs = append(pvcs, fmt.Sprintf("empty-pvc-%d-%s", i, rand.String(5)))
 					}
 					for _, pvc := range pvcs {
@@ -1172,39 +1167,30 @@ var _ = Describe(SIG("Storage", func() {
 			addPVCLunDisk := func(vmi *v1.VirtualMachineInstance, deviceName, claimName string) {
 				vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 					Name: deviceName,
-					DiskDevice: v1.DiskDevice{
-						LUN: &v1.LunTarget{
-							Bus:      v1.DiskBusSCSI,
-							ReadOnly: false,
-						},
+					LUN: &v1.LunTarget{
+						Bus:      v1.DiskBusSCSI,
+						ReadOnly: false,
 					},
 				})
 				vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 					Name: deviceName,
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: claimName,
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: claimName},
 				})
 
 			}
 			addDataVolumeLunDisk := func(vmi *v1.VirtualMachineInstance, deviceName, claimName string) {
 				vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 					Name: deviceName,
-					DiskDevice: v1.DiskDevice{
-						LUN: &v1.LunTarget{
-							Bus:      v1.DiskBusSCSI,
-							ReadOnly: false,
-						},
+					LUN: &v1.LunTarget{
+						Bus:      v1.DiskBusSCSI,
+						ReadOnly: false,
 					},
 				})
 				vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 					Name: deviceName,
-					VolumeSource: v1.VolumeSource{
-						DataVolume: &v1.DataVolumeSource{
-							Name: claimName,
-						},
+					DataVolume: &v1.DataVolumeSource{
+						Name: claimName,
 					},
 				})
 
