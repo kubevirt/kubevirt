@@ -241,10 +241,7 @@ func (p *PollerWorker) Poll(execFunc func(), closeChan chan struct{}, initialInt
 	execFunc()
 
 	pollMaxInterval := p.CallTick
-	pollInterval := pollMaxInterval
-	if initialInterval < pollMaxInterval {
-		pollInterval = initialInterval
-	}
+	pollInterval := min(initialInterval, pollMaxInterval)
 
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()

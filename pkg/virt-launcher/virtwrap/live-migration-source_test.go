@@ -72,10 +72,8 @@ var _ = Describe("Live migration source", func() {
 		mockConn = cli.NewMockConnection(ctrl)
 
 		vmi = &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-vmi",
-				Namespace: "test-namespace",
-			},
+			Name:      "test-vmi",
+			Namespace: "test-namespace",
 			Status: v1.VirtualMachineInstanceStatus{
 				MigrationState: &v1.VirtualMachineInstanceMigrationState{
 					MigrationUID: types.UID(fmt.Sprintf("%v", GinkgoRandomSeed())),
@@ -292,7 +290,7 @@ var _ = Describe("Live migration source", func() {
 
 		It("cancelMigration should no-op when migration already has EndTimestamp", func() {
 			libvirtDomainManager.metadataCache.Migration.WithSafeBlock(func(m *api.MigrationMetadata, _ bool) {
-				m.EndTimestamp = pointer.P(metav1.Now())
+				m.EndTimestamp = new(metav1.Now())
 			})
 
 			libvirtDomainManager.cancelMigration(vmi)
@@ -466,20 +464,14 @@ var _ = Describe("Live migration source", func() {
 		}
 		volPVC := v1.Volume{
 			Name: testvol,
-			VolumeSource: v1.VolumeSource{
-				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: src,
-					},
-				},
+			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+				ClaimName: src,
 			},
 		}
 		volDV := v1.Volume{
 			Name: testvol,
-			VolumeSource: v1.VolumeSource{
-				DataVolume: &v1.DataVolumeSource{
-					Name: src,
-				},
+			DataVolume: &v1.DataVolumeSource{
+				Name: src,
 			},
 		}
 
@@ -638,8 +630,8 @@ var _ = Describe("Live migration source", func() {
 			shouldConfigure, _ := shouldConfigureParallelMigration(options)
 			Expect(shouldConfigure).To(BeTrue())
 		},
-			Entry("with non-nil migration threads and post-copy not allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: pointer.P(uint(3)), AllowPostCopy: false}),
-			Entry("with non-nil migration threads and post-copy allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: pointer.P(uint(3)), AllowPostCopy: true}),
+			Entry("with non-nil migration threads and post-copy not allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: new(uint(3)), AllowPostCopy: false}),
+			Entry("with non-nil migration threads and post-copy allowed", &cmdclient.MigrationOptions{ParallelMigrationThreads: new(uint(3)), AllowPostCopy: true}),
 		)
 	})
 
@@ -656,31 +648,24 @@ var _ = Describe("Live migration source", func() {
 			vmi.Spec.Volumes = []v1.Volume{
 				{
 					Name: "myvolume",
-					VolumeSource: v1.VolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "testblock",
-						}},
-					},
+					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "testblock"},
 				},
 				{
 					Name: "myvolume1",
-					VolumeSource: v1.VolumeSource{
-						Ephemeral: &v1.EphemeralVolumeSource{
-							PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "testclaim",
-							},
+					Ephemeral: &v1.EphemeralVolumeSource{
+						PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testclaim",
 						},
 					},
 				},
 				{
 					Name: "myvolumehost",
-					VolumeSource: v1.VolumeSource{
-						HostDisk: &v1.HostDisk{
-							Path:     "/var/run/kubevirt-private/vmi-disks/volume3/disk.img",
-							Type:     v1.HostDiskExistsOrCreate,
-							Capacity: resource.MustParse("1Gi"),
-							Shared:   &_true,
-						},
+					HostDisk: &v1.HostDisk{
+						Path:     "/var/run/kubevirt-private/vmi-disks/volume3/disk.img",
+						Type:     v1.HostDiskExistsOrCreate,
+						Capacity: resource.MustParse("1Gi"),
+						Shared:   &_true,
 					},
 				},
 			}
@@ -709,7 +694,7 @@ var _ = Describe("Live migration source", func() {
 
 				shouldConfigureParallel, parallelMigrationThreads := shouldConfigureParallelMigration(options)
 				if shouldConfigureParallel {
-					options.ParallelMigrationThreads = pointer.P(uint(parallelMigrationThreads))
+					options.ParallelMigrationThreads = new(uint(parallelMigrationThreads))
 				}
 
 				flags := generateMigrationFlags(isBlockMigration, isVmiPaused, options)
@@ -1734,10 +1719,8 @@ var _ = Describe("migratableDomXML", func() {
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes,
 			v1.Volume{
 				Name: volName,
-				VolumeSource: v1.VolumeSource{
-					DataVolume: &v1.DataVolumeSource{
-						Name: sourcePvcName,
-					},
+				DataVolume: &v1.DataVolumeSource{
+					Name: sourcePvcName,
 				},
 			})
 		vmi.Status.MigratedVolumes = []v1.StorageMigratedVolumeInfo{
@@ -1834,7 +1817,7 @@ var _ = Describe("newDowntimeTuningConfig", func() {
 
 	It("applies defaults and clamps InitialMs to MaxDowntimeMs", func() {
 		cfg := newDowntimeTuningConfig(100, &v1.DowntimeTuningOptions{
-			InitialMs: pointer.P(int64(5000)),
+			InitialMs: new(int64(5000)),
 		})
 		Expect(cfg).ToNot(BeNil())
 		Expect(cfg.InitialMs).To(Equal(int64(100)), "InitialMs should be clamped to MaxDowntimeMs")
@@ -1894,7 +1877,7 @@ var _ = Describe("tuneDowntime", func() {
 
 		mockDomain.EXPECT().MigrateSetMaxDowntime(gomock.Any(), uint32(0)).Times(3).Return(nil)
 
-		for i := uint64(0); i < 5; i++ {
+		for i := range uint64(5) {
 			monitor.lastTunedAt = time.Now().Add(-time.Hour)
 			stats := &libvirt.DomainJobInfo{MemIterationSet: true, MemIteration: 5 + i}
 			monitor.tuneDowntime(mockDomain, stats, logger)
@@ -1951,7 +1934,7 @@ var _ = Describe("Migration preparation cancellation", func() {
 
 	BeforeEach(func() {
 		manager = &LibvirtDomainManager{}
-		vmi = &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default"}}
+		vmi = &v1.VirtualMachineInstance{Name: "test", Namespace: "default"}
 		manager.metadataCache = metadata.NewCache("")
 		manager.initializeMigrationMetadata(vmi, v1.MigrationPreCopy)
 	})
@@ -2032,12 +2015,12 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 		connection = cli.NewMockConnection(ctrl)
 		ephemeralDir := GinkgoT().TempDir()
 		manager = &LibvirtDomainManager{virConn: connection, ephemeralDiskDir: ephemeralDir, virtShareDir: ephemeralDir}
-		vmi = &v1.VirtualMachineInstance{ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default", UID: "test-uid"}}
+		vmi = &v1.VirtualMachineInstance{Name: "test", Namespace: "default", UID: "test-uid"}
 	})
 
 	migrationTestSidecarPlugin := func(name string) pluginv1alpha1.Plugin {
 		return pluginv1alpha1.Plugin{
-			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Name: name,
 			Spec: pluginv1alpha1.PluginSpec{
 				LauncherHooks: []pluginv1alpha1.LauncherHook{{
 					Sidecar:         &pluginv1alpha1.SidecarLauncherHook{SocketPath: fmt.Sprintf("/var/run/kubevirt-plugin/%s/hook.sock", name), PermittedHooks: []pluginv1alpha1.LauncherHookPoint{pluginv1alpha1.LauncherHookPreMigrationSource}},
@@ -2111,7 +2094,7 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 		previous := plugins.GetPlugins()
 		DeferCleanup(plugins.SetPlugins, previous)
 		plugins.SetPlugins([]pluginv1alpha1.Plugin{{
-			ObjectMeta: metav1.ObjectMeta{Name: "broken-condition"},
+			Name: "broken-condition",
 			Spec: pluginv1alpha1.PluginSpec{
 				LauncherHooks: []pluginv1alpha1.LauncherHook{{
 					Sidecar:         &pluginv1alpha1.SidecarLauncherHook{SocketPath: "/var/run/kubevirt-plugin/broken-condition/hook.sock", PermittedHooks: []pluginv1alpha1.LauncherHookPoint{pluginv1alpha1.LauncherHookPreMigrationSource}},

@@ -27,8 +27,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 
@@ -47,7 +45,7 @@ var _ = Describe("Sidecar readiness deadline", func() {
 
 	BeforeEach(func() {
 		vmi = &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Name: "test-vmi", Namespace: "default"},
+			Name: "test-vmi", Namespace: "default",
 		}
 		spec = &virtwrapApi.DomainSpec{}
 		spec.Type = "kvm"
@@ -56,7 +54,7 @@ var _ = Describe("Sidecar readiness deadline", func() {
 
 	sidecarPlugin := func(name, socketPath string, failureStrategy pluginv1alpha1.FailureStrategy) pluginv1alpha1.Plugin {
 		return pluginv1alpha1.Plugin{
-			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Name: name,
 			Spec: pluginv1alpha1.PluginSpec{
 				LauncherHooks: []pluginv1alpha1.LauncherHook{
 					{

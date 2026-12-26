@@ -23,8 +23,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 
@@ -40,11 +38,9 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 	BeforeEach(func() {
 		vmi = &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "test-vmi",
-				Namespace: "default",
-				Labels:    map[string]string{"app": "test"},
-			},
+			Name:      "test-vmi",
+			Namespace: "default",
+			Labels:    map[string]string{"app": "test"},
 		}
 		spec = &virtwrapApi.DomainSpec{}
 		spec.Type = "kvm"
@@ -75,7 +71,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should return the original spec and an empty xml when a sidecar hook does not permit GuestDefinition", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "sidecar-other-hookpoint"},
+				Name: "sidecar-other-hookpoint",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -93,7 +89,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should return the original spec and an empty xml when the plugin only declares NodeHooks", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "node-hooks-only"},
+				Name: "node-hooks-only",
 				Spec: pluginv1alpha1.PluginSpec{
 					NodeHooks: []pluginv1alpha1.NodeHook{
 						{
@@ -114,7 +110,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 	Context("with a single CEL hook", func() {
 		It("should apply a simple mutation", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-plugin"},
+				Name: "test-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -135,7 +131,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 	Context("with hook conditions", func() {
 		It("should skip hooks when condition is false", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "conditional"},
+				Name: "conditional",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -154,7 +150,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should apply hooks when condition is true", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "conditional"},
+				Name: "conditional",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -188,7 +184,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 			}}
 
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "noop"},
+				Name: "noop",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -233,7 +229,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 			}
 
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "noop"},
+				Name: "noop",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -259,7 +255,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 	Context("compound conditions", func() {
 		It("should apply hook when compound label and namespace condition matches", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "compound"},
+				Name: "compound",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -277,7 +273,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should skip hook when one part of compound condition is false", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "compound"},
+				Name: "compound",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -297,7 +293,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 	Context("plugin ordering", func() {
 		It("should produce deterministic results when multiple plugins compete on the same field", func() {
 			pluginBeta := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "beta-plugin"},
+				Name: "beta-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -307,7 +303,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 				},
 			}
 			pluginAlpha := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "alpha-plugin"},
+				Name: "alpha-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -317,7 +313,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 				},
 			}
 
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				_, xmlStr, err := plugins.ApplyGuestDefinitionHooks(
 					[]pluginv1alpha1.Plugin{pluginBeta, pluginAlpha}, vmi, spec, pluginv1alpha1.InvocationContextBoot)
 				Expect(err).NotTo(HaveOccurred())
@@ -328,7 +324,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should apply hooks in spec order within a single plugin", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "multi-hook"},
+				Name: "multi-hook",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -350,7 +346,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should apply plugins in alphabetical order by name", func() {
 			pluginB := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "b-plugin"},
+				Name: "b-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -360,7 +356,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 				},
 			}
 			pluginA := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "a-plugin"},
+				Name: "a-plugin",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
@@ -381,7 +377,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 	Context("plugin-level condition", func() {
 		It("should skip all hooks when plugin condition is false", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "filtered"},
+				Name: "filtered",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: `vmi.Labels["app"] == "nonexistent"`,
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -400,7 +396,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should apply hooks when plugin condition is true", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "matching"},
+				Name: "matching",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: `vmi.Labels["app"] == "test"`,
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -418,7 +414,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should hard-fail on invalid plugin condition regardless of failure strategy", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "bad-condition"},
+				Name: "bad-condition",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition:       `invalid!!! expression`,
 					FailureStrategy: pluginv1alpha1.FailureStrategyIgnore,
@@ -437,7 +433,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		It("should evaluate hook condition only when plugin condition passes", func() {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "both-conditions"},
+				Name: "both-conditions",
 				Spec: pluginv1alpha1.PluginSpec{
 					Condition: `vmi.Labels["app"] == "test"`,
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -463,7 +459,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 	Context("failure strategy", func() {
 		DescribeTable("should resolve failure strategy correctly", func(pluginStrategy, hookStrategy pluginv1alpha1.FailureStrategy, expectErr bool) {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-strategy"},
+				Name: "test-strategy",
 				Spec: pluginv1alpha1.PluginSpec{
 					FailureStrategy: pluginStrategy,
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
@@ -491,7 +487,7 @@ var _ = Describe("Guest Definition Hook Pipeline", func() {
 
 		DescribeTable("applies the failure strategy per hook across the loop", func(firstHookStrategy pluginv1alpha1.FailureStrategy, expectErr bool) {
 			plugin := pluginv1alpha1.Plugin{
-				ObjectMeta: metav1.ObjectMeta{Name: "two-hooks"},
+				Name: "two-hooks",
 				Spec: pluginv1alpha1.PluginSpec{
 					LauncherHooks: []pluginv1alpha1.LauncherHook{
 						{
