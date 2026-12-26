@@ -614,16 +614,10 @@ func waitForVirtiofsContainerInPod(vmi *v1.VirtualMachineInstance, volumeName st
 	}, 120*time.Second, time.Second).Should(Succeed(), "virt-launcher pod should be running")
 
 	virtiofsContainerName := fmt.Sprintf("virtiofs-%s", volumeName)
-	var found bool
-	for _, container := range vmiPod.Spec.Containers {
-		if container.Name == virtiofsContainerName {
-			found = true
-			break
-		}
-	}
-
-	ExpectWithOffset(1, found).To(BeTrue(),
-		"virt-launcher pod should have virtiofsd container %s for ContainerPath volume %s", virtiofsContainerName, volumeName)
+	ExpectWithOffset(1, vmiPod.Spec.InitContainers).To(ContainElement(SatisfyAll(
+		HaveField("Name", virtiofsContainerName),
+		HaveField("RestartPolicy", HaveValue(Equal(k8sv1.ContainerRestartPolicyAlways))),
+	)))
 
 	return vmiPod
 }

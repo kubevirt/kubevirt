@@ -106,10 +106,14 @@ func (m *VirtLauncherPodMutator) Mutate(ar *admissionv1.AdmissionReview) *admiss
 		return allowedResponse()
 	}
 
-	// Create patch to add containers
+	// Append native sidecars without replacing init containers from other mutators.
 	patchSet := patch.New()
-	for _, container := range containersToAdd {
-		patchSet.AddOption(patch.WithAdd("/spec/containers/-", container))
+	if len(pod.Spec.InitContainers) == 0 {
+		patchSet.AddOption(patch.WithAdd("/spec/initContainers", containersToAdd))
+	} else {
+		for _, container := range containersToAdd {
+			patchSet.AddOption(patch.WithAdd("/spec/initContainers/-", container))
+		}
 	}
 
 	patchBytes, err := patchSet.GeneratePayload()
@@ -141,7 +145,7 @@ func (m *VirtLauncherPodMutator) generateContainerPathVirtiofsContainers(
 	}
 
 	for _, volume := range volumes {
-		containerName := virtiofs.ContainerPathVirtiofsContainerName(volume.Name)
+		containerName := virtiofs.ContainerName(volume.Name)
 
 		// Skip if container is not in the missing set
 		if _, isMissing := missingSet[containerName]; !isMissing {
@@ -231,10 +235,11 @@ func (m *VirtLauncherPodMutator) createVirtiofsContainer(
 	resources := virtiofs.ResourcesForVirtioFSContainer(dedicatedCPUs, guaranteedQOS, m.ClusterConfig)
 
 	return k8sv1.Container{
-		Name:            virtiofs.ContainerPathVirtiofsContainerName(volume.Name),
+		Name:            virtiofs.ContainerName(volume.Name),
 		Image:           image,
 		ImagePullPolicy: k8sv1.PullIfNotPresent,
-		Command:         []string{"/usr/libexec/virtiofsd"},
+		RestartPolicy:   new(k8sv1.ContainerRestartPolicyAlways),
+		Command:         virtiofs.VirtiofsdCommand(socketPath),
 		Args:            args,
 		VolumeMounts:    volumeMounts,
 		Resources:       resources,
