@@ -387,7 +387,7 @@ func (app *virtHandlerApp) Run() {
 	launcherClientsManager := launcherclients.NewLauncherClientsManager(podIsolationDetector, notifyManager, ghostRecordStore)
 
 	netConf := netsetup.NewNetConf(app.clusterConfig)
-	netStat := netsetup.NewNetStat(app.clusterConfig)
+	netStat := netsetup.NewNetStat()
 	passtRepairHandler := passt.NewRepairManager()
 
 	// Bootstrapping. From here on the startup order matters

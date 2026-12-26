@@ -192,7 +192,7 @@ var _ = Describe("Template", func() {
 				vmiName              = "testvmi"
 			)
 
-			It("should add network DRA claim to compute container resources when feature gate is enabled", func() {
+			It("should add network DRA claim to compute container resources", func() {
 				config, kvStore, svc = configFactory(defaultArch)
 
 				pod, err := svc.RenderLaunchManifest(newVMIWithDRANetwork(vmiName))
@@ -209,17 +209,6 @@ var _ = Describe("Template", func() {
 						ResourceClaimTemplateName: new("net-claim-template"),
 					},
 				}))
-			})
-
-			It("should not add network DRA claim to compute container resources when feature gate is disabled", func() {
-				config, kvStore, svc = configFactory(defaultArch)
-				disableFeatureGate(featuregate.NetworkDevicesWithDRAGate)
-
-				pod, err := svc.RenderLaunchManifest(newVMIWithDRANetwork(vmiName))
-				Expect(err).ToNot(HaveOccurred())
-				containers := pod.Spec.Containers
-				Expect(containers[0].Name).To(Equal(computeContainerName))
-				Expect(containers[0].Resources.Claims).To(BeEmpty())
 			})
 		})
 

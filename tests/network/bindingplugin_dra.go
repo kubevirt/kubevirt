@@ -56,6 +56,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 			multusNetworkName         = "multus-br"
 			bridgeNADName             = "br2-nad"
 			resourceClaimTemplateName = "dra-net-claim-template"
+			serverResourceClaimName   = "dra-net-server-claim"
 			resourceClaimName         = "dra-net-claim"
 			requestName               = "netdev"
 			draPort                   = 5201
@@ -67,7 +68,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 			serverIP           string
 		)
 
-		newDRAVMI := func() *v1.VirtualMachineInstance {
+		newDRAVMI := func(resourceClaim v1.VirtualMachineInstanceResourceClaim) *v1.VirtualMachineInstance {
 			return libvmifact.NewAlpineWithTestTooling(
 				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(multusNetworkName, libvmi.WithBridgeBinding())),
@@ -75,10 +76,7 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				libvmi.WithNetwork(libvmi.MultusNetwork(multusNetworkName, bridgeNADName)),
 				libvmi.WithNetwork(libvmi.DRANetwork(draNetworkName, resourceClaimName, requestName)),
-				libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{
-					Name:                      resourceClaimName,
-					ResourceClaimTemplateName: new(resourceClaimTemplateName),
-				}),
+				libvmi.WithResourceClaim(resourceClaim),
 			)
 		}
 
@@ -102,14 +100,30 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 			)
 			Expect(err).NotTo(HaveOccurred())
 
+			resourceClaim := newResourceClaim(serverResourceClaimName, requestName, deviceClassName)
+			_, err = kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).Create(
+				context.Background(),
+				&resourceClaim,
+				metav1.CreateOptions{},
+			)
+			Expect(err).NotTo(HaveOccurred())
+
 			netAttachDef := libnet.NewBridgeNetAttachDef(bridgeNADName, "br02")
 			_, err = libnet.CreateNetAttachDef(context.Background(), testsuite.GetTestNamespace(nil), netAttachDef)
 			Expect(err).NotTo(HaveOccurred())
 		})
 
 		BeforeAll(func() {
-			serverVMI := newDRAVMI()
-			clientVMI = newDRAVMI()
+			// The server consumes a pre-created ResourceClaim, while the client consumes a
+			// claim generated from a ResourceClaimTemplate, which keeps it migratable.
+			serverVMI := newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
+				Name:              resourceClaimName,
+				ResourceClaimName: new(serverResourceClaimName),
+			})
+			clientVMI = newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
+				Name:                      resourceClaimName,
+				ResourceClaimTemplateName: new(resourceClaimTemplateName),
+			})
 
 			var err error
 			serverVM = libvmi.NewVirtualMachine(serverVMI, libvmi.WithRunStrategy(v1.RunStrategyAlways))
@@ -154,7 +168,6 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 						HaveField("InfoSource", And(
 							ContainSubstring(vmispec.InfoSourceDomain),
 							ContainSubstring(vmispec.InfoSourceGuestAgent),
-							ContainSubstring(vmispec.InfoSourcePodStatus),
 						)),
 					),
 					SatisfyAll(
@@ -175,6 +188,16 @@ var _ = Describe(SIG("VM with DRA network binding plugin", decorators.NetCustomB
 				))
 			}).WithTimeout(5 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 			serverIP = vmispec.LookupInterfaceStatusByName(serverVMI.Status.Interfaces, draNetworkName).IPs[0]
+
+			Eventually(func(g Gomega) {
+				vmi, err := kubevirt.Client().VirtualMachineInstance(clientVM.Namespace).
+					Get(context.Background(), clientVM.Name, metav1.GetOptions{})
+				g.Expect(err).ToNot(HaveOccurred())
+				g.Expect(vmi.Status.Interfaces).To(ContainElement(SatisfyAll(
+					HaveField("Name", draNetworkName),
+					HaveField("InfoSource", ContainSubstring(vmispec.InfoSourcePodStatus)),
+				)))
+			}).WithTimeout(5 * time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 
 			By("Starting a TCP server on the server VM")
 			vmnetserver.StartTCPServer(serverVMI, draPort, console.LoginToAlpine)
@@ -200,16 +223,27 @@ func newResourceClaimTemplate(templateName, requestName, deviceClassName string)
 	return resourcev1.ResourceClaimTemplate{
 		Name: templateName,
 		Spec: resourcev1.ResourceClaimTemplateSpec{
-			Spec: resourcev1.ResourceClaimSpec{
-				Devices: resourcev1.DeviceClaim{
-					Requests: []resourcev1.DeviceRequest{{
-						Name: requestName,
-						Exactly: &resourcev1.ExactDeviceRequest{
-							DeviceClassName: deviceClassName,
-						},
-					}},
+			Spec: newResourceClaimSpec(requestName, deviceClassName),
+		},
+	}
+}
+
+func newResourceClaim(claimName, requestName, deviceClassName string) resourcev1.ResourceClaim {
+	return resourcev1.ResourceClaim{
+		Name: claimName,
+		Spec: newResourceClaimSpec(requestName, deviceClassName),
+	}
+}
+
+func newResourceClaimSpec(requestName, deviceClassName string) resourcev1.ResourceClaimSpec {
+	return resourcev1.ResourceClaimSpec{
+		Devices: resourcev1.DeviceClaim{
+			Requests: []resourcev1.DeviceRequest{{
+				Name: requestName,
+				Exactly: &resourcev1.ExactDeviceRequest{
+					DeviceClassName: deviceClassName,
 				},
-			},
+			}},
 		},
 	}
 }

@@ -16888,7 +16888,7 @@
       "$ref": "#/definitions/v1.PodNetwork"
      },
      "resourceClaim": {
-      "description": "ResourceClaim represents a network resource requested via a VMI spec.resourceClaims[] entry, backed by either a Kubernetes ResourceClaim or ResourceClaimTemplate. This field should only be configured if the NetworkDevicesWithDRA feature-gate is enabled. This feature is in alpha.",
+      "description": "ResourceClaim represents a network resource requested via a VMI spec.resourceClaims[] entry, backed by either a Kubernetes ResourceClaim or ResourceClaimTemplate.",
       "$ref": "#/definitions/v1.ClaimRequest"
      }
     }
@@ -19986,7 +19986,7 @@
       "$ref": "#/definitions/v1.Probe"
      },
      "resourceClaims": {
-      "description": "ResourceClaims define which ResourceClaims must be allocated and reserved before the VMI, hence virt-launcher pod is allowed to start. The resources will be made available to the domain which consumes them by name.\n\nThis field should only be configured if one of the feature-gates GPUsWithDRA, HostDevicesWithDRA, or NetworkDevicesWithDRA is enabled.",
+      "description": "ResourceClaims define which ResourceClaims must be allocated and reserved before the VMI, hence virt-launcher pod is allowed to start. The resources will be made available to the domain which consumes them by name.\n\nClaims consumed by GPUs or host devices require the GPUsWithDRA or HostDevicesWithDRA feature-gate respectively.",
       "type": "array",
       "items": {
        "default": {},

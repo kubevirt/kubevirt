@@ -43,12 +43,9 @@ var _ = Describe("VerifyVMIMigratable", func() {
 		nonMigratablePlugin: {},
 	}
 
-	const draGateEnabled = true
-
-	DescribeTable("should allow migration", func(vmi *v1.VirtualMachineInstance, isDRAEnabled bool) {
+	DescribeTable("should allow migration", func(vmi *v1.VirtualMachineInstance) {
 		configProvider := stubConfigProvider{
 			bindingPlugins: bindingPlugins,
-			isDRAEnabled:   isDRAEnabled,
 		}
 		Expect(netmigration.VerifyVMIMigratable(vmi, configProvider)).To(Succeed())
 	},
@@ -57,7 +54,6 @@ var _ = Describe("VerifyVMIMigratable", func() {
 				libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses bridge to connect to the pod network and has AllowLiveMigrationBridgePodNetwork annotation",
 			libvmi.New(
@@ -65,35 +61,24 @@ var _ = Describe("VerifyVMIMigratable", func() {
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 				libvmi.WithAnnotation(v1.AllowPodBridgeNetworkLiveMigrationAnnotation, ""),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses migratable binding plugin to connect to the pod network",
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(podNet0, libvmi.WithBindingPlugin(v1.PluginBinding{Name: migratablePlugin}))),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses passtBinding to connect to the pod network",
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(podNet0, libvmi.WithPasstBinding())),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses a DRA network backed by a ResourceClaimTemplate",
 			newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
 				Name:                      "claim0",
 				ResourceClaimTemplateName: new("claim-template"),
 			}),
-			draGateEnabled,
-		),
-		Entry("when the VMI uses a DRA network backed by a ResourceClaim but the feature gate is disabled",
-			newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
-				Name:              "claim0",
-				ResourceClaimName: new("existing-claim"),
-			}),
-			!draGateEnabled,
 		),
 		Entry("when the VMI uses a DRA network backed by a ResourceClaimTemplate alongside a masquerade pod network",
 			newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
@@ -103,14 +88,12 @@ var _ = Describe("VerifyVMIMigratable", func() {
 				libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 	)
 
-	DescribeTable("shouldn't allow migration", func(vmi *v1.VirtualMachineInstance, isDRAEnabled bool) {
+	DescribeTable("shouldn't allow migration", func(vmi *v1.VirtualMachineInstance) {
 		configProvider := stubConfigProvider{
 			bindingPlugins: bindingPlugins,
-			isDRAEnabled:   isDRAEnabled,
 		}
 		Expect(netmigration.VerifyVMIMigratable(vmi, configProvider)).ToNot(Succeed())
 	},
@@ -119,21 +102,18 @@ var _ = Describe("VerifyVMIMigratable", func() {
 				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses non-migratable binding plugin to connect to the pod network",
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(podNet0, libvmi.WithBindingPlugin(v1.PluginBinding{Name: nonMigratablePlugin}))),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses a DRA network backed by a ResourceClaim",
 			newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
 				Name:              "claim0",
 				ResourceClaimName: new("existing-claim"),
 			}),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses a DRA network backed by a ResourceClaim alongside a masquerade pod network",
 			newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
@@ -143,7 +123,6 @@ var _ = Describe("VerifyVMIMigratable", func() {
 				libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 		Entry("when the VMI uses a DRA network backed by a ResourceClaimTemplate alongside a non-migratable bridge pod network",
 			newDRAVMI(v1.VirtualMachineInstanceResourceClaim{
@@ -153,7 +132,6 @@ var _ = Describe("VerifyVMIMigratable", func() {
 				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
 				libvmi.WithNetwork(v1.DefaultPodNetwork()),
 			),
-			draGateEnabled,
 		),
 	)
 })
@@ -170,13 +148,8 @@ func newDRAVMI(claim v1.VirtualMachineInstanceResourceClaim, opts ...libvmi.Opti
 
 type stubConfigProvider struct {
 	bindingPlugins map[string]v1.InterfaceBindingPlugin
-	isDRAEnabled   bool
 }
 
 func (c stubConfigProvider) GetNetworkBindings() map[string]v1.InterfaceBindingPlugin {
 	return c.bindingPlugins
-}
-
-func (c stubConfigProvider) NetworkDevicesWithDRAGateEnabled() bool {
-	return c.isDRAEnabled
 }

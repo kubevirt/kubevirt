@@ -33,36 +33,23 @@ import (
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 )
 
-type clusterConfigProvider interface {
-	NetworkDevicesWithDRAGateEnabled() bool
-}
+type VMIStatusUpdater struct{}
 
-type VMIStatusUpdater struct {
-	clusterConfigProvider clusterConfigProvider
-}
-
-func NewVMIStatusUpdater(clusterConfigProvider clusterConfigProvider) VMIStatusUpdater {
-	return VMIStatusUpdater{clusterConfigProvider: clusterConfigProvider}
-}
-
-func (v VMIStatusUpdater) Update(vmi *v1.VirtualMachineInstance, pod *k8scorev1.Pod) error {
+func (VMIStatusUpdater) Update(vmi *v1.VirtualMachineInstance, pod *k8scorev1.Pod) error {
 	var interfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 
 	networkStatuses := multus.NetworkStatusesFromPod(pod)
 
 	interfaceStatuses = append(interfaceStatuses, calculatePrimaryIfaceStatus(vmi, networkStatuses)...)
 
-	networkDRAEnabled := v.clusterConfigProvider.NetworkDevicesWithDRAGateEnabled()
-	secondaryIfaceStatuses, err := calculateSecondaryIfaceStatuses(vmi, networkStatuses, networkDRAEnabled)
+	secondaryIfaceStatuses, err := calculateSecondaryIfaceStatuses(vmi, networkStatuses)
 	if err != nil {
 		return err
 	}
 
 	interfaceStatuses = append(interfaceStatuses, secondaryIfaceStatuses...)
 
-	// Preserve DRA resource-claim interface statuses regardless of the gate;
-	// the pod-status info source is only added while the gate is enabled.
-	interfaceStatuses = append(interfaceStatuses, calculateDRAIfaceStatuses(vmi, pod, networkDRAEnabled)...)
+	interfaceStatuses = append(interfaceStatuses, calculateDRAIfaceStatuses(vmi, pod)...)
 
 	// Preserve interfaces discovered by the virt-handler which are not specified in the VMI.Spec.
 	interfaceStatuses = append(interfaceStatuses, filterUnspecifiedSpecIfaces(vmi.Status.Interfaces, vmi.Spec.Networks)...)
@@ -100,7 +87,6 @@ func calculatePrimaryIfaceStatus(
 func calculateSecondaryIfaceStatuses(
 	vmi *v1.VirtualMachineInstance,
 	networkStatuses []networkv1.NetworkStatus,
-	networkDRAEnabled bool,
 ) ([]v1.VirtualMachineInstanceNetworkInterface, error) {
 	var interfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 
@@ -116,30 +102,20 @@ func calculateSecondaryIfaceStatuses(
 		_, exists := networkStatusesByPodIfaceName[podIfaceName]
 		switch {
 		case exists && vmiIfaceStatus == nil:
-			infoSource := vmispec.InfoSourceMultusStatus
-			if networkDRAEnabled {
-				infoSource = vmispec.AddInfoSource(infoSource, vmispec.InfoSourcePodStatus)
-			}
 			interfaceStatuses = append(interfaceStatuses, v1.VirtualMachineInstanceNetworkInterface{
 				Name:             network.Name,
-				InfoSource:       infoSource,
+				InfoSource:       vmispec.NewInfoSource(vmispec.InfoSourceMultusStatus, vmispec.InfoSourcePodStatus),
 				PodInterfaceName: podIfaceName,
 			})
 		case exists && vmiIfaceStatus != nil:
 			updatedIfaceStatus := *vmiIfaceStatus
 			updatedIfaceStatus.InfoSource = vmispec.AddInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourceMultusStatus)
-			if networkDRAEnabled {
-				updatedIfaceStatus.InfoSource = vmispec.AddInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
-			} else {
-				// Clean a pod-status left over from when the gate was enabled.
-				updatedIfaceStatus.InfoSource = vmispec.RemoveInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
-			}
+			updatedIfaceStatus.InfoSource = vmispec.AddInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
 			updatedIfaceStatus.PodInterfaceName = podIfaceName
 			interfaceStatuses = append(interfaceStatuses, updatedIfaceStatus)
 		case !exists && vmiIfaceStatus != nil:
 			updatedIfaceStatus := *vmiIfaceStatus
 			updatedIfaceStatus.InfoSource = vmispec.RemoveInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourceMultusStatus)
-			// Remove pod-status unconditionally so it is cleaned even after the gate is disabled.
 			updatedIfaceStatus.InfoSource = vmispec.RemoveInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
 			updatedIfaceStatus.PodInterfaceName = podIfaceName
 			interfaceStatuses = append(interfaceStatuses, updatedIfaceStatus)
@@ -175,7 +151,6 @@ func filterUnspecifiedSpecIfaces(
 func calculateDRAIfaceStatuses(
 	vmi *v1.VirtualMachineInstance,
 	pod *k8scorev1.Pod,
-	networkDRAEnabled bool,
 ) []v1.VirtualMachineInstanceNetworkInterface {
 	var interfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 
@@ -186,7 +161,7 @@ func calculateDRAIfaceStatuses(
 		}
 
 		ifaceStatus := vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, network.Name)
-		claimOnPod := networkDRAEnabled && claimsOnPod[network.ResourceClaim.ClaimName]
+		claimOnPod := claimsOnPod[network.ResourceClaim.ClaimName]
 
 		switch {
 		case ifaceStatus != nil:
