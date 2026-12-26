@@ -3209,6 +3209,101 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		})
 	})
 
+	Context("volume migration", func() {
+		migratedVolume := func(name, source, destination string) virtv1.StorageMigratedVolumeInfo {
+			return virtv1.StorageMigratedVolumeInfo{
+				VolumeName:         name,
+				SourcePVCInfo:      &virtv1.PersistentVolumeClaimInfo{ClaimName: source},
+				DestinationPVCInfo: &virtv1.PersistentVolumeClaimInfo{ClaimName: destination},
+			}
+		}
+
+		DescribeTable("should set VolumesChange only when the migrating volume references its destination", func(claim string, expected bool) {
+			vmi := newPendingVirtualMachine("testvmi")
+			vmi.Status.Phase = virtv1.Running
+			libvmi.WithPersistentVolumeClaim("root", "shared")(vmi)
+			libvmi.WithPersistentVolumeClaim("data", claim)(vmi)
+			vmi.Status.MigratedVolumes = []virtv1.StorageMigratedVolumeInfo{migratedVolume("data", "source", "target")}
+
+			for _, name := range []string{"shared", "source", "target", "other"} {
+				pvc := newPvc(vmi.Namespace, name)
+				pvc.Status.Phase = k8sv1.ClaimBound
+				pvc.Spec.AccessModes = []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteMany}
+				addDataVolumePVC(pvc)
+			}
+			pod := newPodForVirtualMachine(vmi, k8sv1.PodRunning)
+			pod.Spec.Volumes = []k8sv1.Volume{
+				{Name: "root", PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "shared"}},
+				{Name: "data", PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "source"}},
+			}
+			addActivePods(vmi, pod.UID, "")
+			addVirtualMachine(vmi)
+			addPod(pod)
+
+			sanityExecute()
+
+			updated, err := virtClientset.KubevirtV1().VirtualMachineInstances(vmi.Namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			condition := kvcontroller.NewVirtualMachineInstanceConditionManager().
+				GetCondition(updated, virtv1.VirtualMachineInstanceVolumesChange)
+			if expected {
+				Expect(condition).NotTo(BeNil())
+				Expect(condition.Status).To(Equal(k8sv1.ConditionTrue))
+			} else {
+				Expect(condition).To(BeNil())
+			}
+		},
+			Entry("while only status.migratedVolumes has been patched", "source", false),
+			Entry("when the claim matches neither source nor destination", "other", false),
+			Entry("after spec.volumes has been patched", "target", true),
+		)
+
+		DescribeTable("should match every destination by volume name", func(root, data string, expected bool) {
+			vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("root", root), libvmi.WithDataVolume("data", data))
+			vmi.Status.MigratedVolumes = []virtv1.StorageMigratedVolumeInfo{
+				migratedVolume("root", "root-src", "root-dst"),
+				migratedVolume("data", "data-src", "data-dst"),
+			}
+			Expect(controller.requireVolumesUpdate(vmi)).To(Equal(expected))
+		},
+			Entry("when neither volume has changed", "root-src", "data-src", false),
+			Entry("when only the first volume matches", "root-dst", "data-src", false),
+			Entry("when only the second volume matches", "root-src", "data-dst", false),
+			Entry("when the destinations are swapped", "data-dst", "root-dst", false),
+			Entry("when both volumes match", "root-dst", "data-dst", true),
+		)
+
+		DescribeTable("should not request a volume update", func(volumes ...virtv1.StorageMigratedVolumeInfo) {
+			vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("data", "target"))
+			vmi.Status.MigratedVolumes = volumes
+			Expect(controller.requireVolumesUpdate(vmi)).To(BeFalse())
+		},
+			Entry("without migrated volumes"),
+			Entry("when the volume is missing", migratedVolume("missing", "source", "target")),
+			Entry("with an empty volume name", migratedVolume("", "source", "target")),
+			Entry("when source and destination claims are identical during decentralized migration", migratedVolume("data", "target", "target")),
+			Entry("with an empty source claim", migratedVolume("data", "", "target")),
+			Entry("with an empty destination claim", migratedVolume("data", "source", "")),
+			Entry("without source information", virtv1.StorageMigratedVolumeInfo{
+				VolumeName: "data", DestinationPVCInfo: &virtv1.PersistentVolumeClaimInfo{ClaimName: "target"},
+			}),
+			Entry("without destination information", virtv1.StorageMigratedVolumeInfo{
+				VolumeName: "data", SourcePVCInfo: &virtv1.PersistentVolumeClaimInfo{ClaimName: "source"},
+			}),
+		)
+
+		DescribeTable("should preserve an existing VolumesChange condition", func(status k8sv1.ConditionStatus) {
+			vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("data", "target"))
+			vmi.Status.MigratedVolumes = []virtv1.StorageMigratedVolumeInfo{migratedVolume("data", "source", "target")}
+			vmi.Status.Conditions = []virtv1.VirtualMachineInstanceCondition{{Type: virtv1.VirtualMachineInstanceVolumesChange, Status: status}}
+			Expect(controller.requireVolumesUpdate(vmi)).To(BeFalse())
+		},
+			Entry("when true", k8sv1.ConditionTrue),
+			Entry("when false", k8sv1.ConditionFalse),
+			Entry("when unknown", k8sv1.ConditionUnknown),
+		)
+	})
+
 	Context("hotplug volume", func() {
 		It("Should find vmi, from virt-launcher pod", func() {
 			vmi := newPendingVirtualMachine("testvmi")
