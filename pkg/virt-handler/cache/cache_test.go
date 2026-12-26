@@ -29,6 +29,8 @@ import (
 	"sync"
 	"time"
 
+	io_prometheus_client "github.com/prometheus/client_model/go"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
@@ -41,6 +43,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	"kubevirt.io/kubevirt/pkg/grpcserver"
+	virthandlermetrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler"
 	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	notifyserver "kubevirt.io/kubevirt/pkg/virt-handler/notify-server"
 	"kubevirt.io/kubevirt/pkg/virt-handler/notify-server/auth"
@@ -251,6 +254,32 @@ var _ = Describe("Domain informer", func() {
 			// includes both the domain with an active socket and the ghost record with deleted socket
 			Expect(listResults).To(HaveLen(2))
 		})
+		It("should increment domain list errors counter when GetDomain fails", func() {
+			const testNode = "test-node"
+			virthandlermetrics.GetDomainListErrors().Reset()
+			virthandlermetrics.SetNodeName(testNode)
+
+			domainManager.EXPECT().ListAllDomains().Return(nil, fmt.Errorf("libvirt error"))
+			runCMDServer(wg, socketPath, domainManager, stopChan, nil)
+
+			Eventually(func() error {
+				client, err := cmdclient.NewClient(socketPath)
+				if err != nil {
+					return err
+				}
+				client.Close()
+				return nil
+			}).Should(Succeed())
+
+			_ = ghostRecordStore.listAllKnownDomains()
+
+			dto := &io_prometheus_client.Metric{}
+			counter, err := virthandlermetrics.GetDomainListErrors().GetMetricWithLabelValues(testNode)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(counter.Write(dto)).To(Succeed())
+			Expect(*dto.Counter.Value).To(BeNumerically(">=", 1.0))
+		})
+
 		It("should detect active domains at startup.", func() {
 			var list []*api.Domain
 
