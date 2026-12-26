@@ -22,6 +22,7 @@ package types
 import (
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/util/sets"
 
 	v1 "kubevirt.io/api/core/v1"
 )
@@ -147,6 +148,20 @@ func IsMigratedVolume(name string, vmi *v1.VirtualMachineInstance) bool {
 		}
 	}
 	return false
+}
+
+// VolumesMigratedFromAnotherClaim returns the names of the migrated volumes
+// for which the VMI no longer names the claim they are migrated from.
+func VolumesMigratedFromAnotherClaim(vmi *v1.VirtualMachineInstance) sets.Set[string] {
+	volumes := GetVolumesByName(&vmi.Spec)
+	names := sets.New[string]()
+	for _, v := range vmi.Status.MigratedVolumes {
+		volume, exists := volumes[v.VolumeName]
+		if exists && v.SourcePVCInfo != nil && PVCNameFromVirtVolume(volume) != v.SourcePVCInfo.ClaimName {
+			names.Insert(v.VolumeName)
+		}
+	}
+	return names
 }
 
 func GetTotalSizeMigratedVolumes(vmi *v1.VirtualMachineInstance) *resource.Quantity {

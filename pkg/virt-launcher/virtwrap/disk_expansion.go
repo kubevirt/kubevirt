@@ -28,6 +28,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
+	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
@@ -65,10 +66,14 @@ func getBlockResizeArgs(disk api.Disk, ds disksource.ResolvedDiskSource) (blockR
 }
 
 func (l *LibvirtDomainManager) expandDisksOnline(dom cli.VirDomain, domain *api.Domain, vmi *v1.VirtualMachineInstance) {
+	if l.isLiveMigrationInProgress() {
+		return
+	}
 	logger := log.Log.Object(vmi)
+	migrated := storagetypes.VolumesMigratedFromAnotherClaim(vmi)
 	for _, disk := range domain.Spec.Devices.Disks {
 		name := disk.Alias.GetName()
-		if !isPVCBacked(name, vmi) || disk.Capacity == nil {
+		if !isPVCBacked(name, vmi) || disk.Capacity == nil || migrated.Has(name) {
 			continue
 		}
 		ds := disksource.Resolve(disk)

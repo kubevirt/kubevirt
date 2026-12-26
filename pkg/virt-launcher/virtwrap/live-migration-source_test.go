@@ -358,59 +358,6 @@ var _ = Describe("Live migration source", func() {
 		)
 	})
 
-	Context("getDiskPathFromSource", func() {
-		DescribeTable("path resolution",
-			func(source *libvirtxml.DomainDiskSource, expectedPath string, expectedErr bool) {
-				path, err := getDiskPathFromSource(source)
-				if expectedErr {
-					Expect(err).To(HaveOccurred())
-				} else {
-					Expect(err).ToNot(HaveOccurred())
-					Expect(path).To(Equal(expectedPath))
-				}
-			},
-			Entry("resolves block device path",
-				&libvirtxml.DomainDiskSource{Block: &libvirtxml.DomainDiskSourceBlock{Dev: "/dev/vda"}},
-				"/dev/vda", false),
-
-			Entry("resolves file path",
-				&libvirtxml.DomainDiskSource{File: &libvirtxml.DomainDiskSourceFile{File: "/test/disk.img"}},
-				"/test/disk.img", false),
-
-			Entry("resolves DataStore source path",
-				&libvirtxml.DomainDiskSource{
-					File: &libvirtxml.DomainDiskSourceFile{File: "/overlay/path"},
-					DataStore: &libvirtxml.DomainDiskDataStore{
-						Source: &libvirtxml.DomainDiskSource{
-							Block: &libvirtxml.DomainDiskSourceBlock{Dev: "/base/path"},
-						},
-					},
-				},
-				"/base/path", false),
-			Entry("returns error when DataStore source is nil",
-				&libvirtxml.DomainDiskSource{
-					File: &libvirtxml.DomainDiskSourceFile{File: "/overlay/path"},
-					DataStore: &libvirtxml.DomainDiskDataStore{
-						Source: nil,
-					},
-				},
-				"", true),
-			Entry("returns error when DataStore source has no path set",
-				&libvirtxml.DomainDiskSource{
-					File: &libvirtxml.DomainDiskSourceFile{File: "/overlay/path"},
-					DataStore: &libvirtxml.DomainDiskDataStore{
-						Source: &libvirtxml.DomainDiskSource{},
-					},
-				},
-				"", true),
-
-			Entry("returns error for nil source", nil, "", true),
-
-			Entry("returns error when no path is set in source",
-				&libvirtxml.DomainDiskSource{}, "", true),
-		)
-	})
-
 	Context("configureLocalDiskToMigrate", func() {
 		const (
 			testvol = "test"
@@ -438,6 +385,7 @@ var _ = Describe("Live migration source", func() {
 									File: getFsImagePath(name),
 								},
 							},
+							Target: &libvirtxml.DomainDiskTarget{Dev: "vda"},
 							Alias: &libvirtxml.DomainAlias{
 								Name: fmt.Sprintf("ua-%s", name),
 							},
@@ -456,6 +404,7 @@ var _ = Describe("Live migration source", func() {
 									Dev: getBlockPath(name),
 								},
 							},
+							Target: &libvirtxml.DomainDiskTarget{Dev: "vda"},
 							Alias: &libvirtxml.DomainAlias{
 								Name: fmt.Sprintf("ua-%s", name),
 							},
@@ -484,10 +433,8 @@ var _ = Describe("Live migration source", func() {
 		}
 
 		DescribeTable("replace filesystem and block migrated volumes", func(isSrcBlock, isDstBlock bool, vol v1.Volume) {
-			retDiskSize := func(disk *libvirtxml.DomainDisk) (int64, error) {
-				return 2028994560, nil
-			}
-			getDiskVirtualSizeFunc = retDiskSize
+			conn := cli.NewMockConnection(ctrl)
+			conn.EXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 2028994560}, nil)
 			var dom *libvirtxml.Domain
 			vmi := &v1.VirtualMachineInstance{
 				Spec: v1.VirtualMachineInstanceSpec{
@@ -522,7 +469,7 @@ var _ = Describe("Live migration source", func() {
 				vmi.Status.MigratedVolumes[0].DestinationPVCInfo = &infoFs
 			}
 
-			err := configureLocalDiskToMigrate(dom, vmi)
+			err := configureLocalDiskToMigrate(conn, dom, vmi)
 			Expect(err).ToNot(HaveOccurred())
 
 			if isDstBlock {
@@ -545,10 +492,7 @@ var _ = Describe("Live migration source", func() {
 		)
 
 		DescribeTable("replace filesystem and block migrated volumes with CBT overlay", func(isSrcBlock, isDstBlock bool) {
-			retDiskSize := func(disk *libvirtxml.DomainDisk) (int64, error) {
-				return 2028994560, nil
-			}
-			getDiskVirtualSizeFunc = retDiskSize
+			conn := cli.NewMockConnection(ctrl)
 
 			cbtOverlayPath := "/var/lib/libvirt/qemu/cbt/" + testvol + ".qcow2"
 			var backendSrc *libvirtxml.DomainDiskSource
@@ -565,7 +509,8 @@ var _ = Describe("Live migration source", func() {
 								File:      &libvirtxml.DomainDiskSourceFile{File: cbtOverlayPath},
 								DataStore: &libvirtxml.DomainDiskDataStore{Source: backendSrc},
 							},
-							Alias: &libvirtxml.DomainAlias{Name: fmt.Sprintf("ua-%s", testvol)},
+							Target: &libvirtxml.DomainDiskTarget{Dev: "vda"},
+							Alias:  &libvirtxml.DomainAlias{Name: fmt.Sprintf("ua-%s", testvol)},
 						},
 					},
 				},
@@ -599,7 +544,7 @@ var _ = Describe("Live migration source", func() {
 				vmi.Status.MigratedVolumes[0].DestinationPVCInfo = &infoFs
 			}
 
-			err := configureLocalDiskToMigrate(dom, vmi)
+			err := configureLocalDiskToMigrate(conn, dom, vmi)
 			Expect(err).ToNot(HaveOccurred())
 
 			diskSrc := dom.Devices.Disks[0].Source
@@ -607,6 +552,8 @@ var _ = Describe("Live migration source", func() {
 			Expect(diskSrc.File.File).To(Equal(cbtOverlayPath))
 			Expect(diskSrc.DataStore).NotTo(BeNil())
 			Expect(diskSrc.DataStore.Source).NotTo(BeNil())
+			Expect(diskSrc.Slices).To(BeNil())
+			Expect(diskSrc.DataStore.Source.Slices).To(BeNil())
 			if isDstBlock {
 				Expect(diskSrc.DataStore.Source.File).To(BeNil())
 				Expect(diskSrc.DataStore.Source.Block).NotTo(BeNil())
@@ -1677,7 +1624,7 @@ var _ = Describe("migratableDomXML", func() {
 </domain>`
 		vmi := newVMI("testns", "kubevirt")
 		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
-		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
+		newXML, err := migratableDomXML(mockLibvirt.VirtConnection, mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
 	})
@@ -1699,15 +1646,11 @@ var _ = Describe("migratableDomXML", func() {
 		}
 
 		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
-		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
+		newXML, err := migratableDomXML(mockLibvirt.VirtConnection, mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
 	})
 	DescribeTable("slices section", func(domXML string) {
-		retDiskSize := func(disk *libvirtxml.DomainDisk) (int64, error) {
-			return 2028994560, nil
-		}
-		getDiskVirtualSizeFunc = retDiskSize
 		const (
 			volName       = "datavolumedisk1"
 			sourcePvcName = "src-pvc"
@@ -1754,7 +1697,8 @@ var _ = Describe("migratableDomXML", func() {
 			},
 		}
 		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
-		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
+		mockLibvirt.ConnectionEXPECT().GetDiskSizes().MaxTimes(1).Return(map[string]uint64{"vda": 2028994560}, nil)
+		newXML, err := migratableDomXML(mockLibvirt.VirtConnection, mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
 	},
@@ -1821,7 +1765,7 @@ var _ = Describe("migratableDomXML", func() {
 		networkData := "FakeNetwork"
 		addCloudInitDisk(vmi, userData, networkData)
 		mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_MIGRATABLE).MaxTimes(1).Return(domXML, nil)
-		newXML, err := migratableDomXML(mockLibvirt.VirtDomain, vmi)
+		newXML, err := migratableDomXML(mockLibvirt.VirtConnection, mockLibvirt.VirtDomain, vmi)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(newXML).To(Equal(expectedXML))
 	})
@@ -2073,6 +2017,35 @@ var _ = Describe("PreMigrationSource launcher hook", func() {
 
 		err := manager.migrateHelper(prep, vmi, &cmdclient.MigrationOptions{Bandwidth: resource.MustParse("64Mi")}, migrationDone)
 		Expect(err).To(MatchError(ContainSubstring("aborted before it was handed off to libvirt")))
+	})
+
+	It("records the overlay sizes on the domain when preparing it for migration", func() {
+		domain.EXPECT().GetXMLDesc(gomock.Any()).AnyTimes().Return(`<domain type='kvm'>
+  <name>default_test</name>
+  <devices>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2'/>
+      <source file='/cbt/disk0/overlay.qcow2'>
+        <dataStore type='block'>
+          <format type='raw'/>
+          <source dev='/dev/disk0'/>
+        </dataStore>
+      </source>
+      <target dev='vda' bus='virtio'/>
+      <alias name='ua-disk0'/>
+    </disk>
+  </devices>
+</domain>`, nil)
+		connection.EXPECT().GetDiskSizes().Return(map[string]uint64{"vda": 1073741824}, nil)
+		domain.EXPECT().SetMetadata(
+			libvirt.DOMAIN_METADATA_ELEMENT,
+			`<disks><disk name="disk0" size="1073741824"></disk></disks>`,
+			"kubevirt-migration",
+			"http://kubevirt.io/migration",
+			libvirt.DOMAIN_AFFECT_LIVE,
+		).Return(nil)
+
+		Expect(prepareDomainForMigration(connection, domain)).To(Succeed())
 	})
 
 	It("starts the migration monitor after the hook phase, before MigrateToURI3", func() {
