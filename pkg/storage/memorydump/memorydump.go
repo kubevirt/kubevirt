@@ -290,9 +290,22 @@ func patchMemoryDumpPVCAnnotation(client kubecli.KubevirtClient, vm *v1.VirtualM
 
 func CalcExpectedSize(vmi *v1.VirtualMachineInstance) *resource.Quantity {
 	const memoryDumpOverhead = 100 * 1024 * 1024
-	domain := vmi.Spec.Domain
-	vmiMemoryReq := domain.Resources.Requests.Memory()
-	expectedPvcSize := resource.NewQuantity(int64(memoryDumpOverhead), vmiMemoryReq.Format)
-	expectedPvcSize.Add(*vmiMemoryReq)
+	memory := guestMemory(vmi)
+	expectedPvcSize := resource.NewQuantity(int64(memoryDumpOverhead), memory.Format)
+	expectedPvcSize.Add(*memory)
 	return expectedPvcSize
+}
+
+func guestMemory(vmi *v1.VirtualMachineInstance) *resource.Quantity {
+	domain := vmi.Spec.Domain
+	if domain.Memory != nil && domain.Memory.Guest != nil {
+		if status := vmi.Status.Memory; status != nil && status.GuestCurrent != nil && status.GuestCurrent.Cmp(*domain.Memory.Guest) > 0 {
+			return status.GuestCurrent
+		}
+		return domain.Memory.Guest
+	}
+	if request := domain.Resources.Requests.Memory(); !request.IsZero() {
+		return request
+	}
+	return domain.Resources.Limits.Memory()
 }
