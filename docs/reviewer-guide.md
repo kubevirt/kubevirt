@@ -18,9 +18,27 @@ For how reviews fit into the overall contribution flow (OWNERS, `/lgtm`,
 `/approve`, `/hold`), see
 [Getting your code reviewed/merged](../CONTRIBUTING.md#getting-your-code-reviewedmerged).
 
-Make a few passes over the code you want to review.
+## How to review
 
-1st pass, make sure the general design makes sense and that the code is structured in a way that's consistent with the project.
+Start with the pull request itself, before the code. Check that:
+
+* The subject conveys what the change does.
+* The description follows the
+  [PR description guidelines](pr-description-guidelines.md) and explains the
+  motivation rather than restating the diff.
+* The problem is real and worth solving. A polished change that should not have
+  been made still should not merge, and finding that out first spares everyone a
+  detailed review.
+* The release note reflects the change, when it is user-facing.
+* The pull request links the tracking issue, when the change is part of a VEP
+  (Virtualization Enhancement Proposal), so the work can be followed against the
+  proposal.
+
+Understand the design before you review the code. Without it you cannot judge
+whether the implementation is right, and working through the design often
+surfaces problems in it, which are cheapest to fix now and most expensive once
+more code is built on them. If a change is large enough to warrant a design and
+does not come with one, ask the author for it before going further.
 
 2nd pass, detailed look. depending on the complexity of the PR, sometimes it easier check out the code and step through it in your editor.
 
