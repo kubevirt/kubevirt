@@ -186,23 +186,16 @@ which components get updated first).
 
 ## When is a PR good enough?
 
-For defining the lowest acceptable standards the project relies on automation.
-PRs must pass the required automated checks and provide adequate test coverage
-for all features and bug fixes at the appropriate level: unit, integration, or
-end-to-end. End-to-end tests are required only when explicitly called for by
-the change's testing requirements.
-Maintainers are allowed to take in code with varying quality for as long as the
-project's maintainability is not at stake and all required criterias are met
-(especially the testing and architectural criteria) to be open and inclusive.
+For defining the lowest acceptable standards the project relies on automation
+and on the criteria in this guide. Maintainers are allowed to take in code with
+varying quality for as long as the project's maintainability is not at stake and
+all required criteria are met (especially the testing and architectural ones) to
+be open and inclusive.
 
-The lowest bar for acceptable **coding styles** is enforced via automation:
-* [goimports](https://pkg.go.dev/golang.org/x/tools/cmd/goimports) to enforce a common coding style for go code.
-* [shfmt](https://github.com/mvdan/sh) to enforce a common coding style for bash scripts.
-
-The lowest bar for acceptable golang **coding standards** (anti-patterns, coding errors, ...) is enforce via automation:
-* [nogo](https://github.com/bazelbuild/rules_go/blob/master/go/nogo.rst) from
-  bazel is used and applies a [huge set](https://github.com/kubevirt/kubevirt/blob/main/nogo_config.json) of code
-  analyzers when one builds kubevirt. If a check fails the build fails.
+Formatting and lint rules are enforced by automation where it runs, so a
+reviewer does not need to raise them by hand. Authors run `make lint` and the
+other checks before pushing, and CI re-runs them; see
+[run the checks locally](../CONTRIBUTING.md#run-the-checks-locally).
 
 The lowest **testing bar** to pass:
 * All features and bug fixes require adequate test coverage of the core behavior.
