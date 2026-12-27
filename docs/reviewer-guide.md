@@ -34,6 +34,11 @@ Start with the pull request itself, before the code. Check that:
   (Virtualization Enhancement Proposal), so the work can be followed against the
   proposal.
 
+Once you are convinced the change is worth making, consider whether to continue
+before CI is green. A failing lane can mean the code is still going to change,
+so a detailed review may be wasted, though feedback on the approach is often
+worth giving early regardless.
+
 Understand the design before you review the code. Without it you cannot judge
 whether the implementation is right, and working through the design often
 surfaces problems in it, which are cheapest to fix now and most expensive once
@@ -86,7 +91,13 @@ addressed. A rebase can detach inline comments from the lines they referred to,
 so verify against the current diff rather than trusting that resolved threads
 still point at the right code.
 
-4th pass, through the whole PR once you think that it is ready to be merged, try to put yourself in the position of someone who needs that feature desperately and play with the flow several times
+Before you sign off, make sure the required CI lanes relevant to the change are
+green: a failure can reveal a problem that changes your assessment, and the fix
+may touch code you already reviewed. A trivial change can be signed off before
+CI finishes. Make sure, too, that the change introduces no regressions. A
+regression, a change in behavior that something already relied on, is the most
+expensive defect to let through, so weigh the change against the existing
+behavior and the update path, not only against what it adds.
 
 ## Good to check:
 
