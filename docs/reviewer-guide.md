@@ -40,9 +40,51 @@ surfaces problems in it, which are cheapest to fix now and most expensive once
 more code is built on them. If a change is large enough to warrant a design and
 does not come with one, ask the author for it before going further.
 
-2nd pass, detailed look. depending on the complexity of the PR, sometimes it easier check out the code and step through it in your editor.
+Review coarsely first. Raise the comments that would cause the largest changes
+before the smaller ones, and hold nits until those are settled, since a large
+change can move or nullify them. A trivial change can take a single pass. Keep
+the set of comments small, and make each one actionable and well reasoned, so
+the author knows what to change and why.
 
-3rd pass, verify diffs from previous feedback rounds.
+Mark each comment as either required for acceptance or an optional suggestion,
+so the author knows what blocks the merge and what does not. When a comment is
+blocking, say why it must be addressed, so the requirement rests on a real
+problem rather than taste. Do not withhold approval over personal preference: if
+the author's choice is sound and you would merely have done it differently, let
+it go.
+
+Once you are satisfied the overall approach is solid, review in higher
+resolution. Go through the change in detail; for a complex one it is often
+easier to check out the branch and step through it in your editor than to read
+the diff in the browser. When a change carries whitespace churn, such as
+reindentation, hiding whitespace in the diff makes the real changes easier to
+see. The diff shows the lines that changed, not the unchanged code they now
+interact with, which is often where bugs hide, so read the change in its
+surrounding context rather than only the hunks.
+
+Check the commits too: each should make sense on its own and explain the
+motivation for its change, following the
+[commit message guidelines](commit-message-guidelines.md). Ask authors to squash
+noise like "wip" or "Fix reviewer comments", and to prefer rebasing on main over
+merging it into the branch. Automation verifies that each commit carries the
+`Signed-off-by` line the
+[DCO](../CONTRIBUTING.md#contributor-compliance-with-developer-certificate-of-origin-dco)
+requires, but not the name on it, so check that the name identifies the author
+rather than a placeholder.
+
+Check that the change follows the [coding conventions](coding-conventions.md).
+Automation catches formatting and mechanical lint violations, but it cannot
+judge whether the code reads well or its names say what they mean, so that is
+the reviewer's to enforce.
+
+In particular, check that the change is tested through the proper abstractions,
+exercising its public API and observable behavior rather than its internals, so
+the tests prove behavior and keep working after refactoring.
+
+On later rounds, make sure the comments from previous cycles have been
+addressed. A rebase can detach inline comments from the lines they referred to,
+so verify against the current diff rather than trusting that resolved threads
+still point at the right code.
 
 4th pass, through the whole PR once you think that it is ready to be merged, try to put yourself in the position of someone who needs that feature desperately and play with the flow several times
 
