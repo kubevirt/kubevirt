@@ -1,6 +1,22 @@
 # Reviewer guide
 
-Some tips and tricks to obtain better reviews.
+As a reviewer, you help the author and the project's approvers. You help the
+author turn a change into one they can stand behind, and you help the approvers
+by vetting it before they put their `/approve` on it. A good review protects
+three things: that the change is worth making, that it does what it claims, and
+that it does not make KubeVirt harder to run, scale, or evolve later. The last
+is easy to miss, so most of this guide is about it.
+
+You do not need to be a listed reviewer or approver to review: anyone can read
+a pull request and leave useful feedback. Only a `/lgtm` from a KubeVirt
+organization member counts toward merging, and a `/lgtm` is not a formality: it
+says you understand the change well enough to be comfortable maintaining it. A
+careful review from anyone else still helps the author and the approvers who act
+on it.
+
+For how reviews fit into the overall contribution flow (OWNERS, `/lgtm`,
+`/approve`, `/hold`), see
+[Getting your code reviewed/merged](../CONTRIBUTING.md#getting-your-code-reviewedmerged).
 
 Make a few passes over the code you want to review.
 
