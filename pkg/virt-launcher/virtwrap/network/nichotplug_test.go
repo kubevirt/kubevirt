@@ -40,7 +40,10 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/testing"
 )
 
-const defaultNet = "default"
+const (
+	defaultNet    = "default"
+	mixedCaseName = "MixedCase"
+)
 
 var _ = Describe("nic hotplug on virt-launcher", func() {
 	const (
@@ -178,6 +181,18 @@ var _ = Describe("nic hotplug on virt-launcher", func() {
 		)).To(Succeed())
 	})
 
+	It("hotplugVirtioInterface preserves the case of the interface name", func() {
+		mockClient := testing.NewLibvirt(gomock.NewController(GinkgoT()))
+		mockClient.DomainEXPECT().AttachDeviceFlags(matchUserAlias(mixedCaseName), gomock.Any()).Return(nil)
+		networkInterfaceManager := newVirtIOInterfaceManager(mockClient.VirtDomain, &fakeVMConfigurator{})
+
+		Expect(networkInterfaceManager.hotplugVirtioInterface(
+			vmiWithSingleBridgeInterfaceWithPodInterfaceReady(mixedCaseName, nadName),
+			dummyDomain(),
+			dummyDomain(mixedCaseName),
+		)).To(Succeed())
+	})
+
 	DescribeTable(
 		"hotplugVirtioInterface SUCCEEDS for",
 		func(vmi *v1.VirtualMachineInstance, currentDomain, updatedDomain *api.Domain, result libvirtClientResult) {
@@ -278,6 +293,26 @@ var _ = Describe("nic hot-unplug on virt-launcher", func() {
 			},
 		),
 	)
+
+	It("hotUnplugVirtioInterface preserves the case of the interface name", func() {
+		mockClient := testing.NewLibvirt(gomock.NewController(GinkgoT()))
+		mockClient.DomainEXPECT().DetachDeviceFlags(matchUserAlias(mixedCaseName), gomock.Any()).Return(nil)
+		networkInterfaceManager := newVirtIOInterfaceManager(mockClient.VirtDomain, &fakeVMConfigurator{})
+
+		vmi := libvmi.New(
+			libvmi.WithInterface(v1.Interface{Name: mixedCaseName, State: v1.InterfaceStateAbsent}),
+			libvmi.WithNetwork(&v1.Network{
+				Name:   mixedCaseName,
+				Multus: &v1.MultusNetwork{},
+			}),
+		)
+		domainIface := api.Interface{
+			Target: &api.InterfaceTarget{Device: "tap" + namescheme.GenerateHashedInterfaceName(mixedCaseName)[3:]},
+			Alias:  api.NewUserDefinedAlias(mixedCaseName),
+		}
+
+		Expect(networkInterfaceManager.hotUnplugVirtioInterface(vmi, newDomain(domainIface))).To(Succeed())
+	})
 })
 
 var _ = Describe("domain network interfaces resources", func() {
@@ -367,7 +402,22 @@ var _ = Describe("interface link state update", func() {
 			expectUpdateDeviceLinkStateDown,
 		),
 	)
+
+	It("preserves the case of the interface name", func() {
+		mockClient := testing.NewLibvirt(gomock.NewController(GinkgoT()))
+		mockClient.DomainEXPECT().UpdateDeviceFlags(matchUserAlias(mixedCaseName), gomock.Any()).Return(nil)
+		networkInterfaceManager := newVirtIOInterfaceManager(mockClient.VirtDomain, &fakeVMConfigurator{})
+
+		Expect(networkInterfaceManager.updateDomainLinkState(
+			dummyDomain(mixedCaseName),
+			newDomain(newDeviceInterface(mixedCaseName, libvirtInterfaceLinkStateDown)),
+		)).To(Succeed())
+	})
 })
+
+func matchUserAlias(name string) gomock.Matcher {
+	return gomock.Regex(fmt.Sprintf("<alias name=%q>", api.UserAliasPrefix+name))
+}
 
 type libvirtClientResult struct {
 	expectedError           error
