@@ -110,17 +110,14 @@ behavior and the update path, not only against what it adds.
   index in a hash map on one of the lists and iterate over the other list. This
   trades `O(n^2)` with `O(n)`, which keeps kubevirt robust and scalable.
 
-## Release notes labels
+## Release notes and labels
 
-PRs have a ```release-notes``` section of their description and we use GitHub labels to filter release notes when we generate them at release time. For some PRs, kubevirt-bot is able to apply one of more of these labels but in general they need to be manually added.
-
-If a release note is included in the PR, ensure that it has a `kind/` label and, if relevant, a 'sig/' label as well. For more information on these labels, see the [release-procedure.md](release-procedure.md#using-github-labels-for-release-notes) doc in this repo.
-
-## Pull Request structure
-
-* It's preferred that authors rebase on main instead of merging the main branch into their PRs.
-* We merge PRs into our branches.
-* Commits in a PR should make sense: Ask people to squash commits like "Fix reviewer comments", "wip", "addition", ...
+When a pull request carries a release note, make sure it has the right `kind/`
+label, and a `sig/` label where relevant, so it is grouped correctly when
+release notes are generated. Prow adds some of these labels automatically; the
+rest are set with `/kind` and `/sig` commands, so request any that are missing.
+See
+[using GitHub labels for release notes](release-procedure.md#using-github-labels-for-release-notes).
 
 ## Common Architecture Flaws to Avoid
 
