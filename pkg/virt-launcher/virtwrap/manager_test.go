@@ -1707,7 +1707,7 @@ var _ = Describe("Manager", func() {
 				Expect(err).ToNot(HaveOccurred())
 
 				attachFlags := libvirt.DOMAIN_DEVICE_MODIFY_LIVE | libvirt.DOMAIN_DEVICE_MODIFY_CONFIG
-				mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(memoryDeviceXML)), attachFlags).Return(nil)
+				mockLibvirt.DomainEXPECT().AttachDeviceFlags(string(memoryDeviceXML), attachFlags).Return(nil)
 
 				mockLibvirt.DomainEXPECT().Free()
 
@@ -1764,7 +1764,7 @@ var _ = Describe("Manager", func() {
 				Expect(err).ToNot(HaveOccurred())
 
 				attachFlags := libvirt.DOMAIN_DEVICE_MODIFY_LIVE
-				mockLibvirt.DomainEXPECT().UpdateDeviceFlags(strings.ToLower(string(memoryDeviceXML)), attachFlags).Return(nil)
+				mockLibvirt.DomainEXPECT().UpdateDeviceFlags(string(memoryDeviceXML), attachFlags).Return(nil)
 
 				mockLibvirt.DomainEXPECT().Free()
 
