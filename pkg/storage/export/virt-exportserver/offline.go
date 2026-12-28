@@ -466,18 +466,6 @@ func listBitmaps(ctx context.Context, runner commandRunner, overlayPath string) 
 	return info.FormatSpecific.Data.Bitmaps, nil
 }
 
-func listBitmapNames(ctx context.Context, runner commandRunner, overlayPath string) ([]string, error) {
-	bitmaps, err := listBitmaps(ctx, runner, overlayPath)
-	if err != nil {
-		return nil, err
-	}
-	names := make([]string, 0, len(bitmaps))
-	for _, b := range bitmaps {
-		names = append(names, b.Name)
-	}
-	return names, nil
-}
-
 func findBitmap(ctx context.Context, runner commandRunner, overlayPath, name string) (*qemuImgBitmap, error) {
 	bitmaps, err := listBitmaps(ctx, runner, overlayPath)
 	if err != nil {
@@ -503,21 +491,24 @@ func usableBitmap(ctx context.Context, runner commandRunner, overlayPath, name s
 // A bitmap ends up stale if a prior attempt committed it but failed before the tracker advanced,
 // since nothing else cleans those up.
 //
+// An unusable bitmap is removed even if a tracker needs it. The tracker's next backup of the disk is
+// full either way, and next to a usable bitmap it breaks live migration.
+//
 // TODO: VEP 399 (multiple retained checkpoints) breaks the one-base-one-new assumption here.
 // Revisit the keep-list when multi-checkpoint support lands.
 func pruneStaleBitmaps(ctx context.Context, runner commandRunner, vol *offlineVolume, keep ...string) error {
-	names, err := listBitmapNames(ctx, runner, vol.overlayPath)
+	bitmaps, err := listBitmaps(ctx, runner, vol.overlayPath)
 	if err != nil {
 		return err
 	}
-	for _, name := range names {
-		if slices.Contains(keep, name) {
+	for _, b := range bitmaps {
+		if slices.Contains(keep, b.Name) && b.usable() {
 			continue
 		}
-		if err := removeBitmap(ctx, runner, vol, name); err != nil {
+		if err := removeBitmap(ctx, runner, vol, b.Name); err != nil {
 			return err
 		}
-		log.Log.Infof("Removed stale checkpoint bitmap %s from volume %s", name, vol.name)
+		log.Log.Infof("Removed checkpoint bitmap %s from volume %s", b.Name, vol.name)
 	}
 	return nil
 }
