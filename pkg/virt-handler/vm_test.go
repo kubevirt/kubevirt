@@ -3426,7 +3426,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			}
 
 			newVMIWithGuestOSInfo := func(kernelRelease string) *v1.VirtualMachineInstance {
-				vmi := api2.NewMinimalVMI("testvmi")
+				vmi := clientgoapi.NewMinimalVMI("testvmi")
 				vmi.Status.GuestOSInfo = v1.VirtualMachineInstanceGuestOSInfo{
 					ID:            "ubuntu",
 					Name:          "Ubuntu",
