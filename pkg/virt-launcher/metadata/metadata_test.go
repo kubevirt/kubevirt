@@ -132,4 +132,22 @@ var _ = Describe("Metadata", func() {
 
 		Expect(metadataCache.Listen()).ShouldNot(Receive())
 	})
+
+	It("Return string representation of stored data", func() {
+		var safeData metadata.SafeData[string]
+
+		safeData.Set("test123")
+
+		Expect(safeData.String()).To(Equal("test123"))
+	})
+
+	It("Mark data as initialized when safe block does not modify it", func() {
+		metadataCache.Migration.WithSafeBlock(func(m *api.MigrationMetadata, initialized bool) {
+			Expect(initialized).To(BeFalse())
+			Expect(*m).To(Equal(api.MigrationMetadata{}))
+		})
+
+		_, initialized := metadataCache.Migration.Load()
+		Expect(initialized).To(BeTrue())
+	})
 })
