@@ -2761,14 +2761,16 @@
 			"name": "glibc-langpack-gez-0__2.39-153.el10.aarch64",
 			"integrity": "sha256-wGKwuXrPtsT6m8pfrD+pVA20GFCyXkhCUV+RmXz3Bm0=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-langpack-gez-2.39-153.el10.aarch64.rpm"
+				"http://mirror.stream.centos.org/10-stream/BaseOS/aarch64/os/Packages/glibc-langpack-gez-2.39-153.el10.aarch64.rpm",
+				"https://storage.googleapis.com/builddeps/c062b0b97acfb6c4fa9bca5fac3fa9540db41850b25e4842515f91997cf7066d"
 			]
 		},
 		{
 			"name": "glibc-langpack-gu-0__2.39-153.el10.s390x",
 			"integrity": "sha256-M6ffdSJB395TCMjI+Vl+j4h2CKU7/niMaA3GbMzfCLM=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-langpack-gu-2.39-153.el10.s390x.rpm"
+				"http://mirror.stream.centos.org/10-stream/BaseOS/s390x/os/Packages/glibc-langpack-gu-2.39-153.el10.s390x.rpm",
+				"https://storage.googleapis.com/builddeps/33a7df752241dfde5308c8c8f9597e8f887608a53bfe788c680dc66cccdf08b3"
 			]
 		},
 		{
@@ -2783,7 +2785,8 @@
 			"name": "glibc-langpack-kab-0__2.39-153.el10.x86_64",
 			"integrity": "sha256-fAARu/Opy2McZPj/Zdk/ThZD0G0ImXPVnc29IAhK/wU=",
 			"urls": [
-				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-langpack-kab-2.39-153.el10.x86_64.rpm"
+				"http://mirror.stream.centos.org/10-stream/BaseOS/x86_64/os/Packages/glibc-langpack-kab-2.39-153.el10.x86_64.rpm",
+				"https://storage.googleapis.com/builddeps/7c0011bbf3a9cb631c64f8ff65d93f4e1643d06d089973d59dcdbd20084aff05"
 			]
 		},
 		{
