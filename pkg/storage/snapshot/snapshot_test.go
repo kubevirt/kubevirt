@@ -145,8 +145,9 @@ var _ = Describe("Snapshot controlleer", func() {
 	createVMI := func(vm *v1.VirtualMachine) *v1.VirtualMachineInstance {
 		return &v1.VirtualMachineInstance{
 			ObjectMeta: metav1.ObjectMeta{
-				Namespace: vm.Namespace,
-				Name:      vm.Name,
+				Namespace:       vm.Namespace,
+				Name:            vm.Name,
+				OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)},
 			},
 			Spec: vm.Spec.Template.Spec,
 		}
@@ -1333,6 +1334,7 @@ var _ = Describe("Snapshot controlleer", func() {
 				crSource.Add(vmRevision)
 				vmi := createVMI(vm)
 				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
 				vmiSource.Add(vmi)
 
 				vm.ObjectMeta.Annotations = map[string]string{}
@@ -1393,6 +1395,84 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(*createCalls).To(Equal(1))
 			})
 
+			It("waits for CPU hotplug before locking the source", func() {
+				vm := createVM()
+				vmi := createVMI(vm)
+				vmi.Status.Phase = v1.Running
+				vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+				vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1}
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+				locked, err := source.Lock()
+				Expect(err).ToNot(HaveOccurred())
+				Expect(locked).To(BeFalse())
+				Expect(source.LockMsg()).To(ContainSubstring("hotplug is in progress"))
+			})
+
+			It("retries content creation when the VMI changes after the source is locked", func() {
+				vmSnapshot := createVMSnapshotInProgress()
+				vm := createLockedVM()
+				vm.Spec.Template.Spec.Volumes = nil
+				vm.Spec.DataVolumeTemplates = nil
+				vmi := createVMI(vm)
+				vmi.Status.Phase = v1.Running
+				vmi.Spec.Domain.CPU = &v1.CPU{Sockets: 2, MaxSockets: 4}
+				vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 1}
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
+				vmSnapshotClient.Fake.PrependReactor("update", "virtualmachinesnapshots", func(action testing.Action) (bool, runtime.Object, error) {
+					updated := action.(testing.UpdateAction).GetObject().(*snapshotv1.VirtualMachineSnapshot)
+					Expect(updated.Status.Phase).To(Equal(snapshotv1.InProgress))
+					return true, updated, nil
+				})
+
+				retry, err := controller.updateVMSnapshot(vmSnapshot)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(retry).To(Equal(snapshotRetryInterval))
+			})
+
+			It("rechecks the VMI before capturing applied CPU and memory", func() {
+				vm := createVM()
+				vm.Spec.Template.Spec.Domain.CPU = &v1.CPU{Sockets: 1, Cores: 1, Threads: 1, Model: "host-model"}
+				vm.Spec.Template.Spec.Domain.Memory = &v1.Memory{Guest: new(resource.MustParse("2Gi"))}
+				Expect(controller.CRInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+				vm.Spec.Template.Spec.Domain.CPU.Model = "pending-model"
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+				vmi := createVMI(vm)
+				vmi.Spec = *vm.Spec.Template.Spec.DeepCopy()
+				vmi.Status.Phase = v1.Running
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				vmi.Spec.Domain.CPU.Sockets = 2
+				vmi.Spec.Domain.CPU.Model = "host-model"
+				vmi.Spec.Domain.CPU.MaxSockets = 4
+				vmi.Spec.Domain.Memory.Guest = new(resource.MustParse("4Gi"))
+				vmi.Spec.Domain.Memory.MaxGuest = new(resource.MustParse("8Gi"))
+				vmi.Status.CurrentCPUTopology = &v1.CPUTopology{Sockets: 2, Cores: 1, Threads: 1}
+				vmi.Status.Memory = &v1.MemoryStatus{GuestRequested: vmi.Spec.Domain.Memory.Guest}
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+
+				pending := vmi.DeepCopy()
+				pending.Status.CurrentCPUTopology.Sockets = 1
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(pending, nil)
+				_, err = source.Spec()
+				Expect(err).To(MatchError(errCPUAndMemoryNotReadyForSnapshot))
+
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
+				captured, err := source.Spec()
+				Expect(err).ToNot(HaveOccurred())
+				spec := captured.VirtualMachine.Spec.Template.Spec
+				Expect(spec.Domain.CPU.Sockets).To(Equal(uint32(2)))
+				Expect(spec.Domain.CPU.Model).To(Equal("host-model"))
+				Expect(spec.Domain.Memory.Guest.Equal(resource.MustParse("4Gi"))).To(BeTrue())
+			})
+
 			It("should create VirtualMachineSnapshotContent with memory dump", func() {
 				storageClass := createStorageClass()
 				volumeSnapshotClass := createVolumeSnapshotClasses()[0]
@@ -1445,6 +1525,7 @@ var _ = Describe("Snapshot controlleer", func() {
 
 				vmi := createVMI(vm)
 				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				vmiInterface.EXPECT().Get(gomock.Any(), vm.Name, gomock.Any()).Return(vmi, nil)
 				vmiSource.Add(vmi)
 
 				vm.ObjectMeta.Generation = 2
@@ -2095,6 +2176,7 @@ var _ = Describe("Snapshot controlleer", func() {
 			It("should not unset QuiesceTimeout indication once set", func() {
 				vm := createLockedVM()
 				vmSource.Add(vm)
+				vmSnapshotContentSource.Add(createVMSnapshotContent())
 				vmi := createVMI(vm)
 				agentCondition := v1.VirtualMachineInstanceCondition{
 					Type:          v1.VirtualMachineInstanceAgentConnected,
