@@ -1050,6 +1050,16 @@ var _ = Describe("vmexport", func() {
 			Expect(err).To(MatchError(ContainSubstring("unable to get a valid URL")))
 			Expect(url).To(Equal(""))
 		})
+
+		It("Should return error instead of panicking when download URL is invalid", func() {
+			_, err := kubeClient.CoreV1().Secrets(vme.Namespace).Create(context.Background(), secret, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			vme.Status = vmeStatusReady(nil)
+
+			resp, err := vmexport.HandleHTTPGetRequest(kubecli.MockKubevirtClientInstance, vme, "https://example.com/\x7f", true, "", nil)
+			Expect(err).To(HaveOccurred())
+			Expect(resp).To(BeNil())
+		})
 	})
 })
 
