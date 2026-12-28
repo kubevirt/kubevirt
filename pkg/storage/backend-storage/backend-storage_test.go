@@ -203,8 +203,10 @@ var _ = Describe("Backend Storage", func() {
 			}
 			targetPVC := &v1.PersistentVolumeClaim{
 				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:   targetPVCName,
-					Labels: map[string]string{"kubevirt.io/migrationName": migrationName},
+					Name:            targetPVCName,
+					UID:             "target-pvc-uid",
+					ResourceVersion: "1",
+					Labels:          map[string]string{"kubevirt.io/migrationName": migrationName},
 				},
 			}
 			pvc, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(), sourcePVC, k8smetav1.CreateOptions{})
@@ -338,13 +340,27 @@ var _ = Describe("Backend Storage", func() {
 			Expect(sourcePVC.Labels).NotTo(HaveKey(VMStateOwnerLabel))
 		})
 		It("Should remove the target PVC on migration failure", func() {
-			err := MigrationAbort(virtClient, migration)
+			targetPVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
+			Expect(MigrationAbort(virtClient, migration)).To(Succeed())
+			actions := k8sClient.Actions()
+			Expect(actions[len(actions)-1]).To(HaveField("DeleteOptions.Preconditions", Equal(&k8smetav1.Preconditions{
+				UID: &targetPVC.UID, ResourceVersion: &targetPVC.ResourceVersion,
+			})))
+
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(sourcePVC.Labels).To(HaveKeyWithValue("persistent-state-for", vmiName))
 			_, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
 			Expect(err).To(MatchError(errors.IsNotFound, "k8serrors.IsNotFound"))
+		})
+		It("Should preserve the target PVC if migration aborts after handoff", func() {
+			Expect(MigrationHandoff(virtClient, pvcStore, migration, vmi)).To(Succeed())
+			Expect(MigrationAbort(virtClient, migration)).To(Succeed())
+
+			targetPVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(targetPVC.Labels).To(HaveKeyWithValue(PVCPrefix, vmiName))
 		})
 		It("Should keep the shared PVC on migration success", func() {
 			migration.Status.MigrationState.TargetPersistentStatePVCName = sourcePVCName
