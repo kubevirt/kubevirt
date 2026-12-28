@@ -7,11 +7,6 @@ Go clients for talking to [KubeVirt](https://github.com/kubevirt/kubevirt).
 >
 > Work is in progress to improve the client library - see: [#16916](https://github.com/kubevirt/kubevirt/issues/16916) and [#15657](https://github.com/kubevirt/kubevirt/issues/15657).
 
-
-
-## How to use it
-Please refer to some examples [here](examples/README.md).
-
 -----
 KubeVirt client-go is maintained at https://github.com/kubevirt/kubevirt/tree/main/staging/src/kubevirt.io/client-go.  
 The main branch of this repository is updated on every PR merge, release tags are pushed on every release of KubeVirt.
