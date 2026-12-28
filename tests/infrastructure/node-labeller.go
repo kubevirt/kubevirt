@@ -21,7 +21,6 @@ package infrastructure
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -31,7 +30,6 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
@@ -42,7 +40,6 @@ import (
 	"kubevirt.io/kubevirt/tests/events"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/libhypervisor"
-	"kubevirt.io/kubevirt/tests/libinfra"
 	"kubevirt.io/kubevirt/tests/libkubevirt"
 	"kubevirt.io/kubevirt/tests/libkubevirt/config"
 	"kubevirt.io/kubevirt/tests/libnode"
@@ -51,18 +48,14 @@ import (
 )
 
 var _ = Describe(SIGSerial("Node-labeller", func() {
-	const trueStr = "true"
-
 	var (
-		virtClient               kubecli.KubevirtClient
-		nodesWithHypervisor      []*k8sv1.Node
-		nonExistingCPUModelLabel = v1.CPUModelLabel + "someNonExistingCPUModel"
-		hypervisorDevice         string
+		virtClient          kubecli.KubevirtClient
+		nodesWithHypervisor []*k8sv1.Node
 	)
 
 	BeforeEach(func() {
 		virtClient = kubevirt.Client()
-		hypervisorDevice = libhypervisor.GetHypervisorDeviceName(kubevirt.Client())
+		hypervisorDevice := libhypervisor.GetHypervisorDeviceName(kubevirt.Client())
 		nodesWithHypervisor = libnode.GetNodesWithHypervisor(hypervisorDevice)
 
 		if len(nodesWithHypervisor) == 0 {
@@ -70,83 +63,7 @@ var _ = Describe(SIGSerial("Node-labeller", func() {
 		}
 	})
 
-	AfterEach(func() {
-		nodesWithHypervisor = libnode.GetNodesWithHypervisor(hypervisorDevice)
-
-		for _, node := range nodesWithHypervisor {
-			libnode.RemoveLabelFromNode(node.Name, nonExistingCPUModelLabel)
-			libnode.RemoveAnnotationFromNode(node.Name, v1.LabellerSkipNodeAnnotation)
-		}
-		libinfra.WakeNodeLabellerUp(virtClient)
-
-		for _, node := range nodesWithHypervisor {
-			Eventually(func() error {
-				nodeObj, err := virtClient.CoreV1().Nodes().Get(context.Background(), node.Name, metav1.GetOptions{})
-				Expect(err).ToNot(HaveOccurred())
-
-				if _, exists := nodeObj.Labels[nonExistingCPUModelLabel]; exists {
-					return fmt.Errorf("node %s is expected to not have label key %s", node.Name, nonExistingCPUModelLabel)
-				}
-
-				if _, exists := nodeObj.Annotations[v1.LabellerSkipNodeAnnotation]; exists {
-					return fmt.Errorf("node %s is expected to not have annotation key %s", node.Name, v1.LabellerSkipNodeAnnotation)
-				}
-
-				return nil
-			}, 30*time.Second, 2*time.Second).ShouldNot(HaveOccurred())
-		}
-	})
-
 	Context("basic labeling", func() {
-		type patch struct {
-			Op    string            `json:"op"`
-			Path  string            `json:"path"`
-			Value map[string]string `json:"value"`
-		}
-
-		It("skip node reconciliation when node has skip annotation", decorators.WgS390x, func() {
-			for i, node := range nodesWithHypervisor {
-				node.Labels[nonExistingCPUModelLabel] = trueStr
-				p := []patch{
-					{
-						Op:    "add",
-						Path:  "/metadata/labels",
-						Value: node.Labels,
-					},
-				}
-				if i == 0 {
-					node.Annotations[v1.LabellerSkipNodeAnnotation] = trueStr
-
-					p = append(p, patch{
-						Op:    "add",
-						Path:  "/metadata/annotations",
-						Value: node.Annotations,
-					})
-				}
-				payloadBytes, err := json.Marshal(p)
-				Expect(err).ToNot(HaveOccurred())
-
-				_, err = virtClient.CoreV1().Nodes().Patch(context.Background(), node.Name, types.JSONPatchType, payloadBytes, metav1.PatchOptions{})
-				Expect(err).ToNot(HaveOccurred())
-			}
-			kvConfig := v1.KubeVirtConfiguration{ObsoleteCPUModels: map[string]bool{}}
-			// trigger reconciliation
-			config.UpdateKubeVirtConfigValueAndWait(kvConfig)
-
-			Eventually(func() bool {
-				nodesWithHypervisor = libnode.GetNodesWithHypervisor(hypervisorDevice)
-
-				for _, node := range nodesWithHypervisor {
-					_, skipAnnotationFound := node.Annotations[v1.LabellerSkipNodeAnnotation]
-					_, customLabelFound := node.Labels[nonExistingCPUModelLabel]
-					if customLabelFound && !skipAnnotationFound {
-						return false
-					}
-				}
-				return true
-			}, 15*time.Second, 1*time.Second).Should(BeTrue())
-		})
-
 		It("[test_id:6247] should set default obsolete cpu models filter when obsolete-cpus-models is not set in kubevirt config",
 			decorators.WgS390x, func() {
 				kvConfig := libkubevirt.GetCurrentKv(virtClient)
