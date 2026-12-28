@@ -332,13 +332,15 @@ var _ = Describe("Apply Apps", func() {
 
 			boolTrue := true
 			pod := &corev1.Pod{
-				OwnerReferences: []v12.OwnerReference{
-					{Name: daemonSet.Name, Controller: &boolTrue, UID: daemonSet.UID},
-				},
-				Annotations: map[string]string{
-					v1.InstallStrategyVersionAnnotation:    version,
-					v1.InstallStrategyRegistryAnnotation:   registry,
-					v1.InstallStrategyIdentifierAnnotation: id,
+				ObjectMeta: v12.ObjectMeta{
+					OwnerReferences: []v12.OwnerReference{
+						{Name: daemonSet.Name, Controller: &boolTrue, UID: daemonSet.UID},
+					},
+					Annotations: map[string]string{
+						v1.InstallStrategyVersionAnnotation:    version,
+						v1.InstallStrategyRegistryAnnotation:   registry,
+						v1.InstallStrategyIdentifierAnnotation: id,
+					},
 				},
 				Status: corev1.PodStatus{
 					Phase: phase,
@@ -406,7 +408,9 @@ var _ = Describe("Apply Apps", func() {
 			clientset = kubecli.NewMockKubevirtClient(ctrl)
 			clientset.EXPECT().KubeVirt(Namespace).Return(kvInterface).AnyTimes()
 			kv = &v1.KubeVirt{
-				Namespace: Namespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace: Namespace,
+				},
 			}
 
 			virtHandlerConfig := &util.KubeVirtDeploymentConfig{
@@ -654,7 +658,9 @@ var _ = Describe("Apply Apps", func() {
 					}
 
 					patchedDs := &appsv1.DaemonSet{
-						Annotations: annotations,
+						ObjectMeta: v12.ObjectMeta{
+							Annotations: annotations,
+						},
 					}
 					Expect(util.DaemonSetIsUpToDate(kv, patchedDs)).To(BeTrue())
 					return true, patchedDs, nil
@@ -1234,7 +1240,9 @@ var _ = Describe("Apply Apps", func() {
 
 		generateSCC := func(sccName string, usersList []string) *secv1.SecurityContextConstraints {
 			return &secv1.SecurityContextConstraints{
-				Name:  sccName,
+				ObjectMeta: v12.ObjectMeta{
+					Name: sccName,
+				},
 				Users: usersList,
 			}
 		}
@@ -1328,7 +1336,7 @@ var _ = Describe("Apply Apps", func() {
 			k8sClient = fake.NewSimpleClientset()
 			virtClient.EXPECT().KubeVirt(Namespace).Return(kvInterface).AnyTimes()
 
-			kv = &v1.KubeVirt{Namespace: Namespace}
+			kv = &v1.KubeVirt{ObjectMeta: v12.ObjectMeta{Namespace: Namespace}}
 			virtControllerConfig := &util.KubeVirtDeploymentConfig{
 				Registry:        Registry,
 				KubeVirtVersion: Version,
@@ -1714,7 +1722,9 @@ func createFakeNodes(client *fake.Clientset, schedulableNodesCount, unschedulabl
 	totalNodeCount := schedulableNodesCount + unschedulableNodeCount
 	for i := range totalNodeCount {
 		node := &corev1.Node{
-			Name: fmt.Sprintf("node-%d", i),
+			ObjectMeta: metav1.ObjectMeta{
+				Name: fmt.Sprintf("node-%d", i),
+			},
 		}
 		if i < schedulableNodesCount {
 			node.Labels = map[string]string{

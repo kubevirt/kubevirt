@@ -38,6 +38,7 @@ import (
 	. "github.com/onsi/gomega"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	virtv1 "kubevirt.io/api/core/v1"
@@ -380,8 +381,10 @@ var _ = Describe("exportserver", func() {
 
 		getCaConfigMap := func() (*v1.ConfigMap, error) {
 			return &v1.ConfigMap{
-				Name:      "test-ca-configmap",
-				Namespace: testNamespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-ca-configmap",
+					Namespace: testNamespace,
+				},
 				Data: map[string]string{
 					"ca.crt": "cert data",
 				},
@@ -497,8 +500,10 @@ var _ = Describe("exportserver", func() {
 			err = yaml.Unmarshal([]byte(out[1]), resVm)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(resVm).To(Equal(&virtv1.VirtualMachine{
-				Kind:       "VirtualMachine",
-				APIVersion: virtv1.GroupVersion.String(),
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachine",
+					APIVersion: virtv1.GroupVersion.String(),
+				},
 			}))
 		})
 
@@ -518,20 +523,26 @@ var _ = Describe("exportserver", func() {
 			err = yaml.Unmarshal(list.Items[1].Raw, resVm)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(resVm).To(Equal(&virtv1.VirtualMachine{
-				Kind:       "VirtualMachine",
-				APIVersion: virtv1.GroupVersion.String(),
+				TypeMeta: metav1.TypeMeta{
+					Kind:       "VirtualMachine",
+					APIVersion: virtv1.GroupVersion.String(),
+				},
 			}))
 		})
 
 		getTestVm := func() *virtv1.VirtualMachine {
 			return &virtv1.VirtualMachine{
-				Name:      "test-vm",
-				Namespace: testNamespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-vm",
+					Namespace: testNamespace,
+				},
 				Spec: virtv1.VirtualMachineSpec{
 					DataVolumeTemplates: []virtv1.DataVolumeTemplateSpec{
 						{
-							Name:      "test-dv",
-							Namespace: testNamespace,
+							ObjectMeta: metav1.ObjectMeta{
+								Name:      "test-dv",
+								Namespace: testNamespace,
+							},
 							Spec: cdiv1.DataVolumeSpec{
 								Source: &cdiv1.DataVolumeSource{
 									HTTP: &cdiv1.DataVolumeSourceHTTP{
@@ -556,8 +567,10 @@ var _ = Describe("exportserver", func() {
 							Volumes: []virtv1.Volume{
 								{
 									Name: "disk0",
-									DataVolume: &virtv1.DataVolumeSource{
-										Name: "test-dv",
+									VolumeSource: virtv1.VolumeSource{
+										DataVolume: &virtv1.DataVolumeSource{
+											Name: "test-dv",
+										},
 									},
 								},
 							},
@@ -667,8 +680,12 @@ var _ = Describe("exportserver", func() {
 			testVm.Spec.Template.Spec.Volumes = append([]virtv1.Volume{
 				{
 					Name: "plain",
-					PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "plain-pvc",
+					VolumeSource: virtv1.VolumeSource{
+						PersistentVolumeClaim: &virtv1.PersistentVolumeClaimVolumeSource{
+							PersistentVolumeClaimVolumeSource: v1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "plain-pvc",
+							},
+						},
 					},
 				},
 			}, testVm.Spec.Template.Spec.Volumes...)
@@ -760,16 +777,20 @@ var _ = Describe("exportserver", func() {
 
 		It("Should override datavolumes with new source URI", func() {
 			testVm := &virtv1.VirtualMachine{
-				Name:      "test-vm",
-				Namespace: testNamespace,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-vm",
+					Namespace: testNamespace,
+				},
 				Spec: virtv1.VirtualMachineSpec{
 					Template: &virtv1.VirtualMachineInstanceTemplateSpec{
 						Spec: virtv1.VirtualMachineInstanceSpec{
 							Volumes: []virtv1.Volume{
 								{
 									Name: "disk0",
-									DataVolume: &virtv1.DataVolumeSource{
-										Name: "test-dv",
+									VolumeSource: virtv1.VolumeSource{
+										DataVolume: &virtv1.DataVolumeSource{
+											Name: "test-dv",
+										},
 									},
 								},
 							},
@@ -779,8 +800,10 @@ var _ = Describe("exportserver", func() {
 			}
 			testDvs := []*cdiv1.DataVolume{
 				{
-					Name:      "test-dv",
-					Namespace: testNamespace,
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "test-dv",
+						Namespace: testNamespace,
+					},
 					Spec: cdiv1.DataVolumeSpec{
 						Source: &cdiv1.DataVolumeSource{
 							HTTP: &cdiv1.DataVolumeSourceHTTP{
@@ -1231,9 +1254,11 @@ var _ = Describe("exportserver", func() {
 		BeforeEach(func() {
 			baseHandler = http.NewServeMux()
 			server = &exportServer{
-				handler:       baseHandler,
-				ListenAddr:    fmt.Sprintf(":%d", export.ExportServerPort),
-				TLSMinVersion: tls.VersionTLS12,
+				handler: baseHandler,
+				ExportServerConfig: ExportServerConfig{
+					ListenAddr:    fmt.Sprintf(":%d", export.ExportServerPort),
+					TLSMinVersion: tls.VersionTLS12,
+				},
 			}
 		})
 

@@ -114,8 +114,10 @@ func getClientForSA(virtCli kubecli.KubevirtClient, saName string) kubecli.Kubev
 	Expect(ok).To(BeTrue())
 
 	saClient, err := kubecli.GetKubevirtClientFromRESTConfig(&rest.Config{
-		Host:        virtCli.Config().Host,
-		Insecure:    true,
+		Host: virtCli.Config().Host,
+		TLSClientConfig: rest.TLSClientConfig{
+			Insecure: true,
+		},
 		BearerToken: string(token),
 	})
 	Expect(err).ToNot(HaveOccurred())

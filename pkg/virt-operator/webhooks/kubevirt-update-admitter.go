@@ -336,7 +336,9 @@ func validateWorkloadPlacement(ctx context.Context, namespace string, placementC
 	)
 
 	mockDaemonSet := &appsv1.DaemonSet{
-		Name: dsName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: dsName,
+		},
 		Spec: appsv1.DaemonSetSpec{
 			Selector: &metav1.LabelSelector{
 				MatchLabels: map[string]string{
@@ -388,7 +390,9 @@ func validateInfraPlacement(ctx context.Context, namespace string, placementConf
 	)
 
 	mockDeployment := &appsv1.Deployment{
-		Name: deploymentName,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: deploymentName,
+		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(int32(1)),
 			Selector: &metav1.LabelSelector{

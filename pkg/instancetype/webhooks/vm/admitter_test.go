@@ -100,8 +100,10 @@ var _ = Describe("Instance type and Preference VirtualMachine Admitter", func() 
 
 			// TODO(lyarwood): Add WithNamespace to libinstancetype.builder and use here
 			testInstancetype := &v1beta1.VirtualMachineInstancetype{
-				Name:      instancetypeName,
-				Namespace: metav1.NamespaceDefault,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      instancetypeName,
+					Namespace: metav1.NamespaceDefault,
+				},
 				Spec: v1beta1.VirtualMachineInstancetypeSpec{
 					CPU: v1beta1.CPUInstancetype{
 						Guest: uint32(2),
@@ -118,8 +120,10 @@ var _ = Describe("Instance type and Preference VirtualMachine Admitter", func() 
 
 			// TODO(lyarwood): Add WithNamespace to libinstancetype.builder and use here
 			testPreference := &v1beta1.VirtualMachinePreference{
-				Name:      preferenceName,
-				Namespace: metav1.NamespaceDefault,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      preferenceName,
+					Namespace: metav1.NamespaceDefault,
+				},
 				Spec: v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						PreferredCPUTopology: new(v1beta1.Cores),

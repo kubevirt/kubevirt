@@ -155,7 +155,9 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 
 	BeforeEach(func() {
 		vmi = &v1.VirtualMachineInstance{
-			Labels: map[string]string{"test": "test"},
+			ObjectMeta: k8smetav1.ObjectMeta{
+				Labels: map[string]string{"test": "test"},
+			},
 			Spec: v1.VirtualMachineInstanceSpec{
 				Domain: v1.DomainSpec{
 					Resources: v1.ResourceRequirements{},
@@ -175,7 +177,9 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		BeforeEach(func() {
 			selector := k8smetav1.LabelSelector{MatchLabels: map[string]string{"test": "test"}}
 			preset = &v1.VirtualMachineInstancePreset{
-				Name: "test-preset",
+				ObjectMeta: k8smetav1.ObjectMeta{
+					Name: "test-preset",
+				},
 				Spec: v1.VirtualMachineInstancePresetSpec{
 					Domain: &v1.DomainSpec{
 						CPU: &v1.CPU{Cores: 4},
@@ -268,17 +272,21 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test@sha256:9c2b78e11c25b3fd0b24b0ed684a112052dff03eee4ca4bdcc4f3168f9a14396",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test@sha256:9c2b78e11c25b3fd0b24b0ed684a112052dff03eee4ca4bdcc4f3168f9a14396",
+						},
 					},
 				},
 			},
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test@sha256:9c2b78e11c25b3fd0b24b0ed684a112052dff03eee4ca4bdcc4f3168f9a14396",
-						ImagePullPolicy: k8sv1.PullIfNotPresent,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test@sha256:9c2b78e11c25b3fd0b24b0ed684a112052dff03eee4ca4bdcc4f3168f9a14396",
+							ImagePullPolicy: k8sv1.PullIfNotPresent,
+						},
 					},
 				},
 			},
@@ -288,17 +296,21 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test:latest",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test:latest",
+						},
 					},
 				},
 			},
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:latest",
-						ImagePullPolicy: k8sv1.PullAlways,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:latest",
+							ImagePullPolicy: k8sv1.PullAlways,
+						},
 					},
 				},
 			},
@@ -307,17 +319,21 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test",
+						},
 					},
 				},
 			},
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test",
-						ImagePullPolicy: k8sv1.PullAlways,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test",
+							ImagePullPolicy: k8sv1.PullAlways,
+						},
 					},
 				},
 			},
@@ -326,17 +342,21 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test:notlatest",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test:notlatest",
+						},
 					},
 				},
 			},
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:notlatest",
-						ImagePullPolicy: k8sv1.PullIfNotPresent,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:notlatest",
+							ImagePullPolicy: k8sv1.PullIfNotPresent,
+						},
 					},
 				},
 			},
@@ -345,71 +365,91 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test:notlatest",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test:notlatest",
+						},
 					},
 				},
 				{
 					Name: "b",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test:latest",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test:latest",
+						},
 					},
 				},
 				{
 					Name: "c",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:latest",
-						ImagePullPolicy: k8sv1.PullNever,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:latest",
+							ImagePullPolicy: k8sv1.PullNever,
+						},
 					},
 				},
 				{
 					Name: "d",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test",
-						ImagePullPolicy: k8sv1.PullIfNotPresent,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test",
+							ImagePullPolicy: k8sv1.PullIfNotPresent,
+						},
 					},
 				},
 				{
 					Name: "e",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image: "test:notlatest",
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image: "test:notlatest",
+						},
 					},
 				},
 			},
 			[]v1.Volume{
 				{
 					Name: "a",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:notlatest",
-						ImagePullPolicy: k8sv1.PullIfNotPresent,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:notlatest",
+							ImagePullPolicy: k8sv1.PullIfNotPresent,
+						},
 					},
 				},
 				{
 					Name: "b",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:latest",
-						ImagePullPolicy: k8sv1.PullAlways,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:latest",
+							ImagePullPolicy: k8sv1.PullAlways,
+						},
 					},
 				},
 				{
 					Name: "c",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:latest",
-						ImagePullPolicy: k8sv1.PullNever,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:latest",
+							ImagePullPolicy: k8sv1.PullNever,
+						},
 					},
 				},
 				{
 					Name: "d",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test",
-						ImagePullPolicy: k8sv1.PullIfNotPresent,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test",
+							ImagePullPolicy: k8sv1.PullIfNotPresent,
+						},
 					},
 				},
 				{
 					Name: "e",
-					ContainerDisk: &v1.ContainerDiskSource{
-						Image:           "test:notlatest",
-						ImagePullPolicy: k8sv1.PullIfNotPresent,
+					VolumeSource: v1.VolumeSource{
+						ContainerDisk: &v1.ContainerDiskSource{
+							Image:           "test:notlatest",
+							ImagePullPolicy: k8sv1.PullIfNotPresent,
+						},
 					},
 				},
 			},
@@ -538,7 +578,9 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		func(featureGate string, annotations map[string]string, isolateEmulatorThread bool) {
 			if featureGate != "" || annotations != nil {
 				testutils.UpdateFakeKubeVirtClusterConfig(kvStore, &v1.KubeVirt{
-					Annotations: annotations,
+					ObjectMeta: k8smetav1.ObjectMeta{
+						Annotations: annotations,
+					},
 					Spec: v1.KubeVirtSpec{
 						Configuration: v1.KubeVirtConfiguration{
 							DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -561,7 +603,9 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 
 	It("should not copy the EmulatorThreadCompleteToEvenParity annotation when no KubeVirt CR is available", func() {
 		testutils.UpdateFakeKubeVirtClusterConfig(kvStore, &v1.KubeVirt{
-			Annotations: map[string]string{v1.EmulatorThreadCompleteToEvenParity: ""},
+			ObjectMeta: k8smetav1.ObjectMeta{
+				Annotations: map[string]string{v1.EmulatorThreadCompleteToEvenParity: ""},
+			},
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -583,7 +627,9 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 
 	It("should copy the EmulatorThreadCompleteToEvenParity annotation to the VMI", func() {
 		testutils.UpdateFakeKubeVirtClusterConfig(kvStore, &v1.KubeVirt{
-			Annotations: map[string]string{v1.EmulatorThreadCompleteToEvenParity: ""},
+			ObjectMeta: k8smetav1.ObjectMeta{
+				Annotations: map[string]string{v1.EmulatorThreadCompleteToEvenParity: ""},
+			},
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -717,7 +763,7 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		vmi.Spec.Domain.Features = &v1.Features{
 			Hyperv: &v1.FeatureHyperv{
 				SyNICTimer: &v1.SyNICTimer{
-					Enabled: new(true),
+					FeatureState: v1.FeatureState{Enabled: new(true)},
 				},
 			},
 		}
@@ -799,7 +845,7 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 					Enabled: new(true),
 				},
 				SyNICTimer: &v1.SyNICTimer{
-					Enabled: new(true),
+					FeatureState: v1.FeatureState{Enabled: new(true)},
 				},
 			},
 		}
@@ -817,7 +863,7 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 				Enabled: new(true),
 			},
 			SyNICTimer: &v1.SyNICTimer{
-				Enabled: new(true),
+				FeatureState: v1.FeatureState{Enabled: new(true)},
 			},
 		}
 
@@ -839,7 +885,7 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 				},
 				// should enable SyNIC
 				SyNICTimer: &v1.SyNICTimer{
-					Enabled: new(true),
+					FeatureState: v1.FeatureState{Enabled: new(true)},
 				},
 				EVMCS: &v1.FeatureState{
 					Enabled: new(true),
@@ -860,7 +906,7 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 				Enabled: new(true),
 			},
 			SyNICTimer: &v1.SyNICTimer{
-				Enabled: new(true),
+				FeatureState: v1.FeatureState{Enabled: new(true)},
 			},
 			EVMCS: &v1.FeatureState{
 				Enabled: new(true),
@@ -913,8 +959,10 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 	DescribeTable("should convert disk bus to virtio or scsi on ARM64", func(given v1.Disk, diskType string, expectedBus v1.DiskBus) {
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "a",
-			ContainerDisk: &v1.ContainerDiskSource{
-				Image: "test:latest",
+			VolumeSource: v1.VolumeSource{
+				ContainerDisk: &v1.ContainerDiskSource{
+					Image: "test:latest",
+				},
 			},
 		})
 		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, given)
@@ -943,35 +991,47 @@ var _ = Describe("VirtualMachineInstance Mutator", func() {
 		Entry("Disk device with virtio bus",
 			v1.Disk{
 				Name: "a",
-				Disk: &v1.DiskTarget{
-					Bus: "scsi",
+				DiskDevice: v1.DiskDevice{
+					Disk: &v1.DiskTarget{
+						Bus: "scsi",
+					},
 				},
 			}, "Disk", v1.DiskBusSCSI),
 
 		Entry("CDRom device",
 			v1.Disk{
-				Name:  "a",
-				CDRom: &v1.CDRomTarget{},
+				Name: "a",
+				DiskDevice: v1.DiskDevice{
+					CDRom: &v1.CDRomTarget{},
+				},
 			}, "CDRom", v1.DiskBusVirtio),
 
 		Entry("LUN device",
 			v1.Disk{
 				Name: "a",
-				LUN:  &v1.LunTarget{},
+				DiskDevice: v1.DiskDevice{
+					LUN: &v1.LunTarget{},
+				},
 			}, "LUN", v1.DiskBusVirtio),
 	)
 
 	DescribeTable("should default LUN bus to SCSI when reservation is enabled", func(arch string) {
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "a",
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				ClaimName: "testclaim",
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: "testclaim",
+					},
+				},
 			},
 		})
 		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{
 			Name: "a",
-			LUN: &v1.LunTarget{
-				Reservation: true,
+			DiskDevice: v1.DiskDevice{
+				LUN: &v1.LunTarget{
+					Reservation: true,
+				},
 			},
 		})
 		_, vmiSpec, _ := getMetaSpecStatusFromAdmitWithArch(arch)

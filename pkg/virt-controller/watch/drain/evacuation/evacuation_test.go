@@ -395,7 +395,9 @@ var _ = Describe("Evacuation", func() {
 
 func newNode(name string) *k8sv1.Node {
 	return &k8sv1.Node{
-		Name: name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: name,
+		},
 		Spec: k8sv1.NodeSpec{},
 	}
 }
@@ -426,8 +428,10 @@ func newVirtualMachine(name string, nodeName string) *v1.VirtualMachineInstance 
 
 func newPod(vmi *v1.VirtualMachineInstance, name string, phase k8sv1.PodPhase, ownedByVMI bool) *k8sv1.Pod {
 	pod := &k8sv1.Pod{
-		Name:      name,
-		Namespace: vmi.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: vmi.Namespace,
+		},
 		Status: k8sv1.PodStatus{
 			Phase: phase,
 			ContainerStatuses: []k8sv1.ContainerStatus{

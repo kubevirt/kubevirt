@@ -29,6 +29,7 @@ import (
 	"github.com/spf13/cobra"
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/yaml"
@@ -517,9 +518,13 @@ func (c *createVM) newVM() (*v1.VirtualMachine, error) {
 	}
 
 	vm := &v1.VirtualMachine{
-		Kind:       v1.VirtualMachineGroupVersionKind.Kind,
-		APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
-		Name:       c.name,
+		TypeMeta: metav1.TypeMeta{
+			Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+			APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: c.name,
+		},
 		Spec: v1.VirtualMachineSpec{
 			RunStrategy: new(v1.VirtualMachineRunStrategy(c.runStrategy)),
 			Template: &v1.VirtualMachineInstanceTemplateSpec{
@@ -896,8 +901,10 @@ func (c *createVM) withContainerdiskVolume(vm *v1.VirtualMachine) error {
 
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 			Name: src.Name,
-			ContainerDisk: &v1.ContainerDiskSource{
-				Image: src.Source,
+			VolumeSource: v1.VolumeSource{
+				ContainerDisk: &v1.ContainerDiskSource{
+					Image: src.Source,
+				},
 			},
 		})
 
@@ -943,8 +950,12 @@ func (c *createVM) withPvcVolume(vm *v1.VirtualMachine) error {
 
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 			Name: src.Name,
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				ClaimName: name,
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+					PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+						ClaimName: name,
+					},
+				},
 			},
 		})
 
@@ -1004,8 +1015,10 @@ func (c *createVM) withSysprepVolume(vm *v1.VirtualMachine) error {
 	}
 
 	vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
-		Name:    sysprepDisk,
-		Sysprep: sysprep,
+		Name: sysprepDisk,
+		VolumeSource: v1.VolumeSource{
+			Sysprep: sysprep,
+		},
 	})
 
 	return nil
@@ -1330,7 +1343,9 @@ func createDataVolume(spec *cdiv1.DataVolumeSpec, size, name string, vm *v1.Virt
 	}
 
 	dvt := v1.DataVolumeTemplateSpec{
-		Name: name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name: name,
+		},
 		Spec: *spec,
 	}
 
@@ -1346,8 +1361,10 @@ func createDataVolume(spec *cdiv1.DataVolumeSpec, size, name string, vm *v1.Virt
 	vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, dvt)
 	vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 		Name: name,
-		DataVolume: &v1.DataVolumeSource{
-			Name: name,
+		VolumeSource: v1.VolumeSource{
+			DataVolume: &v1.DataVolumeSource{
+				Name: name,
+			},
 		},
 	})
 

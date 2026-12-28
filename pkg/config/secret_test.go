@@ -67,8 +67,10 @@ var _ = Describe("Secret", func() {
 
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "secret-volume",
-			Secret: &v1.SecretVolumeSource{
-				SecretName: "test-secret",
+			VolumeSource: v1.VolumeSource{
+				Secret: &v1.SecretVolumeSource{
+					SecretName: "test-secret",
+				},
 			},
 		})
 

@@ -24,6 +24,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k6tv1 "kubevirt.io/api/core/v1"
 )
 
@@ -39,8 +40,10 @@ var _ = Describe("domainstats", func() {
 
 			vmiReport = &VirtualMachineInstanceReport{
 				vmi: &k6tv1.VirtualMachineInstance{
-					Name:      "test-vmi-1",
-					Namespace: "test-ns-1",
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "test-vmi-1",
+						Namespace: "test-ns-1",
+					},
 					Status: k6tv1.VirtualMachineInstanceStatus{
 						NodeName: "test-node-1",
 					},

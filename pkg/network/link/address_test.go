@@ -34,9 +34,11 @@ import (
 var _ = Describe("Common Methods", func() {
 	createNetwork := func(cidr string, ipv6Cidr string) *v1.Network {
 		return &v1.Network{
-			Pod: &v1.PodNetwork{
-				VMNetworkCIDR:     cidr,
-				VMIPv6NetworkCIDR: ipv6Cidr,
+			NetworkSource: v1.NetworkSource{
+				Pod: &v1.PodNetwork{
+					VMNetworkCIDR:     cidr,
+					VMIPv6NetworkCIDR: ipv6Cidr,
+				},
 			},
 		}
 	}

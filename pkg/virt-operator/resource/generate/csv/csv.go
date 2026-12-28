@@ -239,21 +239,25 @@ func NewClusterServiceVersion(data *NewClusterServiceVersionData) (*csvv1.Cluste
 	almExample := fmt.Sprintf(almExampleFmt, virtv1.ApiLatestVersion)
 
 	return &csvv1.ClusterServiceVersion{
-		Kind:       "ClusterServiceVersion",
-		APIVersion: "operators.coreos.com/v1alpha1",
-		Name:       "kubevirtoperator." + data.CsvVersion,
-		Namespace:  data.Namespace,
-		Annotations: map[string]string{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "ClusterServiceVersion",
+			APIVersion: "operators.coreos.com/v1alpha1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "kubevirtoperator." + data.CsvVersion,
+			Namespace: data.Namespace,
+			Annotations: map[string]string{
 
-			"capabilities":   "Seamless Upgrades",
-			"categories":     "OpenShift Optional",
-			"containerImage": data.DockerPrefix + "/virt-operator" + imageVersion,
-			"createdAt":      data.CreatedAtTimestamp,
-			"repository":     "https://github.com/kubevirt/kubevirt",
-			"certified":      "false",
-			"support":        "KubeVirt",
-			"alm-examples":   almExample,
-			"description":    "Creates and maintains KubeVirt deployments",
+				"capabilities":   "Seamless Upgrades",
+				"categories":     "OpenShift Optional",
+				"containerImage": data.DockerPrefix + "/virt-operator" + imageVersion,
+				"createdAt":      data.CreatedAtTimestamp,
+				"repository":     "https://github.com/kubevirt/kubevirt",
+				"certified":      "false",
+				"support":        "KubeVirt",
+				"alm-examples":   almExample,
+				"description":    "Creates and maintains KubeVirt deployments",
+			},
 		},
 
 		Spec: csvv1.ClusterServiceVersionSpec{

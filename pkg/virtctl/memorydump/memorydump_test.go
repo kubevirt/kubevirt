@@ -102,7 +102,9 @@ var _ = Describe("MemoryDump", func() {
 		kubecli.MockKubevirtClientInstance.EXPECT().VirtualMachineExport(metav1.NamespaceDefault).Return(virtClient.ExportV1().VirtualMachineExports(metav1.NamespaceDefault)).AnyTimes()
 
 		cdiConfig := &cdiv1.CDIConfig{
-			Name: "config",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "config",
+			},
 			Spec: cdiv1.CDIConfigSpec{
 				UploadProxyURLOverride: nil,
 			},
@@ -193,7 +195,9 @@ var _ = Describe("MemoryDump", func() {
 
 	It("should fail call memory dump subresource with create-claim and existing pvc", func() {
 		pvc := &k8sv1.PersistentVolumeClaim{
-			Name: pvcName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: pvcName,
+			},
 		}
 		_, err := kubeClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Create(context.Background(), pvc, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
@@ -361,7 +365,9 @@ var _ = Describe("MemoryDump", func() {
 			}
 
 			secret = &k8sv1.Secret{
-				Name: "test-secret",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-secret",
+				},
 				Type: k8sv1.SecretTypeOpaque,
 				Data: map[string][]byte{
 					"token": []byte("test"),
@@ -371,7 +377,9 @@ var _ = Describe("MemoryDump", func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			vme = &exportv1.VirtualMachineExport{
-				Name: fmt.Sprintf("export-%s-%s", vmName, pvcName),
+				ObjectMeta: metav1.ObjectMeta{
+					Name: fmt.Sprintf("export-%s-%s", vmName, pvcName),
+				},
 				Spec: exportv1.VirtualMachineExportSpec{
 					TokenSecretRef: &secret.Name,
 					Source: k8sv1.TypedLocalObjectReference{
@@ -399,8 +407,10 @@ var _ = Describe("MemoryDump", func() {
 			}
 
 			service = &k8sv1.Service{
-				Name:      "virt-export-" + vme.Name,
-				Namespace: metav1.NamespaceDefault,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "virt-export-" + vme.Name,
+					Namespace: metav1.NamespaceDefault,
+				},
 				Spec: k8sv1.ServiceSpec{
 					ClusterIP: k8sv1.ClusterIPNone,
 					Ports: []k8sv1.ServicePort{{
@@ -411,7 +421,9 @@ var _ = Describe("MemoryDump", func() {
 			}
 
 			pod = &k8sv1.Pod{
-				Name: "virt-export-pod-" + vme.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "virt-export-pod-" + vme.Name,
+				},
 			}
 		})
 

@@ -76,7 +76,9 @@ var _ = Describe("Mutating Webhook Presets", func() {
 
 		BeforeEach(func() {
 			vmi = v1.VirtualMachineInstance{
-				Labels: map[string]string{"test": "test"},
+				ObjectMeta: k8smetav1.ObjectMeta{
+					Labels: map[string]string{"test": "test"},
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{
 						Resources: v1.ResourceRequirements{Requests: k8sv1.ResourceList{
@@ -88,22 +90,24 @@ var _ = Describe("Mutating Webhook Presets", func() {
 							Timer: &v1.Timer{HPET: &v1.HPETTimer{TickPolicy: v1.HPETTickPolicyDelay}},
 						},
 						Features: &v1.Features{ACPI: v1.FeatureState{Enabled: &truthy},
-							APIC:   &v1.FeatureAPIC{Enabled: &falsy},
+							APIC:   &v1.FeatureAPIC{FeatureState: v1.FeatureState{Enabled: &falsy}},
 							Hyperv: &v1.FeatureHyperv{},
 						},
 						Devices: v1.Devices{
 							Watchdog: &v1.Watchdog{Name: "testcase",
-								I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionReset}},
+								WatchdogDevice: v1.WatchdogDevice{I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionReset}}},
 							Disks: []v1.Disk{{Name: "testdisk",
-								Disk: &v1.DiskTarget{
-									Bus: v1.DiskBusVirtio, ReadOnly: true}}}},
+								DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{
+									Bus: v1.DiskBusVirtio, ReadOnly: true}}}}},
 					},
 				},
 			}
 
 			selector := k8smetav1.LabelSelector{MatchLabels: map[string]string{"test": "test"}}
 			preset = &v1.VirtualMachineInstancePreset{
-				Name: "test-preset",
+				ObjectMeta: k8smetav1.ObjectMeta{
+					Name: "test-preset",
+				},
 				Spec: v1.VirtualMachineInstancePresetSpec{
 					Domain:   &v1.DomainSpec{},
 					Selector: selector,
@@ -273,7 +277,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 			Expect(*vmi.Spec.Domain.Features.ACPI.Enabled).To(BeTrue())
 
 			preset.Spec.Domain.Features = &v1.Features{ACPI: v1.FeatureState{Enabled: &truthy},
-				APIC:   &v1.FeatureAPIC{Enabled: &falsy},
+				APIC:   &v1.FeatureAPIC{FeatureState: v1.FeatureState{Enabled: &falsy}},
 				Hyperv: &v1.FeatureHyperv{},
 			}
 
@@ -291,7 +295,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 		})
 
 		It("Should detect Watchdog overrides", func() {
-			preset.Spec.Domain.Devices.Watchdog = &v1.Watchdog{Name: "foo", I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff}}
+			preset.Spec.Domain.Devices.Watchdog = &v1.Watchdog{Name: "foo", WatchdogDevice: v1.WatchdogDevice{I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionPoweroff}}}
 
 			By("showing that an override occurs")
 			err := checkMergeConflicts(preset.Spec.Domain, &vmi.Spec.Domain)
@@ -305,7 +309,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 			Expect(vmi.Annotations).To(BeEmpty())
 			Expect(vmi.Spec.Domain.Devices.Watchdog.Name).To(Equal("testcase"))
 
-			preset.Spec.Domain.Devices.Watchdog = &v1.Watchdog{Name: "testcase", I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionReset}}
+			preset.Spec.Domain.Devices.Watchdog = &v1.Watchdog{Name: "testcase", WatchdogDevice: v1.WatchdogDevice{I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionReset}}}
 
 			By("showing that an overide does not occur")
 			err = checkMergeConflicts(preset.Spec.Domain, &vmi.Spec.Domain)
@@ -366,10 +370,10 @@ var _ = Describe("Mutating Webhook Presets", func() {
 		m128, _ := resource.ParseQuantity("128M")
 
 		BeforeEach(func() {
-			vmi = v1.VirtualMachineInstance{Name: "test-vmi"}
+			vmi = v1.VirtualMachineInstance{ObjectMeta: k8smetav1.ObjectMeta{Name: "test-vmi"}}
 
 			preset1 = &v1.VirtualMachineInstancePreset{
-				Name: "memory-64",
+				ObjectMeta: k8smetav1.ObjectMeta{Name: "memory-64"},
 				Spec: v1.VirtualMachineInstancePresetSpec{
 					Selector: k8smetav1.LabelSelector{MatchLabels: map[string]string{"kubevirt.io/m64": "memory-64"}},
 					Domain: &v1.DomainSpec{
@@ -380,7 +384,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 				},
 			}
 			preset2 = &v1.VirtualMachineInstancePreset{
-				Name: "memory-128",
+				ObjectMeta: k8smetav1.ObjectMeta{Name: "memory-128"},
 				Spec: v1.VirtualMachineInstancePresetSpec{
 					Selector: k8smetav1.LabelSelector{MatchLabels: map[string]string{"kubevirt.io/m128": "memory-128"}},
 					Domain: &v1.DomainSpec{
@@ -391,7 +395,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 				},
 			}
 			preset3 = &v1.VirtualMachineInstancePreset{
-				Name: "cpu-4",
+				ObjectMeta: k8smetav1.ObjectMeta{Name: "cpu-4"},
 				Spec: v1.VirtualMachineInstancePresetSpec{
 					Selector: k8smetav1.LabelSelector{MatchLabels: map[string]string{"kubevirt.io/cpu": "cpu-4"}},
 					Domain: &v1.DomainSpec{
@@ -400,7 +404,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 				},
 			}
 			preset4 = &v1.VirtualMachineInstancePreset{
-				Name: "duplicate-mem",
+				ObjectMeta: k8smetav1.ObjectMeta{Name: "duplicate-mem"},
 				Spec: v1.VirtualMachineInstancePresetSpec{
 					Selector: k8smetav1.LabelSelector{MatchLabels: map[string]string{"kubevirt.io/m64": "memory-64"}},
 					Domain: &v1.DomainSpec{
@@ -597,7 +601,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 
 		It("Should apply Feature settings", func() {
 			features := &v1.Features{ACPI: v1.FeatureState{Enabled: &truthy},
-				APIC:   &v1.FeatureAPIC{Enabled: &falsy},
+				APIC:   &v1.FeatureAPIC{FeatureState: v1.FeatureState{Enabled: &falsy}},
 				Hyperv: &v1.FeatureHyperv{},
 			}
 
@@ -611,7 +615,7 @@ var _ = Describe("Mutating Webhook Presets", func() {
 		})
 
 		It("Should apply Watchdog settings", func() {
-			watchdog := &v1.Watchdog{Name: "testcase", I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionReset}}
+			watchdog := &v1.Watchdog{Name: "testcase", WatchdogDevice: v1.WatchdogDevice{I6300ESB: &v1.I6300ESBWatchdog{Action: v1.WatchdogActionReset}}}
 
 			preset.Spec.Domain.Devices.Watchdog = watchdog
 

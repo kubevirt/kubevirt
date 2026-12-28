@@ -38,8 +38,10 @@ var _ = Describe("VMSnapshot Metrics Collector", func() {
 			// Create vm snapshot and content objects
 			fixedTime := metav1.NewTime(time.Now())
 			vmSnapshot := &snapshotv1.VirtualMachineSnapshot{
-				Name:      "snapshot-name",
-				Namespace: "namespace",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "snapshot-name",
+					Namespace: "namespace",
+				},
 				Spec: snapshotv1.VirtualMachineSnapshotSpec{
 					Source: corev1.TypedLocalObjectReference{
 						APIGroup: new("kubevirt.io"),

@@ -26,6 +26,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -46,7 +47,9 @@ func admitSidecarSubPath(pod *corev1.Pod) error {
 
 func launcherPod(containers ...corev1.Container) *corev1.Pod {
 	return &corev1.Pod{
-		Labels: map[string]string{"kubevirt.io": "virt-launcher"},
+		ObjectMeta: metav1.ObjectMeta{
+			Labels: map[string]string{"kubevirt.io": "virt-launcher"},
+		},
 		Spec: corev1.PodSpec{
 			Containers: containers,
 		},
@@ -149,7 +152,9 @@ var _ = Describe("Sidecar ValidatingAdmissionPolicies", func() {
 		It("should allow ephemeralContainer without volumeMounts", func() {
 			pod := launcherPod(corev1.Container{Name: "compute"})
 			pod.Spec.EphemeralContainers = []corev1.EphemeralContainer{{
-				Name: "debug-no-mounts",
+				EphemeralContainerCommon: corev1.EphemeralContainerCommon{
+					Name: "debug-no-mounts",
+				},
 			}}
 			Expect(admitSidecarSubPath(pod)).To(Succeed())
 		})

@@ -356,19 +356,23 @@ func newTestAdapter() *testAdapter {
 
 func newVethLink(name string) vishnetlink.Link {
 	return &vishnetlink.Veth{
-		Name:         name,
-		HardwareAddr: []byte("123456"),
-		MTU:          defaultMTU,
-		OperState:    vishnetlink.OperUp,
+		LinkAttrs: vishnetlink.LinkAttrs{
+			Name:         name,
+			HardwareAddr: []byte("123456"),
+			MTU:          defaultMTU,
+			OperState:    vishnetlink.OperUp,
+		},
 	}
 }
 
 func newBridgeLink(name string) vishnetlink.Link {
 	return &vishnetlink.Bridge{
-		Name:         name,
-		HardwareAddr: []byte("123456"),
-		MTU:          defaultMTU,
-		OperState:    vishnetlink.OperUp,
+		LinkAttrs: vishnetlink.LinkAttrs{
+			Name:         name,
+			HardwareAddr: []byte("123456"),
+			MTU:          defaultMTU,
+			OperState:    vishnetlink.OperUp,
+		},
 	}
 }
 

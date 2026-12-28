@@ -71,7 +71,9 @@ var _ = Describe("VM Admission", Ordered, ContinueOnFailure, func() {
 		vm.Spec.Template.Spec.Domain.Devices.Disks = []virtv1.Disk{
 			{
 				Name: "missing-volume",
-				Disk: &virtv1.DiskTarget{Bus: virtv1.DiskBusVirtio},
+				DiskDevice: virtv1.DiskDevice{
+					Disk: &virtv1.DiskTarget{Bus: virtv1.DiskBusVirtio},
+				},
 			},
 		}
 

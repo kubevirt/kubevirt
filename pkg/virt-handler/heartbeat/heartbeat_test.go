@@ -51,7 +51,9 @@ var _ = Describe("Heartbeat", func() {
 
 	BeforeEach(func() {
 		node = &v1.Node{
-			Name: "mynode",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "mynode",
+			},
 		}
 		fakeClient = fake.NewSimpleClientset(node)
 	})

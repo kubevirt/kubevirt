@@ -62,9 +62,11 @@ func createVMIMigrationSForPhaseTransitionTime(
 	creation := metav1.NewTime(old.Time.Add(-time.Duration(int64(offset)) * time.Millisecond))
 
 	migration := &v1.VirtualMachineInstanceMigration{
-		Namespace:         "test-ns",
-		Name:              "testvmimigration",
-		CreationTimestamp: creation,
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:         "test-ns",
+			Name:              "testvmimigration",
+			CreationTimestamp: creation,
+		},
 		Status: v1.VirtualMachineInstanceMigrationStatus{
 			Phase: phase,
 		},

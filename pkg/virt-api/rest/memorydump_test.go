@@ -77,8 +77,10 @@ var _ = Describe("Memory dump Subresource api", func() {
 		app        *SubresourceAPIApp
 
 		kv = &v1.KubeVirt{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "kubevirt",
+				Namespace: "kubevirt",
+			},
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -117,7 +119,9 @@ var _ = Describe("Memory dump Subresource api", func() {
 
 	cdiConfigInit := func() (cdiConfig *cdiv1.CDIConfig) {
 		cdiConfig = &cdiv1.CDIConfig{
-			Name: storagetypes.ConfigName,
+			ObjectMeta: metav1.ObjectMeta{
+				Name: storagetypes.ConfigName,
+			},
 			Spec: cdiv1.CDIConfigSpec{
 				UploadProxyURLOverride: nil,
 			},
@@ -171,8 +175,10 @@ var _ = Describe("Memory dump Subresource api", func() {
 	createTestPVC := func(size string, blockMode bool, readOnlyMode bool) *k8sv1.PersistentVolumeClaim {
 		quantity, _ := resource.ParseQuantity(size)
 		pvc := &k8sv1.PersistentVolumeClaim{
-			Name:      testPVCName,
-			Namespace: metav1.NamespaceDefault,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      testPVCName,
+				Namespace: metav1.NamespaceDefault,
+			},
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				Resources: k8sv1.VolumeResourceRequirements{
 					Requests: k8sv1.ResourceList{

@@ -281,7 +281,9 @@ var _ = Describe("Validating Plugin Admitter", func() {
 
 func newMinimalPlugin() *pluginv1alpha1.Plugin {
 	return &pluginv1alpha1.Plugin{
-		Name: "test-plugin",
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "test-plugin",
+		},
 		Spec: pluginv1alpha1.PluginSpec{},
 	}
 }

@@ -553,7 +553,9 @@ func (app *SubresourceAPIApp) MigrateVMRequestHandler(request *restful.Request, 
 
 	createMigrationJob := func() *errors.StatusError {
 		_, err := app.virtClient.VirtualMachineInstanceMigration(namespace).Create(context.Background(), &v1.VirtualMachineInstanceMigration{
-			GenerateName: "kubevirt-migrate-vm-",
+			ObjectMeta: metav1.ObjectMeta{
+				GenerateName: "kubevirt-migrate-vm-",
+			},
 			Spec: v1.VirtualMachineInstanceMigrationSpec{
 				VMIName:           name,
 				AddedNodeSelector: bodyStruct.AddedNodeSelector,

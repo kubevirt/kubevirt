@@ -26,6 +26,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	v1beta1 "kubevirt.io/api/instancetype/v1beta1"
@@ -37,13 +38,17 @@ import (
 var _ = Describe("compatibility", func() {
 	generateUnknownObjectControllerRevision := func() *appsv1.ControllerRevision {
 		unknownObject := snapshotv1beta1.VirtualMachineSnapshot{
-			APIVersion: snapshotv1beta1.SchemeGroupVersion.String(),
-			Kind:       "VirtualMachineSnapshot",
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: snapshotv1beta1.SchemeGroupVersion.String(),
+				Kind:       "VirtualMachineSnapshot",
+			},
 		}
 		unknownObjectBytes, err := json.Marshal(unknownObject)
 		Expect(err).ToNot(HaveOccurred())
 		return &appsv1.ControllerRevision{
-			Name: "crName",
+			ObjectMeta: metav1.ObjectMeta{
+				Name: "crName",
+			},
 			Data: runtime.RawExtension{
 				Raw: unknownObjectBytes,
 			},
@@ -81,7 +86,9 @@ var _ = Describe("compatibility", func() {
 
 		DescribeTable("decode ControllerRevision containing ", func(getRevisionData func() []byte) {
 			revision := &appsv1.ControllerRevision{
-				Name: "crName",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "crName",
+				},
 				Data: runtime.RawExtension{
 					Raw: getRevisionData(),
 				},
@@ -98,10 +105,14 @@ var _ = Describe("compatibility", func() {
 				}
 
 				instancetype := v1beta1.VirtualMachineInstancetype{
-					APIVersion: v1beta1.SchemeGroupVersion.String(),
-					Kind:       "VirtualMachineInstancetype",
-					Name:       "VirtualMachineInstancetype",
-					Spec:       generatev1beta1InstancetypeSpec(),
+					TypeMeta: metav1.TypeMeta{
+						APIVersion: v1beta1.SchemeGroupVersion.String(),
+						Kind:       "VirtualMachineInstancetype",
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "VirtualMachineInstancetype",
+					},
+					Spec: generatev1beta1InstancetypeSpec(),
 				}
 				instancetypeBytes, err := json.Marshal(instancetype)
 				Expect(err).ToNot(HaveOccurred())
@@ -115,10 +126,14 @@ var _ = Describe("compatibility", func() {
 				}
 
 				instancetype := v1beta1.VirtualMachineClusterInstancetype{
-					APIVersion: v1beta1.SchemeGroupVersion.String(),
-					Kind:       "VirtualMachineClusterInstancetype",
-					Name:       "VirtualMachineClusterInstancetype",
-					Spec:       generatev1beta1InstancetypeSpec(),
+					TypeMeta: metav1.TypeMeta{
+						APIVersion: v1beta1.SchemeGroupVersion.String(),
+						Kind:       "VirtualMachineClusterInstancetype",
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "VirtualMachineClusterInstancetype",
+					},
+					Spec: generatev1beta1InstancetypeSpec(),
 				}
 				instancetypeBytes, err := json.Marshal(instancetype)
 				Expect(err).ToNot(HaveOccurred())
@@ -156,7 +171,9 @@ var _ = Describe("compatibility", func() {
 
 		DescribeTable("decode ControllerRevision containing ", func(getRevisionData func() []byte) {
 			revision := &appsv1.ControllerRevision{
-				Name: "crName",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "crName",
+				},
 				Data: runtime.RawExtension{
 					Raw: getRevisionData(),
 				},
@@ -168,10 +185,14 @@ var _ = Describe("compatibility", func() {
 		},
 			Entry("v1beta1 VirtualMachinePreference", func() []byte {
 				preference := v1beta1.VirtualMachinePreference{
-					APIVersion: v1beta1.SchemeGroupVersion.String(),
-					Kind:       "VirtualMachineClusterPreference",
-					Name:       "VirtualMachineClusterPreference",
-					Spec:       generatev1beta1PreferenceSpec(),
+					TypeMeta: metav1.TypeMeta{
+						APIVersion: v1beta1.SchemeGroupVersion.String(),
+						Kind:       "VirtualMachineClusterPreference",
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "VirtualMachineClusterPreference",
+					},
+					Spec: generatev1beta1PreferenceSpec(),
 				}
 				preferenceBytes, err := json.Marshal(preference)
 				Expect(err).ToNot(HaveOccurred())
@@ -180,10 +201,14 @@ var _ = Describe("compatibility", func() {
 			}),
 			Entry("v1beta1 VirtualMachineClusterPreference", func() []byte {
 				preference := v1beta1.VirtualMachineClusterPreference{
-					APIVersion: v1beta1.SchemeGroupVersion.String(),
-					Kind:       "VirtualMachineClusterPreference",
-					Name:       "VirtualMachineClusterPreference",
-					Spec:       generatev1beta1PreferenceSpec(),
+					TypeMeta: metav1.TypeMeta{
+						APIVersion: v1beta1.SchemeGroupVersion.String(),
+						Kind:       "VirtualMachineClusterPreference",
+					},
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "VirtualMachineClusterPreference",
+					},
+					Spec: generatev1beta1PreferenceSpec(),
 				}
 				preferenceBytes, err := json.Marshal(preference)
 				Expect(err).ToNot(HaveOccurred())

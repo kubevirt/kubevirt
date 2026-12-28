@@ -29,22 +29,26 @@ func (c *KubeVirtController) generateInstallStrategyJob(infraPlacement *v1.Compo
 	}
 
 	job := &batchv1.Job{
-		APIVersion: "batch/v1",
-		Kind:       "Job",
-
-		Namespace:    c.operatorNamespace,
-		GenerateName: "virt-operator-install-strategy-",
-		Labels: map[string]string{
-			v1.AppLabel:             "",
-			v1.ManagedByLabel:       v1.ManagedByLabelOperatorValue,
-			v1.InstallStrategyLabel: "",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "batch/v1",
+			Kind:       "Job",
 		},
-		Annotations: map[string]string{
-			// Deprecated, keep it for backwards compatibility
-			v1.InstallStrategyVersionAnnotation: config.GetKubeVirtVersion(),
-			// Deprecated, keep it for backwards compatibility
-			v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
-			v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
+
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:    c.operatorNamespace,
+			GenerateName: "virt-operator-install-strategy-",
+			Labels: map[string]string{
+				v1.AppLabel:             "",
+				v1.ManagedByLabel:       v1.ManagedByLabelOperatorValue,
+				v1.InstallStrategyLabel: "",
+			},
+			Annotations: map[string]string{
+				// Deprecated, keep it for backwards compatibility
+				v1.InstallStrategyVersionAnnotation: config.GetKubeVirtVersion(),
+				// Deprecated, keep it for backwards compatibility
+				v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
+				v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
+			},
 		},
 		Spec: batchv1.JobSpec{
 			Template: k8sv1.PodTemplateSpec{

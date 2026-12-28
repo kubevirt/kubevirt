@@ -24,6 +24,7 @@ import (
 	"net/http"
 
 	admissionv1 "k8s.io/api/admission/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
 	"kubevirt.io/client-go/kubecli"
@@ -47,8 +48,10 @@ func serve(resp http.ResponseWriter, req *http.Request, m mutator) {
 	}
 
 	response := admissionv1.AdmissionReview{
-		APIVersion: admissionv1.SchemeGroupVersion.String(),
-		Kind:       "AdmissionReview",
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: admissionv1.SchemeGroupVersion.String(),
+			Kind:       "AdmissionReview",
+		},
 	}
 	reviewResponse := m.Mutate(review)
 	if reviewResponse != nil {

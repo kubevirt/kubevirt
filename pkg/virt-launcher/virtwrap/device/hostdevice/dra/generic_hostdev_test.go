@@ -4,6 +4,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -14,8 +16,8 @@ var _ = Describe("CreateDRAHostDevices", func() {
 	Context("when the VMI has no host devices with DRA", func() {
 		It("should return an empty slice without error", func() {
 			vmi := &v1.VirtualMachineInstance{
-				Namespace: "default", Name: "vmi",
-				Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{}},
+				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
+				Spec:       v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{}},
 			}
 
 			hostDevs, err := dra.CreateDRAHostDevices(vmi, fakeMetadataReader{})
@@ -30,7 +32,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": pciDevice(pci)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Namespace: "default", Name: "vmi",
+				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -66,7 +68,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Namespace: "default", Name: "vmi",
+				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -103,7 +105,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Namespace: "default", Name: "vmi",
+				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -141,7 +143,7 @@ var _ = Describe("CreateDRAHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": pciDevice(pci)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Namespace: "default", Name: "vmi",
+				ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vmi"},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 						{Name: "claim1", ResourceClaimName: new("claim1")},

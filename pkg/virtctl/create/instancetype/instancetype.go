@@ -24,6 +24,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/rand"
 	v1 "kubevirt.io/api/core/v1"
 	"sigs.k8s.io/yaml"
@@ -199,9 +200,13 @@ func (c *createInstancetype) usage() string {
 
 func (c *createInstancetype) newInstancetype() *instancetypev1beta1.VirtualMachineInstancetype {
 	instancetype := &instancetypev1beta1.VirtualMachineInstancetype{
-		Kind:       "VirtualMachineInstancetype",
-		APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-		Name:       c.name,
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "VirtualMachineInstancetype",
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: c.name,
+		},
 		Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 			CPU: instancetypev1beta1.CPUInstancetype{
 				Guest: c.cpu,
@@ -221,9 +226,13 @@ func (c *createInstancetype) newInstancetype() *instancetypev1beta1.VirtualMachi
 
 func (c *createInstancetype) newClusterInstancetype() *instancetypev1beta1.VirtualMachineClusterInstancetype {
 	return &instancetypev1beta1.VirtualMachineClusterInstancetype{
-		Kind:       "VirtualMachineClusterInstancetype",
-		APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-		Name:       c.name,
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "VirtualMachineClusterInstancetype",
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: c.name,
+		},
 		Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 			CPU: instancetypev1beta1.CPUInstancetype{
 				Guest: c.cpu,

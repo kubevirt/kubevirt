@@ -59,28 +59,40 @@ var _ = Describe("Preference.Devices", func() {
 				Cache:     virtv1.CacheWriteBack,
 				IO:        virtv1.IONative,
 				BlockSize: userDefinedBlockSize,
-				Disk: &virtv1.DiskTarget{
-					Bus: virtv1.DiskBusSCSI,
+				DiskDevice: virtv1.DiskDevice{
+					Disk: &virtv1.DiskTarget{
+						Bus: virtv1.DiskBusSCSI,
+					},
 				},
 			},
 			{
-				Disk: &virtv1.DiskTarget{},
-			},
-			{
-				CDRom: &virtv1.CDRomTarget{
-					Bus: virtv1.DiskBusSATA,
+				DiskDevice: virtv1.DiskDevice{
+					Disk: &virtv1.DiskTarget{},
 				},
 			},
 			{
-				CDRom: &virtv1.CDRomTarget{},
-			},
-			{
-				LUN: &virtv1.LunTarget{
-					Bus: virtv1.DiskBusSATA,
+				DiskDevice: virtv1.DiskDevice{
+					CDRom: &virtv1.CDRomTarget{
+						Bus: virtv1.DiskBusSATA,
+					},
 				},
 			},
 			{
-				LUN: &virtv1.LunTarget{},
+				DiskDevice: virtv1.DiskDevice{
+					CDRom: &virtv1.CDRomTarget{},
+				},
+			},
+			{
+				DiskDevice: virtv1.DiskDevice{
+					LUN: &virtv1.LunTarget{
+						Bus: virtv1.DiskBusSATA,
+					},
+				},
+			},
+			{
+				DiskDevice: virtv1.DiskDevice{
+					LUN: &virtv1.LunTarget{},
+				},
 			},
 		}
 		vmi.Spec.Domain.Devices.Inputs = []virtv1.Input{
@@ -136,7 +148,9 @@ var _ = Describe("Preference.Devices", func() {
 		It("should be applied to interface on Pod network", func() {
 			vmi.Spec.Networks = []virtv1.Network{{
 				Name: vmi.Spec.Domain.Devices.Interfaces[0].Name,
-				Pod:  &virtv1.PodNetwork{},
+				NetworkSource: virtv1.NetworkSource{
+					Pod: &virtv1.PodNetwork{},
+				},
 			}}
 			Expect(vmiApplier.ApplyToVMI(field, instancetypeSpec, preferenceSpec, &vmi.Spec, &vmi.ObjectMeta)).To(Succeed())
 			Expect(vmi.Spec.Domain.Devices.Interfaces[0].Masquerade).ToNot(BeNil())

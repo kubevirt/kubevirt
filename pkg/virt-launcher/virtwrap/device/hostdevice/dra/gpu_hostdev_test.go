@@ -11,6 +11,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -21,8 +23,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 	Context("when the VMI has no GPUs with DRA", func() {
 		It("should return an empty slice without error", func() {
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					Domain: v1.DomainSpec{},
 				},
@@ -40,8 +44,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": pciDevice(pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -82,8 +88,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": mdevDevice(uuid)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -124,8 +132,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": mdevDeviceWithParent(mdevUUID, pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{{
 						Name:              "claim1",
@@ -169,8 +179,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			}
 
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 						{Name: "pgpu", ResourceClaimName: new("pgpu-claim")},
@@ -231,8 +243,10 @@ var _ = Describe("CreateDRAGPUHostDevices", func() {
 			reader := fakeMetadataReader{"claim1/req1": pciDevice(pciAddr)}
 
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "testvmi",
-				Namespace: "default",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "testvmi",
+					Namespace: "default",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					ResourceClaims: []v1.VirtualMachineInstanceResourceClaim{
 						{Name: "claim1", ResourceClaimName: new("claim1")},

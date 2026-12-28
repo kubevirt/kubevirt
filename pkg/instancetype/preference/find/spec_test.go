@@ -125,7 +125,9 @@ var _ = Describe("Preference SpecFinder", func() {
 		BeforeEach(func() {
 			preferredCPUTopology := v1beta1.Cores
 			clusterPreference = &v1beta1.VirtualMachineClusterPreference{
-				Name: "test-cluster-preference",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-cluster-preference",
+				},
 				Spec: v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						PreferredCPUTopology: &preferredCPUTopology,
@@ -293,8 +295,10 @@ var _ = Describe("Preference SpecFinder", func() {
 		BeforeEach(func() {
 			preferredCPUTopology := v1beta1.Cores
 			preference = &v1beta1.VirtualMachinePreference{
-				Name:      "test-preference",
-				Namespace: metav1.NamespaceDefault,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-preference",
+					Namespace: metav1.NamespaceDefault,
+				},
 				Spec: v1beta1.VirtualMachinePreferenceSpec{
 					CPU: &v1beta1.CPUPreferences{
 						PreferredCPUTopology: &preferredCPUTopology,

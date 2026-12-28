@@ -41,15 +41,21 @@ var _ = Describe("Deletion", func() {
 		It("Filter needs deletion", func() {
 			crds := []*extv1.CustomResourceDefinition{
 				{
-					Name:              "does-not-deletion1",
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "does-not-deletion1",
+						DeletionTimestamp: now(),
+					},
 				},
 				{
-					Name: "needs-deletion",
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "needs-deletion",
+					},
 				},
 				{
-					Name:              "does-not-deletion2",
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "does-not-deletion2",
+						DeletionTimestamp: now(),
+					},
 				},
 			}
 
@@ -62,15 +68,21 @@ var _ = Describe("Deletion", func() {
 		It("Filter needs finalizer", func() {
 			crds := []*extv1.CustomResourceDefinition{
 				{
-					Name:              "does-not-need-finalizer-1",
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "does-not-need-finalizer-1",
+						DeletionTimestamp: now(),
+					},
 				},
 				{
-					Name: "needs-finalizer",
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "needs-finalizer",
+					},
 				},
 				{
-					Name:       "does-not-need-finalizer-2",
-					Finalizers: []string{v1.VirtOperatorComponentFinalizer},
+					ObjectMeta: metav1.ObjectMeta{
+						Name:       "does-not-need-finalizer-2",
+						Finalizers: []string{v1.VirtOperatorComponentFinalizer},
+					},
 				},
 			}
 
@@ -83,9 +95,11 @@ var _ = Describe("Deletion", func() {
 		It("Filter needs finalizer removed", func() {
 			crds := []*extv1.CustomResourceDefinition{
 				{
-					Name:              "1",
-					Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "1",
+						Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
+						DeletionTimestamp: now(),
+					},
 					Status: extv1.CustomResourceDefinitionStatus{
 						Conditions: []extv1.CustomResourceDefinitionCondition{
 							instanceRemovedCondition(),
@@ -93,9 +107,11 @@ var _ = Describe("Deletion", func() {
 					},
 				},
 				{
-					Name:              "2",
-					Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "2",
+						Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
+						DeletionTimestamp: now(),
+					},
 					Status: extv1.CustomResourceDefinitionStatus{
 
 						Conditions: []extv1.CustomResourceDefinitionCondition{
@@ -104,9 +120,11 @@ var _ = Describe("Deletion", func() {
 					},
 				},
 				{
-					Name:              "3",
-					Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "3",
+						Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
+						DeletionTimestamp: now(),
+					},
 					Status: extv1.CustomResourceDefinitionStatus{
 						Conditions: []extv1.CustomResourceDefinitionCondition{
 							instanceRemovedCondition(),
@@ -122,9 +140,11 @@ var _ = Describe("Deletion", func() {
 		It("Should block finalizer removal until all CRD CRs are removed", func() {
 			crds := []*extv1.CustomResourceDefinition{
 				{
-					Name:              "1",
-					Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "1",
+						Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
+						DeletionTimestamp: now(),
+					},
 					Status: extv1.CustomResourceDefinitionStatus{
 						Conditions: []extv1.CustomResourceDefinitionCondition{
 							instanceRemovedCondition(),
@@ -132,14 +152,18 @@ var _ = Describe("Deletion", func() {
 					},
 				},
 				{
-					Name:              "2",
-					Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "2",
+						Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
+						DeletionTimestamp: now(),
+					},
 				},
 				{
-					Name:              "3",
-					Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
-					DeletionTimestamp: now(),
+					ObjectMeta: metav1.ObjectMeta{
+						Name:              "3",
+						Finalizers:        []string{v1.VirtOperatorComponentFinalizer},
+						DeletionTimestamp: now(),
+					},
 					Status: extv1.CustomResourceDefinitionStatus{
 						Conditions: []extv1.CustomResourceDefinitionCondition{
 							instanceRemovedCondition(),
@@ -170,23 +194,29 @@ var _ = Describe("Deletion", func() {
 			nodes := &k8sv1.NodeList{
 				Items: []k8sv1.Node{
 					{
-						Name: "node1",
-						Labels: map[string]string{
-							"kubevirt.io/schedulable": "true",
-							"kubevirt.io/some-label":  "value",
-							"other-label":             "value",
+						ObjectMeta: metav1.ObjectMeta{
+							Name: "node1",
+							Labels: map[string]string{
+								"kubevirt.io/schedulable": "true",
+								"kubevirt.io/some-label":  "value",
+								"other-label":             "value",
+							},
 						},
 					},
 					{
-						Name: "node2",
-						Labels: map[string]string{
-							"kubevirt.io/schedulable":   "true",
-							"kubevirt.io/another-label": "value",
+						ObjectMeta: metav1.ObjectMeta{
+							Name: "node2",
+							Labels: map[string]string{
+								"kubevirt.io/schedulable":   "true",
+								"kubevirt.io/another-label": "value",
+							},
 						},
 					},
 					{
-						Name:   "node3",
-						Labels: map[string]string{},
+						ObjectMeta: metav1.ObjectMeta{
+							Name:   "node3",
+							Labels: map[string]string{},
+						},
 					},
 				},
 			}

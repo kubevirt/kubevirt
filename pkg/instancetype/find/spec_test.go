@@ -130,7 +130,9 @@ var _ = Describe("Instance Type SpecFinder", func() {
 
 		BeforeEach(func() {
 			clusterInstancetype = &v1beta1.VirtualMachineClusterInstancetype{
-				Name: "test-cluster-instancetype",
+				ObjectMeta: metav1.ObjectMeta{
+					Name: "test-cluster-instancetype",
+				},
 				Spec: v1beta1.VirtualMachineInstancetypeSpec{
 					CPU: v1beta1.CPUInstancetype{
 						Guest: uint32(2),
@@ -304,8 +306,10 @@ var _ = Describe("Instance Type SpecFinder", func() {
 
 		BeforeEach(func() {
 			fakeInstancetype = &v1beta1.VirtualMachineInstancetype{
-				Name:      "test-instancetype",
-				Namespace: metav1.NamespaceDefault,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-instancetype",
+					Namespace: metav1.NamespaceDefault,
+				},
 				Spec: v1beta1.VirtualMachineInstancetypeSpec{
 					CPU: v1beta1.CPUInstancetype{
 						Guest: uint32(2),

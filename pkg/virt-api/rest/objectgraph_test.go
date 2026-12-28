@@ -64,8 +64,10 @@ var _ = Describe("Object Graph", func() {
 		kvClient.EXPECT().CoreV1().Return(kubeClient.CoreV1()).AnyTimes()
 
 		vm = &v1.VirtualMachine{
-			Name:      testVMName,
-			Namespace: metav1.NamespaceDefault,
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      testVMName,
+				Namespace: metav1.NamespaceDefault,
+			},
 			Spec: v1.VirtualMachineSpec{
 				Template: &v1.VirtualMachineInstanceTemplateSpec{
 					Spec: v1.VirtualMachineInstanceSpec{},
@@ -101,8 +103,10 @@ var _ = Describe("Object Graph", func() {
 			kvClient.EXPECT().VirtualMachine(metav1.NamespaceDefault).Return(virtClient.KubevirtV1().VirtualMachines(metav1.NamespaceDefault)).AnyTimes()
 
 			kv = &v1.KubeVirt{
-				Name:      "kubevirt",
-				Namespace: "kubevirt",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "kubevirt",
+					Namespace: "kubevirt",
+				},
 				Spec: v1.KubeVirtSpec{
 					Configuration: v1.KubeVirtConfiguration{
 						DeveloperConfiguration: &v1.DeveloperConfiguration{
@@ -164,8 +168,10 @@ var _ = Describe("Object Graph", func() {
 	Context("with empty options", func() {
 		It("should generate the correct object graph for VirtualMachine", func() {
 			vm = &v1.VirtualMachine{
-				Name:      "test-vm",
-				Namespace: "test-namespace",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-vm",
+					Namespace: "test-namespace",
+				},
 				Spec: v1.VirtualMachineSpec{
 					Template: &v1.VirtualMachineInstanceTemplateSpec{
 						Spec: v1.VirtualMachineInstanceSpec{
@@ -184,21 +190,27 @@ var _ = Describe("Object Graph", func() {
 									Disks: []v1.Disk{
 										{
 											Name: "rootdisk",
-											Disk: &v1.DiskTarget{
-												Bus: "virtio",
+											DiskDevice: v1.DiskDevice{
+												Disk: &v1.DiskTarget{
+													Bus: "virtio",
+												},
 											},
 										},
 										{
 											Name: "cloudinitdisk",
-											Disk: &v1.DiskTarget{
-												Bus: "virtio",
+											DiskDevice: v1.DiskDevice{
+												Disk: &v1.DiskTarget{
+													Bus: "virtio",
+												},
 											},
 										},
 									},
 									Interfaces: []v1.Interface{
 										{
-											Name:   "default",
-											Bridge: &v1.InterfaceBridge{},
+											Name: "default",
+											InterfaceBindingMethod: v1.InterfaceBindingMethod{
+												Bridge: &v1.InterfaceBridge{},
+											},
 										},
 									},
 								},
@@ -217,33 +229,45 @@ var _ = Describe("Object Graph", func() {
 							Volumes: []v1.Volume{
 								{
 									Name: "rootdisk",
-									PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-										ClaimName: "test-root-disk-pvc",
+									VolumeSource: v1.VolumeSource{
+										PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+											PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+												ClaimName: "test-root-disk-pvc",
+											},
+										},
 									},
 								},
 								{
 									Name: "datavolumedisk",
-									DataVolume: &v1.DataVolumeSource{
-										Name: "test-datavolume",
+									VolumeSource: v1.VolumeSource{
+										DataVolume: &v1.DataVolumeSource{
+											Name: "test-datavolume",
+										},
 									},
 								},
 								{
 									Name: "cloudinitdisk",
-									CloudInitNoCloud: &v1.CloudInitNoCloudSource{
-										UserData: "#!/bin/bash\necho 'Hello World' > /root/welcome.txt\n",
+									VolumeSource: v1.VolumeSource{
+										CloudInitNoCloud: &v1.CloudInitNoCloudSource{
+											UserData: "#!/bin/bash\necho 'Hello World' > /root/welcome.txt\n",
+										},
 									},
 								},
 								{
 									Name: "serviceAccount",
-									ServiceAccount: &v1.ServiceAccountVolumeSource{
-										ServiceAccountName: "test-serviceAccount",
+									VolumeSource: v1.VolumeSource{
+										ServiceAccount: &v1.ServiceAccountVolumeSource{
+											ServiceAccountName: "test-serviceAccount",
+										},
 									},
 								},
 							},
 							Networks: []v1.Network{
 								{
 									Name: "default",
-									Pod:  &v1.PodNetwork{},
+									NetworkSource: v1.NetworkSource{
+										Pod: &v1.PodNetwork{},
+									},
 								},
 							},
 						},
@@ -257,13 +281,15 @@ var _ = Describe("Object Graph", func() {
 			kubeClient.Fake.PrependReactor("list", "pods", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 				return true, &k8sv1.PodList{Items: []k8sv1.Pod{
 					{
-						Name:      "virt-launcher-test-vmi",
-						Namespace: "test-namespace",
-						Labels: map[string]string{
-							"kubevirt.io": "virt-launcher",
-						},
-						Annotations: map[string]string{
-							"kubevirt.io/domain": vm.Name,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "virt-launcher-test-vmi",
+							Namespace: "test-namespace",
+							Labels: map[string]string{
+								"kubevirt.io": "virt-launcher",
+							},
+							Annotations: map[string]string{
+								"kubevirt.io/domain": vm.Name,
+							},
 						}}},
 				}, nil
 			})
@@ -292,8 +318,10 @@ var _ = Describe("Object Graph", func() {
 
 		It("should generate object graph for VirtualMachineInstance", func() {
 			vmi := &v1.VirtualMachineInstance{
-				Name:      "test-vmi",
-				Namespace: "test-namespace",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-vmi",
+					Namespace: "test-namespace",
+				},
 				Spec: v1.VirtualMachineInstanceSpec{
 					AccessCredentials: []v1.AccessCredential{
 						{
@@ -309,8 +337,12 @@ var _ = Describe("Object Graph", func() {
 					Volumes: []v1.Volume{
 						{
 							Name: "root-disk",
-							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-								ClaimName: "vmi-root-pvc",
+							VolumeSource: v1.VolumeSource{
+								PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+									PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+										ClaimName: "vmi-root-pvc",
+									},
+								},
 							},
 						},
 					},
@@ -320,15 +352,17 @@ var _ = Describe("Object Graph", func() {
 			kubeClient.Fake.PrependReactor("list", "pods", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 				return true, &k8sv1.PodList{Items: []k8sv1.Pod{
 					{
-						Name:      "virt-launcher-test-vmi-pod",
-						Namespace: "test-namespace",
-						Labels: map[string]string{
-							"kubevirt.io": "virt-launcher",
-						},
-						OwnerReferences: []metav1.OwnerReference{
-							{
-								Kind: "VirtualMachineInstance",
-								Name: "test-vmi",
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "virt-launcher-test-vmi-pod",
+							Namespace: "test-namespace",
+							Labels: map[string]string{
+								"kubevirt.io": "virt-launcher",
+							},
+							OwnerReferences: []metav1.OwnerReference{
+								{
+									Kind: "VirtualMachineInstance",
+									Name: "test-vmi",
+								},
 							},
 						}}},
 				}, nil
@@ -369,10 +403,12 @@ var _ = Describe("Object Graph", func() {
 				Persistent: new(true),
 			}
 			pvc := &k8sv1.PersistentVolumeClaim{
-				Name:      "backend-storage-pvc",
-				Namespace: "test-namespace",
-				Labels: map[string]string{
-					"persistent-state-for": vm.Name,
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "backend-storage-pvc",
+					Namespace: "test-namespace",
+					Labels: map[string]string{
+						"persistent-state-for": vm.Name,
+					},
 				},
 				Spec: k8sv1.PersistentVolumeClaimSpec{
 					AccessModes: []k8sv1.PersistentVolumeAccessMode{
@@ -395,8 +431,10 @@ var _ = Describe("Object Graph", func() {
 
 		It("should return empty graph for unrelated objects", func() {
 			pod := &k8sv1.Pod{
-				Name:      "test-pod",
-				Namespace: "test-namespace",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "test-pod",
+					Namespace: "test-namespace",
+				},
 			}
 
 			graph := NewObjectGraph(kvClient, kubeClient, &v1.ObjectGraphOptions{})
@@ -541,15 +579,17 @@ var _ = Describe("Object Graph", func() {
 			kubeClient.Fake.PrependReactor("list", "pods", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
 				return true, &k8sv1.PodList{Items: []k8sv1.Pod{
 					{
-						Name:      "virt-launcher-pod-ownerref",
-						Namespace: "test-namespace",
-						Labels: map[string]string{
-							"kubevirt.io": "virt-launcher",
-						},
-						OwnerReferences: []metav1.OwnerReference{
-							{
-								Kind: "VirtualMachineInstance",
-								Name: vm.Name,
+						ObjectMeta: metav1.ObjectMeta{
+							Name:      "virt-launcher-pod-ownerref",
+							Namespace: "test-namespace",
+							Labels: map[string]string{
+								"kubevirt.io": "virt-launcher",
+							},
+							OwnerReferences: []metav1.OwnerReference{
+								{
+									Kind: "VirtualMachineInstance",
+									Name: vm.Name,
+								},
 							},
 						}}},
 				}, nil
@@ -649,8 +689,12 @@ var _ = Describe("Object Graph", func() {
 			vm.Spec.Template.Spec.Volumes = []v1.Volume{
 				{
 					Name: "test-volume",
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "test-pvc",
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "test-pvc",
+							},
+						},
 					},
 				},
 			}
@@ -678,12 +722,16 @@ var _ = Describe("Object Graph", func() {
 			vm.Spec.Template.Spec.Networks = []v1.Network{
 				{
 					Name: "default",
-					Pod:  &v1.PodNetwork{},
+					NetworkSource: v1.NetworkSource{
+						Pod: &v1.PodNetwork{},
+					},
 				},
 				{
 					Name: "multus-net",
-					Multus: &v1.MultusNetwork{
-						NetworkName: "test-nad",
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{
+							NetworkName: "test-nad",
+						},
 					},
 				},
 			}
@@ -706,8 +754,10 @@ var _ = Describe("Object Graph", func() {
 			vm.Spec.Template.Spec.Networks = []v1.Network{
 				{
 					Name: "multus-net",
-					Multus: &v1.MultusNetwork{
-						NetworkName: "test-nad",
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{
+							NetworkName: "test-nad",
+						},
 					},
 				},
 			}

@@ -52,7 +52,9 @@ var _ = Describe("Install Strategy", func() {
 
 	getConfig := func(registry, version string) *util.KubeVirtDeploymentConfig {
 		return util.GetTargetConfigFromKV(&v1.KubeVirt{
-			Namespace: namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Namespace: namespace,
+			},
 			Spec: v1.KubeVirtSpec{
 				ImageRegistry: registry,
 				ImageTag:      version,
@@ -64,7 +66,9 @@ var _ = Describe("Install Strategy", func() {
 
 	getConfigWith := func(kvConfig v1.KubeVirtConfiguration) *util.KubeVirtDeploymentConfig {
 		return util.GetTargetConfigFromKV(&v1.KubeVirt{
-			Namespace: namespace,
+			ObjectMeta: metav1.ObjectMeta{
+				Namespace: namespace,
+			},
 			Spec: v1.KubeVirtSpec{
 				ImageRegistry: "fake-registry",
 				ImageTag:      "v9.9.9",
@@ -329,16 +333,22 @@ var _ = Describe("Install Strategy", func() {
 			var configMaps []*corev1.ConfigMap
 
 			configMaps = append(configMaps, &corev1.ConfigMap{
-				Name:              "test1",
-				CreationTimestamp: metav1.Time{},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:              "test1",
+					CreationTimestamp: metav1.Time{},
+				},
 			})
 			configMaps = append(configMaps, &corev1.ConfigMap{
-				Name:              "test2",
-				CreationTimestamp: metav1.Now(),
+				ObjectMeta: metav1.ObjectMeta{
+					Name:              "test2",
+					CreationTimestamp: metav1.Now(),
+				},
 			})
 			configMaps = append(configMaps, &corev1.ConfigMap{
-				Name:              "test3",
-				CreationTimestamp: metav1.Time{},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:              "test3",
+					CreationTimestamp: metav1.Time{},
+				},
 			})
 
 			configMap := mostRecentConfigMap(configMaps)
@@ -356,12 +366,14 @@ var _ = Describe("Install Strategy", func() {
 			data := string(dumpInstallStrategyToBytes(strategy))
 
 			configMap := &corev1.ConfigMap{
-				GenerateName: "plaintext-install-strategy",
-				Namespace:    config.GetNamespace(),
-				Annotations: map[string]string{
-					v1.InstallStrategyVersionAnnotation:    config.GetKubeVirtVersion(),
-					v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
-					v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
+				ObjectMeta: metav1.ObjectMeta{
+					GenerateName: "plaintext-install-strategy",
+					Namespace:    config.GetNamespace(),
+					Annotations: map[string]string{
+						v1.InstallStrategyVersionAnnotation:    config.GetKubeVirtVersion(),
+						v1.InstallStrategyRegistryAnnotation:   config.GetImageRegistry(),
+						v1.InstallStrategyIdentifierAnnotation: config.GetDeploymentID(),
+					},
 				},
 				Data: map[string]string{
 					"manifests": data,
@@ -538,12 +550,12 @@ var _ = Describe("Install Strategy", func() {
 
 func newSA(namespace string, name string) *corev1.ServiceAccount {
 	return &corev1.ServiceAccount{
-		Name: name, Namespace: namespace,
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 	}
 }
 
 func newNS(name string) *corev1.Namespace {
 	return &corev1.Namespace{
-		Name: name,
+		ObjectMeta: metav1.ObjectMeta{Name: name},
 	}
 }

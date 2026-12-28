@@ -217,9 +217,11 @@ var _ = Describe(SIG("network binding plugin", Serial, decorators.NetCustomBindi
 
 			primaryNetwork := v1.Network{
 				Name: "mynet1",
-				Multus: &v1.MultusNetwork{
-					NetworkName: fmt.Sprintf("%s/%s", namespace, linuxBridgeNADName),
-					Default:     true,
+				NetworkSource: v1.NetworkSource{
+					Multus: &v1.MultusNetwork{
+						NetworkName: fmt.Sprintf("%s/%s", namespace, linuxBridgeNADName),
+						Default:     true,
+					},
 				},
 			}
 			serverVMI := libvmifact.NewAlpineWithTestTooling(

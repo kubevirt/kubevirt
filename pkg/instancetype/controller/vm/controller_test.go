@@ -161,12 +161,16 @@ var _ = Describe("Instance type and Preference VirtualMachine Controller", func(
 		)
 
 		instancetypeObj = &v1beta1.VirtualMachineInstancetype{
-			APIVersion: v1beta1.SchemeGroupVersion.String(),
-			Kind:       "VirtualMachineInstancetype",
-			Name:       instancetypeName,
-			Namespace:  vm.Namespace,
-			UID:        resourceUID,
-			Generation: resourceGeneration,
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: v1beta1.SchemeGroupVersion.String(),
+				Kind:       "VirtualMachineInstancetype",
+			},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:       instancetypeName,
+				Namespace:  vm.Namespace,
+				UID:        resourceUID,
+				Generation: resourceGeneration,
+			},
 			Spec: v1beta1.VirtualMachineInstancetypeSpec{
 				CPU: v1beta1.CPUInstancetype{
 					Guest: uint32(2),
@@ -181,12 +185,16 @@ var _ = Describe("Instance type and Preference VirtualMachine Controller", func(
 		Expect(instancetypeInformerStore.Add(instancetypeObj)).To(Succeed())
 
 		preference = &v1beta1.VirtualMachinePreference{
-			Name:       preferenceName,
-			Namespace:  vm.Namespace,
-			UID:        resourceUID,
-			Generation: resourceGeneration,
-			APIVersion: v1beta1.SchemeGroupVersion.String(),
-			Kind:       "VirtualMachinePreference",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:       preferenceName,
+				Namespace:  vm.Namespace,
+				UID:        resourceUID,
+				Generation: resourceGeneration,
+			},
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: v1beta1.SchemeGroupVersion.String(),
+				Kind:       "VirtualMachinePreference",
+			},
 			Spec: v1beta1.VirtualMachinePreferenceSpec{
 				Firmware: &v1beta1.FirmwarePreferences{
 					DeprecatedPreferredUseEfi: new(true),
@@ -238,11 +246,15 @@ var _ = Describe("Instance type and Preference VirtualMachine Controller", func(
 
 		BeforeEach(func() {
 			clusterInstancetypeObj = &v1beta1.VirtualMachineClusterInstancetype{
-				Name:       "clusterInstancetype",
-				UID:        resourceUID,
-				Generation: resourceGeneration,
-				APIVersion: v1beta1.SchemeGroupVersion.String(),
-				Kind:       "VirtualMachineClusterInstancetype",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:       "clusterInstancetype",
+					UID:        resourceUID,
+					Generation: resourceGeneration,
+				},
+				TypeMeta: metav1.TypeMeta{
+					APIVersion: v1beta1.SchemeGroupVersion.String(),
+					Kind:       "VirtualMachineClusterInstancetype",
+				},
 				Spec: v1beta1.VirtualMachineInstancetypeSpec{
 					CPU: v1beta1.CPUInstancetype{
 						Guest: uint32(2),
@@ -294,7 +306,9 @@ var _ = Describe("Instance type and Preference VirtualMachine Controller", func(
 		DescribeTable("should apply VirtualMachineInstancetype from ControllerRevision to VirtualMachineInstance",
 			func(getRevisionData func() []byte) {
 				instancetypeRevision := &appsv1.ControllerRevision{
-					Name: "crName",
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "crName",
+					},
 					Data: runtime.RawExtension{
 						Raw: getRevisionData(),
 					},
@@ -492,11 +506,15 @@ var _ = Describe("Instance type and Preference VirtualMachine Controller", func(
 
 		BeforeEach(func() {
 			clusterPreference = &v1beta1.VirtualMachineClusterPreference{
-				Name:       "clusterPreference",
-				UID:        resourceUID,
-				Generation: resourceGeneration,
-				APIVersion: v1beta1.SchemeGroupVersion.String(),
-				Kind:       "VirtualMachineClusterPreference",
+				ObjectMeta: metav1.ObjectMeta{
+					Name:       "clusterPreference",
+					UID:        resourceUID,
+					Generation: resourceGeneration,
+				},
+				TypeMeta: metav1.TypeMeta{
+					APIVersion: v1beta1.SchemeGroupVersion.String(),
+					Kind:       "VirtualMachineClusterPreference",
+				},
 				Spec: v1beta1.VirtualMachinePreferenceSpec{
 					Firmware: &v1beta1.FirmwarePreferences{
 						DeprecatedPreferredUseEfi: new(true),
@@ -551,7 +569,9 @@ var _ = Describe("Instance type and Preference VirtualMachine Controller", func(
 		DescribeTable("should apply VirtualMachinePreference from ControllerRevision to VirtualMachineInstance",
 			func(getRevisionData func() []byte) {
 				preferenceRevision := &appsv1.ControllerRevision{
-					Name: "crName",
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "crName",
+					},
 					Data: runtime.RawExtension{
 						Raw: getRevisionData(),
 					},

@@ -766,9 +766,11 @@ func waitForNumberOfInstancesOnVMIInformerCache(wu *WorkloadUpdateController, vm
 
 func newKubeVirt(expectedNumOutdated int) *v1.KubeVirt {
 	return &v1.KubeVirt{
-		Name:      "test",
-		Namespace: "default",
-		Spec:      v1.KubeVirtSpec{},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test",
+			Namespace: "default",
+		},
+		Spec: v1.KubeVirtSpec{},
 		Status: v1.KubeVirtStatus{
 			Phase:                                   v1.KubeVirtPhaseDeployed,
 			OutdatedVirtualMachineInstanceWorkloads: &expectedNumOutdated,
@@ -797,17 +799,19 @@ func newVirtualMachineInstance(name string, isMigratable bool, image string) *v1
 
 func newLauncherPodForVMI(vmi *v1.VirtualMachineInstance) *k8sv1.Pod {
 	pod := &k8sv1.Pod{
-		Name:      vmi.Name,
-		Namespace: vmi.Namespace,
-		UID:       types.UID(vmi.Name),
-		Labels: map[string]string{
-			v1.AppLabel:       "virt-launcher",
-			v1.CreatedByLabel: string(vmi.UID),
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      vmi.Name,
+			Namespace: vmi.Namespace,
+			UID:       types.UID(vmi.Name),
+			Labels: map[string]string{
+				v1.AppLabel:       "virt-launcher",
+				v1.CreatedByLabel: string(vmi.UID),
+			},
+			Annotations: map[string]string{
+				v1.DomainAnnotation: vmi.Name,
+			},
+			OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
 		},
-		Annotations: map[string]string{
-			v1.DomainAnnotation: vmi.Name,
-		},
-		OwnerReferences: []metav1.OwnerReference{*metav1.NewControllerRef(vmi, v1.VirtualMachineInstanceGroupVersionKind)},
 		Status: k8sv1.PodStatus{
 			Phase: k8sv1.PodRunning,
 			ContainerStatuses: []k8sv1.ContainerStatus{

@@ -46,9 +46,9 @@ var _ = Describe("Collector", func() {
 
 	BeforeEach(func() {
 		vmis = []*k6tv1.VirtualMachineInstance{
-			{Name: "a"},
-			{Name: "b"},
-			{Name: "c"},
+			{ObjectMeta: metav1.ObjectMeta{Name: "a"}},
+			{ObjectMeta: metav1.ObjectMeta{Name: "b"}},
+			{ObjectMeta: metav1.ObjectMeta{Name: "c"}},
 		}
 	})
 

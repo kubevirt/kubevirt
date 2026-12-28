@@ -37,6 +37,7 @@ import (
 	"github.com/onsi/gomega/ghttp"
 	"go.uber.org/mock/gomock"
 	jsonpatch "gopkg.in/evanphx/json-patch.v4"
+	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
@@ -63,8 +64,10 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 		app        *SubresourceAPIApp
 
 		kv = &v1.KubeVirt{
-			Name:      "kubevirt",
-			Namespace: "kubevirt",
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "kubevirt",
+				Namespace: "kubevirt",
+			},
 			Spec: v1.KubeVirtSpec{
 				Configuration: v1.KubeVirtConfiguration{
 					DeveloperConfiguration: &v1.DeveloperConfiguration{},
@@ -457,8 +460,11 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 		})
 		vmi.Spec.Volumes = append(vmi.Spec.Volumes, v1.Volume{
 			Name: "existingvol",
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				ClaimName: "testpvcdiskclaim"},
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+					ClaimName: "testpvcdiskclaim",
+				}},
+			},
 		})
 
 		patch, err := generateVolumeRequestPatchVMI(&vmi.Spec, volumeRequest)
@@ -479,15 +485,21 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			patch.New(
 				patch.WithTest("/spec/volumes", []v1.Volume{{
 					Name: "existingvol",
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testpvcdiskclaim"},
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testpvcdiskclaim",
+						}},
+					},
 				}}),
 				patch.WithTest("/spec/domain/devices/disks", []v1.Disk{{Name: "existingvol"}}),
 				patch.WithReplace("/spec/volumes", []v1.Volume{
 					{
 						Name: "existingvol",
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "testpvcdiskclaim"},
+						VolumeSource: v1.VolumeSource{
+							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "testpvcdiskclaim",
+							}},
+						},
 					},
 					{Name: "vol1"},
 				}),
@@ -503,8 +515,11 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			patch.New(
 				patch.WithTest("/spec/volumes", []v1.Volume{{
 					Name: "existingvol",
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testpvcdiskclaim"},
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testpvcdiskclaim",
+						}},
+					},
 				}}),
 				patch.WithTest("/spec/domain/devices/disks", []v1.Disk{{Name: "existingvol"}}),
 				patch.WithReplace("/spec/volumes", []v1.Volume{}),
@@ -671,8 +686,11 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 			Name: "existingvol",
-			PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-				ClaimName: "testpvcdiskclaim"},
+			VolumeSource: v1.VolumeSource{
+				PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+					ClaimName: "testpvcdiskclaim",
+				}},
+			},
 		})
 
 		patch, err := generateVolumeRequestPatchVM(&vm.Spec.Template.Spec, volumeRequest)
@@ -693,15 +711,21 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			patch.New(
 				patch.WithTest("/spec/template/spec/volumes", []v1.Volume{{
 					Name: "existingvol",
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testpvcdiskclaim"},
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testpvcdiskclaim",
+						}},
+					},
 				}}),
 				patch.WithTest("/spec/template/spec/domain/devices/disks", []v1.Disk{{Name: "existingvol"}}),
 				patch.WithReplace("/spec/template/spec/volumes", []v1.Volume{
 					{
 						Name: "existingvol",
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "testpvcdiskclaim"},
+						VolumeSource: v1.VolumeSource{
+							PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+								ClaimName: "testpvcdiskclaim",
+							}},
+						},
 					},
 					{Name: "vol1"},
 				}),
@@ -717,8 +741,11 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			patch.New(
 				patch.WithTest("/spec/template/spec/volumes", []v1.Volume{{
 					Name: "existingvol",
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "testpvcdiskclaim"},
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "testpvcdiskclaim",
+						}},
+					},
 				}}),
 				patch.WithTest("/spec/template/spec/domain/devices/disks", []v1.Disk{{Name: "existingvol"}}),
 				patch.WithReplace("/spec/template/spec/volumes", []v1.Volume{}),
@@ -746,8 +773,10 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			[]v1.Volume{
 				{
 					Name: "vol1",
-					DataVolume: &v1.DataVolumeSource{
-						Name: "dv1",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv1",
+						},
 					},
 				},
 			},
@@ -767,8 +796,10 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			[]v1.Volume{
 				{
 					Name: "vol1",
-					DataVolume: &v1.DataVolumeSource{
-						Name: "dv1",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv1",
+						},
 					},
 				},
 			},
@@ -779,16 +810,20 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 					Name: "pvc1",
 					Disk: &v1.Disk{},
 					VolumeSource: &v1.HotplugVolumeSource{
-						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "pvc1"},
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "pvc1",
+						}},
 					},
 				},
 			},
 			[]v1.Volume{
 				{
 					Name: "vol1",
-					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "pvc1"},
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
+							ClaimName: "pvc1",
+						}},
+					},
 				},
 			},
 			"Unable to add volume source [pvc1] because it already exists"),
@@ -809,8 +844,10 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			[]v1.Volume{
 				{
 					Name: "vol1",
-					DataVolume: &v1.DataVolumeSource{
-						Name: "dv1",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv1",
+						},
 					},
 				},
 			},
@@ -823,8 +860,10 @@ var _ = Describe("Add/Remove Volume Subresource api", func() {
 			},
 			[]v1.Volume{
 				{
-					Name:             "cloudinitdisk",
-					CloudInitNoCloud: &v1.CloudInitNoCloudSource{},
+					Name: "cloudinitdisk",
+					VolumeSource: v1.VolumeSource{
+						CloudInitNoCloud: &v1.CloudInitNoCloudSource{},
+					},
 				},
 			},
 			"Unable to remove volume [cloudinitdisk] because it is not hotpluggable"),
