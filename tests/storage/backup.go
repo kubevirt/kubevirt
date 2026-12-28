@@ -2498,6 +2498,59 @@ var _ = Describe(SIG("Offline Backup", func() {
 		verifyBackupTargetPVCOutput(virtClient, incrementalPVC, vm.Name, 1, []int64{testDataSizeBytes})
 	})
 
+	It("Checkpoint from an offline backup taken after an unclean shutdown backs an online incremental", func() {
+		vm = createRunningCBTVMForOfflineBackup(virtClient, withCloudInitNoCloudDummy())
+
+		firstBackupPVC := libstorage.CreateFSPVC("first-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		secondBackupPVC := libstorage.CreateFSPVC("second-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		onlineBackupPVC := libstorage.CreateFSPVC("online-backup-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+
+		By("Creating BackupTracker")
+		tracker := createBackupTracker(virtClient, vm)
+
+		By("Stopping the VM so the backup runs offline")
+		vm = libvmops.StopVirtualMachine(vm)
+
+		By("Creating an offline backup, which stores a checkpoint bitmap in the overlay")
+		firstBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, firstBackupPVC.Name, tracker.Name, backupv1.PushMode, "")
+		waitBackupSucceeded(virtClient, vm.Namespace, firstBackup.Name)
+
+		By("Starting the VM with a run strategy that leaves it down after a crash")
+		payload, err := patch.New(patch.WithReplace("/spec/runStrategy", v1.RunStrategyOnce)).GeneratePayload()
+		Expect(err).ToNot(HaveOccurred())
+		vm, err = virtClient.VirtualMachine(vm.Namespace).Patch(context.Background(), vm.Name, types.JSONPatchType, payload, metav1.PatchOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 5*time.Minute, 2*time.Second).Should(matcher.BeInPhase(v1.Running))
+		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+
+		By("Killing QEMU, which leaves the stored bitmap in use")
+		vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		pod, err := libpod.GetPodByVirtualMachineInstance(vmi, vmi.Namespace)
+		Expect(err).ToNot(HaveOccurred())
+		_, err = exec.ExecuteCommandOnPod(pod, "compute", []string{"pkill", "-9", "qemu-kvm"})
+		Expect(err).ToNot(HaveOccurred())
+		Eventually(matcher.ThisVMI(vmi), 5*time.Minute, time.Second).Should(matcher.BeInPhase(v1.Failed))
+
+		By("Stopping the VM so the next backup runs offline")
+		vm = libvmops.StopVirtualMachine(vm)
+
+		By("Creating an offline backup, which cannot use the bitmap of the first one")
+		secondBackup := createOfflineBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, secondBackupPVC.Name, tracker.Name, backupv1.PushMode, "")
+		secondBackup = waitBackupSucceeded(virtClient, vm.Namespace, secondBackup.Name)
+		Expect(secondBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)),
+			"Backup should fall back to Full when the VM crashed with the checkpoint bitmap in use")
+
+		By("Starting the VM, which must keep the checkpoint of the second backup")
+		vm = libvmops.StartVirtualMachine(vm)
+		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+
+		onlineBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, onlineBackupPVC.Name, tracker.Name, waitBackupSucceeded)
+		Expect(onlineBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)),
+			"Backup should build on the checkpoint of the offline backup taken after the crash")
+	})
+
 	It("Offline push mode succeeds a second incremental with no changes since the base checkpoint", func() {
 		vm = createRunningCBTVMForOfflineBackup(virtClient)
 
