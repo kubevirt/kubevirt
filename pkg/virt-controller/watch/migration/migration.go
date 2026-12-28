@@ -122,6 +122,7 @@ type Controller struct {
 	templateService                   templateService
 	clientset                         kubecli.KubevirtClient
 	Queue                             priorityqueue.PriorityQueue[string]
+	vmStore                           cache.Store
 	vmiStore                          cache.Store
 	podIndexer                        cache.Indexer
 	migrationIndexer                  cache.Indexer
@@ -151,6 +152,7 @@ type Controller struct {
 }
 
 func NewController(templateService templateService,
+	vmInformer cache.SharedIndexInformer,
 	vmiInformer cache.SharedIndexInformer,
 	podInformer cache.SharedIndexInformer,
 	migrationInformer cache.SharedIndexInformer,
@@ -173,6 +175,7 @@ func NewController(templateService templateService,
 			o.RateLimiter = workqueue.DefaultTypedControllerRateLimiter[string]()
 			o.MetricProvider = workqueuemetrics.NewPrometheusMetricsProvider()
 		}),
+		vmStore:                 vmInformer.GetStore(),
 		vmiStore:                vmiInformer.GetStore(),
 		podIndexer:              podInformer.GetIndexer(),
 		migrationIndexer:        migrationInformer.GetIndexer(),
@@ -198,7 +201,8 @@ func NewController(templateService templateService,
 
 	c.virtControllerVMIMWorkQueueTracer = &traceUtils.Tracer{Threshold: time.Second}
 	c.hasSynced = func() bool {
-		return vmiInformer.HasSynced() &&
+		return vmInformer.HasSynced() &&
+			vmiInformer.HasSynced() &&
 			podInformer.HasSynced() &&
 			migrationInformer.HasSynced() &&
 			resourceQuotaInformer.HasSynced() &&
@@ -881,14 +885,18 @@ func (c *Controller) vmStateVolumeReady(migration *virtv1.VirtualMachineInstance
 	if owner == nil || owner.Kind != virtv1.VirtualMachineGroupVersionKind.Kind {
 		return true, nil
 	}
-	vm, err := c.clientset.VirtualMachine(vmi.Namespace).Get(context.Background(), owner.Name, metav1.GetOptions{})
-	if k8serrors.IsNotFound(err) {
-		return true, nil
-	}
+	obj, exists, err := c.vmStore.GetByKey(controller.NamespacedKey(vmi.Namespace, owner.Name))
 	if err != nil {
-		return false, fmt.Errorf("get VM %s/%s to verify the target state PVC: %w", vmi.Namespace, owner.Name, err)
+		return false, err
 	}
-	if vm.UID != owner.UID || vm.DeletionTimestamp != nil {
+	if !exists {
+		return false, nil
+	}
+	vm := obj.(*virtv1.VirtualMachine)
+	if vm.UID != owner.UID {
+		return false, nil
+	}
+	if vm.DeletionTimestamp != nil {
 		return true, nil
 	}
 	volume := vm.Status.VirtualMachineStateVolume

@@ -785,6 +785,7 @@ func (vca *VirtControllerApp) initCommon() {
 	}
 	vca.migrationController, err = migration.NewController(
 		vca.templateService,
+		vca.vmInformer,
 		vca.vmiInformer,
 		vca.kvPodInformer,
 		vca.migrationInformer,

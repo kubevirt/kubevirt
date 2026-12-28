@@ -73,7 +73,6 @@ var _ = Describe("Migration watcher", func() {
 	var (
 		controller    *Controller
 		recorder      *record.FakeRecorder
-		virtClient    *kubecli.MockKubevirtClient
 		virtClientset *kubevirtfake.Clientset
 		kubeClient    *fake.Clientset
 		networkClient *fakenetworkclient.Clientset
@@ -221,9 +220,10 @@ var _ = Describe("Migration watcher", func() {
 	}
 
 	BeforeEach(func() {
-		virtClient = kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
 		virtClientset = kubevirtfake.NewSimpleClientset()
 
+		vmInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachine{})
 		vmiInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachineInstance{})
 		migrationInformer, _ := testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachineInstanceMigration{}, virtcontroller.GetVirtualMachineInstanceMigrationInformerIndexers())
 		podInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Pod{})
@@ -241,6 +241,7 @@ var _ = Describe("Migration watcher", func() {
 		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
 		controller, _ = NewController(
 			services.NewTemplateService("a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, config, qemuGid, "g", resourceQuotaInformer.GetStore(), namespaceInformer.GetStore()),
+			vmInformer,
 			vmiInformer,
 			podInformer,
 			migrationInformer,
@@ -343,7 +344,7 @@ var _ = Describe("Migration watcher", func() {
 
 	sanityExecute := func() {
 		controllertesting.SanityExecute(controller, []cache.Store{
-			controller.vmiStore, controller.podIndexer, controller.migrationIndexer, controller.nodeStore,
+			controller.vmStore, controller.vmiStore, controller.podIndexer, controller.migrationIndexer, controller.nodeStore,
 			controller.pvcStore, controller.migrationPolicyStore, controller.resourceQuotaIndexer,
 			controller.storageClassStore, controller.storageProfileStore, controller.kubevirtStore,
 		}, Default)
@@ -2027,10 +2028,8 @@ var _ = Describe("Migration watcher", func() {
 			vmi.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)}
 			vm.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
 			vm.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName = sourcePVC
-			vmClient := virtClientset.KubevirtV1().VirtualMachines(vm.Namespace)
-			_, err := vmClient.Create(context.Background(), vm, metav1.CreateOptions{})
-			Expect(err).NotTo(HaveOccurred())
-			virtClient.EXPECT().VirtualMachine(vm.Namespace).Return(vmClient).Times(2)
+			Expect(controller.vmStateVolumeReady(migration, vmi)).To(BeFalse())
+			Expect(controller.vmStore.Add(vm)).To(Succeed())
 
 			targetPod := newTargetPodForVirtualMachine(vmi, migration, k8sv1.PodRunning)
 			targetPod.Annotations[v1.MigrationTargetReadyTimestamp] = metav1.Now().String()
@@ -2040,9 +2039,9 @@ var _ = Describe("Migration watcher", func() {
 			sanityExecute()
 			expectMigrationRunningState(migration.Namespace, migration.Name)
 
-			vm.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
-			_, err = vmClient.UpdateStatus(context.Background(), vm, metav1.UpdateOptions{})
-			Expect(err).NotTo(HaveOccurred())
+			updatedVM := vm.DeepCopy()
+			updatedVM.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
+			Expect(controller.vmStore.Update(updatedVM)).To(Succeed())
 			Eventually(controller.Queue.Len).WithTimeout(3 * time.Second).Should(Equal(1))
 			sanityExecute()
 			testutils.ExpectEvent(recorder, virtcontroller.SuccessfulMigrationReason)
