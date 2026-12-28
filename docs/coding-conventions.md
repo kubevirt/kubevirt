@@ -377,6 +377,12 @@ coding conventions](#detailed-coding-conventions).
       subdirectories.
 - Document directories and filenames should use dashes rather than underscores.
 
+## Code Linter
+
+When adding a new Go package, add its path to
+[`hack/linter/lint-paths.txt`](../hack/linter/lint-paths.txt) (unless a parent
+directory already covers it) and verify it passes `make lint`.
+
 # Additional conventions (for scripts, etc.)
 
 - Avoid relying on Docker Hub.
