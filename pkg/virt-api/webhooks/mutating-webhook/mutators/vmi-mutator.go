@@ -71,7 +71,14 @@ func ApplyNewVMIMutations(newVMI *v1.VirtualMachineInstance, config clusterConfi
 	if err := defaults.SetDefaultVirtualMachineInstance(config, newVMI); err != nil {
 		return err
 	}
+	applyDefaultStackVMIMutations(newVMI, config)
+	return nil
+}
 
+// applyDefaultStackVMIMutations applies libvirt/QEMU metadata and runtime-user
+// defaults after spec defaulting. SetDefaultVirtualMachineInstance still contains
+// mixed defaults and must be split before the entire stack can be replaced.
+func applyDefaultStackVMIMutations(newVMI *v1.VirtualMachineInstance, config clusterConfigProvider) {
 	if defaults.SupportsPCIeHotplug(&newVMI.Spec) {
 		setDefaultPciTopologyVersion(&newVMI.ObjectMeta)
 	}
@@ -99,8 +106,6 @@ func ApplyNewVMIMutations(newVMI *v1.VirtualMachineInstance, config clusterConfi
 	if !config.IsFeatureGateEnabled(featuregate.Root) {
 		markAsNonroot(newVMI)
 	}
-
-	return nil
 }
 
 func (mutator *VMIsMutator) Mutate(ar *admissionv1.AdmissionReview) *admissionv1.AdmissionResponse {
@@ -137,17 +142,7 @@ func (mutator *VMIsMutator) Mutate(ar *admissionv1.AdmissionReview) *admissionv1
 			return webhookutils.ToAdmissionResponseError(err)
 		}
 
-		// Add foreground finalizer
-		newVMI.Finalizers = append(newVMI.Finalizers, v1.VirtualMachineInstanceFinalizer)
-
-		// Set the phase to pending to avoid blank status
-		newVMI.Status.Phase = v1.Pending
-
-		now := metav1.NewTime(time.Now())
-		newVMI.Status.PhaseTransitionTimestamps = append(newVMI.Status.PhaseTransitionTimestamps, v1.VirtualMachineInstancePhaseTransitionTimestamp{
-			Phase:                    newVMI.Status.Phase,
-			PhaseTransitionTimestamp: now,
-		})
+		applyVMICreateLifecycle(newVMI)
 
 		patchSet.AddOption(
 			patch.WithReplace("/spec", newVMI.Spec),
@@ -192,6 +187,17 @@ func (mutator *VMIsMutator) Mutate(ar *admissionv1.AdmissionReview) *admissionv1
 	}
 
 	return response
+}
+
+// applyVMICreateLifecycle belongs to core admission even when stack-specific
+// defaults are supplied by replacement admission.
+func applyVMICreateLifecycle(vmi *v1.VirtualMachineInstance) {
+	vmi.Finalizers = append(vmi.Finalizers, v1.VirtualMachineInstanceFinalizer)
+	vmi.Status.Phase = v1.Pending
+	vmi.Status.PhaseTransitionTimestamps = append(vmi.Status.PhaseTransitionTimestamps, v1.VirtualMachineInstancePhaseTransitionTimestamp{
+		Phase:                    vmi.Status.Phase,
+		PhaseTransitionTimestamp: metav1.NewTime(time.Now()),
+	})
 }
 
 func markAsNonroot(vmi *v1.VirtualMachineInstance) {

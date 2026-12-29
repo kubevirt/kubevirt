@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"sync"
@@ -79,6 +80,23 @@ func WithKubeVirtConfig(config *v1.KubeVirtConfiguration) Option {
 	}
 }
 
+// WithKubeVirtAnnotations sets annotations on the fake KubeVirt configuration
+// consumed by admission and controllers. It does not create a KubeVirt API object.
+func WithKubeVirtAnnotations(annotations map[string]string) Option {
+	return func(f *Framework) { f.kvAnnotations = maps.Clone(annotations) }
+}
+
+// UpdateKubeVirtConfig updates the fake configuration consumed by the production
+// handlers and controllers. It does not run virt-operator reconciliation.
+func (f *Framework) UpdateKubeVirtConfig(config *v1.KubeVirtConfiguration) {
+	GinkgoHelper()
+	Expect(f.kvConfigStore).NotTo(BeNil(), "framework must be started before updating configuration")
+	Expect(config).NotTo(BeNil())
+	kv := testutils.GetFakeKubeVirtClusterConfig(f.kvConfigStore).DeepCopy()
+	kv.Spec.Configuration = *config.DeepCopy()
+	testutils.UpdateFakeKubeVirtClusterConfig(f.kvConfigStore, kv)
+}
+
 type Framework struct {
 	env           *envtest.Environment
 	restConfig    *rest.Config
@@ -89,11 +107,16 @@ type Framework struct {
 	vmController  *vm.Controller
 	vmiController *vmi.Controller
 
-	podSimulator    *PodSimulator
-	kvConfig        *v1.KubeVirtConfiguration
-	webhooksEnabled bool
-	webhookServer   *http.Server
-	webhookDone     chan struct{}
+	podSimulator            *PodSimulator
+	kvConfig                *v1.KubeVirtConfiguration
+	webhooksEnabled         bool
+	vmiWebhooksEnabled      bool
+	templateWebhooksEnabled bool
+	vmStatusWebhookEnabled  bool
+	kvAnnotations           map[string]string
+	kvConfigStore           cache.Store
+	webhookServer           *http.Server
+	webhookDone             chan struct{}
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -143,7 +166,13 @@ func (f *Framework) Start(ctx context.Context) {
 
 	factory := controller.NewKubeInformerFactory(f.virtClient.RestClient(), f.virtClient, f.k8sClient, nil, testNamespace)
 
-	clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(f.kvConfig)
+	clusterConfig, _, configStore := testutils.NewFakeClusterConfigUsingKVConfig(f.kvConfig)
+	f.kvConfigStore = configStore
+	if len(f.kvAnnotations) > 0 {
+		kv := testutils.GetFakeKubeVirtClusterConfig(configStore).DeepCopy()
+		kv.Annotations = maps.Clone(f.kvAnnotations)
+		testutils.UpdateFakeKubeVirtClusterConfig(configStore, kv)
+	}
 	// A nil Events channel discards events, including during controller shutdown.
 	recorder := new(record.FakeRecorder)
 
@@ -318,6 +347,7 @@ func (f *Framework) initClients(cfg *rest.Config) {
 func frameworkInformers(factory controller.KubeInformerFactory) []cache.SharedIndexInformer {
 	return []cache.SharedIndexInformer{
 		factory.VMI(),
+		factory.VirtualMachinePreset(),
 		factory.VirtualMachine(),
 		factory.KubeVirtPod(),
 		factory.PersistentVolumeClaim(),

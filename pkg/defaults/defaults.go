@@ -56,8 +56,20 @@ type ClusterConfigProvider interface {
 var _ ClusterConfigProvider = (*virtconfig.ClusterConfig)(nil)
 
 func SetVirtualMachineDefaults(vm *v1.VirtualMachine, clusterConfig ClusterConfigProvider, virtClient kubecli.KubevirtClient) {
+	SetVirtualMachineCoreDefaults(vm, clusterConfig, virtClient)
+	SetVirtualMachineDefaultStackDefaults(vm, clusterConfig)
+}
+
+// SetVirtualMachineCoreDefaults resolves the architecture independently of the
+// virtualization stack. Call it before applying stack-specific machine defaults.
+func SetVirtualMachineCoreDefaults(vm *v1.VirtualMachine, clusterConfig ClusterConfigProvider, virtClient kubecli.KubevirtClient) {
 	setDefaultArchitectureFromDataSource(vm, virtClient)
 	setDefaultArchitecture(clusterConfig, &vm.Spec.Template.Spec)
+}
+
+// SetVirtualMachineDefaultStackDefaults supplies the libvirt/QEMU machine type.
+// SetVirtualMachineDefaults remains the composed entry point for existing callers.
+func SetVirtualMachineDefaultStackDefaults(vm *v1.VirtualMachine, clusterConfig ClusterConfigProvider) {
 	setVMDefaultMachineType(vm, clusterConfig)
 }
 

@@ -96,6 +96,10 @@ type VMICreateAdmitter struct {
 	ClusterConfig           *virtconfig.ClusterConfig
 	SpecValidators          []SpecValidator
 	KubeVirtServiceAccounts map[string]struct{}
+
+	// SpecValidation composes core and selected-stack validation. If unset,
+	// admission retains the full default-stack validation contract.
+	SpecValidation SpecValidator
 }
 
 func (admitter *VMICreateAdmitter) Admit(_ context.Context, ar *admissionv1.AdmissionReview) *admissionv1.AdmissionResponse {
@@ -120,7 +124,11 @@ func (admitter *VMICreateAdmitter) Admit(_ context.Context, ar *admissionv1.Admi
 	}
 
 	_, isKubeVirtServiceAccount := admitter.KubeVirtServiceAccounts[ar.Request.UserInfo.Username]
-	specCauses := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("spec"), &vmi.Spec, admitter.ClusterConfig)
+	validateSpec := admitter.SpecValidation
+	if validateSpec == nil {
+		validateSpec = ValidateVirtualMachineInstanceSpec
+	}
+	specCauses := validateSpec(k8sfield.NewPath("spec"), &vmi.Spec, admitter.ClusterConfig)
 	if isKubeVirtServiceAccount {
 		// A VMI created by KubeVirt's own controllers always derives from an already-admitted VM
 		// spec, so a declarative virtualMachineState it already carries must keep working even if
@@ -227,29 +235,45 @@ func ValidateVirtualMachineInstancePerArch(field *k8sfield.Path, spec *v1.Virtua
 	return causes
 }
 
+// ValidateVirtualMachineInstanceSpec preserves the default admission contract by
+// applying both core checks and the default virtualization stack's checks.
 func ValidateVirtualMachineInstanceSpec(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []metav1.StatusCause {
+	return validateVirtualMachineInstanceSpec(field, spec, config, defaultStackSpecValidation)
+}
+
+// ValidateVirtualMachineInstanceSpecCore omits the default-stack checks extracted
+// from the shared spec validator. This is a preparatory boundary, not a complete
+// alternative-stack validator: mixed helpers that have not yet been split remain
+// enabled. Production admission continues to use ValidateVirtualMachineInstanceSpec.
+func ValidateVirtualMachineInstanceSpecCore(
+	field *k8sfield.Path,
+	spec *v1.VirtualMachineInstanceSpec,
+	config *virtconfig.ClusterConfig,
+) []metav1.StatusCause {
+	return validateVirtualMachineInstanceSpec(field, spec, config, coreSpecValidation)
+}
+
+type vmiSpecValidationScope uint8
+
+const (
+	coreSpecValidation vmiSpecValidationScope = iota
+	defaultStackSpecValidation
+)
+
+func validateVirtualMachineInstanceSpec(
+	field *k8sfield.Path,
+	spec *v1.VirtualMachineInstanceSpec,
+	config *virtconfig.ClusterConfig,
+	scope vmiSpecValidationScope,
+) []metav1.StatusCause {
 	var causes []metav1.StatusCause
+
+	// Keep validation in its original order so extracting stack ownership does
+	// not reorder admission errors. Unclassified/mixed checks remain enabled.
 
 	causes = append(causes, validateHostNameNotConformingToDNSLabelRules(field, spec)...)
 	causes = append(causes, validateSubdomainDNSSubdomainRules(field, spec)...)
-	causes = append(causes, validateMemoryRequestsNegativeOrNull(field, spec)...)
-	causes = append(causes, validateMemoryLimitsNegativeOrNull(field, spec)...)
-	causes = append(causes, validateHugepagesMemoryRequests(field, spec)...)
-	causes = append(causes, validateGuestMemoryLimit(field, spec, config)...)
-	causes = append(causes, validateEmulatedMachine(field, spec, config)...)
-	causes = append(causes, validateFirmwareACPI(field.Child("acpi"), spec)...)
-	causes = append(causes, validateCPURequestNotNegative(field, spec)...)
-	causes = append(causes, validateCPULimitNotNegative(field, spec)...)
-	causes = append(causes, validateCpuRequestDoesNotExceedLimit(field, spec)...)
-	causes = append(causes, validateCpuPinning(field, spec, config)...)
-	causes = append(causes, validateNUMA(field, spec, config)...)
-	causes = append(causes, validateCPUIsolatorThread(field, spec)...)
-	causes = append(causes, validateCPUFeaturePolicies(field, spec)...)
-	causes = append(causes, validateCPUHotplug(field, spec)...)
-	causes = append(causes, validateStartStrategy(field, spec)...)
-	causes = append(causes, validateRealtime(field, spec)...)
-	causes = append(causes, validateSpecAffinity(field, spec)...)
-	causes = append(causes, validateSpecTopologySpreadConstraints(field, spec)...)
+	causes = append(causes, validateVirtualMachineInstanceComputeSpec(field, spec, config, scope)...)
 
 	netValidator := netadmitter.NewValidator(field, spec, config)
 	causes = append(causes, netValidator.Validate()...)
@@ -258,9 +282,11 @@ func ValidateVirtualMachineInstanceSpec(field *k8sfield.Path, spec *v1.VirtualMa
 
 	causes = append(causes, validateBootOrder(field, spec, config)...)
 
-	causes = append(causes, validateInputDevices(field, spec)...)
+	if scope == defaultStackSpecValidation {
+		causes = append(causes, validateInputDevices(field, spec)...)
+	}
 
-	causes = append(causes, validateIOThreadsPolicy(field, spec)...)
+	causes = append(causes, validateIOThreadsPolicy(field, spec, scope)...)
 	causes = append(causes, validateProbe(field.Child("readinessProbe"), spec.ReadinessProbe)...)
 	causes = append(causes, validateProbe(field.Child("livenessProbe"), spec.LivenessProbe)...)
 
@@ -281,10 +307,12 @@ func ValidateVirtualMachineInstanceSpec(field *k8sfield.Path, spec *v1.VirtualMa
 	}
 	causes = append(causes, validatePodDNSConfig(spec.DNSConfig, &spec.DNSPolicy, field.Child("dnsConfig"))...)
 	causes = append(causes, validateLiveMigration(field, spec, config)...)
-	causes = append(causes, validateMDEVRamFB(field, spec)...)
+	if scope == defaultStackSpecValidation {
+		causes = append(causes, validateMDEVRamFB(field, spec)...)
+	}
 	causes = append(causes, validateHostDevicesWithPassthroughEnabled(field, spec, config)...)
 	causes = append(causes, validateGraceIOVirtualization(field, spec, config)...)
-	causes = append(causes, validateSoundDevices(field, spec)...)
+	causes = append(causes, validateSoundDevices(field, spec, scope)...)
 	causes = append(causes, validateLaunchSecurity(field, spec, config)...)
 	causes = append(causes, validateVSOCK(field, spec, config)...)
 	causes = append(causes, validatePersistentReservation(field, spec, config)...)
@@ -297,6 +325,41 @@ func ValidateVirtualMachineInstanceSpec(field *k8sfield.Path, spec *v1.VirtualMa
 	causes = append(causes, validateServiceAccountName(field, spec)...)
 	causes = append(causes, validateEmulationPolicy(field, spec, config)...)
 	causes = append(causes, validateVirtualMachineState(field, spec, config)...)
+
+	return causes
+}
+
+// validateVirtualMachineInstanceComputeSpec retains the ordering of compute and
+// scheduling constraints within the full spec validation sequence.
+func validateVirtualMachineInstanceComputeSpec(
+	field *k8sfield.Path,
+	spec *v1.VirtualMachineInstanceSpec,
+	config *virtconfig.ClusterConfig,
+	scope vmiSpecValidationScope,
+) []metav1.StatusCause {
+	var causes []metav1.StatusCause
+	causes = append(causes, validateMemoryRequestsNegativeOrNull(field, spec)...)
+	causes = append(causes, validateMemoryLimitsNegativeOrNull(field, spec)...)
+	causes = append(causes, validateHugepagesMemoryRequests(field, spec)...)
+	causes = append(causes, validateGuestMemoryLimit(field, spec, config)...)
+	if scope == defaultStackSpecValidation {
+		causes = append(causes, validateEmulatedMachine(field, spec, config)...)
+	}
+	causes = append(causes, validateFirmwareACPI(field.Child("acpi"), spec)...)
+	causes = append(causes, validateCPURequestNotNegative(field, spec)...)
+	causes = append(causes, validateCPULimitNotNegative(field, spec)...)
+	causes = append(causes, validateCpuRequestDoesNotExceedLimit(field, spec)...)
+	causes = append(causes, validateCpuPinning(field, spec, config)...)
+	causes = append(causes, validateNUMA(field, spec, config)...)
+	if scope == defaultStackSpecValidation {
+		causes = append(causes, validateCPUIsolatorThread(field, spec)...)
+		causes = append(causes, validateCPUFeaturePolicies(field, spec)...)
+	}
+	causes = append(causes, validateCPUHotplug(field, spec)...)
+	causes = append(causes, validateStartStrategy(field, spec)...)
+	causes = append(causes, validateRealtime(field, spec)...)
+	causes = append(causes, validateSpecAffinity(field, spec)...)
+	causes = append(causes, validateSpecTopologySpreadConstraints(field, spec)...)
 
 	return causes
 }
@@ -548,7 +611,7 @@ func validateInputDevices(field *k8sfield.Path, spec *v1.VirtualMachineInstanceS
 	return causes
 }
 
-func validateIOThreadsPolicy(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec) []metav1.StatusCause {
+func validateIOThreadsPolicy(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, scope vmiSpecValidationScope) []metav1.StatusCause {
 	var causes []metav1.StatusCause
 	if spec.Domain.IOThreadsPolicy == nil {
 		return causes
@@ -556,7 +619,7 @@ func validateIOThreadsPolicy(field *k8sfield.Path, spec *v1.VirtualMachineInstan
 	isValidPolicy := func(policy v1.IOThreadsPolicy) bool {
 		return slices.Contains(validIOThreadsPolicies, policy)
 	}
-	if !isValidPolicy(*spec.Domain.IOThreadsPolicy) {
+	if scope == defaultStackSpecValidation && !isValidPolicy(*spec.Domain.IOThreadsPolicy) {
 		causes = append(causes, metav1.StatusCause{
 			Type:    metav1.CauseTypeFieldValueInvalid,
 			Message: fmt.Sprintf("Invalid IOThreadsPolicy (%s)", *spec.Domain.IOThreadsPolicy),
@@ -711,13 +774,13 @@ func validateHostDevicesWithPassthroughEnabled(field *k8sfield.Path, spec *v1.Vi
 	return causes
 }
 
-func validateSoundDevices(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec) []metav1.StatusCause {
+func validateSoundDevices(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, scope vmiSpecValidationScope) []metav1.StatusCause {
 	var causes []metav1.StatusCause
 	if spec.Domain.Devices.Sound == nil {
 		return causes
 	}
 	model := spec.Domain.Devices.Sound.Model
-	if model != "" && model != "ich9" && model != "ac97" {
+	if scope == defaultStackSpecValidation && model != "" && model != "ich9" && model != "ac97" {
 		causes = append(causes, metav1.StatusCause{
 			Type:    metav1.CauseTypeFieldValueInvalid,
 			Message: "Sound device type is not supported. Options: 'ich9' or 'ac97'",

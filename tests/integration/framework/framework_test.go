@@ -169,6 +169,10 @@ func (f *fakeFrameworkInformerFactory) VMI() cache.SharedIndexInformer {
 	return f.informer(&virtv1.VirtualMachineInstance{})
 }
 
+func (f *fakeFrameworkInformerFactory) VirtualMachinePreset() cache.SharedIndexInformer {
+	return f.informer(&virtv1.VirtualMachineInstancePreset{})
+}
+
 func (f *fakeFrameworkInformerFactory) VirtualMachine() cache.SharedIndexInformer {
 	return f.informer(&virtv1.VirtualMachine{})
 }
