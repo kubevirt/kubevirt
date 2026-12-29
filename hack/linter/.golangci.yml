@@ -138,8 +138,6 @@ linters:
       - linters: [testpackage]
         path: 'pkg/dra/[^/]+_test[.]go$'
       - linters: [testpackage]
-        path: 'pkg/monitoring/metrics/common/client/[^/]+_test[.]go$'
-      - linters: [testpackage]
         path: 'pkg/monitoring/metrics/common/labels/[^/]+_test[.]go$'
       - linters: [testpackage]
         path: 'pkg/monitoring/metrics/common/vmisync/[^/]+_test[.]go$'

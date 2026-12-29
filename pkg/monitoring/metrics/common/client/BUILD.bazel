@@ -24,6 +24,7 @@ go_test(
     srcs = [
         "client_suite_test.go",
         "client_test.go",
+        "export_test.go",
     ],
     embed = [":go_default_library"],
     race = "on",

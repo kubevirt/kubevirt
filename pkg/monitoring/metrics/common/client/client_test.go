@@ -17,7 +17,7 @@
  *
  */
 
-package client
+package client_test
 
 import (
 	"net/http"
@@ -25,11 +25,13 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"kubevirt.io/kubevirt/pkg/monitoring/metrics/common/client"
 )
 
 var _ = BeforeSuite(func() {
-	RegisterRestConfigHooks()
-	err := SetupMetrics()
+	client.RegisterRestConfigHooks()
+	err := client.SetupMetrics()
 	Expect(err).ToNot(HaveOccurred())
 })
 
@@ -45,7 +47,7 @@ var _ = Describe("URL Parsing", func() {
 					},
 				}
 
-				resource, operation := parseURLResourceOperation(request)
+				resource, operation := client.ParseURLResourceOperationForTest(request)
 				Expect(resource).To(Equal(expectedResource))
 				Expect(operation).To(Equal(expectedOperation))
 			},

@@ -17,7 +17,7 @@
  *
  */
 
-package client
+package client_test
 
 import (
 	"testing"
