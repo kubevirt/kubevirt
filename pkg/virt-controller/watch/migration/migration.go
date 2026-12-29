@@ -122,6 +122,7 @@ type Controller struct {
 	templateService                   templateService
 	clientset                         kubecli.KubevirtClient
 	Queue                             priorityqueue.PriorityQueue[string]
+	vmStore                           cache.Store
 	vmiStore                          cache.Store
 	podIndexer                        cache.Indexer
 	migrationIndexer                  cache.Indexer
@@ -151,6 +152,7 @@ type Controller struct {
 }
 
 func NewController(templateService templateService,
+	vmInformer cache.SharedIndexInformer,
 	vmiInformer cache.SharedIndexInformer,
 	podInformer cache.SharedIndexInformer,
 	migrationInformer cache.SharedIndexInformer,
@@ -173,6 +175,7 @@ func NewController(templateService templateService,
 			o.RateLimiter = workqueue.DefaultTypedControllerRateLimiter[string]()
 			o.MetricProvider = workqueuemetrics.NewPrometheusMetricsProvider()
 		}),
+		vmStore:                 vmInformer.GetStore(),
 		vmiStore:                vmiInformer.GetStore(),
 		podIndexer:              podInformer.GetIndexer(),
 		migrationIndexer:        migrationInformer.GetIndexer(),
@@ -198,7 +201,8 @@ func NewController(templateService templateService,
 
 	c.virtControllerVMIMWorkQueueTracer = &traceUtils.Tracer{Threshold: time.Second}
 	c.hasSynced = func() bool {
-		return vmiInformer.HasSynced() &&
+		return vmInformer.HasSynced() &&
+			vmiInformer.HasSynced() &&
 			podInformer.HasSynced() &&
 			migrationInformer.HasSynced() &&
 			resourceQuotaInformer.HasSynced() &&
@@ -509,7 +513,10 @@ func (c *Controller) canMigrateVMI(migration *virtv1.VirtualMachineInstanceMigra
 }
 
 func (c *Controller) failMigration(migration *virtv1.VirtualMachineInstanceMigration) error {
-	err := backendstorage.MigrationAbort(c.clientset, migration)
+	if !c.pvcExpectations.SatisfiedExpectations(controller.MigrationKey(migration)) {
+		return errors.New("waiting for the migration target PVC to be observed")
+	}
+	err := backendstorage.MigrationAbort(c.clientset, c.pvcStore, migration)
 	if err != nil {
 		return err
 	}
@@ -574,7 +581,6 @@ func (c *Controller) updateStatus(migration *virtv1.VirtualMachineInstanceMigrat
 		c.recorder.Eventf(migration, k8sv1.EventTypeWarning, controller.FailedMigrationReason, "Migration failed vmi shutdown during migration.")
 		log.Log.Object(migration).Error("Unable to migrate vmi because vmi is shutdown.")
 	} else if migration.DeletionTimestamp != nil && !c.isMigrationHandedOff(migration, vmi) {
-		c.recorder.Eventf(migration, k8sv1.EventTypeWarning, controller.FailedMigrationReason, "Migration failed due to being canceled")
 		if !conditionManager.HasCondition(migration, virtv1.VirtualMachineInstanceMigrationAbortRequested) {
 			condition := virtv1.VirtualMachineInstanceMigrationCondition{
 				Type:          virtv1.VirtualMachineInstanceMigrationAbortRequested,
@@ -587,6 +593,7 @@ func (c *Controller) updateStatus(migration *virtv1.VirtualMachineInstanceMigrat
 		if err != nil {
 			return err
 		}
+		c.recorder.Eventf(migration, k8sv1.EventTypeWarning, controller.FailedMigrationReason, "Migration failed due to being canceled")
 	} else if podExists && controller.PodIsDown(pod) {
 		err := c.interruptMigration(migrationCopy, vmi)
 		if err != nil {
@@ -854,11 +861,50 @@ func (c *Controller) processMigrationPhase(
 			!vmiConditionManager.HasCondition(vmi, virtv1.VirtualMachineInstanceVCPUChange) &&
 			!vmiConditionManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMemoryChange, k8sv1.ConditionTrue) &&
 			!vmiConditionManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMigrationRequired, k8sv1.ConditionTrue) {
+			stateReady, err := c.vmStateVolumeReady(migration, vmi)
+			if err != nil {
+				return err
+			}
+			if !stateReady {
+				// The VM controller mirrors the VMI status asynchronously.
+				c.Queue.AddWithOpts(priorityqueue.AddOpts{Priority: new(migrationsutil.QueuePriorityRunning), After: time.Second}, controller.MigrationKey(migration))
+				return nil
+			}
 			migrationCopy.Status.Phase = virtv1.MigrationSucceeded
 			c.recorder.Eventf(migration, k8sv1.EventTypeNormal, controller.SuccessfulMigrationReason, "Source node reported migration succeeded")
 		}
 	}
 	return nil
+}
+
+func (c *Controller) vmStateVolumeReady(migration *virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance) (bool, error) {
+	state := migration.Status.MigrationState
+	if migration.IsDecentralized() || state == nil || state.TargetPersistentStatePVCName == "" ||
+		state.TargetPersistentStatePVCName == state.SourcePersistentStatePVCName {
+		return true, nil
+	}
+
+	owner := metav1.GetControllerOf(vmi)
+	if owner == nil || owner.Kind != virtv1.VirtualMachineGroupVersionKind.Kind {
+		return true, nil
+	}
+	obj, exists, err := c.vmStore.GetByKey(controller.NamespacedKey(vmi.Namespace, owner.Name))
+	if err != nil {
+		return false, err
+	}
+	if !exists {
+		return false, nil
+	}
+	vm := obj.(*virtv1.VirtualMachine)
+	if vm.UID != owner.UID {
+		return false, nil
+	}
+	if vm.DeletionTimestamp != nil {
+		return true, nil
+	}
+	volume := vm.Status.VirtualMachineStateVolume
+	return volume != nil && volume.PersistentVolumeClaimInfo != nil &&
+		volume.PersistentVolumeClaimInfo.ClaimName == state.TargetPersistentStatePVCName, nil
 }
 
 func setTargetPodSELinuxLevel(pod *k8sv1.Pod, vmiSeContext string) error {

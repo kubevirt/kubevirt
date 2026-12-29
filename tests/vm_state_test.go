@@ -65,11 +65,10 @@ var _ = Describe("[sig-compute]VM state", func() {
 			Expect(err).ToNot(HaveOccurred())
 		}
 
-		migrateVMI := func(vmi *v1.VirtualMachineInstance) {
+		migrateVMI := func(vmi *v1.VirtualMachineInstance) *v1.VirtualMachineInstanceMigration {
 			By("Migrating the VMI")
 			migration := libmigration.New(vmi.Name, vmi.Namespace)
-			libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(virtClient, migration)
-
+			return libmigration.RunMigrationAndExpectToCompleteWithDefaultTimeout(virtClient, migration)
 		}
 
 		addDataToTPM := func(vmi *v1.VirtualMachineInstance) {
@@ -156,7 +155,15 @@ var _ = Describe("[sig-compute]VM state", func() {
 			for _, op := range ops {
 				switch op {
 				case "migrate":
-					migrateVMI(vmi)
+					migration := migrateVMI(vmi)
+					if !shouldBeRWX {
+						By("Verifying that the VM state volume references the target PVC when migration succeeds")
+						state := migration.Status.MigrationState
+						Expect(state).NotTo(BeNil())
+						targetPVC := state.TargetPersistentStatePVCName
+						Expect(targetPVC).To(And(Not(BeEmpty()), Not(Equal(state.SourcePersistentStatePVCName))))
+						Expect(matcher.ThisVM(vm)()).To(HaveField("Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName", targetPVC))
+					}
 				case "restart":
 					vm = libvmops.StopVirtualMachine(vm)
 					startVM(vm)

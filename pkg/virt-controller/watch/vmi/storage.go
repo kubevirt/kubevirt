@@ -35,6 +35,7 @@ import (
 
 	"kubevirt.io/client-go/log"
 
+	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -516,4 +517,40 @@ func (c *Controller) requireVolumesUpdate(vmi *virtv1.VirtualMachineInstance) bo
 	}
 
 	return false
+}
+
+// addVolumeStatusPatch appends patch operations for the storage-owned status fields:
+// VolumeStatus and VirtualMachineStateVolume. Both are patched atomically so that
+// an RWO backend-storage PVC handoff after migration keeps them consistent.
+func addVolumeStatusPatch(patchSet *patch.PatchSet, oldVMI, newVMI *virtv1.VirtualMachineInstance) {
+	if !equality.Semantic.DeepEqual(newVMI.Status.VolumeStatus, oldVMI.Status.VolumeStatus) {
+		if oldVMI.Status.VolumeStatus == nil {
+			patchSet.AddOption(patch.WithAdd("/status/volumeStatus", newVMI.Status.VolumeStatus))
+		} else {
+			patchSet.AddOption(
+				patch.WithTest("/status/volumeStatus", oldVMI.Status.VolumeStatus),
+				patch.WithReplace("/status/volumeStatus", newVMI.Status.VolumeStatus),
+			)
+		}
+		log.Log.V(3).Object(oldVMI).Infof("Patching Volume Status")
+	}
+
+	if !equality.Semantic.DeepEqual(newVMI.Status.VirtualMachineStateVolume, oldVMI.Status.VirtualMachineStateVolume) {
+		const stateVolumePath = "/status/virtualMachineStateVolume"
+		switch {
+		case oldVMI.Status.VirtualMachineStateVolume == nil:
+			patchSet.AddOption(patch.WithAdd(stateVolumePath, newVMI.Status.VirtualMachineStateVolume))
+		case newVMI.Status.VirtualMachineStateVolume == nil:
+			patchSet.AddOption(
+				patch.WithTest(stateVolumePath, oldVMI.Status.VirtualMachineStateVolume),
+				patch.WithRemove(stateVolumePath),
+			)
+		default:
+			patchSet.AddOption(
+				patch.WithTest(stateVolumePath, oldVMI.Status.VirtualMachineStateVolume),
+				patch.WithReplace(stateVolumePath, newVMI.Status.VirtualMachineStateVolume),
+			)
+		}
+		log.Log.V(3).Object(oldVMI).Infof("Patching VirtualMachineStateVolume")
+	}
 }

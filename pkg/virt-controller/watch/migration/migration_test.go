@@ -223,6 +223,7 @@ var _ = Describe("Migration watcher", func() {
 		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
 		virtClientset = kubevirtfake.NewSimpleClientset()
 
+		vmInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachine{})
 		vmiInformer, _ := testutils.NewFakeInformerFor(&v1.VirtualMachineInstance{})
 		migrationInformer, _ := testutils.NewFakeInformerWithIndexersFor(&v1.VirtualMachineInstanceMigration{}, virtcontroller.GetVirtualMachineInstanceMigrationInformerIndexers())
 		podInformer, _ := testutils.NewFakeInformerFor(&k8sv1.Pod{})
@@ -240,6 +241,7 @@ var _ = Describe("Migration watcher", func() {
 		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
 		controller, _ = NewController(
 			services.NewTemplateService("a", 240, "b", "c", "d", "e", "f", pvcInformer.GetStore(), virtClient, config, qemuGid, "g", resourceQuotaInformer.GetStore(), namespaceInformer.GetStore()),
+			vmInformer,
 			vmiInformer,
 			podInformer,
 			migrationInformer,
@@ -342,7 +344,7 @@ var _ = Describe("Migration watcher", func() {
 
 	sanityExecute := func() {
 		controllertesting.SanityExecute(controller, []cache.Store{
-			controller.vmiStore, controller.podIndexer, controller.migrationIndexer, controller.nodeStore,
+			controller.vmStore, controller.vmiStore, controller.podIndexer, controller.migrationIndexer, controller.nodeStore,
 			controller.pvcStore, controller.migrationPolicyStore, controller.resourceQuotaIndexer,
 			controller.storageClassStore, controller.storageProfileStore, controller.kubevirtStore,
 		}, Default)
@@ -2007,6 +2009,45 @@ var _ = Describe("Migration watcher", func() {
 			expectMigrationCompletedState(migration.Namespace, migration.Name)
 		})
 
+		It("should keep a state PVC migration running until the VM reports the target claim", func() {
+			const sourcePVC, targetPVC = "source-pvc", "target-pvc"
+			vmi := newVirtualMachine("testvmi", v1.Running)
+			migration := newMigration("testmigration", vmi.Name, v1.MigrationRunning)
+			migration.Status.MigrationState = &v1.VirtualMachineInstanceMigrationState{
+				SourcePersistentStatePVCName: sourcePVC,
+				TargetPersistentStatePVCName: targetPVC,
+			}
+			vmi.Status.MigrationState = migration.Status.MigrationState.DeepCopy()
+			vmi.Status.MigrationState.MigrationUID = migration.UID
+			vmi.Status.MigrationState.Completed = true
+			vmi.Status.VirtualMachineStateVolume = &v1.VolumeStatus{
+				Name:                      backendstorage.VolumeName,
+				PersistentVolumeClaimInfo: &v1.PersistentVolumeClaimInfo{ClaimName: targetPVC},
+			}
+			vm := &v1.VirtualMachine{Name: vmi.Name, Namespace: vmi.Namespace, UID: "vm-uid"}
+			vmi.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)}
+			vm.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
+			vm.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName = sourcePVC
+			Expect(controller.vmStateVolumeReady(migration, vmi)).To(BeFalse())
+			Expect(controller.vmStore.Add(vm)).To(Succeed())
+
+			targetPod := newTargetPodForVirtualMachine(vmi, migration, k8sv1.PodRunning)
+			targetPod.Annotations[v1.MigrationTargetReadyTimestamp] = metav1.Now().String()
+			addMigration(migration)
+			addVirtualMachineInstance(vmi)
+			addPod(targetPod)
+			sanityExecute()
+			expectMigrationRunningState(migration.Namespace, migration.Name)
+
+			updatedVM := vm.DeepCopy()
+			updatedVM.Status.VirtualMachineStateVolume = vmi.Status.VirtualMachineStateVolume.DeepCopy()
+			Expect(controller.vmStore.Update(updatedVM)).To(Succeed())
+			Eventually(controller.Queue.Len).WithTimeout(3 * time.Second).Should(Equal(1))
+			sanityExecute()
+			testutils.ExpectEvent(recorder, virtcontroller.SuccessfulMigrationReason)
+			expectMigrationCompletedState(migration.Namespace, migration.Name)
+		})
+
 		It("should not override the MigrationState of a completed migration when a new one is created", func() {
 			vmi := newVirtualMachine("testvmi", v1.Running)
 			addNodeNameToVMI(vmi, "node02")
@@ -2855,6 +2896,19 @@ var _ = Describe("Migration watcher", func() {
 		})
 
 		It("expect failure phase", func() {
+			sanityExecute()
+			testutils.ExpectEvent(recorder, virtcontroller.FailedMigrationReason)
+			expectMigrationFailedState(migration.Namespace, migration.Name)
+		})
+
+		It("waits for the target PVC creation to be observed before aborting", func() {
+			key := virtcontroller.MigrationKey(migration)
+			controller.pvcExpectations.ExpectCreations(key, 1)
+			sanityExecute()
+			expectMigrationPendingState(migration.Namespace, migration.Name)
+
+			controller.pvcExpectations.CreationObserved(key)
+			controller.enqueueMigration(migration)
 			sanityExecute()
 			testutils.ExpectEvent(recorder, virtcontroller.FailedMigrationReason)
 			expectMigrationFailedState(migration.Namespace, migration.Name)
