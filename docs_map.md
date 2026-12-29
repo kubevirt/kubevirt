@@ -39,6 +39,7 @@ Index of all documentation files under docs/, grouped by directory.
 - [pci-topology.md](docs/pci-topology.md)
 - [perf-scale-benchmarks.md](docs/perf-scale-benchmarks.md)
 - [pr-description-guidelines.md](docs/pr-description-guidelines.md)
+- [preboot-plugin-testing-notes.md](docs/preboot-plugin-testing-notes.md)
 - [probes.md](docs/probes.md)
 - [quarantine.md](docs/quarantine.md)
 - [rdp.md](docs/rdp.md)
