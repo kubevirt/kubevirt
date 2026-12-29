@@ -19,11 +19,16 @@
 package ip
 
 import (
-	"testing"
-
-	"kubevirt.io/client-go/testutils"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
-func TestIp(t *testing.T) {
-	testutils.KubeVirtTestSuiteSetup(t)
-}
+var _ = Describe("getIPZeroAddress", func() {
+	It("returns the IPv4 zero address when IPv6 is disabled", func() {
+		Expect(getIPZeroAddress(true)).To(Equal("0.0.0.0"))
+	})
+
+	It("returns the IPv6 zero address when IPv6 is enabled", func() {
+		Expect(getIPZeroAddress(false)).To(Equal("::"))
+	})
+})

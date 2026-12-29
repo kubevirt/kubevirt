@@ -11,7 +11,7 @@ go_library(
 go_test(
     name = "go_default_test",
     srcs = [
-        "ip_suite_test.go",
+        "ip_internal_test.go",
         "ip_test.go",
     ],
     embed = [":go_default_library"],

@@ -55,6 +55,7 @@ pkg/storage/volumepath
 pkg/synchronizer-com/synchronization/v1
 pkg/tpm
 pkg/util/gvk
+pkg/util/net/ip
 pkg/util/ratelimiter
 pkg/virt-controller/leaderelectionconfig
 pkg/virt-controller/watch/common
