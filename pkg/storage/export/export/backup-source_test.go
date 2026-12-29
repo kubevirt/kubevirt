@@ -556,6 +556,7 @@ var _ = Describe("Backup source", func() {
 		vmiToleration := k8sv1.Toleration{Key: "dedicated", Operator: k8sv1.TolerationOpEqual, Value: "vms", Effect: k8sv1.TaintEffectNoSchedule}
 		vmi := addTestVMI("test-vm")
 		vmi.Spec.Tolerations = []k8sv1.Toleration{vmiToleration}
+		vmi.Status.NodeName = "test-node"
 		Expect(controller.VMIInformer.GetStore().Update(vmi)).To(Succeed())
 		Expect(controller.VMBackupInformer.GetStore().Add(vmBackup)).To(Succeed())
 
@@ -592,16 +593,8 @@ var _ = Describe("Backup source", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(pod).ToNot(BeNil())
 
-		By("Checking pod affinity is set")
-		Expect(pod.Spec.Affinity).ToNot(BeNil())
-		Expect(pod.Spec.Affinity.PodAffinity).ToNot(BeNil())
-		Expect(pod.Spec.Affinity.PodAffinity.RequiredDuringSchedulingIgnoredDuringExecution).To(HaveLen(1))
-
-		affinityTerm := pod.Spec.Affinity.PodAffinity.RequiredDuringSchedulingIgnoredDuringExecution[0]
-		Expect(affinityTerm.TopologyKey).To(Equal("kubernetes.io/hostname"))
-		Expect(affinityTerm.LabelSelector).ToNot(BeNil())
-		Expect(affinityTerm.LabelSelector.MatchLabels).To(HaveKeyWithValue(virtv1.AppLabel, "virt-launcher"))
-		Expect(affinityTerm.LabelSelector.MatchLabels).To(HaveKeyWithValue(virtv1.VirtualMachineInstanceIDLabel, "test-vm"))
+		By("Checking the exporter runs on the node of the VMI")
+		Expect(pod.Spec.NodeSelector).To(HaveKeyWithValue(k8sv1.LabelHostname, "test-node"))
 
 		By("Checking the exporter tolerates the VMI's taints")
 		Expect(pod.Spec.Tolerations).To(ContainElement(vmiToleration))
