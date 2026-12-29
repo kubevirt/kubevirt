@@ -1,3 +1,21 @@
+/*
+This file is part of the KubeVirt project
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Copyright The KubeVirt Authors.
+*/
+
 package realtime
 
 import (
@@ -66,7 +84,6 @@ func byStartingTheVMI(vmi *v1.VirtualMachineInstance, virtClient kubecli.Kubevir
 }
 
 var _ = Describe("[sig-compute-realtime]Realtime", Serial, decorators.SigComputeRealtime, func() {
-
 	var virtClient kubecli.KubevirtClient
 
 	BeforeEach(func() {
@@ -74,6 +91,7 @@ var _ = Describe("[sig-compute-realtime]Realtime", Serial, decorators.SigCompute
 	})
 
 	Context("should start the realtime VM", func() {
+		const expectedVCPUCount = 2
 
 		It("when no mask is specified", func() {
 			const noMask = ""
@@ -91,15 +109,17 @@ var _ = Describe("[sig-compute-realtime]Realtime", Serial, decorators.SigCompute
 			)
 			Expect(err).ToNot(HaveOccurred())
 			slice := strings.Split(strings.TrimSpace(psOutput), "\n")
-			Expect(slice).To(HaveLen(2))
+			Expect(slice).To(HaveLen(expectedVCPUCount))
 			for _, l := range slice {
 				Expect(parsePriority(l)).To(BeEquivalentTo(1))
 			}
 			By("Validating that the memory lock limits are higher than the memory requested")
+			lockedMemoryCommand := "grep 'locked memory' /proc/$(ps -C " + emulator +
+				` -o pid --noheader|xargs)/limits |tr -s ' '| awk '{print $4" "$5}'`
 			psOutput, err = exec.ExecuteCommandOnPod(
 				pod,
 				"compute",
-				[]string{"/bin/bash", "-c", "grep 'locked memory' /proc/$(ps -C " + emulator + " -o pid --noheader|xargs)/limits |tr -s ' '| awk '{print $4\" \"$5}'"},
+				[]string{"/bin/bash", "-c", lockedMemoryCommand},
 			)
 			Expect(err).ToNot(HaveOccurred())
 			limits := strings.Split(strings.TrimSpace(psOutput), " ")
@@ -145,7 +165,7 @@ var _ = Describe("[sig-compute-realtime]Realtime", Serial, decorators.SigCompute
 			)
 			Expect(err).ToNot(HaveOccurred())
 			slice = strings.Split(strings.TrimSpace(psOutput), "\n")
-			Expect(slice).To(HaveLen(2))
+			Expect(slice).To(HaveLen(expectedVCPUCount))
 			Expect(slice[0]).To(Equal("FF 0/KVM"))
 			Expect(slice[1]).To(Equal("TS 1/KVM"))
 
