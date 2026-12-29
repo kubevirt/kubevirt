@@ -34,6 +34,7 @@ import (
 	resourcev1 "k8s.io/api/resource/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -58,16 +59,31 @@ import (
 )
 
 const (
-	draVfioClaimTemplateName = "vfio-gpu-claim-template"
-	draVfioRequestName       = "vfio-gpu"
-	draVfioResourceClaimName = "vfio-gpu-claim"
-	timeout                  = 5 * time.Minute
-	pollingInterval          = 5 * time.Second
-	cpuDRAGuestCores         = 2
-	cpuDRAIOThreadCount      = 2
+	nvidiaDRAGPUDriverName       = "gpu.nvidia.com"
+	nvidiaVfioGPUDeviceClassName = "vfio.gpu.nvidia.com"
+	nvidiaVfioClaimName          = "nvidia-vfio-gpu-claim"
+	nvidiaVfioRequestName        = "nvidia-vfio-gpu"
+	draVfioClaimTemplateName     = "vfio-gpu-claim-template"
+	nvidiaVfioVMIMemory          = "256Mi"
+	// KubeVirt needs the legacy VFIO backend (/dev/vfio/<group>) and the VFIO control device
+	// (/dev/vfio/vfio) for libvirt PCI passthrough.
+	nvidiaVfioDeviceConfigRaw = `{"apiVersion":"resource.nvidia.com/v1beta1","kind":"VfioDeviceConfig","iommu":{"backendPolicy":"LegacyOnly","enableAPIDevice":true}}`
+	draVfioDeviceClassName    = "vfio-gpu.example.com"
+	draVfioRequestName        = "vfio-gpu"
+	draVfioResourceClaimName  = "vfio-gpu-claim"
+	timeout                   = 5 * time.Minute
+	pollingInterval           = 5 * time.Second
+	cpuDRAGuestCores          = 2
+	cpuDRAIOThreadCount       = 2
 )
 
-var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.DRAGPU, func() {
+type nvidiaVfioGPUDevice struct {
+	DeviceName string
+	VendorID   string
+	DeviceID   string
+}
+
+var _ = Describe("[sig-compute]Fake VFIO GPU DRA", Serial, decorators.SigCompute, decorators.DRAGPU, func() {
 	const (
 		draVfioMatchAttributeRequestCount = 2
 		draVfioVMICount                   = 4
@@ -111,7 +127,7 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 		vmiNames := make([]string, 0, draVfioVMICount)
 		for range draVfioVMICount {
 			createdClaim, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).Create(
-				context.Background(), vfioGPUResourceClaim(), metav1.CreateOptions{},
+				context.Background(), vfioGPUResourceClaim(draVfioResourceClaimName+"-", draVfioRequestName, draVfioDeviceClassName), metav1.CreateOptions{},
 			)
 			Expect(err).ToNot(HaveOccurred())
 			createdVMI, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
@@ -176,7 +192,7 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 	It("should create a VMI with a pre-created ResourceClaim and allocate a vfio-gpu device matching the vendorID", func() {
 		By("creating the ResourceClaim")
 		createdClaim, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).Create(
-			context.Background(), vfioGPUResourceClaim(), metav1.CreateOptions{},
+			context.Background(), vfioGPUResourceClaim(draVfioResourceClaimName+"-", draVfioRequestName, draVfioDeviceClassName), metav1.CreateOptions{},
 		)
 		Expect(err).ToNot(HaveOccurred())
 
@@ -276,6 +292,204 @@ var _ = Describe("[sig-compute]DRA", Serial, decorators.SigCompute, decorators.D
 		By("Waiting for the VMI to reach Running")
 		waitForVMIToBeRunning(createdVMI)
 	})
+})
+
+var _ = Describe("[sig-compute]VFIO GPU DRA", Serial, decorators.SigCompute, decorators.DRAVFIOGPU, func() {
+	BeforeEach(func(ctx SpecContext) {
+		By("verifying the vfio.gpu.nvidia.com DeviceClass exists")
+		_, err := kubevirt.Client().ResourceV1().DeviceClasses().Get(ctx, nvidiaVfioGPUDeviceClassName, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred(), "DeviceClass %s must be installed by the NVIDIA DRA GPU driver", nvidiaVfioGPUDeviceClassName)
+
+		By("verifying the resourceslice is not empty")
+		resourceslices, err := kubevirt.Client().ResourceV1().ResourceSlices().List(ctx, metav1.ListOptions{
+			FieldSelector: resourcev1.ResourceSliceSelectorDriver + "=" + nvidiaDRAGPUDriverName,
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resourceslices.Items).ToNot(BeEmpty())
+
+		DeferCleanup(waitForAllResourceClaimsToBeDeleted)
+	})
+
+	It("should create a VMI and allocate a VFIO GPU via ResourceClaimTemplate", func(ctx SpecContext) {
+		By("creating a ResourceClaimTemplate for one NVIDIA VFIO GPU")
+		template := createVFIOGPUResourceClaimTemplate(WithNvidiaVfioGPURequest())
+
+		By("creating a VMI referencing the ResourceClaimTemplate")
+		vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+			context.Background(),
+			libvmifact.NewAlpine(
+				libvmi.WithMemoryRequest(nvidiaVfioVMIMemory),
+				WithVfioGPUResourceClaimTemplate(template.Name),
+				WithVfioGPUDevice(WithVfioGPUClaimRequest(draVfioResourceClaimName, nvidiaVfioRequestName)),
+			),
+			metav1.CreateOptions{},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		By("waiting for the ResourceClaim to be created and bound")
+		waitForResourceClaimsToBeCreated(1)
+		waitForBoundResourceClaimsForVMIs(1, vmi.Name)
+
+		By("waiting for the VMI to reach Running")
+		waitForVMIToBeRunning(vmi)
+
+		claims, err := listResourceClaimsForVMIs(vmi.Name)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(claims).To(HaveLen(1))
+		claimName := claims[0].Name
+
+		allocated := allocatedNvidiaVfioDevicesForVMI(vmi.Name)
+		Expect(allocated).To(HaveLen(1))
+		Expect(allocated[0].DeviceName).To(ContainSubstring("gpu-vfio-"))
+
+		By("deleting the VMI and verifying the template-generated ResourceClaim is garbage collected")
+		deleteVMIAndWait(ctx, vmi)
+		waitForResourceClaimDeletion(ctx, claimName)
+
+	})
+
+	It("should create a VMI and allocate a VFIO GPU via pre-created ResourceClaim", func(ctx SpecContext) {
+		By("creating a pre-created ResourceClaim for one NVIDIA VFIO GPU")
+		nvidiaClaim := vfioGPUResourceClaim(nvidiaVfioClaimName+"-", nvidiaVfioRequestName, nvidiaVfioGPUDeviceClassName)
+		nvidiaClaim.Spec.Devices.Config = []resourcev1.DeviceClaimConfiguration{nvidiaVfioDeviceConfig(nvidiaVfioRequestName)}
+		claim, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).Create(
+			ctx, nvidiaClaim, metav1.CreateOptions{},
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		By("creating a VMI referencing the pre-created ResourceClaim")
+		vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+			ctx,
+			libvmifact.NewAlpine(
+				libvmi.WithMemoryRequest(nvidiaVfioVMIMemory),
+				WithVfioGPUResourceClaim(claim.Name),
+				WithVfioGPUDevice(WithVfioGPUClaimRequest(claim.Name, nvidiaVfioRequestName)),
+			),
+			metav1.CreateOptions{},
+		)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(deleteVMIAndWait, vmi)
+
+		By("waiting for the ResourceClaim to be created and bound")
+		waitForResourceClaimsToBeCreated(1)
+		waitForBoundResourceClaimsForVMIs(1, vmi.Name)
+
+		By("waiting for the VMI to reach Running")
+		waitForVMIToBeRunning(vmi)
+		waitForVirtLauncherPod(ctx, vmi)
+
+		allocated := allocatedNvidiaVfioDevicesForVMI(vmi.Name)
+		Expect(allocated).To(HaveLen(1))
+		Expect(allocated[0].DeviceName).To(ContainSubstring("gpu-vfio-"))
+
+	})
+
+	It("should allocate multiple VFIO GPUs to a single VMI using matchAttribute and expose them in the guest", func(ctx SpecContext) {
+		req0 := vfioGPUIndexedRequestName(0)
+		req1 := vfioGPUIndexedRequestName(1)
+
+		By("creating a ResourceClaimTemplate with two NVIDIA VFIO GPU requests constrained by vendorID matchAttribute")
+		template := createVFIOGPUResourceClaimTemplate(
+			WithNvidiaVfioGPUMultipleRequests(2),
+			WithVfioGPURequestMatchAttribute(
+				nvidiaDRAGPUDriverName+"/vendorID",
+				req0,
+				req1,
+			),
+		)
+
+		By("creating a VMI requesting both VFIO GPUs")
+		vmi, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+			ctx,
+			libvmifact.NewAlpine(
+				libvmi.WithMemoryRequest(nvidiaVfioVMIMemory),
+				WithVfioGPUResourceClaimTemplate(template.Name),
+				WithVfioGPUDevice(WithVfioGPUName("gpu0"), WithVfioGPUClaimRequest(draVfioResourceClaimName, req0)),
+				WithVfioGPUDevice(WithVfioGPUName("gpu1"), WithVfioGPUClaimRequest(draVfioResourceClaimName, req1)),
+			),
+			metav1.CreateOptions{},
+		)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(deleteVMIAndWait, vmi)
+
+		By("waiting for the ResourceClaim to allocate both distinct VFIO GPUs")
+		waitForResourceClaimsToBeCreated(1)
+		waitForBoundResourceClaimsForVMIs(1, vmi.Name)
+		expectAllocatedDeviceCountForVMI(vmi.Name, 2)
+
+		By("waiting for the VMI to reach Running")
+		waitForVMIToBeRunning(vmi)
+
+		allocated := allocatedNvidiaVfioDevicesForVMI(vmi.Name)
+		Expect(allocated).To(HaveLen(2))
+		Expect(allocated[0].DeviceName).To(ContainSubstring("gpu-vfio-"))
+		Expect(allocated[1].DeviceName).To(ContainSubstring("gpu-vfio-"))
+		Expect(allocated[0].DeviceName).ToNot(Equal(allocated[1].DeviceName))
+
+		waitForVirtLauncherPod(ctx, vmi)
+	})
+
+	It("should keep a second VMI unscheduled while its requested VFIO GPU is allocated and schedule it once released", func(ctx SpecContext) {
+		By("creating a ResourceClaimTemplate pinned to a single NVIDIA VFIO GPU")
+		templateOpts := []vfioGPUResourceClaimTemplateOption{WithNvidiaVfioGPURequest()}
+		if pciBusID := firstNvidiaVfioDevicePCIBusID(ctx); pciBusID != "" {
+			templateOpts = append(templateOpts, WithVfioGPUSelectors(vfioGPUPCIBusIDSelector(pciBusID)))
+		}
+		template := createVFIOGPUResourceClaimTemplate(templateOpts...)
+
+		By("creating the first VMI and waiting for it to claim the GPU and reach Running")
+		vmi1, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+			ctx,
+			libvmifact.NewAlpine(
+				libvmi.WithMemoryRequest(nvidiaVfioVMIMemory),
+				WithVfioGPUResourceClaimTemplate(template.Name),
+				WithVfioGPUDevice(WithVfioGPUClaimRequest(draVfioResourceClaimName, nvidiaVfioRequestName)),
+			),
+			metav1.CreateOptions{},
+		)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(deleteVMIAndWait, vmi1)
+
+		waitForResourceClaimsToBeCreated(1)
+		waitForBoundResourceClaimsForVMIs(1, vmi1.Name)
+		waitForVMIToBeRunning(vmi1)
+
+		claims1, err := listResourceClaimsForVMIs(vmi1.Name)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(claims1).To(HaveLen(1))
+		claim1Name := claims1[0].Name
+
+		By("creating a second VMI requesting the same VFIO GPU")
+		vmi2, err := kubevirt.Client().VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
+			ctx,
+			libvmifact.NewAlpine(
+				libvmi.WithMemoryRequest(nvidiaVfioVMIMemory),
+				WithVfioGPUResourceClaimTemplate(template.Name),
+				WithVfioGPUDevice(WithVfioGPUClaimRequest(draVfioResourceClaimName, nvidiaVfioRequestName)),
+			),
+			metav1.CreateOptions{},
+		)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(deleteVMIAndWait, vmi2)
+
+		By("verifying the second VMI stays unscheduled while the GPU is still held")
+		Consistently(ctx, matcher.ThisVMI(vmi2), 15*time.Second, 2*time.Second).ShouldNot(matcher.BeRunning())
+
+		By("deleting the first VMI to release the GPU")
+		deleteVMIAndWait(ctx, vmi1)
+		waitForResourceClaimDeletion(ctx, claim1Name)
+
+		By("verifying the second VMI claims the released GPU and reaches Running")
+		waitForBoundResourceClaimsForVMIs(1, vmi2.Name)
+		waitForVMIToBeRunning(vmi2)
+
+		allocated := allocatedNvidiaVfioDevicesForVMI(vmi2.Name)
+		Expect(allocated).To(HaveLen(1))
+		Expect(allocated[0].DeviceName).To(ContainSubstring("gpu-vfio-"))
+
+		waitForVirtLauncherPod(ctx, vmi2)
+	})
+
 })
 
 var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorators.DRACPU, func() {
@@ -449,14 +663,91 @@ var _ = Describe("[sig-compute]CPU DRA", Serial, decorators.SigCompute, decorato
 	})
 })
 
+func createVFIOGPUResourceClaimTemplate(opts ...vfioGPUResourceClaimTemplateOption) *resourcev1.ResourceClaimTemplate {
+	resourceClaimTemplate := vfioGPUResourceClaimTemplate(opts...)
+	created, err := kubevirt.Client().ResourceV1().ResourceClaimTemplates(testsuite.GetTestNamespace(nil)).Create(
+		context.Background(), resourceClaimTemplate, metav1.CreateOptions{},
+	)
+	Expect(err).ToNot(HaveOccurred())
+	return created
+}
+
 type vfioGPUResourceClaimTemplateOption func(*resourcev1.ResourceClaimTemplate)
 
 func vfioGPUResourceClaimTemplate(opts ...vfioGPUResourceClaimTemplateOption) *resourcev1.ResourceClaimTemplate {
-	rct := resourceClaimTemplate(draVfioClaimTemplateName, vfioGPUDeviceRequest(draVfioRequestName))
+	rct := resourceClaimTemplate(
+		draVfioClaimTemplateName,
+		vfioGPUDeviceRequest(draVfioRequestName, draVfioDeviceClassName, `device.attributes["resource.kubernetes.io"].pcieRoot == "pcifaca:00"`),
+	)
 	for _, opt := range opts {
 		opt(rct)
 	}
 	return rct
+}
+
+func WithVfioGPUDeviceRequests(requests ...resourcev1.DeviceRequest) vfioGPUResourceClaimTemplateOption {
+	return func(rct *resourcev1.ResourceClaimTemplate) {
+		rct.Spec.Spec.Devices.Requests = requests
+	}
+}
+
+// WithNvidiaVfioGPURequest replaces the fake-driver request with one for a real NVIDIA GPU,
+// which takes any device in the class and needs the VFIO backend configured for passthrough.
+func WithNvidiaVfioGPURequest() vfioGPUResourceClaimTemplateOption {
+	return func(rct *resourcev1.ResourceClaimTemplate) {
+		rct.Spec.Spec.Devices.Requests = []resourcev1.DeviceRequest{
+			vfioGPUDeviceRequest(nvidiaVfioRequestName, nvidiaVfioGPUDeviceClassName),
+		}
+		rct.Spec.Spec.Devices.Config = []resourcev1.DeviceClaimConfiguration{
+			nvidiaVfioDeviceConfig(nvidiaVfioRequestName),
+		}
+	}
+}
+
+func WithNvidiaVfioGPUMultipleRequests(count int) vfioGPUResourceClaimTemplateOption {
+	return func(rct *resourcev1.ResourceClaimTemplate) {
+		requests := make([]resourcev1.DeviceRequest, count)
+		requestNames := make([]string, count)
+		for i := range count {
+			name := vfioGPUIndexedRequestName(i)
+			requestNames[i] = name
+			requests[i] = vfioGPUDeviceRequest(name, nvidiaVfioGPUDeviceClassName)
+		}
+		rct.Spec.Spec.Devices.Requests = requests
+		rct.Spec.Spec.Devices.Config = []resourcev1.DeviceClaimConfiguration{
+			nvidiaVfioDeviceConfig(requestNames...),
+		}
+	}
+}
+
+func firstNvidiaVfioDevicePCIBusID(ctx context.Context) string {
+	slices, err := kubevirt.Client().ResourceV1().ResourceSlices().List(ctx, metav1.ListOptions{
+		FieldSelector: resourcev1.ResourceSliceSelectorDriver + "=" + nvidiaDRAGPUDriverName,
+	})
+	Expect(err).ToNot(HaveOccurred())
+	for _, slice := range slices.Items {
+		for _, dev := range slice.Spec.Devices {
+			if !strings.Contains(dev.Name, "gpu-vfio-") {
+				continue
+			}
+			if attr, ok := dev.Attributes["resource.kubernetes.io/pciBusID"]; ok && attr.StringValue != nil {
+				return *attr.StringValue
+			}
+		}
+	}
+	return ""
+}
+
+func nvidiaVfioDeviceConfig(requestNames ...string) resourcev1.DeviceClaimConfiguration {
+	return resourcev1.DeviceClaimConfiguration{
+		Requests: requestNames,
+		DeviceConfiguration: resourcev1.DeviceConfiguration{
+			Opaque: &resourcev1.OpaqueDeviceConfiguration{
+				Driver:     nvidiaDRAGPUDriverName,
+				Parameters: runtime.RawExtension{Raw: []byte(nvidiaVfioDeviceConfigRaw)},
+			},
+		},
+	}
 }
 
 func WithVfioGPUSelectors(expressions ...string) vfioGPUResourceClaimTemplateOption {
@@ -471,12 +762,8 @@ func WithVfioGPUSelectors(expressions ...string) vfioGPUResourceClaimTemplateOpt
 	}
 }
 
-func vfioGPUDeviceRequest(name string) resourcev1.DeviceRequest {
-	return vfioGPUDeviceRequestWithSelector(name, `device.attributes["resource.kubernetes.io"].pcieRoot == "pcifaca:00"`)
-}
-
-func vfioGPUDeviceRequestWithSelector(name, celExpression string) resourcev1.DeviceRequest {
-	return exactDeviceRequest(name, "vfio-gpu.example.com", celExpression)
+func vfioGPUDeviceRequest(name, deviceClassName string, celExpression ...string) resourcev1.DeviceRequest {
+	return exactDeviceRequest(name, deviceClassName, celExpression...)
 }
 
 func vfioGPUIndexedPCIBusID(index int) string {
@@ -515,8 +802,9 @@ func WithVfioGPUMultipleRequestsFromIndex(count, pciOffset int) vfioGPUResourceC
 	return func(rct *resourcev1.ResourceClaimTemplate) {
 		requests := make([]resourcev1.DeviceRequest, count)
 		for i := range count {
-			requests[i] = vfioGPUDeviceRequestWithSelector(
+			requests[i] = vfioGPUDeviceRequest(
 				vfioGPUIndexedRequestName(i),
+				draVfioDeviceClassName,
 				vfioGPUPCIBusIDSelector(vfioGPUIndexedPCIBusID(pciOffset+i)),
 			)
 		}
@@ -594,14 +882,19 @@ func WithVfioGPUClaimRequest(claimName, requestName string) vfioGPUOption {
 	}
 }
 
-func exactDeviceRequest(name, deviceClassName, celExpression string) resourcev1.DeviceRequest {
+func exactDeviceRequest(name, deviceClassName string, celExpression ...string) resourcev1.DeviceRequest {
+	selectors := make([]resourcev1.DeviceSelector, 0, len(celExpression))
+	for _, expr := range celExpression {
+		selectors = append(selectors, resourcev1.DeviceSelector{
+			CEL: &resourcev1.CELDeviceSelector{Expression: expr},
+		})
+	}
+
 	return resourcev1.DeviceRequest{
 		Name: name,
 		Exactly: &resourcev1.ExactDeviceRequest{
 			DeviceClassName: deviceClassName,
-			Selectors: []resourcev1.DeviceSelector{{
-				CEL: &resourcev1.CELDeviceSelector{Expression: celExpression},
-			}},
+			Selectors:       selectors,
 		},
 	}
 }
@@ -709,13 +1002,15 @@ func waitForBoundResourceClaimsForVMIs(expectedCount int, vmiNames ...string) {
 	}, timeout, pollingInterval).Should(Succeed())
 }
 
-func vfioGPUResourceClaim() *resourcev1.ResourceClaim {
+func vfioGPUResourceClaim(name, requestName, deviceClassName string) *resourcev1.ResourceClaim {
 	return &resourcev1.ResourceClaim{
-		GenerateName: "dra-vfio-claim-",
-		Namespace:    testsuite.GetTestNamespace(nil),
+		ObjectMeta: metav1.ObjectMeta{
+			GenerateName: name,
+			Namespace:    testsuite.GetTestNamespace(nil),
+		},
 		Spec: resourcev1.ResourceClaimSpec{
 			Devices: resourcev1.DeviceClaim{
-				Requests: []resourcev1.DeviceRequest{vfioGPUDeviceRequest(draVfioRequestName)},
+				Requests: []resourcev1.DeviceRequest{vfioGPUDeviceRequest(requestName, deviceClassName)},
 			},
 		},
 	}
@@ -873,4 +1168,34 @@ func parseCPUSet(cpuSet string) ([]int, error) {
 	}
 
 	return cpus, nil
+}
+func waitForResourceClaimDeletion(ctx context.Context, claimName string) {
+	Eventually(ctx, func() error {
+		_, err := kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).Get(ctx, claimName, metav1.GetOptions{})
+		return err
+	}, timeout, pollingInterval).Should(HaveOccurred())
+}
+
+func waitForAllResourceClaimsToBeDeleted(ctx context.Context) {
+	Eventually(ctx, func() error {
+		return kubevirt.Client().ResourceV1().ResourceClaims(testsuite.GetTestNamespace(nil)).DeleteCollection(
+			ctx, metav1.DeleteOptions{}, metav1.ListOptions{},
+		)
+	}, timeout, pollingInterval).Should(Succeed())
+}
+
+func allocatedNvidiaVfioDevicesForVMI(vmiName string) []nvidiaVfioGPUDevice {
+	claims, err := listResourceClaimsForVMIs(vmiName)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(claims).To(HaveLen(1))
+	Expect(claims[0].Status.Allocation).ToNot(BeNil())
+
+	results := claims[0].Status.Allocation.Devices.Results
+	allocated := make([]nvidiaVfioGPUDevice, len(results))
+	for i, result := range results {
+		allocated[i] = nvidiaVfioGPUDevice{
+			DeviceName: result.Device,
+		}
+	}
+	return allocated
 }
