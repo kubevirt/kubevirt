@@ -20,13 +20,16 @@
 package v1
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"hash"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/onsi/ginkgo/v2"
@@ -76,7 +79,57 @@ var _ = ginkgo.Describe("Websocket", func() {
 		})
 	})
 
+	ginkgo.DescribeTable("should echo a UDP datagram as one message", func(size int) {
+		echo, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		gomega.Expect(err).ToNot(gomega.HaveOccurred())
+		defer echo.Close()
+		go func() {
+			buf := make([]byte, maxDatagramSize)
+			for {
+				n, addr, err := echo.ReadFromUDP(buf)
+				if err != nil {
+					return
+				}
+				_, _ = echo.WriteToUDP(buf[:n], addr)
+			}
+		}()
+
+		server := newUDPForwardServer(echo.LocalAddr().String())
+		defer server.Close()
+		con := dial(server)
+		defer con.Close()
+
+		datagram := []byte(rand.String(size))
+		_, err = (&binaryWriter{conn: con}).Write(datagram)
+		gomega.Expect(err).ToNot(gomega.HaveOccurred())
+
+		gomega.Expect(con.SetReadDeadline(time.Now().Add(5 * time.Second))).To(gomega.Succeed())
+		buf := make([]byte, maxDatagramSize)
+		n, err := (&binaryReader{conn: con}).Read(buf)
+		gomega.Expect(err).ToNot(gomega.HaveOccurred())
+		gomega.Expect(n).To(gomega.Equal(size))
+		gomega.Expect(bytes.Equal(buf[:n], datagram)).To(gomega.BeTrue())
+	},
+		ginkgo.Entry("below the websocket buffer size", 4000),
+		ginkgo.Entry("above the websocket buffer size", 20000),
+		ginkgo.Entry("of the maximum size", 65507),
+	)
 })
+
+// newUDPForwardServer copies between a websocket and a UDP socket, like the port-forward subresource.
+func newUDPForwardServer(address string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer ginkgo.GinkgoRecover()
+		src, err := NewUpgrader().Upgrade(w, r, nil)
+		gomega.Expect(err).ToNot(gomega.HaveOccurred())
+		defer src.Close()
+		dst, err := net.Dial("udp", address)
+		gomega.Expect(err).ToNot(gomega.HaveOccurred())
+		defer dst.Close()
+		go func() { _, _ = CopyTo(src, dst) }()
+		_, _ = CopyFrom(dst, src)
+	}))
+}
 
 func newTargetServer(writer io.Writer, done chan error) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
