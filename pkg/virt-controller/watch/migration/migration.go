@@ -2052,6 +2052,11 @@ func (c *Controller) addMigration(obj any) {
 }
 
 func (c *Controller) deleteMigration(obj any) {
+	if tombstone, ok := obj.(cache.DeletedFinalStateUnknown); ok {
+		// The cleanup of a deleted migration only needs its key.
+		c.Queue.Add(tombstone.Key)
+		return
+	}
 	c.enqueueMigration(obj)
 }
 

@@ -839,11 +839,10 @@ func (c *KubeVirtController) updateKubeVirt(_, curr any) {
 }
 
 func (c *KubeVirtController) enqueueKubeVirt(obj any) {
-	logger := log.Log
-	kv := obj.(*v1.KubeVirt)
-	key, err := controller.KeyFunc(kv)
+	// KeyFunc also accepts the tombstone that a missed delete leaves behind.
+	key, err := controller.KeyFunc(obj)
 	if err != nil {
-		logger.Object(kv).Reason(err).Error("Failed to extract key from KubeVirt.")
+		log.Log.Reason(err).Error("Failed to extract key from KubeVirt.")
 		return
 	}
 	c.delayedQueueAdder(key, c.queue)

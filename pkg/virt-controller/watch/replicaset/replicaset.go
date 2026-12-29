@@ -576,11 +576,10 @@ func (c *Controller) updateReplicaSet(_, curr any) {
 }
 
 func (c *Controller) enqueueReplicaSet(obj any) {
-	logger := log.Log
-	rs := obj.(*virtv1.VirtualMachineInstanceReplicaSet)
-	key, err := controller.KeyFunc(rs)
+	// KeyFunc also accepts the tombstone that a missed delete leaves behind.
+	key, err := controller.KeyFunc(obj)
 	if err != nil {
-		logger.Object(rs).Reason(err).Error(failedRsKeyExtraction)
+		log.Log.Reason(err).Error(failedRsKeyExtraction)
 		return
 	}
 	c.Queue.Add(key)

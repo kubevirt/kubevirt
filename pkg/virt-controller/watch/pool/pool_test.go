@@ -267,6 +267,17 @@ var _ = Describe("Pool", func() {
 			}, Default)
 		}
 
+		DescribeTable("should enqueue the key when the VirtualMachinePool delete arrives as a tombstone", func(obj any) {
+			controller.deletePool(cache.DeletedFinalStateUnknown{Key: "default/pool", Obj: obj})
+
+			Eventually(controller.queue.Len, 5*time.Second, 20*time.Millisecond).Should(Equal(1))
+			key, _ := controller.queue.Get()
+			Expect(key).To(Equal("default/pool"))
+		},
+			Entry("with the deleted object", &poolv1.VirtualMachinePool{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "pool"}}),
+			Entry("without an object", nil),
+		)
+
 		It("should create missing VMs", func() {
 			pool, _ := DefaultPool(3)
 

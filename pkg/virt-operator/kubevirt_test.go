@@ -1909,6 +1909,28 @@ func (k *KubeVirtTestData) getConfig(registry, version string) *util.KubeVirtDep
 
 var _ = Describe("KubeVirt Operator", func() {
 
+	Context("KubeVirt deletion", func() {
+		var kvTestData KubeVirtTestData
+
+		BeforeEach(func() {
+			kvTestData = KubeVirtTestData{}
+			kvTestData.BeforeTest()
+			DeferCleanup(kvTestData.controller.queue.ShutDown)
+			DeferCleanup(kvTestData.AfterTest)
+		})
+
+		DescribeTable("should enqueue the key when the KubeVirt delete arrives as a tombstone", func(obj any) {
+			kvTestData.controller.deleteKubeVirt(cache.DeletedFinalStateUnknown{Key: "default/kv", Obj: obj})
+
+			Expect(kvTestData.controller.queue.Len()).To(Equal(1))
+			key, _ := kvTestData.controller.queue.Get()
+			Expect(key).To(Equal("default/kv"))
+		},
+			Entry("with the deleted object", &v1.KubeVirt{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "kv"}}),
+			Entry("without an object", nil),
+		)
+	})
+
 	Context("Lease events", func() {
 		var kvTestData KubeVirtTestData
 		var lease *coordinationv1.Lease

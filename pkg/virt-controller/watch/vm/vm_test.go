@@ -322,6 +322,17 @@ var _ = Describe("VirtualMachine", func() {
 			}, Default)
 		}
 
+		DescribeTable("should enqueue the key when the VirtualMachine delete arrives as a tombstone", func(obj any) {
+			controller.deleteVirtualMachine(cache.DeletedFinalStateUnknown{Key: "default/vm", Obj: obj})
+
+			Expect(controller.Queue.Len()).To(Equal(1))
+			key, _ := controller.Queue.Get()
+			Expect(key).To(Equal("default/vm"))
+		},
+			Entry("with the deleted object", &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "vm"}}),
+			Entry("without an object", nil),
+		)
+
 		It("should update conditions when failed creating DataVolume for virtualMachineInstance", func() {
 			vm, _ := watchtesting.DefaultVirtualMachine(true)
 			vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
