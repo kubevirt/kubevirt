@@ -21,7 +21,18 @@ reviews:
   review_details: true
   high_level_summary_in_walkthrough: true
   auto_review:
-    enabled: false
+    enabled: true
+    drafts: false
+    ignore_title_keywords:
+      - "WIP"
+      - "DNM"
+    labels:
+      - "!do-not-merge/work-in-progress"
+      - "!skip-review"
+    ignore_usernames:
+      - "kubevirt-bot"
+      - "dependabot[bot]"
+      - "renovate[bot]"
   path_filters:
     - "!vendor/**"
   path_instructions:
