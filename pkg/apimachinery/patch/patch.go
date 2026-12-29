@@ -26,9 +26,9 @@ import (
 )
 
 type PatchOperation struct {
-	Op    string      `json:"op"`
-	Path  string      `json:"path"`
-	Value interface{} `json:"value"`
+	Op    string `json:"op"`
+	Path  string `json:"path"`
+	Value any    `json:"value"`
 }
 
 const (
@@ -52,9 +52,9 @@ func (p *PatchOperation) MarshalJSON() ([]byte, error) {
 		})
 	case PatchTestOp, PatchReplaceOp, PatchAddOp:
 		return json.Marshal(&struct {
-			Op    string      `json:"op"`
-			Path  string      `json:"path"`
-			Value interface{} `json:"value"`
+			Op    string `json:"op"`
+			Path  string `json:"path"`
+			Value any    `json:"value"`
 		}{
 			Op:    p.Op,
 			Path:  p.Path,
@@ -87,7 +87,7 @@ func (p *PatchSet) AddOption(opts ...PatchOption) {
 	}
 }
 
-func (p *PatchSet) addOp(op, path string, value interface{}) {
+func (p *PatchSet) addOp(op, path string, value any) {
 	p.patches = append(p.patches, PatchOperation{
 		Op:    op,
 		Path:  path,
@@ -95,19 +95,19 @@ func (p *PatchSet) addOp(op, path string, value interface{}) {
 	})
 }
 
-func WithTest(path string, value interface{}) PatchOption {
+func WithTest(path string, value any) PatchOption {
 	return func(p *PatchSet) {
 		p.addOp(PatchTestOp, path, value)
 	}
 }
 
-func WithAdd(path string, value interface{}) PatchOption {
+func WithAdd(path string, value any) PatchOption {
 	return func(p *PatchSet) {
 		p.addOp(PatchAddOp, path, value)
 	}
 }
 
-func WithReplace(path string, value interface{}) PatchOption {
+func WithReplace(path string, value any) PatchOption {
 	return func(p *PatchSet) {
 		p.addOp(PatchReplaceOp, path, value)
 	}
@@ -155,7 +155,7 @@ func GeneratePatchPayload(patches ...PatchOperation) ([]byte, error) {
 	return payloadBytes, nil
 }
 
-func GenerateTestReplacePatch(path string, oldValue, newValue interface{}) ([]byte, error) {
+func GenerateTestReplacePatch(path string, oldValue, newValue any) ([]byte, error) {
 	return GeneratePatchPayload(
 		PatchOperation{
 			Op:    PatchTestOp,

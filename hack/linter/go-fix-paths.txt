@@ -1,4 +1,4 @@
-pkg/apimachinery/wait
+pkg/apimachinery
 pkg/certificates/bootstrap
 pkg/cloud-init
 pkg/config
