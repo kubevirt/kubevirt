@@ -290,7 +290,12 @@ EOF
   - containerPath: /dev/vfio/
     hostPath: /dev/vfio/
 EOF
-  fi
+    fi
+
+    if [[ "${KUBEVIRT_USE_DRA_VFIO_GPU:-false}" == "true" ]]; then
+        source "${KUBEVIRTCI_PATH}/cluster/dra-vfio-gpu/setup_nvidia_runtime.sh"
+        dra_vfio_gpu::add_extra_mounts
+    fi
 }
 
 function _add_extra_portmapping() {
@@ -386,6 +391,10 @@ function _prepare_kind_config() {
 function kind_up() {
     _fetch_kind
     _prepare_kind_config
+    if [[ "${KUBEVIRT_USE_DRA_VFIO_GPU:-false}" == "true" ]]; then
+        source "${KUBEVIRTCI_PATH}/cluster/dra-vfio-gpu/setup_nvidia_runtime.sh"
+        dra_vfio_gpu::setup_runtime
+    fi
     setup_kind
 }
 
@@ -411,4 +420,5 @@ function down() {
     $KIND delete cluster --name=${CLUSTER_NAME} || [ "$CI" = "true" ]
     ${CRI_BIN} rm -f $REGISTRY_NAME >> /dev/null
     rm -f ${KUBEVIRTCI_CONFIG_PATH}/$KUBEVIRT_PROVIDER/kind.yaml
+    rm -f ${KUBEVIRTCI_CONFIG_PATH}/$KUBEVIRT_PROVIDER/containers-nvidia.conf
 }

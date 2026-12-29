@@ -49,6 +49,10 @@ up
 
 copy_kubeconfig_to_global
 
+if [[ "${KUBEVIRT_USE_DRA_VFIO_GPU}" == "true" ]]; then
+    "${KUBEVIRTCI_CLUSTER_PATH}/dra-vfio-gpu/install_dra_driver_nvidia_gpu.sh"
+fi
+
 if [ ${KUBEVIRT_SINGLE_STACK} == true ]; then
     validate_single_stack_ipv6
 fi

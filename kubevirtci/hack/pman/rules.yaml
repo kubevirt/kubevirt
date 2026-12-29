@@ -15,6 +15,7 @@ all:
 none:
   - cluster-provision/images/*
   - cluster-provision/tools/*
+  - cluster-up/cluster/dra-vfio-gpu/*
   - cluster-up/cluster/external
   - LICENSE
   - Makefile
