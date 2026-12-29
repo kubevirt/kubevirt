@@ -1532,6 +1532,11 @@ func getPodByVMI(vmi *v1.VirtualMachineInstance) *corev1.Pod {
 }
 
 var _ = Describe("Backup with migration", func() {
+	const (
+		testDataSizeMB    = 50
+		testDataSizeBytes = testDataSizeMB * 1024 * 1024
+	)
+
 	var (
 		err        error
 		virtClient kubecli.KubevirtClient
@@ -1542,13 +1547,33 @@ var _ = Describe("Backup with migration", func() {
 		virtClient = kubevirt.Client()
 	})
 
-	DescribeTable("should preserve checkpoints and perform incremental backup after live migration",
-		func(backendStorageAccessMode corev1.PersistentVolumeAccessMode) {
-			const (
-				testDataSizeMB    = 50
-				testDataSizeBytes = testDataSizeMB * 1024 * 1024
-			)
+	takePushBackup := func(tracker *backupv1.VirtualMachineBackupTracker) *backupv1.VirtualMachineBackup {
+		targetPVC := libstorage.CreateFSPVC("incr-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.FedoraVolumeSize), libstorage.WithStorageProfile())
+		backup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, targetPVC.Name, tracker.Name, waitBackupSucceeded)
 
+		By("Verifying incremental backup size matches the amount of data written (not full disk size)")
+		verifyBackupTargetPVCOutput(virtClient, targetPVC, vm.Name, 1, []int64{testDataSizeBytes})
+		return backup
+	}
+
+	takePullBackup := func(tracker *backupv1.VirtualMachineBackupTracker) *backupv1.VirtualMachineBackup {
+		tokenValue, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.FedoraVolumeSize), libstorage.WithStorageProfile())
+		backup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, scratchPVC.Name, tracker.Name)
+		backup.Spec.Mode = pointer.P(backupv1.PullMode)
+		backup.Spec.TokenSecretRef = tokenSecret.Name
+		backup, err = virtClient.VirtualMachineBackup(backup.Namespace).Create(context.Background(), backup, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		backup = waitBackupExportReady(virtClient, backup.Namespace, backup.Name)
+		verifyPullEndpoints(virtClient, backup, backupv1.Incremental, tokenValue)
+
+		By("Deleting the backup to finalize the libvirt job and persist the checkpoint")
+		deleteVMBackup(virtClient, backup.Namespace, backup.Name)
+		return backup
+	}
+
+	DescribeTable("should preserve checkpoints and perform incremental backup after live migration",
+		func(backendStorageAccessMode corev1.PersistentVolumeAccessMode, takeIncrementalBackup func(*backupv1.VirtualMachineBackupTracker) *backupv1.VirtualMachineBackup) {
 			var sc string
 			var foundSC bool
 			var volumeMode corev1.PersistentVolumeMode
@@ -1608,7 +1633,6 @@ var _ = Describe("Backup with migration", func() {
 			libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
 
 			fullBackupPVC := libstorage.CreateFSPVC("full-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.FedoraVolumeSize), libstorage.WithStorageProfile())
-			incrementalBackupPVC := libstorage.CreateFSPVC("incr-backup-pvc-"+rand.String(5), testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.FedoraVolumeSize), libstorage.WithStorageProfile())
 
 			By("Creating BackupTracker")
 			tracker := createBackupTracker(virtClient, vm)
@@ -1644,7 +1668,7 @@ var _ = Describe("Backup with migration", func() {
 			Expect(tracker.Status.LatestCheckpoint.Name).To(Equal(firstCheckpoint.Name), "Checkpoint should be the same after migration")
 
 			By("Creating second backup after migration - this should be incremental")
-			incrementalBackup := createAndVerifyBackupWithTracker(virtClient, backupName(vm.Name), vm.Namespace, incrementalBackupPVC.Name, tracker.Name, waitBackupSucceeded)
+			incrementalBackup := takeIncrementalBackup(tracker)
 			Expect(incrementalBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Incremental)),
 				"Backup after migration should be Incremental (checkpoint was redefined)")
 			Expect(incrementalBackup.Status.CheckpointName).ToNot(BeNil())
@@ -1656,14 +1680,15 @@ var _ = Describe("Backup with migration", func() {
 			Expect(tracker.Status.LatestCheckpoint).ToNot(BeNil(), "Tracker should have checkpoint after second backup")
 			Expect(tracker.Status.LatestCheckpoint.Name).To(Equal(*incrementalBackup.Status.CheckpointName), "Second checkpoint should match backup checkpoint")
 			Expect(tracker.Status.LatestCheckpoint.Name).ToNot(Equal(firstCheckpoint.Name), "Second checkpoint should have a different name")
-
-			By("Verifying incremental backup size matches the amount of data written (not full disk size)")
-			verifyBackupTargetPVCOutput(virtClient, incrementalBackupPVC, vm.Name, 1, []int64{testDataSizeBytes})
 		},
 		Entry("[sig-compute-migrations] RWX backend storage", decorators.SigComputeMigrations, decorators.RequiresTwoSchedulableNodes, decorators.RequiresRWXFsVMStateStorageClass, decorators.NoFlakeCheck,
-			corev1.ReadWriteMany),
+			corev1.ReadWriteMany, takePushBackup),
+		Entry("[sig-compute-migrations] RWX backend storage with a pull backup", decorators.SigComputeMigrations, decorators.RequiresTwoSchedulableNodes, decorators.RequiresRWXFsVMStateStorageClass, decorators.NoFlakeCheck,
+			corev1.ReadWriteMany, takePullBackup),
 		Entry("[sig-storage] RWO backend storage", decorators.SigStorage, decorators.RequiresTwoSchedulableNodes, decorators.RequiresRWOFsVMStateStorageClass, decorators.RequiresRWXBlock,
-			corev1.ReadWriteOnce),
+			corev1.ReadWriteOnce, takePushBackup),
+		Entry("[sig-storage] RWO backend storage with a pull backup", decorators.SigStorage, decorators.RequiresTwoSchedulableNodes, decorators.RequiresRWOFsVMStateStorageClass, decorators.RequiresRWXBlock,
+			corev1.ReadWriteOnce, takePullBackup),
 	)
 })
 
