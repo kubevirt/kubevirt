@@ -632,6 +632,23 @@ var _ = Describe("Workload Updater", func() {
 			Expect(err).ToNot(HaveOccurred())
 		})
 
+		DescribeTable("shouldn't cancel a migration that wasn't created by the workload updater", func(hasAbortionAnnotation bool) {
+			vmi := createVM(hasAbortionAnnotation, withoutMemoryChangeCondition)
+			mig := newMigration("user-migration", vmi.Name, v1.MigrationRunning)
+			Expect(controller.migrationIndexer.Add(mig)).To(Succeed())
+			migrationClient := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(mig.Namespace)
+			_, err := migrationClient.Create(context.Background(), mig, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			sanityExecute()
+
+			_, err = migrationClient.Get(context.Background(), mig.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred(), "the migration should not have been deleted")
+		},
+			Entry("when no change is in progress", withoutAnnotation),
+			Entry("when the abortion annotation is present", withAnnotation),
+		)
+
 		It("shouldn't cancel the migration if the migration object is still in running phase but the domain is ready on the target", func() {
 			vmi := libvmi.New(
 				libvmi.WithName("testvm"),
