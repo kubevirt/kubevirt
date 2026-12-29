@@ -21,6 +21,7 @@ package vmi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -1051,6 +1052,68 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 
 			Expect(patch).ToNot(BeNil(), "Patch should not be nil")
 			Expect(patch.IsEmpty()).To(BeFalse(), "Patch should not be empty")
+		})
+
+		Context("virtualMachineStateVolume", func() {
+			const (
+				sourcePVC = "persistent-state-for-testvmi-source"
+				targetPVC = "persistent-state-for-testvmi-target"
+				opsPath   = "/status/virtualMachineStateVolume"
+			)
+
+			stateVolume := func(claimName string) *virtv1.VolumeStatus {
+				return &virtv1.VolumeStatus{
+					Name:                      backendstorage.VolumeName,
+					PersistentVolumeClaimInfo: &virtv1.PersistentVolumeClaimInfo{ClaimName: claimName},
+				}
+			}
+
+			patchOps := func() []map[string]any {
+				payload, err := prepareVMIPatch(oldVMI, newVMI).GeneratePayload()
+				Expect(err).ToNot(HaveOccurred())
+				var ops []map[string]any
+				Expect(json.Unmarshal(payload, &ops)).To(Succeed())
+				return ops
+			}
+
+			claimNameIs := func(name string) gomegaTypes.GomegaMatcher {
+				return HaveKeyWithValue("value", HaveKeyWithValue("persistentVolumeClaimInfo", HaveKeyWithValue("claimName", name)))
+			}
+
+			BeforeEach(func() {
+				// Isolate the field under test from the interfaces set up above.
+				newVMI.Status.Interfaces = slices.Clone(oldVMI.Status.Interfaces)
+			})
+
+			It("should replace it when it moves to another PVC after a migration handoff", func() {
+				oldVMI.Status.VirtualMachineStateVolume = stateVolume(sourcePVC)
+				newVMI.Status.VirtualMachineStateVolume = stateVolume(targetPVC)
+
+				ops := patchOps()
+				Expect(ops).To(ContainElement(SatisfyAll(HaveKeyWithValue("op", "test"), HaveKeyWithValue("path", opsPath), claimNameIs(sourcePVC))))
+				Expect(ops).To(ContainElement(SatisfyAll(HaveKeyWithValue("op", "replace"), HaveKeyWithValue("path", opsPath), claimNameIs(targetPVC))))
+			})
+
+			It("should add it when it was not set", func() {
+				newVMI.Status.VirtualMachineStateVolume = stateVolume(targetPVC)
+
+				Expect(patchOps()).To(ContainElement(SatisfyAll(HaveKeyWithValue("op", "add"), HaveKeyWithValue("path", opsPath), claimNameIs(targetPVC))))
+			})
+
+			It("should remove it when it is cleared", func() {
+				oldVMI.Status.VirtualMachineStateVolume = stateVolume(sourcePVC)
+
+				ops := patchOps()
+				Expect(ops).To(ContainElement(SatisfyAll(HaveKeyWithValue("op", "test"), HaveKeyWithValue("path", opsPath))))
+				Expect(ops).To(ContainElement(SatisfyAll(HaveKeyWithValue("op", "remove"), HaveKeyWithValue("path", opsPath))))
+			})
+
+			It("should not patch it when it is unchanged", func() {
+				oldVMI.Status.VirtualMachineStateVolume = stateVolume(sourcePVC)
+				newVMI.Status.VirtualMachineStateVolume = stateVolume(sourcePVC)
+
+				Expect(prepareVMIPatch(oldVMI, newVMI).IsEmpty()).To(BeTrue())
+			})
 		})
 	})
 
