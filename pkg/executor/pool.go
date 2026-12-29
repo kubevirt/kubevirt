@@ -40,7 +40,7 @@ func NewRateLimitedExecutorPool(creator LimitedBackoffCreator) *RateLimitedExecu
 
 // LoadOrStore returns the existing RateLimitedExecutor for the key if present.
 // Otherwise, it will create new RateLimitedExecutor with a new underlying rate-limiter, store and return it.
-func (c *RateLimitedExecutorPool) LoadOrStore(key interface{}) *RateLimitedExecutor {
+func (c *RateLimitedExecutorPool) LoadOrStore(key any) *RateLimitedExecutor {
 	element, exists := c.pool.Load(key)
 	if !exists {
 		rateLimiter := c.rateLimiterCreator.New()
@@ -50,6 +50,6 @@ func (c *RateLimitedExecutorPool) LoadOrStore(key interface{}) *RateLimitedExecu
 	return element.(*RateLimitedExecutor)
 }
 
-func (c *RateLimitedExecutorPool) Delete(key interface{}) {
+func (c *RateLimitedExecutorPool) Delete(key any) {
 	c.pool.Delete(key)
 }
