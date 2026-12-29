@@ -20,6 +20,7 @@
 package launcher_clients
 
 import (
+	"errors"
 	"fmt"
 
 	"k8s.io/apimachinery/pkg/types"
@@ -31,18 +32,31 @@ import (
 )
 
 type MockLauncherClientManager struct {
-	Client            cmdclient.LauncherClient
-	ClientInfo        *virtcache.LauncherClientInfo
-	UnResponsive      bool
-	Initialized       bool
-	UnResponsiveError error
-	IrrecoverableErr  bool
-	GhostRecordStore  *virtcache.GhostRecordStore
+	Client                   cmdclient.LauncherClient
+	ClientInfo               *virtcache.LauncherClientInfo
+	UnResponsive             bool
+	Initialized              bool
+	UnResponsiveError        error
+	IrrecoverableErr         bool
+	GhostRecordStore         *virtcache.GhostRecordStore
+	CloseLauncherClientError error
 }
 
 // LastKnownUID implements [LauncherClientsManager].
 func (m *MockLauncherClientManager) LastKnownUID(namespace string, name string) types.UID {
 	return m.GhostRecordStore.LastKnownUID(controller.NamespacedKey(namespace, name))
+}
+
+// LookupGhostRecord implements [LauncherClientsManager].
+func (m *MockLauncherClientManager) LookupGhostRecord(namespace, name string) (types.UID, string, bool) {
+	if m.GhostRecordStore == nil {
+		return "", "", false
+	}
+	record, exists := m.GhostRecordStore.Get(namespace, name)
+	if !exists {
+		return "", "", false
+	}
+	return record.UID, record.SocketFile, true
 }
 
 func (m *MockLauncherClientManager) GetVerifiedLauncherClient(vmi *v1.VirtualMachineInstance) (client cmdclient.LauncherClient, err error) {
@@ -63,10 +77,21 @@ func (m *MockLauncherClientManager) GetLauncherClientInfo(vmi *v1.VirtualMachine
 	return m.ClientInfo
 }
 
-func (m *MockLauncherClientManager) CloseLauncherClient(vmi *v1.VirtualMachineInstance) {
-	if m.GhostRecordStore != nil {
-		m.GhostRecordStore.Delete(vmi.Namespace, vmi.Name)
+func (m *MockLauncherClientManager) CloseLauncherClient(vmi *v1.VirtualMachineInstance) error {
+	if string(vmi.GetUID()) == "" {
+		return nil
 	}
+	if m.CloseLauncherClientError != nil {
+		return m.CloseLauncherClientError
+	}
+	if m.GhostRecordStore == nil {
+		return nil
+	}
+	err := m.GhostRecordStore.DeleteIfUID(vmi.Namespace, vmi.Name, vmi.UID)
+	if errors.Is(err, virtcache.ErrGhostRecordUIDMismatch) {
+		return nil
+	}
+	return err
 }
 
 func (m *MockLauncherClientManager) IsLauncherClientUnresponsive(vmi *v1.VirtualMachineInstance) (unresponsive bool, initialized bool, err error) {
