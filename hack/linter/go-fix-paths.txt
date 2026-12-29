@@ -1,5 +1,5 @@
 pkg/apimachinery
-pkg/certificates/bootstrap
+pkg/certificates
 pkg/cloud-init
 pkg/config
 pkg/downwardmetrics
