@@ -2626,7 +2626,8 @@
 			"name": "glibc-all-langpacks-0__2.34-295.el9.aarch64",
 			"integrity": "sha256-GSxUEtGqUp3dHygaq/uaojXHyi3Se3uzC8VMEESp8Js=",
 			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-all-langpacks-2.34-295.el9.aarch64.rpm"
+				"http://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/glibc-all-langpacks-2.34-295.el9.aarch64.rpm",
+				"https://storage.googleapis.com/builddeps/192c5412d1aa529ddd1f281aabfb9aa235c7ca2dd27b7bb30bc54c1044a9f09b"
 			]
 		},
 		{
@@ -2768,14 +2769,16 @@
 			"name": "glibc-langpack-hi-0__2.34-295.el9.x86_64",
 			"integrity": "sha256-V3iDGBg5xm5KYt17wUIxpq1/jwbQtz1tk542rG9a3Rc=",
 			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-langpack-hi-2.34-295.el9.x86_64.rpm"
+				"http://mirror.stream.centos.org/9-stream/BaseOS/x86_64/os/Packages/glibc-langpack-hi-2.34-295.el9.x86_64.rpm",
+				"https://storage.googleapis.com/builddeps/577883181839c66e4a62dd7bc14231a6ad7f8f06d0b73d6d939e36ac6f5add17"
 			]
 		},
 		{
 			"name": "glibc-langpack-ka-0__2.34-295.el9.s390x",
 			"integrity": "sha256-dbCkAAVtd0IpTMQ/bZmKdbMA85YhEHc52DfHS5kg6zU=",
 			"urls": [
-				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-ka-2.34-295.el9.s390x.rpm"
+				"http://mirror.stream.centos.org/9-stream/BaseOS/s390x/os/Packages/glibc-langpack-ka-2.34-295.el9.s390x.rpm",
+				"https://storage.googleapis.com/builddeps/75b0a400056d7742294cc43f6d998a75b300f39621107739d837c74b9920eb35"
 			]
 		},
 		{
