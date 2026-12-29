@@ -1,4 +1,4 @@
-﻿# PreBoot Plugin Hook Unit Testing Notes
+# PreBoot Plugin Hook Unit Testing Notes
 
 ## Scope
 Unit tests for PreBoot launcher plugin hooks live in pkg/virt-launcher/virtwrap/plugins/pre_boot_test.go, covering:
