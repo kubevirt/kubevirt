@@ -2900,6 +2900,19 @@ var _ = Describe("Migration watcher", func() {
 			testutils.ExpectEvent(recorder, virtcontroller.FailedMigrationReason)
 			expectMigrationFailedState(migration.Namespace, migration.Name)
 		})
+
+		It("waits for the target PVC creation to be observed before aborting", func() {
+			key := virtcontroller.MigrationKey(migration)
+			controller.pvcExpectations.ExpectCreations(key, 1)
+			sanityExecute()
+			expectMigrationPendingState(migration.Namespace, migration.Name)
+
+			controller.pvcExpectations.CreationObserved(key)
+			controller.enqueueMigration(migration)
+			sanityExecute()
+			testutils.ExpectEvent(recorder, virtcontroller.FailedMigrationReason)
+			expectMigrationFailedState(migration.Namespace, migration.Name)
+		})
 	})
 
 	Context("Migration backoff", func() {

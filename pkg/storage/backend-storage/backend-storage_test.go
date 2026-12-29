@@ -342,11 +342,11 @@ var _ = Describe("Backend Storage", func() {
 		It("Should remove the target PVC on migration failure", func() {
 			targetPVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(MigrationAbort(virtClient, migration)).To(Succeed())
-			actions := k8sClient.Actions()
-			Expect(actions[len(actions)-1]).To(HaveField("DeleteOptions.Preconditions", Equal(&k8smetav1.Preconditions{
+			k8sClient.ClearActions()
+			Expect(MigrationAbort(virtClient, pvcStore, migration)).To(Succeed())
+			Expect(k8sClient.Actions()).To(ConsistOf(HaveField("DeleteOptions.Preconditions", Equal(&k8smetav1.Preconditions{
 				UID: &targetPVC.UID, ResourceVersion: &targetPVC.ResourceVersion,
-			})))
+			}))))
 
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -356,11 +356,14 @@ var _ = Describe("Backend Storage", func() {
 		})
 		It("Should preserve the target PVC if migration aborts after handoff", func() {
 			Expect(MigrationHandoff(virtClient, pvcStore, migration, vmi)).To(Succeed())
-			Expect(MigrationAbort(virtClient, migration)).To(Succeed())
-
 			targetPVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(targetPVC.Labels).To(HaveKeyWithValue(PVCPrefix, vmiName))
+			Expect(pvcStore.Update(targetPVC)).To(Succeed())
+
+			k8sClient.ClearActions()
+			Expect(MigrationAbort(virtClient, pvcStore, migration)).To(Succeed())
+			Expect(k8sClient.Actions()).To(BeEmpty())
 		})
 		It("Should keep the shared PVC on migration success", func() {
 			migration.Status.MigrationState.TargetPersistentStatePVCName = sourcePVCName
@@ -372,7 +375,7 @@ var _ = Describe("Backend Storage", func() {
 		})
 		It("Should keep the shared PVC on migration failure", func() {
 			migration.Status.MigrationState.TargetPersistentStatePVCName = sourcePVCName
-			err := MigrationAbort(virtClient, migration)
+			err := MigrationAbort(virtClient, pvcStore, migration)
 			Expect(err).NotTo(HaveOccurred())
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())

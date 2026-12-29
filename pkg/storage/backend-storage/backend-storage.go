@@ -250,7 +250,7 @@ func RecoverFromBrokenMigration(client kubecli.KubevirtClient, migration *corev1
 			if c.Status == v1.ConditionTrue {
 				if c.Reason == batchv1.JobReasonPodFailurePolicy {
 					// The job ran properly but didn't find /meta/migrated, meaning the migration failed
-					err = MigrationAbort(client, migration)
+					err = MigrationAbort(client, pvcStore, migration)
 					if err == nil {
 						migration.Status.Phase = corev1.MigrationFailed
 					}
@@ -532,7 +532,7 @@ func IsControllerOwnedPVCByUID(pvc *v1.PersistentVolumeClaim, ownerUID string) b
 }
 
 // MigrationAbort removes the target backend-storage PVC while it still belongs to the migration.
-func MigrationAbort(client kubecli.KubevirtClient, migration *corev1.VirtualMachineInstanceMigration) error {
+func MigrationAbort(client kubecli.KubevirtClient, pvcStore cache.Store, migration *corev1.VirtualMachineInstanceMigration) error {
 	if migration == nil || migration.Status.MigrationState == nil ||
 		migration.Status.MigrationState.TargetPersistentStatePVCName == "" {
 		return nil
@@ -546,19 +546,15 @@ func MigrationAbort(client kubecli.KubevirtClient, migration *corev1.VirtualMach
 		return nil
 	}
 
-	claims := client.CoreV1().PersistentVolumeClaims(migration.Namespace)
-	pvc, err := claims.Get(context.Background(), targetPVC, metav1.GetOptions{})
-	if k8serrors.IsNotFound(err) {
+	pvc := PVCForMigrationTarget(pvcStore, migration)
+	if pvc == nil {
 		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("failed to get target PVC: %w", err)
 	}
 	if migrationName, exists := pvc.Labels[corev1.MigrationNameLabel]; !exists || migrationName != migration.Name {
 		return nil
 	}
 	// Handoff removes the migration label. Delete only the PVC version we checked.
-	err = claims.Delete(context.Background(), targetPVC, metav1.DeleteOptions{
+	err := client.CoreV1().PersistentVolumeClaims(migration.Namespace).Delete(context.Background(), targetPVC, metav1.DeleteOptions{
 		Preconditions: &metav1.Preconditions{UID: &pvc.UID, ResourceVersion: &pvc.ResourceVersion},
 	})
 	if err != nil && !k8serrors.IsNotFound(err) {
