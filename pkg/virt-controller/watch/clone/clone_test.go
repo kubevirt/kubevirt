@@ -36,6 +36,7 @@ import (
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/testing"
 	"k8s.io/client-go/tools/cache"
+	framework "k8s.io/client-go/tools/cache/testing"
 	"k8s.io/client-go/tools/record"
 
 	clone "kubevirt.io/api/clone/v1beta1"
@@ -71,6 +72,11 @@ var _ = Describe("Clone", func() {
 		k8sClient *k8sfake.Clientset
 		sourceVM  *virtv1.VirtualMachine
 		vmClone   *clone.VirtualMachineClone
+
+		snapshotInformer cache.SharedIndexInformer
+		snapshotSource   *framework.FakeControllerSource
+		restoreInformer  cache.SharedIndexInformer
+		restoreSource    *framework.FakeControllerSource
 	)
 
 	addVM := func(vm *virtv1.VirtualMachine) {
@@ -209,9 +215,9 @@ var _ = Describe("Clone", func() {
 	BeforeEach(func() {
 		ctrl := gomock.NewController(GinkgoT())
 		vmInformer, _ := testutils.NewFakeInformerFor(&virtv1.VirtualMachine{})
-		snapshotInformer, _ := testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineSnapshot{})
-		restoreInformer, _ := testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineRestore{})
-		cloneInformer, _ := testutils.NewFakeInformerFor(&clone.VirtualMachineClone{})
+		snapshotInformer, snapshotSource = testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineSnapshot{})
+		restoreInformer, restoreSource = testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineRestore{})
+		cloneInformer, _ := testutils.NewFakeInformerWithIndexersFor(&clone.VirtualMachineClone{}, kvcontroller.GetVirtualMachineCloneInformerIndexers())
 		snapshotContentInformer, _ := testutils.NewFakeInformerFor(&snapshotv1.VirtualMachineSnapshotContent{})
 		pvcInformer, _ := testutils.NewFakeInformerFor(&k8sv1.PersistentVolumeClaim{})
 
@@ -827,6 +833,54 @@ var _ = Describe("Clone", func() {
 		})
 	})
 
+	Context("snapshot and restore events", func() {
+		expectCloneEnqueued := func() {
+			Eventually(mockQueue.Len).Should(Equal(1))
+			key, _ := mockQueue.Get()
+			Expect(key).To(Equal("default/testclone"))
+		}
+
+		BeforeEach(func() {
+			stop := make(chan struct{})
+			DeferCleanup(func() { close(stop) })
+
+			go snapshotInformer.Run(stop)
+			go restoreInformer.Run(stop)
+			Expect(cache.WaitForCacheSync(stop, snapshotInformer.HasSynced, restoreInformer.HasSynced)).To(BeTrue())
+		})
+
+		It("should enqueue the clone that owns the snapshot", func() {
+			snapshotSource.Add(createVirtualMachineSnapshot(sourceVM, createOwnerReference(vmClone)))
+			expectCloneEnqueued()
+		})
+
+		It("should enqueue the clone that owns the restore", func() {
+			restoreSource.Add(createVirtualMachineRestore(sourceVM, testSnapshotName, createOwnerReference(vmClone)))
+			expectCloneEnqueued()
+		})
+
+		It("should enqueue the owning clone when it is not the first owner", func() {
+			otherOwner := metav1.OwnerReference{APIVersion: "kubevirt.io/v1", Kind: "VirtualMachine", Name: "some-vm"}
+			snapshotSource.Add(createVirtualMachineSnapshot(sourceVM, otherOwner, createOwnerReference(vmClone)))
+			expectCloneEnqueued()
+		})
+
+		DescribeTable("should not enqueue a clone when the snapshot", func(owners ...metav1.OwnerReference) {
+			snapshotSource.Add(createVirtualMachineSnapshot(sourceVM, owners...))
+
+			// Make sure the event arrived before checking that nothing was enqueued
+			Eventually(snapshotInformer.GetStore().ListKeys).Should(HaveLen(1))
+			Consistently(mockQueue.Len).Should(BeZero())
+		},
+			Entry("has no owner"),
+			Entry("is owned by a different kind",
+				metav1.OwnerReference{APIVersion: "clone.kubevirt.io/v1beta1", Kind: "VirtualMachine", Name: "testclone"},
+			),
+			Entry("is owned by a clone from a different API group",
+				metav1.OwnerReference{APIVersion: "example.com/v1beta1", Kind: "VirtualMachineClone", Name: "testclone"},
+			),
+		)
+	})
 	Context("generation of target VM", func() {
 		BeforeEach(func() {
 			snapshot := createVirtualMachineSnapshot(sourceVM)
