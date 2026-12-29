@@ -2965,6 +2965,7 @@ var _ = Describe("Migration watcher", func() {
 
 			if level != "" {
 				Expect(pods.Items[0].Spec.SecurityContext.SELinuxOptions.Level).To(Equal(level))
+				Expect(pods.Items[0].Spec.SecurityContext.SELinuxChangePolicy).To(HaveValue(Equal(k8sv1.SELinuxChangePolicyRecursive)))
 			} else {
 				if pods.Items[0].Spec.SecurityContext != nil && pods.Items[0].Spec.SecurityContext.SELinuxOptions != nil {
 					Expect(pods.Items[0].Spec.SecurityContext.SELinuxOptions.Level).To(BeEmpty())
