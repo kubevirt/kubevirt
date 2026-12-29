@@ -392,6 +392,10 @@ func (app *virtHandlerApp) Run() {
 
 	// Bootstrapping. From here on the startup order matters
 
+	// Set the node name before the domain informer starts so that any
+	// GetDomain errors during the initial list are counted with the correct label.
+	metrics.SetNodeName(app.HostOverride)
+
 	factory.Start(stop)
 	go domainSharedInformer.Run(stop)
 	go nodeInformer.Run(stop)

@@ -54,6 +54,7 @@ func SetupMetrics(
 		return err
 	}
 	SetVersionInfo()
+	SetNodeName(nodeName)
 	ReportDeprecatedMachineTypes(machines, nodeName)
 	reportMachineTypeInfo(machines, nodeName)
 
