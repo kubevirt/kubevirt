@@ -325,10 +325,15 @@ func (c *WorkloadUpdateController) isOutdated(vmi *virtv1.VirtualMachineInstance
 }
 
 func isHotplugInProgress(vmi *virtv1.VirtualMachineInstance) bool {
+	return isCPUOrMemoryHotplugInProgress(vmi) ||
+		controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatus(vmi,
+			virtv1.VirtualMachineInstanceMigrationRequired, k8sv1.ConditionTrue)
+}
+
+func isCPUOrMemoryHotplugInProgress(vmi *virtv1.VirtualMachineInstance) bool {
 	condManager := controller.NewVirtualMachineInstanceConditionManager()
 	return condManager.HasCondition(vmi, virtv1.VirtualMachineInstanceVCPUChange) ||
-		condManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMemoryChange, k8sv1.ConditionTrue) ||
-		condManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMigrationRequired, k8sv1.ConditionTrue)
+		condManager.HasConditionWithStatus(vmi, virtv1.VirtualMachineInstanceMemoryChange, k8sv1.ConditionTrue)
 }
 
 func isVolumesUpdateInProgress(vmi *virtv1.VirtualMachineInstance) bool {
@@ -356,6 +361,18 @@ func (c *WorkloadUpdateController) doesRequireMigration(vmi *virtv1.VirtualMachi
 	}
 
 	return false
+}
+
+// isLiveMigrationOnlyUpdate reports whether the only reason to update the VMI is a change of
+// render-affecting VM template labels or annotations. Such changes are applied by live migration
+// only, and never by evicting the VMI.
+func (c *WorkloadUpdateController) isLiveMigrationOnlyUpdate(vmi *virtv1.VirtualMachineInstance) bool {
+	if c.isOutdated(vmi) || isVolumesUpdateInProgress(vmi) || isCPUOrMemoryHotplugInProgress(vmi) {
+		return false
+	}
+	return controller.NewVirtualMachineInstanceConditionManager().HasConditionWithStatusAndReason(vmi,
+		virtv1.VirtualMachineInstanceMigrationRequired, k8sv1.ConditionTrue,
+		virtv1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange)
 }
 
 func (c *WorkloadUpdateController) shouldAbortMigration(vmi *virtv1.VirtualMachineInstance) bool {
@@ -432,7 +449,7 @@ func (c *WorkloadUpdateController) getUpdateData(kv *virtv1.KubeVirt) *updateDat
 		}
 		if automatedMigrationAllowed && (vmi.IsMigratable() || volMig) {
 			data.migratableOutdatedVMIs = append(data.migratableOutdatedVMIs, vmi)
-		} else if automatedShutdownAllowed {
+		} else if automatedShutdownAllowed && !c.isLiveMigrationOnlyUpdate(vmi) {
 			data.evictOutdatedVMIs = append(data.evictOutdatedVMIs, vmi)
 		}
 	}

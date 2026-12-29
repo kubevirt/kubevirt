@@ -60,6 +60,7 @@ import (
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	"kubevirt.io/kubevirt/pkg/dra"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/util"
@@ -1735,6 +1736,104 @@ var _ = Describe("Migration watcher", func() {
 				[]k8sv1.ContainerStatus{{Name: "compute", Ready: false}},
 			),
 		)
+
+		Context("render-affecting labels and annotations", func() {
+			const logFilters = v1.CustomLibvirtLogFiltersAnnotation
+
+			newScheduledMigrationWithRecord := func(record *string) (*v1.VirtualMachineInstance, *k8sv1.Pod) {
+				vmi := newVirtualMachine("testvmi", v1.Running)
+				addNodeNameToVMI(vmi, "node02")
+				vmi.Labels = map[string]string{metadata.DebugLogsLabel: "true"}
+				vmi.Annotations[logFilters] = "3:util.json 1:*"
+				migration := newMigration("testmigration", vmi.Name, v1.MigrationScheduled)
+				targetPod := newTargetPodForVirtualMachine(vmi, migration, k8sv1.PodRunning)
+				targetPod.Spec.NodeName = "node01"
+				if record != nil {
+					targetPod.Annotations[metadata.RenderAffectingMetadataAnnotation] = *record
+				}
+
+				addMigration(migration)
+				addVirtualMachineInstance(vmi)
+				addPod(newSourcePodForVirtualMachine(vmi))
+				addPod(targetPod)
+				return vmi, targetPod
+			}
+
+			newScheduledMigration := func(rendered *metadata.RenderedInputs) (*v1.VirtualMachineInstance, *k8sv1.Pod) {
+				if rendered == nil {
+					return newScheduledMigrationWithRecord(nil)
+				}
+				return newScheduledMigrationWithRecord(new(rendered.Encode()))
+			}
+
+			matchingInputs := metadata.RenderedInputs{
+				Labels:      map[string]string{metadata.DebugLogsLabel: "true"},
+				Annotations: map[string]string{logFilters: "3:util.json 1:*"},
+			}
+
+			DescribeTable("should hand the target pod over", func(rendered *metadata.RenderedInputs) {
+				vmi, targetPod := newScheduledMigration(rendered)
+
+				sanityExecute()
+
+				testutils.ExpectEvent(recorder, virtcontroller.SuccessfulHandOverPodReason)
+				expectVirtualMachineInstanceMigrationState(vmi.Namespace, vmi.Name, PointTo(MatchFields(IgnoreExtras, Fields{
+					"TargetPod": Equal(targetPod.Name),
+				})))
+			},
+				Entry("when it was rendered with the values of the VMI", &matchingInputs),
+				Entry("when it was rendered by an earlier version", nil),
+			)
+
+			It("should hand the target pod over when its record cannot be decoded", func() {
+				vmi, targetPod := newScheduledMigrationWithRecord(new("not-json"))
+
+				sanityExecute()
+
+				testutils.ExpectEvent(recorder, virtcontroller.SuccessfulHandOverPodReason)
+				expectVirtualMachineInstanceMigrationState(vmi.Namespace, vmi.Name, PointTo(MatchFields(IgnoreExtras, Fields{
+					"TargetPod": Equal(targetPod.Name),
+				})))
+			})
+
+			DescribeTable("should delete the target pod instead of handing it over when the VMI values changed after it was rendered", func(
+				rendered metadata.RenderedInputs,
+			) {
+				vmi, targetPod := newScheduledMigration(&rendered)
+
+				sanityExecute()
+
+				testutils.ExpectEvent(recorder, virtcontroller.FailedMigrationReason)
+				_, err := kubeClient.CoreV1().Pods(targetPod.Namespace).Get(context.Background(), targetPod.Name, metav1.GetOptions{})
+				Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+				expectVirtualMachineInstanceMigrationState(vmi.Namespace, vmi.Name, BeNil())
+			},
+				Entry("for an annotation", metadata.RenderedInputs{
+					Labels:      map[string]string{metadata.DebugLogsLabel: "true"},
+					Annotations: map[string]string{logFilters: "3:remote 1:*"},
+				}),
+				Entry("for a label", metadata.RenderedInputs{
+					Annotations: map[string]string{logFilters: "3:util.json 1:*"},
+				}),
+			)
+
+			It("should keep the outdated target pod from being handed over when it cannot be deleted", func() {
+				kubeClient.Fake.PrependReactor("delete", "pods", func(_ testing.Action) (bool, k8sruntime.Object, error) {
+					return true, nil, errors.New("deletion failed")
+				})
+				vmi, targetPod := newScheduledMigration(&metadata.RenderedInputs{
+					Labels:      map[string]string{metadata.DebugLogsLabel: "true"},
+					Annotations: map[string]string{logFilters: "3:remote 1:*"},
+				})
+
+				sanityExecute()
+
+				testutils.ExpectEvent(recorder, virtcontroller.FailedDeletePodReason)
+				_, err := kubeClient.CoreV1().Pods(targetPod.Namespace).Get(context.Background(), targetPod.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				expectVirtualMachineInstanceMigrationState(vmi.Namespace, vmi.Name, BeNil())
+			})
+		})
 
 		Context("target pod annotations generation", func() {
 			const (

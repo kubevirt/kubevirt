@@ -870,6 +870,10 @@ const (
 	// Indicates that automatic migration is required due to a change made to a running VM
 	VirtualMachineInstanceReasonAutoMigrationDueToLiveUpdate = "AutoMigrationDueToLiveUpdate"
 
+	// Indicates that automatic migration is required because a render-affecting label or annotation of
+	// the VM template was changed, which takes effect on a newly rendered virt-launcher pod
+	VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange = "AutoMigrationDueToAnnotationLabelChange"
+
 	// Indicates that automatic migration is pending
 	VirtualMachineInstanceReasonAutoMigrationPending = "AutoMigrationPending"
 

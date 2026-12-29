@@ -54,7 +54,6 @@ import (
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
-	"kubevirt.io/kubevirt/pkg/virt-controller/watch/descheduler"
 	watchtesting "kubevirt.io/kubevirt/pkg/virt-controller/watch/testing"
 	watchutil "kubevirt.io/kubevirt/pkg/virt-controller/watch/util"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
@@ -152,8 +151,6 @@ var _ = Describe("VirtualMachine", func() {
 				config,
 				nil,
 				instancetypecontroller.NewControllerStub(),
-				[]string{},
-				[]string{},
 			)
 
 			// Set up mock client
@@ -3108,249 +3105,6 @@ var _ = Describe("VirtualMachine", func() {
 			vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(vmi.Annotations).To(Equal(annotations))
-		})
-
-		Context("dynamic annotations and labels", func() {
-			const selectedAnnotationKey = descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction
-			const customSyncAnnotation = "custom/annotation"
-			const customSyncAnnotationPrefix = "custom/annotation-prefix/"
-			const customSyncLabel = "custom/label"
-			const customSyncLabelPrefix = "custom/label-prefix/"
-			const ignoredKey = "anotherKey"
-			const intitialValue = "initialValue"
-			const updatedValue = "updatedValue"
-			const anotherValue = "anotherValue"
-
-			var (
-				initialAdditionalLauncherAnnotationsSync []string
-				initialAdditionalLauncherLabelsSync      []string
-			)
-
-			BeforeEach(func() {
-				initialAdditionalLauncherAnnotationsSync = controller.additionalLauncherAnnotationsSync
-				initialAdditionalLauncherLabelsSync = controller.additionalLauncherLabelsSync
-			})
-
-			AfterEach(func() {
-				controller.additionalLauncherAnnotationsSync = initialAdditionalLauncherAnnotationsSync
-				controller.additionalLauncherLabelsSync = initialAdditionalLauncherLabelsSync
-			})
-
-			DescribeTable("should sync selected dynamic annotations from spec.template to vmi", func(additionalLauncherAnnotationsSync []string, existingAnnotations, updatedVMAnnotations, expectedVMIAnnotations map[string]string, numExpectedPatches int) {
-				controller.additionalLauncherAnnotationsSync = additionalLauncherAnnotationsSync
-
-				vm, vmi := watchtesting.DefaultVirtualMachine(true)
-				vm.Spec.Template.ObjectMeta.Annotations = existingAnnotations
-				vmi.ObjectMeta.Annotations = existingAnnotations
-
-				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
-				Expect(err).To(Succeed())
-
-				vm.Spec.Template.ObjectMeta.Annotations = updatedVMAnnotations
-				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Update(context.Background(), vm, metav1.UpdateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				addVirtualMachine(vm)
-				vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).NotTo(HaveOccurred())
-
-				Expect(controller.vmiIndexer.Add(vmi)).To(Succeed())
-
-				sanityExecute(vm)
-
-				By("Expecting to see the updated VMI with the updated annotations")
-				vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				Expect(vmi.ObjectMeta.Annotations).To(Equal(expectedVMIAnnotations))
-
-				Expect(kvtesting.FilterActions(&virtFakeClient.Fake, "patch", "virtualmachineinstances")).To(HaveLen(numExpectedPatches))
-
-			},
-				Entry("should copy selected annotations from VM.spec.template.metadata.annotations to VMI",
-					[]string{},
-					map[string]string{selectedAnnotationKey: intitialValue},
-					map[string]string{selectedAnnotationKey: updatedValue},
-					map[string]string{selectedAnnotationKey: updatedValue},
-					1,
-				),
-				Entry("should remove selected annotations from VMI if missing in VM.spec.template.metadata.annotations",
-					[]string{},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: anotherValue},
-					map[string]string{ignoredKey: anotherValue},
-					map[string]string{ignoredKey: anotherValue},
-					1,
-				),
-				Entry("should do nothing if selected annotations are already equal",
-					[]string{},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: anotherValue},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: anotherValue},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: anotherValue},
-					0,
-				),
-				Entry("should update only selected annotations",
-					[]string{},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: anotherValue},
-					map[string]string{selectedAnnotationKey: updatedValue, ignoredKey: updatedValue},
-					map[string]string{selectedAnnotationKey: updatedValue, ignoredKey: anotherValue},
-					1,
-				),
-				Entry("should ignore other annotations on VM.spec.template.metadata.annotations",
-					[]string{},
-					map[string]string{selectedAnnotationKey: intitialValue},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: updatedValue},
-					map[string]string{selectedAnnotationKey: intitialValue},
-					0,
-				),
-				Entry("should copy selected custom additional annotations from VM.spec.template.metadata.annotations to VMI",
-					[]string{customSyncAnnotation},
-					map[string]string{selectedAnnotationKey: intitialValue},
-					map[string]string{selectedAnnotationKey: intitialValue, customSyncAnnotation: customSyncAnnotation},
-					map[string]string{selectedAnnotationKey: intitialValue, customSyncAnnotation: customSyncAnnotation},
-					1,
-				),
-				Entry("should sync annotations matching wildcard prefixes",
-					[]string{customSyncAnnotationPrefix + "*"},
-					map[string]string{selectedAnnotationKey: intitialValue, customSyncAnnotationPrefix + "one": intitialValue},
-					map[string]string{
-						selectedAnnotationKey:              intitialValue,
-						customSyncAnnotationPrefix + "one": updatedValue,
-						customSyncAnnotationPrefix + "two": updatedValue,
-						ignoredKey:                         anotherValue,
-					},
-					map[string]string{
-						selectedAnnotationKey:              intitialValue,
-						customSyncAnnotationPrefix + "one": updatedValue,
-						customSyncAnnotationPrefix + "two": updatedValue,
-					},
-					1,
-				),
-				Entry("should remove annotations matching wildcard prefixes when absent in VM template",
-					[]string{customSyncAnnotationPrefix + "*"},
-					map[string]string{
-						selectedAnnotationKey:              intitialValue,
-						customSyncAnnotationPrefix + "one": intitialValue,
-						customSyncAnnotationPrefix + "two": intitialValue,
-					},
-					map[string]string{
-						selectedAnnotationKey: intitialValue,
-					},
-					map[string]string{
-						selectedAnnotationKey: intitialValue,
-					},
-					1,
-				),
-				Entry("should ignore bare '*' pattern and not sync any annotations",
-					[]string{"*"},
-					map[string]string{selectedAnnotationKey: intitialValue},
-					map[string]string{selectedAnnotationKey: intitialValue, ignoredKey: updatedValue},
-					map[string]string{selectedAnnotationKey: intitialValue},
-					0,
-				),
-			)
-
-			DescribeTable("should sync selected dynamic labels from spec.template to vmi", func(additionalLauncherLabelsSync []string, existingLabels, updatedVMLabels, expectedVMILabels map[string]string, numExpectedPatches int) {
-				controller.additionalLauncherLabelsSync = additionalLauncherLabelsSync
-
-				vm, vmi := watchtesting.DefaultVirtualMachine(true)
-				vm.Spec.Template.ObjectMeta.Labels = existingLabels
-				vmi.ObjectMeta.Labels = existingLabels
-
-				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
-				Expect(err).To(Succeed())
-
-				vm.Spec.Template.ObjectMeta.Labels = updatedVMLabels
-				vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Update(context.Background(), vm, metav1.UpdateOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				addVirtualMachine(vm)
-				vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Create(context.Background(), vmi, metav1.CreateOptions{})
-				Expect(err).NotTo(HaveOccurred())
-
-				Expect(controller.vmiIndexer.Add(vmi)).To(Succeed())
-
-				sanityExecute(vm)
-
-				By("Expecting to see the updated VMI with the updated labels")
-				vmi, err = virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
-				Expect(err).ToNot(HaveOccurred())
-				Expect(vmi.ObjectMeta.Labels).To(Equal(expectedVMILabels))
-
-				Expect(kvtesting.FilterActions(&virtFakeClient.Fake, "patch", "virtualmachineinstances")).To(HaveLen(numExpectedPatches))
-
-			},
-				Entry("should copy selected custom labels from VM.spec.template.metadata.labels to VMI",
-					[]string{customSyncLabel},
-					map[string]string{customSyncLabel: intitialValue},
-					map[string]string{customSyncLabel: updatedValue},
-					map[string]string{customSyncLabel: updatedValue},
-					1,
-				),
-				Entry("should remove selected custom labels from VMI if missing in VM.spec.template.metadata.labels",
-					[]string{customSyncLabel},
-					map[string]string{customSyncLabel: intitialValue, ignoredKey: anotherValue},
-					map[string]string{ignoredKey: anotherValue},
-					map[string]string{ignoredKey: anotherValue},
-					1,
-				),
-				Entry("should do nothing if selected custom labels are already equal",
-					[]string{customSyncLabel},
-					map[string]string{customSyncLabel: intitialValue, ignoredKey: anotherValue},
-					map[string]string{customSyncLabel: intitialValue, ignoredKey: anotherValue},
-					map[string]string{customSyncLabel: intitialValue, ignoredKey: anotherValue},
-					0,
-				),
-				Entry("should update only custom selected labels",
-					[]string{customSyncLabel},
-					map[string]string{customSyncLabel: intitialValue, ignoredKey: anotherValue},
-					map[string]string{customSyncLabel: updatedValue, ignoredKey: updatedValue},
-					map[string]string{customSyncLabel: updatedValue, ignoredKey: anotherValue},
-					1,
-				),
-				Entry("should ignore other labels on VM.spec.template.metadata.labels",
-					[]string{customSyncLabel},
-					map[string]string{customSyncLabel: intitialValue},
-					map[string]string{customSyncLabel: intitialValue, ignoredKey: updatedValue},
-					map[string]string{customSyncLabel: intitialValue},
-					0,
-				),
-				Entry("should sync labels matching wildcard prefixes",
-					[]string{customSyncLabelPrefix + "*"},
-					map[string]string{
-						customSyncLabelPrefix + "one": intitialValue,
-					},
-					map[string]string{
-						customSyncLabelPrefix + "one": updatedValue,
-						customSyncLabelPrefix + "two": updatedValue,
-						ignoredKey:                    anotherValue,
-					},
-					map[string]string{
-						customSyncLabelPrefix + "one": updatedValue,
-						customSyncLabelPrefix + "two": updatedValue,
-					},
-					1,
-				),
-				Entry("should remove labels matching wildcard prefixes when absent in VM template",
-					[]string{customSyncLabelPrefix + "*"},
-					map[string]string{
-						customSyncLabelPrefix + "one": intitialValue,
-						customSyncLabelPrefix + "two": intitialValue,
-						ignoredKey:                    anotherValue,
-					},
-					map[string]string{
-						ignoredKey: anotherValue,
-					},
-					map[string]string{
-						ignoredKey: anotherValue,
-					},
-					1,
-				),
-				Entry("should ignore bare '*' pattern and not sync any labels",
-					[]string{"*"},
-					map[string]string{customSyncLabel: intitialValue},
-					map[string]string{customSyncLabel: updatedValue, ignoredKey: updatedValue},
-					map[string]string{customSyncLabel: intitialValue},
-					0,
-				),
-			)
-
 		})
 
 		Context("Backup in progress", func() {
@@ -7841,8 +7595,6 @@ var _ = Describe("VirtualMachine", func() {
 				record.NewFakeRecorder(100),
 				virtClient,
 				config,
-				nil,
-				nil,
 				nil,
 				nil,
 			)

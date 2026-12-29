@@ -83,14 +83,12 @@ func NewController(config ControllerConfig) (*Controller, error) {
 			config.Client, config.ClusterConfig,
 			informers.StorageClass.GetStore(), informers.StorageProfile.GetStore(), informers.PVC.GetIndexer(),
 		),
-		netAnnotationsGenerator:           config.Network.AnnotationsGenerator,
-		storageAnnotationsGenerator:       config.StorageAnnotationsGenerator,
-		netStatusUpdater:                  config.Network.StatusUpdater,
-		validateNetworkSpec:               config.Network.SpecValidator,
-		netMigrationEvaluator:             config.Network.MigrationEvaluator,
-		additionalLauncherAnnotationsSync: config.AdditionalLauncherAnnotationsSync,
-		additionalLauncherLabelsSync:      config.AdditionalLauncherLabelsSync,
-		hasSynced:                         hasSynced,
+		netAnnotationsGenerator:     config.Network.AnnotationsGenerator,
+		storageAnnotationsGenerator: config.StorageAnnotationsGenerator,
+		netStatusUpdater:            config.Network.StatusUpdater,
+		validateNetworkSpec:         config.Network.SpecValidator,
+		netMigrationEvaluator:       config.Network.MigrationEvaluator,
+		hasSynced:                   hasSynced,
 	}
 
 	_, err = informers.VMI.AddEventHandler(cache.ResourceEventHandlerFuncs{
@@ -195,33 +193,31 @@ type vsockAllocator interface {
 }
 
 type Controller struct {
-	templateService                   templateService
-	clientset                         kubecli.KubevirtClient
-	Queue                             workqueue.TypedRateLimitingInterface[string]
-	vmiIndexer                        cache.Indexer
-	vmStore                           cache.Store
-	podIndexer                        cache.Indexer
-	pvcIndexer                        cache.Indexer
-	migrationIndexer                  cache.Indexer
-	topologyHinter                    topology.Hinter
-	recorder                          record.EventRecorder
-	podExpectations                   *controller.UIDTrackingControllerExpectations
-	vmiExpectations                   *controller.UIDTrackingControllerExpectations
-	pvcExpectations                   *controller.UIDTrackingControllerExpectations
-	dataVolumeIndexer                 cache.Indexer
-	cdiStore                          cache.Store
-	cdiConfigStore                    cache.Store
-	clusterConfig                     *virtconfig.ClusterConfig
-	cidsMap                           vsockAllocator
-	backendStorage                    *backendstorage.BackendStorage
-	hasSynced                         func() bool
-	netAnnotationsGenerator           annotationsGenerator
-	storageAnnotationsGenerator       storageAnnotationsGenerator
-	netStatusUpdater                  netStatusUpdater
-	validateNetworkSpec               specValidator
-	netMigrationEvaluator             migrationEvaluator
-	additionalLauncherAnnotationsSync []string
-	additionalLauncherLabelsSync      []string
+	templateService             templateService
+	clientset                   kubecli.KubevirtClient
+	Queue                       workqueue.TypedRateLimitingInterface[string]
+	vmiIndexer                  cache.Indexer
+	vmStore                     cache.Store
+	podIndexer                  cache.Indexer
+	pvcIndexer                  cache.Indexer
+	migrationIndexer            cache.Indexer
+	topologyHinter              topology.Hinter
+	recorder                    record.EventRecorder
+	podExpectations             *controller.UIDTrackingControllerExpectations
+	vmiExpectations             *controller.UIDTrackingControllerExpectations
+	pvcExpectations             *controller.UIDTrackingControllerExpectations
+	dataVolumeIndexer           cache.Indexer
+	cdiStore                    cache.Store
+	cdiConfigStore              cache.Store
+	clusterConfig               *virtconfig.ClusterConfig
+	cidsMap                     vsockAllocator
+	backendStorage              *backendstorage.BackendStorage
+	hasSynced                   func() bool
+	netAnnotationsGenerator     annotationsGenerator
+	storageAnnotationsGenerator storageAnnotationsGenerator
+	netStatusUpdater            netStatusUpdater
+	validateNetworkSpec         specValidator
+	netMigrationEvaluator       migrationEvaluator
 }
 
 func (c *Controller) Run(threadiness int, stopCh <-chan struct{}) {

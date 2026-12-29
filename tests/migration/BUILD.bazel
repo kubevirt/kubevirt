@@ -15,6 +15,7 @@ go_library(
         "postcopy.go",
         "priority.go",
         "recovery.go",
+        "render_affecting_metadata_rollout.go",
         "version_skew.go",
     ],
     importpath = "kubevirt.io/kubevirt/tests/migration",

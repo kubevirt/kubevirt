@@ -137,6 +137,75 @@ var _ = Describe("Workload Updater", func() {
 			Expect(migrations.Items[0].Spec.VMIName).To(Equal("testvm"))
 		})
 
+		DescribeTable("should evict a VMI that is not live-migratable when it needs an update for another reason", func(image string, extraCondition *v1.VirtualMachineInstanceCondition) {
+			vmi := newVirtualMachineInstance("testvm", false, image)
+			libvmistatus.Update(&vmi.Status, libvmistatus.WithCondition(v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceMigrationRequired,
+				Status: k8sv1.ConditionTrue,
+				Reason: v1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange,
+			}))
+			if extraCondition != nil {
+				libvmistatus.Update(&vmi.Status, libvmistatus.WithCondition(*extraCondition))
+			}
+			pod := newLauncherPodForVMI(vmi)
+			kv := newKubeVirt(1)
+			kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
+			evictionCount := 0
+			shouldExpectMultiplePodEvictions(&evictionCount)
+
+			addKubeVirt(kv)
+			Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+			Expect(controller.podIndexer.Add(pod)).To(Succeed())
+			waitForNumberOfInstancesOnVMIInformerCache(controller, 1)
+
+			sanityExecute()
+
+			Expect(evictionCount).To(Equal(1))
+			testutils.ExpectEvent(recorder, SuccessfulEvictVirtualMachineInstanceReason)
+		},
+			Entry("with an outdated virt-launcher", "madeup", nil),
+			Entry("with a pending CPU change", expectedImage, &v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceVCPUChange,
+				Status: k8sv1.ConditionTrue,
+			}),
+		)
+
+		liveMigrateAndEvict := []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
+
+		DescribeTable("should apply render-affecting template changes only by live migration", func(
+			isMigratable bool, methods []v1.WorkloadUpdateMethod, expectedMigrations int,
+		) {
+			vmi := newVirtualMachineInstance("testvm", isMigratable, expectedImage)
+			libvmistatus.Update(&vmi.Status, libvmistatus.WithCondition(v1.VirtualMachineInstanceCondition{
+				Type:   v1.VirtualMachineInstanceMigrationRequired,
+				Status: k8sv1.ConditionTrue,
+				Reason: v1.VirtualMachineInstanceReasonAutoMigrationDueToAnnotationLabelChange,
+			}))
+			pod := newLauncherPodForVMI(vmi)
+			kv := newKubeVirt(1)
+			kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = methods
+
+			addKubeVirt(kv)
+			Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+			Expect(controller.podIndexer.Add(pod)).To(Succeed())
+			waitForNumberOfInstancesOnVMIInformerCache(controller, 1)
+
+			// Any eviction call fails the test through the catch-all reactor on the kube client.
+			sanityExecute()
+
+			migrations, err := fakeVirtClient.KubevirtV1().VirtualMachineInstanceMigrations(k8sv1.NamespaceDefault).List(context.Background(), metav1.ListOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(migrations.Items).To(HaveLen(expectedMigrations))
+			if expectedMigrations > 0 {
+				testutils.ExpectEvent(recorder, SuccessfulCreateVirtualMachineInstanceMigrationReason)
+				Expect(migrations.Items[0].Annotations).To(HaveKey(v1.WorkloadUpdateMigrationAnnotation))
+			}
+		},
+			Entry("by migrating a live-migratable VMI", true, liveMigrateAndEvict, 1),
+			Entry("and never by evicting a VMI that is not live-migratable", false, liveMigrateAndEvict, 0),
+			Entry("and never by evicting a VMI when workloads may only be evicted", true, []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodEvict}, 0),
+		)
+
 		It("should do nothing if deployment is updating", func() {
 			vmi := newVirtualMachineInstance("testvm", true, "madeup")
 			pod := newLauncherPodForVMI(vmi)

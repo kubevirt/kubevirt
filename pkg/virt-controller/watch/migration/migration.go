@@ -48,6 +48,7 @@ import (
 	"k8s.io/utils/trace"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
+	"kubevirt.io/kubevirt/pkg/render/metadata"
 	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/util"
 
@@ -1239,6 +1240,37 @@ func (c *Controller) handlePreHandoffMigrationCancel(migration *virtv1.VirtualMa
 	return nil
 }
 
+// isTargetPodRenderOutdated reports whether the render-affecting labels or annotations of the VMI
+// changed after the migration target pod was rendered. Virt-handler on the target node configures the
+// pod from the VMI, so such a target is not handed off. A target pod rendered by an earlier version of
+// KubeVirt does not list its inputs and is handed off.
+func isTargetPodRenderOutdated(migration *virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) bool {
+	if migration.IsDecentralized() {
+		return false
+	}
+	rendered, listed, err := metadata.PodRenderedInputs(pod)
+	if err != nil {
+		log.Log.Object(vmi).Reason(err).Warningf("unable to read the render-affecting metadata of target pod %s", pod.Name)
+		return false
+	}
+	return listed && !rendered.Equal(metadata.RenderedInputsOf(vmi))
+}
+
+// deleteOutdatedTargetPod deletes a migration target pod before it is handed off, which fails the
+// migration. A new migration renders its target pod from the current VMI.
+func (c *Controller) deleteOutdatedTargetPod(migration *virtv1.VirtualMachineInstanceMigration, vmi *virtv1.VirtualMachineInstance, pod *k8sv1.Pod) error {
+	c.podExpectations.ExpectDeletions(controller.MigrationKey(migration), []string{controller.PodKey(pod)})
+	if err := c.clientset.CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, v1.DeleteOptions{}); err != nil {
+		c.podExpectations.DeletionObserved(controller.MigrationKey(migration), controller.PodKey(pod))
+		c.recorder.Eventf(migration, k8sv1.EventTypeWarning, controller.FailedDeletePodReason, "Error deleting outdated migration target pod: %v", err)
+		return fmt.Errorf("cannot delete outdated target pod %s/%s: %w", pod.Namespace, pod.Name, err)
+	}
+	reason := fmt.Sprintf("render-affecting labels or annotations of the VMI changed after target pod %s/%s was created, the pod is deleted", pod.Namespace, pod.Name)
+	log.Log.Object(vmi).Infof("Deleted migration target pod with uuid %s for migration %s with uuid %s: %s", string(pod.UID), migration.Name, string(migration.UID), reason)
+	c.recorder.Event(migration, k8sv1.EventTypeWarning, controller.FailedMigrationReason, reason)
+	return nil
+}
+
 func (c *Controller) getNodeSelectorsFromNodeName(nodeName string) (map[string]string, error) {
 	obj, exists, err := c.nodeStore.GetByKey(nodeName)
 	if err != nil {
@@ -1950,6 +1982,9 @@ func (c *Controller) sync(key string, migration *virtv1.VirtualMachineInstanceMi
 		// once target pod is running, then alert the VMI of the migration by
 		// setting the target and source nodes. This kicks off the preparation stage.
 		if targetPodExists && controller.IsPodReady(pod) {
+			if isTargetPodRenderOutdated(migration, vmi, pod) {
+				return c.deleteOutdatedTargetPod(migration, vmi, pod)
+			}
 			if err := c.updateTargetPodNetworkInfo(vmi, pod); err != nil {
 				return err
 			}

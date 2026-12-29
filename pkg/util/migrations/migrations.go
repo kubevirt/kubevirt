@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"fmt"
+	"slices"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
@@ -94,6 +95,16 @@ func IsMigrating(vmi *v1.VirtualMachineInstance) bool {
 		}
 	}
 	return running
+}
+
+// IsLiveMigrateWorkloadUpdateEnabled reports whether the KubeVirt workload update strategy allows
+// workloads to be updated by live migration.
+func IsLiveMigrateWorkloadUpdateEnabled(clusterConfig *virtconfig.ClusterConfig) bool {
+	kv := clusterConfig.GetConfigFromKubeVirtCR()
+	if kv == nil {
+		return false
+	}
+	return slices.Contains(kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods, v1.WorkloadUpdateMethodLiveMigrate)
 }
 
 func IsBackupInProgress(vmi *v1.VirtualMachineInstance) bool {
