@@ -1937,6 +1937,43 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 				Expect(pvc.OwnerReferences[0].Name).To(Equal(restoreVM.Name))
 			})
 
+			It("should restore with volume restore policy InPlace and backend storage", func() {
+				vm = renderVMWithRegistryImportDataVolume(cd.ContainerDiskAlpine, snapshotStorageClass)
+				vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+				vm, vmi = createAndStartVM(vm)
+
+				backendPVCSelector := metav1.ListOptions{LabelSelector: "persistent-state-for=" + vm.Name}
+				pvcs, err := virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).List(context.Background(), backendPVCSelector)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(pvcs.Items).To(HaveLen(1))
+				originalBackendPVC := pvcs.Items[0]
+
+				By(creatingSnapshot)
+				snapshot = createSnapshot(vm)
+
+				restoreDef := createRestoreDef(vm.Name, snapshot.Name)
+				restoreDef.Spec.TargetReadinessPolicy = virtpointer.P(snapshotv1.VirtualMachineRestoreStopTarget)
+				restoreDef.Spec.VolumeRestorePolicy = virtpointer.P(snapshotv1.VolumeRestorePolicyInPlace)
+
+				restore, err = virtClient.VirtualMachineRestore(vm.Namespace).Create(context.Background(), restoreDef, metav1.CreateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				restore = waitRestoreComplete(restore, vm.Name, &vm.UID)
+				Expect(restore.Status.Restores).To(HaveLen(2))
+
+				By("Expecting the backend PVC to be replaced in place and keep the backend label")
+				restoredBackendPVC, err := virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Get(context.Background(), originalBackendPVC.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(restoredBackendPVC.UID).ToNot(Equal(originalBackendPVC.UID))
+				Expect(restoredBackendPVC.Labels).To(HaveKeyWithValue("persistent-state-for", vm.Name))
+
+				By("Expecting the restarted VM to use the restored backend PVC instead of creating a new one")
+				libvmops.StartVirtualMachine(vm)
+				pvcs, err = virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).List(context.Background(), backendPVCSelector)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(pvcs.Items).To(HaveLen(1))
+				Expect(pvcs.Items[0].UID).To(Equal(restoredBackendPVC.UID))
+			})
+
 			It("standalone PVC should have no owner with volumeOwnershipPolicyNone", func() {
 				pvcName := "standalone-pvc"
 				pvc := libstorage.NewPVC(pvcName, "2Gi", snapshotStorageClass, libstorage.WithStorageProfile())

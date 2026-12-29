@@ -1769,6 +1769,121 @@ var _ = Describe("Restore controller", func() {
 					Expect(patches).To(HaveKey(restoreBackendPVCName))
 				})
 
+				Context("with InPlace volumeRestorePolicy", func() {
+					const restoredBackendPVCName = "persistent-state-for-testvm-abcde"
+
+					var (
+						snapshotVM *snapshotv1.VirtualMachine
+						patches    map[string]string
+					)
+
+					addRestoredBackendPVC := func(labels map[string]string) *corev1.PersistentVolumeClaim {
+						pvc := &corev1.PersistentVolumeClaim{
+							ObjectMeta: metav1.ObjectMeta{
+								Name:      restoredBackendPVCName,
+								Namespace: testNamespace,
+								Labels:    labels,
+							},
+							Spec: corev1.PersistentVolumeClaimSpec{
+								StorageClassName: &storageClassName,
+							},
+						}
+						Expect(controller.PVCInformer.GetStore().Add(pvc)).To(Succeed())
+						return pvc
+					}
+
+					BeforeEach(func() {
+						r.Spec.VolumeRestorePolicy = pointer.P(snapshotv1.VolumeRestorePolicyInPlace)
+						sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
+							Persistent: pointer.P(true),
+						}
+						snapshotVM = sc.Spec.Source.VirtualMachine
+
+						backendVolumeName := storageutils.BackendPVCVolumeName(vmName)
+						sc.Spec.VolumeBackups = append(sc.Spec.VolumeBackups, snapshotv1.VolumeBackup{
+							VolumeName: backendVolumeName,
+							PersistentVolumeClaim: snapshotv1.PersistentVolumeClaim{
+								ObjectMeta: metav1.ObjectMeta{
+									Name:      restoredBackendPVCName,
+									Namespace: testNamespace,
+								},
+								Spec: corev1.PersistentVolumeClaimSpec{
+									StorageClassName: &storageClassName,
+								},
+							},
+							VolumeSnapshotName: pointer.P("vmsnapshot-snapshot-uid-volume-backend"),
+						})
+						Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
+
+						// InPlace restores the backend PVC under the same name as the original
+						r.Status.Restores = append(r.Status.Restores, snapshotv1.VolumeRestore{
+							VolumeName:                backendVolumeName,
+							PersistentVolumeClaimName: restoredBackendPVCName,
+							VolumeSnapshotName:        "vmsnapshot-snapshot-uid-volume-backend",
+						})
+
+						patches = map[string]string{}
+						k8sClient.Fake.PrependReactor("patch", "persistentvolumeclaims", func(action testing.Action) (bool, runtime.Object, error) {
+							patchAction := action.(testing.PatchAction)
+							patches[patchAction.GetName()] = string(patchAction.GetPatch())
+							return true, nil, nil
+						})
+					})
+
+					It("should add the backend label to the restored PVC that reuses the original name", func() {
+						// The restored PVC is created with the backend label filtered out, so the label lookup finds nothing
+						addRestoredBackendPVC(map[string]string{
+							restoreSourceNameLabel:      vmName,
+							restoreSourceNamespaceLabel: testNamespace,
+						})
+						k8sClient.Fake.PrependReactor("list", "persistentvolumeclaims", func(action testing.Action) (bool, runtime.Object, error) {
+							return true, &corev1.PersistentVolumeClaimList{}, nil
+						})
+
+						ready, err := target.reconcileBackendVolume(snapshotVM)
+						Expect(err).ToNot(HaveOccurred())
+						Expect(ready).To(BeFalse())
+						Expect(patches).To(HaveLen(1))
+						Expect(patches).To(HaveKey(restoredBackendPVCName))
+						Expect(patches[restoredBackendPVCName]).To(ContainSubstring(fmt.Sprintf(`"%s":"%s"`, backendstorage.PVCPrefix, vmName)))
+						Expect(patches[restoredBackendPVCName]).ToNot(ContainSubstring(restoreCleanupBackendPVCLabel))
+					})
+
+					It("should be ready once the restored PVC has the backend label", func() {
+						pvc := addRestoredBackendPVC(map[string]string{
+							restoreSourceNameLabel:      vmName,
+							restoreSourceNamespaceLabel: testNamespace,
+							backendstorage.PVCPrefix:    vmName,
+						})
+						k8sClient.Fake.PrependReactor("list", "persistentvolumeclaims", func(action testing.Action) (bool, runtime.Object, error) {
+							return true, &corev1.PersistentVolumeClaimList{Items: []corev1.PersistentVolumeClaim{*pvc}}, nil
+						})
+
+						ready, err := target.reconcileBackendVolume(snapshotVM)
+						Expect(err).ToNot(HaveOccurred())
+						Expect(ready).To(BeTrue())
+						Expect(patches).To(BeEmpty())
+					})
+
+					It("should be ready without adding the backend label for a declarative VirtualMachineState", func() {
+						snapshotVM.Spec.Template.Spec.VirtualMachineState = &kubevirtv1.VirtualMachineStateSpec{
+							VolumeClaimTemplate: &corev1.PersistentVolumeClaimTemplate{},
+						}
+						addRestoredBackendPVC(map[string]string{
+							restoreSourceNameLabel:      vmName,
+							restoreSourceNamespaceLabel: testNamespace,
+						})
+						k8sClient.Fake.PrependReactor("list", "persistentvolumeclaims", func(action testing.Action) (bool, runtime.Object, error) {
+							return true, &corev1.PersistentVolumeClaimList{}, nil
+						})
+
+						ready, err := target.reconcileBackendVolume(snapshotVM)
+						Expect(err).ToNot(HaveOccurred())
+						Expect(ready).To(BeTrue())
+						Expect(patches).To(BeEmpty())
+					})
+				})
+
 				It("is ready for a declarative VirtualMachineState whose original backend PVC has already been garbage-collected", func() {
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.VirtualMachineState = &kubevirtv1.VirtualMachineStateSpec{
 						VolumeClaimTemplate: &corev1.PersistentVolumeClaimTemplate{},
