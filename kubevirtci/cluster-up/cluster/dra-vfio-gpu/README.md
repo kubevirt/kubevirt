@@ -10,7 +10,7 @@ real physical NVIDIA GPUs.
 
 | File | Purpose |
 | ---- | ------- |
-| `setup_nvidia_runtime.sh` | Sourced by `kind/common.sh` before cluster creation: configures `nvidia-container-runtime` for podman (with fallback to default OCI runtime) and appends GPU/host/VFIO `extraMounts` to `kind.yaml` |
+| `setup_nvidia_runtime.sh` | Sourced by `kind/common.sh` during `cluster-up`/`cluster-down`: configures an isolated `nvidia-container-runtime` for podman (never modifying `/etc/nvidia-container-runtime/config.toml`), appends GPU/host/VFIO `extraMounts` to `kind.yaml`, snapshots initial NVIDIA PCI driver bindings, and restores all host state on `cluster-down` |
 | `install_dra_driver_nvidia_gpu.sh` | Invoked by `cluster-up/up.sh`: prepares kind nodes for VFIO (`/sys` rw, `/dev/vfio/vfio`), labels GPU nodes, detects `nvidiaDriverRoot`, installs the Helm chart, and waits for `vfio.gpu.nvidia.com` and VFIO `ResourceSlices` |
 
 ## Prerequisites
@@ -46,6 +46,10 @@ make cluster-up
    labels GPU nodes with `nvidia.com/gpu.present=true`, auto-detects
    `nvidiaDriverRoot`, installs `dra-driver-nvidia-gpu`, and waits until VFIO
    devices are published in `gpu.nvidia.com` `ResourceSlices`.
+3. `make cluster-down` deletes any remaining VMIs and `ResourceClaims` before
+   deleting the cluster, rebinds any NVIDIA GPU left on `vfio-pci` back to its
+   original host driver, and removes the isolated `.dra-vfio-gpu` state
+   directory.
 
 ## Configuration
 
