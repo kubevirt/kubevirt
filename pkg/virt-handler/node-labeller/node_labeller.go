@@ -222,7 +222,7 @@ func (n *NodeLabeller) patchNode(originalNode, node *v1.Node) error {
 		return nil
 	}
 
-	var patchOps []patch.PatchOperation
+	var patchOps []patch.PatchOption
 	if len(originalNode.Labels) == 0 {
 		patchOps = append(patchOps,
 			patch.WithTest("/metadata/labels", originalNode.Labels),
