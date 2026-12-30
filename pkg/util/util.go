@@ -53,16 +53,6 @@ const (
 	VMStateFileCBTOwner = "cbt-owner"
 )
 
-func HasDeclarativeVMState(vmi *v1.VirtualMachineInstance) bool {
-	return HasDeclarativeVMStateSpec(&vmi.Spec)
-}
-
-// HasDeclarativeVMStateSpec is the one shared check, so packages don't end up with different logic.
-func HasDeclarativeVMStateSpec(spec *v1.VirtualMachineInstanceSpec) bool {
-	state := spec.VirtualMachineState
-	return state != nil && (state.VolumeClaimTemplate != nil || state.Source != nil)
-}
-
 func VMStateCanonicalEFIVarsPath() string {
 	return filepath.Join(VMStatePVCMountPath, VMStateDirEFI, VMStateEFIVarsFile)
 }

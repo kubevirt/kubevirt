@@ -158,7 +158,7 @@ func (o OSDomainConfigurator) configureEFI(vmi *v1.VirtualMachineInstance, domai
 }
 
 func nvramPath(vmi *v1.VirtualMachineInstance) string {
-	if util.HasDeclarativeVMState(vmi) {
+	if vmitrait.HasDeclarativeVMState(vmi) {
 		return util.VMStateCanonicalEFIVarsPath()
 	}
 	return filepath.Join(util.PathForNVram(vmi), vmi.Name+"_VARS.fd")

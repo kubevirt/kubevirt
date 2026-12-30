@@ -24,28 +24,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-
-	k8sv1 "k8s.io/api/core/v1"
-
-	v1 "kubevirt.io/api/core/v1"
 )
-
-var _ = Describe("HasDeclarativeVMState", func() {
-	DescribeTable("should report whether the VMI opts into the declarative virtualMachineState API",
-		func(state *v1.VirtualMachineStateSpec, expected bool) {
-			vmi := &v1.VirtualMachineInstance{
-				Spec: v1.VirtualMachineInstanceSpec{
-					VirtualMachineState: state,
-				},
-			}
-			Expect(HasDeclarativeVMState(vmi)).To(Equal(expected))
-		},
-		Entry("VirtualMachineState has a volumeClaimTemplate", &v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, true),
-		Entry("VirtualMachineState has a source", &v1.VirtualMachineStateSpec{Source: &v1.VirtualMachineStateSource{Name: "pvc"}}, true),
-		Entry("VirtualMachineState is empty", &v1.VirtualMachineStateSpec{}, false),
-		Entry("VirtualMachineState is nil", nil, false),
-	)
-})
 
 var _ = Describe("VMState canonical paths", func() {
 	It("VMStateCanonicalEFIVarsPath returns the canonical EFI vars file", func() {

@@ -406,7 +406,7 @@ func withBackendStorage(vmi *v1.VirtualMachineInstance, backendStoragePVCName st
 			})
 		}
 
-		if util.HasDeclarativeVMState(vmi) {
+		if vmitrait.HasDeclarativeVMState(vmi) {
 			// Declarative virtualMachineState mounts the whole PVC, no SubPath.
 			renderer.podVolumeMounts = append(renderer.podVolumeMounts, k8sv1.VolumeMount{
 				Name:      volumeName,
