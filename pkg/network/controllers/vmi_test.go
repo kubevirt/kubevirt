@@ -550,8 +550,8 @@ var _ = Describe("Status Update", func() {
 		)
 
 		pod := newPodFromVMI(vmi, nil)
-		pod.Status.ResourceClaimStatuses = []k8scorev1.PodResourceClaimStatus{
-			{Name: draClaimName, ResourceClaimName: new("generated-dra-claim")},
+		pod.Spec.ResourceClaims = []k8scorev1.PodResourceClaim{
+			{Name: draClaimName, ResourceClaimTemplateName: new("dra-claim-template")},
 		}
 
 		Expect(statusUpdater.Update(vmi, pod)).To(Succeed())
@@ -656,59 +656,71 @@ var _ = Describe("Status Update", func() {
 			draRequest   = "req"
 		)
 
-		It("Should report pod-status for a DRA interface when its claim is present on the pod", func() {
-			vmi := libvmi.New(
-				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(libvmi.NewInterface(draNetName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
-				libvmi.WithNetwork(libvmi.DRANetwork(draNetName, draClaimName, draRequest)),
-			)
+		DescribeTable("Should report pod-status for a DRA interface when its claim is present on the pod",
+			func(podClaim k8scorev1.PodResourceClaim) {
+				vmi := libvmi.New(
+					libvmi.WithNamespace(testNamespace),
+					libvmi.WithInterface(libvmi.NewInterface(draNetName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
+					libvmi.WithNetwork(libvmi.DRANetwork(draNetName, draClaimName, draRequest)),
+				)
 
-			pod := newPodFromVMI(vmi, nil)
-			pod.Status.ResourceClaimStatuses = []k8scorev1.PodResourceClaimStatus{
-				{Name: draClaimName, ResourceClaimName: new("generated-dra-claim")},
-			}
+				pod := newPodFromVMI(vmi, nil)
+				pod.Spec.ResourceClaims = []k8scorev1.PodResourceClaim{podClaim}
 
-			Expect(statusUpdater.Update(vmi, pod)).To(Succeed())
+				Expect(statusUpdater.Update(vmi, pod)).To(Succeed())
 
-			expectedInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
-				{Name: draNetName, InfoSource: vmispec.InfoSourcePodStatus},
-			}
+				expectedInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
+					{Name: draNetName, InfoSource: vmispec.InfoSourcePodStatus},
+				}
 
-			Expect(vmi.Status.Interfaces).To(Equal(expectedInterfacesStatus))
-		})
+				Expect(vmi.Status.Interfaces).To(Equal(expectedInterfacesStatus))
+			},
+			Entry("backed by a ResourceClaimTemplate",
+				k8scorev1.PodResourceClaim{Name: draClaimName, ResourceClaimTemplateName: new("dra-claim-template")},
+			),
+			Entry("backed by a ResourceClaim",
+				k8scorev1.PodResourceClaim{Name: draClaimName, ResourceClaimName: new("dra-claim-object")},
+			),
+		)
 
-		It("Should add pod-status to an existing DRA interface status when its claim is present on the pod", func() {
-			existingInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
-				{Name: draNetName, MAC: "de:ad:00:00:be:ef", InterfaceName: "eth1", InfoSource: vmispec.InfoSourceDomainAndGA},
-			}
+		DescribeTable("Should add pod-status to an existing DRA interface status when its claim is present on the pod",
+			func(podClaim k8scorev1.PodResourceClaim) {
+				existingInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
+					{Name: draNetName, MAC: "de:ad:00:00:be:ef", InterfaceName: "eth1", InfoSource: vmispec.InfoSourceDomainAndGA},
+				}
 
-			vmi := libvmi.New(
-				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(libvmi.NewInterface(draNetName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
-				libvmi.WithNetwork(libvmi.DRANetwork(draNetName, draClaimName, draRequest)),
-				libvmistatus.WithStatus(libvmistatus.New(WithInterfacesStatus(existingInterfacesStatus))),
-			)
+				vmi := libvmi.New(
+					libvmi.WithNamespace(testNamespace),
+					libvmi.WithInterface(libvmi.NewInterface(draNetName, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
+					libvmi.WithNetwork(libvmi.DRANetwork(draNetName, draClaimName, draRequest)),
+					libvmistatus.WithStatus(libvmistatus.New(WithInterfacesStatus(existingInterfacesStatus))),
+				)
 
-			pod := newPodFromVMI(vmi, nil)
-			pod.Status.ResourceClaimStatuses = []k8scorev1.PodResourceClaimStatus{
-				{Name: draClaimName, ResourceClaimName: new("generated-dra-claim")},
-			}
+				pod := newPodFromVMI(vmi, nil)
+				pod.Spec.ResourceClaims = []k8scorev1.PodResourceClaim{podClaim}
 
-			Expect(statusUpdater.Update(vmi, pod)).To(Succeed())
+				Expect(statusUpdater.Update(vmi, pod)).To(Succeed())
 
-			expectedInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
-				{
-					Name:          draNetName,
-					MAC:           "de:ad:00:00:be:ef",
-					InterfaceName: "eth1",
-					InfoSource: vmispec.NewInfoSource(
-						vmispec.InfoSourceDomain, vmispec.InfoSourceGuestAgent, vmispec.InfoSourcePodStatus,
-					),
-				},
-			}
+				expectedInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
+					{
+						Name:          draNetName,
+						MAC:           "de:ad:00:00:be:ef",
+						InterfaceName: "eth1",
+						InfoSource: vmispec.NewInfoSource(
+							vmispec.InfoSourceDomain, vmispec.InfoSourceGuestAgent, vmispec.InfoSourcePodStatus,
+						),
+					},
+				}
 
-			Expect(vmi.Status.Interfaces).To(Equal(expectedInterfacesStatus))
-		})
+				Expect(vmi.Status.Interfaces).To(Equal(expectedInterfacesStatus))
+			},
+			Entry("backed by a ResourceClaimTemplate",
+				k8scorev1.PodResourceClaim{Name: draClaimName, ResourceClaimTemplateName: new("dra-claim-template")},
+			),
+			Entry("backed by a ResourceClaim",
+				k8scorev1.PodResourceClaim{Name: draClaimName, ResourceClaimName: new("dra-claim-object")},
+			),
+		)
 
 		It("Should not report pod-status for a DRA interface when its claim is absent from the pod", func() {
 			existingInterfacesStatus := []v1.VirtualMachineInstanceNetworkInterface{
