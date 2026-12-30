@@ -1648,17 +1648,13 @@ const (
 
 func NewVMI(name string, uid types.UID) *VirtualMachineInstance {
 	return &VirtualMachineInstance{
-		Spec: VirtualMachineInstanceSpec{},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			UID:       uid,
-			Namespace: k8sv1.NamespaceDefault,
-		},
-		Status: VirtualMachineInstanceStatus{},
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: GroupVersion.String(),
-			Kind:       VirtualMachineInstanceGroupVersionKind.Kind,
-		},
+		Spec:       VirtualMachineInstanceSpec{},
+		Name:       name,
+		UID:        uid,
+		Namespace:  k8sv1.NamespaceDefault,
+		Status:     VirtualMachineInstanceStatus{},
+		APIVersion: GroupVersion.String(),
+		Kind:       VirtualMachineInstanceGroupVersionKind.Kind,
 	}
 }
 
@@ -1692,11 +1688,9 @@ func NewVMIReferenceFromName(name string) *VirtualMachineInstance {
 
 func NewVMIReferenceFromNameWithNS(namespace string, name string) *VirtualMachineInstance {
 	vmi := &VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-			SelfLink:  fmt.Sprintf("/apis/%s/namespaces/%s/virtualmachineinstances/%s", GroupVersion.String(), namespace, name),
-		},
+		Name:      name,
+		Namespace: namespace,
+		SelfLink:  fmt.Sprintf("/apis/%s/namespaces/%s/virtualmachineinstances/%s", GroupVersion.String(), namespace, name),
 	}
 	vmi.SetGroupVersionKind(schema.GroupVersionKind{Group: GroupVersion.Group, Kind: "VirtualMachineInstance", Version: GroupVersion.Version})
 	return vmi
@@ -1715,11 +1709,9 @@ type VMISelector struct {
 
 func NewVMReferenceFromNameWithNS(namespace string, name string) *VirtualMachine {
 	vm := &VirtualMachine{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-			SelfLink:  fmt.Sprintf("/apis/%s/namespaces/%s/virtualmachines/%s", GroupVersion.String(), namespace, name),
-		},
+		Name:      name,
+		Namespace: namespace,
+		SelfLink:  fmt.Sprintf("/apis/%s/namespaces/%s/virtualmachines/%s", GroupVersion.String(), namespace, name),
 	}
 	vm.SetGroupVersionKind(schema.GroupVersionKind{Group: GroupVersion.Group, Kind: "VirtualMachine", Version: GroupVersion.Version})
 	return vm
@@ -2053,14 +2045,10 @@ func NewVirtualMachinePreset(name string, selector metav1.LabelSelector) *Virtua
 			Selector: selector,
 			Domain:   &DomainSpec{},
 		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: k8sv1.NamespaceDefault,
-		},
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: GroupVersion.String(),
-			Kind:       VirtualMachineInstancePresetGroupVersionKind.Kind,
-		},
+		Name:       name,
+		Namespace:  k8sv1.NamespaceDefault,
+		APIVersion: GroupVersion.String(),
+		Kind:       VirtualMachineInstancePresetGroupVersionKind.Kind,
 	}
 }
 

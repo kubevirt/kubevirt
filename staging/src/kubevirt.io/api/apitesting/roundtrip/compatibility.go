@@ -20,6 +20,7 @@ import (
 	"bytes"
 	gojson "encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -89,7 +90,7 @@ type CompatibilityTestOptions struct {
 // s and i are string and integer values relevant to the object being populated
 // (for example, the json key containing the object)
 // that can be used when filling the object to make the object content identifiable
-type FillFunc func(s string, i int, obj interface{})
+type FillFunc func(s string, i int, obj any)
 
 type Data struct {
 	Base64Data string `json:"data"`
@@ -174,9 +175,7 @@ func (c *CompatibilityTestOptions) Complete(t *testing.T) *CompatibilityTestOpti
 		c.FilledObjects = map[schema.GroupVersionKind]runtime.Object{}
 	}
 	fillFuncs := defaultFillFuncs()
-	for k, v := range c.FillFuncs {
-		fillFuncs[k] = v
-	}
+	maps.Copy(fillFuncs, c.FillFuncs)
 	for _, gvk := range c.Kinds {
 		if _, ok := c.FilledObjects[gvk]; ok {
 			continue

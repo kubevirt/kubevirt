@@ -31,10 +31,10 @@ import (
 // +genclient
 type VirtualMachineClone struct {
 	metav1.TypeMeta   `json:",inline"`
-	metav1.ObjectMeta `json:"metadata,omitempty"`
+	metav1.ObjectMeta `json:"metadata"`
 
 	Spec   VirtualMachineCloneSpec   `json:"spec" valid:"required"`
-	Status VirtualMachineCloneStatus `json:"status,omitempty"`
+	Status VirtualMachineCloneStatus `json:"status"`
 }
 
 type VirtualMachineCloneTemplateFilters struct {
@@ -78,7 +78,7 @@ type VirtualMachineCloneSpec struct {
 	LabelFilters []string `json:"labelFilters,omitempty"`
 	// For a detailed description, please refer to https://kubevirt.io/user-guide/operations/clone_api/#label-annotation-filters.
 	// +optional
-	Template VirtualMachineCloneTemplateFilters `json:"template,omitempty"`
+	Template VirtualMachineCloneTemplateFilters `json:"template"`
 	// NewMacAddresses manually sets that target interfaces' mac addresses. The key is the interface name and the
 	// value is the new mac address. If this field is not specified, a new MAC address will
 	// be generated automatically, as for any interface that is not included in this map.
@@ -146,11 +146,11 @@ type Condition struct {
 
 	// +optional
 	// +nullable
-	LastProbeTime metav1.Time `json:"lastProbeTime,omitempty"`
+	LastProbeTime metav1.Time `json:"lastProbeTime"`
 
 	// +optional
 	// +nullable
-	LastTransitionTime metav1.Time `json:"lastTransitionTime,omitempty"`
+	LastTransitionTime metav1.Time `json:"lastTransitionTime"`
 
 	// +optional
 	Reason string `json:"reason,omitempty"`
@@ -164,7 +164,7 @@ type Condition struct {
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
 type VirtualMachineCloneList struct {
 	metav1.TypeMeta `json:",inline"`
-	metav1.ListMeta `json:"metadata,omitempty"`
+	metav1.ListMeta `json:"metadata"`
 	// +listType=atomic
 	Items []VirtualMachineClone `json:"items"`
 }

@@ -5,64 +5,61 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-var _true = t(true)
-var _false = t(false)
-
 func SetDefaults_HPETTimer(obj *HPETTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_PITTimer(obj *PITTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_KVMTimer(obj *KVMTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_HypervTimer(obj *HypervTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_RTCTimer(obj *RTCTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_FeatureState(obj *FeatureState) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_SyNICTimer(obj *SyNICTimer) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 
 	if obj.Direct != nil && obj.Direct.Enabled == nil {
-		obj.Direct.Enabled = _true
+		obj.Direct.Enabled = new(true)
 	}
 }
 
 func SetDefaults_FeatureAPIC(obj *FeatureAPIC) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
 func SetDefaults_FeatureVendorID(obj *FeatureVendorID) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
 }
 
@@ -76,7 +73,7 @@ func SetDefaults_DiskDevice(obj *DiskDevice) {
 
 func SetDefaults_CDRomTarget(obj *CDRomTarget) {
 	if obj.ReadOnly == nil {
-		obj.ReadOnly = _true
+		obj.ReadOnly = new(true)
 	}
 	if obj.Tray == "" {
 		obj.Tray = TrayStateClosed
@@ -85,10 +82,10 @@ func SetDefaults_CDRomTarget(obj *CDRomTarget) {
 
 func SetDefaults_FeatureSpinlocks(obj *FeatureSpinlocks) {
 	if obj.Enabled == nil {
-		obj.Enabled = _true
+		obj.Enabled = new(true)
 	}
-	if *obj.Enabled == *_true && obj.Retries == nil {
-		obj.Retries = ui32(4096)
+	if *obj.Enabled == *new(true) && obj.Retries == nil {
+		obj.Retries = new(uint32(4096))
 	}
 }
 
@@ -158,20 +155,16 @@ func SetDefaults_Probe(probe *Probe) {
 
 func DefaultBridgeNetworkInterface() *Interface {
 	iface := &Interface{
-		Name: "default",
-		InterfaceBindingMethod: InterfaceBindingMethod{
-			Bridge: &InterfaceBridge{},
-		},
+		Name:   "default",
+		Bridge: &InterfaceBridge{},
 	}
 	return iface
 }
 
 func DefaultMasqueradeNetworkInterface() *Interface {
 	iface := &Interface{
-		Name: "default",
-		InterfaceBindingMethod: InterfaceBindingMethod{
-			Masquerade: &InterfaceMasquerade{},
-		},
+		Name:       "default",
+		Masquerade: &InterfaceMasquerade{},
 	}
 	return iface
 }
@@ -179,17 +172,7 @@ func DefaultMasqueradeNetworkInterface() *Interface {
 func DefaultPodNetwork() *Network {
 	defaultNet := &Network{
 		Name: "default",
-		NetworkSource: NetworkSource{
-			Pod: &PodNetwork{},
-		},
+		Pod:  &PodNetwork{},
 	}
 	return defaultNet
-}
-
-func t(v bool) *bool {
-	return &v
-}
-
-func ui32(v uint32) *uint32 {
-	return &v
 }
