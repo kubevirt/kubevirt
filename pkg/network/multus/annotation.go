@@ -96,6 +96,53 @@ func GenerateCNIAnnotationFromNameScheme(
 	return string(multusNetworksAnnotation), nil
 }
 
+// GenerateStaleNADAnnotation identifies attachments replaced by the desired
+// networks and generates an annotation to remove them during a merge.
+func GenerateStaleNADAnnotation(
+	vmiNamespace string,
+	vmiSpecNets []v1.Network,
+	podIfaceNamesByNetworkName map[string]string,
+	networkStatuses []networkv1.NetworkStatus,
+) (string, error) {
+	networkStatusesByPodIfaceName := NetworkStatusesByPodIfaceName(networkStatuses)
+	var staleNADNetworkSelectionElements []networkv1.NetworkSelectionElement
+
+	for _, network := range vmispec.FilterMultusNonDefaultNetworks(vmiSpecNets) {
+		podIfaceName := podIfaceNamesByNetworkName[network.Name]
+		if podIfaceName == "" {
+			continue
+		}
+
+		networkStatus, exists := networkStatusesByPodIfaceName[podIfaceName]
+		if !exists || networkStatus.Name == "" {
+			continue
+		}
+
+		staleNAD := NetAttachDefNamespacedName(vmiNamespace, networkStatus.Name)
+		desiredNAD := NetAttachDefNamespacedName(vmiNamespace, network.Multus.NetworkName)
+		if staleNAD == desiredNAD {
+			continue
+		}
+
+		staleNADNetworkSelectionElements = append(staleNADNetworkSelectionElements, networkv1.NetworkSelectionElement{
+			Namespace:        staleNAD.Namespace,
+			Name:             staleNAD.Name,
+			InterfaceRequest: podIfaceName,
+		})
+	}
+
+	if len(staleNADNetworkSelectionElements) == 0 {
+		return "", nil
+	}
+
+	staleNADMultusAnnotation, err := json.Marshal(staleNADNetworkSelectionElements)
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal stale NAD network selection elements: %w", err)
+	}
+
+	return string(staleNADMultusAnnotation), nil
+}
+
 func newAnnotationData(
 	namespace string,
 	interfaces []v1.Interface,
