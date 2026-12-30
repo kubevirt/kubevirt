@@ -23,6 +23,8 @@ import (
 	"fmt"
 
 	v1 "kubevirt.io/api/core/v1"
+
+	"kubevirt.io/kubevirt/pkg/libvmi"
 )
 
 type netClusterConfigurer interface {
@@ -45,14 +47,14 @@ func SetDefaultNetworkInterface(config netClusterConfigurer, spec *v1.VirtualMac
 		if !config.IsBridgeInterfaceOnPodNetworkEnabled() {
 			return fmt.Errorf("bridge interface is not enabled in kubevirt-config")
 		}
-		spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
+		spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithBridgeBinding())}
 	case v1.MasqueradeInterface:
-		spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultMasqueradeNetworkInterface()}
+		spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())}
 	case v1.DeprecatedSlirpInterface:
 		return fmt.Errorf("slirp interface is deprecated as of v1.3")
 	}
 
-	spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+	spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 
 	return nil
 }

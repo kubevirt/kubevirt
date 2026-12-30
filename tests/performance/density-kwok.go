@@ -27,6 +27,7 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
@@ -204,8 +205,8 @@ func createFakeBatchRunningVMWithKWOK(virtClient kubecli.KubevirtClient, vmCount
 
 func newFakeVMISpecWithResources() *v1.VirtualMachineInstance {
 	return libvmifact.NewCirros(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithMemoryRequest("90Mi"),
 		libvmi.WithMemoryLimit("90Mi"),
 		libvmi.WithCPURequest("100m"),

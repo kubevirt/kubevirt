@@ -56,10 +56,10 @@ var _ = Describe("Annotations Generator", func() {
 		It("should generate the Multus networks annotation", func() {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network2Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(libvmi.MultusNetwork(v1.DefaultPodNetwork().Name, defaultNetworkAttachmentDefinitionName)),
+				libvmi.WithNetwork(libvmi.MultusNetwork("default", defaultNetworkAttachmentDefinitionName)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network2Name, networkAttachmentDefinitionName2)),
 			)
@@ -80,9 +80,9 @@ var _ = Describe("Annotations Generator", func() {
 		It("should generate the Multus networks and Multus default network annotations", func() {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(newMultusDefaultPodNetwork(v1.DefaultPodNetwork().Name, defaultNetworkAttachmentDefinitionName)),
+				libvmi.WithNetwork(newMultusDefaultPodNetwork("default", defaultNetworkAttachmentDefinitionName)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 			)
 
@@ -101,11 +101,11 @@ var _ = Describe("Annotations Generator", func() {
 
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(
 					network1Name, libvmi.WithSRIOVBinding(), libvmi.WithMac(customMACAddress),
 				)),
-				libvmi.WithNetwork(libvmi.MultusNetwork(v1.DefaultPodNetwork().Name, defaultNetworkAttachmentDefinitionName)),
+				libvmi.WithNetwork(libvmi.MultusNetwork("default", defaultNetworkAttachmentDefinitionName)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 			)
 
@@ -125,8 +125,8 @@ var _ = Describe("Annotations Generator", func() {
 	Context("Istio annotations", func() {
 		It("should generate Istio annotation when VMI is connected to pod network using masquerade binding", func() {
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 
 			generator := annotations.NewGenerator(stubClusterConfig{})
@@ -178,8 +178,8 @@ var _ = Describe("Annotations Generator", func() {
 			Entry("when VMI is not connected any network", libvmi.New()),
 			Entry("when VMI is connected to pod network and not using masquerade binding",
 				libvmi.New(
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				),
 			),
 		)
@@ -492,8 +492,8 @@ var _ = Describe("Annotations Generator", func() {
 		DescribeTable("Should not generate network attachment annotation", func(podAnnotations map[string]string) {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 
 			pod := newStubVirtLauncherPod(vmi, map[string]string{})
@@ -512,9 +512,9 @@ var _ = Describe("Annotations Generator", func() {
 			func(podAnnotations map[string]string) {
 				vmi := libvmi.New(
 					libvmi.WithNamespace(testNamespace),
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 					libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				)
 
@@ -541,9 +541,9 @@ var _ = Describe("Annotations Generator", func() {
 		It("Should not generate network attachment annotation when all spec interfaces are present in status", func() {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
@@ -570,9 +570,9 @@ var _ = Describe("Annotations Generator", func() {
 			func() {
 				vmi := libvmi.New(
 					libvmi.WithNamespace(testNamespace),
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 					libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				)
 
@@ -590,10 +590,10 @@ var _ = Describe("Annotations Generator", func() {
 			func(podAnnotations map[string]string, expectedMultusAnnotation string) {
 				vmi := libvmi.New(
 					libvmi.WithNamespace(testNamespace),
-					libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 					libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
 					libvmi.WithInterface(libvmi.NewInterface(network2Name, libvmi.WithBridgeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 					libvmi.WithNetwork(libvmi.MultusNetwork(network2Name, networkAttachmentDefinitionName2)),
 				)
@@ -616,10 +616,10 @@ var _ = Describe("Annotations Generator", func() {
 		It("Should generate network attachment annotation when multiple secondary interfaces are hot plugged", func() {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network2Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network2Name, networkAttachmentDefinitionName2)),
 			)
@@ -637,9 +637,9 @@ var _ = Describe("Annotations Generator", func() {
 		It("Should not generate network attachment annotation when an SR-IOV iface is hot plugged", func() {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(network1Name, libvmi.WithSRIOVBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				libvmistatus.WithStatus(libvmistatus.New(
 					libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "default"}),
@@ -661,10 +661,10 @@ var _ = Describe("Annotations Generator", func() {
 			ifaceWithStateAbsent.State = v1.InterfaceStateAbsent
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(ifaceWithStateAbsent),
 				libvmi.WithInterface(libvmi.NewInterface(network2Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network2Name, networkAttachmentDefinitionName2)),
 				libvmistatus.WithStatus(
@@ -699,9 +699,9 @@ var _ = Describe("Annotations Generator", func() {
 			ifaceWithStateAbsent.State = v1.InterfaceStateAbsent
 			vmi := libvmi.New(
 				libvmi.WithNamespace(testNamespace),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(ifaceWithStateAbsent),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(network1Name, networkAttachmentDefinitionName1)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(

@@ -54,8 +54,8 @@ var _ = Describe("Default pod network", func() {
 
 		Expect(vmispec.SetDefaultNetworkInterface(config, &vmi.Spec)).To(Succeed())
 
-		Expect(vmi.Spec.Domain.Devices.Interfaces).To(Equal([]v1.Interface{*v1.DefaultBridgeNetworkInterface()}))
-		Expect(vmi.Spec.Networks).To(Equal([]v1.Network{*v1.DefaultPodNetwork()}))
+		Expect(vmi.Spec.Domain.Devices.Interfaces).To(Equal([]v1.Interface{libvmi.NewInterface("default", libvmi.WithBridgeBinding())}))
+		Expect(vmi.Spec.Networks).To(Equal([]v1.Network{*libvmi.PodNetwork("default")}))
 	},
 		Entry("when AutoattachPodInterface is undefined", libvmi.New()),
 		Entry("when AutoattachPodInterface is true", libvmi.New(libvmi.WithAutoAttachPodInterface(true))),
@@ -66,8 +66,8 @@ var _ = Describe("Default pod network", func() {
 
 		Expect(vmispec.SetDefaultNetworkInterface(config, &vmi.Spec)).To(Succeed())
 
-		Expect(vmi.Spec.Domain.Devices.Interfaces).To(Equal([]v1.Interface{*v1.DefaultMasqueradeNetworkInterface()}))
-		Expect(vmi.Spec.Networks).To(Equal([]v1.Network{*v1.DefaultPodNetwork()}))
+		Expect(vmi.Spec.Domain.Devices.Interfaces).To(Equal([]v1.Interface{libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())}))
+		Expect(vmi.Spec.Networks).To(Equal([]v1.Network{*libvmi.PodNetwork("default")}))
 	},
 		Entry("when AutoattachPodInterface is undefined", libvmi.New()),
 		Entry("when AutoattachPodInterface is true", libvmi.New(libvmi.WithAutoAttachPodInterface(true))),

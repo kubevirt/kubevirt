@@ -218,8 +218,8 @@ func renderVMI(ns string, opts ...libvmi.Option) *v1.VirtualMachineInstance {
 		// This default can be optimized further to 128Mi on certain setups
 		libvmi.WithMemoryRequest("256Mi"),
 		libvmi.WithNamespace(ns),
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	}
 	return libvmi.New(append(defaultOptions, opts...)...)
 }

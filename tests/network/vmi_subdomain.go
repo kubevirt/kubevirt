@@ -167,15 +167,15 @@ var _ = Describe(SIG("Subdomain", func() {
 
 func fedoraMasqueradeVMI(opts ...libvmi.Option) *v1.VirtualMachineInstance {
 	return libvmifact.NewFedora(append([]libvmi.Option{
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	}, opts...)...)
 }
 
 func fedoraBridgeBindingVMI(opts ...libvmi.Option) *v1.VirtualMachineInstance {
 	return libvmifact.NewFedora(append([]libvmi.Option{
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	}, opts...)...)
 }
 

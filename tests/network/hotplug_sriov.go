@@ -82,8 +82,8 @@ var _ = Describe(SIG(" SRIOV nic-hotplug", Serial, decorators.SRIOV, func() {
 		BeforeEach(func() {
 			By("Creating a VM")
 			vmi := libvmifact.NewFedora(
-				libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			hotPluggedVM = libvmi.NewVirtualMachine(vmi, libvmi.WithRunStrategy(v1.RunStrategyAlways))
 			var err error

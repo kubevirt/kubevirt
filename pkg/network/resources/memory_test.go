@@ -52,15 +52,15 @@ var _ = Describe("Network Binding plugin compute resource overhead", func() {
 		Entry("when the VMI does not have NICs and there aren't any registered plugins", libvmi.New(), nil),
 		Entry("when no binding plugin is used on the VMI and there aren't any registered plugins",
 			libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 			nil,
 		),
 		Entry("when no binding plugin is used on the VMI and there are registered plugins",
 			libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 			map[string]v1.InterfaceBindingPlugin{plugin1name: newPlugin(nil)},
 		),
@@ -202,7 +202,7 @@ var _ = Describe("Network Binding plugin compute resource overhead", func() {
 		Entry("when vmi has passt binding",
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface("", libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 			map[string]v1.InterfaceBindingPlugin{},
 			resource.MustParse("250Mi"),
@@ -210,7 +210,7 @@ var _ = Describe("Network Binding plugin compute resource overhead", func() {
 		Entry("when vmi has passt binding and a binding plugin",
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface("", libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithInterface(v1.Interface{Name: iface1name, Binding: &v1.PluginBinding{Name: plugin1name}}),
 				libvmi.WithNetwork(&v1.Network{Name: iface1name}),
 			),

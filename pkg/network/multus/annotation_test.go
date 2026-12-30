@@ -25,6 +25,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/network/multus"
 )
 
@@ -83,7 +84,7 @@ var _ = Describe("Multus annotations", func() {
 			DescribeTable("should parse NetworkAttachmentDefinition name and namespace correctly, given",
 				func(netAttachDefRawName, expectedAnnot string) {
 					vmi := &v1.VirtualMachineInstance{Name: "testvmi", Namespace: "default"}
-					vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+					vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 					vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
 						{Name: "default", Binding: &v1.PluginBinding{Name: "test-binding"}},
 					}

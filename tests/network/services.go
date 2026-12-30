@@ -73,8 +73,8 @@ var _ = Describe(SIG("Services", func() {
 			libnet.SkipWhenClusterNotSupportIpv4()
 
 			inboundVMI = libvmifact.NewAlpineWithTestTooling(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithLabel(selectorLabelKey, selectorLabelValue),
 				libvmi.WithSubdomain("vmi"),
 				libvmi.WithHostname("inbound"),
@@ -155,7 +155,7 @@ var _ = Describe(SIG("Services", func() {
 			networkData := cloudinit.CreateDefaultCloudInitNetworkData()
 			inboundVMI = libvmifact.NewFedora(
 				libvmi.WithInterface(libnet.ConformancePodNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 				libvmi.WithLabel(selectorLabelKey, selectorLabelValue),
 				libvmi.WithSubdomain("vmi"),

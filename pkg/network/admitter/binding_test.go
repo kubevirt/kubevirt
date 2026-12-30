@@ -155,7 +155,7 @@ var _ = Describe("Validating core binding", func() {
 				libvmi.WithMasqueradeBinding(),
 				libvmi.WithMac("02:00:00:00:00:00"),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
@@ -171,7 +171,7 @@ var _ = Describe("Validating core binding", func() {
 	It("should reject a bridge interface on a pod network when it is not permitted", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})

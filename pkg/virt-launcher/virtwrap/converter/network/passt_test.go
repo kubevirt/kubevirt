@@ -54,7 +54,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 			Entry("no corresponding network",
 				libvmi.New(
 					libvmi.WithInterface(libvmi.NewInterface("not-default", libvmi.WithPasstBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmistatus.WithStatus(
 						libvmistatus.New(
 							libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "not-default", PodInterfaceName: "eth0"}),
@@ -65,13 +65,13 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 			Entry("no matching status entry",
 				libvmi.New(
 					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				),
 			),
 			Entry("empty PodInterfaceName in status",
 				libvmi.New(
 					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmistatus.WithStatus(
 						libvmistatus.New(
 							libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "default"}),
@@ -82,9 +82,9 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 			Entry("invalid custom PCI address",
 				libvmi.New(
 					libvmi.WithInterface(libvmi.NewInterface(
-						v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPciAddress("invalid-pci-address"),
+						"default", libvmi.WithPasstBinding(), libvmi.WithPciAddress("invalid-pci-address"),
 					)),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmistatus.WithStatus(
 						libvmistatus.New(
 							libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "default"}),
@@ -98,7 +98,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 			func(iface v1.Interface, expectedDomainIface api.Interface) {
 				vmi := libvmi.New(
 					libvmi.WithInterface(iface),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmistatus.WithStatus(
 						libvmistatus.New(
 							libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: iface.Name, PodInterfaceName: "eth0"}),
@@ -114,14 +114,14 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				Expect(domain.Spec.Devices.Interfaces[0]).To(Equal(expectedDomainIface))
 			},
 			Entry("passt binding",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding()),
+				libvmi.NewInterface("default", libvmi.WithPasstBinding()),
 				newPasstDomainInterface("default", virtioModel,
 					withPasstBackend(),
 					withPasstPortForwardAll(),
 				),
 			),
 			Entry("PCI address",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPciAddress("0000:02:02.0")),
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithPciAddress("0000:02:02.0")),
 				newPasstDomainInterface("default", virtioModel,
 					withPasstBackend(),
 					withPasstPortForwardAll(),
@@ -129,7 +129,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				),
 			),
 			Entry("MAC address",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithMac("02:02:02:02:02:02")),
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithMac("02:02:02:02:02:02")),
 				newPasstDomainInterface("default", virtioModel,
 					withPasstBackend(),
 					withPasstPortForwardAll(),
@@ -137,7 +137,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				),
 			),
 			Entry("ACPI Index",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithACPIIndex(2)),
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithACPIIndex(2)),
 				newPasstDomainInterface("default", virtioModel,
 					withPasstBackend(),
 					withPasstPortForwardAll(),
@@ -145,14 +145,14 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				),
 			),
 			Entry("non virtio model",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithModel("e1000")),
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithModel("e1000")),
 				newPasstDomainInterface("default", "e1000",
 					withPasstBackend(),
 					withPasstPortForwardAll(),
 				),
 			),
 			Entry("tcp ports (should forward tcp ports only)",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithPorts(
 					v1.Port{Protocol: "TCP", Port: 1},
 					v1.Port{Protocol: "TCP", Port: 4},
 				)),
@@ -162,7 +162,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				),
 			),
 			Entry("udp ports (should forward udp ports only)",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithPorts(
 					v1.Port{Protocol: "UDP", Port: 2},
 					v1.Port{Protocol: "UDP", Port: 3},
 				)),
@@ -172,7 +172,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				),
 			),
 			Entry("both tcp and udp ports",
-				libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding(), libvmi.WithPorts(
+				libvmi.NewInterface("default", libvmi.WithPasstBinding(), libvmi.WithPorts(
 					v1.Port{Port: 1},
 					v1.Port{Protocol: "UDP", Port: 2},
 					v1.Port{Protocol: "UDP", Port: 3},
@@ -198,7 +198,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 			Entry("virtio transitional enabled",
 				libvmi.New(
 					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmistatus.WithStatus(
 						libvmistatus.New(
 							libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "default", PodInterfaceName: "eth0"}),
@@ -215,7 +215,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 				libvmi.New(
 					libvmi.WithAnnotation("sidecar.istio.io/inject", "true"),
 					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmistatus.WithStatus(
 						libvmistatus.New(
 							libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "default", PodInterfaceName: "eth0"}),
@@ -237,7 +237,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 					Name:   multusSecondaryNetworkName,
 					Bridge: &v1.InterfaceBridge{},
 				}),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(multusSecondaryNetworkName, nadName)),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
@@ -273,7 +273,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 		It("should set domain interface correctly when executed more than once", func() {
 			vmi := libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmistatus.WithStatus(
 					libvmistatus.New(
 						libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "default", PodInterfaceName: "eth0"}),
@@ -303,7 +303,7 @@ var _ = Describe("Passt Network Domain Configurator", func() {
 		It("should set domain interface source link to the optional one if exists", func() {
 			vmi := libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			vmi.Status.Interfaces = []v1.VirtualMachineInstanceNetworkInterface{
 				{Name: "default", PodInterfaceName: "ovn-udn1"},

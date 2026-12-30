@@ -4880,7 +4880,7 @@ var _ = Describe("VirtualMachine", func() {
 					vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 					Expect(err).NotTo(HaveOccurred())
 					Expect(vmi.Spec.Domain.Devices.Interfaces[0].Model).To(Equal(preference.Spec.Devices.PreferredInterfaceModel))
-					Expect(vmi.Spec.Networks).To(Equal([]v1.Network{*v1.DefaultPodNetwork()}))
+					Expect(vmi.Spec.Networks).To(Equal([]v1.Network{*libvmi.PodNetwork("default")}))
 
 					vm, err = virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 					Expect(err).To(Succeed())
@@ -5121,7 +5121,7 @@ var _ = Describe("VirtualMachine", func() {
 
 				vmi, err := virtFakeClient.KubevirtV1().VirtualMachineInstances(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
 				Expect(err).ToNot(HaveOccurred())
-				Expect(vmi.Spec.Networks).To(ContainElements(*v1.DefaultPodNetwork()))
+				Expect(vmi.Spec.Networks).To(ContainElements(*libvmi.PodNetwork("default")))
 				Expect(vmi.Spec.Domain.Devices.Interfaces).To(ContainElements(gstruct.MatchFields(gstruct.IgnoreExtras,
 					gstruct.Fields{
 						"InterfaceBindingMethod": gstruct.MatchFields(gstruct.IgnoreExtras, field),

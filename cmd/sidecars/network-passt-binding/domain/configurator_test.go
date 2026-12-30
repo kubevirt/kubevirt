@@ -27,6 +27,7 @@ import (
 
 	"kubevirt.io/kubevirt/cmd/sidecars/network-passt-binding/domain"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	domainschema "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
@@ -57,27 +58,27 @@ var _ = Describe("pod network configurator", func() {
 			),
 			Entry("no corresponding iface",
 				[]vmschema.Interface{{Name: "not-default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}},
-				[]vmschema.Network{*vmschema.DefaultPodNetwork()},
+				[]vmschema.Network{*libvmi.PodNetwork("default")},
 				nil,
 			),
 			Entry("interface with no passt binding method",
 				[]vmschema.Interface{{Name: "default", InterfaceBindingMethod: vmschema.InterfaceBindingMethod{Bridge: &vmschema.InterfaceBridge{}}}},
-				[]vmschema.Network{*vmschema.DefaultPodNetwork()},
+				[]vmschema.Network{*libvmi.PodNetwork("default")},
 				[]vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}},
 			),
 			Entry("interface with no passt binding plugin",
 				[]vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "no-passt"}}},
-				[]vmschema.Network{*vmschema.DefaultPodNetwork()},
+				[]vmschema.Network{*libvmi.PodNetwork("default")},
 				[]vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}},
 			),
 			Entry("Interface with no matching status entry",
 				[]vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}},
-				[]vmschema.Network{*vmschema.DefaultPodNetwork()},
+				[]vmschema.Network{*libvmi.PodNetwork("default")},
 				nil,
 			),
 			Entry("Interface with an empty PodInterfaceName",
 				[]vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}},
-				[]vmschema.Network{*vmschema.DefaultPodNetwork()},
+				[]vmschema.Network{*libvmi.PodNetwork("default")},
 				[]vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: ""}},
 			),
 		)
@@ -87,7 +88,7 @@ var _ = Describe("pod network configurator", func() {
 				Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"},
 				PciAddress: "invalid-pci-address",
 			}}
-			networks := []vmschema.Network{*vmschema.DefaultPodNetwork()}
+			networks := []vmschema.Network{*libvmi.PodNetwork("default")}
 			ifaceStatuses := []vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}}
 
 			testMutator, err := domain.NewPasstNetworkConfigurator(
@@ -106,7 +107,7 @@ var _ = Describe("pod network configurator", func() {
 		DescribeTable("should add interface to domain spec given iface with",
 			func(iface *vmschema.Interface, expectedDomainIface *domainschema.Interface) {
 				ifaces := []vmschema.Interface{*iface}
-				networks := []vmschema.Network{*vmschema.DefaultPodNetwork()}
+				networks := []vmschema.Network{*libvmi.PodNetwork("default")}
 				ifaceStatuses := []vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}}
 
 				testMutator, err := domain.NewPasstNetworkConfigurator(
@@ -274,7 +275,7 @@ var _ = Describe("pod network configurator", func() {
 		DescribeTable("should add interface to domain spec given iface given the option",
 			func(opts *domain.NetworkConfiguratorOptions, expectedDomainIface *domainschema.Interface) {
 				ifaces := []vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}}
-				networks := []vmschema.Network{*vmschema.DefaultPodNetwork()}
+				networks := []vmschema.Network{*libvmi.PodNetwork("default")}
 				ifaceStatuses := []vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}}
 
 				testMutator, err := domain.NewPasstNetworkConfigurator(ifaces, networks, ifaceStatuses, "passt-plugin", *opts)
@@ -323,7 +324,7 @@ var _ = Describe("pod network configurator", func() {
 
 		It("should not override other interfaces", func() {
 			networks := []vmschema.Network{
-				*vmschema.DefaultPodNetwork(),
+				*libvmi.PodNetwork("default"),
 				{Name: "secondary", NetworkSource: vmschema.NetworkSource{Multus: &vmschema.MultusNetwork{NetworkName: "sec"}}},
 			}
 			ifaces := []vmschema.Interface{
@@ -364,7 +365,7 @@ var _ = Describe("pod network configurator", func() {
 		})
 
 		It("should set domain interface correctly when executed more than once", func() {
-			networks := []vmschema.Network{*vmschema.DefaultPodNetwork()}
+			networks := []vmschema.Network{*libvmi.PodNetwork("default")}
 			ifaces := []vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}}
 			ifaceStatuses := []vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}}
 
@@ -395,7 +396,7 @@ var _ = Describe("pod network configurator", func() {
 			Expect(testMutator.Mutate(mutatedDomSpec)).To(Equal(mutatedDomSpec))
 		})
 		It("should set domain interface source link to the optional one if exists", func() {
-			networks := []vmschema.Network{*vmschema.DefaultPodNetwork()}
+			networks := []vmschema.Network{*libvmi.PodNetwork("default")}
 			ifaces := []vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}}
 			ifaceStatuses := []vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: "ovn-udn1"}}
 
@@ -428,7 +429,7 @@ var _ = Describe("pod network configurator", func() {
 	Context("should define memoryBacking for vhost-user", func() {
 		var testMutator *domain.PasstNetworkConfigurator
 		BeforeEach(func() {
-			networks := []vmschema.Network{*vmschema.DefaultPodNetwork()}
+			networks := []vmschema.Network{*libvmi.PodNetwork("default")}
 			ifaces := []vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: "passt-plugin"}}}
 			ifaceStatuses := []vmschema.VirtualMachineInstanceNetworkInterface{{Name: "default", PodInterfaceName: defaultPrimaryPodIfaceName}}
 

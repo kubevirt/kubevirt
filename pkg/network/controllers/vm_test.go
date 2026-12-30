@@ -71,24 +71,24 @@ var _ = Describe("VM Network Controller", func() {
 			libvmi.NewVirtualMachine(libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, nadName)),
 			)),
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, nadName)),
 			),
 		),
 		Entry("there is an interface status that does not match a spec interface",
 			libvmi.NewVirtualMachine(libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)),
 			libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmistatus.WithStatus(libvmistatus.New(
 					libvmistatus.WithInterfaceStatus(v1.VirtualMachineInstanceNetworkInterface{Name: "DEFAULT"}),
 				)),
@@ -112,7 +112,7 @@ var _ = Describe("VM Network Controller", func() {
 
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 		vm := libvmi.NewVirtualMachine(vmi.DeepCopy())
 
@@ -134,7 +134,7 @@ var _ = Describe("VM Network Controller", func() {
 		c := controllers.NewVMController(clientset)
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 		vm := libvmi.NewVirtualMachine(vmi.DeepCopy())
 
@@ -178,7 +178,7 @@ var _ = Describe("VM Network Controller", func() {
 		c := controllers.NewVMController(clientset)
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		originalVMI := vmi.DeepCopy()
@@ -225,7 +225,7 @@ var _ = Describe("VM Network Controller", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(secondaryIface),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, nadName)),
 			libvmistatus.WithStatus(
 				libvmistatus.New(
@@ -306,7 +306,7 @@ var _ = Describe("VM Network Controller", func() {
 		unpluggedIface.State = v1.InterfaceStateAbsent
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithInterface(unpluggedIface),
 			libvmi.WithNetwork(libvmi.MultusNetwork("foonet", "foonet-nad")),
 		)
@@ -342,7 +342,7 @@ var _ = Describe("VM Network Controller", func() {
 		unpluggedIface.State = v1.InterfaceStateAbsent
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithInterface(unpluggedIface),
 			libvmi.WithNetwork(libvmi.MultusNetwork("foonet", "foonet-nad")),
 		)
@@ -362,7 +362,7 @@ var _ = Describe("VM Network Controller", func() {
 		c := controllers.NewVMController(clientset)
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithInterface(libvmi.NewInterface("foonet", libvmi.WithBridgeBinding())),
 			libvmi.WithNetwork(libvmi.MultusNetwork("foonet", "foonet-nad")),
 		)
@@ -411,7 +411,7 @@ var _ = Describe("VM Network Controller", func() {
 				State:  fromState,
 				Bridge: &v1.InterfaceBridge{},
 			}),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmistatus.WithStatus(
 				libvmistatus.New(libvmistatus.WithInterfaceStatus(
 					v1.VirtualMachineInstanceNetworkInterface{Name: defaultNetName},
@@ -464,7 +464,7 @@ var _ = Describe("VM Network Controller", func() {
 				State:  v1.InterfaceStateAbsent,
 				Bridge: &v1.InterfaceBridge{},
 			}),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmistatus.WithStatus(
 				libvmistatus.New(libvmistatus.WithInterfaceStatus(
 					v1.VirtualMachineInstanceNetworkInterface{Name: defaultNetName},
@@ -503,7 +503,7 @@ var _ = Describe("VM Network Controller", func() {
 		c := controllers.NewVMController(clientset)
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithInterface(libvmi.NewInterface("foonet", libvmi.WithBridgeBinding())),
 			libvmi.WithNetwork(libvmi.MultusNetwork("foonet", "foonet-nad")),
 			libvmistatus.WithStatus(
@@ -565,7 +565,7 @@ var _ = Describe("VM Network Controller", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(ifaceToDetach),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(netToDetach),
 			libvmistatus.WithStatus(
 				libvmistatus.New(
@@ -621,7 +621,7 @@ var _ = Describe("VM Network Controller", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(netToDetachName, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(netToDetachName, netToDetachNADName)),
 			libvmistatus.WithStatus(
 				libvmistatus.New(
@@ -667,7 +667,7 @@ var _ = Describe("VM Network Controller", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, nadName)),
 			libvmistatus.WithStatus(
 				libvmistatus.New(
@@ -711,7 +711,7 @@ var _ = Describe("VM Network Controller", func() {
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName1, libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName2, libvmi.WithBridgeBinding())),
 			libvmi.WithInterface(libvmi.NewInterface(secondaryNetName3, libvmi.WithBridgeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName1, nadName)),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName2, nadName2)),
 			libvmi.WithNetwork(libvmi.MultusNetwork(secondaryNetName3, nadName3)),
@@ -744,7 +744,7 @@ var _ = Describe("VM Network Controller", func() {
 			libvmi.NewInterface(secondaryNetName3, libvmi.WithBridgeBinding()),
 		}
 		expectedNets := []v1.Network{
-			*v1.DefaultPodNetwork(),
+			*libvmi.PodNetwork("default"),
 			*libvmi.MultusNetwork(secondaryNetName1, updatedNADName1),
 			*libvmi.MultusNetwork(secondaryNetName2, updatedNADName2),
 			*libvmi.MultusNetwork(secondaryNetName3, nadName3),
@@ -766,7 +766,7 @@ var _ = Describe("VM Network Controller", func() {
 		c := controllers.NewVMController(clientset)
 
 		expectedIfaces := []v1.Interface{libvmi.NewInterface(defaultNetName, libvmi.WithMasqueradeBinding())}
-		expectedNets := []v1.Network{*v1.DefaultPodNetwork()}
+		expectedNets := []v1.Network{*libvmi.PodNetwork("default")}
 
 		vmi := libvmi.New(
 			libvmi.WithInterface(expectedIfaces[0]),

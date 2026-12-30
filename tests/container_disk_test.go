@@ -228,8 +228,8 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 
 		It("should boot, live migrate, and login to a VMI using a raw ORAS artifact", func() {
 			vmi := libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithResourceMemory("256Mi"),
 				libvmi.WithContainerDiskAndPullPolicy("rootdisk", flags.OrasTestArtifactImage, k8sv1.PullAlways),
 				libvmi.WithAnnotation(v1.ImageVolumeSkipDigestResolutionAnnotation, "true"),
@@ -293,15 +293,15 @@ var _ = Describe("[rfe_id:588][crit:medium][vendor:cnv-qe@redhat.com][level:comp
 		},
 			Entry("using simple Alpine vmi",
 				libvmifact.NewAlpine(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				),
 				console.LoginToAlpine,
 			),
 			Entry("using Cirros vmi with custom location", decorators.Periodic,
 				libvmifact.NewCirros(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					overrideCustomLocation,
 				),
 				console.LoginToCirros,
@@ -321,8 +321,8 @@ func overrideCustomLocation(vmi *v1.VirtualMachineInstance) {
 
 func newAlpineWithKernelBoot() *v1.VirtualMachineInstance {
 	vmi := libvmifact.NewAlpine(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 	utils.AddKernelBootToVMI(vmi)
 	return vmi

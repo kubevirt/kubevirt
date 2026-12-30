@@ -253,7 +253,7 @@ var _ = Describe("[Sysprep][sig-compute]Syspreped VirtualMachineInstance", Seria
 		Expect(err).ToNot(HaveOccurred())
 
 		windowsVMI = libvmi.New(libvmi.WithInterface(e1000DefaultInterface()),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithTerminationGracePeriod(0),
 			libvmi.WithCPUCount(2, 0, 0),
 			libvmi.WithEphemeralPersistentVolumeClaim(windowsSealedDisk, diskWindowsSysprep),

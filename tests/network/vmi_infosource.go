@@ -86,7 +86,7 @@ var _ = Describe(SIG("Infosource", func() {
 					libvmi.WithBridgeBinding(),
 					libvmi.WithMac(primaryInterfaceMac),
 				)),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithInterface(libvmi.NewInterface(
 					secondaryNetwork1.Name,
 					libvmi.WithBridgeBinding(),

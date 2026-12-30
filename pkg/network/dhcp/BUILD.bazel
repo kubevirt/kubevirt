@@ -36,6 +36,7 @@ go_test(
     race = "on",
     deps = [
         "//pkg/ephemeral-disk-utils:go_default_library",
+        "//pkg/libvmi:go_default_library",
         "//pkg/network/cache:go_default_library",
         "//pkg/network/driver:go_default_library",
         "//pkg/network/link:go_default_library",

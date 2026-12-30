@@ -71,8 +71,8 @@ var _ = Describe("[sig-compute]Dry-Run requests", decorators.SigCompute, decorat
 		BeforeEach(func() {
 			vmi = libvmifact.NewGuestless(
 				libvmi.WithNamespace(testsuite.GetTestNamespace(nil)),
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 		})
 
@@ -233,8 +233,8 @@ var _ = Describe("[sig-compute]Dry-Run requests", decorators.SigCompute, decorat
 
 		BeforeEach(func() {
 			vmi := libvmifact.NewGuestless(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			vmi, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(vmi)).Create(context.Background(), vmi, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
@@ -721,8 +721,8 @@ func newVMIPreset(name, labelKey, labelValue string) *v1.VirtualMachineInstanceP
 
 func newVMIReplicaSet(name string) *v1.VirtualMachineInstanceReplicaSet {
 	vmi := libvmifact.NewGuestless(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 
 	return &v1.VirtualMachineInstanceReplicaSet{

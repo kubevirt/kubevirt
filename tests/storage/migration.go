@@ -172,8 +172,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 		createVMWithDV := func(dv *cdiv1.DataVolume, volName string) *virtv1.VirtualMachine {
 			vmi := libvmi.New(
 				libvmi.WithNamespace(ns),
-				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithMemoryRequest("128Mi"),
 				libvmi.WithDataVolume(volName, dv.Name),
 				libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
@@ -283,8 +283,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				dv := createDV()
 				vmi := libvmi.New(
 					libvmi.WithNamespace(ns),
-					libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithMemoryRequest("128Mi"),
 					libvmi.WithDataVolume(volName, dv.Name),
 					libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
@@ -396,8 +396,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			Expect(err).ToNot(HaveOccurred())
 			vmi := libvmi.New(
 				libvmi.WithNamespace(ns),
-				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithMemoryRequest("256Mi"),
 				libvmi.WithDataVolume(volName, srcDV.Name),
 			)
@@ -616,8 +616,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			libstorage.CreateBlankFSDataVolume(destPVC, ns, size, nil)
 			vmi := libvmifact.NewAlpine(
 				libvmi.WithNamespace(ns),
-				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithMemoryRequest("128Mi"),
 				libvmi.WithDataVolume(volName, srcPVC),
 			)
@@ -713,8 +713,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			destDV := createBlankDV(virtClient, ns, size)
 			vmi := libvmi.New(
 				libvmi.WithNamespace(ns),
-				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithMemoryRequest("128Mi"),
 				libvmi.WithDataVolume(volName, dv1.Name),
 				libvmi.WithDataVolume("vol1", dv2.Name),
@@ -852,8 +852,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			createAndStartVM := func(dv *cdiv1.DataVolume) *virtv1.VirtualMachine {
 				vmi := libvmi.New(
 					libvmi.WithNamespace(ns),
-					libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithMemoryRequest("128Mi"),
 					libvmi.WithDataVolume(volName, dv.Name),
 					libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
@@ -970,8 +970,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 			dv := createBlankDV(virtClient, ns, "1Gi")
 			vmi := libvmifact.NewAlpine(
 				libvmi.WithNamespace(ns),
-				libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			vm := libvmi.NewVirtualMachine(vmi,
 				libvmi.WithRunStrategy(virtv1.RunStrategyAlways),
@@ -1107,8 +1107,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				dv := createBlankDV(virtClient, ns, "2G")
 				vmi := libvmifact.NewAlpineWithTestTooling(
 					libvmi.WithNamespace(ns),
-					libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				)
 				vm := libvmi.NewVirtualMachine(vmi,
 					libvmi.WithRunStrategy(virtv1.RunStrategyAlways),
@@ -1160,8 +1160,8 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				)
 				vmi := libvmi.New(
 					libvmi.WithNamespace(ns),
-					libvmi.WithInterface(libvmi.NewInterface(virtv1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(virtv1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					// CPU manager clashes with hotplugging close to boot time, overriding the allowed hotplug volume
 					// For testing purposes, we're okay with using guaranteed QoS, which ensures CPU set gets set on boot
 					// But really this is a bug in the way that our allowed device list could get overriden

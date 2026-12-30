@@ -375,8 +375,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 	Context("with probes given", func() {
 		It("should reject probes with no probe action configured", func() {
 			vmi := newBaseVmi(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				withReadinessProbe(&v1.Probe{InitialDelaySeconds: 2}),
 				withLivenessProbe(&v1.Probe{InitialDelaySeconds: 2}),
 			)
@@ -390,8 +390,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 		It("should reject probes with more than one action per probe configured", func() {
 			vmi := newBaseVmi(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				withReadinessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
 					HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
@@ -416,8 +416,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 		It("should accept properly configured readiness and liveness probes", func() {
 			vmi := newBaseVmi(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				withReadinessProbe(&v1.Probe{
 					InitialDelaySeconds: 2,
 					TCPSocket:           &k8sv1.TCPSocketAction{Host: "lal", Port: intstr.Parse("80")},
@@ -1736,8 +1736,8 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 				InitialDelaySeconds: 2,
 				HTTPGet:             &k8sv1.HTTPGetAction{Host: "test", Port: intstr.Parse("80")},
 			}
-			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{*v1.DefaultBridgeNetworkInterface()}
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{libvmi.NewInterface("default", libvmi.WithBridgeBinding())}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
@@ -3021,7 +3021,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 
 		It("should reject when there are bootable NICs", func() {
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 			bootOrder := uint(1)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
 				{Name: vmi.Spec.Networks[0].Name, BootOrder: &bootOrder, Masquerade: &v1.InterfaceMasquerade{}},
@@ -3199,7 +3199,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 
 		It("should reject when there are bootable NICs", func() {
-			vmi.Spec.Networks = []v1.Network{*v1.DefaultPodNetwork()}
+			vmi.Spec.Networks = []v1.Network{*libvmi.PodNetwork("default")}
 			bootOrder := uint(1)
 			vmi.Spec.Domain.Devices.Interfaces = []v1.Interface{
 				{Name: vmi.Spec.Networks[0].Name, BootOrder: &bootOrder, Masquerade: &v1.InterfaceMasquerade{}},

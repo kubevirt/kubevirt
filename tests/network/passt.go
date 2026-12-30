@@ -60,13 +60,13 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 		const testMACAddr = "02:02:02:02:02:02"
 		const testPCIAddr = "0000:01:00.0"
 		vmi := libvmifact.NewAlpineWithTestTooling(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name,
+			libvmi.WithInterface(libvmi.NewInterface("default",
 				libvmi.WithPasstBinding(),
 				libvmi.WithMac(testMACAddr),
 				libvmi.WithPorts(v1.Port{Port: 1234, Protocol: "TCP"}),
 				libvmi.WithPciAddress(testPCIAddr),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 
 		namespace := testsuite.GetTestNamespace(nil)
@@ -97,7 +97,7 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 
 			clientVMI = libvmifact.NewAlpineWithTestTooling(
 				withPasstInterfaceWithPort(),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			clientVMI, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
 				context.Background(), clientVMI, metav1.CreateOptions{},
@@ -105,8 +105,8 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 			Expect(err).ToNot(HaveOccurred())
 
 			serverVMI = libvmifact.NewAlpineWithTestTooling(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			serverVMI, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
 				context.Background(), serverVMI, metav1.CreateOptions{},
@@ -168,14 +168,14 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 
 			By("Starting server VMI")
 			serverVMI = libvmifact.NewFedora(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name,
+				libvmi.WithInterface(libvmi.NewInterface("default",
 					libvmi.WithPasstBinding(),
 					libvmi.WithPorts(
 						v1.Port{Port: udpPortForIPv4, Protocol: "UDP"},
 						v1.Port{Port: udpPortForIPv6, Protocol: "UDP"},
 					),
 				)),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			serverVMI, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
 				context.Background(), serverVMI, metav1.CreateOptions{},
@@ -184,8 +184,8 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 
 			By("Starting client VMI")
 			clientVMI = libvmifact.NewFedora(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			clientVMI, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
 				context.Background(), clientVMI, metav1.CreateOptions{},
@@ -226,7 +226,7 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 		BeforeAll(func() {
 			vmi = libvmifact.NewAlpineWithTestTooling(
 				withPasstInterfaceWithPort(),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			namespace := testsuite.GetTestNamespace(nil)
 			vmi, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
@@ -333,7 +333,7 @@ var _ = Describe(SIG(" VirtualMachineInstance with passt network binding", func(
 )
 
 func withPasstInterfaceWithPort() libvmi.Option {
-	return libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name,
+	return libvmi.WithInterface(libvmi.NewInterface("default",
 		libvmi.WithPasstBinding(),
 		libvmi.WithPorts(v1.Port{Port: 1234, Protocol: "TCP"}),
 	))
@@ -360,8 +360,8 @@ func startPasstVMI() *v1.VirtualMachineInstance {
 	)
 	ExpectWithOffset(1, err).ToNot(HaveOccurred())
 	vmi := libvmifact.NewFedora(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithCloudInitNoCloud(libvmici.WithNoCloudNetworkData(networkData)),
 	)
 	namespace := testsuite.GetTestNamespace(nil)
@@ -377,7 +377,7 @@ func createClientServerPasstVMIsWithTCPServer(tcpPort int) (client, server *v1.V
 
 	clientVMI := libvmifact.NewAlpineWithTestTooling(
 		withPasstInterfaceWithPort(),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 	clientVMI, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
 		context.Background(), clientVMI, metav1.CreateOptions{},
@@ -387,11 +387,11 @@ func createClientServerPasstVMIsWithTCPServer(tcpPort int) (client, server *v1.V
 	}
 
 	serverVMI := libvmifact.NewAlpineWithTestTooling(
-		libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name,
+		libvmi.WithInterface(libvmi.NewInterface("default",
 			libvmi.WithPasstBinding(),
 			libvmi.WithPorts(v1.Port{Name: "http", Port: int32(tcpPort), Protocol: "TCP"}), //nolint:gosec // tcpPort is a test constant
 		)),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 	)
 	serverVMI, err = kubevirt.Client().VirtualMachineInstance(namespace).Create(
 		context.Background(), serverVMI, metav1.CreateOptions{},

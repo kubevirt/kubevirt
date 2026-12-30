@@ -32,6 +32,7 @@ import (
 	expect "github.com/google/goexpect"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
 	v1 "kubevirt.io/api/core/v1"
 
 	kvcorev1 "kubevirt.io/client-go/kubevirt/typed/core/v1"
@@ -115,8 +116,8 @@ var _ = Describe("[sig-compute]VSOCK", decorators.SigCompute, decorators.VSOCK, 
 
 	DescribeTable("communicating with VMI via VSOCK", func(useTLS bool) {
 		vmi := libvmifact.NewFedora(
-			libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			libvmi.WithAutoattachVSOCK(true),
 		)
 		vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())

@@ -139,7 +139,7 @@ var _ = Describe("render", func() {
 				libvmi.WithNamespace("default"),
 				libvmi.WithName("plugvm"),
 				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithInterface(libvmi.NewInterface("net1", libvmi.WithBindingPlugin(v1.PluginBinding{Name: "custom"}))),
 				libvmi.WithNetwork(&v1.Network{
 					Name: "net1",
@@ -181,7 +181,7 @@ var _ = Describe("render", func() {
 				libvmi.WithNamespace("default"),
 				libvmi.WithName("multinet"),
 				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithInterface(libvmi.NewInterface("net1", libvmi.WithBridgeBinding())),
 				libvmi.WithNetwork(&v1.Network{
 					Name: "net1",

@@ -40,7 +40,7 @@ var _ = Describe("Validate discontinued bindings", func() {
 					Name:                   "default",
 					InterfaceBindingMethod: interfaceBindingMethod,
 				}),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 
 			validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})

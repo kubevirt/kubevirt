@@ -68,7 +68,7 @@ var _ = Describe("SetupPodNetworkPhase2", func() {
 			domain := domainWithDefaultInterface()
 			configurator := launcher.NewVMNetworkConfigurator(vmi, nil,
 				launcher.WithNetworkHandler(newStubNetworkHandler(podIfaceName)),
-				launcher.WithDomainAttachments(map[string]string{v1.DefaultPodNetwork().Name: string(v1.Tap)}),
+				launcher.WithDomainAttachments(map[string]string{"default": string(v1.Tap)}),
 				launcher.WithDHCPConfiguratorFactory(dhcpFactory),
 			)
 
@@ -82,22 +82,22 @@ var _ = Describe("SetupPodNetworkPhase2", func() {
 		},
 		Entry("bridge", libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding(),
+				"default", libvmi.WithBridgeBinding(),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		), stubDHCPFactory(&stubDHCPConfigurator{})),
 		Entry("masquerade", libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+				"default", libvmi.WithMasqueradeBinding(),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		), stubDHCPFactory(&stubDHCPConfigurator{})),
 		Entry("macvtap", libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name,
+				"default",
 				libvmi.WithBindingPlugin(v1.PluginBinding{Name: "macvtap"}),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		), nil),
 	)
 
@@ -105,10 +105,10 @@ var _ = Describe("SetupPodNetworkPhase2", func() {
 		func(addrs4, addrs6 []netlink.Addr, expectedIPs []api.InterfaceIP) {
 			vmi := libvmi.New(
 				libvmi.WithInterface(libvmi.NewInterface(
-					v1.DefaultPodNetwork().Name,
+					"default",
 					libvmi.WithPasstBinding(),
 				)),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			)
 			domain := domainWithPasstInterface()
 
@@ -164,7 +164,7 @@ var _ = Describe("SetupPodNetworkPhase2", func() {
 		func(vmi *v1.VirtualMachineInstance) {
 			configurator := launcher.NewVMNetworkConfigurator(vmi, nil,
 				launcher.WithNetworkHandler(newStubNetworkHandler(podIfaceName)),
-				launcher.WithDomainAttachments(map[string]string{v1.DefaultPodNetwork().Name: string(v1.Tap)}),
+				launcher.WithDomainAttachments(map[string]string{"default": string(v1.Tap)}),
 				launcher.WithDHCPConfiguratorFactory(stubDHCPFactory(&stubDHCPConfigurator{
 					ensureErr: fmt.Errorf("DHCP start failure"),
 				})),
@@ -176,15 +176,15 @@ var _ = Describe("SetupPodNetworkPhase2", func() {
 		},
 		Entry("bridge", libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name, libvmi.WithBridgeBinding(),
+				"default", libvmi.WithBridgeBinding(),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)),
 		Entry("masquerade", libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding(),
+				"default", libvmi.WithMasqueradeBinding(),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)),
 	)
 })
@@ -222,7 +222,7 @@ func domainWithPasstInterface() *api.Domain {
 	domain.Spec.Devices.Interfaces = []api.Interface{{
 		Model: &api.Model{Type: v1.VirtIO},
 		Type:  "vhostuser",
-		Alias: api.NewUserDefinedAlias(v1.DefaultPodNetwork().Name),
+		Alias: api.NewUserDefinedAlias("default"),
 	}}
 	return domain
 }
@@ -232,7 +232,7 @@ func domainWithDefaultInterface() *api.Domain {
 	domain.Spec.Devices.Interfaces = []api.Interface{{
 		Model: &api.Model{Type: v1.VirtIO},
 		Type:  "ethernet",
-		Alias: api.NewUserDefinedAlias(v1.DefaultPodNetwork().Name),
+		Alias: api.NewUserDefinedAlias("default"),
 	}}
 	return domain
 }

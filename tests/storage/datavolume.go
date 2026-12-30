@@ -391,8 +391,8 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 				By("requiring a VM with 2 DataVolumes")
 				vmi := libvmi.New(
 					libvmi.WithMemoryRequest("128Mi"),
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 					libvmi.WithDataVolume(dataVolume1.Name, dataVolume1.Name),
 					libvmi.WithDataVolume(dataVolume2.Name, dataVolume2.Name),
 					libvmi.WithNamespace(testsuite.GetTestNamespace(nil)),

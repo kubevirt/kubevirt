@@ -30,6 +30,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	"kubevirt.io/kubevirt/pkg/network/cache"
 	netdriver "kubevirt.io/kubevirt/pkg/network/driver"
 )
@@ -110,7 +111,7 @@ var _ = Describe("Masquerade DHCP configurator", func() {
 		}
 
 		BeforeEach(func() {
-			vmiSpecNetwork = v1.DefaultPodNetwork()
+			vmiSpecNetwork = libvmi.PodNetwork("default")
 			vmiSpecIface = &v1.Interface{Name: "default", Masquerade: &v1.InterfaceMasquerade{}}
 			ifaceName = "eth0"
 			subdomain = "subdomain"

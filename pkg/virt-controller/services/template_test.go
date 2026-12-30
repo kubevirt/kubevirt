@@ -44,6 +44,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/tools/cache"
+
 	v1 "kubevirt.io/api/core/v1"
 	exportv1 "kubevirt.io/api/export/v1"
 	"kubevirt.io/client-go/api"
@@ -5445,7 +5446,7 @@ var _ = Describe("Template", func() {
 				Entry("1 RWX DV disk",
 					libvmi.New(
 						libvmi.WithNamespace("default"),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithMemoryRequest("128Mi"),
 						libvmi.WithDataVolume("disk0", "dv-disk0"),
 					),
@@ -5455,7 +5456,7 @@ var _ = Describe("Template", func() {
 				Entry("1 RWX PVC disk",
 					libvmi.New(
 						libvmi.WithNamespace("default"),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithMemoryRequest("128Mi"),
 						libvmi.WithPersistentVolumeClaim("disk0", "dv-disk0"),
 					),
@@ -5465,7 +5466,7 @@ var _ = Describe("Template", func() {
 				Entry("Mixture of RWX/RWO DV disks",
 					libvmi.New(
 						libvmi.WithNamespace("default"),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithMemoryRequest("128Mi"),
 						libvmi.WithDataVolume("disk0", "dv-disk0"),
 						libvmi.WithDataVolume("disk1", "dv-disk1"),
@@ -5479,7 +5480,7 @@ var _ = Describe("Template", func() {
 				Entry("Mixture of RWX/RWO PVC disks",
 					libvmi.New(
 						libvmi.WithNamespace("default"),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithMemoryRequest("128Mi"),
 						libvmi.WithPersistentVolumeClaim("disk0", "dv-disk0"),
 						libvmi.WithPersistentVolumeClaim("disk1", "dv-disk1"),
@@ -5493,7 +5494,7 @@ var _ = Describe("Template", func() {
 				Entry("1 RWO DV disk",
 					libvmi.New(
 						libvmi.WithNamespace("default"),
-						libvmi.WithNetwork(v1.DefaultPodNetwork()),
+						libvmi.WithNetwork(libvmi.PodNetwork("default")),
 						libvmi.WithMemoryRequest("128Mi"),
 						libvmi.WithDataVolume("disk0", "dv-disk0"),
 					),
@@ -6063,8 +6064,8 @@ var _ = Describe("Template", func() {
 		})
 		It("has no downward-api for network-info when missing supported network-binding", func() {
 			vmi := libvmi.New(libvmi.WithNamespace("default"),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithNetwork(libvmi.MultusNetwork("network1", "default/default")),
 				libvmi.WithInterface(libvmi.NewInterface("network1", libvmi.WithBindingPlugin(v1.PluginBinding{Name: noDeviceInfoPlugin}))),
 			)

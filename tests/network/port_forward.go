@@ -168,9 +168,9 @@ func killPortForwardCommand(portForwardCmd *exec.Cmd) error {
 
 func createAlpineVMIWithPortsAndBlockUntilReady(virtClient kubecli.KubevirtClient, ports []v1.Port) *v1.VirtualMachineInstance {
 	vmi := libvmifact.NewAlpineWithTestTooling(
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		libvmi.WithInterface(libvmi.NewInterface(
-			v1.DefaultPodNetwork().Name,
+			"default",
 			libvmi.WithMasqueradeBinding(),
 			libvmi.WithPorts(ports...),
 		)),

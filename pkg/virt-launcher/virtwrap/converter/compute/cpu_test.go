@@ -314,7 +314,7 @@ var _ = Describe("CPU Domain Configurator", func() {
 			),
 			Entry("passt without explicit NUMA",
 				libvmi.New(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithPasstBinding())),
 					libvmi.WithMemoryRequest("64Mi"),
 				),
 				&api.CPUTopology{Sockets: 1, Cores: 1, Threads: 1},

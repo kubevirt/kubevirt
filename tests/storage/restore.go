@@ -282,8 +282,8 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 		BeforeEach(func() {
 			vm = libvmi.NewVirtualMachine(
 				libvmifact.NewAlpine(
-					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				))
 			vm.Labels = map[string]string{
 				"kubevirt.io/dummy-webhook-identifier": vm.Name,
@@ -1355,8 +1355,8 @@ var _ = Describe(SIG("VirtualMachineRestore Tests", func() {
 					libvmi.NewVirtualMachine(
 						libvmifact.NewAlpineWithTestTooling(
 							libvmi.WithNamespace(testsuite.GetTestNamespace(nil)),
-							libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-							libvmi.WithNetwork(v1.DefaultPodNetwork()),
+							libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+							libvmi.WithNetwork(libvmi.PodNetwork("default")),
 							libvmi.WithDataVolume("blank", dv.Name),
 						),
 						libvmi.WithDataVolumeTemplate(dv),

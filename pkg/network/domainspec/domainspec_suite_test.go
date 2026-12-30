@@ -36,8 +36,8 @@ func newVMIMasqueradeInterface(namespace, vmiName string) *v1.VirtualMachineInst
 	return libvmi.New(
 		libvmi.WithNamespace(namespace),
 		libvmi.WithName(vmiName),
-		libvmi.WithNetwork(v1.DefaultPodNetwork()),
-		libvmi.WithInterface(*v1.DefaultMasqueradeNetworkInterface()),
+		libvmi.WithNetwork(libvmi.PodNetwork("default")),
+		libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
 	)
 }
 

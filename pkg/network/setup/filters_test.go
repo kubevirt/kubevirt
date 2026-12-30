@@ -40,13 +40,13 @@ var _ = Describe("Network setup filters", func() {
 			absentIface.State = v1.InterfaceStateAbsent
 
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(absentIface),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(absentNetName, "somenad")),
 			)
 
-			Expect(network.FilterNetsForVMStartup(vmi)).To(Equal([]v1.Network{*v1.DefaultPodNetwork()}))
+			Expect(network.FilterNetsForVMStartup(vmi)).To(Equal([]v1.Network{*libvmi.PodNetwork("default")}))
 		})
 	})
 
@@ -67,9 +67,9 @@ var _ = Describe("Network setup filters", func() {
 
 		It("Should return an empty list when interface status is not reported", func() {
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(net1Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net1Name, nad1Name)),
 			)
 
@@ -78,10 +78,10 @@ var _ = Describe("Network setup filters", func() {
 
 		It("Should return an empty list when there are no networks to hot plug/unplug", func() {
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(net1Name, libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(net2Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net1Name, nad1Name)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net2Name, nad2Name)),
 				libvmistatus.WithStatus(
@@ -108,10 +108,10 @@ var _ = Describe("Network setup filters", func() {
 		It("Should return a network to hotplug when the interface exists in pod but not in the domain", func() {
 			multusAndDomainInfoSource := vmispec.NewInfoSource(vmispec.InfoSourceMultusStatus, vmispec.InfoSourceDomain)
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(net1Name, libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(libvmi.NewInterface(net2Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net1Name, nad1Name)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net2Name, nad2Name)),
 				libvmistatus.WithStatus(
@@ -143,10 +143,10 @@ var _ = Describe("Network setup filters", func() {
 			absentIface2.State = v1.InterfaceStateAbsent
 
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(absentIface1),
 				libvmi.WithInterface(absentIface2),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net1Name, nad1Name)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net2Name, nad2Name)),
 				libvmistatus.WithStatus(
@@ -175,10 +175,10 @@ var _ = Describe("Network setup filters", func() {
 			absentIface.State = v1.InterfaceStateAbsent
 
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(absentIface),
 				libvmi.WithInterface(libvmi.NewInterface(net2Name, libvmi.WithBridgeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net1Name, nad1Name)),
 				libvmi.WithNetwork(libvmi.MultusNetwork(net2Name, nad2Name)),
 				libvmistatus.WithStatus(
@@ -213,15 +213,15 @@ var _ = Describe("Network setup filters", func() {
 			absentIface.State = v1.InterfaceStateAbsent
 
 			vmi := libvmi.New(
-				libvmi.WithInterface(*v1.DefaultBridgeNetworkInterface()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithBridgeBinding())),
 				libvmi.WithInterface(absentIface),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 				libvmi.WithNetwork(libvmi.MultusNetwork(absentNetName, "somenad")),
 			)
 
 			Expect(network.FilterNetsForMigrationTarget(vmi)).To(Equal(
 				[]v1.Network{
-					*v1.DefaultPodNetwork(),
+					*libvmi.PodNetwork("default"),
 					*libvmi.MultusNetwork(absentNetName, "somenad"),
 				},
 			))

@@ -83,10 +83,10 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, func() {
 
 		clientVMI := libvmifact.NewAlpineWithTestTooling(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name,
+				"default",
 				libvmi.WithMasqueradeBinding(),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 		clientVMI, err := virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
 			context.Background(), clientVMI, metav1.CreateOptions{},
@@ -95,11 +95,11 @@ var _ = Describe(SIG("VM with port ranges", decorators.PortRanges, func() {
 
 		serverVMI := libvmifact.NewAlpineWithTestTooling(
 			libvmi.WithInterface(libvmi.NewInterface(
-				v1.DefaultPodNetwork().Name,
+				"default",
 				libvmi.WithMasqueradeBinding(),
 				libvmi.WithPortRanges(portRanges...),
 			)),
-			libvmi.WithNetwork(v1.DefaultPodNetwork()),
+			libvmi.WithNetwork(libvmi.PodNetwork("default")),
 		)
 		serverVMI, err = virtClient.VirtualMachineInstance(testsuite.GetTestNamespace(nil)).Create(
 			context.Background(), serverVMI, metav1.CreateOptions{},

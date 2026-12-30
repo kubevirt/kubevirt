@@ -78,9 +78,9 @@ var _ = Describe("Network Domain Configurator", func() {
 			"when an interface using a non-tap binding plugin is specified",
 			libvmi.New(
 				libvmi.WithInterface(
-					libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithBindingPlugin(v1.PluginBinding{Name: "passt"})),
+					libvmi.NewInterface("default", libvmi.WithBindingPlugin(v1.PluginBinding{Name: "passt"})),
 				),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 			nil,
 		),
@@ -122,8 +122,8 @@ var _ = Describe("Network Domain Configurator", func() {
 		Entry(
 			"when a primary interface is specified",
 			libvmi.New(
-				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
-				libvmi.WithNetwork(v1.DefaultPodNetwork()),
+				libvmi.WithInterface(libvmi.NewInterface("default", libvmi.WithMasqueradeBinding())),
+				libvmi.WithNetwork(libvmi.PodNetwork("default")),
 			),
 		),
 		Entry(

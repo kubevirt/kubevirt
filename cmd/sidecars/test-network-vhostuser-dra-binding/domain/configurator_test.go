@@ -28,6 +28,7 @@ import (
 	vmschema "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/cmd/sidecars/test-network-vhostuser-dra-binding/domain"
+	"kubevirt.io/kubevirt/pkg/libvmi"
 	api "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
@@ -64,7 +65,7 @@ var _ = Describe("vhostuser network configurator", func() {
 			},
 			Entry("no DRA network",
 				[]vmschema.Interface{{Name: "default", Binding: &vmschema.PluginBinding{Name: bindingPluginName}}},
-				[]vmschema.Network{*vmschema.DefaultPodNetwork()},
+				[]vmschema.Network{*libvmi.PodNetwork("default")},
 			),
 			Entry("no corresponding iface",
 				[]vmschema.Interface{{Name: "not-default", Binding: &vmschema.PluginBinding{Name: bindingPluginName}}},
