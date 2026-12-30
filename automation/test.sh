@@ -319,7 +319,7 @@ if [ ! -d "kubevirtci/cluster-up/cluster/$KUBEVIRT_PROVIDER" ]; then
   exit 1
 fi
 
-if [[ $TARGET =~ vgpu.* ]]; then
+if [[ $TARGET =~ vgpu.* || $TARGET =~ sig-compute-dra-vfio-gpu ]]; then
   export KUBEVIRT_NUM_NODES=1
 else
   export KUBEVIRT_NUM_NODES=${KUBEVIRT_NUM_NODES:-2}
