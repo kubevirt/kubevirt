@@ -1,4 +1,22 @@
-package lookup
+/*
+This file is part of the KubeVirt project
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Copyright The KubeVirt Authors.
+*/
+
+package lookup_test
 
 import (
 	"context"
@@ -9,6 +27,8 @@ import (
 
 	virtv1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
+
+	"kubevirt.io/kubevirt/pkg/util/lookup"
 )
 
 var createVirtualMachineInstance = func(name, nodeName string, phase virtv1.VirtualMachineInstancePhase) *virtv1.VirtualMachineInstance {
@@ -24,7 +44,6 @@ var createVirtualMachineInstance = func(name, nodeName string, phase virtv1.Virt
 }
 
 var _ = Describe("Lookup", func() {
-
 	var virtClient *kubecli.MockKubevirtClient
 	var vmiInterface *kubecli.MockVirtualMachineInstanceInterface
 
@@ -45,7 +64,7 @@ var _ = Describe("Lookup", func() {
 			Items: vmis,
 		}, nil)
 
-		returnedVMIs, err := VirtualMachinesOnNode(virtClient, "node01")
+		returnedVMIs, err := lookup.VirtualMachinesOnNode(virtClient, "node01")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(returnedVMIs).To(HaveLen(2))
 	})
@@ -59,7 +78,7 @@ var _ = Describe("Lookup", func() {
 			Items: vmis,
 		}, nil)
 
-		returnedVMIs, err := ActiveVirtualMachinesOnNode(virtClient, "node01")
+		returnedVMIs, err := lookup.ActiveVirtualMachinesOnNode(virtClient, "node01")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(returnedVMIs).To(HaveLen(1))
 		Expect(returnedVMIs[0].Status.Phase).To(Equal(virtv1.Running))
@@ -72,7 +91,7 @@ var _ = Describe("Lookup", func() {
 			Items: []virtv1.VirtualMachineInstance{*vmi},
 		}, nil)
 
-		vmis, err := ActiveVirtualMachinesOnNode(virtClient, "node01")
+		vmis, err := lookup.ActiveVirtualMachinesOnNode(virtClient, "node01")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(vmis).To(BeEmpty())
 	},

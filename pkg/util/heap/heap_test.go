@@ -17,16 +17,18 @@
  *
  */
 
-package heap
+package heap_test
 
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"kubevirt.io/kubevirt/pkg/util/heap"
 )
 
 var _ = Describe("Heap", func() {
 	It("min heap orders ascending", func() {
-		h := NewMin[int]()
+		h := heap.NewMin[int]()
 		input := []int{8, 3, 5, 1, 4}
 		for _, number := range input {
 			h.Push(number)
@@ -44,7 +46,7 @@ var _ = Describe("Heap", func() {
 	})
 
 	It("max heap orders descending", func() {
-		h := NewMax[int]()
+		h := heap.NewMax[int]()
 		input := []int{8, 3, 5, 1, 4}
 		for _, number := range input {
 			h.Push(number)
@@ -63,7 +65,7 @@ var _ = Describe("Heap", func() {
 
 	It("NewWithItems heapifies input", func() {
 		items := []int{7, 2, 9, 1, 6}
-		h := NewWithItems(func(left, right int) bool { return left < right }, items)
+		h := heap.NewWithItems(func(left, right int) bool { return left < right }, items)
 
 		items[0] = 42
 
@@ -77,7 +79,7 @@ var _ = Describe("Heap", func() {
 			remainingBytes uint64
 		}
 
-		h := New(func(left, right migrationProgress) bool {
+		h := heap.New(func(left, right migrationProgress) bool {
 			return left.remainingBytes < right.remainingBytes
 		})
 
@@ -91,19 +93,19 @@ var _ = Describe("Heap", func() {
 	})
 
 	It("Pop on empty heap", func() {
-		h := NewMin[int]()
+		h := heap.NewMin[int]()
 		_, ok := h.Pop()
 		Expect(ok).To(BeFalse(), "expected empty pop to return ok=false")
 	})
 
 	It("Peek on empty heap", func() {
-		h := NewMin[int]()
+		h := heap.NewMin[int]()
 		_, ok := h.Peek()
 		Expect(ok).To(BeFalse(), "expected empty peek to return ok=false")
 	})
 
 	It("Reset clears heap", func() {
-		h := NewMin[int]()
+		h := heap.NewMin[int]()
 		h.Push(5)
 		h.Push(2)
 		h.Reset()

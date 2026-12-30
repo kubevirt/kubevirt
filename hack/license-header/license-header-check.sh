@@ -35,6 +35,8 @@ TARGET_DIRS=(
     "pkg/handler-launcher-com"
     "pkg/downwardmetrics/vhostmd/metrics"
     "pkg/exportproxy/admission"
+    "pkg/util/heap"
+    "pkg/util/lookup"
 )
 
 IGNORE_FILES=(
