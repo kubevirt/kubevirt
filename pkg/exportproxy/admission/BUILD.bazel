@@ -18,9 +18,9 @@ go_test(
         "admission_suite_test.go",
         "utilization_test.go",
     ],
-    embed = [":go_default_library"],
     race = "on",
     deps = [
+        ":go_default_library",
         "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
     ],
 )

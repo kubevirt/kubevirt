@@ -34,6 +34,7 @@ TARGET_DIRS=(
     "pkg/virt-handler"
     "pkg/handler-launcher-com"
     "pkg/downwardmetrics/vhostmd/metrics"
+    "pkg/exportproxy/admission"
 )
 
 IGNORE_FILES=(

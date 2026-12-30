@@ -10,6 +10,7 @@ pkg/controller/testing
 pkg/dra
 pkg/downwardmetrics/scraper
 pkg/downwardmetrics/vhostmd/metrics
+pkg/exportproxy/admission
 pkg/filewatcher
 pkg/handler-launcher-com/cmd/info
 pkg/handler-launcher-com/cmd/v1
