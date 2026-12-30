@@ -537,7 +537,42 @@ var _ = Describe("ContainerDisk", func() {
 				Entry("all capabilities should be dropped", func(c *k8sv1.Container) {
 					Expect(c.SecurityContext.Capabilities.Drop).To(Equal([]k8sv1.Capability{"ALL"}))
 				}),
+				Entry("ReadOnlyRootFilesystem should be true", func(c *k8sv1.Container) {
+					Expect(*c.SecurityContext.ReadOnlyRootFilesystem).To(BeTrue())
+				}),
 			)
+		})
+
+		Context("when generating the kernel boot container", func() {
+			It("should set a read-only, non-root, no-privilege-escalation security context", func() {
+				clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+					SupportContainerResources: []v1.SupportContainerResources{},
+				})
+				vmi := libvmi.New(libvmi.WithKernelBootContainer(someImage))
+
+				container := GenerateKernelBootContainer(vmi, clusterConfig, nil, "a-name", "something")
+
+				Expect(*container.SecurityContext.RunAsNonRoot).To(BeTrue())
+				Expect(*container.SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
+				Expect(*container.SecurityContext.ReadOnlyRootFilesystem).To(BeTrue())
+				Expect(container.SecurityContext.Capabilities.Drop).To(Equal([]k8sv1.Capability{"ALL"}))
+			})
+		})
+
+		Context("when generating the ImageVolume init container", func() {
+			It("should set a read-only, non-root, no-privilege-escalation security context", func() {
+				clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
+					SupportContainerResources: []v1.SupportContainerResources{},
+				})
+				vmi := libvmi.New(libvmi.WithContainerDisk("disk1", someImage))
+
+				container := CreateImageVolumeInitContainer(vmi, clusterConfig, "disk1", someImage, k8sv1.PullIfNotPresent)
+
+				Expect(*container.SecurityContext.RunAsNonRoot).To(BeTrue())
+				Expect(*container.SecurityContext.AllowPrivilegeEscalation).To(BeFalse())
+				Expect(*container.SecurityContext.ReadOnlyRootFilesystem).To(BeTrue())
+				Expect(container.SecurityContext.Capabilities.Drop).To(Equal([]k8sv1.Capability{"ALL"}))
+			})
 		})
 	})
 })
