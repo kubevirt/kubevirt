@@ -44,7 +44,7 @@ spec:
           name: passt
   ...
   networks:
-  - name: passt-net
+  - name: passt
     pod: {}
   ...
 ```
