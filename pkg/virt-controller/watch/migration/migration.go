@@ -48,8 +48,8 @@ import (
 	"k8s.io/utils/trace"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
-	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/util"
+	"kubevirt.io/kubevirt/pkg/vmitrait"
 
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 
@@ -1930,7 +1930,7 @@ func (c *Controller) sync(key string, migration *virtv1.VirtualMachineInstanceMi
 			} else {
 				log.Log.Object(vmi).V(5).Info("decentralized migration creating target pod in vmi namespace, source pod based on target VMI")
 				vmiCopy := vmi.DeepCopy()
-				if tpm.HasPersistentDevice(&vmiCopy.Spec) {
+				if vmitrait.HasPersistentTPMDevice(&vmiCopy.Spec) {
 					// This is a decentralized target, generate the source pod template, we don't care about
 					// the backend-storage PVC here because it will be created in the target namespace/cluster.
 					// this is purely a fake source pod template.

@@ -22,14 +22,14 @@ package compute
 import (
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
+	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
 type TPMDomainConfigurator struct{}
 
 func (t TPMDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
-	if !tpm.HasDevice(&vmi.Spec) {
+	if !vmitrait.HasTPMDevice(&vmi.Spec) {
 		return nil
 	}
 
@@ -41,7 +41,7 @@ func (t TPMDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, domain 
 		},
 	}
 
-	if tpm.HasPersistentDevice(&vmi.Spec) {
+	if vmitrait.HasPersistentTPMDevice(&vmi.Spec) {
 		newTPMDevice.Backend.PersistentState = "yes"
 
 		// tpm-crb is not technically required for persistence, but since there was a desire for both,

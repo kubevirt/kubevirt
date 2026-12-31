@@ -88,7 +88,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/emptydisk"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
-	"kubevirt.io/kubevirt/pkg/tpm"
 	"kubevirt.io/kubevirt/pkg/unsafepath"
 	kutil "kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/util/hardware"
@@ -1122,7 +1121,7 @@ func (l *LibvirtDomainManager) prepareVMStateLayoutAt(logger *log.FilteredLogger
 		return fmt.Errorf("failed to reconcile VMState CBT ownership: %v", err)
 	}
 
-	if !tpm.HasPersistentDevice(&vmi.Spec) {
+	if !vmitrait.HasPersistentTPMDevice(&vmi.Spec) {
 		// Only a persistent TPM needs the symlinks below.
 		return nil
 	}

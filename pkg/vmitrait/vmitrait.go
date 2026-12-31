@@ -94,3 +94,28 @@ func hasSRIOV(vmi *v1.VirtualMachineInstance) bool {
 	}
 	return false
 }
+
+// HasDeclarativeVMStateSpec reports whether the VMI spec defines declarative VM state.
+func HasDeclarativeVMStateSpec(spec *v1.VirtualMachineInstanceSpec) bool {
+	state := spec.VirtualMachineState
+	return state != nil && (state.VolumeClaimTemplate != nil || state.Source != nil)
+}
+
+// HasTPMDevice reports whether the VMI spec has a TPM device enabled.
+func HasTPMDevice(vmiSpec *v1.VirtualMachineInstanceSpec) bool {
+	return vmiSpec.Domain.Devices.TPM != nil &&
+		(vmiSpec.Domain.Devices.TPM.Enabled == nil || *vmiSpec.Domain.Devices.TPM.Enabled)
+}
+
+// HasPersistentTPMDevice reports whether the VMI spec has a persistent TPM device enabled.
+func HasPersistentTPMDevice(vmiSpec *v1.VirtualMachineInstanceSpec) bool {
+	if !HasTPMDevice(vmiSpec) {
+		return false
+	}
+	persistent := vmiSpec.Domain.Devices.TPM.Persistent
+	// A declarative state PVC implies TPM state is kept unless explicitly opted out.
+	if HasDeclarativeVMStateSpec(vmiSpec) {
+		return persistent == nil || *persistent
+	}
+	return persistent != nil && *persistent
+}

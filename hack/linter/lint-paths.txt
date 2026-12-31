@@ -53,7 +53,6 @@ pkg/storage/velero
 pkg/storage/vmispec
 pkg/storage/volumepath
 pkg/synchronizer-com/synchronization/v1
-pkg/tpm
 pkg/util/gvk
 pkg/util/ratelimiter
 pkg/virt-controller/leaderelectionconfig
