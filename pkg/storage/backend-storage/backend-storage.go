@@ -29,6 +29,7 @@ import (
 	storagev1 "k8s.io/api/storage/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/cache"
@@ -39,6 +40,7 @@ import (
 	"kubevirt.io/client-go/log"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
+	"kubevirt.io/kubevirt/pkg/apimachinery"
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/pointer"
@@ -74,8 +76,40 @@ func ownerUIDForVMI(vmi *corev1.VirtualMachineInstance) string {
 	return string(vmi.UID)
 }
 
-func basePVC(vmi *corev1.VirtualMachineInstance) string {
-	return PVCPrefix + "-" + vmi.Name
+// PVCMetadataForVMI keeps the full name when the label must be shortened.
+// The controller needs that name to enqueue the VMI and distinguish it from
+// a VM whose literal name equals the shortened label.
+func PVCMetadataForVMI(name string) metav1.ObjectMeta {
+	id := apimachinery.CalculateVirtualMachineInstanceID(name)
+	meta := metav1.ObjectMeta{Labels: map[string]string{PVCPrefix: id}}
+	if id != name {
+		meta.Annotations = map[string]string{corev1.OwnerVMINameAnnotation: name}
+	}
+	return meta
+}
+
+// VMINameForPVC resolves the persistent-state-for label, including older PVCs
+// which carry the VMI name directly in the label.
+func VMINameForPVC(pvc *v1.PersistentVolumeClaim) (string, bool) {
+	id, found := pvc.Labels[PVCPrefix]
+	if !found {
+		return "", false
+	}
+	name := pvc.Annotations[corev1.OwnerVMINameAnnotation]
+	if name != "" && apimachinery.CalculateVirtualMachineInstanceID(name) == id {
+		return name, true
+	}
+	return id, true
+}
+
+// PVCBaseName keeps the prefix used by the migration watcher and leaves room
+// for the trailing dash in generateName.
+func PVCBaseName(name string) string {
+	if len(PVCPrefix+"-"+name+"-") > content.DNS1123SubdomainMaxLength {
+		// A truncated DNS subdomain can have a dot immediately before the hash.
+		name = strings.ReplaceAll(apimachinery.CalculateVirtualMachineInstanceID(name), ".", "-")
+	}
+	return PVCPrefix + "-" + name
 }
 
 func PVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.PersistentVolumeClaim {
@@ -87,6 +121,7 @@ func PVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.Per
 	}
 
 	var legacyPVC *v1.PersistentVolumeClaim
+	legacyName := PVCPrefix + "-" + vmi.Name
 
 	objs := pvcStore.List()
 	for _, obj := range objs {
@@ -97,11 +132,11 @@ func PVCForVMI(pvcStore cache.Store, vmi *corev1.VirtualMachineInstance) *v1.Per
 		if pvc.DeletionTimestamp != nil {
 			continue
 		}
-		vmName, found := pvc.Labels[PVCPrefix]
-		if found && vmName == vmi.Name {
+		name, found := VMINameForPVC(pvc)
+		if found && name == vmi.Name {
 			return pvc
 		}
-		if pvc.Name == basePVC(vmi) {
+		if !found && pvc.Name == legacyName {
 			legacyPVC = pvc
 		}
 	}
@@ -336,14 +371,24 @@ func buildRecoveryJob(jobName, launcherImage string, migration *corev1.VirtualMa
 
 }
 
-func (bs *BackendStorage) labelLegacyPVC(pvc *v1.PersistentVolumeClaim, name string) {
-	labelPatch := patch.New()
-	if len(pvc.Labels) == 0 {
-		labelPatch.AddOption(patch.WithAdd("/metadata/labels", map[string]string{PVCPrefix: name}))
-	} else {
-		labelPatch.AddOption(patch.WithReplace("/metadata/labels/"+PVCPrefix, name))
+// PVCLabelPatch updates the label and full name together during adoption,
+// migration handoff and snapshot restore.
+func PVCLabelPatch(pvc *v1.PersistentVolumeClaim, name string) *patch.PatchSet {
+	meta := PVCMetadataForVMI(name)
+	labelPatch := addLabelPatch(pvc, PVCPrefix, meta.Labels[PVCPrefix])
+	if meta.Annotations == nil {
+		return labelPatch
 	}
-	labelPatchPayload, err := labelPatch.GeneratePayload()
+	if len(pvc.Annotations) == 0 {
+		labelPatch.AddOption(patch.WithAdd("/metadata/annotations", meta.Annotations))
+	} else {
+		labelPatch.AddOption(patch.WithAdd("/metadata/annotations/"+patch.EscapeJSONPointer(corev1.OwnerVMINameAnnotation), name))
+	}
+	return labelPatch
+}
+
+func (bs *BackendStorage) labelLegacyPVC(pvc *v1.PersistentVolumeClaim, name string) {
+	labelPatchPayload, err := PVCLabelPatch(pvc, name).GeneratePayload()
 	if err == nil {
 		_, err = bs.client.CoreV1().PersistentVolumeClaims(pvc.Namespace).Patch(context.Background(), pvc.Name, types.JSONPatchType, labelPatchPayload, metav1.PatchOptions{})
 		if err != nil {
@@ -451,19 +496,14 @@ func MigrationHandoff(client kubecli.KubevirtClient, pvcStore cache.Store, migra
 	if target == nil {
 		return fmt.Errorf("target PVC not found for migration %s/%s", migration.Namespace, migration.Name)
 	}
-	labels := target.Labels
-	if labels == nil {
-		labels = make(map[string]string)
-	}
-
-	existing, ok := labels[PVCPrefix]
+	existing, ok := VMINameForPVC(target)
 	if ok && existing != migration.Spec.VMIName {
 		return fmt.Errorf("target PVC for %s is already labelled for another VMI: %s", migration.Spec.VMIName, existing)
 	}
 
 	if _, migrationLabelExists := target.Labels[corev1.MigrationNameLabel]; migrationLabelExists {
-		targetPatch := patch.New(
-			patch.WithReplace("/metadata/labels/"+PVCPrefix, migration.Spec.VMIName),
+		targetPatch := PVCLabelPatch(target, migration.Spec.VMIName)
+		targetPatch.AddOption(
 			patch.WithTest("/metadata/labels/"+patch.EscapeJSONPointer(corev1.MigrationNameLabel), migration.Name),
 			patch.WithRemove("/metadata/labels/"+patch.EscapeJSONPointer(corev1.MigrationNameLabel)),
 		)
@@ -499,6 +539,9 @@ func MigrationHandoff(client kubecli.KubevirtClient, pvcStore cache.Store, migra
 				var removeOpts []patch.PatchOption
 				if _, labelled := pvc.Labels[PVCPrefix]; labelled {
 					removeOpts = append(removeOpts, patch.WithRemove("/metadata/labels/"+patch.EscapeJSONPointer(PVCPrefix)))
+					if owner, exists := pvc.Annotations[corev1.OwnerVMINameAnnotation]; exists && owner == migration.Spec.VMIName {
+						removeOpts = append(removeOpts, patch.WithRemove("/metadata/annotations/"+patch.EscapeJSONPointer(corev1.OwnerVMINameAnnotation)))
+					}
 				}
 				if _, labelled := pvc.Labels[VMStateOwnerLabel]; labelled && HasDeclarativeVMState(&vmi.Spec) {
 					removeOpts = append(removeOpts, patch.WithRemove("/metadata/labels/"+patch.EscapeJSONPointer(VMStateOwnerLabel)))
@@ -679,7 +722,7 @@ func (bs *BackendStorage) UpdateVolumeStatus(vmi *corev1.VirtualMachineInstance,
 	})
 }
 
-func (bs *BackendStorage) createPVC(vmi *corev1.VirtualMachineInstance, labels map[string]string) (*v1.PersistentVolumeClaim, error) {
+func (bs *BackendStorage) createPVC(vmi *corev1.VirtualMachineInstance, meta metav1.ObjectMeta) (*v1.PersistentVolumeClaim, error) {
 	storageClass, err := bs.getStorageClass()
 	if err != nil {
 		return nil, err
@@ -703,19 +746,17 @@ func (bs *BackendStorage) createPVC(vmi *corev1.VirtualMachineInstance, labels m
 	// For example, a profile can define a minimum supported volume size via the annotation:
 	// cdi.kubevirt.io/minimumSupportedPvcSize: 4Gi
 	// This helps avoid issues with provisioners that reject the hardcoded 10Mi PVC size used here.
-	labels[storagetypes.LabelApplyStorageProfile] = "true"
+	meta.Labels[storagetypes.LabelApplyStorageProfile] = "true"
 
 	pvcSize := resource.MustParse(PVCSize)
 	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 		pvcSize.Add(resource.MustParse(cbt.CBTBackendStateOverhead))
 	}
 
+	meta.GenerateName = PVCBaseName(vmi.Name) + "-"
+	meta.OwnerReferences = ownerReferences
 	pvc := &v1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName:    basePVC(vmi) + "-",
-			OwnerReferences: ownerReferences,
-			Labels:          labels,
-		},
+		ObjectMeta: meta,
 		Spec: v1.PersistentVolumeClaimSpec{
 			AccessModes: []v1.PersistentVolumeAccessMode{accessMode},
 			Resources: v1.VolumeResourceRequirements{
@@ -780,7 +821,7 @@ func (bs *BackendStorage) createPVCFromTemplate(vmi *corev1.VirtualMachineInstan
 
 	pvc := &v1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{
-			GenerateName:    basePVC(vmi) + "-",
+			GenerateName:    PVCBaseName(vmi.Name) + "-",
 			OwnerReferences: declarativeOwnerReferences(vmi),
 			Labels:          labels,
 			Annotations:     template.ObjectMeta.Annotations,
@@ -796,7 +837,7 @@ func (bs *BackendStorage) createPVCFromTemplate(vmi *corev1.VirtualMachineInstan
 	return pvc, nil
 }
 
-func addLabelPatch(pvc *v1.PersistentVolumeClaim, key, value string) ([]byte, error) {
+func addLabelPatch(pvc *v1.PersistentVolumeClaim, key, value string) *patch.PatchSet {
 	labelPatch := patch.New()
 	// Guard against a concurrent adopter racing to set the same label first.
 	labelPatch.AddOption(patch.WithTest("/metadata/resourceVersion", pvc.ResourceVersion))
@@ -805,7 +846,7 @@ func addLabelPatch(pvc *v1.PersistentVolumeClaim, key, value string) ([]byte, er
 	} else {
 		labelPatch.AddOption(patch.WithAdd("/metadata/labels/"+patch.EscapeJSONPointer(key), value))
 	}
-	return labelPatch.GeneratePayload()
+	return labelPatch
 }
 
 // ensureOwnerLabel stamps the owner-UID label onto an adopted PVC that doesn't carry it yet.
@@ -815,7 +856,7 @@ func (bs *BackendStorage) ensureOwnerLabel(vmi *corev1.VirtualMachineInstance, p
 		return pvc, nil
 	}
 
-	payload, err := addLabelPatch(pvc, VMStateOwnerLabel, owner)
+	payload, err := addLabelPatch(pvc, VMStateOwnerLabel, owner).GeneratePayload()
 	if err != nil {
 		return nil, err
 	}
@@ -865,7 +906,7 @@ func (bs *BackendStorage) CreatePVCForVMI(vmi *corev1.VirtualMachineInstance) (*
 
 	pvc := PVCForVMI(bs.pvcStore, vmi)
 	if pvc == nil {
-		return bs.createPVC(vmi, map[string]string{PVCPrefix: vmi.Name})
+		return bs.createPVC(vmi, PVCMetadataForVMI(vmi.Name))
 	}
 
 	if _, exists := pvc.Labels[PVCPrefix]; !exists {
@@ -901,7 +942,7 @@ func (bs *BackendStorage) CreatePVCForMigrationTarget(vmi *corev1.VirtualMachine
 		return bs.createPVCFromTemplate(vmi, map[string]string{corev1.MigrationNameLabel: migrationName})
 	}
 
-	return bs.createPVC(vmi, map[string]string{corev1.MigrationNameLabel: migrationName})
+	return bs.createPVC(vmi, metav1.ObjectMeta{Labels: map[string]string{corev1.MigrationNameLabel: migrationName}})
 }
 
 // IsPVCReady returns true if either:

@@ -236,7 +236,11 @@ For a VM or VMI to use this PVC, it must be explicitly enabled through one or bo
 When either of these options is set to `true`, the system ensures that the backend PVC is created and attached to the VMI.
 
 **How to Identify the Backend Storage PVC**
-Currently, this PVC is not reflected in the VMI or VM spec, but is created and handled by a controller once the VMI is started. The backend PVC can be identified by the `persistent-state-for` label, which would be set to the name of the VMI it is associated with.
+For automatically created backend storage, look for the `persistent-state-for` label on the PVC.
+For VMI names up to 63 characters, the label contains the name. For longer names,
+KubeVirt uses the same shortened identifier as the launcher's `vmi.kubevirt.io/id` label
+and stores the full name in the `kubevirt.io/owner-vmi-name` annotation.
+When matching a PVC to a VMI, check the full name if the annotation is present.
 
 ```yaml
 apiVersion: v1

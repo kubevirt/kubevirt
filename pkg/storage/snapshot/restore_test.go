@@ -1788,9 +1788,11 @@ var _ = Describe("Restore controller", func() {
 					addRestoredBackendPVC := func(labels map[string]string) *corev1.PersistentVolumeClaim {
 						pvc := &corev1.PersistentVolumeClaim{
 							ObjectMeta: metav1.ObjectMeta{
-								Name:      restoredBackendPVCName,
-								Namespace: testNamespace,
-								Labels:    labels,
+								Name:            restoredBackendPVCName,
+								Namespace:       testNamespace,
+								Labels:          labels,
+								ResourceVersion: "1",
+								Annotations:     map[string]string{RestoreNameAnnotation: r.Name},
 							},
 							Spec: corev1.PersistentVolumeClaimSpec{
 								StorageClassName: &storageClassName,
@@ -1840,7 +1842,7 @@ var _ = Describe("Restore controller", func() {
 
 					It("should add the backend label to the restored PVC that reuses the original name", func() {
 						// The restored PVC is created with the backend label filtered out, so the label lookup finds nothing
-						addRestoredBackendPVC(map[string]string{
+						pvc := addRestoredBackendPVC(map[string]string{
 							restoreSourceNameLabel:      vmName,
 							restoreSourceNamespaceLabel: testNamespace,
 						})
@@ -1853,8 +1855,25 @@ var _ = Describe("Restore controller", func() {
 						Expect(ready).To(BeFalse())
 						Expect(patches).To(HaveLen(1))
 						Expect(patches).To(HaveKey(restoredBackendPVCName))
-						Expect(patches[restoredBackendPVCName]).To(ContainSubstring(fmt.Sprintf(`"%s":"%s"`, backendstorage.PVCPrefix, vmName)))
-						Expect(patches[restoredBackendPVCName]).ToNot(ContainSubstring(restoreCleanupBackendPVCLabel))
+						restored := &corev1.PersistentVolumeClaim{}
+						Expect(applyPatch([]byte(patches[restoredBackendPVCName]), pvc, restored)).To(Succeed())
+						Expect(restored.Labels).To(HaveKeyWithValue(backendstorage.PVCPrefix, vmName))
+						Expect(restored.Labels).NotTo(HaveKey(restoreCleanupBackendPVCLabel))
+					})
+
+					It("should recognize the restored claim for a long target name", func() {
+						r.Spec.Target.Name = strings.Repeat("a", 64)
+						volume := storageutils.BackendPVCVolumeName(vmName)
+						pvc := addRestoredBackendPVC(map[string]string{restoreSourceNameLabel: vmName})
+
+						Expect(target.updateRestorePVCWithBackendLabel(volume)).To(BeFalse())
+						restored := &corev1.PersistentVolumeClaim{}
+						Expect(applyPatch([]byte(patches[restoredBackendPVCName]), pvc, restored)).To(Succeed())
+						Expect(restored.Labels).To(HaveKeyWithValue(restoreSourceNameLabel, vmName))
+						Expect(restored.Annotations).To(HaveKeyWithValue(RestoreNameAnnotation, r.Name))
+						Expect(restored.Annotations).To(HaveKeyWithValue(kubevirtv1.OwnerVMINameAnnotation, r.Spec.Target.Name))
+						Expect(controller.PVCInformer.GetStore().Update(restored)).To(Succeed())
+						Expect(target.updateRestorePVCWithBackendLabel(volume)).To(BeTrue())
 					})
 
 					It("should be ready once the restored PVC has the backend label", func() {

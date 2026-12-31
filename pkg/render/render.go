@@ -416,12 +416,11 @@ func ensureBackendStoragePVC(pvcCache cache.Indexer, vmi *v1.VirtualMachineInsta
 		ns = "default"
 	}
 	filesystemMode := k8sv1.PersistentVolumeFilesystem
+	meta := backendstorage.PVCMetadataForVMI(vmi.Name)
+	meta.Name = backendstorage.PVCBaseName(vmi.Name)
+	meta.Namespace = ns
 	_ = pvcCache.Add(&k8sv1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      backendstorage.PVCPrefix + "-" + vmi.Name,
-			Namespace: ns,
-			Labels:    map[string]string{backendstorage.PVCPrefix: vmi.Name},
-		},
+		ObjectMeta: meta,
 		Spec: k8sv1.PersistentVolumeClaimSpec{
 			AccessModes: []k8sv1.PersistentVolumeAccessMode{k8sv1.ReadWriteOnce},
 			VolumeMode:  &filesystemMode,
