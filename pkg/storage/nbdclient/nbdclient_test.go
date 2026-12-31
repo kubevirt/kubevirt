@@ -446,7 +446,10 @@ var _ = Describe("NBDClient", func() {
 	Context("mapExtents", func() {
 		const dirtyCtx = libnbd.CONTEXT_QEMU_DIRTY_BITMAP + "checkpoint"
 
-		var requests []uint64
+		var (
+			requests     []uint64
+			requestedEnd uint64
+		)
 
 		type reply struct {
 			alloc []libnbd.LibnbdExtent
@@ -454,10 +457,11 @@ var _ = Describe("NBDClient", func() {
 		}
 
 		fakeServer := func(replies ...reply) blockStatusFn {
-			return func(_, offset uint64, cb libnbd.Extent64Callback) error {
+			return func(count, offset uint64, cb libnbd.Extent64Callback) error {
 				Expect(len(requests)).To(BeNumerically("<", len(replies)), "unexpected request at offset %d", offset)
 				r := replies[len(requests)]
 				requests = append(requests, offset)
+				requestedEnd = offset + count
 				var nbdErr int
 				if r.alloc != nil {
 					Expect(cb(libnbd.CONTEXT_BASE_ALLOCATION, offset, r.alloc, &nbdErr)).To(BeZero())
@@ -482,6 +486,7 @@ var _ = Describe("NBDClient", func() {
 
 		BeforeEach(func() {
 			requests = nil
+			requestedEnd = 0
 		})
 
 		DescribeTable("should resume from where the merged map ends when a context is truncated",
@@ -565,6 +570,35 @@ var _ = Describe("NBDClient", func() {
 			}
 
 			Expect(requests).To(Equal([]uint64{0}))
+		})
+
+		It("should not request the rest of a large disk when the consumer stops", func() {
+			const diskSize = 10 << 40
+			server := fakeServer(reply{alloc: []libnbd.LibnbdExtent{
+				{Length: 1024, Flags: 0},
+				{Length: 1024, Flags: uint64(libnbd.STATE_HOLE)},
+			}})
+
+			for _, err := range mapExtents(context.Background(), server, newSingleContextMapper(diskSize), 0, diskSize) {
+				Expect(err).ToNot(HaveOccurred())
+				break
+			}
+
+			Expect(requestedEnd).To(Equal(maxMapRequestSize))
+		})
+
+		It("should not split an extent that spans several requests", func() {
+			const diskSize = 2 * maxMapRequestSize
+			unchanged := reply{
+				alloc: []libnbd.LibnbdExtent{{Length: maxMapRequestSize, Flags: 0}},
+				dirty: []libnbd.LibnbdExtent{{Length: maxMapRequestSize, Flags: 0}},
+			}
+
+			extents, err := collect(mapExtents(context.Background(), fakeServer(unchanged, unchanged), newMergedContextMapper(diskSize), 0, diskSize))
+			Expect(err).ToNot(HaveOccurred())
+
+			Expect(requests).To(Equal([]uint64{0, maxMapRequestSize}))
+			Expect(extents).To(Equal([]Extent{{Offset: 0, Length: diskSize, Flags: 0, Description: "clean"}}))
 		})
 	})
 
