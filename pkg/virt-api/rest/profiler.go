@@ -25,7 +25,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -46,6 +48,10 @@ const (
 	maxClusterProfilerResultsPageSize     = 20
 	defaultClusterProfilerResultsPageSize = 10
 )
+
+func profilerURL(ip string, port int, command string) string {
+	return fmt.Sprintf("https://%s/%s-profiler", net.JoinHostPort(ip, strconv.Itoa(port)), command)
+}
 
 // clusterProfilerSelector returns the label selector used to list pods for cluster profiling.
 // The default control-plane selector is always applied; a non-empty requested selector
@@ -200,8 +206,13 @@ func (app *SubresourceAPIApp) stopStartHandler(command string, request *restful.
 			log.Log.Infof("Executing Cluster Profiler %s on Pod %s", command, name)
 			go func(ip string, name string) {
 				defer wg.Done()
-				url := fmt.Sprintf("https://%s:%d/%s-profiler", ip, app.profilerComponentPort, command)
-				req, _ := http.NewRequest("GET", url, nil)
+				url := profilerURL(ip, app.profilerComponentPort, command)
+				req, err := http.NewRequestWithContext(request.Request.Context(), http.MethodGet, url, http.NoBody)
+				if err != nil {
+					log.Log.Infof("Encountered error creating request during ClusterProfiler %s on Pod %s: %v", command, name, err)
+					errorChan <- err
+					return
+				}
 				resp, err := client.Do(req)
 				if err != nil {
 					log.Log.Infof("Encountered error during ClusterProfiler %s on Pod %s: %v", command, name, err)
@@ -309,8 +320,13 @@ func (app *SubresourceAPIApp) DumpClusterProfilerHandler(request *restful.Reques
 		log.Log.Infof("Executing Cluster Profiler %s on Pod %s", command, name)
 		go func(ip string, name string) {
 			defer wg.Done()
-			url := fmt.Sprintf("https://%s:%d/%s-profiler", ip, app.profilerComponentPort, command)
-			req, _ := http.NewRequest("GET", url, nil)
+			url := profilerURL(ip, app.profilerComponentPort, command)
+			req, err := http.NewRequestWithContext(request.Request.Context(), http.MethodGet, url, http.NoBody)
+			if err != nil {
+				log.Log.Infof("Encountered error creating request during ClusterProfiler %s on Pod %s: %v", command, name, err)
+				errorChan <- err
+				return
+			}
 			resp, err := client.Do(req)
 			if err != nil {
 				log.Log.Infof("Encountered error during ClusterProfiler %s on Pod %s: %v", command, name, err)

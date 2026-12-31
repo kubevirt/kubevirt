@@ -340,6 +340,52 @@ var _ = Describe("Cluster Profiler Subresources", func() {
 		Entry("user cannot widen past control plane with a non-control-plane value", "kubevirt.io=virt-exportproxy", map[string]string{v1.AppLabel: "virt-exportproxy"}, false),
 	)
 
+	DescribeTable("profilerURL formats IPv4 and IPv6 addresses", func(ip string, port int, command string, expected string) {
+		Expect(profilerURL(ip, port, command)).To(Equal(expected))
+	},
+		Entry("IPv4 pod IP", "10.244.0.5", 8443, "start", "https://10.244.0.5:8443/start-profiler"),
+		Entry("IPv6 pod IP", "fd00:10:244::5", 8443, "dump", "https://[fd00:10:244::5]:8443/dump-profiler"),
+	)
+
+	DescribeTable("should return request creation error when PodIP produces an invalid URL", func(fn func(*restful.Request, *restful.Response), withBody bool) {
+		enableClusterProfiler()
+		if withBody {
+			b, err := json.Marshal(&v1.ClusterProfilerRequest{})
+			Expect(err).ToNot(HaveOccurred())
+			request.Request.Body = io.NopCloser(bytes.NewBuffer(b))
+		}
+		podList := k8sv1.PodList{
+			Items: []k8sv1.Pod{
+				{
+					Name: "invalid-ip-pod",
+					Status: k8sv1.PodStatus{
+						Phase: k8sv1.PodRunning,
+						PodIP: "invalid\x7fip",
+						Conditions: []k8sv1.PodCondition{
+							{
+								Type:   k8sv1.PodReady,
+								Status: k8sv1.ConditionTrue,
+							},
+						},
+					},
+				},
+			},
+		}
+		server.AppendHandlers(
+			ghttp.CombineHandlers(
+				ghttp.VerifyRequest("GET", "/api/v1/namespaces/kubevirt/pods"),
+				ghttp.RespondWithJSONEncoded(http.StatusOK, podList),
+			),
+		)
+
+		fn(request, response)
+		Expect(recorder.Code).To(Equal(http.StatusInternalServerError))
+		Expect(recorder.Body.String()).ToNot(ContainSubstring("nil Request"))
+	},
+		Entry("start function", app.StartClusterProfilerHandler, false),
+		Entry("dump function", app.DumpClusterProfilerHandler, true),
+	)
+
 	AfterEach(func() {
 		server.Close()
 		disableClusterProfiler()
