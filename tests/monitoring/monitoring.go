@@ -178,10 +178,12 @@ func checkRequiredAnnotations(rule promv1.Rule) {
 		context.Background(), http.MethodHead, rule.Annotations["runbook_url"], http.NoBody,
 	)
 	ExpectWithOffset(1, err).ToNot(HaveOccurred(), fmt.Sprintf("%s runbook request failed", rule.Alert))
-	resp, err := client.Do(req)
-	ExpectWithOffset(1, err).ToNot(HaveOccurred(), fmt.Sprintf("%s runbook is not available", rule.Alert))
-	defer resp.Body.Close()
-	ExpectWithOffset(1, resp.StatusCode).Should(Equal(http.StatusOK), fmt.Sprintf("%s runbook is not available", rule.Alert))
+	EventuallyWithOffset(1, func(g Gomega) {
+		resp, err := client.Do(req)
+		g.Expect(err).ToNot(HaveOccurred(), fmt.Sprintf("%s runbook is not available", rule.Alert))
+		defer resp.Body.Close()
+		g.Expect(resp.StatusCode).To(Equal(http.StatusOK), fmt.Sprintf("%s runbook is not available", rule.Alert))
+	}).WithTimeout(time.Minute).WithPolling(5 * time.Second).Should(Succeed())
 }
 
 func checkRequiredLabels(rule promv1.Rule) {
