@@ -576,6 +576,9 @@ var _ = Describe(SIG("Export", func() {
 			downloadUrl,
 			"--output",
 			fileAndPathName,
+			// curl exits 0 on HTTP errors, so print the status to let us check it
+			"--write-out",
+			"%{http_code}",
 		}
 		By(fmt.Sprintf("Downloading from URL: %s", downloadUrl))
 		Eventually(ThisPod(downloadPod), 30*time.Second, 1*time.Second).Should(HaveConditionTrue(k8sv1.PodReady))
@@ -590,8 +593,18 @@ var _ = Describe(SIG("Export", func() {
 					By("Regenerating the CA bundle so download pod will pick up the new certs")
 					caBundleGenerator("export-cacerts", targetPvc.Namespace, export)
 				})
+				return err
 			}
-			return err
+			switch httpStatus := strings.TrimSpace(out); httpStatus {
+			case "200":
+				return nil
+			case "429":
+				// TODO: drop this once virt-exportproxy no longer rejects downloads based on CPU usage,
+				// a single parallel download is enough to get us rate limited
+				return fmt.Errorf("export proxy is rate limiting")
+			default:
+				return StopTrying(fmt.Sprintf("unexpected HTTP status %s", httpStatus))
+			}
 		}, 5*time.Minute, 1*time.Second).Should(Succeed(), func() string {
 			return fmt.Sprintf("download command should succeed; out: %s stderr: %s\n", out, stderr)
 		})
