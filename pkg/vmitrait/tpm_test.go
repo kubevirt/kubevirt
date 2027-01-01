@@ -20,36 +20,36 @@
 package vmitrait_test
 
 import (
-. "github.com/onsi/ginkgo/v2"
-. "github.com/onsi/gomega"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 
-k8sv1 "k8s.io/api/core/v1"
+	k8sv1 "k8s.io/api/core/v1"
 
-v1 "kubevirt.io/api/core/v1"
+	v1 "kubevirt.io/api/core/v1"
 
-"kubevirt.io/kubevirt/pkg/vmitrait"
+	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
 var _ = Describe("HasPersistentTPMDevice", func() {
-DescribeTable("should report whether the TPM device is persistent",
-func(tpmdev *v1.TPMDevice, vmState *v1.VirtualMachineStateSpec, expected bool) {
-vmiSpec := &v1.VirtualMachineInstanceSpec{
-Domain: v1.DomainSpec{
-Devices: v1.Devices{
-TPM: tpmdev,
-},
-},
-VirtualMachineState: vmState,
-}
-Expect(vmitrait.HasPersistentTPMDevice(vmiSpec)).To(Equal(expected))
-},
-Entry("no TPM device", nil, nil, false),
-Entry("device without persistent and no VirtualMachineState", &v1.TPMDevice{}, nil, false),
-Entry("device without persistent and VirtualMachineState", &v1.TPMDevice{},
-&v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, true),
-Entry("device with persistent false and VirtualMachineState",
-&v1.TPMDevice{Persistent: new(false)},
-&v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, false),
-Entry("device with persistent true and no VirtualMachineState", &v1.TPMDevice{Persistent: new(true)}, nil, true),
-)
+	DescribeTable("should report whether the TPM device is persistent",
+		func(tpmdev *v1.TPMDevice, vmState *v1.VirtualMachineStateSpec, expected bool) {
+			vmiSpec := &v1.VirtualMachineInstanceSpec{
+				Domain: v1.DomainSpec{
+					Devices: v1.Devices{
+						TPM: tpmdev,
+					},
+				},
+				VirtualMachineState: vmState,
+			}
+			Expect(vmitrait.HasPersistentTPMDevice(vmiSpec)).To(Equal(expected))
+		},
+		Entry("no TPM device", nil, nil, false),
+		Entry("device without persistent and no VirtualMachineState", &v1.TPMDevice{}, nil, false),
+		Entry("device without persistent and VirtualMachineState", &v1.TPMDevice{},
+			&v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, true),
+		Entry("device with persistent false and VirtualMachineState",
+			&v1.TPMDevice{Persistent: new(false)},
+			&v1.VirtualMachineStateSpec{VolumeClaimTemplate: &k8sv1.PersistentVolumeClaimTemplate{}}, false),
+		Entry("device with persistent true and no VirtualMachineState", &v1.TPMDevice{Persistent: new(true)}, nil, true),
+	)
 })
