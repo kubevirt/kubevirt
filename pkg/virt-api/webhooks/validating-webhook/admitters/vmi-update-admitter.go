@@ -192,14 +192,7 @@ func admitHotplug(
 		return response
 	}
 
-	return storageadmitters.AdmitHotplugStorage(
-		newVMI.Spec.Volumes,
-		oldVMI.Spec.Volumes,
-		newVMI.Spec.Domain.Devices.Disks,
-		oldVMI.Spec.Domain.Devices.Disks,
-		oldVMI.Status.VolumeStatus,
-		newVMI,
-		clusterConfig)
+	return storageadmitters.AdmitHotplugStorage(oldVMI, newVMI, clusterConfig)
 
 }
 

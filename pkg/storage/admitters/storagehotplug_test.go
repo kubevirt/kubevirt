@@ -326,33 +326,66 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 		})
 	}
 
-	DescribeTable("Should properly calculate the hotplugvolumes", func(volumes []v1.Volume, statuses []v1.VolumeStatus, expected map[string]v1.Volume) {
-		result := getHotplugVolumes(volumes, statuses)
-		Expect(equality.Semantic.DeepEqual(result, expected)).To(BeTrue(), "result: %v and expected: %v do not match", result, expected)
-	},
-		Entry("Should be empty if statuses is empty", makeVolumes(), makeStatus(0, 0), emptyResult()),
-		Entry("Should be empty if statuses has multiple entries, but no hotplug", makeVolumes(), makeStatus(2, 0), emptyResult()),
-		Entry("Should be empty if statuses has one entry, but no hotplug", makeVolumes(), makeStatus(1, 0), emptyResult()),
-		Entry("Should have a single hotplug if status has one hotplug", makeVolumes(0, 1), makeStatus(2, 1), makeResult(1)),
-		Entry("Should have a multiple hotplug if status has multiple hotplug", makeVolumes(0, 1, 2, 3), makeStatus(4, 2), makeResult(2, 3)),
+	DescribeTable("Should properly calculate the hotplugvolumes",
+		func(volumes []v1.Volume, statuses []v1.VolumeStatus, filesystems []v1.Filesystem, expected map[string]v1.Volume) {
+			result := getHotplugVolumes(volumes, statuses, getFilesystemMap(filesystems))
+			Expect(equality.Semantic.DeepEqual(result, expected)).To(BeTrue(), "result: %v and expected: %v do not match", result, expected)
+		},
+		Entry("Should be empty if statuses is empty",
+			makeVolumes(), makeStatus(0, 0), makeFilesystems(), emptyResult()),
+		Entry("Should be empty if statuses has multiple entries, but no hotplug",
+			makeVolumes(), makeStatus(2, 0), makeFilesystems(), emptyResult()),
+		Entry("Should be empty if statuses has one entry, but no hotplug",
+			makeVolumes(), makeStatus(1, 0), makeFilesystems(), emptyResult()),
+		Entry("Should have a single hotplug if status has one hotplug",
+			makeVolumes(0, 1), makeStatus(2, 1), makeFilesystems(), makeResult(1)),
+		Entry("Should have a multiple hotplug if status has multiple hotplug",
+			makeVolumes(0, 1, 2, 3), makeStatus(4, 2), makeFilesystems(), makeResult(2, 3)),
+		Entry("Should exclude filesystem volume when statuses is empty",
+			makeVolumes(0, 1), makeStatus(0, 0), makeFilesystems(1), makeResult(0)),
+		Entry("Should exclude filesystem volume even if status marks it hotplug",
+			makeVolumes(0, 1), makeStatus(2, 1), makeFilesystems(1), emptyResult()),
 	)
 
-	DescribeTable("Should properly calculate the permanent volumes", func(volumes []v1.Volume, statusVolumes []v1.VolumeStatus, expected map[string]v1.Volume) {
-		result := getPermanentVolumes(volumes, statusVolumes)
-		Expect(equality.Semantic.DeepEqual(result, expected)).To(BeTrue(), "result: %v and expected: %v do not match", result, expected)
-	},
-		Entry("Should be empty if volume is empty", makeVolumes(), makeStatus(0, 0), emptyResult()),
-		Entry("Should be empty if all volumes are hotplugged", makeVolumes(0, 1, 2, 3), makeStatus(4, 4), emptyResult()),
-		Entry("Should return all volumes if hotplugged is empty with multiple volumes", makeVolumes(0, 1, 2, 3), makeStatus(4, 0), makeResult(0, 1, 2, 3)),
-		Entry("Should return all volumes if hotplugged is empty with a single volume", makeVolumes(0), makeStatus(1, 0), makeResult(0)),
-		Entry("Should return 3 volumes if  1 hotplugged volume", makeVolumes(0, 1, 2, 3), makeStatus(4, 1), makeResult(0, 1, 2)),
+	DescribeTable("Should properly calculate the permanent volumes",
+		func(volumes []v1.Volume, statusVolumes []v1.VolumeStatus, filesystems []v1.Filesystem, expected map[string]v1.Volume) {
+			result := getPermanentVolumes(volumes, statusVolumes, getFilesystemMap(filesystems))
+			Expect(equality.Semantic.DeepEqual(result, expected)).To(BeTrue(), "result: %v and expected: %v do not match", result, expected)
+		},
+		Entry("Should be empty if volume is empty",
+			makeVolumes(), makeStatus(0, 0), makeFilesystems(), emptyResult()),
+		Entry("Should be empty if all volumes are hotplugged",
+			makeVolumes(0, 1, 2, 3), makeStatus(4, 4), makeFilesystems(), emptyResult()),
+		Entry("Should return all volumes if hotplugged is empty with multiple volumes",
+			makeVolumes(0, 1, 2, 3), makeStatus(4, 0), makeFilesystems(), makeResult(0, 1, 2, 3)),
+		Entry("Should return all volumes if hotplugged is empty with a single volume",
+			makeVolumes(0), makeStatus(1, 0), makeFilesystems(), makeResult(0)),
+		Entry("Should return 3 volumes if  1 hotplugged volume",
+			makeVolumes(0, 1, 2, 3), makeStatus(4, 1), makeFilesystems(), makeResult(0, 1, 2)),
+		Entry("Should include filesystem volume when statuses is empty",
+			makeVolumes(0, 1), makeStatus(0, 0), makeFilesystems(1), makeResult(1)),
+		Entry("Should include filesystem volume even if status marks it hotplug",
+			makeVolumes(0, 1), makeStatus(2, 1), makeFilesystems(1), makeResult(0, 1)),
 	)
 
-	testHotplugResponse := func(newVolumes, oldVolumes []v1.Volume, newDisks, oldDisks []v1.Disk, filesystems []v1.Filesystem, volumeStatuses []v1.VolumeStatus, expected *admissionv1.AdmissionResponse, featureGates ...string) {
+	testHotplugResponseWithFilesystems := func(
+		newVolumes, oldVolumes []v1.Volume,
+		newDisks, oldDisks []v1.Disk,
+		newFilesystems, oldFilesystems []v1.Filesystem,
+		volumeStatuses []v1.VolumeStatus,
+		expected *admissionv1.AdmissionResponse,
+		featureGates ...string,
+	) {
 		newVMI := api.NewMinimalVMI("testvmi")
 		newVMI.Spec.Volumes = newVolumes
 		newVMI.Spec.Domain.Devices.Disks = newDisks
-		newVMI.Spec.Domain.Devices.Filesystems = filesystems
+		newVMI.Spec.Domain.Devices.Filesystems = newFilesystems
+
+		oldVMI := api.NewMinimalVMI("testvmi")
+		oldVMI.Spec.Volumes = oldVolumes
+		oldVMI.Spec.Domain.Devices.Disks = oldDisks
+		oldVMI.Spec.Domain.Devices.Filesystems = oldFilesystems
+		oldVMI.Status.VolumeStatus = volumeStatuses
 
 		if len(featureGates) == 0 {
 			disableDeclarativeHotplugFeatureGate()
@@ -362,8 +395,21 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 			}
 		}
 
-		result := AdmitHotplugStorage(newVolumes, oldVolumes, newDisks, oldDisks, volumeStatuses, newVMI, config)
+		result := AdmitHotplugStorage(oldVMI, newVMI, config)
 		Expect(equality.Semantic.DeepEqual(result, expected)).To(BeTrue(), "result: %v and expected: %v do not match", result, expected)
+	}
+
+	testHotplugResponse := func(
+		newVolumes, oldVolumes []v1.Volume,
+		newDisks, oldDisks []v1.Disk,
+		filesystems []v1.Filesystem,
+		volumeStatuses []v1.VolumeStatus,
+		expected *admissionv1.AdmissionResponse,
+		featureGates ...string,
+	) {
+		testHotplugResponseWithFilesystems(
+			newVolumes, oldVolumes, newDisks, oldDisks, filesystems, filesystems, volumeStatuses, expected, featureGates...,
+		)
 	}
 
 	DescribeTable("Should return proper admission response", testHotplugResponse,
@@ -560,6 +606,22 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 				makeFilesystems(1),
 				makeStatus(3, 1),
 				nil),
+			Entry("Should accept if volume used by filesystem has no volume status yet",
+				makeVolumes(0, 1),
+				makeVolumes(0, 1),
+				makeDisks(0),
+				makeDisks(0),
+				makeFilesystems(1),
+				makeStatus(0, 0),
+				nil),
+			Entry("Should reject if volume used by filesystem is modified before volume status is reported",
+				makeInvalidVolumes(2, 1),
+				makeVolumes(0, 1),
+				makeDisks(0),
+				makeDisks(0),
+				makeFilesystems(1),
+				makeStatus(0, 0),
+				makeExpected("permanent volume volume-name-1, changed", "")),
 			Entry("Should reject if #volumes != #disks even when there are volumes used by filesystems",
 				makeVolumes(0, 1, 2),
 				makeVolumes(0, 1, 2),
@@ -568,6 +630,45 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 				makeFilesystems(1),
 				makeStatus(2, 0),
 				makeExpected("mismatch between volumes declared (3) and required (2)", "")),
+		)
+
+		DescribeTable("Should reject filesystem changes on update", testHotplugResponseWithFilesystems,
+			Entry("Should reject adding a filesystem and its volume",
+				makeVolumes(0, 1),
+				makeVolumes(0),
+				makeDisks(0),
+				makeDisks(0),
+				makeFilesystems(1),
+				makeFilesystems(),
+				makeStatus(1, 0),
+				makeExpected("Number of permanent volumes has changed", "")),
+			Entry("Should reject removing a filesystem and its volume before volume status is reported",
+				makeVolumes(0),
+				makeVolumes(0, 1),
+				makeDisks(0),
+				makeDisks(0),
+				makeFilesystems(),
+				makeFilesystems(1),
+				makeStatus(0, 0),
+				makeExpected("Number of permanent volumes has changed", "")),
+			Entry("Should reject modifying a filesystem device",
+				makeVolumes(0, 1),
+				makeVolumes(0, 1),
+				makeDisks(0),
+				makeDisks(0),
+				[]v1.Filesystem{{Name: "volume-name-1"}},
+				makeFilesystems(1),
+				makeStatus(0, 0),
+				makeExpected("permanent filesystem volume-name-1, changed", "")),
+			Entry("Should reject converting a hotplug disk volume into a filesystem",
+				makeVolumes(0, 1),
+				makeVolumes(0, 1),
+				makeDisks(0),
+				makeDisks(0, 1),
+				makeFilesystems(1),
+				makeFilesystems(),
+				makeStatus(2, 1),
+				makeExpected("Number of permanent volumes has changed", "")),
 		)
 	})
 
@@ -626,15 +727,21 @@ var _ = Describe("Storage Hotplug Admitter", func() {
 			{Name: "vol0"},
 			{Name: "vol1"},
 		}
-		vmi := api.NewMinimalVMI("testvmi")
-		vmi.Status.MigratedVolumes = []v1.StorageMigratedVolumeInfo{
+		oldVMI := api.NewMinimalVMI("testvmi")
+		oldVMI.Spec.Volumes = oldVols
+		oldVMI.Spec.Domain.Devices.Disks = disks
+		oldVMI.Status.VolumeStatus = volumeStatuses
+
+		newVMI := oldVMI.DeepCopy()
+		newVMI.Spec.Volumes = newVols
+		newVMI.Status.MigratedVolumes = []v1.StorageMigratedVolumeInfo{
 			{
 				VolumeName:         "vol1",
 				SourcePVCInfo:      &v1.PersistentVolumeClaimInfo{ClaimName: "pvc1"},
 				DestinationPVCInfo: &v1.PersistentVolumeClaimInfo{ClaimName: "pvc1"},
 			},
 		}
-		Expect(AdmitHotplugStorage(newVols, oldVols, disks, disks, volumeStatuses, vmi, config)).To(BeNil())
+		Expect(AdmitHotplugStorage(oldVMI, newVMI, config)).To(BeNil())
 	},
 		Entry("and not hotpluggable", false),
 		Entry("and hotpluggable", true),
