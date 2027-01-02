@@ -1466,22 +1466,23 @@ var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func(
 		})
 	})
 
-	Context("With PrometheusRule Enabled", func() {
+	Context("With the PrometheusRule API available", decorators.RequiresPrometheusRule, func() {
 
 		BeforeEach(func() {
-			if !prometheusRuleEnabled() {
-				Skip("Test applies on when PrometheusRule is defined") //nolint:forbidigo
-			}
+			Expect(prometheusRuleEnabled()).To(BeTrue(), "test requires the PrometheusRule API")
 		})
 
-		It("[test_id:4614]Checks if the kubevirt PrometheusRule cr exists and verify it's spec", func() {
-			monv1 := virtClient.PrometheusClient().MonitoringV1()
-			prometheusRule, err := monv1.PrometheusRules(flags.KubeVirtInstallNamespace).Get(context.Background(), components.KUBEVIRT_PROMETHEUS_RULE_NAME, metav1.GetOptions{})
-			Expect(err).ShouldNot(HaveOccurred())
-			Expect(prometheusRule.Spec).ToNot(BeNil())
-			Expect(prometheusRule.Spec.Groups).ToNot(BeEmpty())
-			Expect(prometheusRule.Spec.Groups[0].Rules).ToNot(BeEmpty())
+		It("[test_id:4614]should publish the legacy PrometheusRule only when VMStatsCollector is disabled", func(ctx SpecContext) {
+			expectedRules := ConsistOf(HaveField("Spec.Groups", ContainElement(HaveField("Rules", Not(BeEmpty())))))
+			if checks.HasFeature(featuregate.VMStatsCollector) {
+				expectedRules = BeEmpty()
+			}
 
+			ruleClient := virtClient.PrometheusClient().MonitoringV1().PrometheusRules(flags.KubeVirtInstallNamespace)
+			selector := fields.OneTermEqualSelector("metadata.name", components.KUBEVIRT_PROMETHEUS_RULE_NAME)
+			prometheusRules, err := ruleClient.List(ctx, metav1.ListOptions{FieldSelector: selector.String()})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(prometheusRules.Items).To(expectedRules, "legacy PrometheusRule %q", components.KUBEVIRT_PROMETHEUS_RULE_NAME)
 		})
 	})
 

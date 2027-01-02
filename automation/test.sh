@@ -723,7 +723,7 @@ if [[ -z ${KUBEVIRT_E2E_FOCUS} && -z ${KUBEVIRT_E2E_SKIP} && -z ${label_filter} 
   elif [[ $TARGET =~ sig-compute ]]; then
     label_filter='(sig-compute && !(GPU,VGPU,sig-compute-migrations,sig-storage,DRA-GPU,DRA-CPU,DRA-CEX) && !(SEV, SEVES, secure-execution))'
   elif [[ $TARGET =~ sig-monitoring ]]; then
-    label_filter='(sig-monitoring)'
+    label_filter='(sig-monitoring,RequiresPrometheusRule)'
   elif [[ $TARGET =~ sig-operator ]]; then
     if [[ $TARGET =~ sig-operator-upgrade ]]; then
       label_filter='(Upgrade)'
@@ -827,6 +827,10 @@ fi
 # (SecurityContextConstraints, Routes). Filter them out when not on OpenShift.
 if ! kubectl get clusterversion version &>/dev/null; then
   add_to_label_filter '(!OpenShift)' '&&'
+fi
+
+if [[ ${KUBEVIRT_DEPLOY_PROMETHEUS:-} != "true" ]]; then
+  add_to_label_filter '(!RequiresPrometheusRule)' '&&'
 fi
 
 # Prepare RHEL PV for Template testing
