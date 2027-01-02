@@ -90,10 +90,15 @@ var _ = Describe(SIG("VMIDefaults", func() {
 			vmi = libwait.WaitForSuccessfulVMIStart(vmi)
 
 			By("Checking input device defaults on the VirtualMachineInstance spec")
+			// s390x has no USB bus, so its input devices default to virtio.
+			expectedInputBus := v1.InputBusUSB
+			if testsuite.Arch == testsuite.ArchS390x {
+				expectedInputBus = v1.InputBusVirtio
+			}
 			Expect(vmi.Spec.Domain.Devices.Inputs).ToNot(BeEmpty(), "There should be input devices")
 			Expect(vmi.Spec.Domain.Devices.Inputs[0].Name).To(Equal("default-0"))
 			Expect(vmi.Spec.Domain.Devices.Inputs[0].Type).To(Equal(v1.InputTypeTablet))
-			Expect(vmi.Spec.Domain.Devices.Inputs[0].Bus).To(Equal(v1.InputBusUSB))
+			Expect(vmi.Spec.Domain.Devices.Inputs[0].Bus).To(Equal(expectedInputBus))
 
 			By("Checking that the memory balloon reports stats")
 			expectBalloonStats(vmi)
