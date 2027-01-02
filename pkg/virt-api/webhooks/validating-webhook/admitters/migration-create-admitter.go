@@ -72,7 +72,7 @@ func isMigratable(vmi *v1.VirtualMachineInstance, migration *v1.VirtualMachineIn
 }
 
 func ensureNoMigrationConflict(ctx context.Context, virtClient kubevirt.Interface, vmiName string, namespace string) error {
-	labelSelector, err := labels.Parse(fmt.Sprintf("%s in (%s)", v1.MigrationSelectorLabel, vmiName))
+	labelSelector, err := labels.Parse(fmt.Sprintf("%s in (%s)", v1.MigrationSelectorLabel, v1.MigrationSelectorValue(vmiName)))
 	if err != nil {
 		return err
 	}
