@@ -678,3 +678,22 @@ func newTestUnixProxy(mountRoot *safepath.Path, targetAddress string) *migration
 		logger:         log.Log,
 	}
 }
+
+var _ = Describe("MigrationProxy manager", func() {
+	It("should not stop a proxy twice after its replacement failed", func() {
+		ephemeraldiskutils.MockDefaultOwnershipManager()
+		config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{})
+		manager := NewMigrationProxyManager(nil, nil, config)
+
+		dir := GinkgoT().TempDir()
+		Expect(os.MkdirAll(filepath.Join(dir, "run", "kubevirt"), 0o755)).To(Succeed())
+		root, err := safepath.JoinAndResolveWithRelativeRoot("/", dir)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(manager.StartSourceListener("key", "127.0.0.1", map[string]int{"1000": 0}, root)).To(Succeed())
+
+		// the target changes and the new listener cannot be created
+		Expect(manager.StartSourceListener("key", "127.0.0.2", map[string]int{"1000": 0}, nil)).ToNot(Succeed())
+
+		Expect(func() { manager.StopSourceListener("key") }).ToNot(Panic())
+	})
+})

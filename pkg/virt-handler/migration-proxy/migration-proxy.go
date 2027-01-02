@@ -147,6 +147,8 @@ func (m *migrationProxyManager) StartTargetListener(key string, mountRoot *safep
 				curProxy.logger.Infof("Manager stopping proxy on target node due to new unix filepath location")
 				curProxy.Stop()
 			}
+			// forget them, the replacement may fail and they must not be stopped twice
+			delete(m.targetProxies, key)
 		}
 	}
 
@@ -280,6 +282,7 @@ func (m *migrationProxyManager) StartSourceListener(key string, targetAddress st
 				curProxy.logger.Infof("Manager is stopping proxy on source node due to new target location")
 				curProxy.Stop()
 			}
+			delete(m.sourceProxies, key)
 		}
 	}
 	migrationTLSConfig := m.migrationTLSConfig
