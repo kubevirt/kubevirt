@@ -140,5 +140,155 @@ var _ = Describe("Premigration Hook Server", func() {
 
 			Expect(domain.Features).To(Equal(original.Features))
 		})
+		It("should leave the domain untouched when CPU is not dedicated", func() {
+			domXML := `<domain type="kvm" id="1">
+  <name>kubevirt</name>
+  <vcpu placement="static">2</vcpu>
+  <cputune>
+    <vcpupin vcpu="0" cpuset="4"></vcpupin>
+    <vcpupin vcpu="1" cpuset="5"></vcpupin>
+  </cputune>
+</domain>`
+			vmi := libvmi.New(
+				libvmi.WithName("kubevirt"),
+				libvmi.WithNamespace("testns"),
+				libvmi.WithCPUCount(2, 0, 0),
+			)
+			c := &convertertypes.ConverterContext{
+				CPUSet: []int{6, 7},
+				Topology: &cmdv1.Topology{NumaCells: []*cmdv1.Cell{{
+					Id:   0,
+					Cpus: []*cmdv1.CPU{{Id: 6, Siblings: []uint32{6}}, {Id: 7, Siblings: []uint32{7}}},
+				}}},
+			}
+
+			var domain, original libvirtxml.Domain
+			Expect(domain.Unmarshal(domXML)).To(Succeed())
+			Expect(original.Unmarshal(domXML)).To(Succeed())
+
+			Expect(cpuhook.CPUDedicatedHook(c, vmi, &domain)).To(Succeed())
+			Expect(domain).To(Equal(original))
+		})
+
+		It("should use MaxSockets for topology and vCPU count when set", func() {
+			domXML := `<domain type="kvm" id="1">
+  <name>kubevirt</name>
+  <vcpu placement="static">2</vcpu>
+  <cputune>
+    <vcpupin vcpu="0" cpuset="4"></vcpupin>
+    <vcpupin vcpu="1" cpuset="5"></vcpupin>
+  </cputune>
+</domain>`
+			expectedXML := `<domain type="kvm" id="1">
+  <name>kubevirt</name>
+  <vcpu placement="static">4</vcpu>
+  <cputune>
+    <vcpupin vcpu="0" cpuset="6"></vcpupin>
+    <vcpupin vcpu="1" cpuset="7"></vcpupin>
+    <vcpupin vcpu="2" cpuset="8"></vcpupin>
+    <vcpupin vcpu="3" cpuset="9"></vcpupin>
+  </cputune>
+  <cpu>
+    <topology sockets="2" cores="2" threads="1"></topology>
+  </cpu>
+</domain>`
+			vmi := libvmi.New(
+				libvmi.WithName("kubevirt"),
+				libvmi.WithNamespace("testns"),
+				libvmi.WithCPUCount(2, 0, 0),
+				libvmi.WithDedicatedCPUPlacement(),
+			)
+			vmi.Spec.Domain.CPU.MaxSockets = 2
+
+			c := &convertertypes.ConverterContext{
+				CPUSet: []int{6, 7, 8, 9},
+				Topology: &cmdv1.Topology{NumaCells: []*cmdv1.Cell{{
+					Id: 0,
+					Cpus: []*cmdv1.CPU{
+						{Id: 6, Siblings: []uint32{6}},
+						{Id: 7, Siblings: []uint32{7}},
+						{Id: 8, Siblings: []uint32{8}},
+						{Id: 9, Siblings: []uint32{9}},
+					},
+				}}},
+			}
+
+			var domain libvirtxml.Domain
+			Expect(domain.Unmarshal(domXML)).To(Succeed())
+
+			Expect(cpuhook.CPUDedicatedHook(c, vmi, &domain)).To(Succeed())
+
+			newXML, err := domain.Marshal()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(newXML).To(MatchXML(expectedXML))
+		})
+
+		It("should preserve existing CPU fields while updating topology", func() {
+			domXML := `<domain type="kvm" id="1">
+  <name>kubevirt</name>
+  <vcpu placement="static">2</vcpu>
+  <cputune>
+    <vcpupin vcpu="0" cpuset="4"></vcpupin>
+    <vcpupin vcpu="1" cpuset="5"></vcpupin>
+  </cputune>
+  <cpu mode="host-passthrough">
+    <topology sockets="1" cores="2" threads="1"></topology>
+  </cpu>
+</domain>`
+			vmi := libvmi.New(
+				libvmi.WithName("kubevirt"),
+				libvmi.WithNamespace("testns"),
+				libvmi.WithCPUCount(2, 0, 0),
+				libvmi.WithDedicatedCPUPlacement(),
+			)
+			c := &convertertypes.ConverterContext{
+				CPUSet: []int{6, 7},
+				Topology: &cmdv1.Topology{NumaCells: []*cmdv1.Cell{{
+					Id:   0,
+					Cpus: []*cmdv1.CPU{{Id: 6, Siblings: []uint32{6}}, {Id: 7, Siblings: []uint32{7}}},
+				}}},
+			}
+
+			var domain libvirtxml.Domain
+			Expect(domain.Unmarshal(domXML)).To(Succeed())
+
+			Expect(cpuhook.CPUDedicatedHook(c, vmi, &domain)).To(Succeed())
+
+			Expect(domain.CPU).NotTo(BeNil())
+			Expect(domain.CPU.Mode).To(Equal("host-passthrough"))
+			Expect(domain.CPU.Topology).NotTo(BeNil())
+			Expect(domain.CPU.Topology.Cores).To(Equal(2))
+			Expect(domain.CPU.Topology.Sockets).To(Equal(1))
+			Expect(domain.CPU.Topology.Threads).To(Equal(1))
+		})
+
+		It("should return an error when the target CPUSet does not match requested vCPUs", func() {
+			domXML := `<domain type="kvm" id="1">
+  <name>kubevirt</name>
+  <vcpu placement="static">2</vcpu>
+  <cputune>
+    <vcpupin vcpu="0" cpuset="4"></vcpupin>
+    <vcpupin vcpu="1" cpuset="5"></vcpupin>
+  </cputune>
+</domain>`
+			vmi := libvmi.New(
+				libvmi.WithName("kubevirt"),
+				libvmi.WithNamespace("testns"),
+				libvmi.WithCPUCount(2, 0, 0),
+				libvmi.WithDedicatedCPUPlacement(),
+			)
+			c := &convertertypes.ConverterContext{
+				CPUSet: []int{6},
+				Topology: &cmdv1.Topology{NumaCells: []*cmdv1.Cell{{
+					Id:   0,
+					Cpus: []*cmdv1.CPU{{Id: 6, Siblings: []uint32{6}}},
+				}}},
+			}
+
+			var domain libvirtxml.Domain
+			Expect(domain.Unmarshal(domXML)).To(Succeed())
+
+			Expect(cpuhook.CPUDedicatedHook(c, vmi, &domain)).To(HaveOccurred())
+		})
 	})
 })
