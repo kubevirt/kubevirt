@@ -20,6 +20,7 @@
 package collector
 
 import (
+	"fmt"
 	"sync"
 	"time"
 
@@ -140,9 +141,19 @@ func VMIStatsSkipReason(vmi *k6tv1.VirtualMachineInstance) string {
 	return ""
 }
 
+// DirtyRateSkipReason reports why dirty rate must not be calculated for vmi, or
+// "" if it may be. It is consulted on every scrape and on every vmstats request,
+// so that opting a VMI in or out takes effect without restarting virt-handler.
 func DirtyRateSkipReason(vmi *k6tv1.VirtualMachineInstance) string {
 	if vmi == nil {
 		return ""
+	}
+	// Page-sampling dirty rate calculation reads guest memory, so it is paid for
+	// by the guest. Only VMIs that have explicitly asked for the measurement get
+	// it. See the annotation's documentation for the cost it avoids.
+	if vmi.Annotations[k6tv1.ContinuousDirtyRateMetricAnnotation] != "true" {
+		return fmt.Sprintf("dirty rate calculation is not enabled for this VMI, set the %s annotation to \"true\" to enable it",
+			k6tv1.ContinuousDirtyRateMetricAnnotation)
 	}
 	if ms := vmi.Status.MigrationState; ms != nil && ms.StartTimestamp != nil && !ms.Completed && !ms.Failed {
 		return "dirty rate calculation conflicts with an active migration"

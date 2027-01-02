@@ -27,7 +27,8 @@ import (
 var dirtyRateBytesPerSecond = operatormetrics.NewGauge(
 	operatormetrics.MetricOpts{
 		Name: "kubevirt_vmi_dirty_rate_bytes_per_second",
-		Help: "Guest dirty-rate in bytes per second.",
+		Help: "Guest dirty-rate in bytes per second. Only reported for VMIs annotated with " +
+			"kubevirt.io/continuous-dirty-rate-metric=true, since the measurement samples guest memory.",
 	},
 )
 

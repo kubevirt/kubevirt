@@ -92,7 +92,9 @@ var _ = Describe("[sig-monitoring]Metrics", decorators.SigMonitoring, func() {
 			"kubevirt_vmi_migration_end_time_seconds":                            true,
 			"kubevirt_vmi_migration_last_downtime_duration_seconds":              true,
 
-			// This metric is using a dedicated collector and is being tested separately
+			// This metric is using a dedicated collector, and is only collected for
+			// VMIs carrying the kubevirt.io/continuous-dirty-rate-metric opt-in
+			// annotation. Tested separately in - VM Monitoring, VM dirty rate metrics
 			"kubevirt_vmi_dirty_rate_bytes_per_second": true,
 
 			// Verify separately after deletion
