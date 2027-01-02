@@ -169,6 +169,11 @@ var agentDataCommandTTLs = map[string]time.Duration{
 	stats.GuestGetMemoryBlocksKey: thirtyMinutes,
 }
 
+const (
+	agentErrBackoffBase = 1 * time.Second
+	agentErrBackoffMax  = 2 * time.Minute
+)
+
 type contextStore struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -461,7 +466,8 @@ func newLibvirtDomainManager(
 				}
 				return data, err
 			}
-			cache, err := virtcache.NewTimeDefinedCache(ttl, true, reCalcFunc)
+			errBackoff := virtcache.WithErrorBackoff(agentErrBackoffBase, max(ttl, agentErrBackoffMax))
+			cache, err := virtcache.NewTimeDefinedCache(ttl, true, reCalcFunc, errBackoff)
 			if err != nil {
 				return nil, fmt.Errorf("failed to create agent data cache for %s: %w", cmd, err)
 			}

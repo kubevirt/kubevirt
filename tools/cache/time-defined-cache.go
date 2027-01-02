@@ -36,6 +36,30 @@ type TimeDefinedCache[T any] struct {
 	value              T
 	reCalcFunc         func() (T, error)
 	valueLock          *sync.Mutex
+
+	// err backoff
+	errBackoffBase  time.Duration
+	errBackoffMax   time.Duration
+	consecutiveErrs int
+	lastErr         *time.Time
+	cachedErr       error
+}
+
+type cacheOptions struct {
+	errBackoffBase time.Duration
+	errBackoffMax  time.Duration
+}
+
+type Option func(*cacheOptions)
+
+// WithErrorBackoff caches failures as well as successes. While a failure is cached, Get() returns the
+// last known value together with the cached error instead of calling the re-calculation function again.
+// The backoff is independent of minRefreshDuration, so it applies to caches that always re-calculate too.
+func WithErrorBackoff(base, maxBackoff time.Duration) Option {
+	return func(o *cacheOptions) {
+		o.errBackoffBase = base
+		o.errBackoffMax = maxBackoff
+	}
 }
 
 // NewTimeDefinedCache creates a new cache that will refresh the value every minRefreshDuration. If the value is requested
@@ -44,14 +68,29 @@ type TimeDefinedCache[T any] struct {
 // In addition, a Set() can be used to explicitly set the value.
 // If useValueLock is set to true, the value will be locked when being set. If the cache won't be used concurrently, it's safe
 // to set this to false.
-func NewTimeDefinedCache[T any](minRefreshDuration time.Duration, useValueLock bool, reCalcFunc func() (T, error)) (*TimeDefinedCache[T], error) {
+// By default, only successful re-calculations are cached. See WithErrorBackoff() to cache failures as well.
+func NewTimeDefinedCache[T any](minRefreshDuration time.Duration, useValueLock bool, reCalcFunc func() (T, error), opts ...Option) (*TimeDefinedCache[T], error) {
 	if reCalcFunc == nil {
 		return nil, fmt.Errorf("re-calculation function is not set")
+	}
+
+	options := &cacheOptions{}
+	for _, opt := range opts {
+		opt(options)
+	}
+
+	if options.errBackoffBase != 0 || options.errBackoffMax != 0 {
+		if options.errBackoffBase <= 0 || options.errBackoffMax < options.errBackoffBase {
+			return nil, fmt.Errorf("invalid error backoff: base must be positive and max must not be smaller than base, "+
+				"but base is %s and max is %s", options.errBackoffBase.String(), options.errBackoffMax.String())
+		}
 	}
 
 	t := &TimeDefinedCache[T]{
 		minRefreshDuration: minRefreshDuration,
 		reCalcFunc:         reCalcFunc,
+		errBackoffBase:     options.errBackoffBase,
+		errBackoffMax:      options.errBackoffMax,
 	}
 
 	if useValueLock {
@@ -67,12 +106,21 @@ func (t *TimeDefinedCache[T]) Get() (T, error) {
 		defer t.valueLock.Unlock()
 	}
 
+	if t.cachedErr != nil && t.lastErr != nil && time.Since(*t.lastErr) <= t.currentErrBackoff() {
+		return t.value, t.cachedErr
+	}
+
 	if t.lastRefresh != nil && t.minRefreshDuration.Nanoseconds() != 0 && time.Since(*t.lastRefresh) <= t.minRefreshDuration {
 		return t.value, nil
 	}
 
 	value, err := t.reCalcFunc()
 	if err != nil {
+		if t.errBackoffBase > 0 {
+			t.cachedErr = err
+			t.consecutiveErrs++
+			t.lastErr = k6tpointer.P(time.Now())
+		}
 		return t.value, err
 	}
 
@@ -100,6 +148,7 @@ func (t *TimeDefinedCache[T]) Reset() {
 	var zero T
 	t.value = zero
 	t.lastRefresh = nil
+	t.clearCachedErr()
 }
 
 // KeepValueUpdated will keep the value updated in the cache by calling the re-calculation function every minRefreshDuration
@@ -125,10 +174,27 @@ func (t *TimeDefinedCache[T]) KeepValueUpdated(stopChannel chan struct{}) error 
 
 func (t *TimeDefinedCache[T]) setWithoutLock(value T) {
 	t.value = value
+	t.clearCachedErr()
 
 	if t.lastRefresh == nil || t.minRefreshDuration.Nanoseconds() != 0 {
 		t.lastRefresh = k6tpointer.P(time.Now())
 	}
+}
+
+func (t *TimeDefinedCache[T]) clearCachedErr() {
+	t.cachedErr = nil
+	t.consecutiveErrs = 0
+	t.lastErr = nil
+}
+
+func (t *TimeDefinedCache[T]) currentErrBackoff() time.Duration {
+	backoff := t.errBackoffBase
+
+	for i := 1; i < t.consecutiveErrs && backoff < t.errBackoffMax; i++ {
+		backoff *= 2
+	}
+
+	return min(backoff, t.errBackoffMax)
 }
 
 func (t *TimeDefinedCache[T]) SetReCalcFunc(reCalcFunc func() (T, error)) {
