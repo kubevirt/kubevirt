@@ -72,6 +72,10 @@ var _ = Describe("create instancetype", func() {
 			Entry("VirtualMachineClusterInstancetype invalid cpu string value", "two", "256Mi", `parsing "two": invalid syntax`),
 			Entry("VirtualMachineClusterInstancetype invalid cpu negative value", "-2", "256Mi", `parsing "-2": invalid syntax`),
 			Entry("VirtualMachineClusterInstancetype invalid memory value", "2", "256My", "quantities must match the regular expression"),
+			Entry("VirtualMachineInstancetype zero memory value", "2", "0", "memory value must be greater than zero", setFlag(NamespacedFlag, "true")),
+			Entry("VirtualMachineInstancetype negative memory value", "2", "-1Gi", "memory value must be greater than zero", setFlag(NamespacedFlag, "true")),
+			Entry("VirtualMachineClusterInstancetype zero memory value", "2", "0", "memory value must be greater than zero"),
+			Entry("VirtualMachineClusterInstancetype negative memory value", "2", "-1Gi", "memory value must be greater than zero"),
 		)
 
 		DescribeTable("with invalid arguments", func(errMsg string, extraArgs ...string) {

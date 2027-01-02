@@ -248,8 +248,12 @@ func (c *createInstancetype) applyFlags(cmd *cobra.Command, instancetypeSpec *in
 }
 
 func (c *createInstancetype) validateFlags() error {
-	if _, err := resource.ParseQuantity(c.memory); err != nil {
+	memory, err := resource.ParseQuantity(c.memory)
+	if err != nil {
 		return err
+	}
+	if memory.Sign() <= 0 {
+		return fmt.Errorf("memory value must be greater than zero")
 	}
 
 	if c.cpu <= 0 {
