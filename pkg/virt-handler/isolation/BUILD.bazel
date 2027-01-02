@@ -4,7 +4,6 @@ go_library(
     name = "go_default_library",
     srcs = [
         "detector.go",
-        "generated_mock_detector.go",
         "generated_mock_isolation.go",
         "isolation.go",
     ],

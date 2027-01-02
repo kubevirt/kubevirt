@@ -46,8 +46,7 @@ type StaticHostMetrics struct {
 }
 
 type Scraper struct {
-	isolation isolation.PodIsolationDetector
-	reporter  *DownwardMetricsReporter
+	reporter *DownwardMetricsReporter
 }
 
 func (s *Scraper) Complete() {}
@@ -63,7 +62,7 @@ func (s *Scraper) Scrape(socketFile string, vmi *k6sv1.VirtualMachineInstance) {
 		return
 	}
 
-	res, err := s.isolation.Detect(vmi)
+	res, err := isolation.Detect(vmi)
 	if err != nil {
 		log.Log.Reason(err).Infof("failed to detect root directory of the vmi pod")
 		return
@@ -177,11 +176,9 @@ func RunDownwardMetricsCollector(
 	ctx context.Context,
 	nodeName string,
 	vmiInformer cache.SharedIndexInformer,
-	isolationDetector isolation.PodIsolationDetector,
 ) error {
 	scraper := &Scraper{
-		isolation: isolationDetector,
-		reporter:  NewReporter(nodeName),
+		reporter: NewReporter(nodeName),
 	}
 	statsCollector := collector.NewConcurrentCollector(1)
 

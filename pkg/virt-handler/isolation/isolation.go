@@ -45,7 +45,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/util"
 )
 
-// IsolationResult is the result of a successful PodIsolationDetector.Detect
+// IsolationResult is the result of a successful Detect
 type IsolationResult interface {
 	// process ID
 	Pid() int
@@ -66,7 +66,7 @@ type RealIsolationResult struct {
 	ppid int
 }
 
-func NewIsolationResult(pid, ppid int) IsolationResult {
+func NewIsolationResult(pid, ppid int) *RealIsolationResult {
 	return &RealIsolationResult{pid: pid, ppid: ppid}
 }
 
