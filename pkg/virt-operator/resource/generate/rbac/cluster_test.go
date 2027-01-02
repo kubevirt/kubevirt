@@ -221,6 +221,8 @@ var _ = Describe("Cluster role and cluster role bindings", func() {
 				Entry(fmt.Sprintf("get, list, watch %s/%s", GroupName, apiVMIMigrations), GroupName, apiVMIMigrations, "get", "list", "watch"),
 
 				Entry(fmt.Sprintf("get, delete, create, update, patch, list, watch %s/%s", backup.GroupName, apiVMBackups), backup.GroupName, apiVMBackups, "get", "delete", "create", "update", "patch", "list", "watch"),
+
+				Entry(fmt.Sprintf("get, list, watch %s/%s", plugin.GroupName, apiPlugins), plugin.GroupName, apiPlugins, "get", "list", "watch"),
 			)
 		})
 
