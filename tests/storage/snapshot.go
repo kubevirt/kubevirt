@@ -27,9 +27,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmici "kubevirt.io/kubevirt/pkg/libvmi/cloudinit"
-	"kubevirt.io/kubevirt/pkg/pointer"
-	virtpointer "kubevirt.io/kubevirt/pkg/pointer"
-
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/framework/matcher"
 	. "kubevirt.io/kubevirt/tests/framework/matcher"
@@ -241,7 +238,7 @@ var _ = Describe(SIG("VirtualMachineSnapshot Tests", func() {
 		Context("With online vm snapshot", func() {
 			createAndStartVM := func(vm *v1.VirtualMachine) (*v1.VirtualMachine, *v1.VirtualMachineInstance) {
 				var vmi *v1.VirtualMachineInstance
-				vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+				vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 				vm, err := virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				Eventually(ThisVMIWith(vm.Namespace, vm.Name), 360).Should(BeInPhase(v1.Running))
@@ -721,9 +718,9 @@ var _ = Describe(SIG("VirtualMachineSnapshot Tests", func() {
 				if wffcSC {
 					// with wffc need to start the virtual machine
 					// in order for the pvc to be populated
-					vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+					vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 				} else {
-					vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyHalted)
+					vm.Spec.RunStrategy = new(v1.RunStrategyHalted)
 				}
 
 				vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
@@ -1186,9 +1183,9 @@ var _ = Describe(SIG("VirtualMachineSnapshot Tests", func() {
 					libvmi.WithNamespace(testsuite.GetTestNamespace(nil)),
 					libvmi.WithPersistentVolumeClaim("snapshotablevolume", includedDataVolume.Name),
 				)
-				vmi.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: pointer.P(true)}
+				vmi.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 				vm = libvmi.NewVirtualMachine(vmi)
-				vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+				vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 				vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
 				Eventually(ThisVM(vm)).WithTimeout(300 * time.Second).WithPolling(time.Second).Should(BeReady())
@@ -1230,10 +1227,8 @@ var _ = Describe(SIG("VirtualMachineSnapshot Tests", func() {
 
 			BeforeEach(func() {
 				instancetype = &instancetypev1beta1.VirtualMachineInstancetype{
-					ObjectMeta: metav1.ObjectMeta{
-						GenerateName: "vm-instancetype-",
-						Namespace:    testsuite.GetTestNamespace(nil),
-					},
+					GenerateName: "vm-instancetype-",
+					Namespace:    testsuite.GetTestNamespace(nil),
 					Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 						CPU: instancetypev1beta1.CPUInstancetype{
 							Guest: 1,
@@ -1252,7 +1247,7 @@ var _ = Describe(SIG("VirtualMachineSnapshot Tests", func() {
 					Name: instancetype.Name,
 					Kind: "VirtualMachineInstanceType",
 				}
-				vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+				vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 				By("Starting the VM and expecting it to run")
 				vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
 				Expect(err).ToNot(HaveOccurred())
@@ -1301,10 +1296,8 @@ func AddVolumeAndVerify(virtClient kubecli.KubevirtClient, storageClass string, 
 	addVolumeOptions := &v1.AddVolumeOptions{
 		Name: addVolumeName,
 		Disk: &v1.Disk{
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{
-					Bus: v1.DiskBusSCSI,
-				},
+			Disk: &v1.DiskTarget{
+				Bus: v1.DiskBusSCSI,
 			},
 			Serial: addVolumeName,
 		},
@@ -1338,9 +1331,7 @@ func createDenyVolumeSnapshotCreateWebhook(virtClient kubecli.KubevirtClient, vm
 	whPath := "/foobar"
 	whName := "dummy-webhook-deny-volume-snapshot-create.kubevirt.io"
 	wh := &admissionregistrationv1.ValidatingWebhookConfiguration{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "temp-webhook-deny-volume-snapshot-create-" + rand.String(5),
-		},
+		Name: "temp-webhook-deny-volume-snapshot-create-" + rand.String(5),
 		Webhooks: []admissionregistrationv1.ValidatingWebhook{
 			{
 				Name:                    whName,
@@ -1351,11 +1342,9 @@ func createDenyVolumeSnapshotCreateWebhook(virtClient kubecli.KubevirtClient, vm
 					Operations: []admissionregistrationv1.OperationType{
 						admissionregistrationv1.Create,
 					},
-					Rule: admissionregistrationv1.Rule{
-						APIGroups:   []string{vsv1.GroupName},
-						APIVersions: []string{vsv1.SchemeGroupVersion.Version},
-						Resources:   []string{"volumesnapshots"},
-					},
+					APIGroups:   []string{vsv1.GroupName},
+					APIVersions: []string{vsv1.SchemeGroupVersion.Version},
+					Resources:   []string{"volumesnapshots"},
 				}},
 				ClientConfig: admissionregistrationv1.WebhookClientConfig{
 					Service: &admissionregistrationv1.ServiceReference{

@@ -158,9 +158,7 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 				},
 				VolumeSource: &v1.HotplugVolumeSource{
 					PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
-						PersistentVolumeClaimVolumeSource: corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: hotplugPVC.Name,
-						},
+						ClaimName: hotplugPVC.Name,
 					},
 				},
 				DryRun: nil,
@@ -230,18 +228,14 @@ var _ = Describe("[sig-storage]ObjectGraph", decorators.SigStorage, func() {
 			p, err := patch.New(
 				patch.WithReplace("/spec/template/spec/domain/devices/disks", append(vm.Spec.Template.Spec.Domain.Devices.Disks, v1.Disk{
 					Name: "test-datavolume",
-					DiskDevice: v1.DiskDevice{
-						Disk: &v1.DiskTarget{
-							Bus: "virtio",
-						},
+					Disk: &v1.DiskTarget{
+						Bus: "virtio",
 					},
 				})),
 				patch.WithReplace("/spec/template/spec/volumes", append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 					Name: "test-datavolume",
-					VolumeSource: v1.VolumeSource{
-						DataVolume: &v1.DataVolumeSource{
-							Name: dv.Name,
-						},
+					DataVolume: &v1.DataVolumeSource{
+						Name: dv.Name,
 					},
 				})),
 			).GeneratePayload()

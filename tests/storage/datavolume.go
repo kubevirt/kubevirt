@@ -49,8 +49,6 @@ import (
 	"kubevirt.io/client-go/kubecli"
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
-	"kubevirt.io/kubevirt/pkg/pointer"
-
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -316,7 +314,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 				vmis := make([]*v1.VirtualMachineInstance, 0, numVmis)
 				dvs := make([]*cdiv1.DataVolume, 0, numVmis)
 
-				for idx := 0; idx < numVmis; idx++ {
+				for range numVmis {
 					dataVolume := libdv.NewDataVolume(
 						libdv.WithRegistryURLSource(imageUrl),
 						libdv.WithStorage(libdv.StorageWithStorageClass(sc)),
@@ -334,7 +332,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 					dvs = append(dvs, dataVolume)
 				}
 
-				for idx := 0; idx < numVmis; idx++ {
+				for idx := range numVmis {
 					libwait.WaitForSuccessfulVMIStart(vmis[idx],
 						libwait.WithFailOnWarnings(false),
 						libwait.WithTimeout(500),
@@ -431,9 +429,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 				// otherwise we will never see a PVC appear for the datavolume
 				bindMode := storagev1.VolumeBindingImmediate
 				storageClass = &storagev1.StorageClass{
-					ObjectMeta: metav1.ObjectMeta{
-						GenerateName: "fake",
-					},
+					GenerateName:      "fake",
 					Provisioner:       "afakeone",
 					VolumeBindingMode: &bindMode,
 				}
@@ -566,9 +562,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 
 				By("Creating a service which makes the registry reachable")
 				_, err = virtClient.CoreV1().Services(vm.Namespace).Create(context.Background(), &k8sv1.Service{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: fakeRegistryName,
-					},
+					Name: fakeRegistryName,
 					Spec: k8sv1.ServiceSpec{
 						Type:         k8sv1.ServiceTypeExternalName,
 						ExternalName: realRegistryName,
@@ -602,7 +596,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 			Expect(err).ToNot(HaveOccurred())
 			num := 2
 			By("Starting and stopping the VirtualMachine number of times")
-			for i := 0; i < num; i++ {
+			for i := range num {
 				By(fmt.Sprintf("Doing run: %d", i))
 				vm = libvmops.StartVirtualMachine(vm)
 				// Verify console on last iteration to verify the VirtualMachineInstance is still booting properly
@@ -634,7 +628,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 
 			By("Deleting VM with background propagation policy")
 			Expect(virtClient.VirtualMachine(vm.Namespace).Delete(context.Background(), vm.Name, metav1.DeleteOptions{
-				PropagationPolicy: pointer.P(metav1.DeletePropagationBackground),
+				PropagationPolicy: new(metav1.DeletePropagationBackground),
 			})).To(Succeed())
 
 			By("Waiting for the VM to be deleted")
@@ -661,7 +655,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 
 			// Delete the VM with orphan Propagation
 			Expect(virtClient.VirtualMachine(vm.Namespace).Delete(context.Background(), vm.Name, metav1.DeleteOptions{
-				PropagationPolicy: pointer.P(metav1.DeletePropagationOrphan),
+				PropagationPolicy: new(metav1.DeletePropagationOrphan),
 			})).To(Succeed())
 
 			// Wait for the VM to be deleted
@@ -753,9 +747,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 			createPVCDataSource := func() *cdiv1.DataSource {
 				dvt := &vm.Spec.DataVolumeTemplates[0]
 				return &cdiv1.DataSource{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "ds-" + rand.String(12),
-					},
+					Name: "ds-" + rand.String(12),
 					Spec: cdiv1.DataSourceSpec{
 						Source: cdiv1.DataSourceSource{
 							PVC: dvt.Spec.Source.PVC,
@@ -820,9 +812,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 				Expect(err).ToNot(HaveOccurred())
 
 				return &cdiv1.DataSource{
-					ObjectMeta: metav1.ObjectMeta{
-						Name: "ds-" + rand.String(12),
-					},
+					Name: "ds-" + rand.String(12),
 					Spec: cdiv1.DataSourceSpec{
 						Source: cdiv1.DataSourceSource{
 							Snapshot: &cdiv1.DataVolumeSourceSnapshot{
@@ -1132,9 +1122,7 @@ var _ = Describe(SIG("DataVolume Integration", func() {
 }))
 
 var explicitCloneRole = &rbacv1.Role{
-	ObjectMeta: metav1.ObjectMeta{
-		Name: "explicit-clone-role",
-	},
+	Name: "explicit-clone-role",
 	Rules: []rbacv1.PolicyRule{
 		{
 			APIGroups: []string{
@@ -1151,9 +1139,7 @@ var explicitCloneRole = &rbacv1.Role{
 }
 
 var implicitCloneRole = &rbacv1.Role{
-	ObjectMeta: metav1.ObjectMeta{
-		Name: "implicit-clone-role",
-	},
+	Name: "implicit-clone-role",
 	Rules: []rbacv1.PolicyRule{
 		{
 			APIGroups: []string{
@@ -1170,9 +1156,7 @@ var implicitCloneRole = &rbacv1.Role{
 }
 
 var implicitSnapshotCloneRole = &rbacv1.Role{
-	ObjectMeta: metav1.ObjectMeta{
-		Name: "implicit-clone-role",
-	},
+	Name: "implicit-clone-role",
 	Rules: []rbacv1.PolicyRule{
 		{
 			APIGroups: []string{
@@ -1194,9 +1178,7 @@ func addClonePermission(client kubecli.KubevirtClient, role *rbacv1.Role, sa, sa
 	Expect(err).ToNot(HaveOccurred())
 
 	rb := &rbacv1.RoleBinding{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: role.Name,
-		},
+		Name: role.Name,
 		RoleRef: rbacv1.RoleRef{
 			Kind:     "Role",
 			Name:     role.Name,

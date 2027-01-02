@@ -64,7 +64,6 @@ import (
 	certutil "kubevirt.io/kubevirt/pkg/certificates/triple/cert"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	virtpointer "kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
@@ -178,12 +177,8 @@ var _ = Describe(SIG("Export", func() {
 		pod.Spec.SecurityContext.FSGroup = &qemuGid
 		pod.Spec.Volumes = append(pod.Spec.Volumes, k8sv1.Volume{
 			Name: "cacerts",
-			VolumeSource: k8sv1.VolumeSource{
-				ConfigMap: &k8sv1.ConfigMapVolumeSource{
-					LocalObjectReference: k8sv1.LocalObjectReference{
-						Name: caConfigMap.Name,
-					},
-				},
+			ConfigMap: &k8sv1.ConfigMapVolumeSource{
+				Name: caConfigMap.Name,
 			},
 		})
 		addCertVolume(pod)
@@ -195,10 +190,8 @@ var _ = Describe(SIG("Export", func() {
 		pod := createDownloadPod(caConfigMap)
 		pod.Spec.Volumes = append(pod.Spec.Volumes, k8sv1.Volume{
 			Name: volumeName,
-			VolumeSource: k8sv1.VolumeSource{
-				PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: pvc.GetName(),
-				},
+			PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: pvc.GetName(),
 			},
 		})
 
@@ -217,10 +210,8 @@ var _ = Describe(SIG("Export", func() {
 		pod := libpod.RenderPod(podName, []string{"/bin/sh", "-c", "sleep 360"}, []string{})
 		pod.Spec.Volumes = append(pod.Spec.Volumes, k8sv1.Volume{
 			Name: volumeName,
-			VolumeSource: k8sv1.VolumeSource{
-				PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
-					ClaimName: pvc.GetName(),
-				},
+			PersistentVolumeClaim: &k8sv1.PersistentVolumeClaimVolumeSource{
+				ClaimName: pvc.GetName(),
 			},
 		})
 		if pod.Spec.SecurityContext == nil {
@@ -252,10 +243,8 @@ var _ = Describe(SIG("Export", func() {
 
 	createCaConfigMap := func(name, namespace, data string) *k8sv1.ConfigMap {
 		dst := &k8sv1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      name,
-				Namespace: namespace,
-			},
+			Name:      name,
+			Namespace: namespace,
 			Data: map[string]string{
 				caBundleKey: data,
 			},
@@ -326,11 +315,11 @@ var _ = Describe(SIG("Export", func() {
 			lsout, lserr, _ := exec.ExecuteCommandOnPodWithResults(pod, pod.Spec.Containers[0].Name, permissionsCmd)
 			return fmt.Sprintf("md5sum command should succeed; out: %s stderr: %s\npermissions ATM lsout: %s lserr: %s", out, stderr, lsout, lserr)
 		})
-		md5sum := strings.Split(out, " ")[0]
+		md5sum, _, _ := strings.Cut(out, " ")
 		Expect(md5sum).To(HaveLen(32))
 
 		err = virtClient.CoreV1().Pods(pod.Namespace).Delete(context.Background(), pod.Name, metav1.DeleteOptions{
-			GracePeriodSeconds: virtpointer.P(int64(0)),
+			GracePeriodSeconds: new(int64(0)),
 		})
 		Expect(err).ToNot(HaveOccurred())
 		return pvc, md5sum
@@ -360,7 +349,7 @@ var _ = Describe(SIG("Export", func() {
 		}
 		out, stderr, err := exec.ExecuteCommandOnPodWithResults(downloadPod, downloadPod.Spec.Containers[0].Name, md5Command(fileAndPathName))
 		Expect(err).ToNot(HaveOccurred(), "out: %s stderr: %s", out, stderr)
-		md5sum := strings.Split(out, " ")[0]
+		md5sum, _, _ := strings.Cut(out, " ")
 		Expect(md5sum).To(HaveLen(32))
 		Expect(md5sum).To(Equal(expectedMD5))
 	}
@@ -374,7 +363,7 @@ var _ = Describe(SIG("Export", func() {
 		out, stderr, err := exec.ExecuteCommandOnPodWithResults(downloadPod, downloadPod.Spec.Containers[0].Name, command)
 		Expect(err).ToNot(HaveOccurred(), "out: %s stderr: %s", out, stderr)
 
-		md5sum := strings.Split(out, " ")[0]
+		md5sum, _, _ := strings.Cut(out, " ")
 		Expect(md5sum).To(HaveLen(32))
 		Expect(md5sum).To(Equal(expectedMD5))
 	}
@@ -400,7 +389,7 @@ var _ = Describe(SIG("Export", func() {
 		}
 		out, stderr, err = exec.ExecuteCommandOnPodWithResults(downloadPod, downloadPod.Spec.Containers[0].Name, md5Command(fileAndPathName))
 		Expect(err).ToNot(HaveOccurred(), "out: %s stderr: %s", out, stderr)
-		md5sum := strings.Split(out, " ")[0]
+		md5sum, _, _ := strings.Cut(out, " ")
 		Expect(md5sum).To(HaveLen(32))
 		Expect(md5sum).To(Equal(expectedMD5))
 	}
@@ -517,10 +506,8 @@ var _ = Describe(SIG("Export", func() {
 		token := createExportTokenSecret(pvc.Name, pvc.Namespace)
 
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: pvc.Namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: pvc.Namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				TokenSecretRef: &token.Name,
 				Source: k8sv1.TypedLocalObjectReference{
@@ -540,10 +527,8 @@ var _ = Describe(SIG("Export", func() {
 
 		By("Creating download pod, so we can download image")
 		targetPvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("target-pvc-%s", rand.String(12)),
-				Namespace: pvc.Namespace,
-			},
+			Name:      fmt.Sprintf("target-pvc-%s", rand.String(12)),
+			Namespace: pvc.Namespace,
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				AccessModes:      pvc.Spec.AccessModes,
 				StorageClassName: pvc.Spec.StorageClassName,
@@ -633,10 +618,8 @@ var _ = Describe(SIG("Export", func() {
 		token := createExportTokenSecret(dv.Name, dv.Namespace)
 
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: dv.Namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: dv.Namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				TokenSecretRef: &token.Name,
 				Source: k8sv1.TypedLocalObjectReference{
@@ -667,7 +650,7 @@ var _ = Describe(SIG("Export", func() {
 	It("should export a VM and verify swtpm directories in the gz archive", func() {
 		// Create a VM with a persistent TPM device
 		vm := libvmi.NewVirtualMachine(libvmifact.NewGuestless(), libvmi.WithRunStrategy(v1.RunStrategyAlways))
-		vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: virtpointer.P(true)}
+		vm.Spec.Template.Spec.Domain.Devices.TPM = &v1.TPMDevice{Persistent: new(true)}
 		vm, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Create(context.Background(), vm, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 
@@ -697,10 +680,8 @@ var _ = Describe(SIG("Export", func() {
 		token := createExportTokenSecret(vm.Name, vm.Namespace)
 		apiGroup := "kubevirt.io"
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: pvc.Namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: pvc.Namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				TokenSecretRef: &token.Name,
 				Source: k8sv1.TypedLocalObjectReference{
@@ -719,10 +700,8 @@ var _ = Describe(SIG("Export", func() {
 		// Create a target PVC for downloading the exported volume
 		By("Creating a target PVC")
 		targetPvc := &k8sv1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("target-pvc-%s", rand.String(12)),
-				Namespace: pvc.Namespace,
-			},
+			Name:      fmt.Sprintf("target-pvc-%s", rand.String(12)),
+			Namespace: pvc.Namespace,
 			Spec: k8sv1.PersistentVolumeClaimSpec{
 				AccessModes:      pvc.Spec.AccessModes,
 				StorageClassName: pvc.Spec.StorageClassName,
@@ -766,10 +745,8 @@ var _ = Describe(SIG("Export", func() {
 
 	createPVCExportObject := func(name, namespace string, token *k8sv1.Secret) *exportv1.VirtualMachineExport {
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				TokenSecretRef: &token.Name,
 				Source: k8sv1.TypedLocalObjectReference{
@@ -787,10 +764,8 @@ var _ = Describe(SIG("Export", func() {
 
 	createPVCExportObjectWithoutSecret := func(name, namespace string) *exportv1.VirtualMachineExport {
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &k8sv1.SchemeGroupVersion.Group,
@@ -808,12 +783,10 @@ var _ = Describe(SIG("Export", func() {
 	createVMSnapshotExportObject := func(name, namespace string, token *k8sv1.Secret) *exportv1.VirtualMachineExport {
 		apiGroup := "snapshot.kubevirt.io"
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
-				TokenSecretRef: virtpointer.P(token.Name),
+				TokenSecretRef: new(token.Name),
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &apiGroup,
 					Kind:     "VirtualMachineSnapshot",
@@ -830,10 +803,8 @@ var _ = Describe(SIG("Export", func() {
 	createVMExportObject := func(name, namespace string, token *k8sv1.Secret) *exportv1.VirtualMachineExport {
 		apiGroup := "kubevirt.io"
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				TokenSecretRef: &token.Name,
 				Source: k8sv1.TypedLocalObjectReference{
@@ -852,12 +823,10 @@ var _ = Describe(SIG("Export", func() {
 	createVMTemplateExportObject := func(name, namespace string, token *k8sv1.Secret) *exportv1.VirtualMachineExport {
 		apiGroup := templateapi.GroupName
 		vmExport := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
-				TokenSecretRef: virtpointer.P(token.Name),
+				TokenSecretRef: new(token.Name),
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &apiGroup,
 					Kind:     "VirtualMachineTemplate",
@@ -1100,10 +1069,8 @@ var _ = Describe(SIG("Export", func() {
 		pvc, _ := populateKubeVirtContent(sc, k8sv1.PersistentVolumeFilesystem)
 		ttl := &metav1.Duration{Duration: 2 * time.Minute}
 		export := &exportv1.VirtualMachineExport{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
-				Namespace: pvc.Namespace,
-			},
+			Name:      fmt.Sprintf("test-export-%s", rand.String(12)),
+			Namespace: pvc.Namespace,
 			Spec: exportv1.VirtualMachineExportSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &k8sv1.SchemeGroupVersion.Group,
@@ -1185,12 +1152,10 @@ var _ = Describe(SIG("Export", func() {
 		createIngress := func(tlsSecretName string) *networkingv1.Ingress {
 			prefix := networkingv1.PathTypePrefix
 			ingress := &networkingv1.Ingress{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "export-proxy-ingress",
-					Namespace: flags.KubeVirtInstallNamespace,
-				},
+				Name:      "export-proxy-ingress",
+				Namespace: flags.KubeVirtInstallNamespace,
 				Spec: networkingv1.IngressSpec{
-					IngressClassName: virtpointer.P("ingress-class-name"),
+					IngressClassName: new("ingress-class-name"),
 					DefaultBackend: &networkingv1.IngressBackend{
 						Service: &networkingv1.IngressServiceBackend{
 							Name: "virt-exportproxy",
@@ -1210,18 +1175,16 @@ var _ = Describe(SIG("Export", func() {
 					Rules: []networkingv1.IngressRule{
 						{
 							Host: testHostName,
-							IngressRuleValue: networkingv1.IngressRuleValue{
-								HTTP: &networkingv1.HTTPIngressRuleValue{
-									Paths: []networkingv1.HTTPIngressPath{
-										{
-											Path:     "/",
-											PathType: &prefix,
-											Backend: networkingv1.IngressBackend{
-												Service: &networkingv1.IngressServiceBackend{
-													Name: "virt-exportproxy",
-													Port: networkingv1.ServiceBackendPort{
-														Number: int32(443),
-													},
+							HTTP: &networkingv1.HTTPIngressRuleValue{
+								Paths: []networkingv1.HTTPIngressPath{
+									{
+										Path:     "/",
+										PathType: &prefix,
+										Backend: networkingv1.IngressBackend{
+											Service: &networkingv1.IngressServiceBackend{
+												Name: "virt-exportproxy",
+												Port: networkingv1.ServiceBackendPort{
+													Number: int32(443),
 												},
 											},
 										},
@@ -1352,10 +1315,8 @@ var _ = Describe(SIG("Export", func() {
 	newSnapshot := func(vm *virtv1.VirtualMachine) *snapshotv1.VirtualMachineSnapshot {
 		apiGroup := "kubevirt.io"
 		return &snapshotv1.VirtualMachineSnapshot{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      "snapshot-" + vm.Name,
-				Namespace: vm.Namespace,
-			},
+			Name:      "snapshot-" + vm.Name,
+			Namespace: vm.Namespace,
 			Spec: snapshotv1.VirtualMachineSnapshotSpec{
 				Source: k8sv1.TypedLocalObjectReference{
 					APIGroup: &apiGroup,
@@ -1456,7 +1417,7 @@ var _ = Describe(SIG("Export", func() {
 		if libstorage.IsStorageClassBindingModeWaitForFirstConsumer(sc) {
 			// In WFFC need to start the VM in order for the
 			// dv to get populated
-			vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+			vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		}
 		vm = createVM(vm)
 		vm = libvmops.StopVirtualMachine(vm)
@@ -1508,12 +1469,10 @@ var _ = Describe(SIG("Export", func() {
 
 		By("Restoring the VM from the snapshot")
 		restore := &snapshotv1.VirtualMachineRestore{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "restore-" + vm.Name,
-			},
+			Name: "restore-" + vm.Name,
 			Spec: snapshotv1.VirtualMachineRestoreSpec{
 				Target: k8sv1.TypedLocalObjectReference{
-					APIGroup: virtpointer.P("kubevirt.io"),
+					APIGroup: new("kubevirt.io"),
 					Kind:     "VirtualMachine",
 					Name:     vm.Name,
 				},
@@ -1551,18 +1510,14 @@ var _ = Describe(SIG("Export", func() {
 	addDataVolumeDisk := func(vm *v1.VirtualMachine, diskName, dataVolumeName string) *v1.VirtualMachine {
 		vm.Spec.Template.Spec.Domain.Devices.Disks = append(vm.Spec.Template.Spec.Domain.Devices.Disks, v1.Disk{
 			Name: diskName,
-			DiskDevice: v1.DiskDevice{
-				Disk: &v1.DiskTarget{
-					Bus: v1.DiskBusVirtio,
-				},
+			Disk: &v1.DiskTarget{
+				Bus: v1.DiskBusVirtio,
 			},
 		})
 		vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
 			Name: diskName,
-			VolumeSource: v1.VolumeSource{
-				DataVolume: &v1.DataVolumeSource{
-					Name: dataVolumeName,
-				},
+			DataVolume: &v1.DataVolumeSource{
+				Name: dataVolumeName,
 			},
 		})
 
@@ -1611,7 +1566,7 @@ var _ = Describe(SIG("Export", func() {
 		if libstorage.IsStorageClassBindingModeWaitForFirstConsumer(sc) {
 			// In WFFC need to start the VM in order for the
 			// dv to get populated
-			vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+			vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		}
 		vm = createVM(vm)
 		vm = libvmops.StopVirtualMachine(vm)
@@ -1674,7 +1629,7 @@ var _ = Describe(SIG("Export", func() {
 			Fail("Fail test when Filesystem storage is not present")
 		}
 		vm := renderVMWithRegistryImportDataVolume(cd.ContainerDiskAlpine, sc)
-		vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		vm = createVM(vm)
 		Eventually(func() v1.VirtualMachineInstancePhase {
 			vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
@@ -1735,10 +1690,8 @@ var _ = Describe(SIG("Export", func() {
 
 		createLimitRangeInNamespace := func(namespace string, memRatio, cpuRatio float64) {
 			lr = &k8sv1.LimitRange{
-				ObjectMeta: metav1.ObjectMeta{
-					Namespace: namespace,
-					Name:      fmt.Sprintf("%s-lr", namespace),
-				},
+				Namespace: namespace,
+				Name:      fmt.Sprintf("%s-lr", namespace),
 				Spec: k8sv1.LimitRangeSpec{
 					Limits: []k8sv1.LimitRangeItem{
 						{
@@ -1922,7 +1875,7 @@ var _ = Describe(SIG("Export", func() {
 		resCM, err = virtClient.CoreV1().ConfigMaps(vm.Namespace).Create(context.Background(), resCM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resCM).ToNot(BeNil())
-		resVM.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		resVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		resVM, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), resVM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resVM).ToNot(BeNil())
@@ -1985,7 +1938,7 @@ var _ = Describe(SIG("Export", func() {
 		resCM, err = virtClient.CoreV1().ConfigMaps(vm.Namespace).Create(context.Background(), resCM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resCM).ToNot(BeNil())
-		resVM.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		resVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		resVM, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), resVM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resVM).ToNot(BeNil())
@@ -2009,7 +1962,7 @@ var _ = Describe(SIG("Export", func() {
 				libdv.StorageWithVolumeSize("1024Mi")),
 		))
 
-		vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		vm = createVM(vm)
 		Expect(vm).ToNot(BeNil())
 		vm = libvmops.StopVirtualMachine(vm)
@@ -2056,7 +2009,7 @@ var _ = Describe(SIG("Export", func() {
 				libdv.StorageWithVolumeSize("1024Mi")),
 		))
 
-		vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		vm = createVM(vm)
 		Expect(vm).ToNot(BeNil())
 		vm = libvmops.StopVirtualMachine(vm)
@@ -2087,13 +2040,9 @@ var _ = Describe(SIG("Export", func() {
 			Fail("Fail test when Filesystem storage is not present")
 		}
 		clusterInstancetype := &instancetypev1beta1.VirtualMachineClusterInstancetype{
-			TypeMeta: metav1.TypeMeta{
-				Kind:       "VirtualMachineClusterInstancetype",
-				APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
-			},
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "export-test-cluster-instancetype",
-			},
+			Kind:       "VirtualMachineClusterInstancetype",
+			APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+			Name:       "export-test-cluster-instancetype",
 			Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
 				CPU: instancetypev1beta1.CPUInstancetype{
 					Guest: uint32(4),
@@ -2246,7 +2195,7 @@ var _ = Describe(SIG("Export", func() {
 		resCM, err = virtClient.CoreV1().ConfigMaps(vm.Namespace).Create(context.Background(), resCM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resCM).ToNot(BeNil())
-		resVM.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+		resVM.Spec.RunStrategy = new(v1.RunStrategyAlways)
 		resVM, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), resVM, metav1.CreateOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resVM).ToNot(BeNil())
@@ -2402,7 +2351,7 @@ var _ = Describe(SIG("Export", func() {
 				libvmi.WithDataVolumeTemplate(dv0),
 				libvmi.WithDataVolumeTemplate(dv1),
 			)
-			vm.Spec.RunStrategy = virtpointer.P(v1.RunStrategyAlways)
+			vm.Spec.RunStrategy = new(v1.RunStrategyAlways)
 			vm = createVM(vm)
 			return libvmops.StopVirtualMachine(vm)
 		}
@@ -2476,9 +2425,7 @@ var _ = Describe(SIG("Export", func() {
 			tplReq, err := tplClient.TemplateV1beta1().VirtualMachineTemplateRequests(vm.Namespace).Create(
 				context.Background(),
 				&templatev1beta1.VirtualMachineTemplateRequest{
-					ObjectMeta: metav1.ObjectMeta{
-						GenerateName: "test-template-export-",
-					},
+					GenerateName: "test-template-export-",
 					Spec: templatev1beta1.VirtualMachineTemplateRequestSpec{
 						VirtualMachineRef: templatev1beta1.VirtualMachineReference{
 							Namespace: vm.Namespace,
@@ -2528,21 +2475,21 @@ var _ = Describe(SIG("Export", func() {
 	})
 }))
 
-func logToGinkgoWritter(format string, parameters ...interface{}) {
+func logToGinkgoWritter(format string, parameters ...any) {
 	_, _ = fmt.Fprintf(GinkgoWriter, format, parameters...)
 }
 
-func MatchConditionIgnoreTimeStamp(expected interface{}) gomegatypes.GomegaMatcher {
+func MatchConditionIgnoreTimeStamp(expected any) gomegatypes.GomegaMatcher {
 	return &ConditionNoTimeMatcher{
 		Cond: expected,
 	}
 }
 
 type ConditionNoTimeMatcher struct {
-	Cond interface{}
+	Cond any
 }
 
-func (matcher *ConditionNoTimeMatcher) Match(actual interface{}) (success bool, err error) {
+func (matcher *ConditionNoTimeMatcher) Match(actual any) (success bool, err error) {
 	cond, isCond := actual.(exportv1.Condition)
 	if !isCond {
 		return false, fmt.Errorf("ConditionNoTimeMatch expects an export condition")
@@ -2554,10 +2501,10 @@ func (matcher *ConditionNoTimeMatcher) Match(actual interface{}) (success bool, 
 	return cond.Type == expectedCond.Type && cond.Status == expectedCond.Status && cond.Reason == expectedCond.Reason && cond.Message == expectedCond.Message, nil
 }
 
-func (matcher *ConditionNoTimeMatcher) FailureMessage(actual interface{}) (message string) {
+func (matcher *ConditionNoTimeMatcher) FailureMessage(actual any) (message string) {
 	return format.Message(actual, "to match without time", matcher.Cond)
 }
 
-func (matcher *ConditionNoTimeMatcher) NegatedFailureMessage(actual interface{}) (message string) {
+func (matcher *ConditionNoTimeMatcher) NegatedFailureMessage(actual any) (message string) {
 	return format.Message(actual, "not to match without time", matcher.Cond)
 }

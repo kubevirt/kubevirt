@@ -42,7 +42,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/libdv"
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/pointer"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 
 	"kubevirt.io/kubevirt/tests/console"
@@ -81,7 +80,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 
 	externalSnapshotOf := func(vmName, namespace string) *snapshotv1.VirtualMachineSnapshot {
 		s := libstorage.NewSnapshot(vmName, namespace)
-		s.Spec.SnapshotMode = pointer.P(snapshotv1.SnapshotModeExternal)
+		s.Spec.SnapshotMode = new(snapshotv1.SnapshotModeExternal)
 		return s
 	}
 
@@ -102,7 +101,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 
 		DescribeTable("should reject an overlayScratchSize that cannot hold anything", func(size string) {
 			s := externalSnapshotOf("novm", namespace)
-			s.Spec.OverlayScratchSize = pointer.P(resource.MustParse(size))
+			s.Spec.OverlayScratchSize = new(resource.MustParse(size))
 
 			Expect(create(s)).To(MatchError(ContainSubstring("overlayScratchSize")))
 		},
@@ -112,8 +111,8 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 
 		It("should reject overlayScratchSize on a Direct mode snapshot", func() {
 			s := libstorage.NewSnapshot("novm", namespace)
-			s.Spec.SnapshotMode = pointer.P(snapshotv1.SnapshotModeDirect)
-			s.Spec.OverlayScratchSize = pointer.P(resource.MustParse("1Gi"))
+			s.Spec.SnapshotMode = new(snapshotv1.SnapshotModeDirect)
+			s.Spec.OverlayScratchSize = new(resource.MustParse("1Gi"))
 
 			Expect(create(s)).To(MatchError(ContainSubstring("overlayScratchSize")))
 		})
@@ -149,7 +148,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 		createRunningVM := func(disks int, options ...libvmi.Option) (*v1.VirtualMachine, *v1.VirtualMachineInstance) {
 			var dvs []*cdiv1.DataVolume
 			var vmiOpts []libvmi.Option
-			for i := 0; i < disks; i++ {
+			for i := range disks {
 				storage := libdv.WithStorage(libdv.StorageWithStorageClass(snapshotStorageClass))
 				if blockVolumes {
 					storage = libdv.WithStorage(libdv.StorageWithStorageClass(snapshotStorageClass), libdv.StorageWithBlockVolumeMode())
@@ -170,7 +169,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 			}
 
 			created := libvmi.NewVirtualMachine(libvmifact.NewFedora(append(vmiOpts, options...)...), vmOpts...)
-			created.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
+			created.Spec.RunStrategy = new(v1.RunStrategyAlways)
 			for i := range created.Spec.Template.Spec.Domain.Devices.Disks {
 				disk := &created.Spec.Template.Spec.Domain.Devices.Disks[i]
 				if strings.HasPrefix(disk.Name, "data-disk-") {
@@ -342,7 +341,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 
 		writeDiskMarkers := func(vmi *v1.VirtualMachineInstance) {
 			Expect(console.LoginToFedora(vmi)).To(Succeed())
-			for i := 0; i < dataDisks; i++ {
+			for i := range dataDisks {
 				Expect(console.RunCommand(vmi, fmt.Sprintf(
 					"printf '%s' | dd of=/dev/disk/by-id/virtio-snapshot-data-disk-%d bs=512 count=1 conv=notrunc,fsync", diskMarker(i), i),
 					20*time.Second)).To(Succeed())
@@ -352,7 +351,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 		// Read back by disk serial, so markers that land on the wrong disk fail too
 		expectDiskMarkers := func(vmi *v1.VirtualMachineInstance) {
 			Expect(console.LoginToFedora(vmi)).To(Succeed())
-			for i := 0; i < dataDisks; i++ {
+			for i := range dataDisks {
 				Expect(console.RunCommand(vmi, fmt.Sprintf(
 					"test \"$(head -c %d /dev/disk/by-id/virtio-snapshot-data-disk-%d)\" = '%s'", len(diskMarker(i)), i, diskMarker(i)),
 					20*time.Second)).To(Succeed())

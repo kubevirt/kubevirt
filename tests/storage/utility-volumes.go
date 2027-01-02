@@ -87,10 +87,8 @@ var _ = Describe(SIG("Utility Volumes", func() {
 
 	addUtilityVolume := func(vmiName, namespace, utilityVolumeName, pvcName string) {
 		utilityVolume := v1.UtilityVolume{
-			Name: utilityVolumeName,
-			PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{
-				ClaimName: pvcName,
-			},
+			Name:      utilityVolumeName,
+			ClaimName: pvcName,
 		}
 
 		Eventually(func() error {
@@ -173,16 +171,12 @@ var _ = Describe(SIG("Utility Volumes", func() {
 			// Create a VM with masquerade networking to make it migratable
 			vmiSpec := libvmifact.NewGuestless()
 			vmiSpec.Spec.Domain.Devices.Interfaces = []v1.Interface{{
-				Name: "default",
-				InterfaceBindingMethod: v1.InterfaceBindingMethod{
-					Masquerade: &v1.InterfaceMasquerade{},
-				},
+				Name:       "default",
+				Masquerade: &v1.InterfaceMasquerade{},
 			}}
 			vmiSpec.Spec.Networks = []v1.Network{{
 				Name: "default",
-				NetworkSource: v1.NetworkSource{
-					Pod: &v1.PodNetwork{},
-				},
+				Pod:  &v1.PodNetwork{},
 			}}
 
 			vm := libvmi.NewVirtualMachine(vmiSpec, libvmi.WithRunStrategy(v1.RunStrategyAlways))

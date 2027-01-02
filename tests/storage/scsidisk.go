@@ -129,9 +129,7 @@ func CreatePVwithSCSIDisk(storageClass, pvName, nodeName, devicePath string) (*c
 		},
 	}
 	pv := &corev1.PersistentVolume{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: pvName,
-		},
+		GenerateName: pvName,
 		Spec: corev1.PersistentVolumeSpec{
 			Capacity:         map[corev1.ResourceName]resource.Quantity{corev1.ResourceStorage: size},
 			StorageClassName: storageClass,
@@ -157,9 +155,7 @@ func CreatePVandPVCwithSCSIDisk(nodeName, devicePath, namespace, storageClass, p
 	}
 
 	pvc := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			GenerateName: pvcName,
-		},
+		GenerateName: pvcName,
 		Spec: corev1.PersistentVolumeClaimSpec{
 			VolumeMode:       pv.Spec.VolumeMode,
 			StorageClassName: &storageClass,
