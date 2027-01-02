@@ -329,66 +329,72 @@ func preCloudInitIsoResultFromJSON(initData []byte) (*cloudinit.CloudInitData, e
 }
 
 func (m *hookManager) PreCloudInitIso(vmi *v1.VirtualMachineInstance, cloudInitData *cloudinit.CloudInitData) (*cloudinit.CloudInitData, error) {
-	callbacks, found := m.CallbacksPerHookPoint[hooksInfo.PreCloudInitIsoHookPointName]
-	if !found {
-		return cloudInitData, nil
+	for _, callback := range m.CallbacksPerHookPoint[hooksInfo.PreCloudInitIsoHookPointName] {
+		result, err := m.preCloudInitIsoCallback(callback, vmi, cloudInitData)
+		if err != nil {
+			return cloudInitData, err
+		}
+		cloudInitData = result
 	}
+	return cloudInitData, nil
+}
 
+func (m *hookManager) preCloudInitIsoCallback(
+	callback *callBackClient, vmi *v1.VirtualMachineInstance, cloudInitData *cloudinit.CloudInitData,
+) (*cloudinit.CloudInitData, error) {
 	cloudInitDataJSON, vmiJSON, err := preCloudInitIsoDataToJSON(vmi, cloudInitData)
 	if err != nil {
 		log.Log.Reason(err).Error("Failed to run PreCloudInitIso")
-		return cloudInitData, err
+		return nil, err
 	}
 
-	for _, callback := range callbacks {
-		switch callback.Version {
-		case hooksV1alpha2.Version:
-			conn, err := grpcutil.DialSocketWithTimeout(callback.SocketPath, 1)
-			if err != nil {
-				log.Log.Reason(err).Errorf(dialSockErr, callback.SocketPath)
-				return cloudInitData, err
-			}
-			defer conn.Close()
-
-			client := hooksV1alpha2.NewCallbacksClient(conn)
-			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-			defer cancel()
-
-			result, err := client.PreCloudInitIso(ctx, &hooksV1alpha2.PreCloudInitIsoParams{
-				CloudInitData: cloudInitDataJSON,
-				Vmi:           vmiJSON,
-			})
-			if err != nil {
-				log.Log.Reason(err).Error("Failed to call PreCloudInitIso")
-				return cloudInitData, err
-			}
-			return preCloudInitIsoResultFromJSON(result.GetCloudInitData())
-		case hooksV1alpha3.Version:
-			conn, err := grpcutil.DialSocketWithTimeout(callback.SocketPath, 1)
-			if err != nil {
-				log.Log.Reason(err).Errorf(dialSockErr, callback.SocketPath)
-				return cloudInitData, err
-			}
-			defer conn.Close()
-
-			client := hooksV1alpha3.NewCallbacksClient(conn)
-			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-			defer cancel()
-
-			result, err := client.PreCloudInitIso(ctx, &hooksV1alpha3.PreCloudInitIsoParams{
-				CloudInitData: cloudInitDataJSON,
-				Vmi:           vmiJSON,
-			})
-			if err != nil {
-				log.Log.Reason(err).Error("Failed to call PreCloudInitIso")
-				return cloudInitData, err
-			}
-			return preCloudInitIsoResultFromJSON(result.GetCloudInitData())
-		default:
-			log.Log.Errorf("Unsupported callback version: %s", callback.Version)
+	switch callback.Version {
+	case hooksV1alpha2.Version:
+		conn, err := grpcutil.DialSocketWithTimeout(callback.SocketPath, 1)
+		if err != nil {
+			log.Log.Reason(err).Errorf(dialSockErr, callback.SocketPath)
+			return nil, err
 		}
+		defer conn.Close()
+
+		client := hooksV1alpha2.NewCallbacksClient(conn)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+
+		result, err := client.PreCloudInitIso(ctx, &hooksV1alpha2.PreCloudInitIsoParams{
+			CloudInitData: cloudInitDataJSON,
+			Vmi:           vmiJSON,
+		})
+		if err != nil {
+			log.Log.Reason(err).Error("Failed to call PreCloudInitIso")
+			return nil, err
+		}
+		return preCloudInitIsoResultFromJSON(result.GetCloudInitData())
+	case hooksV1alpha3.Version:
+		conn, err := grpcutil.DialSocketWithTimeout(callback.SocketPath, 1)
+		if err != nil {
+			log.Log.Reason(err).Errorf(dialSockErr, callback.SocketPath)
+			return nil, err
+		}
+		defer conn.Close()
+
+		client := hooksV1alpha3.NewCallbacksClient(conn)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+
+		result, err := client.PreCloudInitIso(ctx, &hooksV1alpha3.PreCloudInitIsoParams{
+			CloudInitData: cloudInitDataJSON,
+			Vmi:           vmiJSON,
+		})
+		if err != nil {
+			log.Log.Reason(err).Error("Failed to call PreCloudInitIso")
+			return nil, err
+		}
+		return preCloudInitIsoResultFromJSON(result.GetCloudInitData())
+	default:
+		log.Log.Errorf("Unsupported callback version: %s", callback.Version)
+		return cloudInitData, nil
 	}
-	return cloudInitData, nil
 }
 
 func (m *hookManager) Shutdown() error {
