@@ -693,6 +693,27 @@ var _ = Describe("Workload Updater", func() {
 			Expect(queue.GetAddAfterEnqueueCount()).To(Equal(1))
 		})
 
+		DescribeTable("should defer workload updates while volume cancellation settles", func(image string, count int) {
+			vmi := newVirtualMachineInstance("testvm", true, image)
+			vmi.Status.Conditions = append(vmi.Status.Conditions, v1.VirtualMachineInstanceCondition{
+				Type: v1.VirtualMachineInstanceVolumesChange, Status: k8sv1.ConditionTrue,
+				Reason: v1.VirtualMachineInstanceReasonVolumesChangeCancellation,
+			})
+			Expect(controller.vmiStore.Add(vmi)).To(Succeed())
+			kv := newKubeVirt(count)
+			kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
+			addKubeVirt(kv)
+
+			sanityExecute()
+			Expect(fakeVirtClient.Actions()).To(BeEmpty())
+			value, err := metrics.GetOutdatedVirtualMachineInstanceWorkloads()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(value).To(Equal(count))
+		},
+			Entry("a current launcher", expectedImage, 0),
+			Entry("an outdated launcher", "old-image", 1),
+		)
+
 		DescribeTable("should use correct label value for filtering", func(vmName, expectedLabelValue string) {
 			vmi := newVirtualMachineInstance(vmName, true, "madeup")
 			condition := v1.VirtualMachineInstanceCondition{
