@@ -332,6 +332,20 @@ coding conventions](#detailed-coding-conventions).
       API. Do not export identifiers solely to make them accessible to tests.
     - See [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments#interfaces)
       and the [black box testing documentation](https://pkg.go.dev/testing#hdr-Overview).
+- Split a package's tests into spec files and a single suite entrypoint.
+    - `*_test.go` files hold the specs themselves: the `Describe`, `Context`,
+      `It` and `DescribeTable` blocks, plus any helpers and stubs they use.
+    - `*_suite_test.go` is the Ginkgo bootstrap. Keep exactly one per package.
+      It only wires Ginkgo to `testing` by declaring the `func TestXxx(t
+      *testing.T)` entrypoint, which must delegate to
+      `testutils.KubeVirtTestSuiteSetup(t)` (it calls `RunSpecs` and sets up
+      the junit reporter). Do not put specs in this file.
+    - To create one, copy an existing package's `*_suite_test.go`; they are
+      identical except for the `TestXxx` name. Alternatively, `make generate`
+      scaffolds a missing suite file for any directory that contains
+      `*_test.go` files, but it runs a plain Ginkgo bootstrap, so edit the
+      result to add the license header and to replace its `RunSpecs` call with
+      a delegation to `testutils.KubeVirtTestSuiteSetup(t)`.
 - Table-driven tests are preferred for testing matrices of scenarios/inputs.
     - Use Gingko's `DescribeTable` to construct test tables.
 - Do not expect an asynchronous thing to happen immediately.
