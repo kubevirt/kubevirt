@@ -35,6 +35,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
 
+	cmdclient "kubevirt.io/kubevirt/pkg/virt-handler/cmd-client"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	cmdserver "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cmd-server"
@@ -236,6 +237,35 @@ var _ = Describe("Domain Watcher", func() {
 
 			// Should have sent an event
 			Eventually(d.result).Should(Receive(HaveField("Type", watch.Modified)))
+		})
+
+		It("should report an unresponsive socket of a ghost record restored with an unnormalized path", func() {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
+			socketPath := filepath.Join(GinkgoT().TempDir(), "nonexistent.sock")
+			// A record checkpointed by an older virt-handler, with a socket
+			// path that is not normalized, restored when virt-handler starts.
+			legacy := ghostRecord{Name: "test-domain", Namespace: "test-ns", SocketFile: "/" + socketPath, UID: "test-uid"}
+			Expect(ghostRecordStore.checkpointManager.Store(string(legacy.UID), &legacy)).To(Succeed())
+			ghostRecordStore = InitializeGhostRecordCache(NewIterableCheckpointManager(ghostCacheDir, GinkgoT().TempDir()))
+
+			// The socket was found unresponsive by an earlier run, under the
+			// path the ghost records report, longer ago than the timeout.
+			watchdogTimeout := 10
+			oldTime := time.Now().UTC().Unix() - int64(watchdogTimeout) - 5
+			d := &domainWatcher{
+				unresponsiveSockets: map[string]int64{listSockets(ghostRecordStore.list())[0]: oldTime},
+				consecutiveFails:    new(int),
+				result:              make(chan watch.Event, 100),
+				cancel:              cancel,
+				ghostRecordStore:    ghostRecordStore,
+			}
+
+			Expect(d.handleStaleSocketConnections(ctx, watchdogTimeout)).To(Succeed())
+
+			Eventually(d.result).Should(Receive(HaveField("Type", watch.Modified)))
+			Expect(cmdclient.IsSocketUnresponsive(socketPath)).To(BeTrue())
 		})
 
 		It("should add newly unresponsive socket to map", func() {
