@@ -1393,6 +1393,244 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(*createCalls).To(Equal(1))
 			})
 
+			It("online snapshot includes interfaces and networks from the live VM", func() {
+				vm := createVM()
+				vm.Spec.Template.Spec.Hostname = "original"
+				vm.Spec.Template.Spec.Networks = []v1.Network{{
+					Name: "default",
+					NetworkSource: v1.NetworkSource{
+						Pod: &v1.PodNetwork{},
+					},
+				}}
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = []v1.Interface{{
+					Name: "default",
+					InterfaceBindingMethod: v1.InterfaceBindingMethod{
+						Masquerade: &v1.InterfaceMasquerade{},
+					},
+				}}
+				Expect(crInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+
+				vm.Spec.Template.Spec.Hostname = "pending-restart"
+				vm.Spec.Template.Spec.Networks = append(vm.Spec.Template.Spec.Networks, v1.Network{
+					Name: "ext",
+					NetworkSource: v1.NetworkSource{
+						Multus: &v1.MultusNetwork{NetworkName: "tenant/ext-net"},
+					},
+				})
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = append(vm.Spec.Template.Spec.Domain.Devices.Interfaces, v1.Interface{
+					Name:       "ext",
+					MacAddress: "02:00:00:00:00:aa",
+					State:      v1.InterfaceStateLinkUp,
+					InterfaceBindingMethod: v1.InterfaceBindingMethod{
+						Bridge: &v1.InterfaceBridge{},
+					},
+				})
+				vmi := createVMI(vm)
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+				Expect(source).ToNot(BeNil())
+				captured, err := source.Spec()
+				Expect(err).ToNot(HaveOccurred())
+
+				spec := captured.VirtualMachine.Spec.Template.Spec
+				Expect(spec.Networks).To(Equal(vm.Spec.Template.Spec.Networks))
+				Expect(spec.Domain.Devices.Interfaces).To(Equal(vm.Spec.Template.Spec.Domain.Devices.Interfaces))
+				Expect(spec.Hostname).To(Equal("original"))
+			})
+
+			It("online snapshot keeps a DRA network restorable without dropping revision claims", func() {
+				vm := createVM()
+				vm.Spec.Template.Spec.Hostname = "original"
+				vm.Spec.Template.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{{
+					Name:                      "gpu",
+					ResourceClaimTemplateName: pointer.P("gpu-template"),
+				}}
+				vm.Spec.Template.Spec.Networks = []v1.Network{{
+					Name: "default",
+					NetworkSource: v1.NetworkSource{
+						Pod: &v1.PodNetwork{},
+					},
+				}}
+				Expect(crInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+
+				vm.Spec.Template.Spec.Hostname = "pending-restart"
+				vm.Spec.Template.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{{
+					Name:                      "nic",
+					ResourceClaimTemplateName: pointer.P("nic-template"),
+				}}
+				vm.Spec.Template.Spec.Networks = append(vm.Spec.Template.Spec.Networks, v1.Network{
+					Name: "nic",
+					NetworkSource: v1.NetworkSource{
+						ResourceClaim: &v1.ClaimRequest{ClaimName: "nic", RequestName: "port"},
+					},
+				})
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = append(vm.Spec.Template.Spec.Domain.Devices.Interfaces, v1.Interface{
+					Name:    "nic",
+					Binding: &v1.PluginBinding{Name: "dra"},
+				})
+				vmi := createVMI(vm)
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+				Expect(source).ToNot(BeNil())
+				captured, err := source.Spec()
+				Expect(err).ToNot(HaveOccurred())
+
+				spec := captured.VirtualMachine.Spec.Template.Spec
+				Expect(spec.Hostname).To(Equal("original"))
+				Expect(spec.ResourceClaims).To(ConsistOf(
+					v1.VirtualMachineInstanceResourceClaim{Name: "gpu", ResourceClaimTemplateName: pointer.P("gpu-template")},
+					v1.VirtualMachineInstanceResourceClaim{Name: "nic", ResourceClaimTemplateName: pointer.P("nic-template")},
+				))
+				for _, network := range spec.Networks {
+					if network.ResourceClaim == nil {
+						continue
+					}
+					found := false
+					for _, claim := range spec.ResourceClaims {
+						if claim.Name == network.ResourceClaim.ClaimName {
+							found = true
+							break
+						}
+					}
+					Expect(found).To(BeTrue(), "network %s references a missing resource claim", network.Name)
+				}
+			})
+
+			It("online snapshot keeps a boot revision claim when the live VM reuses its name", func() {
+				vm := createVM()
+				vm.Spec.Template.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{{
+					Name:                      "shared",
+					ResourceClaimTemplateName: pointer.P("boot-template"),
+				}}
+				Expect(crInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+
+				vm.Spec.Template.Spec.ResourceClaims = []v1.VirtualMachineInstanceResourceClaim{{
+					Name:                      "shared",
+					ResourceClaimTemplateName: pointer.P("nic-template"),
+				}}
+				vm.Spec.Template.Spec.Networks = append(vm.Spec.Template.Spec.Networks, v1.Network{
+					Name: "nic",
+					NetworkSource: v1.NetworkSource{
+						ResourceClaim: &v1.ClaimRequest{ClaimName: "shared", RequestName: "port"},
+					},
+				})
+				vmi := createVMI(vm)
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+				Expect(source).ToNot(BeNil())
+				captured, err := source.Spec()
+				Expect(err).ToNot(HaveOccurred())
+
+				Expect(captured.VirtualMachine.Spec.Template.Spec.ResourceClaims).To(ConsistOf(
+					v1.VirtualMachineInstanceResourceClaim{Name: "shared", ResourceClaimTemplateName: pointer.P("boot-template")},
+				))
+			})
+
+			It("online snapshot keeps autoattachPodInterface from the live VM", func() {
+				vm := createVM()
+				vm.Spec.Template.Spec.Networks = []v1.Network{{
+					Name: "default",
+					NetworkSource: v1.NetworkSource{
+						Pod: &v1.PodNetwork{},
+					},
+				}}
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = []v1.Interface{{
+					Name: "default",
+					InterfaceBindingMethod: v1.InterfaceBindingMethod{
+						Masquerade: &v1.InterfaceMasquerade{},
+					},
+				}}
+				Expect(crInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+
+				vm.Spec.Template.Spec.Networks = nil
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = nil
+				vm.Spec.Template.Spec.Domain.Devices.AutoattachPodInterface = pointer.P(false)
+				vmi := createVMI(vm)
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+				Expect(source).ToNot(BeNil())
+				captured, err := source.Spec()
+				Expect(err).ToNot(HaveOccurred())
+
+				spec := captured.VirtualMachine.Spec.Template.Spec
+				Expect(spec.Networks).To(BeEmpty())
+				Expect(spec.Domain.Devices.Interfaces).To(BeEmpty())
+				Expect(spec.Domain.Devices.AutoattachPodInterface).ToNot(BeNil())
+				Expect(*spec.Domain.Devices.AutoattachPodInterface).To(BeFalse())
+			})
+
+			It("online snapshot drops interfaces removed from the live VM", func() {
+				vm := createVM()
+				vm.Spec.Template.Spec.Networks = []v1.Network{
+					{
+						Name: "default",
+						NetworkSource: v1.NetworkSource{
+							Pod: &v1.PodNetwork{},
+						},
+					},
+					{
+						Name: "ext",
+						NetworkSource: v1.NetworkSource{
+							Multus: &v1.MultusNetwork{NetworkName: "tenant/ext-net"},
+						},
+					},
+				}
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = []v1.Interface{
+					{
+						Name: "default",
+						InterfaceBindingMethod: v1.InterfaceBindingMethod{
+							Masquerade: &v1.InterfaceMasquerade{},
+						},
+					},
+					{
+						Name:       "ext",
+						MacAddress: "02:00:00:00:00:aa",
+						State:      v1.InterfaceStateLinkUp,
+						InterfaceBindingMethod: v1.InterfaceBindingMethod{
+							Bridge: &v1.InterfaceBridge{},
+						},
+					},
+				}
+				Expect(crInformer.GetStore().Add(createVMRevision(vm))).To(Succeed())
+
+				vm.Spec.Template.Spec.Networks = vm.Spec.Template.Spec.Networks[:1]
+				vm.Spec.Template.Spec.Domain.Devices.Interfaces = vm.Spec.Template.Spec.Domain.Devices.Interfaces[:1]
+				vmi := createVMI(vm)
+				vmi.Status.VirtualMachineRevisionName = vmRevisionName
+				Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+				Expect(vmInformer.GetStore().Add(vm)).To(Succeed())
+
+				source, err := controller.getSnapshotSource(createVMSnapshotInProgress())
+				Expect(err).ToNot(HaveOccurred())
+				Expect(source).ToNot(BeNil())
+				captured, err := source.Spec()
+				Expect(err).ToNot(HaveOccurred())
+
+				spec := captured.VirtualMachine.Spec.Template.Spec
+				Expect(spec.Networks).To(Equal(vm.Spec.Template.Spec.Networks))
+				Expect(spec.Domain.Devices.Interfaces).To(Equal(vm.Spec.Template.Spec.Domain.Devices.Interfaces))
+				Expect(spec.Networks).To(HaveLen(1))
+				Expect(spec.Networks[0].Name).To(Equal("default"))
+				Expect(spec.Domain.Devices.Interfaces).To(HaveLen(1))
+				Expect(spec.Domain.Devices.Interfaces[0].Name).To(Equal("default"))
+			})
+
 			It("should create VirtualMachineSnapshotContent with memory dump", func() {
 				storageClass := createStorageClass()
 				volumeSnapshotClass := createVolumeSnapshotClasses()[0]

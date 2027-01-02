@@ -418,6 +418,10 @@ func (s *vmSnapshotSource) Spec() (snapshotv1.SourceSpec, error) {
 
 		vmCpy.Spec.Template.Spec.Volumes = s.vm.Spec.Template.Spec.Volumes
 		vmCpy.Spec.Template.Spec.Domain.Devices.Disks = s.vm.Spec.Template.Spec.Domain.Devices.Disks
+		vmCpy.Spec.Template.Spec.Networks = s.vm.Spec.Template.Spec.Networks
+		vmCpy.Spec.Template.Spec.Domain.Devices.Interfaces = s.vm.Spec.Template.Spec.Domain.Devices.Interfaces
+		vmCpy.Spec.Template.Spec.Domain.Devices.AutoattachPodInterface = s.vm.Spec.Template.Spec.Domain.Devices.AutoattachPodInterface
+		copyReferencedResourceClaims(&vmCpy.Spec.Template.Spec, &s.vm.Spec.Template.Spec)
 		vmCpy.Spec.DataVolumeTemplates = s.vm.Spec.DataVolumeTemplates
 	} else {
 		vmCpy.ObjectMeta = metaObj
@@ -432,6 +436,34 @@ func (s *vmSnapshotSource) Spec() (snapshotv1.SourceSpec, error) {
 	return snapshotv1.SourceSpec{
 		VirtualMachine: vmCpy,
 	}, nil
+}
+
+func copyReferencedResourceClaims(dst, live *kubevirtv1.VirtualMachineInstanceSpec) {
+	referenced := make(map[string]struct{})
+	for _, network := range dst.Networks {
+		if network.ResourceClaim == nil || network.ResourceClaim.ClaimName == "" {
+			continue
+		}
+		referenced[network.ResourceClaim.ClaimName] = struct{}{}
+	}
+	if len(referenced) == 0 {
+		return
+	}
+
+	indexByName := make(map[string]int, len(dst.ResourceClaims))
+	for i, claim := range dst.ResourceClaims {
+		indexByName[claim.Name] = i
+	}
+	for _, claim := range live.ResourceClaims {
+		if _, ok := referenced[claim.Name]; !ok {
+			continue
+		}
+		if _, exists := indexByName[claim.Name]; exists {
+			continue
+		}
+		dst.ResourceClaims = append(dst.ResourceClaims, claim)
+		indexByName[claim.Name] = len(dst.ResourceClaims) - 1
+	}
 }
 
 func (s *vmSnapshotSource) Online() bool {
