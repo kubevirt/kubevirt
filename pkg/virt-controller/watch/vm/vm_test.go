@@ -3114,8 +3114,10 @@ var _ = Describe("VirtualMachine", func() {
 			const selectedAnnotationKey = descheduler.EvictPodAnnotationKeyAlphaPreferNoEviction
 			const customSyncAnnotation = "custom/annotation"
 			const customSyncAnnotationPrefix = "custom/annotation-prefix/"
+			const customSyncAnnotationSuffix = "custom.io/annotation-suffix"
 			const customSyncLabel = "custom/label"
 			const customSyncLabelPrefix = "custom/label-prefix/"
+			const customSyncLabelSuffix = "custom.io/label-suffix"
 			const ignoredKey = "anotherKey"
 			const intitialValue = "initialValue"
 			const updatedValue = "updatedValue"
@@ -3238,6 +3240,26 @@ var _ = Describe("VirtualMachine", func() {
 					},
 					1,
 				),
+				Entry("should sync annotations matching wildcard suffixes and leave other keys alone",
+					[]string{"*" + customSyncAnnotationSuffix},
+					map[string]string{
+						selectedAnnotationKey:                 intitialValue,
+						"net-a." + customSyncAnnotationSuffix: intitialValue,
+						"net-b." + customSyncAnnotationSuffix: intitialValue,
+						"net-a.custom.io/other":               intitialValue,
+					},
+					map[string]string{
+						selectedAnnotationKey:                 intitialValue,
+						"net-a." + customSyncAnnotationSuffix: updatedValue,
+						ignoredKey:                            anotherValue,
+					},
+					map[string]string{
+						selectedAnnotationKey:                 intitialValue,
+						"net-a." + customSyncAnnotationSuffix: updatedValue,
+						"net-a.custom.io/other":               intitialValue,
+					},
+					1,
+				),
 				Entry("should ignore bare '*' pattern and not sync any annotations",
 					[]string{"*"},
 					map[string]string{selectedAnnotationKey: intitialValue},
@@ -3310,6 +3332,23 @@ var _ = Describe("VirtualMachine", func() {
 					map[string]string{customSyncLabel: intitialValue, ignoredKey: updatedValue},
 					map[string]string{customSyncLabel: intitialValue},
 					0,
+				),
+				Entry("should sync labels matching wildcard suffixes and leave other keys alone",
+					[]string{"*" + customSyncLabelSuffix},
+					map[string]string{
+						"net-a." + customSyncLabelSuffix: intitialValue,
+						"net-b." + customSyncLabelSuffix: intitialValue,
+						"net-a.custom.io/other-label":    intitialValue,
+					},
+					map[string]string{
+						"net-a." + customSyncLabelSuffix: updatedValue,
+						ignoredKey:                       anotherValue,
+					},
+					map[string]string{
+						"net-a." + customSyncLabelSuffix: updatedValue,
+						"net-a.custom.io/other-label":    intitialValue,
+					},
+					1,
 				),
 				Entry("should sync labels matching wildcard prefixes",
 					[]string{customSyncLabelPrefix + "*"},
