@@ -515,6 +515,9 @@ func (c *createVM) newVM() (*v1.VirtualMachine, error) {
 	if err != nil {
 		return nil, params.FlagErr(MemoryFlag, "%w", err)
 	}
+	if memory.Sign() <= 0 {
+		return nil, params.FlagErr(MemoryFlag, "memory must be greater than zero, got %q", c.memory)
+	}
 
 	vm := &v1.VirtualMachine{
 		Kind:       v1.VirtualMachineGroupVersionKind.Kind,
