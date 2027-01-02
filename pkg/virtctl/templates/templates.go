@@ -10,7 +10,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 )
 
 // UsageTemplate returns the usage template for all subcommands
@@ -59,7 +59,7 @@ func PrintWarningForPausedVMI(virtCli kubecli.KubevirtClient, vmiName, namespace
 	if err != nil {
 		return
 	}
-	condManager := controller.NewVirtualMachineInstanceConditionManager()
+	condManager := vmicondition.NewManager()
 	if condManager.HasCondition(vmi, v1.VirtualMachineInstancePaused) {
 		fmt.Fprintf(os.Stderr, "\rWarning: %s is paused. Console will be active after unpause.\n", vmiName)
 	}

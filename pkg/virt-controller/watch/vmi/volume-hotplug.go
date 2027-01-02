@@ -34,6 +34,7 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 )
@@ -360,7 +361,7 @@ func (c *Controller) triggerHotplugPopulation(volume *v1.Volume, vmi *v1.Virtual
 }
 
 func syncHotplugCondition(vmi *v1.VirtualMachineInstance, conditionType v1.VirtualMachineInstanceConditionType) {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	condition := v1.VirtualMachineInstanceCondition{
 		Type:   conditionType,
 		Status: k8sv1.ConditionTrue,

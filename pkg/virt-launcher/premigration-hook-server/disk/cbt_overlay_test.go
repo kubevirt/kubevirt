@@ -27,7 +27,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/premigration-hook-server/disk"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 )
@@ -74,7 +74,7 @@ var _ = Describe("CBTOverlayHook", func() {
 	DescribeTable("should create the overlay at the path of the claim the target VMI names",
 		func(dataStore libvirtxml.DomainDiskSource, dataPath string) {
 			vmi := libvmi.New(libvmi.WithPersistentVolumeClaim("disk0", "dst"))
-			targetOverlay := cbt.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])
+			targetOverlay := cbtpaths.GetQCOW2OverlayPath(vmi, &vmi.Spec.Volumes[0])
 			domain := domainWith(cbtDisk(dataStore))
 
 			Expect(disk.CBTOverlayHook(nil, vmi, domain)).To(Succeed())

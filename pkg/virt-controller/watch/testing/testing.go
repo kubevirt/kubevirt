@@ -29,11 +29,12 @@ import (
 	"kubevirt.io/client-go/api"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 )
 
 func MarkAsReady(vmi *v1.VirtualMachineInstance) {
 	vmi.Status.Phase = "Running"
-	condManager := controller.NewVirtualMachineInstanceConditionManager()
+	condManager := vmicondition.NewManager()
 	condManager.AddPodCondition(vmi, &k8sv1.PodCondition{
 		Type:   k8sv1.PodReady,
 		Status: k8sv1.ConditionTrue,
@@ -41,7 +42,7 @@ func MarkAsReady(vmi *v1.VirtualMachineInstance) {
 }
 
 func MarkAsNonReady(vmi *v1.VirtualMachineInstance) {
-	condManager := controller.NewVirtualMachineInstanceConditionManager()
+	condManager := vmicondition.NewManager()
 	condManager.RemoveCondition(vmi, v1.VirtualMachineInstanceConditionType(k8sv1.PodReady))
 	condManager.AddPodCondition(vmi, &k8sv1.PodCondition{
 		Type:   k8sv1.PodReady,

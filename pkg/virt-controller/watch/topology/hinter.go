@@ -8,10 +8,12 @@ import (
 	"k8s.io/client-go/tools/cache"
 
 	k6tv1 "kubevirt.io/api/core/v1"
+
+	"kubevirt.io/kubevirt/pkg/tsc"
 )
 
 type Hinter interface {
-	TopologyHintsForVMI(vmi *k6tv1.VirtualMachineInstance) (hints *k6tv1.TopologyHints, requirement TscFrequencyRequirementType, err error)
+	TopologyHintsForVMI(vmi *k6tv1.VirtualMachineInstance) (hints *k6tv1.TopologyHints, requirement tsc.RequirementType, err error)
 	IsTscFrequencyRequired(vmi *k6tv1.VirtualMachineInstance) bool
 	TSCFrequenciesInUse() []int64
 	LowestTSCFrequencyOnCluster() (int64, error)
@@ -28,12 +30,12 @@ type topologyHinter struct {
 }
 
 func (t *topologyHinter) IsTscFrequencyRequired(vmi *k6tv1.VirtualMachineInstance) bool {
-	return vmi.Spec.Architecture == "amd64" && GetTscFrequencyRequirement(vmi).Type != NotRequired
+	return vmi.Spec.Architecture == "amd64" && tsc.FrequencyRequirement(vmi).Type != tsc.NotRequired
 }
 
-func (t *topologyHinter) TopologyHintsForVMI(vmi *k6tv1.VirtualMachineInstance) (hints *k6tv1.TopologyHints, requirement TscFrequencyRequirementType, err error) {
-	requirement = GetTscFrequencyRequirement(vmi).Type
-	if requirement == NotRequired || vmi.Spec.Architecture != "amd64" {
+func (t *topologyHinter) TopologyHintsForVMI(vmi *k6tv1.VirtualMachineInstance) (hints *k6tv1.TopologyHints, requirement tsc.RequirementType, err error) {
+	requirement = tsc.FrequencyRequirement(vmi).Type
+	if requirement == tsc.NotRequired || vmi.Spec.Architecture != "amd64" {
 		return
 	}
 
@@ -70,7 +72,7 @@ func (t *topologyHinter) TSCFrequenciesInUse() []int64 {
 	frequencyMap := map[int64]struct{}{}
 	for _, obj := range t.vmiStore.List() {
 		vmi := obj.(*k6tv1.VirtualMachineInstance)
-		if AreTSCFrequencyTopologyHintsDefined(vmi) {
+		if tsc.AreFrequencyTopologyHintsDefined(vmi) {
 			frequencyMap[*vmi.Status.TopologyHints.TSCFrequency] = struct{}{}
 		}
 	}

@@ -47,13 +47,14 @@ import (
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	cmdv1 "kubevirt.io/kubevirt/pkg/handler-launcher-com/cmd/v1"
 	"kubevirt.io/kubevirt/pkg/hypervisor"
 	metrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/common/vmisync"
 	"kubevirt.io/kubevirt/pkg/network/domainspec"
 	netsetup "kubevirt.io/kubevirt/pkg/network/setup"
 	"kubevirt.io/kubevirt/pkg/safepath"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/util/hardware"
 	"kubevirt.io/kubevirt/pkg/util/migrations"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -329,7 +330,7 @@ func (c *MigrationTargetController) updateStatus(vmi *v1.VirtualMachineInstance,
 
 		c.logger.Object(vmi).Info("The target node received the running migrated domain")
 
-		cm := controller.NewVirtualMachineInstanceConditionManager()
+		cm := vmicondition.NewManager()
 		cm.RemoveCondition(vmi, v1.VirtualMachineInstanceMigrationRequired)
 	}
 
@@ -925,7 +926,7 @@ func (c *MigrationTargetController) reportTargetTopologyForMigratingVMI(vmi *v1.
 }
 
 func (c *MigrationTargetController) hotplugCPU(vmi *v1.VirtualMachineInstance, client cmdclient.LauncherClient) error {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 
 	removeVMIVCPUChangeConditionAndLabel := func() {
 		delete(vmi.Labels, v1.VirtualMachinePodCPULimitsLabel)
@@ -978,7 +979,7 @@ func (c *MigrationTargetController) hotplugCPU(vmi *v1.VirtualMachineInstance, c
 }
 
 func (c *MigrationTargetController) hotplugMemory(vmi *v1.VirtualMachineInstance, client cmdclient.LauncherClient) error {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 
 	removeVMIMemoryChangeLabel := func() {
 		delete(vmi.Labels, v1.VirtualMachinePodMemoryRequestsLabel)
@@ -1036,7 +1037,7 @@ func (c *MigrationTargetController) hotplugMemory(vmi *v1.VirtualMachineInstance
 }
 
 func removeMigratedVolumes(vmi *v1.VirtualMachineInstance) {
-	vmiConditions := controller.NewVirtualMachineInstanceConditionManager()
+	vmiConditions := vmicondition.NewManager()
 	vmiConditions.RemoveCondition(vmi, v1.VirtualMachineInstanceVolumesChange)
 	vmi.Status.MigratedVolumes = nil
 }
@@ -1067,8 +1068,8 @@ func (c *MigrationTargetController) finalizeMigration(vmi *v1.VirtualMachineInst
 		return fmt.Errorf("%s: %v", errorMessage, err)
 	}
 
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
-		cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+	if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+		cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 		c.logger.Object(vmi).Info("Set CBT to Initializing after migration for checkpoint redefinition")
 	}
 

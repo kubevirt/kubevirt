@@ -53,7 +53,7 @@ import (
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-controller/services"
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
@@ -619,7 +619,7 @@ var _ = Describe("Backup source", func() {
 		Expect(pod.Spec.Containers[0].VolumeMounts).To(ContainElement(k8sv1.VolumeMount{
 			Name:      nbdVolumeName,
 			MountPath: nbdDir,
-			SubPath:   path.Join(cbt.BackupNBDSubPath, cbt.NBDSocketDir),
+			SubPath:   path.Join(cbtpaths.BackupNBDSubPath, cbtpaths.NBDSocketDir),
 			ReadOnly:  true,
 		}))
 		Expect(pod.Spec.Containers[0].Env).To(ContainElement(k8sv1.EnvVar{

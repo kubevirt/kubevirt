@@ -36,7 +36,7 @@ import (
 	"kubevirt.io/client-go/log"
 
 	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
@@ -52,11 +52,11 @@ func DiskHasDataStore(disk *api.Disk) bool {
 }
 
 func IsChangedBlockTrackingEnabled(vmi *v1.VirtualMachineInstance) bool {
-	return cbt.CompareCBTState(vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+	return cbtpaths.CompareCBTState(vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 }
 
 func shouldCreateQCOW2Overlay(vmi *v1.VirtualMachineInstance, isHotplug bool, hotplugPhase v1.VolumePhase) bool {
-	if cbt.CBTStateInitializing(vmi.Status.ChangedBlockTracking) {
+	if cbtpaths.CBTStateInitializing(vmi.Status.ChangedBlockTracking) {
 		return true
 	}
 
@@ -166,10 +166,10 @@ func DeleteQCOW2Overlay(disk api.Disk) error {
 func CleanupChangedBlockTrackingOverlays(vmi *v1.VirtualMachineInstance, domainSpec *api.DomainSpec) error {
 	// Defensive: callers already gate on !HasCBTStateEnabled; keep the guard so
 	// this helper stays safe if invoked alone.
-	if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+	if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 		return nil
 	}
-	cbtDir := cbt.PathForCBT(vmi)
+	cbtDir := cbtpaths.PathForCBT(vmi)
 	if liveDomainReferencesCBTOverlays(domainSpec, cbtDir) {
 		log.Log.Object(vmi).Warningf("skipping CBT overlay cleanup: live domain still references paths under %s", cbtDir)
 		return nil
@@ -203,13 +203,13 @@ func ReconcileChangedBlockTrackingOverlays(vmi *v1.VirtualMachineInstance, domai
 // paths that must not be deleted: eligible VMI volumes plus any live-domain
 // disk sources still under that directory.
 func buildCBTOverlayKeepPaths(vmi *v1.VirtualMachineInstance, domainSpec *api.DomainSpec) (string, sets.Set[string]) {
-	cbtDir := cbt.PathForCBT(vmi)
+	cbtDir := cbtpaths.PathForCBT(vmi)
 	desiredPaths := sets.New[string]()
 	for _, volume := range vmi.Spec.Volumes {
-		if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+		if !cbtpaths.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
 			continue
 		}
-		desiredPaths.Insert(cbt.GetQCOW2OverlayPath(vmi, &volume))
+		desiredPaths.Insert(cbtpaths.GetQCOW2OverlayPath(vmi, &volume))
 	}
 	addLiveDomainCBTOverlayPaths(desiredPaths, cbtDir, domainSpec)
 	return cbtDir, desiredPaths
@@ -295,12 +295,12 @@ func ApplyChangedBlockTracking(vmi *v1.VirtualMachineInstance, c *convertertypes
 	for _, volume := range vmi.Spec.Volumes {
 		volumeName := volume.Name
 		logger.V(3).Infof("Creating QCOW2 overlay for %+v", volume)
-		if !cbt.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
+		if !cbtpaths.IsCBTEligibleVolume(&volume, vmi.Spec.Domain.Devices.Disks) {
 			logger.V(3).Infof("SKIP Creating QCOW2 overlay for %s", volume.Name)
 			continue
 		}
 
-		overlayPath := cbt.GetQCOW2OverlayPath(vmi, &volume)
+		overlayPath := cbtpaths.GetQCOW2OverlayPath(vmi, &volume)
 		logger.V(3).Infof("QCOW2 overlay path is %s", overlayPath)
 
 		hotplugStatus, isHotplug := c.HotplugVolumes[volumeName]

@@ -26,12 +26,12 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/util"
 	"kubevirt.io/kubevirt/pkg/util/hardware"
-	"kubevirt.io/kubevirt/pkg/virt-handler/cgroup"
+	"kubevirt.io/kubevirt/pkg/virt-handler/cgroup/cpusetpath"
 )
 
 func GetPodCPUSet() ([]int, error) {
 	var cpuset string
-	file, err := os.Open(cgroup.GetGlobalCpuSetPath())
+	file, err := os.Open(cpusetpath.Global())
 	if err != nil {
 		return nil, err
 	}

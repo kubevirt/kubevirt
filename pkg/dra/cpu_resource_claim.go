@@ -30,10 +30,16 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 	v1 "kubevirt.io/api/core/v1"
-	"kubevirt.io/client-go/kubecli"
 
 	"kubevirt.io/kubevirt/pkg/util/hardware"
 )
+
+// ResourceClaimClient creates and reads ResourceClaims. Callers adapt their
+// Kubernetes client to this so pkg/dra does not import the aggregated client.
+type ResourceClaimClient interface {
+	Create(ctx context.Context, namespace string, claim *resourcev1.ResourceClaim) (*resourcev1.ResourceClaim, error)
+	Get(ctx context.Context, namespace, name string) (*resourcev1.ResourceClaim, error)
+}
 
 const (
 	// Device class and capacity attribute published by the DRA CPU driver.
@@ -104,12 +110,12 @@ func validateCPUResourceClaimOwner(claim *resourcev1.ResourceClaim, vmi *v1.Virt
 	return nil
 }
 
-func CreateCPUResourceClaim(ctx context.Context, vmi *v1.VirtualMachineInstance, clientset kubecli.KubevirtClient) error {
+func CreateCPUResourceClaim(ctx context.Context, vmi *v1.VirtualMachineInstance, client ResourceClaimClient) error {
 	claimName := CPUResourceClaimName(vmi.Name)
 	claim := generateCPUResourceClaim(vmi, claimName)
-	_, err := clientset.ResourceV1().ResourceClaims(vmi.Namespace).Create(ctx, claim, metav1.CreateOptions{})
+	_, err := client.Create(ctx, vmi.Namespace, claim)
 	if errors.IsAlreadyExists(err) {
-		existing, getErr := clientset.ResourceV1().ResourceClaims(vmi.Namespace).Get(ctx, claimName, metav1.GetOptions{})
+		existing, getErr := client.Get(ctx, vmi.Namespace, claimName)
 		if getErr != nil {
 			return getErr
 		}

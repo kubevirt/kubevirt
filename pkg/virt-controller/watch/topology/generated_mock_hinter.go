@@ -14,6 +14,8 @@ import (
 
 	gomock "go.uber.org/mock/gomock"
 	v1 "kubevirt.io/api/core/v1"
+
+	tsc "kubevirt.io/kubevirt/pkg/tsc"
 )
 
 // MockHinter is a mock of Hinter interface.
@@ -84,11 +86,11 @@ func (mr *MockHinterMockRecorder) TSCFrequenciesInUse() *gomock.Call {
 }
 
 // TopologyHintsForVMI mocks base method.
-func (m *MockHinter) TopologyHintsForVMI(vmi *v1.VirtualMachineInstance) (*v1.TopologyHints, TscFrequencyRequirementType, error) {
+func (m *MockHinter) TopologyHintsForVMI(vmi *v1.VirtualMachineInstance) (*v1.TopologyHints, tsc.RequirementType, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "TopologyHintsForVMI", vmi)
 	ret0, _ := ret[0].(*v1.TopologyHints)
-	ret1, _ := ret[1].(TscFrequencyRequirementType)
+	ret1, _ := ret[1].(tsc.RequirementType)
 	ret2, _ := ret[2].(error)
 	return ret0, ret1, ret2
 }

@@ -30,7 +30,7 @@ import (
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	exportv1 "kubevirt.io/api/export/v1"
 
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/storage/types"
 	storageutils "kubevirt.io/kubevirt/pkg/storage/utils"
 )
@@ -188,12 +188,12 @@ func (s *OfflineVMBackupSource) ConfigurePod(pod *corev1.Pod) {
 			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_MAP_URI", index), Value: backupMapURI(volume.VolumeName)},
 			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_TYPE", index), Value: string(volume.Type)},
 			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_DISK_PATH", index), Value: diskPath},
-			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_OVERLAY_PATH", index), Value: cbt.GetQCOW2OverlayBackendPath(volume.VolumeName, pvc.Name)},
+			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_OVERLAY_PATH", index), Value: cbtpaths.GetQCOW2OverlayBackendPath(volume.VolumeName, pvc.Name)},
 		)
 		probeContainer.Env = append(probeContainer.Env,
 			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_BACKUP_PATH", index), Value: volume.VolumeName},
 			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_TYPE", index), Value: string(volume.Type)},
-			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_OVERLAY_PATH", index), Value: cbt.GetQCOW2OverlayBackendPath(volume.VolumeName, pvc.Name)},
+			corev1.EnvVar{Name: fmt.Sprintf("BACKUP%d_OVERLAY_PATH", index), Value: cbtpaths.GetQCOW2OverlayBackendPath(volume.VolumeName, pvc.Name)},
 		)
 	}
 

@@ -28,7 +28,7 @@ import (
 
 	"golang.org/x/sys/unix"
 	k8sv1 "k8s.io/api/core/v1"
-	"k8s.io/client-go/tools/record"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
@@ -49,15 +49,21 @@ type Image struct {
 	Size int64
 }
 
+// eventRecorder is the subset of a Kubernetes event recorder disk creation uses.
+// Keeping it local avoids linking client-go's strategic-merge and OpenAPI code.
+type eventRecorder interface {
+	Event(object runtime.Object, eventtype, reason, message string)
+}
+
 type Creator struct {
 	dirBytesAvailableFunc  func(dir *safepath.Path, reserve uint64) (uint64, error)
-	recorder               record.EventRecorder
+	recorder               eventRecorder
 	lessPVCSpaceToleration int
 	minimumPVCReserveBytes uint64
 	mountRoot              *safepath.Path
 }
 
-func NewCreator(recorder record.EventRecorder, lessPVCSpaceToleration int, minimumPVCReserveBytes uint64, mountRoot *safepath.Path) Creator {
+func NewCreator(recorder eventRecorder, lessPVCSpaceToleration int, minimumPVCReserveBytes uint64, mountRoot *safepath.Path) Creator {
 	return Creator{
 		dirBytesAvailableFunc:  dirBytesAvailable,
 		recorder:               recorder,

@@ -8,7 +8,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/index"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
@@ -24,7 +24,7 @@ const (
 )
 
 func ListUnfinishedMigrations(indexer cache.Indexer) []*v1.VirtualMachineInstanceMigration {
-	objs, err := indexer.ByIndex(controller.UnfinishedIndex, controller.UnfinishedIndex)
+	objs, err := indexer.ByIndex(index.UnfinishedIndex, index.UnfinishedIndex)
 	if err != nil {
 		log.Log.Reason(err).Errorf("Failed to use unfinished index")
 		return nil
@@ -41,7 +41,7 @@ func ListUnfinishedMigrations(indexer cache.Indexer) []*v1.VirtualMachineInstanc
 }
 
 func ListWorkloadUpdateMigrations(indexer cache.Indexer, vmiName, ns string) []v1.VirtualMachineInstanceMigration {
-	objs, err := indexer.ByIndex(controller.ByVMINameIndex, fmt.Sprintf("%s/%s", ns, vmiName))
+	objs, err := indexer.ByIndex(index.ByVMINameIndex, fmt.Sprintf("%s/%s", ns, vmiName))
 	if err != nil {
 		log.Log.Reason(err).Errorf("Failed to use byVMIName index for workload migrations")
 		return nil
@@ -136,7 +136,7 @@ func VMIMigratableOnEviction(clusterConfig *virtconfig.ClusterConfig, vmi *v1.Vi
 }
 
 func ActiveMigrationExistsForVMI(migrationIndexer cache.Indexer, vmi *v1.VirtualMachineInstance) (bool, error) {
-	objs, err := migrationIndexer.ByIndex(controller.ByVMINameIndex, fmt.Sprintf("%s/%s", vmi.Namespace, vmi.Name))
+	objs, err := migrationIndexer.ByIndex(index.ByVMINameIndex, fmt.Sprintf("%s/%s", vmi.Namespace, vmi.Name))
 	if err != nil {
 		return false, err
 	}

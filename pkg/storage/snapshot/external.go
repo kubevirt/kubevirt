@@ -41,6 +41,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/snapshotoverlay"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
@@ -132,12 +133,12 @@ func (ctrl *VMSnapshotController) overlayCleanupPending(vm *kubevirtv1.VirtualMa
 }
 
 func overlayCondition(vmi *kubevirtv1.VirtualMachineInstance) *kubevirtv1.VirtualMachineInstanceCondition {
-	return controller.NewVirtualMachineInstanceConditionManager().
+	return vmicondition.NewManager().
 		GetCondition(vmi, kubevirtv1.VirtualMachineInstanceOverlaySnapshotActive)
 }
 
 func overlaysActive(vmi *kubevirtv1.VirtualMachineInstance) bool {
-	return controller.NewVirtualMachineInstanceConditionManager().
+	return vmicondition.NewManager().
 		HasConditionWithStatus(vmi, kubevirtv1.VirtualMachineInstanceOverlaySnapshotActive, corev1.ConditionTrue)
 }
 
@@ -188,7 +189,7 @@ func (ctrl *VMSnapshotController) createDiskOverlays(
 
 	// Checked here to avoid provisioning a volume that will go unused. The
 	// freeze fails too if the agent drops before the call lands
-	if vmi == nil || !controller.NewVirtualMachineInstanceConditionManager().
+	if vmi == nil || !vmicondition.NewManager().
 		HasConditionWithStatus(vmi, kubevirtv1.VirtualMachineInstanceAgentConnected, corev1.ConditionTrue) {
 		return false, fmt.Errorf("external mode needs a running guest agent on the source of %s", content.Name)
 	}

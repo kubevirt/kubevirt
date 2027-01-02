@@ -7,14 +7,14 @@ import (
 
 	virtv1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/tsc"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
-	"kubevirt.io/kubevirt/pkg/virt-controller/watch/topology"
 )
 
 type noopTopologyHinter struct{}
 
-func (n *noopTopologyHinter) TopologyHintsForVMI(_ *virtv1.VirtualMachineInstance) (*virtv1.TopologyHints, topology.TscFrequencyRequirementType, error) { //nolint:lll
-	return nil, topology.NotRequired, nil
+func (n *noopTopologyHinter) TopologyHintsForVMI(_ *virtv1.VirtualMachineInstance) (*virtv1.TopologyHints, tsc.RequirementType, error) { //nolint:lll
+	return nil, tsc.NotRequired, nil
 }
 
 func (n *noopTopologyHinter) IsTscFrequencyRequired(_ *virtv1.VirtualMachineInstance) bool {

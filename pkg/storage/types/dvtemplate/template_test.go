@@ -17,7 +17,7 @@
  *
  */
 
-package types
+package dvtemplate
 
 import (
 	"context"

@@ -33,7 +33,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	clientgoapi "kubevirt.io/client-go/api"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	hotplugdisk "kubevirt.io/kubevirt/pkg/storage/hotplug-disk"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -78,7 +78,7 @@ var _ = Describe("Snapshot overlay", func() {
 		var (
 			vmi         *v1.VirtualMachineInstance
 			domain      *api.Domain
-			condManager *controller.VirtualMachineInstanceConditionManager
+			condManager *vmicondition.Manager
 		)
 
 		overlayCondition := func() *v1.VirtualMachineInstanceCondition {
@@ -88,7 +88,7 @@ var _ = Describe("Snapshot overlay", func() {
 		BeforeEach(func() {
 			vmi = clientgoapi.NewMinimalVMI("testvmi")
 			domain = &api.Domain{}
-			condManager = controller.NewVirtualMachineInstanceConditionManager()
+			condManager = vmicondition.NewManager()
 		})
 
 		expectedReference := `{"contentUID":"content-uid","scratchPVCUID":"scratch-uid"}`

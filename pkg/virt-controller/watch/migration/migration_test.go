@@ -59,6 +59,7 @@ import (
 
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	"kubevirt.io/kubevirt/pkg/dra"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/testutils"
@@ -3422,7 +3423,7 @@ var _ = Describe("Migration watcher", func() {
 			Expect(foundCondition.Status).To(Equal(k8sv1.ConditionTrue))
 
 			// Update the VMI condition with different reason and message
-			vmiConditionManager := virtcontroller.NewVirtualMachineInstanceConditionManager()
+			vmiConditionManager := vmicondition.NewManager()
 			vmiConditionManager.UpdateCondition(vmi, &v1.VirtualMachineInstanceCondition{
 				Type:          v1.VirtualMachineInstanceDecentralizedLiveMigrationFailure,
 				Status:        k8sv1.ConditionTrue,
@@ -3441,7 +3442,7 @@ var _ = Describe("Migration watcher", func() {
 			Expect(foundCondition.Status).To(Equal(k8sv1.ConditionTrue))
 
 			// Remove the VMI condition
-			vmiConditionManager = virtcontroller.NewVirtualMachineInstanceConditionManager()
+			vmiConditionManager = vmicondition.NewManager()
 			vmiConditionManager.RemoveCondition(vmi, v1.VirtualMachineInstanceDecentralizedLiveMigrationFailure)
 			updateDecentralizedMigrationCondition(vmi, migration, conditionManager)
 

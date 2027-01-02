@@ -39,7 +39,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/apimachinery"
 	"kubevirt.io/kubevirt/pkg/controller"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 )
 
 const (
@@ -54,7 +54,7 @@ const (
 
 	nbdVolumeName = "backup-nbd"
 	nbdDir        = "/var/run/kubevirt/backup-nbd"
-	nbdSocketPath = nbdDir + "/" + cbt.NBDSocketName
+	nbdSocketPath = nbdDir + "/" + cbtpaths.NBDSocketName
 )
 
 type VMBackupSource struct {
@@ -187,7 +187,7 @@ func (s *VMBackupSource) configurePodNBDVolume(pod *corev1.Pod) {
 	pod.Spec.Containers[0].VolumeMounts = append(pod.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{
 		Name:      nbdVolumeName,
 		MountPath: nbdDir,
-		SubPath:   path.Join(cbt.BackupNBDSubPath, cbt.NBDSocketDir),
+		SubPath:   path.Join(cbtpaths.BackupNBDSubPath, cbtpaths.NBDSocketDir),
 		ReadOnly:  true,
 	})
 }

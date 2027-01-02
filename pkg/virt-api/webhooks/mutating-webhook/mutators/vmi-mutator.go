@@ -35,6 +35,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	"kubevirt.io/kubevirt/pkg/defaults"
+	"kubevirt.io/kubevirt/pkg/defaults/pcie"
 	kvpointer "kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/util"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
@@ -72,7 +73,7 @@ func ApplyNewVMIMutations(newVMI *v1.VirtualMachineInstance, config clusterConfi
 		return err
 	}
 
-	if defaults.SupportsPCIeHotplug(&newVMI.Spec) {
+	if pcie.SupportsPCIeHotplug(&newVMI.Spec) {
 		setDefaultPciTopologyVersion(&newVMI.ObjectMeta)
 	}
 

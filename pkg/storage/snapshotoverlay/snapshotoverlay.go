@@ -29,6 +29,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	hotplugdisk "kubevirt.io/kubevirt/pkg/storage/hotplug-disk"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -56,7 +57,7 @@ func ScratchDir(vmi *v1.VirtualMachineInstance, volumeName string) (string, erro
 
 // UpdateVMIStatus reports the launcher's overlay metadata as the
 // OverlaySnapshotActive condition and snapshotOverlayPVCUID of the VMI.
-func UpdateVMIStatus(vmi *v1.VirtualMachineInstance, domain *api.Domain, condManager *controller.VirtualMachineInstanceConditionManager) {
+func UpdateVMIStatus(vmi *v1.VirtualMachineInstance, domain *api.Domain, condManager *vmicondition.Manager) {
 	if domain == nil {
 		// the condition's absence means the overlays were committed, so a domain
 		// that could not be read must not clear it
@@ -93,7 +94,7 @@ func UpdateVMIStatus(vmi *v1.VirtualMachineInstance, domain *api.Domain, condMan
 // OverlayPhase returns the reason of the OverlaySnapshotActive condition, which
 // also decides its status, or "" when the VMI has none.
 func OverlayPhase(vmi *v1.VirtualMachineInstance) string {
-	condition := controller.NewVirtualMachineInstanceConditionManager().GetCondition(vmi, v1.VirtualMachineInstanceOverlaySnapshotActive)
+	condition := vmicondition.NewManager().GetCondition(vmi, v1.VirtualMachineInstanceOverlaySnapshotActive)
 	if condition == nil {
 		return ""
 	}

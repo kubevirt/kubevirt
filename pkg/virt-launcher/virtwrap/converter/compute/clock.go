@@ -24,7 +24,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/virt-controller/watch/topology"
+	"kubevirt.io/kubevirt/pkg/tsc"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
 
@@ -39,7 +39,7 @@ func (c ClockDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, domai
 	}
 
 	// Make use of the tsc frequency topology hint
-	if topology.IsManualTSCFrequencyRequired(vmi) {
+	if tsc.IsManualFrequencyRequired(vmi) {
 		freq := *vmi.Status.TopologyHints.TSCFrequency
 		clock := domain.Spec.Clock
 		if clock == nil {

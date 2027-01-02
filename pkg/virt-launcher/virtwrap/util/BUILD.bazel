@@ -13,7 +13,7 @@ go_library(
         "//pkg/hooks:go_default_library",
         "//pkg/util:go_default_library",
         "//pkg/util/hardware:go_default_library",
-        "//pkg/virt-handler/cgroup:go_default_library",
+        "//pkg/virt-handler/cgroup/cpusetpath:go_default_library",
         "//pkg/virt-launcher/virtwrap/api:go_default_library",
         "//pkg/virt-launcher/virtwrap/cli:go_default_library",
         "//pkg/virt-launcher/virtwrap/converter/compute:go_default_library",

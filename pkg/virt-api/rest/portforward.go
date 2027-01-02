@@ -27,7 +27,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/controller/vmicondition"
 	apimetrics "kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-api"
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
 )
@@ -50,7 +50,7 @@ func (app *SubresourceAPIApp) PortForwardRequestHandler(fetcher vmiFetcher) rest
 }
 
 func validateVMIForPortForward(vmi *v1.VirtualMachineInstance) *errors.StatusError {
-	condManager := controller.NewVirtualMachineInstanceConditionManager()
+	condManager := vmicondition.NewManager()
 	if condManager.HasCondition(vmi, v1.VirtualMachineInstancePaused) {
 		return errors.NewConflict(v1.Resource("virtualmachineinstance"), vmi.Name, fmt.Errorf("VMI is paused"))
 	}

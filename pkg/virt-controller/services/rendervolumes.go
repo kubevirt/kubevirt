@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/tpm"
 
 	k8sv1 "k8s.io/api/core/v1"
@@ -18,7 +19,6 @@ import (
 	"kubevirt.io/kubevirt/pkg/config"
 	"kubevirt.io/kubevirt/pkg/hooks"
 	"kubevirt.io/kubevirt/pkg/network/downwardapi"
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	containerdisk "kubevirt.io/kubevirt/pkg/storage/container-disk"
 	hostdisk "kubevirt.io/kubevirt/pkg/storage/host-disk"
 	"kubevirt.io/kubevirt/pkg/storage/types"
@@ -447,16 +447,16 @@ func withBackendStorage(vmi *v1.VirtualMachineInstance, backendStoragePVCName st
 		renderer.podVolumeMounts = append(renderer.podVolumeMounts, k8sv1.VolumeMount{
 			Name:      volumeName,
 			ReadOnly:  false,
-			MountPath: cbt.PathForCBT(vmi),
-			SubPath:   cbt.CBTDirName,
+			MountPath: cbtpaths.PathForCBT(vmi),
+			SubPath:   cbtpaths.CBTDirName,
 		})
 
-		if cbt.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
+		if cbtpaths.HasCBTStateEnabled(vmi.Status.ChangedBlockTracking) {
 			renderer.podVolumeMounts = append(renderer.podVolumeMounts, k8sv1.VolumeMount{
 				Name:      volumeName,
 				ReadOnly:  false,
-				MountPath: cbt.PathForBackupNBD(vmi),
-				SubPath:   cbt.BackupNBDSubPath,
+				MountPath: cbtpaths.PathForBackupNBD(vmi),
+				SubPath:   cbtpaths.BackupNBDSubPath,
 			})
 		}
 

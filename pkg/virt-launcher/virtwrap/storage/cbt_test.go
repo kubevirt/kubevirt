@@ -33,7 +33,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 	api2 "kubevirt.io/client-go/api"
 
-	"kubevirt.io/kubevirt/pkg/storage/cbt"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
@@ -67,7 +67,7 @@ var _ = Describe("Changed Block Tracking", func() {
 	Context("ShouldCreateQCOW2Overlay", func() {
 		DescribeTable("should return correct value based on ChangedBlockTracking state and hotplug", func(state v1.ChangedBlockTrackingState, isHotplug bool, hotplugPhase v1.VolumePhase, expected bool) {
 			vmi := newVMI(testNamespace, testVmName)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, state)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, state)
 
 			result := shouldCreateQCOW2Overlay(vmi, isHotplug, hotplugPhase)
 			Expect(result).To(Equal(expected))
@@ -248,14 +248,14 @@ var _ = Describe("Changed Block Tracking", func() {
 
 		It("should no-op when CBT is still enabled", func() {
 			vmi := newVMI(testNamespace, testVmName)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 			Expect(CleanupChangedBlockTrackingOverlays(vmi, nil)).To(Succeed())
 		})
 
 		It("should skip wipe when the live domain still references a CBT overlay", func() {
 			vmi := newVMI(testNamespace, testVmName)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingDisabled)
-			cbtDir := cbt.PathForCBT(vmi)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingDisabled)
+			cbtDir := cbtpaths.PathForCBT(vmi)
 			Expect(CleanupChangedBlockTrackingOverlays(vmi, &api.DomainSpec{
 				Devices: api.Devices{
 					Disks: []api.Disk{
@@ -277,7 +277,7 @@ var _ = Describe("Changed Block Tracking", func() {
 			addPlainDisks(vmi)
 
 			_, keep := buildCBTOverlayKeepPaths(vmi, nil)
-			Expect(keep).To(Equal(sets.New(cbt.GetQCOW2OverlayPath(vmi, &pvcVolume))))
+			Expect(keep).To(Equal(sets.New(cbtpaths.GetQCOW2OverlayPath(vmi, &pvcVolume))))
 		})
 
 		It("should keep live-domain overlay paths not produced by GetQCOW2OverlayPath", func() {
@@ -285,7 +285,7 @@ var _ = Describe("Changed Block Tracking", func() {
 			volume := newPVCVolume("disk-a", "test-pvc", false)
 			vmi.Spec.Volumes = []v1.Volume{volume}
 			addPlainDisks(vmi)
-			cbtDir := cbt.PathForCBT(vmi)
+			cbtDir := cbtpaths.PathForCBT(vmi)
 			legacy := filepath.Join(cbtDir, "claim", "uid", "disk-a.qcow2")
 
 			_, keep := buildCBTOverlayKeepPaths(vmi, &api.DomainSpec{
@@ -295,14 +295,14 @@ var _ = Describe("Changed Block Tracking", func() {
 					},
 				},
 			})
-			Expect(keep).To(HaveKey(cbt.GetQCOW2OverlayPath(vmi, &volume)))
+			Expect(keep).To(HaveKey(cbtpaths.GetQCOW2OverlayPath(vmi, &volume)))
 			Expect(keep).To(HaveKey(legacy))
 		})
 
 		It("should only contain live-domain paths when no eligible volumes remain", func() {
 			vmi := newVMI(testNamespace, testVmName)
 			vmi.Spec.Volumes = nil
-			cbtDir := cbt.PathForCBT(vmi)
+			cbtDir := cbtpaths.PathForCBT(vmi)
 			legacy := filepath.Join(cbtDir, "orphan-still-open.qcow2")
 
 			_, keep := buildCBTOverlayKeepPaths(vmi, &api.DomainSpec{
@@ -319,7 +319,7 @@ var _ = Describe("Changed Block Tracking", func() {
 	Context("ApplyChangedBlockTracking", func() {
 		BeforeEach(func() {
 			setupCBTTest()
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 		})
 
 		It("should skip volumes that don't support CBT", func() {
@@ -351,8 +351,8 @@ var _ = Describe("Changed Block Tracking", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(2))
 			Expect(converterContext.ApplyCBT).ToNot(HaveKey("host-disk-volume"))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &pvcVolume)))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("dv-volume", cbt.GetQCOW2OverlayPath(vmi, &dvVolume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &pvcVolume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("dv-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &dvVolume)))
 		})
 
 		It("should process block volumes that support CBT", func() {
@@ -374,8 +374,8 @@ var _ = Describe("Changed Block Tracking", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(2))
 			Expect(capturedPaths).To(ConsistOf(volumepath.BlockDevice("pvc-volume"), volumepath.BlockDevice("dv-volume")))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &pvcVolume)))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("dv-volume", cbt.GetQCOW2OverlayPath(vmi, &dvVolume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &pvcVolume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("dv-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &dvVolume)))
 		})
 
 		It("should process hotplug volumes with correct paths", func() {
@@ -437,19 +437,19 @@ var _ = Describe("Changed Block Tracking", func() {
 			volume := newPVCVolume("pvc-volume", "test-pvc", false)
 			vmi.Spec.Volumes = []v1.Volume{volume}
 			addPlainDisks(vmi)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 
 			err := ApplyChangedBlockTracking(vmi, converterContext)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(0))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &volume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &volume)))
 		})
 
 		It("should create overlay for hotplug volume when CBT is already enabled", func() {
 			volume := newPVCVolume("hotplug-pvc-volume", "test-pvc", true)
 			vmi.Spec.Volumes = []v1.Volume{volume}
 			addPlainDisks(vmi)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 			converterContext.HotplugVolumes = map[string]v1.VolumeStatus{
 				"hotplug-pvc-volume": {Name: "hotplug-pvc-volume", Phase: v1.HotplugVolumeMounted, HotplugVolume: &v1.HotplugVolumeStatus{}},
 			}
@@ -457,14 +457,14 @@ var _ = Describe("Changed Block Tracking", func() {
 			err := ApplyChangedBlockTracking(vmi, converterContext)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(1))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("hotplug-pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &volume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("hotplug-pvc-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &volume)))
 		})
 
 		It("should skip overlay creation for hotplug volume when phase is VolumeReady", func() {
 			volume := newPVCVolume("hotplug-pvc-volume", "test-pvc", true)
 			vmi.Spec.Volumes = []v1.Volume{volume}
 			addPlainDisks(vmi)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 			converterContext.HotplugVolumes = map[string]v1.VolumeStatus{
 				"hotplug-pvc-volume": {Name: "hotplug-pvc-volume", Phase: v1.VolumeReady, HotplugVolume: &v1.HotplugVolumeStatus{}},
 			}
@@ -472,7 +472,7 @@ var _ = Describe("Changed Block Tracking", func() {
 			err := ApplyChangedBlockTracking(vmi, converterContext)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(0))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("hotplug-pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &volume)))
+			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("hotplug-pvc-volume", cbtpaths.GetQCOW2OverlayPath(vmi, &volume)))
 		})
 
 		It("should return error when overlay creation fails", func() {
@@ -480,7 +480,7 @@ var _ = Describe("Changed Block Tracking", func() {
 				newPVCVolume("pvc-volume", "test-pvc", false),
 			}
 			addPlainDisks(vmi)
-			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
+			cbtpaths.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
 
 			errMsg := "failed to create overlay"
 			// Mock createQCOW2Overlay to return error

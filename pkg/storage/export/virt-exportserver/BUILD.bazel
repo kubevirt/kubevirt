@@ -43,7 +43,7 @@ go_test(
     deps = [
         "//pkg/libvmi:go_default_library",
         "//pkg/libvmi/cloudinit:go_default_library",
-        "//pkg/storage/cbt:go_default_library",
+        "//pkg/storage/cbtpaths:go_default_library",
         "//pkg/storage/export/export:go_default_library",
         "//pkg/storage/nbdclient:go_default_library",
         "//pkg/storage/oci:go_default_library",

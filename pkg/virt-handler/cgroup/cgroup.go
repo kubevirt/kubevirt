@@ -38,6 +38,7 @@ import (
 	v1 "kubevirt.io/api/core/v1"
 
 	cgroupconsts "kubevirt.io/kubevirt/pkg/virt-handler/cgroup/constants"
+	"kubevirt.io/kubevirt/pkg/virt-handler/cgroup/cpusetpath"
 	"kubevirt.io/kubevirt/pkg/virt-handler/isolation"
 )
 
@@ -161,10 +162,7 @@ func NewManagerFromVM(vmi *v1.VirtualMachineInstance, host string, hypervisorDev
 
 // GetGlobalCpuSetPath returns the CPU set of the main cgroup slice
 func GetGlobalCpuSetPath() string {
-	if cgroups.IsCgroup2UnifiedMode() {
-		return filepath.Join(cgroupconsts.CgroupBasePath, "cpuset.cpus.effective")
-	}
-	return filepath.Join(cgroupconsts.CgroupBasePath, "cpuset", "cpuset.cpus")
+	return cpusetpath.Global()
 }
 
 func getCpuSetPath(manager Manager, cpusetFile string) (string, error) {

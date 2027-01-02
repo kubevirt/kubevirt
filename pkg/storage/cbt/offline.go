@@ -36,6 +36,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/pointer"
+	"kubevirt.io/kubevirt/pkg/storage/cbtpaths"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/storage/vmispec"
 )
@@ -375,7 +376,7 @@ func offlineEligibleVolumes(vm *v1.VirtualMachine) []backupv1.BackupVolumeInfo {
 	for i := range spec.Volumes {
 		volume := spec.Volumes[i]
 		// HostDisk has no PVC for the offline exporter pod to mount.
-		if IsCBTEligibleVolume(&volume, spec.Domain.Devices.Disks) && storagetypes.PVCNameFromVirtVolume(&volume) != "" {
+		if cbtpaths.IsCBTEligibleVolume(&volume, spec.Domain.Devices.Disks) && storagetypes.PVCNameFromVirtVolume(&volume) != "" {
 			volumes = append(volumes, backupv1.BackupVolumeInfo{VolumeName: volume.Name})
 		}
 	}
