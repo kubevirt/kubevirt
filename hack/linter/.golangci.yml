@@ -172,8 +172,6 @@ linters:
       - linters: [testpackage]
         path: 'pkg/virt-launcher/virtwrap/converter/arch/[^/]+_test[.]go$'
       - linters: [testpackage]
-        path: 'pkg/virt-launcher/virtwrap/network/[^/]+_test[.]go$'
-      - linters: [testpackage]
         path: 'pkg/virt-launcher/virtwrap/storage/diskdriver/[^/]+_test[.]go$'
       - linters: [testpackage]
         path: 'tests/integration/framework/[^/]+_test[.]go$'
