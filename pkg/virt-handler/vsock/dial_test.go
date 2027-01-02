@@ -21,6 +21,7 @@ package vsock_test
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/mdlayher/vsock"
 	mount "github.com/moby/sys/mountinfo"
+	"golang.org/x/sys/unix"
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/libvmi"
@@ -152,24 +154,8 @@ var _ = Describe("Dialer", func() {
 			Expect(os.WriteFile(filePath, []byte(sysctlValue+"\n"), 0o600)).To(Succeed())
 		}
 
-		It("should use local CID in local mode", func() {
-			setupVsockMode(mode.ModeLocal)
-
-			dialFn = func(contextID, port uint32, cfg *vsock.Config) (*vsock.Conn, error) {
-				Expect(contextID).To(Equal(virtvsock.LocalCID))
-				Expect(port).To(Equal(testPort))
-				return &vsock.Conn{}, nil
-			}
-
-			conn, err := dialer.Dial(vmi, testPort, false)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(conn).ToNot(BeNil())
-			Expect(netnsDoFnCalled).To(BeTrue())
-			Expect(dialFnCalled).To(BeTrue())
-		})
-
-		It("should use VMI CID in global mode", func() {
-			setupVsockMode(mode.ModeGlobal)
+		DescribeTable("should use VMI CID", func(vsockMode string) {
+			setupVsockMode(vsockMode)
 
 			dialFn = func(contextID, port uint32, cfg *vsock.Config) (*vsock.Conn, error) {
 				Expect(contextID).To(Equal(testCID))
@@ -182,6 +168,76 @@ var _ = Describe("Dialer", func() {
 			Expect(conn).ToNot(BeNil())
 			Expect(netnsDoFnCalled).To(BeTrue())
 			Expect(dialFnCalled).To(BeTrue())
+		},
+			Entry("in local mode", mode.ModeLocal),
+			Entry("in global mode", mode.ModeGlobal),
+		)
+
+		It("should fall back to the legacy CID in local mode if dialing the VMI CID fails", func() {
+			setupVsockMode(mode.ModeLocal)
+
+			var dialedCIDs []uint32
+			dialFn = func(contextID, port uint32, cfg *vsock.Config) (*vsock.Conn, error) {
+				dialedCIDs = append(dialedCIDs, contextID)
+				if contextID == testCID {
+					return nil, fmt.Errorf("connect: %w", unix.ECONNRESET)
+				}
+				return &vsock.Conn{}, nil
+			}
+
+			conn, err := dialer.Dial(vmi, testPort, false)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(conn).ToNot(BeNil())
+			Expect(dialedCIDs).To(Equal([]uint32{testCID, virtvsock.LegacyLocalCID}))
+		})
+
+		It("should return the error of the VMI CID if the legacy CID fails too", func() {
+			setupVsockMode(mode.ModeLocal)
+
+			var dialedCIDs []uint32
+			dialFn = func(contextID, port uint32, cfg *vsock.Config) (*vsock.Conn, error) {
+				dialedCIDs = append(dialedCIDs, contextID)
+				return nil, fmt.Errorf("connect %d: %w", contextID, unix.ENODEV)
+			}
+
+			conn, err := dialer.Dial(vmi, testPort, false)
+			Expect(err).To(MatchError(ContainSubstring(fmt.Sprintf("failed to dial VSOCK %d:%d: connect %d", testCID, testPort, testCID))))
+			Expect(conn).To(BeNil())
+			Expect(dialedCIDs).To(Equal([]uint32{testCID, virtvsock.LegacyLocalCID}))
+		})
+
+		DescribeTable("should not fall back to the legacy CID", func(vsockMode string, dialErr error) {
+			setupVsockMode(vsockMode)
+
+			var dialedCIDs []uint32
+			dialFn = func(contextID, port uint32, cfg *vsock.Config) (*vsock.Conn, error) {
+				dialedCIDs = append(dialedCIDs, contextID)
+				return nil, dialErr
+			}
+
+			conn, err := dialer.Dial(vmi, testPort, false)
+			Expect(err).To(MatchError(dialErr))
+			Expect(conn).To(BeNil())
+			Expect(dialedCIDs).To(Equal([]uint32{testCID}))
+		},
+			Entry("in global mode", mode.ModeGlobal, fmt.Errorf("connect: %w", unix.ENODEV)),
+		)
+
+		It("should not dial the legacy CID twice in local mode", func() {
+			setupVsockMode(mode.ModeLocal)
+			vmi.Status.VSOCKCID = pointer.P(virtvsock.LegacyLocalCID)
+
+			var dialedCIDs []uint32
+			dialErr := fmt.Errorf("connect: %w", unix.ENODEV)
+			dialFn = func(contextID, port uint32, cfg *vsock.Config) (*vsock.Conn, error) {
+				dialedCIDs = append(dialedCIDs, contextID)
+				return nil, dialErr
+			}
+
+			conn, err := dialer.Dial(vmi, testPort, false)
+			Expect(err).To(MatchError(dialErr))
+			Expect(conn).To(BeNil())
+			Expect(dialedCIDs).To(Equal([]uint32{virtvsock.LegacyLocalCID}))
 		})
 
 		It("should default to VMI CID when mode cannot be determined", func() {
