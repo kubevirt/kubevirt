@@ -263,6 +263,7 @@ var _ = Describe("Migration watcher", func() {
 			Kind: "Namespace",
 			Name: metav1.NamespaceDefault,
 		}
+		Expect(controller.namespaceStore.Add(&namespace)).To(Succeed())
 
 		// Set up mock client
 		kubeClient = fake.NewSimpleClientset(&namespace)
