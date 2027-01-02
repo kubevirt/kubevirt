@@ -306,6 +306,39 @@ func IsVolumeMigrating(vmi *virtv1.VirtualMachineInstance) bool {
 		virtv1.VirtualMachineInstanceVolumesChange, k8sv1.ConditionTrue)
 }
 
+// HasVolumeMigrationCompleted reports whether a volume migration has finished successfully.
+// After a completed migration, virt-handler clears the VMI's status.migratedVolumes field while
+// the VM keeps a record of the migrated volumes until the updateVolumesStrategy is cleared.
+// This function returns true when this status difference is detected between the VM and VMI,
+// all VM and VMI claims match (to guard against another pending volume migration), and both specs
+// contain the updated destination claims reported from the VM's migration state.
+func HasVolumeMigrationCompleted(vm *virtv1.VirtualMachine, vmi *virtv1.VirtualMachineInstance) bool {
+	if vmi == nil {
+		return false
+	}
+	if vm.Spec.UpdateVolumesStrategy == nil ||
+		*vm.Spec.UpdateVolumesStrategy != virtv1.UpdateVolumesStrategyMigration {
+		return false
+	}
+	if vm.Status.VolumeUpdateState == nil || vm.Status.VolumeUpdateState.VolumeMigrationState == nil {
+		return false
+	}
+	migVols := vm.Status.VolumeUpdateState.VolumeMigrationState.MigratedVolumes
+	// if VMI still sees MigratedVolumes in status, then the migration is not complete
+	if len(migVols) == 0 || len(vmi.Status.MigratedVolumes) > 0 {
+		return false
+	}
+
+	// check if another volume has been set to be migrated
+	if PersistentVolumesUpdated(&vm.Spec.Template.Spec, &vmi.Spec) {
+		return false
+	}
+
+	// verify that both VM and VMI specs contain the updated destination claims
+	return MigratedVolumesMatchVMSpec(migVols, &vm.Spec.Template.Spec) &&
+		MigratedVolumesMatchVMSpec(migVols, &vmi.Spec)
+}
+
 func GenerateReceiverMigratedVolumes(pvcStore cache.Store, vmi *virtv1.VirtualMachineInstance, vm *virtv1.VirtualMachine) ([]virtv1.StorageMigratedVolumeInfo, error) {
 	var migVolsInfo []virtv1.StorageMigratedVolumeInfo
 	oldVols := make(map[string]*virtv1.PersistentVolumeClaimInfo)
