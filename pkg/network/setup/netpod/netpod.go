@@ -62,6 +62,7 @@ type NSExecutor interface {
 
 type NetPod struct {
 	vmiSpecIfaces    []v1.Interface
+	vmiAllIfaces     []v1.Interface
 	vmiSpecNets      []v1.Network
 	vmiIfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 	vmiUID           string
@@ -85,6 +86,7 @@ type option func(*NetPod)
 func NewNetPod(vmiNetworks []v1.Network, vmiIfaces []v1.Interface, vmiUID string, podPID, ownerID, queuesCapacity int, state *State, opts ...option) NetPod {
 	n := NetPod{
 		vmiSpecIfaces: vmiIfaces,
+		vmiAllIfaces:  vmiIfaces,
 		vmiSpecNets:   vmiNetworks,
 		vmiUID:        vmiUID,
 		podPID:        podPID,
@@ -141,6 +143,16 @@ func WithLogger(logger *log.FilteredLogger) option {
 func WithVMIIfaceStatuses(vmiIfaceStatuses []v1.VirtualMachineInstanceNetworkInterface) option {
 	return func(n *NetPod) {
 		n.vmiIfaceStatuses = vmiIfaceStatuses
+	}
+}
+
+// WithAllVMIInterfaces provides the full VMI interface list so that
+// per-interface values derived from the VMI spec (such as the bridge fake IP)
+// remain stable when only a subset of networks is configured during a live
+// update.
+func WithAllVMIInterfaces(vmiInterfaces []v1.Interface) option {
+	return func(n *NetPod) {
+		n.vmiAllIfaces = vmiInterfaces
 	}
 }
 
@@ -354,7 +366,7 @@ func (n NetPod) bridgeBindingSpec(podIfaceName string, vmiIfaceIndex int, ifaceS
 			Enabled: new(true),
 			Address: []nmstate.IPAddress{
 				{
-					IP:        bridgeFakeIPBase + strconv.Itoa(vmiIfaceIndex),
+					IP:        bridgeFakeIPBase + strconv.Itoa(n.vmiInterfaceIndex(vmiNetworkName, vmiIfaceIndex)),
 					PrefixLen: bridgeFakePrefix,
 				},
 			},
@@ -398,6 +410,15 @@ func (n NetPod) bridgeBindingSpec(podIfaceName string, vmiIfaceIndex int, ifaceS
 	}
 
 	return []nmstate.Interface{bridgeIface, podIface, tapIface, dummyIface}, nil
+}
+
+func (n NetPod) vmiInterfaceIndex(ifaceName string, fallbackIndex int) int {
+	for i := range n.vmiAllIfaces {
+		if n.vmiAllIfaces[i].Name == ifaceName {
+			return i
+		}
+	}
+	return fallbackIndex
 }
 
 func (n NetPod) networkQueues(vmiIfaceIndex int) int {
