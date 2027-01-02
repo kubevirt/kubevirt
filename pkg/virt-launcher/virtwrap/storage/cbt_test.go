@@ -20,6 +20,7 @@
 package storage
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -32,7 +33,9 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 	api2 "kubevirt.io/client-go/api"
+	"libvirt.org/go/libvirt"
 
+	osdisk "kubevirt.io/kubevirt/pkg/os/disk"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
@@ -316,7 +319,25 @@ var _ = Describe("Changed Block Tracking", func() {
 		})
 	})
 
-	Context("ApplyChangedBlockTracking", func() {
+	It("ChangedBlockTrackingOverlayPaths should return only the eligible volumes", func() {
+		setupCBTTest()
+		pvcVolume := newPVCVolume("pvc-volume", "test-pvc", false)
+		hotplugVolume := newDVVolume("hotplug-dv-volume", "test-dv", true)
+		vmi.Spec.Volumes = []v1.Volume{
+			pvcVolume,
+			hotplugVolume,
+			newHostDiskVolume("host-disk-volume", "/data/disk.img"),
+			newConfigMapVolume("config-map-volume"),
+		}
+		addPlainDisks(vmi)
+
+		Expect(ChangedBlockTrackingOverlayPaths(vmi)).To(Equal(map[string]string{
+			"pvc-volume":        cbt.GetQCOW2OverlayPath(vmi, &pvcVolume),
+			"hotplug-dv-volume": cbt.GetQCOW2OverlayPath(vmi, &hotplugVolume),
+		}))
+	})
+
+	Context("PrepareChangedBlockTrackingOverlays", func() {
 		BeforeEach(func() {
 			setupCBTTest()
 			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingInitializing)
@@ -329,9 +350,8 @@ var _ = Describe("Changed Block Tracking", func() {
 			}
 			addPlainDisks(vmi)
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
-			Expect(converterContext.ApplyCBT).To(BeEmpty())
 			Expect(createQCOW2OverlayCalled).To(Equal(0))
 		})
 
@@ -347,12 +367,9 @@ var _ = Describe("Changed Block Tracking", func() {
 			converterContext.IsBlockPVC["pvc-volume"] = false
 			converterContext.IsBlockDV["dv-volume"] = false
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(2))
-			Expect(converterContext.ApplyCBT).ToNot(HaveKey("host-disk-volume"))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &pvcVolume)))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("dv-volume", cbt.GetQCOW2OverlayPath(vmi, &dvVolume)))
 		})
 
 		It("should process block volumes that support CBT", func() {
@@ -370,12 +387,10 @@ var _ = Describe("Changed Block Tracking", func() {
 				return nil
 			}
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(2))
 			Expect(capturedPaths).To(ConsistOf(volumepath.BlockDevice("pvc-volume"), volumepath.BlockDevice("dv-volume")))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &pvcVolume)))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("dv-volume", cbt.GetQCOW2OverlayPath(vmi, &dvVolume)))
 		})
 
 		It("should process hotplug volumes with correct paths", func() {
@@ -398,11 +413,9 @@ var _ = Describe("Changed Block Tracking", func() {
 				return nil
 			}
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(2))
-			Expect(converterContext.ApplyCBT).To(HaveKey("hotplug-pvc-volume"))
-			Expect(converterContext.ApplyCBT).To(HaveKey("hotplug-dv-volume"))
 			// Verify hotplug paths are used
 			Expect(capturedPaths).To(ContainElement(volumepath.HotplugFilesystem("hotplug-pvc-volume")))
 			Expect(capturedPaths).To(ContainElement(volumepath.HotplugFilesystem("hotplug-dv-volume")))
@@ -425,25 +438,37 @@ var _ = Describe("Changed Block Tracking", func() {
 				return nil
 			}
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(1))
-			Expect(converterContext.ApplyCBT).To(HaveKey("hotplug-block-volume"))
 			// Verify hotplug block path is used
 			Expect(capturedPath).To(Equal(volumepath.HotplugBlockDevice("hotplug-block-volume")))
 		})
 
-		It("should apply cbt to domain but skip creation when CBT is already enabled", func() {
+		It("should skip creation when CBT is already enabled", func() {
 			volume := newPVCVolume("pvc-volume", "test-pvc", false)
 			vmi.Spec.Volumes = []v1.Volume{volume}
 			addPlainDisks(vmi)
 			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(0))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &volume)))
 		})
+
+		DescribeTable("should create a missing overlay with CBT already enabled only before a start", func(phase v1.VirtualMachineInstancePhase, domState libvirt.DomainState, expected int) {
+			vmi.Status.Phase = phase
+			vmi.Spec.Volumes = []v1.Volume{newPVCVolume("pvc-volume", "test-pvc", false)}
+			addPlainDisks(vmi)
+			cbt.SetCBTState(&vmi.Status.ChangedBlockTracking, v1.ChangedBlockTrackingEnabled)
+
+			Expect(PrepareChangedBlockTrackingOverlays(vmi, converterContext, domState)).To(Succeed())
+			Expect(createQCOW2OverlayCalled).To(Equal(expected))
+		},
+			Entry("when the domain is shut off", v1.Scheduled, libvirt.DOMAIN_SHUTOFF, 1),
+			Entry("but not while the domain shuts down", v1.Scheduled, libvirt.DOMAIN_SHUTDOWN, 0),
+			Entry("but not when the VMI already ran", v1.Running, libvirt.DOMAIN_SHUTOFF, 0),
+		)
 
 		It("should create overlay for hotplug volume when CBT is already enabled", func() {
 			volume := newPVCVolume("hotplug-pvc-volume", "test-pvc", true)
@@ -454,10 +479,9 @@ var _ = Describe("Changed Block Tracking", func() {
 				"hotplug-pvc-volume": {Name: "hotplug-pvc-volume", Phase: v1.HotplugVolumeMounted, HotplugVolume: &v1.HotplugVolumeStatus{}},
 			}
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(1))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("hotplug-pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &volume)))
 		})
 
 		It("should skip overlay creation for hotplug volume when phase is VolumeReady", func() {
@@ -469,10 +493,9 @@ var _ = Describe("Changed Block Tracking", func() {
 				"hotplug-pvc-volume": {Name: "hotplug-pvc-volume", Phase: v1.VolumeReady, HotplugVolume: &v1.HotplugVolumeStatus{}},
 			}
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(0))
-			Expect(converterContext.ApplyCBT).To(HaveKeyWithValue("hotplug-pvc-volume", cbt.GetQCOW2OverlayPath(vmi, &volume)))
 		})
 
 		It("should return error when overlay creation fails", func() {
@@ -489,13 +512,24 @@ var _ = Describe("Changed Block Tracking", func() {
 				return fmt.Errorf("%s", errMsg)
 			}
 
-			err := ApplyChangedBlockTracking(vmi, converterContext)
+			err := PrepareChangedBlockTrackingOverlays(vmi, converterContext, libvirt.DOMAIN_RUNNING)
 			Expect(err).To(HaveOccurred())
 			Expect(createQCOW2OverlayCalled).To(Equal(1))
 			Expect(err.Error()).To(ContainSubstring(errMsg))
-			Expect(converterContext.ApplyCBT).To(BeEmpty())
 		})
 	})
+
+	DescribeTable("isOverlayUsable", func(diskInfo string, expected bool) {
+		info := &osdisk.DiskInfo{}
+		Expect(json.Unmarshal([]byte(diskInfo), info)).To(Succeed())
+		Expect(isOverlayUsable(info)).To(Equal(expected))
+	},
+		Entry("without bitmaps", `{"format": "qcow2", "format-specific": {"data": {"corrupt": false}}}`, true),
+		Entry("with a stored bitmap", `{"format": "qcow2", "format-specific": {"data": {"bitmaps": [{"flags": ["auto"], "name": "stored"}]}}}`, true),
+		Entry("with a bitmap left in use", `{"format": "qcow2", "format-specific": {"data": {"bitmaps": [{"flags": ["auto"], "name": "stored"}, {"flags": ["in-use", "auto"], "name": "stale"}]}}}`, false),
+		Entry("marked corrupt", `{"format": "qcow2", "format-specific": {"data": {"corrupt": true}}}`, false),
+		Entry("without a qcow2 header", `{"format": "raw"}`, false),
+	)
 
 	Context("DeleteQCOW2Overlay", func() {
 		var dir string

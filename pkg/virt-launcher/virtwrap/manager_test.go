@@ -544,7 +544,6 @@ var _ = Describe("Manager", func() {
 
 			setDomainExpectations(vmi)
 
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -560,7 +559,6 @@ var _ = Describe("Manager", func() {
 
 			setDomainExpectations(vmi)
 
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_START_PAUSED).Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -861,7 +859,6 @@ var _ = Describe("Manager", func() {
 				Expect(strings.Contains(xml, "discard=\"unmap\"")).To(BeFalse())
 				return mockDomainWithFreeExpectation(xml)
 			})
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain), nil)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DOMAIN_XML_INACTIVE).MaxTimes(1).Return(string(xmlDomain), nil)
@@ -993,7 +990,6 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			attachBytes, err := xml.Marshal(attachDisk)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().AttachDeviceFlags(strings.ToLower(string(attachBytes)), affectDeviceLiveAndConfigLibvirtFlags)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
@@ -1180,7 +1176,6 @@ var _ = Describe("Manager", func() {
 				Expect(filename).To(Equal(filepath.Join(v1.HotplugDiskDir, "hpvolume1.img")))
 				return true, nil
 			}
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			manager, _ := newLibvirtDomainManager(mockLibvirt.VirtConnection, testVirtShareDir, testEphemeralDiskDir, nil, virtconfig.DefaultARCHOVMFPath, ephemeralDiskCreatorMock, &stubDiskDriverConfigurator{}, metadataCache, nil, virtconfig.DefaultDiskVerificationMemoryLimitBytes, fakeCpuSetGetter, false, nil, v1.KvmHypervisorName, "", false, false, false, false, nil)
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -1279,7 +1274,6 @@ var _ = Describe("Manager", func() {
 			}
 			xmlDomain2, err := xml.MarshalIndent(domainSpec, "", "\t")
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
 
@@ -1417,7 +1411,6 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			updateBytes, err := xml.Marshal(updateDisk)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().UpdateDeviceFlags(strings.ToLower(string(updateBytes)), affectDeviceLiveAndConfigLibvirtFlags)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
@@ -1547,7 +1540,6 @@ var _ = Describe("Manager", func() {
 			Expect(err).ToNot(HaveOccurred())
 			updateBytes, err := xml.Marshal(updateDisk)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			mockLibvirt.DomainEXPECT().UpdateDeviceFlags(strings.ToLower(string(updateBytes)), affectDeviceLiveAndConfigLibvirtFlags)
 			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).MaxTimes(4).Return(string(xmlDomain2), nil)
@@ -1576,7 +1568,6 @@ var _ = Describe("Manager", func() {
 				})
 			}
 			setDomainExpectations(vmi)
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 			mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil)
 			manager, _ := newLibvirtDomainManagerDefault()
 			newspec, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}, Topology: topology, ClusterConfig: &cmdv1.ClusterConfig{FreePageReportingDisabled: clusterFreePageReportingDisabled}})
@@ -1856,8 +1847,6 @@ var _ = Describe("Manager", func() {
 
 				setDomainExpectationsWithIOMMUFD(vmi)
 
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
-
 				gomock.InOrder(
 					mockLibvirt.DomainEXPECT().FDAssociate("iommu", gomock.Any(), libvirt.DomainFDAssociateFlags(0)).Return(nil),
 					mockLibvirt.DomainEXPECT().CreateWithFlags(libvirt.DOMAIN_NONE).Return(nil),
@@ -1874,7 +1863,6 @@ var _ = Describe("Manager", func() {
 
 				setDomainExpectationsWithIOMMUFD(vmi)
 
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTDOWN, 1, nil)
 				mockLibvirt.DomainEXPECT().FDAssociate("iommu", gomock.Any(), libvirt.DomainFDAssociateFlags(0)).Return(fmt.Errorf("FDAssociate failed"))
 
 				_, err := manager.SyncVMI(vmi, true, &cmdv1.VirtualMachineOptions{VirtualMachineSMBios: &cmdv1.SMBios{}})
@@ -3562,6 +3550,36 @@ var _ = Describe("Manager", func() {
 
 			Expect(err).ToNot(HaveOccurred())
 			Expect(converterContext.PCINUMAAwareTopologyEnabled).To(BeFalse())
+		})
+
+		Context("with changed block tracking", func() {
+			BeforeEach(func() {
+				vmi.Spec.Domain.Devices.Disks = []v1.Disk{{
+					Name:       "disk0",
+					DiskDevice: v1.DiskDevice{Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio}},
+				}}
+				vmi.Spec.Volumes = []v1.Volume{{
+					Name: "disk0",
+					VolumeSource: v1.VolumeSource{
+						PersistentVolumeClaim: &v1.PersistentVolumeClaimVolumeSource{
+							PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "pvc0"},
+						},
+					},
+				}}
+				vmi.Status.ChangedBlockTracking = &v1.ChangedBlockTrackingStatus{State: v1.ChangedBlockTrackingEnabled}
+			})
+
+			It("should point the disks at their overlays", func() {
+				c, err := manager.(*LibvirtDomainManager).generateConverterContext(vmi, true, nil, false)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(c.ApplyCBT).To(HaveKey("disk0"))
+			})
+
+			It("should leave the disks of a migration target on their images", func() {
+				c, err := manager.(*LibvirtDomainManager).generateConverterContext(vmi, true, nil, true)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(c.ApplyCBT).To(BeEmpty())
+			})
 		})
 
 		assertGraceConversionSucceeded := func(c *convertertypes.ConverterContext, err error) {

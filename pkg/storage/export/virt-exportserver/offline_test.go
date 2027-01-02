@@ -178,9 +178,7 @@ var _ = Describe("Offline backup data plane", func() {
 
 			Expect(pruneStaleBitmaps(context.Background(), runCommand, vol, "keep-me")).To(Succeed())
 
-			names, err := listBitmapNames(context.Background(), runCommand, vol.overlayPath)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(names).To(ConsistOf("keep-me"))
+			Expect(listBitmaps(context.Background(), runCommand, vol.overlayPath)).To(ConsistOf(HaveField("Name", "keep-me")))
 		})
 
 		It("keeps every bitmap that matches the keep list", func() {
@@ -189,17 +187,29 @@ var _ = Describe("Offline backup data plane", func() {
 
 			Expect(pruneStaleBitmaps(context.Background(), runCommand, vol, "base", "new")).To(Succeed())
 
-			names, err := listBitmapNames(context.Background(), runCommand, vol.overlayPath)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(names).To(ConsistOf("base", "new"))
+			Expect(listBitmaps(context.Background(), runCommand, vol.overlayPath)).To(ConsistOf(HaveField("Name", "base"), HaveField("Name", "new")))
+		})
+
+		It("removes an unusable bitmap even when it is in the keep list", func() {
+			var removed []string
+			runner := func(_ context.Context, _ string, args ...string) ([]byte, error) {
+				if args[0] == "info" {
+					return []byte(`{"format-specific":{"data":{"bitmaps":[
+						{"name":"crashed","flags":["in-use","auto"]},
+						{"name":"good","flags":["auto"]}]}}}`), nil
+				}
+				removed = append(removed, args[len(args)-1])
+				return nil, nil
+			}
+
+			Expect(pruneStaleBitmaps(context.Background(), runner, vol, "crashed", "good")).To(Succeed())
+			Expect(removed).To(ConsistOf("crashed"))
 		})
 
 		It("does nothing when the overlay has no bitmaps yet", func() {
 			Expect(pruneStaleBitmaps(context.Background(), runCommand, vol, "base")).To(Succeed())
 
-			names, err := listBitmapNames(context.Background(), runCommand, vol.overlayPath)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(names).To(BeEmpty())
+			Expect(listBitmaps(context.Background(), runCommand, vol.overlayPath)).To(BeEmpty())
 		})
 	})
 
@@ -217,12 +227,6 @@ var _ = Describe("Offline backup data plane", func() {
 			Expect(err).ToNot(HaveOccurred())
 			_, err = runCommand(context.Background(), qemuImgBinary, "bitmap", "--add", "--image-opts", imageOpts, name)
 			Expect(err).ToNot(HaveOccurred())
-		}
-
-		bitmapNames := func() []string {
-			names, err := listBitmapNames(context.Background(), runCommand, overlayPath)
-			Expect(err).ToNot(HaveOccurred())
-			return names
 		}
 
 		BeforeEach(func() {
@@ -264,7 +268,7 @@ var _ = Describe("Offline backup data plane", func() {
 			Expect(err).ToNot(HaveOccurred())
 			DeferCleanup(dp.stop)
 
-			Expect(bitmapNames()).To(ConsistOf("backup-other-tracker"))
+			Expect(listBitmaps(context.Background(), runCommand, overlayPath)).To(ConsistOf(HaveField("Name", "backup-other-tracker")))
 		})
 
 		It("keeps its own new checkpoint bitmap once the backup belongs to a tracker", func() {
@@ -276,7 +280,7 @@ var _ = Describe("Offline backup data plane", func() {
 			Expect(err).ToNot(HaveOccurred())
 			DeferCleanup(dp.stop)
 
-			Expect(bitmapNames()).To(ConsistOf("backup-other-tracker", "backup-this"))
+			Expect(listBitmaps(context.Background(), runCommand, overlayPath)).To(ConsistOf(HaveField("Name", "backup-other-tracker"), HaveField("Name", "backup-this")))
 		})
 	})
 
