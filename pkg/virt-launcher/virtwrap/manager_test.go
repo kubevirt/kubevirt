@@ -5883,3 +5883,26 @@ var _ = Describe("VMState layout normalization", func() {
 		})
 	})
 })
+
+var _ = Describe("metadata of a tagged mediated device", func() {
+	build := func(vmi *v1.VirtualMachineInstance, alias, source string) (int, error) {
+		dom := cli.NewMockVirDomain(gomock.NewController(GinkgoT()))
+		dom.EXPECT().GetXMLDesc(gomock.Any()).Return(`<domain><devices><hostdev mode="subsystem" type="mdev">
+<source><address `+source+`/></source><alias name="ua-`+alias+`"/>
+<address type="pci" domain="0x0000" bus="0x01" slot="0x00" function="0x0"/></hostdev></devices></domain>`, nil)
+		data, err := (&LibvirtDomainManager{}).buildDevicesMetadata(vmi, dom)
+		return len(data), err
+	}
+	newVMI := func() *v1.VirtualMachineInstance {
+		return &v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{CPU: &v1.CPU{}}}}
+	}
+
+	It("should be built for a tagged mdev hostDevice", func() {
+		vmi := newVMI()
+		vmi.Spec.Domain.Devices.HostDevices = []v1.HostDevice{{Name: "vgpu", DeviceName: "x/y", Tag: "t"}}
+		n, err := build(vmi, "hostdevice-vgpu", `uuid="6a0a5e2b-0000-4000-8000-000000000000"`)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(n).To(Equal(1))
+	})
+
+})
