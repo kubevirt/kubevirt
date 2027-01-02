@@ -468,7 +468,7 @@ func (c *createVM) usage() string {
   {{ProgramName}} create vm --volume-containerdisk=src:my.registry/my-image:my-tag --volume-import=type:ds,src:my-ds,bootorder:1
 
   # Create a manifest for a VirtualMachine with multiple volumes and inferred instancetype and preference with specified volumes
-  {{ProgramName}} create vm --volume-import=type:ds,src:my-annotated-ds --volume-pvc=my-annotated-pvc --infer-instancetype=my-annotated-ds --infer-preference=my-annotated-pvc
+  {{ProgramName}} create vm --volume-import=type:ds,src:my-annotated-ds,name:my-ds-volume --volume-pvc=src:my-annotated-pvc,name:my-pvc-volume --infer-instancetype-from=my-ds-volume --infer-preference-from=my-pvc-volume
 
   # Create a manifest for a VirtualMachine with a cloned PVC
   {{ProgramName}} create vm --volume-import=type:pvc,src:my-ns/my-pvc
@@ -486,10 +486,10 @@ func (c *createVM) usage() string {
   {{ProgramName}} create vm --instancetype=my-instancetype --preference=my-preference --volume-import=type:ds,src:my-ds1 --volume-import=type:ds,src:my-ds2
 
   # Create a manifest for a VirtualMachine with a specified VirtualMachineCluster{Instancetype,Preference} and directly used PVC
-  {{ProgramName}} create vm --instancetype=my-instancetype --preference=my-preference --volume-pvc=my-pvc
+  {{ProgramName}} create vm --instancetype=my-instancetype --preference=my-preference --volume-pvc=src:my-pvc
 
   # Create a manifest for a VirtualMachine with a specified DataVolumeTemplate
-  {{ProgramName}} create vm --volume-import type:pvc,name:my-pvc,namespace:default,size:256Mi
+  {{ProgramName}} create vm --volume-import type:pvc,src:default/my-pvc,name:my-volume,size:256Mi
 
   # Create a manifest for a VirtualMachine with a generated cloud-init config setting the user and adding an ssh authorized key
   {{ProgramName}} create vm --user cloud-user --ssh-key="ssh-ed25519 AAAA...."
