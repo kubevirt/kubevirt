@@ -60,12 +60,21 @@ type resourceMetrics interface {
 type collectorSettings struct {
 	maxRequestsInFlight int
 	vmiInformer         cache.SharedIndexInformer
+
+	// dirtyRateEnabled reports whether continuous dirty rate collection is
+	// enabled. It is consulted on every scrape, so that toggling the feature
+	// gate takes effect without restarting virt-handler. A nil value means
+	// disabled.
+	dirtyRateEnabled func() bool
 }
 
-func SetupDomainStatsCollector(maxRequestsInFlight int, vmiInformer cache.SharedIndexInformer) {
+func SetupDomainStatsCollector(
+	maxRequestsInFlight int, vmiInformer cache.SharedIndexInformer, dirtyRateEnabled func() bool,
+) {
 	settings = &collectorSettings{
 		maxRequestsInFlight: maxRequestsInFlight,
 		vmiInformer:         vmiInformer,
+		dirtyRateEnabled:    dirtyRateEnabled,
 	}
 }
 

@@ -31,6 +31,7 @@ import (
 
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/testing"
 	"kubevirt.io/kubevirt/pkg/monitoring/metrics/virt-handler/collector"
+	"kubevirt.io/kubevirt/pkg/testutils"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 )
 
@@ -85,6 +86,44 @@ var _ = Describe("dirty rate metrics", func() {
 			rc := &recCollector{}
 			execDomainDirtyRateStatsCollector(rc, []*k6tv1.VirtualMachineInstance{running, scheduled, migrating})
 			Expect(rc.collected).To(ConsistOf(HaveField("Name", "running")))
+		})
+	})
+
+	Context("ContinuousDirtyRateMetric feature gate", func() {
+		var savedSettings *collectorSettings
+
+		BeforeEach(func() {
+			savedSettings = settings
+		})
+
+		AfterEach(func() {
+			settings = savedSettings
+		})
+
+		It("should not collect, nor consult the VMI informer, when the gate is disabled", func() {
+			evaluated := false
+			// The nil informer makes this fail loudly if the callback does not
+			// return before reaching the VMI store.
+			SetupDomainStatsCollector(1, nil, func() bool {
+				evaluated = true
+				return false
+			})
+
+			Expect(domainDirtyRateStatsCollectorCallback()).To(BeEmpty())
+			Expect(evaluated).To(BeTrue(), "the gate must be evaluated on every scrape")
+		})
+
+		It("should not collect when no predicate is configured", func() {
+			SetupDomainStatsCollector(1, nil, nil)
+
+			Expect(domainDirtyRateStatsCollectorCallback()).To(BeEmpty())
+		})
+
+		It("should consult the VMI informer when the gate is enabled", func() {
+			informer, _ := testutils.NewFakeInformerFor(&k6tv1.VirtualMachineInstance{})
+			SetupDomainStatsCollector(1, informer, func() bool { return true })
+
+			Expect(domainDirtyRateStatsCollectorCallback()).To(BeEmpty())
 		})
 	})
 })

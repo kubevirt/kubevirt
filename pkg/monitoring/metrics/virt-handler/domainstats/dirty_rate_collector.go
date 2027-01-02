@@ -32,6 +32,12 @@ var DomainDirtyRateStatsCollector = operatormetrics.Collector{
 }
 
 func domainDirtyRateStatsCollectorCallback() []operatormetrics.CollectorResult {
+	// Evaluated on every scrape rather than at registration time so that
+	// toggling the feature gate takes effect without restarting virt-handler.
+	if settings.dirtyRateEnabled == nil || !settings.dirtyRateEnabled() {
+		return []operatormetrics.CollectorResult{}
+	}
+
 	cachedObjs := settings.vmiInformer.GetStore().List()
 	if len(cachedObjs) == 0 {
 		log.Log.V(logVerbosityDebug).Infof("No VMIs detected")
