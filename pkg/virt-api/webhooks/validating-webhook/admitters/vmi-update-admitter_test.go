@@ -645,4 +645,80 @@ var _ = Describe("Validating VMIUpdate Admitter", func() {
 		Expect(resp.Allowed).To(BeFalse())
 	})
 
+	DescribeTable("updates to a not-yet-running VMI with a virtiofs ConfigMap volume",
+		func(mutate func(*v1.VirtualMachineInstance), serviceAccount string, allowed bool, expectedMsg string) {
+			oldVMI := api.NewMinimalVMI("testvmi")
+			oldVMI.Status.Phase = v1.Pending
+			oldVMI.Spec.Domain.CPU = &v1.CPU{}
+			oldVMI.Spec.Domain.Devices.Disks = []v1.Disk{
+				{
+					Name: "rootdisk",
+					Disk: &v1.DiskTarget{Bus: v1.DiskBusVirtio},
+				},
+			}
+			oldVMI.Spec.Domain.Devices.Filesystems = []v1.Filesystem{
+				{
+					Name:     "conf",
+					Virtiofs: &v1.FilesystemVirtiofs{},
+				},
+			}
+			oldVMI.Spec.Volumes = []v1.Volume{
+				{
+					Name:       "rootdisk",
+					DataVolume: &v1.DataVolumeSource{Name: "root-dv"},
+				},
+				{
+					Name: "conf",
+					ConfigMap: &v1.ConfigMapVolumeSource{
+						Name: "conf-cm",
+					},
+				},
+			}
+
+			newVMI := oldVMI.DeepCopy()
+			mutate(newVMI)
+
+			oldBytes, err := json.Marshal(oldVMI)
+			Expect(err).ToNot(HaveOccurred())
+			newBytes, err := json.Marshal(newVMI)
+			Expect(err).ToNot(HaveOccurred())
+
+			resp := vmiUpdateAdmitter.Admit(context.Background(), &admissionv1.AdmissionReview{
+				Request: &admissionv1.AdmissionRequest{
+					UserInfo:  authv1.UserInfo{Username: "system:serviceaccount:kubevirt:" + serviceAccount},
+					Resource:  webhooks.VirtualMachineInstanceGroupVersionResource,
+					Operation: admissionv1.Update,
+					Object:    runtime.RawExtension{Raw: newBytes},
+					OldObject: runtime.RawExtension{Raw: oldBytes},
+				},
+			})
+			Expect(resp.Allowed).To(Equal(allowed))
+			if expectedMsg != "" {
+				Expect(resp.Result.Details.Causes).To(HaveLen(1))
+				Expect(resp.Result.Details.Causes[0].Message).To(Equal(expectedMsg))
+			}
+		},
+		Entry("allows updating terminationGracePeriodSeconds before volumeStatus is populated",
+			func(vmi *v1.VirtualMachineInstance) {
+				vmi.Spec.TerminationGracePeriodSeconds = new(int64(0))
+			},
+			components.ApiServiceAccountName,
+			true,
+			"",
+		),
+		Entry("rejects replacing a virtiofs filesystem and volume before volumeStatus is populated",
+			func(vmi *v1.VirtualMachineInstance) {
+				vmi.Spec.Domain.Devices.Filesystems[0].Name = "extra-conf"
+				vmi.Spec.Volumes[1] = v1.Volume{
+					Name: "extra-conf",
+					ConfigMap: &v1.ConfigMapVolumeSource{
+						Name: "extra-cm",
+					},
+				}
+			},
+			components.ControllerServiceAccountName,
+			false,
+			"permanent volume extra-conf, not found",
+		),
+	)
 })

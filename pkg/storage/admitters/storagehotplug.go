@@ -34,9 +34,17 @@ import (
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 )
 
-// AdmitHotplugStorage compares the old and new volumes and disks, and ensures that they match and are valid.
-func AdmitHotplugStorage(newVolumes, oldVolumes []v1.Volume, newDisks, oldDisks []v1.Disk, volumeStatuses []v1.VolumeStatus, newVMI *v1.VirtualMachineInstance, config *virtconfig.ClusterConfig) *admissionv1.AdmissionResponse {
-	if err := validateExpectedDisksAndFilesystems(newVolumes, newDisks, newVMI.Spec.Domain.Devices.Filesystems, config); err != nil {
+// AdmitHotplugStorage compares the old and new volumes, disks, and filesystems, and ensures that they match and are valid.
+func AdmitHotplugStorage(oldVMI, newVMI *v1.VirtualMachineInstance, config *virtconfig.ClusterConfig) *admissionv1.AdmissionResponse {
+	newVolumes := newVMI.Spec.Volumes
+	oldVolumes := oldVMI.Spec.Volumes
+	newDisks := newVMI.Spec.Domain.Devices.Disks
+	oldDisks := oldVMI.Spec.Domain.Devices.Disks
+	newFilesystems := newVMI.Spec.Domain.Devices.Filesystems
+	oldFilesystems := oldVMI.Spec.Domain.Devices.Filesystems
+	volumeStatuses := oldVMI.Status.VolumeStatus
+
+	if err := validateExpectedDisksAndFilesystems(newVolumes, newDisks, newFilesystems, config); err != nil {
 		return webhookutils.ToAdmissionResponse([]metav1.StatusCause{
 			{
 				Type:    metav1.CauseTypeFieldValueInvalid,
@@ -44,16 +52,26 @@ func AdmitHotplugStorage(newVolumes, oldVolumes []v1.Volume, newDisks, oldDisks 
 			},
 		})
 	}
-	newHotplugVolumeMap := getHotplugVolumes(newVolumes, volumeStatuses)
-	newPermanentVolumeMap := getPermanentVolumes(newVolumes, volumeStatuses)
-	oldHotplugVolumeMap := getHotplugVolumes(oldVolumes, volumeStatuses)
-	oldPermanentVolumeMap := getPermanentVolumes(oldVolumes, volumeStatuses)
+	newFilesystemMap := getFilesystemMap(newFilesystems)
+	oldFilesystemMap := getFilesystemMap(oldFilesystems)
+	newHotplugVolumeMap := getHotplugVolumes(newVolumes, volumeStatuses, newFilesystemMap)
+	newPermanentVolumeMap := getPermanentVolumes(newVolumes, volumeStatuses, newFilesystemMap)
+	oldHotplugVolumeMap := getHotplugVolumes(oldVolumes, volumeStatuses, oldFilesystemMap)
+	oldPermanentVolumeMap := getPermanentVolumes(oldVolumes, volumeStatuses, oldFilesystemMap)
 	migratedVolumeMap := getMigratedVolumeMaps(newVMI.Status.MigratedVolumes)
 
 	newDiskMap := getDiskMap(newDisks)
 	oldDiskMap := getDiskMap(oldDisks)
 
-	permanentAr := verifyPermanentVolumes(newPermanentVolumeMap, oldPermanentVolumeMap, newDiskMap, oldDiskMap, migratedVolumeMap)
+	permanentAr := verifyPermanentVolumes(
+		newPermanentVolumeMap,
+		oldPermanentVolumeMap,
+		newDiskMap,
+		oldDiskMap,
+		newFilesystemMap,
+		oldFilesystemMap,
+		migratedVolumeMap,
+	)
 	if permanentAr != nil {
 		return permanentAr
 	}
@@ -261,7 +279,12 @@ func isMigratedVolume(newVol, oldVol *v1.Volume, migratedVolumeMap map[string]bo
 	return ok
 }
 
-func verifyPermanentVolumes(newPermanentVolumeMap, oldPermanentVolumeMap map[string]v1.Volume, newDisks, oldDisks map[string]v1.Disk, migratedVolumeMap map[string]bool) *admissionv1.AdmissionResponse {
+func verifyPermanentVolumes(
+	newPermanentVolumeMap, oldPermanentVolumeMap map[string]v1.Volume,
+	newDisks, oldDisks map[string]v1.Disk,
+	newFilesystems, oldFilesystems map[string]v1.Filesystem,
+	migratedVolumeMap map[string]bool,
+) *admissionv1.AdmissionResponse {
 	if len(newPermanentVolumeMap) != len(oldPermanentVolumeMap) {
 		// Removed one of the permanent volumes, reject admission.
 		return webhookutils.ToAdmissionResponse([]metav1.StatusCause{
@@ -303,6 +326,14 @@ func verifyPermanentVolumes(newPermanentVolumeMap, oldPermanentVolumeMap map[str
 				},
 			})
 		}
+		if !equality.Semantic.DeepEqual(newFilesystems[k], oldFilesystems[k]) {
+			return webhookutils.ToAdmissionResponse([]metav1.StatusCause{
+				{
+					Type:    metav1.CauseTypeFieldValueInvalid,
+					Message: fmt.Sprintf("permanent filesystem %s, changed", k),
+				},
+			})
+		}
 	}
 	return nil
 }
@@ -317,32 +348,47 @@ func getDiskMap(disks []v1.Disk) map[string]v1.Disk {
 	return newDiskMap
 }
 
-func getHotplugVolumes(volumes []v1.Volume, volumeStatuses []v1.VolumeStatus) map[string]v1.Volume {
-	permanentVolumesFromStatus := make(map[string]v1.Volume, 0)
-	for _, volume := range volumeStatuses {
-		if volume.HotplugVolume == nil {
-			permanentVolumesFromStatus[volume.Name] = v1.Volume{}
+func getFilesystemMap(filesystems []v1.Filesystem) map[string]v1.Filesystem {
+	filesystemMap := make(map[string]v1.Filesystem, len(filesystems))
+	for _, filesystem := range filesystems {
+		if filesystem.Name != "" {
+			filesystemMap[filesystem.Name] = filesystem
 		}
 	}
-	permanentVolumes := make(map[string]v1.Volume, 0)
-	for _, volume := range volumes {
-		if _, ok := permanentVolumesFromStatus[volume.Name]; !ok {
-			permanentVolumes[volume.Name] = volume
-		}
-	}
-	return permanentVolumes
+	return filesystemMap
 }
 
-func getPermanentVolumes(volumes []v1.Volume, volumeStatuses []v1.VolumeStatus) map[string]v1.Volume {
-	permanentVolumesFromStatus := make(map[string]v1.Volume, 0)
+func getPermanentVolumeNames(volumeStatuses []v1.VolumeStatus, filesystems map[string]v1.Filesystem) map[string]struct{} {
+	permanentVolumeNames := make(map[string]struct{}, len(volumeStatuses)+len(filesystems))
 	for _, volume := range volumeStatuses {
 		if volume.HotplugVolume == nil {
-			permanentVolumesFromStatus[volume.Name] = v1.Volume{}
+			permanentVolumeNames[volume.Name] = struct{}{}
 		}
 	}
-	permanentVolumes := make(map[string]v1.Volume, 0)
+	// Filesystems cannot be hotplugged, so their backing volumes are always permanent,
+	// even before virt-controller reports status.volumeStatus for them.
+	for name := range filesystems {
+		permanentVolumeNames[name] = struct{}{}
+	}
+	return permanentVolumeNames
+}
+
+func getHotplugVolumes(volumes []v1.Volume, volumeStatuses []v1.VolumeStatus, filesystems map[string]v1.Filesystem) map[string]v1.Volume {
+	permanentVolumeNames := getPermanentVolumeNames(volumeStatuses, filesystems)
+	hotplugVolumes := make(map[string]v1.Volume)
 	for _, volume := range volumes {
-		if _, ok := permanentVolumesFromStatus[volume.Name]; ok {
+		if _, ok := permanentVolumeNames[volume.Name]; !ok {
+			hotplugVolumes[volume.Name] = volume
+		}
+	}
+	return hotplugVolumes
+}
+
+func getPermanentVolumes(volumes []v1.Volume, volumeStatuses []v1.VolumeStatus, filesystems map[string]v1.Filesystem) map[string]v1.Volume {
+	permanentVolumeNames := getPermanentVolumeNames(volumeStatuses, filesystems)
+	permanentVolumes := make(map[string]v1.Volume)
+	for _, volume := range volumes {
+		if _, ok := permanentVolumeNames[volume.Name]; ok {
 			permanentVolumes[volume.Name] = volume
 		}
 	}
