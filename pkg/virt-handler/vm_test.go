@@ -2810,7 +2810,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 					_ = os.Unsetenv(envName2)
 				})
 
-				It("should respect the vgpu live migration feature gate", func() {
+				It("should not be allowed to live-migrate a vGPU when the feature gate is disabled", func() {
 					vmi := clientgoapi.NewMinimalVMI("testvmi")
 					vmi.Spec.Domain.Devices.GPUs = []v1.GPU{
 						{
@@ -2818,21 +2818,20 @@ var _ = Describe("VirtualMachineInstance", func() {
 							DeviceName: "nvidia.com/GRID_M10-2B",
 						},
 					}
-					permittedHostDevs := &v1.PermittedHostDevices{
-						MediatedDevices: []v1.MediatedHostDevice{
-							{
-								MDEVNameSelector:         "GRID M10-2B",
-								ResourceName:             "nvidia.com/GRID_M10-2B",
-								ExternalResourceProvider: false,
-							},
-						},
-					}
 
 					config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 						DeveloperConfiguration: &v1.DeveloperConfiguration{
 							FeatureGates: []string{},
 						},
-						PermittedHostDevices: permittedHostDevs,
+						PermittedHostDevices: &v1.PermittedHostDevices{
+							MediatedDevices: []v1.MediatedHostDevice{
+								{
+									MDEVNameSelector:         "GRID M10-2B",
+									ResourceName:             "nvidia.com/GRID_M10-2B",
+									ExternalResourceProvider: false,
+								},
+							},
+						},
 					})
 					controller.clusterConfig = config
 
@@ -2842,19 +2841,6 @@ var _ = Describe("VirtualMachineInstance", func() {
 					Expect(condition.Status).To(Equal(k8sv1.ConditionFalse))
 					Expect(condition.Reason).To(Equal(v1.VirtualMachineInstanceReasonHostDeviceNotMigratable))
 					Expect(condition.Message).To(Equal("VMI specifies a GPU but feature gate " + featuregate.MDevVGPULiveMigration + " is not enabled"))
-
-					config, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-						DeveloperConfiguration: &v1.DeveloperConfiguration{
-							FeatureGates: []string{featuregate.MDevVGPULiveMigration},
-						},
-						PermittedHostDevices: permittedHostDevs,
-					})
-					controller.clusterConfig = config
-
-					condition, isBlockMigration = controller.calculateLiveMigrationCondition(vmi)
-					Expect(isBlockMigration).To(BeFalse())
-					Expect(condition.Type).To(Equal(v1.VirtualMachineInstanceIsMigratable))
-					Expect(condition.Status).To(Equal(k8sv1.ConditionTrue))
 				})
 
 				It("should not be allowed to live-migrate if the VMI uses generic PCI Host Device", func() {
@@ -2890,27 +2876,27 @@ var _ = Describe("VirtualMachineInstance", func() {
 					Expect(condition.Message).To(Equal("VMI specifies non-migratable generic PCI host device"))
 				})
 
-				It("should not be allowed to live-migrate if the VMI uses passthrough PCI GPU", func() {
+				const (
+					mdevGPUResourceName = "nvidia.com/GRID_M10-2B"
+					pciGPUResourceName  = "nvidia.com/M10"
+				)
+				DescribeTable("should allow live migration only for mdev vGPUs", func(gpus []v1.GPU, status k8sv1.ConditionStatus, message string) {
 					vmi := clientgoapi.NewMinimalVMI("testvmi")
-					vmi.Spec.Domain.Devices.GPUs = []v1.GPU{
-						{
-							Name:       "m10",
-							DeviceName: "nvidia.com/M10",
-						},
-					}
+					vmi.Spec.Domain.Devices.GPUs = gpus
 
 					config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 						DeveloperConfiguration: &v1.DeveloperConfiguration{
 							FeatureGates: []string{featuregate.MDevVGPULiveMigration},
 						},
 						PermittedHostDevices: &v1.PermittedHostDevices{
-							PciHostDevices: []v1.PciHostDevice{
-								{
-									PCIVendorSelector:        "10de:13bd",
-									ResourceName:             "nvidia.com/M10",
-									ExternalResourceProvider: false,
-								},
-							},
+							MediatedDevices: []v1.MediatedHostDevice{{
+								MDEVNameSelector: "GRID M10-2B",
+								ResourceName:     mdevGPUResourceName,
+							}},
+							PciHostDevices: []v1.PciHostDevice{{
+								PCIVendorSelector: "10de:13bd",
+								ResourceName:      pciGPUResourceName,
+							}},
 						},
 					})
 					controller.clusterConfig = config
@@ -2918,38 +2904,44 @@ var _ = Describe("VirtualMachineInstance", func() {
 					condition, isBlockMigration := controller.calculateLiveMigrationCondition(vmi)
 					Expect(isBlockMigration).To(BeFalse())
 					Expect(condition.Type).To(Equal(v1.VirtualMachineInstanceIsMigratable))
-					Expect(condition.Status).To(Equal(k8sv1.ConditionFalse))
-					Expect(condition.Reason).To(Equal(v1.VirtualMachineInstanceReasonHostDeviceNotMigratable))
-					Expect(condition.Message).To(Equal("VMI specifies non-migratable GPU device"))
-				})
-
-				It("should not be allowed to live-migrate if the VMI uses multiple vGPUs", func() {
-					vmi := clientgoapi.NewMinimalVMI("testvmi")
-					vmi.Spec.Domain.Devices.GPUs = []v1.GPU{
-						{
-							Name:       "name1",
-							DeviceName: "nvidia.com/gpu",
-						},
-						{
-							Name:       "name2",
-							DeviceName: "nvidia.com/gpu",
-						},
+					Expect(condition.Status).To(Equal(status))
+					if message != "" {
+						Expect(condition.Reason).To(Equal(v1.VirtualMachineInstanceReasonHostDeviceNotMigratable))
+						Expect(condition.Message).To(Equal(message))
 					}
-
-					config, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
-						DeveloperConfiguration: &v1.DeveloperConfiguration{
-							FeatureGates: []string{featuregate.MDevVGPULiveMigration},
-						},
-					})
-					controller.clusterConfig = config
-
-					condition, isBlockMigration := controller.calculateLiveMigrationCondition(vmi)
-					Expect(isBlockMigration).To(BeFalse())
-					Expect(condition.Type).To(Equal(v1.VirtualMachineInstanceIsMigratable))
-					Expect(condition.Status).To(Equal(k8sv1.ConditionFalse))
-					Expect(condition.Reason).To(Equal(v1.VirtualMachineInstanceReasonHostDeviceNotMigratable))
-					Expect(condition.Message).To(Equal("VMI specifies too many GPUs"))
-				})
+					Expect(controller.calculateLiveStorageMigrationCondition(vmi).Status).To(Equal(status))
+				},
+					Entry("multiple mdev vGPUs",
+						[]v1.GPU{{
+							Name:       "m10",
+							DeviceName: mdevGPUResourceName,
+						}, {
+							Name:       "m11",
+							DeviceName: mdevGPUResourceName,
+						}},
+						k8sv1.ConditionTrue,
+						"",
+					),
+					Entry("mixed mdev vGPU and passthrough PCI GPU",
+						[]v1.GPU{{
+							Name:       "m10",
+							DeviceName: mdevGPUResourceName,
+						}, {
+							Name:       "m11",
+							DeviceName: pciGPUResourceName,
+						}},
+						k8sv1.ConditionFalse,
+						"VMI specifies non-migratable GPU device",
+					),
+					Entry("passthrough PCI GPU",
+						[]v1.GPU{{
+							Name:       "m10",
+							DeviceName: pciGPUResourceName,
+						}},
+						k8sv1.ConditionFalse,
+						"VMI specifies non-migratable GPU device",
+					),
+				)
 			})
 		})
 
