@@ -394,6 +394,9 @@ var _ = Describe("Validating VirtualMachineSnapshot Admitter", func() {
 })
 
 func createSnapshotAdmissionReview(snapshot *snapshotv1.VirtualMachineSnapshot) *admissionv1.AdmissionReview {
+	snapshot.APIVersion = "snapshot.kubevirt.io/v1beta1"
+    snapshot.Kind = "VirtualMachineSnapshot"
+
 	bytes, _ := json.Marshal(snapshot)
 
 	ar := &admissionv1.AdmissionReview{
@@ -414,6 +417,12 @@ func createSnapshotAdmissionReview(snapshot *snapshotv1.VirtualMachineSnapshot) 
 }
 
 func createSnapshotUpdateAdmissionReview(old, current *snapshotv1.VirtualMachineSnapshot) *admissionv1.AdmissionReview {
+	old.APIVersion = "snapshot.kubevirt.io/v1beta1"
+    old.Kind = "VirtualMachineSnapshot"
+
+    current.APIVersion = "snapshot.kubevirt.io/v1beta1"
+    current.Kind = "VirtualMachineSnapshot"
+
 	oldBytes, _ := json.Marshal(old)
 	currentBytes, _ := json.Marshal(current)
 
