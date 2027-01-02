@@ -9,6 +9,7 @@ go_library(
         "fsfreeze.go",
         "manager.go",
         "memoryDump.go",
+        "migration_disks.go",
         "recovery.go",
     ],
     importpath = "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage",
@@ -38,6 +39,7 @@ go_library(
         "//vendor/k8s.io/apimachinery/pkg/apis/meta/v1:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/util/sets:go_default_library",
         "//vendor/libvirt.org/go/libvirt:go_default_library",
+        "//vendor/libvirt.org/go/libvirtxml:go_default_library",
     ],
 )
 
@@ -49,6 +51,7 @@ go_test(
         "external_snapshot_test.go",
         "fsfreeze_test.go",
         "memoryDump_test.go",
+        "migration_disks_test.go",
         "recovery_test.go",
         "storage_suite_test.go",
     ],
@@ -77,5 +80,6 @@ go_test(
         "//vendor/k8s.io/apimachinery/pkg/apis/meta/v1:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/util/sets:go_default_library",
         "//vendor/libvirt.org/go/libvirt:go_default_library",
+        "//vendor/libvirt.org/go/libvirtxml:go_default_library",
     ],
 )

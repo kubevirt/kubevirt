@@ -217,6 +217,21 @@ func (mr *MockConnectionMockRecorder) GetAllDomainStats(statsTypes, flags any) *
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAllDomainStats", reflect.TypeOf((*MockConnection)(nil).GetAllDomainStats), statsTypes, flags)
 }
 
+// GetDiskSizes mocks base method.
+func (m *MockConnection) GetDiskSizes() (map[string]uint64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDiskSizes")
+	ret0, _ := ret[0].(map[string]uint64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDiskSizes indicates an expected call of GetDiskSizes.
+func (mr *MockConnectionMockRecorder) GetDiskSizes() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDiskSizes", reflect.TypeOf((*MockConnection)(nil).GetDiskSizes))
+}
+
 // GetDomainDirtyRate mocks base method.
 func (m *MockConnection) GetDomainDirtyRate(calculationDuration time.Duration, flags libvirt.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
 	m.ctrl.T.Helper()
@@ -1045,6 +1060,20 @@ func (m *MockVirDomain) SetLaunchSecurityState(params *libvirt.DomainLaunchSecur
 func (mr *MockVirDomainMockRecorder) SetLaunchSecurityState(params, flags any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetLaunchSecurityState", reflect.TypeOf((*MockVirDomain)(nil).SetLaunchSecurityState), params, flags)
+}
+
+// SetMetadata mocks base method.
+func (m *MockVirDomain) SetMetadata(metadataType libvirt.DomainMetadataType, metaDataCont, uriKey, uri string, flags libvirt.DomainModificationImpact) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetMetadata", metadataType, metaDataCont, uriKey, uri, flags)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetMetadata indicates an expected call of SetMetadata.
+func (mr *MockVirDomainMockRecorder) SetMetadata(metadataType, metaDataCont, uriKey, uri, flags any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetMetadata", reflect.TypeOf((*MockVirDomain)(nil).SetMetadata), metadataType, metaDataCont, uriKey, uri, flags)
 }
 
 // SetTime mocks base method.

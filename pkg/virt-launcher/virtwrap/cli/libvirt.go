@@ -71,6 +71,7 @@ type Connection interface {
 	// 2. transparently handling the addition of the memory stats, currently (libvirt 4.9) not handled by the bulk stats API
 	GetDomainStats(statsTypes libvirt.DomainStatsTypes, l *stats.DomainJobInfo, flags libvirt.ConnectGetAllDomainStatsFlags) ([]*stats.DomainStats, error)
 	GetDomainDirtyRate(calculationDuration time.Duration, flags libvirt.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error)
+	GetDiskSizes() (map[string]uint64, error)
 	GetQemuVersion() (string, error)
 	GetSEVInfo() (*api.SEVNodeParameters, error)
 }
@@ -392,6 +393,26 @@ func (l *LibvirtConnection) GetDomainStats(statsTypes libvirt.DomainStatsTypes, 
 	return list, nil
 }
 
+// GetDiskSizes returns the size the guest sees of each disk, by target device.
+// GetBlockInfo queries all the disks on every call, so prefer this for more than one disk.
+func (l *LibvirtConnection) GetDiskSizes() (map[string]uint64, error) {
+	domStats, err := l.GetAllDomainStats(libvirt.DOMAIN_STATS_BLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+
+	sizes := map[string]uint64{}
+	for i := range domStats {
+		for _, block := range domStats[i].Block {
+			sizes[block.Name] = block.Capacity
+		}
+		if err := domStats[i].Domain.Free(); err != nil {
+			log.Log.Reason(err).Warning("Error freeing a domain.")
+		}
+	}
+	return sizes, nil
+}
+
 func (l *LibvirtConnection) GetDomainDirtyRate(calculationDuration time.Duration, flags libvirt.DomainDirtyRateCalcFlags) ([]*stats.DomainStatsDirtyRate, error) {
 	domStats, err := l.GetAllDomainStats(libvirt.DOMAIN_STATS_DIRTYRATE, libvirt.CONNECT_GET_ALL_DOMAINS_STATS_RUNNING|libvirt.CONNECT_GET_ALL_DOMAINS_STATS_PAUSED)
 	if err != nil {
@@ -689,6 +710,7 @@ type VirDomain interface {
 	GetJobInfo() (*libvirt.DomainJobInfo, error)
 	GetGuestInfo(types libvirt.DomainGuestInfoTypes, flags uint32) (*libvirt.DomainGuestInfo, error)
 	GetDiskErrors(flags uint32) ([]libvirt.DomainDiskError, error)
+	SetMetadata(metadataType libvirt.DomainMetadataType, metaDataCont, uriKey, uri string, flags libvirt.DomainModificationImpact) error
 	SetTime(secs int64, nsecs uint, flags libvirt.DomainSetTimeFlags) error
 	SetUserPassword(user string, password string, flags libvirt.DomainSetUserPasswordFlags) error
 	AuthorizedSSHKeysSet(user string, keys []string, flags libvirt.DomainAuthorizedSSHKeysFlags) error
