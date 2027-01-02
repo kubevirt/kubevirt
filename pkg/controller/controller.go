@@ -116,6 +116,9 @@ const (
 	ImagePullBackOffReason = "ImagePullBackOff"
 	// InvalidImageNameReason is set when a containerDisk image name is invalid.
 	InvalidImageNameReason = "InvalidImageName"
+	// FailedMountReason is set when kubelet fails to mount a volume for the virt-launcher pod.
+	// The condition message is the kubelet event message.
+	FailedMountReason = "FailedMount"
 	// PodNotReadyToStartContainersReason is set on the VMI (and mirrored VM) Ready
 	// condition when a scheduled pod is not ready to start containers past a grace period
 	// (the kubelet reports PodReadyToStartContainers=False), e.g. its sandbox could not be
