@@ -20,6 +20,7 @@
 package storage
 
 import (
+	"sync"
 	"time"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/metadata"
@@ -39,6 +40,8 @@ type StorageManager struct {
 
 	overlayUsage         func(overlayDir string) (int64, error)
 	overlayUsageInterval time.Duration
+
+	freezeLock sync.Mutex
 }
 
 func NewStorageManager(connection cli.Connection, metadataCache *metadata.Cache) *StorageManager {

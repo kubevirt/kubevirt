@@ -75,6 +75,7 @@ import (
 	convertertypes "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/types"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/converter/vcpu"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/efi"
+	domainerrors "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/errors"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/stats"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/storage"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/testing"
@@ -3952,9 +3953,9 @@ var _ = Describe("Manager", func() {
 		Entry("agent command failed", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}, false),
 	)
 
-	DescribeTable("isAgentCommandFailed",
+	DescribeTable("IsAgentCommandFailed",
 		func(err error, expected bool) {
-			Expect(isAgentCommandFailed(err)).To(Equal(expected))
+			Expect(domainerrors.IsAgentCommandFailed(err)).To(Equal(expected))
 		},
 		Entry("nil error", nil, false),
 		Entry("agent command failed", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_FAILED}, true),
