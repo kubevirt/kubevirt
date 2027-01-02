@@ -339,3 +339,16 @@ var _ = Describe("HooksManager", func() {
 		})
 	})
 })
+
+var _ = Describe("two sidecars with the same socket file name", func() {
+	It("should both be collected", func() {
+		socketDir := GinkgoT().TempDir()
+		for range 2 {
+			t := newTestCase(socketDir, "hook")
+			t.info.HookPoints = append(t.info.HookPoints, &hooksInfo.HookPoint{Name: hooksInfo.OnDefineDomainHookPointName})
+			t.Run()
+			DeferCleanup(func() { Expect(t.Stop()).ToNot(HaveOccurred()) })
+		}
+		Expect(newManager(socketDir).Collect(2, collectTimeout)).To(Succeed())
+	})
+})

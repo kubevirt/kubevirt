@@ -125,11 +125,13 @@ func (m *hookManager) collectSideCarSockets(numberOfRequestedHookSidecars uint, 
 					continue
 				}
 
-				if _, processed := processedSockets[subEntry.Name()]; processed {
+				// Sidecars have their own directories, so their socket names may repeat.
+				socketPath := filepath.Join(subPath, subEntry.Name())
+				if _, processed := processedSockets[socketPath]; processed {
 					continue
 				}
 
-				notReady, err := handleSidecarSocket(filepath.Join(subPath, subEntry.Name()), callbacksPerHookPoint)
+				notReady, err := handleSidecarSocket(socketPath, callbacksPerHookPoint)
 				if err != nil {
 					return nil, err
 				}
@@ -137,7 +139,7 @@ func (m *hookManager) collectSideCarSockets(numberOfRequestedHookSidecars uint, 
 					continue
 				}
 
-				processedSockets[subEntry.Name()] = true
+				processedSockets[socketPath] = true
 			}
 		}
 
