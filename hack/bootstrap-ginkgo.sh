@@ -13,6 +13,6 @@ for dir in $(find ${FOLDERS} -type f -name '*_test.go' -printf '%h\n' | sort -u)
     SUITE_FILE=$(find $dir -maxdepth 1 -type f -name '*_suite_test.go')
     if [ -z "$SUITE_FILE" ]; then
         echo "Missing test suite entrypoint; attempt to create one automatically"
-        (cd $dir && $ginkgobin bootstrap)
+        (cd $dir && GOFLAGS= $ginkgobin bootstrap --template ${KUBEVIRT_DIR}/hack/suite_test.go.tmpl)
     fi
 done
