@@ -82,3 +82,5 @@ tests/compute
 tests/integration
 tests/libnet
 tests/network
+tests/realtime
+tests/usb

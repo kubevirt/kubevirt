@@ -131,6 +131,7 @@ tests/libwait
 tests/monitoring
 tests/network
 tests/numa
+tests/realtime
 tests/usb
 tests/virtctl
 tools/analyzers/banncheck/config
