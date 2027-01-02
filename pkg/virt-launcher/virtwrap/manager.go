@@ -514,7 +514,7 @@ func (l *LibvirtDomainManager) UpdateGuestMemory(vmi *v1.VirtualMachineInstance)
 			return err
 		}
 
-		err = dom.UpdateDeviceFlags(strings.ToLower(string(memoryDeviceXML)), libvirt.DOMAIN_DEVICE_MODIFY_LIVE)
+		err = dom.UpdateDeviceFlags(string(memoryDeviceXML), libvirt.DOMAIN_DEVICE_MODIFY_LIVE)
 		if err != nil {
 			log.Log.Reason(err).Error("updating virtio-mem device")
 			return err
@@ -526,7 +526,7 @@ func (l *LibvirtDomainManager) UpdateGuestMemory(vmi *v1.VirtualMachineInstance)
 			return err
 		}
 
-		err = dom.AttachDeviceFlags(strings.ToLower(string(memoryDeviceXML)), affectDeviceLiveAndConfigLibvirtFlags)
+		err = dom.AttachDeviceFlags(string(memoryDeviceXML), affectDeviceLiveAndConfigLibvirtFlags)
 		if err != nil {
 			log.Log.Reason(err).Error("attaching virtio-mem device")
 			return err
