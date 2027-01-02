@@ -311,8 +311,11 @@ func verifyVolumeOption(volumes []v1.Volume, volumeRequest *v1.VirtualMachineVol
 			if !volumeHotpluggable(volume) {
 				return fmt.Errorf("Unable to remove volume [%s] because it is not hotpluggable", volume.Name)
 			}
-			foundRemoveVol = true
-			break
+			// removal is applied by volume name only, so a claim or DataVolume name match is not enough
+			if volumeNameExists(volume, volumeRequest.RemoveVolumeOptions.Name) {
+				foundRemoveVol = true
+				break
+			}
 		}
 	}
 
