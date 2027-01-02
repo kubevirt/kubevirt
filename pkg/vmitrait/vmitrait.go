@@ -94,3 +94,13 @@ func hasSRIOV(vmi *v1.VirtualMachineInstance) bool {
 	}
 	return false
 }
+
+func HasDeclarativeVMState(vmi *v1.VirtualMachineInstance) bool {
+	return HasDeclarativeVMStateSpec(&vmi.Spec)
+}
+
+// HasDeclarativeVMStateSpec is the one shared check, so packages don't end up with different logic.
+func HasDeclarativeVMStateSpec(spec *v1.VirtualMachineInstanceSpec) bool {
+	state := spec.VirtualMachineState
+	return state != nil && (state.VolumeClaimTemplate != nil || state.Source != nil)
+}

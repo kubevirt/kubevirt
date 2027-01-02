@@ -45,8 +45,8 @@ import (
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/tpm"
-	"kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
 const (
@@ -63,7 +63,7 @@ const (
 var ErrVMStatePVCNotFound = fmt.Errorf("virtualMachineState source PVC not found")
 
 func HasDeclarativeVMState(vmiSpec *corev1.VirtualMachineInstanceSpec) bool {
-	return util.HasDeclarativeVMStateSpec(vmiSpec)
+	return vmitrait.HasDeclarativeVMStateSpec(vmiSpec)
 }
 
 // ownerUIDForVMI returns the owning VM's UID, or the VMI's own UID for a standalone VMI with no owner.

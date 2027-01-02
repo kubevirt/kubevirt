@@ -344,7 +344,7 @@ func IsCBTEligibleVolume(volume *v1.Volume, disks []v1.Disk) bool {
 
 func PathForCBT(vmi *v1.VirtualMachineInstance) string {
 	// Declarative VMState mounts the whole PVC, so cbt/ is referenced directly, no symlink needed.
-	if util.HasDeclarativeVMState(vmi) {
+	if vmitrait.HasDeclarativeVMState(vmi) {
 		return filepath.Join(util.VMStatePVCMountPath, util.VMStateDirCBT)
 	}
 	return filepath.Join(qemuStatePath(vmi), CBTDirName)

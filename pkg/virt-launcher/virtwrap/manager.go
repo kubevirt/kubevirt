@@ -1094,7 +1094,7 @@ func (l *LibvirtDomainManager) preStartHook(vmi *v1.VirtualMachineInstance, doma
 
 // prepareVMStateLayout sets up the canonical VMState PVC layout and libvirt's ephemeral symlinks.
 func (l *LibvirtDomainManager) prepareVMStateLayout(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
-	if !kutil.HasDeclarativeVMState(vmi) {
+	if !vmitrait.HasDeclarativeVMState(vmi) {
 		return nil
 	}
 	return l.prepareVMStateLayoutAt(log.Log.Object(vmi), vmi, domain,
