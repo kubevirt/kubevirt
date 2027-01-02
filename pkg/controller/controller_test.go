@@ -26,6 +26,9 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8sfake "k8s.io/client-go/kubernetes/fake"
+
+	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
 	"kubevirt.io/kubevirt/pkg/pointer"
@@ -186,5 +189,27 @@ var _ = Describe("Controller", func() {
 				Entry("false if pod is nil", nil, BeFalse()),
 			)
 		})
+	})
+})
+
+var _ = Describe("KubeVirtPod informer", func() {
+	It("should index pods by namespace and the UID of the VMI that created them", func() {
+		factory := controller.NewKubeInformerFactory(nil, nil, k8sfake.NewSimpleClientset(), nil, "test")
+		indexer := factory.KubeVirtPod().GetIndexer()
+
+		newPod := func(name string, labels map[string]string) *k8sv1.Pod {
+			return &k8sv1.Pod{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "test-ns", Labels: labels}}
+		}
+		Expect(indexer.Add(newPod("pod-a", map[string]string{v1.CreatedByLabel: "vmi-a"}))).To(Succeed())
+		Expect(indexer.Add(newPod("pod-b", map[string]string{v1.CreatedByLabel: "vmi-b"}))).To(Succeed())
+		Expect(indexer.Add(newPod("pod-no-label", nil))).To(Succeed())
+
+		otherNSPod := newPod("pod-a-other-ns", map[string]string{v1.CreatedByLabel: "vmi-a"})
+		otherNSPod.Namespace = "other-ns"
+		Expect(indexer.Add(otherNSPod)).To(Succeed())
+
+		objs, err := indexer.ByIndex(controller.PodVMIUIDIndex, controller.PodVMIUIDIndexKey("test-ns", "vmi-a"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(objs).To(ConsistOf(newPod("pod-a", map[string]string{v1.CreatedByLabel: "vmi-a"})))
 	})
 })

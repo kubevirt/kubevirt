@@ -292,7 +292,7 @@ func getVMIMachine(vmi *k6tv1.VirtualMachineInstance) (guestOSMachineType string
 }
 
 func getVMIPod(vmi *k6tv1.VirtualMachineInstance) string {
-	objs, err := indexers.KVPod.ByIndex(cache.NamespaceIndex, vmi.Namespace)
+	objs, err := indexers.KVPod.ByIndex(controller.PodVMIUIDIndex, controller.PodVMIUIDIndexKey(vmi.Namespace, string(vmi.UID)))
 	if err != nil {
 		return none
 	}
@@ -303,7 +303,7 @@ func getVMIPod(vmi *k6tv1.VirtualMachineInstance) string {
 			continue
 		}
 
-		if pod.Labels["kubevirt.io/created-by"] == string(vmi.UID) && pod.Status.Phase == k8sv1.PodRunning {
+		if pod.Status.Phase == k8sv1.PodRunning {
 			if vmi.Status.NodeName == pod.Spec.NodeName {
 				return pod.Name
 			}
