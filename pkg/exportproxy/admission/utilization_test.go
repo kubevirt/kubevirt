@@ -17,9 +17,13 @@
  *
  */
 
-package admission
+package admission_test
 
-import "testing"
+import (
+	"testing"
+
+	"kubevirt.io/kubevirt/pkg/exportproxy/admission"
+)
 
 type fakeUtilizationReader struct {
 	cpuPercent float64
@@ -31,7 +35,7 @@ func (f fakeUtilizationReader) Utilization() (cpuPercent float64, ok bool) {
 }
 
 func TestOverSoftUtilizationLimit(t *testing.T) {
-	t.Cleanup(ResetUtilizationReaderForTest)
+	t.Cleanup(admission.ResetUtilizationReaderForTest)
 
 	tests := []struct {
 		name string
@@ -47,11 +51,11 @@ func TestOverSoftUtilizationLimit(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			SetUtilizationReaderForTest(fakeUtilizationReader{
+			admission.SetUtilizationReaderForTest(fakeUtilizationReader{
 				cpuPercent: tt.cpu,
 				ok:         tt.ok,
 			})
-			if got := OverSoftUtilizationLimit(); got != tt.over {
+			if got := admission.OverSoftUtilizationLimit(); got != tt.over {
 				t.Fatalf("OverSoftUtilizationLimit() = %v, want %v", got, tt.over)
 			}
 		})

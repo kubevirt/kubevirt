@@ -39,6 +39,9 @@ const (
 	// fails open (transfer-count limits still apply).
 	defaultCgroupV2Root  = "/sys/fs/cgroup"
 	minCPUSampleInterval = 250 * time.Millisecond
+
+	cpuStatFieldCount = 2 // key and value
+	cpuMaxFieldCount  = 2 // quota and period
 )
 
 func newPlatformUtilizationReader() UtilizationReader {
@@ -124,7 +127,7 @@ func readCPUUsageUsec() (uint64, error) {
 			continue
 		}
 		fields := strings.Fields(line)
-		if len(fields) != 2 {
+		if len(fields) != cpuStatFieldCount {
 			return 0, fmt.Errorf("unexpected cpu.stat line %q", line)
 		}
 		return strconv.ParseUint(fields[1], 10, 64)
@@ -141,7 +144,7 @@ func readCPUMax() (quota, period uint64, unlimited bool, err error) {
 		return 0, 0, false, err
 	}
 	fields := strings.Fields(raw)
-	if len(fields) != 2 {
+	if len(fields) != cpuMaxFieldCount {
 		return 0, 0, false, fmt.Errorf("unexpected cpu.max value %q", raw)
 	}
 	if fields[0] == "max" {

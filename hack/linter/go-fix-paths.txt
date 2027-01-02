@@ -7,6 +7,7 @@ pkg/dra
 pkg/ephemeral-disk
 pkg/ephemeral-disk-utils
 pkg/executor
+pkg/exportproxy/admission
 pkg/filewatcher
 pkg/grpcserver
 pkg/handler-launcher-com/cmd
