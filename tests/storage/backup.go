@@ -1455,6 +1455,77 @@ var _ = Describe(SIG("Backup", func() {
 		verifyPullEndpoints(virtClient, backup, backupv1.Full, tokenValue)
 	})
 
+	It("should wait for a backup in progress on the same VM before starting another", func() {
+		dv := libdv.NewDataVolume(
+			libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
+			libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
+			libdv.WithStorage(
+				libdv.StorageWithVolumeSize(cd.AlpineVolumeSize),
+			),
+		)
+		vm = libstorage.RenderVMWithDataVolumeTemplate(dv,
+			libvmi.WithLabels(backup.CBTLabel),
+			libvmi.WithRunStrategy(v1.RunStrategyAlways),
+		)
+
+		By(fmt.Sprintf("Creating VM %s", vm.Name))
+		vm, err = virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Eventually(matcher.ThisVMIWith(vm.Namespace, vm.Name), 12*time.Minute, 2*time.Second).Should(matcher.HaveConditionTrue(v1.VirtualMachineInstanceAgentConnected))
+		libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+
+		By("Creating a pull mode backup of the VM and waiting for its export")
+		scratchPVC := libstorage.CreateFSPVC("scratch-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		pullBackup := newBackupWithSource(backupName(vm.Name), vm.Name, vm.Namespace, scratchPVC.Name)
+		pullBackup.Spec.Mode = new(backupv1.PullMode)
+		_, tokenSecret := createBackupTokenSecret(virtClient, vm.Namespace)
+		pullBackup.Spec.TokenSecretRef = tokenSecret.Name
+		pullBackup, err = virtClient.VirtualMachineBackup(pullBackup.Namespace).Create(context.Background(), pullBackup, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		waitBackupExportReady(virtClient, pullBackup.Namespace, pullBackup.Name)
+
+		By("Creating a push mode backup of the same VM through a tracker")
+		tracker := createBackupTracker(virtClient, vm)
+		targetPVC := libstorage.CreateFSPVC("target-pvc", testsuite.GetTestNamespace(vm), getTargetPVCSizeWithOverhead(cd.AlpineVolumeSize), libstorage.WithStorageProfile())
+		pushBackup := newBackupWithTracker(backupName(vm.Name), vm.Namespace, targetPVC.Name, tracker.Name)
+		pushBackup, err = virtClient.VirtualMachineBackup(pushBackup.Namespace).Create(context.Background(), pushBackup, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+
+		By("Verifying the push mode backup waits for the pull mode backup")
+		Eventually(func() *metav1.Condition {
+			pushBackup, err = virtClient.VirtualMachineBackup(pushBackup.Namespace).Get(context.Background(), pushBackup.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			if pushBackup.Status == nil {
+				return nil
+			}
+			return meta.FindStatusCondition(pushBackup.Status.Conditions, string(backupv1.ConditionProgressing))
+		}, 60*time.Second, 2*time.Second).Should(gstruct.PointTo(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
+			"Status":  Equal(metav1.ConditionTrue),
+			"Reason":  Equal(backupv1.ReasonInitializing),
+			"Message": ContainSubstring(pullBackup.Name),
+		})))
+		Expect(pushBackup.Status.StartTimestamp).To(BeNil())
+
+		vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(vmi.Status.ChangedBlockTracking.BackupStatus).ToNot(BeNil())
+		Expect(vmi.Status.ChangedBlockTracking.BackupStatus.BackupName).To(Equal(pullBackup.Name))
+
+		By("Deleting the pull mode backup")
+		deleteVMBackup(virtClient, pullBackup.Namespace, pullBackup.Name)
+
+		By("Verifying the push mode backup starts and succeeds")
+		pushBackup = waitBackupSucceeded(virtClient, pushBackup.Namespace, pushBackup.Name)
+		Expect(pushBackup.Status.IncludedVolumes).To(HaveEach(HaveField("Type", backupv1.Full)))
+
+		By("Verifying the tracker recorded the push mode backup's checkpoint")
+		tracker, err = virtClient.VirtualMachineBackupTracker(tracker.Namespace).Get(context.Background(), tracker.Name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(tracker.Status).ToNot(BeNil())
+		Expect(tracker.Status.LatestCheckpoint).ToNot(BeNil())
+		Expect(tracker.Status.LatestCheckpoint.Name).To(HavePrefix(pushBackup.Name))
+	})
+
 	Context("with a root virt-launcher", Serial, func() {
 		var clusterIsRoot bool
 

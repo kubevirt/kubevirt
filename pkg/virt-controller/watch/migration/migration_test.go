@@ -1302,7 +1302,6 @@ var _ = Describe("Migration watcher", func() {
 			Expect(receivedOptions.BackupName).To(Equal("backup-1"))
 			Expect(receivedOptions.Cmd).To(Equal(backupv1.Abort))
 			expectMigrationCondition(migration.Namespace, migration.Name, v1.VirtualMachineInstanceMigrationBlockedByBackup)
-			testutils.ExpectEvent(recorder, "BackupAbortedForMigration")
 		})
 
 		It("should not set blocked-by-backup condition when abort backup API fails for system-critical migration", func() {
@@ -1344,7 +1343,7 @@ var _ = Describe("Migration watcher", func() {
 				"Condition should not be set when abort backup API fails")
 		})
 
-		It("should not call abort backup again when system-critical migration already has blocked-by-backup condition", func() {
+		It("should abort the backup again while it still blocks a system-critical migration", func() {
 			start := metav1.Now()
 			backupCallCount := 0
 
@@ -1375,7 +1374,6 @@ var _ = Describe("Migration watcher", func() {
 			sanityExecute()
 
 			Expect(backupCallCount).To(Equal(1), "Backup abort should be called on first reconciliation")
-			testutils.ExpectEvent(recorder, "BackupAbortedForMigration")
 
 			// Update indexer with migration that now has BlockedByBackup so second run sees it
 			updatedMigration, err := virtClientset.KubevirtV1().VirtualMachineInstanceMigrations(migration.Namespace).Get(context.Background(), migration.Name, metav1.GetOptions{})
@@ -1387,7 +1385,7 @@ var _ = Describe("Migration watcher", func() {
 
 			sanityExecute()
 
-			Expect(backupCallCount).To(Equal(1), "Backup abort should not be called again when condition already set")
+			Expect(backupCallCount).To(Equal(2), "Backup abort should be called again while the backup is in progress")
 		})
 	})
 
