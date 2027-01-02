@@ -21,6 +21,8 @@ package synchronization
 import (
 	"context"
 	"errors"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"io"
 	"net"
 	"time"
@@ -31,6 +33,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"kubevirt.io/client-go/log"
+	syncv1 "kubevirt.io/kubevirt/pkg/synchronizer-com/synchronization/v1"
 )
 
 var _ = Describe("tunnelChannel", func() {
@@ -87,5 +90,82 @@ var _ = Describe("tunnelChannel", func() {
 		By("waiting for idle timeout to stop the channel")
 		Eventually(func() bool { return ch.stopped.Load() }, 2*time.Second, 20*time.Millisecond).Should(BeTrue())
 		Eventually(done, 2*time.Second).Should(Receive(BeNil()))
+	})
+})
+
+// returns its last bytes together with io.EOF, as crypto/tls does
+type eofWithDataConn struct {
+	net.Conn
+	done bool
+}
+
+func (c *eofWithDataConn) Read(b []byte) (int, error) {
+	if c.done {
+		return 0, io.EOF
+	}
+	c.done = true
+	return copy(b, "tail"), io.EOF
+}
+
+type recordingStream struct{ sent []byte }
+
+func (s *recordingStream) Send(f *syncv1.MigrationFrame) error {
+	s.sent = append(s.sent, f.Data...)
+	return nil
+}
+func (s *recordingStream) Recv() (*syncv1.MigrationFrame, error) { return nil, io.EOF }
+
+type slowTunnelServer struct {
+	syncv1.SynchronizeServer
+	got chan int
+}
+
+func (s *slowTunnelServer) MigrationTunnel(stream syncv1.Synchronize_MigrationTunnelServer) error {
+	total := 0
+	for {
+		time.Sleep(time.Millisecond) // a receiver slightly slower than the sender
+		f, err := stream.Recv()
+		if err != nil || f.FrameType == syncv1.FrameType_FRAME_TYPE_CLOSE {
+			s.got <- total
+			return nil
+		}
+		total += len(f.Data)
+	}
+}
+
+var _ = Describe("migration tunnel end of stream", func() {
+	It("should forward bytes returned together with EOF", func() {
+		s := &recordingStream{}
+		ch := &tunnelChannel{stream: s, conn: &eofWithDataConn{}, stopChan: make(chan struct{}), logger: log.DefaultLogger()}
+		_ = ch.proxyConnToStream("m", "source")
+		Expect(string(s.sent)).To(Equal("tail"))
+	})
+
+	It("should deliver everything written before the source closes", func() {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		Expect(err).ToNot(HaveOccurred())
+		srv := grpc.NewServer()
+		rs := &slowTunnelServer{got: make(chan int, 1)}
+		syncv1.RegisterSynchronizeServer(srv, rs)
+		go func() { _ = srv.Serve(l) }()
+		defer srv.Stop()
+		cc, err := grpc.NewClient(l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+		Expect(err).ToNot(HaveOccurred())
+		defer cc.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		stream, err := syncv1.NewSynchronizeClient(cc).MigrationTunnel(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		local, remote := net.Pipe()
+		t := &migrationTunnel{stopChan: make(chan struct{}), logger: log.DefaultLogger()}
+		go func() { _ = t.runChannel("source", 0, stream, cancel, local) }()
+
+		const size = 4 << 20
+		_, err = remote.Write(make([]byte, size))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(remote.Close()).To(Succeed())
+		var got int
+		Eventually(rs.got, 30*time.Second).Should(Receive(&got))
+		Expect(got).To(Equal(size))
 	})
 })

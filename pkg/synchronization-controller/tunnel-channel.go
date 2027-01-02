@@ -66,8 +66,33 @@ func (c *tunnelChannel) proxyConnToStream(migrationID, proxyType string) error {
 		default:
 		}
 
-		n, err := c.conn.Read(buf)
-		if err != nil {
+		// Read may return data together with an error, so forward the data first.
+		n, readErr := c.conn.Read(buf)
+		if n > 0 {
+			frame := &syncv1.MigrationFrame{
+				MigrationId: migrationID,
+				ChannelId:   c.channelID,
+				FrameType:   syncv1.FrameType_FRAME_TYPE_DATA,
+				Data:        append([]byte(nil), buf[:n]...),
+				Sequence:    atomic.AddUint64(&c.sequence, 1),
+			}
+			if err := c.stream.Send(frame); err != nil {
+				if !isExpectedProxyCloseErr(err) && !c.stopped.Load() {
+					synccontrollermetrics.ErrorsInc(proxyType, "send_error")
+				}
+				return err
+			}
+
+			c.lastActivity.Store(time.Now())
+			c.bytesSent.Add(uint64(n))
+			// Source: count once as payload enters the tunnel from virt-handler.
+			if proxyType == "source" {
+				if channelType := synccontrollermetrics.ChannelTypeFromID(c.channelID); channelType != "" {
+					synccontrollermetrics.BytesTransferredAdd(migrationID, proxyType, channelType, float64(n))
+				}
+			}
+		}
+		if readErr != nil {
 			closeFrame := &syncv1.MigrationFrame{
 				MigrationId: migrationID,
 				ChannelId:   c.channelID,
@@ -76,34 +101,11 @@ func (c *tunnelChannel) proxyConnToStream(migrationID, proxyType string) error {
 			}
 			// Keep the Read error as the cause of teardown; Join any CLOSE Send
 			// failure so it is not silently discarded.
-			err = errors.Join(err, c.stream.Send(closeFrame))
+			err := errors.Join(readErr, c.stream.Send(closeFrame))
 			if !isExpectedProxyCloseErr(err) && !c.stopped.Load() {
 				synccontrollermetrics.ErrorsInc(proxyType, "send_error")
 			}
 			return err
-		}
-
-		frame := &syncv1.MigrationFrame{
-			MigrationId: migrationID,
-			ChannelId:   c.channelID,
-			FrameType:   syncv1.FrameType_FRAME_TYPE_DATA,
-			Data:        append([]byte(nil), buf[:n]...),
-			Sequence:    atomic.AddUint64(&c.sequence, 1),
-		}
-		if err := c.stream.Send(frame); err != nil {
-			if !isExpectedProxyCloseErr(err) && !c.stopped.Load() {
-				synccontrollermetrics.ErrorsInc(proxyType, "send_error")
-			}
-			return err
-		}
-
-		c.lastActivity.Store(time.Now())
-		c.bytesSent.Add(uint64(n))
-		// Source: count once as payload enters the tunnel from virt-handler.
-		if proxyType == "source" {
-			if channelType := synccontrollermetrics.ChannelTypeFromID(c.channelID); channelType != "" {
-				synccontrollermetrics.BytesTransferredAdd(migrationID, proxyType, channelType, float64(n))
-			}
 		}
 	}
 }
