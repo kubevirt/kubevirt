@@ -458,6 +458,60 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 			By("Verifying the second VM starts once the PVC is free")
 			Eventually(matcher.ThisVM(secondVM)).WithTimeout(360 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())
 		})
+
+		It("keeps the PVC owned by its VM when a rejected adopter is deleted", func() {
+			sc, found := libstorage.GetRWOFileSystemStorageClass()
+			if !found {
+				Fail("Fail test when Filesystem storage is not present")
+			}
+
+			By("Starting a first VM that keeps its VirtualMachineState PVC in use")
+			firstVMI := newPersistentFedora()
+			firstVMI.Spec.VirtualMachineState = &v1.VirtualMachineStateSpec{
+				VolumeClaimTemplate: vmStateTemplate(sc),
+			}
+			firstVM, firstVMI := createAndStartVM(firstVMI)
+			storeTPMSecret(firstVMI)
+			pvcName := ownedPVCName(firstVM)
+
+			By("Starting a second VM that references the still-in-use PVC")
+			secondVMI := newPersistentFedora()
+			secondVMI.Spec.VirtualMachineState = &v1.VirtualMachineStateSpec{
+				Source: &v1.VirtualMachineStateSource{Name: pvcName},
+			}
+			secondVM := libvmi.NewVirtualMachine(secondVMI, libvmi.WithRunStrategy(v1.RunStrategyAlways))
+			secondVM, err := virtClient.VirtualMachine(testsuite.GetTestNamespace(secondVM)).Create(context.Background(), secondVM, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Eventually(func() v1.VirtualMachinePrintableStatus {
+				updatedVM, err := virtClient.VirtualMachine(secondVM.Namespace).Get(context.Background(), secondVM.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				return updatedVM.Status.PrintableStatus
+			}).WithTimeout(120 * time.Second).WithPolling(2 * time.Second).Should(Equal(v1.VirtualMachineStatusVMStateInUse))
+
+			By("Verifying the rejected adopter did not re-own the PVC")
+			pvc, err := virtClient.CoreV1().PersistentVolumeClaims(firstVM.Namespace).Get(context.Background(), pvcName, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(pvc.Labels).To(HaveKeyWithValue(backendstorage.VMStateOwnerLabel, string(firstVM.UID)))
+
+			By("Deleting the rejected second VM, which never booted")
+			Expect(virtClient.VirtualMachine(secondVM.Namespace).Delete(context.Background(), secondVM.Name, metav1.DeleteOptions{})).To(Succeed())
+			Eventually(func() bool {
+				_, err := virtClient.VirtualMachine(secondVM.Namespace).Get(context.Background(), secondVM.Name, metav1.GetOptions{})
+				return k8serrors.IsNotFound(err)
+			}).WithTimeout(120 * time.Second).WithPolling(2 * time.Second).Should(BeTrue())
+
+			By("Restarting the first VM")
+			restartedVMI := restartVM(firstVM)
+
+			By("Verifying the first VM reattaches to its original PVC without creating a new one")
+			Expect(ownedPVCName(firstVM)).To(Equal(pvcName))
+			Expect(restartedVMI.Status.VirtualMachineStateVolume).ToNot(BeNil())
+			Expect(restartedVMI.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo).ToNot(BeNil())
+			Expect(restartedVMI.Status.VirtualMachineStateVolume.PersistentVolumeClaimInfo.ClaimName).To(Equal(pvcName))
+
+			By("Verifying the state written before the rejection is still present")
+			checkTPMSecret(restartedVMI)
+		})
 	})
 
 	Context("adopting a legacy PVC that does not match the canonical layout", func() {

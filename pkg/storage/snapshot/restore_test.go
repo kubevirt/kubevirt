@@ -21,6 +21,7 @@ package snapshot
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -33,6 +34,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -1703,6 +1705,64 @@ var _ = Describe("Restore controller", func() {
 					Expect(err).ToNot(HaveOccurred())
 					Expect(ready).To(BeTrue())
 				})
+
+				DescribeTable("self-restore relabeling of the original backend PVC",
+					func(labels map[string]string, ownerRefs []metav1.OwnerReference, expectPatch, expectCleanupLabel bool) {
+						originalPVC := &corev1.PersistentVolumeClaim{
+							ObjectMeta: metav1.ObjectMeta{
+								Name:            "original-backend-pvc",
+								Namespace:       testNamespace,
+								Labels:          labels,
+								OwnerReferences: ownerRefs,
+							},
+						}
+
+						patches := map[string]string{}
+						k8sClient.Fake.PrependReactor("patch", "persistentvolumeclaims", func(action testing.Action) (bool, runtime.Object, error) {
+							patchAction := action.(testing.PatchAction)
+							patches[patchAction.GetName()] = string(patchAction.GetPatch())
+							return true, nil, nil
+						})
+
+						Expect(target.removeBackendLabelFromPVC(originalPVC, vmName)).To(Succeed())
+						if !expectPatch {
+							Expect(patches).To(BeEmpty())
+							return
+						}
+						Expect(patches).To(HaveKey(originalPVC.Name))
+						var ops []map[string]interface{}
+						Expect(json.Unmarshal([]byte(patches[originalPVC.Name]), &ops)).To(Succeed())
+						Expect(ops).To(HaveLen(2))
+						newLabels := ops[1]["value"].(map[string]interface{})
+						Expect(newLabels).ToNot(HaveKey(backendstorage.PVCPrefix))
+						Expect(newLabels).ToNot(HaveKey(backendstorage.VMStateOwnerLabel))
+						if expectCleanupLabel {
+							Expect(newLabels).To(HaveKeyWithValue(restoreCleanupBackendPVCLabel, getCleanupLabelValue(r)))
+						} else {
+							Expect(newLabels).ToNot(HaveKey(restoreCleanupBackendPVCLabel))
+						}
+					},
+					Entry("strips and marks a PVC controlled by the target VM",
+						map[string]string{backendstorage.PVCPrefix: vmName},
+						[]metav1.OwnerReference{{Kind: "VirtualMachine", Name: vmName, UID: vmUID, Controller: pointer.P(true)}}, true, true),
+					Entry("strips and marks a PVC without a controller owner",
+						map[string]string{backendstorage.PVCPrefix: vmName}, nil, true, true),
+					Entry("strips but does not mark a stale PVC still labeled for the target VM but controlled by another UID",
+						map[string]string{backendstorage.PVCPrefix: vmName},
+						[]metav1.OwnerReference{{Kind: "VirtualMachine", Name: vmName, UID: "old-vm-uid", Controller: pointer.P(true)}}, true, false),
+					Entry("leaves another VM's legacy PVC untouched",
+						map[string]string{backendstorage.PVCPrefix: "other-vm"},
+						[]metav1.OwnerReference{{Kind: "VirtualMachine", Name: "other-vm", UID: "other-vm-uid", Controller: pointer.P(true)}}, false, false),
+					Entry("leaves a declarative PVC controlled by another VM untouched",
+						map[string]string{backendstorage.VMStateOwnerLabel: "other-vm-uid"},
+						[]metav1.OwnerReference{{Kind: "VirtualMachine", Name: "other-vm", UID: "other-vm-uid", Controller: pointer.P(true)}}, false, false),
+					Entry("drops the target's declarative owner label from a PVC controlled by someone else",
+						map[string]string{backendstorage.VMStateOwnerLabel: string(vmUID)},
+						[]metav1.OwnerReference{{Kind: "DataVolume", Name: "some-dv", UID: "dv-uid", Controller: pointer.P(true)}}, true, false),
+					Entry("leaves a PVC controlled by a DataVolume untouched",
+						map[string]string{"app": "foo"},
+						[]metav1.OwnerReference{{Kind: "DataVolume", Name: "some-dv", UID: "dv-uid", Controller: pointer.P(true)}}, false, false),
+				)
 
 				It("should return ready when backend storage is needed but not included in snapshot", func() {
 					sc.Spec.Source.VirtualMachine.Spec.Template.Spec.Domain.Devices.TPM = &kubevirtv1.TPMDevice{
@@ -3590,6 +3650,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 	const (
 		restoreNS    = "testns"
 		targetVMName = "testvm"
+		targetVMUID  = "vm-uid"
 	)
 
 	var (
@@ -3617,7 +3678,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 	}
 
 	newTarget := func() *vmRestoreTarget {
-		vm := &kubevirtv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: targetVMName, Namespace: restoreNS}}
+		vm := &kubevirtv1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: targetVMName, Namespace: restoreNS, UID: targetVMUID}}
 		vm.Spec.Template = &kubevirtv1.VirtualMachineInstanceTemplateSpec{
 			Spec: kubevirtv1.VirtualMachineInstanceSpec{
 				VirtualMachineState: &kubevirtv1.VirtualMachineStateSpec{
@@ -3646,7 +3707,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	It("deletes a controller-owned PVC marked for cleanup", func() {
+	It("deletes a PVC marked for cleanup that is controlled by the target VM", func() {
 		vmRestore := newVMRestore()
 		ownedPVC := &corev1.PersistentVolumeClaim{
 			ObjectMeta: metav1.ObjectMeta{
@@ -3654,7 +3715,7 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 				Namespace: restoreNS,
 				Labels:    map[string]string{restoreCleanupBackendPVCLabel: getCleanupLabelValue(vmRestore)},
 				OwnerReferences: []metav1.OwnerReference{
-					{Kind: "VirtualMachine", Name: targetVMName, UID: "vm-uid", Controller: pointer.P(true)},
+					{Kind: "VirtualMachine", Name: targetVMName, UID: targetVMUID, Controller: pointer.P(true)},
 				},
 			},
 		}
@@ -3664,6 +3725,29 @@ var _ = Describe("deleteObsoleteBackendPVC", func() {
 		Expect(ctrl.deleteObsoleteBackendPVC(vmRestore, newTarget())).To(Succeed())
 
 		_, err = k8sClient.CoreV1().PersistentVolumeClaims(restoreNS).Get(context.Background(), ownedPVC.Name, metav1.GetOptions{})
-		Expect(err).To(HaveOccurred())
+		Expect(k8serrors.IsNotFound(err)).To(BeTrue())
 	})
+
+	DescribeTable("does not delete a PVC marked for cleanup that is controlled by another owner",
+		func(owner metav1.OwnerReference) {
+			vmRestore := newVMRestore()
+			foreignPVC := &corev1.PersistentVolumeClaim{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:            "foreign-pvc",
+					Namespace:       restoreNS,
+					Labels:          map[string]string{restoreCleanupBackendPVCLabel: getCleanupLabelValue(vmRestore)},
+					OwnerReferences: []metav1.OwnerReference{owner},
+				},
+			}
+			_, err := k8sClient.CoreV1().PersistentVolumeClaims(restoreNS).Create(context.Background(), foreignPVC, metav1.CreateOptions{})
+			Expect(err).ToNot(HaveOccurred())
+
+			Expect(ctrl.deleteObsoleteBackendPVC(vmRestore, newTarget())).To(Succeed())
+
+			_, err = k8sClient.CoreV1().PersistentVolumeClaims(restoreNS).Get(context.Background(), foreignPVC.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+		},
+		Entry("another VM", metav1.OwnerReference{Kind: "VirtualMachine", Name: "other-vm", UID: "other-vm-uid", Controller: pointer.P(true)}),
+		Entry("a DataVolume", metav1.OwnerReference{Kind: "DataVolume", Name: "some-dv", UID: "dv-uid", Controller: pointer.P(true)}),
+	)
 })
