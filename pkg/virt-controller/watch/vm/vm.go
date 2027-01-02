@@ -2255,11 +2255,10 @@ func (c *Controller) updateVirtualMachine(_, curr any) {
 }
 
 func (c *Controller) enqueueVm(obj any) {
-	logger := log.Log
-	vm := obj.(*virtv1.VirtualMachine)
-	key, err := controller.KeyFunc(vm)
+	// KeyFunc also accepts the tombstone that a missed delete leaves behind.
+	key, err := controller.KeyFunc(obj)
 	if err != nil {
-		logger.Object(vm).Reason(err).Error(failedExtractVmkeyFromVmErrMsg)
+		log.Log.Reason(err).Error(failedExtractVmkeyFromVmErrMsg)
 		return
 	}
 	c.Queue.Add(key)

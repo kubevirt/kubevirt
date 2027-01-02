@@ -373,11 +373,10 @@ func (c *Controller) updatePool(_, curr any) {
 }
 
 func (c *Controller) enqueuePool(obj any) {
-	logger := log.Log
-	pool := obj.(*poolv1.VirtualMachinePool)
-	key, err := controller.KeyFunc(pool)
+	// KeyFunc also accepts the tombstone that a missed delete leaves behind.
+	key, err := controller.KeyFunc(obj)
 	if err != nil {
-		logger.Object(pool).Reason(err).Error("Failed to extract key from pool.")
+		log.Log.Reason(err).Error("Failed to extract key from pool.")
 		return
 	}
 

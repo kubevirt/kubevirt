@@ -148,6 +148,17 @@ var _ = Describe("Replicaset", func() {
 			Expect(updatedRS.Status.Conditions).To(matcher)
 		}
 
+		DescribeTable("should enqueue the key when the ReplicaSet delete arrives as a tombstone", func(obj any) {
+			controller.deleteReplicaSet(cache.DeletedFinalStateUnknown{Key: "default/rs", Obj: obj})
+
+			Expect(controller.Queue.Len()).To(Equal(1))
+			key, _ := controller.Queue.Get()
+			Expect(key).To(Equal("default/rs"))
+		},
+			Entry("with the deleted object", &v1.VirtualMachineInstanceReplicaSet{ObjectMeta: metav1.ObjectMeta{Namespace: "default", Name: "rs"}}),
+			Entry("without an object", nil),
+		)
+
 		It("should create missing VMIs", func() {
 			rs, _ := defaultReplicaSet(3)
 			addReplicaSet(rs)

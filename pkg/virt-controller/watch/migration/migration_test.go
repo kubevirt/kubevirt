@@ -2915,6 +2915,17 @@ var _ = Describe("Migration watcher", func() {
 		})
 	})
 
+	DescribeTable("should enqueue the key when the migration delete arrives as a tombstone", func(obj any) {
+		controller.deleteMigration(cache.DeletedFinalStateUnknown{Key: "default/testmigration", Obj: obj})
+
+		Eventually(controller.Queue.Len, 2*time.Second, 20*time.Millisecond).Should(Equal(1))
+		key, _ := controller.Queue.Get()
+		Expect(key).To(Equal("default/testmigration"))
+	},
+		Entry("with the deleted object", newMigration("testmigration", "testvmi", v1.MigrationPending)),
+		Entry("without an object", nil),
+	)
+
 	Context("Migration backoff", func() {
 		var vmi *v1.VirtualMachineInstance
 
