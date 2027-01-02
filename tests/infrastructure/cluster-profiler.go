@@ -20,7 +20,6 @@
 package infrastructure
 
 import (
-	"kubevirt.io/kubevirt/tests/decorators"
 	"kubevirt.io/kubevirt/tests/framework/kubevirt"
 	"kubevirt.io/kubevirt/tests/libkubevirt"
 	"kubevirt.io/kubevirt/tests/libkubevirt/config"
@@ -59,7 +58,7 @@ var _ = Describe(SIGSerial("cluster profiler for pprof data aggregation", func()
 			_, err = virtClient.ClusterProfiler().Dump(&v1.ClusterProfilerRequest{})
 			Expect(err).To(HaveOccurred())
 		})
-		It("[QUARANTINE]is enabled, it should allow subresource access", decorators.Quarantine, func() {
+		It("is enabled, it should allow subresource access", func() {
 			kvConfig.DeveloperConfiguration.ClusterProfiler = true
 			config.UpdateKubeVirtConfigValueAndWait(kvConfig)
 
@@ -72,6 +71,20 @@ var _ = Describe(SIGSerial("cluster profiler for pprof data aggregation", func()
 			results, err := virtClient.ClusterProfiler().Dump(&v1.ClusterProfilerRequest{})
 			Expect(err).ToNot(HaveOccurred())
 			Expect(results.ComponentResults).ToNot(BeEmpty())
+			expectPprofDataGzipEncoded(results.ComponentResults)
 		})
 	})
 }))
+
+// expectPprofDataGzipEncoded asserts that every component's profiles are
+// present and encoded as gzip-compressed protobuf, the wire format that
+// "go tool pprof" consumes natively.
+func expectPprofDataGzipEncoded(componentResults map[string]v1.ProfilerResult) {
+	for componentName, componentResult := range componentResults {
+		Expect(componentResult.PprofData).ToNot(BeEmpty(), "component %s should return profile data", componentName)
+		for profileType, data := range componentResult.PprofData {
+			Expect(len(data)).To(BeNumerically(">=", 2), "%s/%s should contain data", componentName, profileType)
+			Expect(data[:2]).To(Equal([]byte{0x1f, 0x8b}), "%s/%s should be gzip-compressed protobuf", componentName, profileType)
+		}
+	}
+}

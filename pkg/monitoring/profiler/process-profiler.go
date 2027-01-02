@@ -103,8 +103,14 @@ func (p *pprofData) dumpProcessProfilerResults() (map[string][]byte, error) {
 				return res, err
 			}
 		} else {
+			// WriteTo with debug level 0 emits the gzip-compressed protobuf
+			// format that "go tool pprof" consumes natively. Text formats
+			// (debug > 0) are 60-75x larger for heap, allocs and goroutine
+			// profiles of long-running processes and caused guest-level OOM
+			// when virt-api aggregated them across all components
+			// (see https://github.com/kubevirt/kubevirt/issues/17906).
 			var buf bytes.Buffer
-			if err := pprof.Lookup(dump).WriteTo(&buf, 2); err != nil {
+			if err := pprof.Lookup(dump).WriteTo(&buf, 0); err != nil {
 				return res, err
 			}
 			b = buf.Bytes()
