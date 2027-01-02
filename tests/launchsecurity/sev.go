@@ -321,6 +321,13 @@ var _ = Describe("[sig-compute]AMD Secure Encrypted Virtualization (SEV)", decor
 	})
 
 	Context("lifecycle", func() {
+		It("should start a plain VM on an SEV-capable node", func() {
+			vmi := libvmifact.NewAlpine()
+			vmi = libvmops.RunVMIAndExpectLaunch(vmi, flags.StartupTimeoutSecondsSmall())
+
+			By("verifying that the VM can be accessed through its console")
+			Expect(console.LoginToAlpine(vmi)).To(Succeed())
+		})
 		DescribeTable("should start a SEV or SEV-ES VM",
 			func(withES, withSNP bool, sevstr string) {
 				vmi := newSEVFedora(withES, withSNP)
