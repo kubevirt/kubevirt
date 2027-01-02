@@ -85,6 +85,11 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 	useLaunchSecurityTDX := kutil.IsTDXVMI(vmi)            // For Intel TDX
 	useLaunchSecurityPV := kutil.IsSecureExecutionVMI(vmi) // For IBM SE(s390-pv)
 
+	var passthroughPCIHoleKiB uint
+	if c.Architecture.SupportsPCIHole64Configuration() {
+		passthroughPCIHoleKiB = passthroughPCIHole64KiB(vmi, c.GPUHostDevices, c.GenericHostDevices, c.SRIOVDevices)
+	}
+
 	configurators := []convertertypes.Configurator{
 		metadata.DomainConfigurator{},
 		network.NewDomainConfigurator(
@@ -149,7 +154,8 @@ func Convert_v1_VirtualMachineInstance_To_api_Domain(vmi *v1.VirtualMachineInsta
 			compute.ControllersWithSCSIIOThreads(uint(scsiControllerThreads)),
 			compute.ControllersWithUseLaunchSecuritySEV(useLaunchSecuritySEV),
 			compute.ControllersWithUseLaunchSecurityPV(useLaunchSecurityPV),
-			compute.ControllersWithSupportPCIHole64Disabling(c.Architecture.SupportPCIHole64Disabling()),
+			compute.ControllersWithPCIHole64ConfigurationSupport(c.Architecture.SupportsPCIHole64Configuration()),
+			compute.ControllersWithPassthroughPCIHole64KiB(passthroughPCIHoleKiB),
 			compute.ControllersWithVirtioSerialModel(virtioModel),
 			compute.ControllerWithSCSIMultiIOThreadEnabled(c.SCSIMultiIOThreadEnabled),
 		),

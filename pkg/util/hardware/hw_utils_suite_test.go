@@ -17,7 +17,7 @@
  *
  */
 
-package hardware
+package hardware_test
 
 import (
 	"testing"

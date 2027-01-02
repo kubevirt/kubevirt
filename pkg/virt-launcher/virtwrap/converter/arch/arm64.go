@@ -71,7 +71,7 @@ func (converterARM64) HasVMPort() bool {
 	return false
 }
 
-func (converterARM64) SupportPCIHole64Disabling() bool {
+func (converterARM64) SupportsPCIHole64Configuration() bool {
 	return false
 }
 
