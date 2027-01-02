@@ -331,7 +331,13 @@ func (u *UIDTrackingControllerExpectations) AddExpectedDeletion(rcKey string, de
 	if err := u.uidStore.Add(&UIDSet{expectedUIDs, rcKey}); err != nil {
 		panicWithKeyFuncMsg(err)
 	}
-	u.ControllerExpectationsInterface.ExpectDeletions(rcKey, expectedUIDs.Len())
+	// Adjust only the deletion count, so that pending creations are kept
+	if exp, exists, err := u.GetExpectations(rcKey); err == nil && exists {
+		_, dels := exp.GetExpectations()
+		u.RaiseExpectations(rcKey, 0, expectedUIDs.Len()-int(dels))
+	} else {
+		u.ControllerExpectationsInterface.ExpectDeletions(rcKey, expectedUIDs.Len())
+	}
 }
 
 // DeletionObserved records the given deleteKey as a deletion, for the given rc.
