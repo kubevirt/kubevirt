@@ -97,7 +97,17 @@ func (c *Controller) updateNode(_, curr any) {
 
 func (c *Controller) enqueueNode(obj any) {
 	logger := log.Log
-	node := obj.(*v1.Node)
+	node, ok := obj.(*v1.Node)
+	if !ok {
+		tombstone, isTombstone := obj.(cache.DeletedFinalStateUnknown)
+		if isTombstone {
+			node, ok = tombstone.Obj.(*v1.Node)
+		}
+		if !ok {
+			logger.Errorf("Unexpected object %T in node event", obj)
+			return
+		}
+	}
 	key, err := controller.KeyFunc(node)
 	if err != nil {
 		logger.Object(node).Reason(err).Error("Failed to extract key from node.")
