@@ -33,7 +33,10 @@ import (
 	"kubevirt.io/client-go/log"
 )
 
-const maxReadChunkSize uint64 = 256 * 1024
+const (
+	maxReadChunkSize  uint64 = 256 * 1024
+	maxMapRequestSize uint64 = 1024 * 1024 * 1024
+)
 
 var ErrNotServing = errors.New("NBD server is not serving")
 
@@ -340,7 +343,7 @@ func mapExtents(ctx context.Context, blockStatus blockStatusFn, handler mapHandl
 				yield(Extent{}, err)
 				return
 			}
-			if err := blockStatus(endOffset-currentOffset, currentOffset,
+			if err := blockStatus(min(endOffset-currentOffset, maxMapRequestSize), currentOffset,
 				func(metacontext string, offset uint64, entries []libnbd.LibnbdExtent, _ *int) int {
 					handler.HandleExtents(metacontext, offset, entries)
 					return 0
