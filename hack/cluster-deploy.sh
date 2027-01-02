@@ -63,19 +63,15 @@ function configure_prometheus() {
 }
 
 function _deploy_dra_network_test_driver() {
+    local manifests_dir="${KUBEVIRT_DIR}/cmd/test-helpers/dra-network-test-driver/manifests"
 
-    _kubectl apply -f - <<EOF
----
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: kubevirt-test-dra
-  labels:
-    pod-security.kubernetes.io/enforce: "privileged"
-EOF
+    # Create the namespace first so the namespaced manifests can be applied into
+    # it, and read its name back so it stays a single source of truth.
+    local namespace
+    namespace=$(_kubectl apply -f "${manifests_dir}/namespace.yaml" -o jsonpath='{.metadata.name}')
 
-    _kubectl apply -f "${KUBEVIRT_DIR}"/cmd/test-helpers/dra-network-test-driver/manifests -n kubevirt-test-dra
-    _kubectl rollout status daemonset dra-network-test-driver -n kubevirt-test-dra --timeout=5m
+    _kubectl apply -f "${manifests_dir}" -n "${namespace}"
+    _kubectl rollout status daemonset dra-network-test-driver -n "${namespace}" --timeout=5m
 }
 
 trap dump_kubevirt EXIT
