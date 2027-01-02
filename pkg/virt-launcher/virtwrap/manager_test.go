@@ -3643,6 +3643,20 @@ var _ = Describe("Manager", func() {
 			Expect(manager.GuestPing(testDomainName)).To(MatchError(pingErr))
 		})
 
+		DescribeTable("should not ask the agent while the state is being", func(operation api.SavedStateOperation) {
+			manager, _ := newLibvirtDomainManagerDefault()
+			metadataCache.SavedState.Store(api.SavedStateMetadata{Operation: operation})
+			Expect(manager.GuestPing(testDomainName)).To(Succeed(), "a failed liveness probe would kill the domain halfway")
+
+			pingErr := fmt.Errorf("guest agent not responding")
+			metadataCache.SavedState.Store(api.SavedStateMetadata{Operation: operation, Completed: true})
+			mockLibvirt.ConnectionEXPECT().QemuAgentCommand(pingCmd, testDomainName).Return("", pingErr)
+			Expect(manager.GuestPing(testDomainName)).To(MatchError(pingErr))
+		},
+			Entry("saved", api.SavedStateOperationSave),
+			Entry("restored", api.SavedStateOperationRestore),
+		)
+
 		// GuestAgentPing is implemented as a Kubernetes exec probe running virt-probe
 		// inside the compute container. Kubelet therefore executes the probe on both
 		// the source and the target pods simultaneously throughout the migration.

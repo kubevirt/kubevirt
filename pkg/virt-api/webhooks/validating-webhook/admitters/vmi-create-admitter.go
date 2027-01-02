@@ -51,6 +51,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-api/webhooks"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
+	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
 const requiredFieldFmt = "%s is a required field"
@@ -128,6 +129,8 @@ func (admitter *VMICreateAdmitter) Admit(_ context.Context, ar *admissionv1.Admi
 		specCauses = filterOutDeclarativeVMStateGateCause(specCauses, k8sfield.NewPath("spec"))
 	}
 	causes = append(causes, specCauses...)
+	isController := isKubeVirtServiceAccount && strings.HasSuffix(ar.Request.UserInfo.Username, ":"+components.ControllerServiceAccountName)
+	causes = append(causes, validateSavedStateSourceRequester(k8sfield.NewPath("spec"), &vmi.Spec, isController)...)
 	// We only want to validate that volumes are mapped to disks or filesystems during VMI admittance, thus this logic is seperated from the above call that is shared with the VM admitter.
 	causes = append(causes, validateVirtualMachineInstanceSpecVolumeDisks(k8sfield.NewPath("spec"), &vmi.Spec)...)
 	causes = append(causes, ValidateVirtualMachineInstanceMandatoryFields(k8sfield.NewPath("spec"), &vmi.Spec)...)
@@ -247,6 +250,7 @@ func ValidateVirtualMachineInstanceSpec(field *k8sfield.Path, spec *v1.VirtualMa
 	causes = append(causes, validateCPUFeaturePolicies(field, spec)...)
 	causes = append(causes, validateCPUHotplug(field, spec)...)
 	causes = append(causes, validateStartStrategy(field, spec)...)
+	causes = append(causes, validateSavedStateSource(field, spec, config)...)
 	causes = append(causes, validateRealtime(field, spec)...)
 	causes = append(causes, validateSpecAffinity(field, spec)...)
 	causes = append(causes, validateSpecTopologySpreadConstraints(field, spec)...)
@@ -1007,6 +1011,69 @@ func validateRequestLimitOrCoresProvidedOnDedicatedCPUPlacement(field *k8sfield.
 		})
 	}
 	return causes
+}
+
+func validateSavedStateSource(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []metav1.StatusCause {
+	source := spec.SavedStateSource
+	if source == nil {
+		return nil
+	}
+	sourceField := field.Child("savedStateSource")
+	if !config.VMHibernationEnabled() {
+		return []metav1.StatusCause{{
+			Type:    metav1.CauseTypeFieldValueNotSupported,
+			Message: fmt.Sprintf("%s requires the %s feature gate", sourceField.String(), featuregate.VMHibernation),
+			Field:   sourceField.String(),
+		}}
+	}
+	var causes []metav1.StatusCause
+	if source.ClaimName == "" {
+		causes = append(causes, metav1.StatusCause{
+			Type:    metav1.CauseTypeFieldValueRequired,
+			Message: fmt.Sprintf("%s is required", sourceField.Child("claimName").String()),
+			Field:   sourceField.Child("claimName").String(),
+		})
+	}
+	// The file is opened at the root of the volume, reject anything that is not a plain file name.
+	if source.FileName == "" || source.FileName == "." || source.FileName == ".." || strings.ContainsRune(source.FileName, '/') {
+		causes = append(causes, metav1.StatusCause{
+			Type:    metav1.CauseTypeFieldValueInvalid,
+			Message: fmt.Sprintf("%s must be a file name", sourceField.Child("fileName").String()),
+			Field:   sourceField.Child("fileName").String(),
+		})
+	}
+	return causes
+}
+
+// validateSavedStateSourceRequester only lets the VM controller create a VMI
+// that resumes from a saved state. It sets it from the saved state of the VM,
+// a PVC it provisioned and owns; anyone else could point it at any PVC of the
+// namespace and read it into a guest.
+func validateSavedStateSourceRequester(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, isController bool) []metav1.StatusCause {
+	if spec.SavedStateSource == nil || isController {
+		return nil
+	}
+	sourceField := field.Child("savedStateSource")
+	return []metav1.StatusCause{{
+		Type:    metav1.CauseTypeFieldValueNotSupported,
+		Message: fmt.Sprintf("%s can only be set by KubeVirt, hibernate a VirtualMachine and start it instead", sourceField.String()),
+		Field:   sourceField.String(),
+	}}
+}
+
+// validateSavedStateSourceNotInTemplate rejects a saved state source in the
+// template of another object: its controller would create the VMI, which
+// validateSavedStateSourceRequester cannot tell from one of the VM controller.
+func validateSavedStateSourceNotInTemplate(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec) []metav1.StatusCause {
+	if spec.SavedStateSource == nil {
+		return nil
+	}
+	sourceField := field.Child("savedStateSource")
+	return []metav1.StatusCause{{
+		Type:    metav1.CauseTypeFieldValueNotSupported,
+		Message: fmt.Sprintf("%s cannot be set in a template, hibernate a VirtualMachine instead", sourceField.String()),
+		Field:   sourceField.String(),
+	}}
 }
 
 func validateStartStrategy(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec) []metav1.StatusCause {

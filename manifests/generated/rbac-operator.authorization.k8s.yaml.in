@@ -700,6 +700,12 @@ rules:
   - delete
   - patch
 - apiGroups:
+  - ""
+  resources:
+  - persistentvolumes
+  verbs:
+  - get
+- apiGroups:
   - snapshot.kubevirt.io
   resources:
   - virtualmachinesnapshots
@@ -1126,6 +1132,8 @@ rules:
   - virtualmachines/removevolume
   - virtualmachines/memorydump
   - virtualmachines/removememorydump
+  - virtualmachines/hibernate
+  - virtualmachines/discardsavedstate
   - virtualmachines/evacuate/cancel
   verbs:
   - update
@@ -1314,6 +1322,8 @@ rules:
   - virtualmachines/removevolume
   - virtualmachines/memorydump
   - virtualmachines/removememorydump
+  - virtualmachines/hibernate
+  - virtualmachines/discardsavedstate
   - virtualmachines/evacuate/cancel
   verbs:
   - update

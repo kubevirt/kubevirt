@@ -20,9 +20,11 @@
 package storage
 
 import (
+	"sync"
 	"time"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/metadata"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 )
 
@@ -36,6 +38,12 @@ type StorageManager struct {
 	metadataCache            *metadata.Cache
 	memoryDumpInProgress     chan struct{}
 	cancelSafetyUnfreezeChan chan struct{}
+	// freezeLock serializes a freeze of the guest file systems with the check
+	// that they are thawed before the domain state is saved, and guards mayBeFrozen.
+	freezeLock sync.Mutex
+	// mayBeFrozen is set from before the guest file systems are frozen until
+	// the guest agent confirmed that they are thawed.
+	mayBeFrozen bool
 
 	overlayUsage         func(overlayDir string) (int64, error)
 	overlayUsageInterval time.Duration
@@ -55,4 +63,10 @@ func NewStorageManager(connection cli.Connection, metadataCache *metadata.Cache)
 func (m *StorageManager) MigrationInProgress() bool {
 	migrationMetadata, exists := m.metadataCache.Migration.Load()
 	return exists && migrationMetadata.StartTimestamp != nil && migrationMetadata.EndTimestamp == nil
+}
+
+// SaveInProgress reports whether the domain state is being saved to a file.
+func (m *StorageManager) SaveInProgress() bool {
+	savedStateMetadata, exists := m.metadataCache.SavedState.Load()
+	return exists && savedStateMetadata.Operation == api.SavedStateOperationSave && !savedStateMetadata.Completed
 }

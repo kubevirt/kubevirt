@@ -28,11 +28,13 @@ import (
 	"go.uber.org/mock/gomock"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"libvirt.org/go/libvirt"
 
 	v1 "kubevirt.io/api/core/v1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/metadata"
 	agentpoller "kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/agent-poller"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli"
 )
 
@@ -96,6 +98,138 @@ var _ = Describe("FSFreeze", func() {
 		metadataCache.Migration.Store(migrationMetadata)
 
 		Expect(manager.FreezeVMI(vmi, 0)).To(MatchError(ContainSubstring("VMI is currently during migration")))
+	})
+
+	Context("while the domain state is being saved", func() {
+		const statusCommand = `{"execute":"` + string(agentpoller.GetFSFreezeStatus) + `"}`
+
+		var vmi *v1.VirtualMachineInstance
+
+		BeforeEach(func() {
+			vmi = newVMI(testNamespace, testVmName)
+			metadataCache.SavedState.Store(api.SavedStateMetadata{Operation: api.SavedStateOperationSave})
+		})
+
+		It("should refuse to freeze", func() {
+			Expect(manager.FreezeVMI(vmi, 0)).To(MatchError(ContainSubstring("is being saved")))
+		})
+
+		DescribeTable("should freeze", func(savedState api.SavedStateMetadata) {
+			metadataCache.SavedState.Store(savedState)
+			mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedThawedOutput, nil)
+			mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil)
+			mockDomain.EXPECT().Free()
+			mockDomain.EXPECT().FSFreeze(nil, uint32(0))
+			Expect(manager.FreezeVMI(vmi, 0)).To(Succeed())
+		},
+			Entry("once the save failed", api.SavedStateMetadata{Operation: api.SavedStateOperationSave, Completed: true, Failed: true}),
+			Entry("once the domain resumed", api.SavedStateMetadata{Operation: api.SavedStateOperationRestore, Completed: true}),
+		)
+
+		It("should wait until the file systems are thawed", func() {
+			gomock.InOrder(
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedFrozenOutput, nil),
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return("", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_TIMEOUT}),
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedThawedOutput, nil),
+			)
+			Expect(manager.WaitForThaw(vmi, time.Minute)).To(Succeed())
+		})
+
+		It("should give up on file systems that stay frozen", func() {
+			mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedFrozenOutput, nil).MinTimes(1)
+			Expect(manager.WaitForThaw(vmi, 10*time.Millisecond)).To(MatchError(ContainSubstring("were not thawed within 10ms")))
+		})
+
+		DescribeTable("should not wait for a guest without an agent to ask", func(code libvirt.ErrorNumber) {
+			mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return("", libvirt.Error{Code: code})
+			Expect(manager.WaitForThaw(vmi, time.Minute)).To(Succeed())
+		},
+			Entry("not connected", libvirt.ERR_AGENT_UNRESPONSIVE),
+			Entry("not configured", libvirt.ERR_ARGUMENT_UNSUPPORTED),
+			Entry("that cannot freeze", libvirt.ERR_AGENT_COMMAND_FAILED),
+		)
+
+		Context("after a freeze", func() {
+			paused := libvirt.Error{Code: libvirt.ERR_OPERATION_INVALID, Message: "domain is not running"}
+
+			freeze := func(freezeErr error) {
+				metadataCache.SavedState.Store(api.SavedStateMetadata{})
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedThawedOutput, nil)
+				mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil)
+				mockDomain.EXPECT().Free()
+				mockDomain.EXPECT().FSFreeze(nil, uint32(0)).Return(freezeErr)
+				err := manager.FreezeVMI(vmi, 0)
+				if freezeErr == nil {
+					Expect(err).ToNot(HaveOccurred())
+				} else {
+					Expect(err).To(MatchError(freezeErr))
+				}
+				metadataCache.SavedState.Store(api.SavedStateMetadata{Operation: api.SavedStateOperationSave})
+			}
+
+			DescribeTable("should wait for the agent to report the thaw", func(freezeErr error, statusErr libvirt.Error) {
+				freeze(freezeErr)
+				gomock.InOrder(
+					mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return("", statusErr),
+					mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedThawedOutput, nil),
+				)
+				Expect(manager.WaitForThaw(vmi, time.Minute)).To(Succeed())
+			},
+				Entry("of a paused guest", nil, paused),
+				Entry("of a guest whose agent is gone", nil, libvirt.Error{Code: libvirt.ERR_AGENT_UNRESPONSIVE}),
+				Entry("of a guest that may be frozen although the freeze failed", libvirt.Error{Code: libvirt.ERR_AGENT_COMMAND_TIMEOUT}, paused),
+			)
+
+			It("should not save a guest that was frozen, then paused", func() {
+				freeze(nil)
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return("", paused).MinTimes(1)
+				Expect(manager.WaitForThaw(vmi, 10*time.Millisecond)).To(MatchError(ContainSubstring("were not thawed within 10ms")))
+			})
+
+			It("should not wait once the thaw succeeded", func() {
+				freeze(nil)
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return(expectedFrozenOutput, nil)
+				mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil)
+				mockDomain.EXPECT().Free()
+				mockDomain.EXPECT().FSThaw(nil, uint32(0))
+				Expect(manager.UnfreezeVMI(vmi)).To(Succeed())
+
+				mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).Return("", paused)
+				Expect(manager.WaitForThaw(vmi, time.Minute)).To(Succeed())
+			})
+		})
+
+		It("should not check the file systems while they are being frozen", func() {
+			metadataCache.SavedState.Store(api.SavedStateMetadata{})
+			freezing, saveRecorded := make(chan struct{}), make(chan struct{})
+			frozen := false
+			mockConn.EXPECT().QemuAgentCommand(statusCommand, testDomainName).DoAndReturn(func(string, string) (string, error) {
+				if frozen {
+					// Thawed by the snapshot.
+					frozen = false
+					return expectedFrozenOutput, nil
+				}
+				return expectedThawedOutput, nil
+			}).Times(3)
+			mockConn.EXPECT().LookupDomainByName(testDomainName).Return(mockDomain, nil)
+			mockDomain.EXPECT().Free()
+			mockDomain.EXPECT().FSFreeze(nil, uint32(0)).DoAndReturn(func([]string, uint32) error {
+				close(freezing)
+				<-saveRecorded
+				// Give the save the time to cross the freeze.
+				time.Sleep(50 * time.Millisecond)
+				frozen = true
+				return nil
+			})
+
+			freezeErr := make(chan error)
+			go func() { freezeErr <- manager.FreezeVMI(vmi, 0) }()
+			<-freezing
+			metadataCache.SavedState.Store(api.SavedStateMetadata{Operation: api.SavedStateOperationSave})
+			close(saveRecorded)
+			Expect(manager.WaitForThaw(vmi, time.Minute)).To(Succeed())
+			Expect(<-freezeErr).To(Succeed())
+		})
 	})
 
 	It("should unfreeze a VirtualMachineInstance", func() {

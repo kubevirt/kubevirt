@@ -303,6 +303,21 @@ func (l *Launcher) VirtualMachineMemoryDump(_ context.Context, request *cmdv1.Me
 	return &cmdv1.Response{Success: true}, nil
 }
 
+func (l *Launcher) SaveVirtualMachine(_ context.Context, request *cmdv1.SaveVirtualMachineRequest) (*cmdv1.Response, error) {
+	vmi, err := getVMIFromRequest(request.Vmi)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := l.domainManager.SaveVMI(vmi, request.SavePath); err != nil {
+		const saveVMIMessage = "save vmi state"
+		log.Log.Object(vmi).Reason(err).Error(logErrorPrefix + saveVMIMessage)
+		return nil, grpcstatus.Errorf(codes.Internal, grpcErrorPrefix+saveVMIMessage+": %s", getErrorMessage(err))
+	}
+
+	return &cmdv1.Response{Success: true}, nil
+}
+
 func (l *Launcher) FreezeVirtualMachine(_ context.Context, request *cmdv1.FreezeRequest) (*cmdv1.Response, error) {
 	vmi, err := getVMIFromRequest(request.Vmi)
 	if err != nil {

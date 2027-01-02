@@ -14,6 +14,7 @@ pkg/handler-launcher-com/cmd/info
 pkg/handler-launcher-com/cmd/v1
 pkg/handler-launcher-com/notify/info
 pkg/handler-launcher-com/notify/v1
+pkg/hibernation
 pkg/hooks/v1alpha1
 pkg/hooks/v1alpha2
 pkg/hooks/v1alpha3

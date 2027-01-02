@@ -903,6 +903,7 @@ func (c *VirtualMachineController) updateVMIStatusFromDomain(vmi *v1.VirtualMach
 	}
 	c.updateGuestInfoFromDomain(vmi, domain)
 	c.updateVolumeStatusesFromDomain(vmi, domain)
+	updateSavedStateFromDomain(vmi, domain)
 	c.updateFSFreezeStatus(vmi, domain)
 	updateBackupStatus(vmi, domain)
 	c.updateMachineType(vmi, domain)
@@ -1812,7 +1813,7 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 	}
 
 	var errorTolerantFeaturesError []error
-	readyToProceed, err := c.handleVMIState(vmi, cgroupManager, &errorTolerantFeaturesError)
+	readyToProceed, err := c.handleVMIState(vmi, domain, cgroupManager, &errorTolerantFeaturesError)
 	if err != nil {
 		return err
 	}
@@ -1854,9 +1855,9 @@ func (c *VirtualMachineController) vmUpdateHelperDefault(vmi *v1.VirtualMachineI
 }
 
 // handleVMIState: Decides whether to call handleRunningVMI or handleStartingVMI based on the VMI's state.
-func (c *VirtualMachineController) handleVMIState(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error) (bool, error) {
+func (c *VirtualMachineController) handleVMIState(vmi *v1.VirtualMachineInstance, domain *api.Domain, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error) (bool, error) {
 	if vmi.IsRunning() {
-		return true, c.handleRunningVMI(vmi, cgroupManager, errorTolerantFeaturesError)
+		return true, c.handleRunningVMI(vmi, domain, cgroupManager, errorTolerantFeaturesError)
 	} else if !vmi.IsFinal() {
 		return c.handleStartingVMI(vmi, cgroupManager)
 	}
@@ -1864,7 +1865,7 @@ func (c *VirtualMachineController) handleVMIState(vmi *v1.VirtualMachineInstance
 }
 
 // handleRunningVMI contains the logic specifically for running VMs (hotplugging in running state, metrics, network updates)
-func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error) error {
+func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstance, domain *api.Domain, cgroupManager cgroup.Manager, errorTolerantFeaturesError *[]error) error {
 	if err := c.hotplugSriovInterfaces(vmi); err != nil {
 		c.logger.Object(vmi).Error(err.Error())
 	}
@@ -1882,6 +1883,10 @@ func (c *VirtualMachineController) handleRunningVMI(vmi *v1.VirtualMachineInstan
 	}
 
 	if err := c.getMemoryDump(vmi); err != nil {
+		return err
+	}
+
+	if err := c.saveState(vmi, domain); err != nil {
 		return err
 	}
 
@@ -1942,8 +1947,11 @@ func (c *VirtualMachineController) handleStartingVMI(
 	}
 
 	// The scratch volume is hotplugged after the VMI is created. The domain must
-	// not start on the base images its overlays still shadow
-	if snapshotoverlay.AwaitingRecoveryScratch(vmi) || !c.hotplugVolumesReady(vmi) {
+	// not start on the base images its overlays still shadow. A VMI resuming
+	// from a saved state commits to the restore once its source is mounted,
+	// in the same status update as the mount, and starts once that is persisted.
+	restoreReady := c.restoreReady(vmi)
+	if snapshotoverlay.AwaitingRecoveryScratch(vmi) || !c.hotplugVolumesReady(vmi) || !restoreReady {
 		c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
 		return false, nil
 	}
@@ -2204,6 +2212,9 @@ func isACPIEnabled(vmi *v1.VirtualMachineInstance, domain *api.Domain) bool {
 }
 
 func (c *VirtualMachineController) calculateVmPhaseForStatusReason(domain *api.Domain, vmi *v1.VirtualMachineInstance) (v1.VirtualMachineInstancePhase, error) {
+	if restoreFailed(vmi, domain) {
+		return v1.Failed, nil
+	}
 
 	if domain == nil {
 		if vmi.IsMigrationTarget() && vmi.Status.MigrationState != nil && vmi.Status.MigrationState.Failed {

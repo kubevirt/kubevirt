@@ -29,6 +29,7 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/hibernation"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
@@ -475,8 +476,15 @@ func getUtilityVolumeMap(utilityVolumes []v1.UtilityVolume) map[string]v1.Utilit
 	return utilityVolumeMap
 }
 
+// ValidateUtilityVolumesNotPresentOnCreation rejects a VMI created with
+// utility volumes. The only exception is the volume of the saved state it
+// resumes from, which is hot plugged while its launcher pod starts.
 func ValidateUtilityVolumesNotPresentOnCreation(field *field.Path, spec *v1.VirtualMachineInstanceSpec) []metav1.StatusCause {
 	var causes []metav1.StatusCause
+
+	if len(spec.UtilityVolumes) == 1 && hibernation.IsSourceVolumeOf(spec.UtilityVolumes[0], spec.SavedStateSource) {
+		return nil
+	}
 
 	if spec.UtilityVolumes != nil {
 		causes = append(causes, metav1.StatusCause{

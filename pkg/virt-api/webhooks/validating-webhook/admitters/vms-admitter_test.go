@@ -305,6 +305,19 @@ var _ = Describe("Validating VM Admitter", func() {
 		Expect(resp.Allowed).To(BeTrue())
 	})
 
+	It("should reject a saved state source in the template", func() {
+		enableFeatureGate(featuregate.VMHibernation, featuregate.UtilityVolumesGate)
+		DeferCleanup(disableFeatureGates)
+		vmi := api.NewMinimalVMI("testvmi")
+		vmi.Spec.SavedStateSource = &v1.SavedStateSource{ClaimName: "state", FileName: "domain-0123456789ab.save"}
+		causes := ValidateVirtualMachineSpec(k8sfield.NewPath("spec"), &v1.VirtualMachineSpec{
+			RunStrategy: pointer.P(v1.RunStrategyAlways),
+			Template:    &v1.VirtualMachineInstanceTemplateSpec{Spec: vmi.Spec},
+		}, config, false)
+		Expect(causes).To(HaveLen(1))
+		Expect(causes[0].Field).To(Equal("spec.template.spec.savedStateSource"))
+	})
+
 	It("should accept valid vmi spec", func() {
 		vmi := api.NewMinimalVMI("testvmi")
 		vmi.Spec.Domain.Devices.Disks = append(vmi.Spec.Domain.Devices.Disks, v1.Disk{

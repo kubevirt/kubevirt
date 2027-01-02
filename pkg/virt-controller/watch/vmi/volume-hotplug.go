@@ -34,9 +34,14 @@ import (
 	cdiv1 "kubevirt.io/containerized-data-importer-api/pkg/apis/core/v1beta1"
 
 	"kubevirt.io/kubevirt/pkg/controller"
+	"kubevirt.io/kubevirt/pkg/hibernation"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
 	"kubevirt.io/kubevirt/pkg/virt-controller/watch/common"
 )
+
+// savedStateRecheckInterval is how often a VMI that may not resume from its
+// saved state (yet) is looked at again.
+const savedStateRecheckInterval = 2 * time.Second
 
 func needsHandleHotplug(hotplugVolumes []*v1.Volume, hotplugAttachmentPods []*k8sv1.Pod) bool {
 	if len(hotplugAttachmentPods) > 1 {
@@ -284,6 +289,25 @@ func (c *Controller) handleHotplugVolumes(hotplugVolumes []*v1.Volume, hotplugAt
 			// Volume not ready, skip until it is.
 			logger.V(3).Infof("Skipping hotplugged volume: %s, not ready", volume.Name)
 			continue
+		}
+		if volume.Name == hibernation.SourceVolumeName && vmi.Spec.SavedStateSource != nil && vmi.Status.SavedState == nil &&
+			findAttachmentPodByVolumeName(volume.Name, hotplugAttachmentPods) == nil {
+			// The disks can be replaced until the launcher pod uses them.
+			// virt-handler does not resume the state without its volume.
+			if virtLauncherPod.Status.Phase != k8sv1.PodRunning {
+				continue
+			}
+			mayResume, err := hibernation.MayResume(c.clientset, vmi)
+			if err != nil {
+				readinessErrs = append(readinessErrs, fmt.Errorf("unable to check whether the VMI may resume from the saved state: %w", err))
+				continue
+			}
+			if !mayResume {
+				logger.V(3).Info("Not attaching the saved state: the VM does not record the VMI as resuming from it, or the disks changed")
+				// A status update of the VM does not wake up this controller.
+				c.Queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), savedStateRecheckInterval)
+				continue
+			}
 		}
 		readyHotplugVolumes = append(readyHotplugVolumes, volume)
 	}
