@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+	"k8s.io/apiserver/pkg/storage/names"
 	"k8s.io/client-go/tools/cache"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -165,21 +166,38 @@ func (c *gpuInfoCache) vmisInNamespace(namespace string) []*v1.VirtualMachineIns
 // resolveVMIName returns the name of the VMI owning the given virt-launcher
 // pod, by recomputing each node-local VMI's expected pod-name prefix from
 // vmi.Name (the value KubeVirt uses to build the pod's GenerateName) and
-// validating the trailing GenerateName suffix. Returns "" when no VMI matches.
+// validating the trailing GenerateName suffix. Returns "" when no VMI matches,
+// or when more than one VMI matches because their truncated prefixes are equal.
 func resolveVMIName(namespace, podName string, vmis []*v1.VirtualMachineInstance) string {
+	vmiName := ""
 	for _, vmi := range vmis {
 		if vmi.Namespace != namespace {
 			continue
 		}
-		prefix := "virt-launcher-" + vmi.Name + "-"
+		prefix := launcherPodNamePrefix(vmi.Name)
 		if !strings.HasPrefix(podName, prefix) {
 			continue
 		}
 		if launcherPodSuffix.MatchString(podName[len(prefix):]) {
-			return vmi.Name
+			if vmiName != "" {
+				return ""
+			}
+			vmiName = vmi.Name
 		}
 	}
-	return ""
+	return vmiName
+}
+
+// launcherPodNamePrefix returns the part of the launcher pod name that comes
+// before the random suffix. The API server cuts a GenerateName longer than
+// names.MaxGeneratedNameLength, so for long VMI names the prefix loses the end
+// of the name and the trailing hyphen.
+func launcherPodNamePrefix(vmiName string) string {
+	prefix := "virt-launcher-" + vmiName + "-"
+	if len(prefix) > names.MaxGeneratedNameLength {
+		prefix = prefix[:names.MaxGeneratedNameLength]
+	}
+	return prefix
 }
 
 func collectCallback() []operatormetrics.CollectorResult {

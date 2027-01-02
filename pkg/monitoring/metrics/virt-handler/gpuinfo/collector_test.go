@@ -19,10 +19,12 @@
 package gpuinfo
 
 import (
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apiserver/pkg/storage/names"
 
 	v1 "kubevirt.io/api/core/v1"
 )
@@ -123,6 +125,27 @@ var _ = Describe("GPU Info Collector", func() {
 			vmis := []*v1.VirtualMachineInstance{newVMI("test-ns", "my-vmi", "")}
 			Expect(resolveVMIName("test-ns", "virt-launcher-other-abc12", vmis)).To(BeEmpty())
 			Expect(resolveVMIName("other-ns", "virt-launcher-my-vmi-abc12", vmis)).To(BeEmpty())
+		})
+
+		DescribeTable("matches long VMI names after the API server cuts the generated pod name",
+			func(nameLength int) {
+				vmiName := strings.Repeat("a", nameLength)
+				podName := names.SimpleNameGenerator.GenerateName("virt-launcher-" + vmiName + "-")
+				vmis := []*v1.VirtualMachineInstance{newVMI("test-ns", vmiName, "")}
+				Expect(resolveVMIName("test-ns", podName, vmis)).To(Equal(vmiName))
+			},
+			Entry("longest name that keeps the full prefix", 43),
+			Entry("name that loses the trailing hyphen", 44),
+			Entry("name of 63 characters", 63),
+			Entry("name of 100 characters", 100),
+		)
+
+		It("returns empty string when two long VMI names share the cut prefix", func() {
+			first := strings.Repeat("a", 60) + "-one"
+			second := strings.Repeat("a", 60) + "-two"
+			podName := names.SimpleNameGenerator.GenerateName("virt-launcher-" + first + "-")
+			vmis := []*v1.VirtualMachineInstance{newVMI("test-ns", first, ""), newVMI("test-ns", second, "")}
+			Expect(resolveVMIName("test-ns", podName, vmis)).To(BeEmpty())
 		})
 
 		It("returns empty string when the pod suffix is not a valid launcher suffix", func() {
