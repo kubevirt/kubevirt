@@ -685,6 +685,9 @@ func (ctrl *VMSnapshotController) createVolumeSnapshot(
 	volumeSnapshotClass, err := ctrl.getVolumeSnapshotClassName(*sc)
 	if err != nil || volumeSnapshotClass == "" {
 		log.Log.Warningf("Couldn't find VolumeSnapshotClass for %s", *sc)
+		if err == nil {
+			err = fmt.Errorf("no VolumeSnapshotClass found for StorageClass %s", *sc)
+		}
 		return nil, err
 	}
 
