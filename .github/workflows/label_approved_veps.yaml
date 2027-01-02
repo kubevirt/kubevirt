@@ -8,6 +8,13 @@ permissions:
   contents: read
   issues: write
 
+# Serialize runs for the same PR: a retried label removal from an older run
+# must not undo a label decision made from a newer PR body. Cancellation is
+# disabled so every run finishes its writes before the next one reads state.
+concurrency:
+  group: label-approved-veps-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   check-vep:
     runs-on: ubuntu-latest
