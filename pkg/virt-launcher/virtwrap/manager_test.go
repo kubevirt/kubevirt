@@ -5883,3 +5883,41 @@ var _ = Describe("VMState layout normalization", func() {
 		})
 	})
 })
+
+var _ = Describe("metadata of a tagged GPU", func() {
+	build := func(vmi *v1.VirtualMachineInstance, alias, source string) ([]cloudinit.DeviceData, error) {
+		dom := cli.NewMockVirDomain(gomock.NewController(GinkgoT()))
+		dom.EXPECT().GetXMLDesc(gomock.Any()).Return(`<domain><devices><hostdev mode="subsystem" type="pci">
+<source><address `+source+`/></source><alias name="ua-`+alias+`"/>
+<address type="pci" domain="0x0000" bus="0x01" slot="0x00" function="0x0"/></hostdev></devices></domain>`, nil)
+		return (&LibvirtDomainManager{}).buildDevicesMetadata(vmi, dom)
+	}
+	newVMI := func() *v1.VirtualMachineInstance {
+		return &v1.VirtualMachineInstance{Spec: v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{CPU: &v1.CPU{}}}}
+	}
+
+	DescribeTable("should include a tagged GPU", func(alias string) {
+		vmi := newVMI()
+		vmi.Spec.Domain.Devices.GPUs = []v1.GPU{{Name: "gpu1", DeviceName: "x/y", Tag: "t"}}
+		data, err := build(vmi, alias, `domain="0x0000" bus="0x81" slot="0x00" function="0x0"`)
+		Expect(err).ToNot(HaveOccurred())
+		// The address is the one in the guest (bus 01), not the one on the host (bus 81).
+		Expect(data).To(ConsistOf(cloudinit.DeviceData{
+			Type:    cloudinit.HostDevMetadataType,
+			Bus:     "pci",
+			Address: "0000:01:00.0",
+			Tags:    []string{"t"},
+		}))
+	},
+		Entry("from a device plugin", "gpu-gpu1"),
+		Entry("from DRA", "dra-gpu-gpu1"),
+	)
+
+	It("should not take a host device for a GPU of the same name", func() {
+		vmi := newVMI()
+		vmi.Spec.Domain.Devices.GPUs = []v1.GPU{{Name: "hostdevice-dev1", DeviceName: "x/y", Tag: "t"}}
+		data, err := build(vmi, "hostdevice-dev1", `domain="0x0000" bus="0x81" slot="0x00" function="0x0"`)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(data).To(BeEmpty())
+	})
+})
