@@ -257,6 +257,7 @@ type VMStats struct {
 	GuestNetworkGetInterfaces string
 	GuestGetMemoryBlocks      string
 	GuestGetDevices           string
+	GuestGetBootTime          string
 
 	Errors map[string]string `json:",omitempty"`
 }
@@ -282,4 +283,5 @@ const (
 	GuestNetworkGetInterfacesKey = "guest-network-get-interfaces"
 	GuestGetMemoryBlocksKey      = "guest-get-memory-blocks"
 	GuestGetDevicesKey           = "guest-get-devices"
+	GuestGetBootTimeKey          = "guest-get-boot-time"
 )
