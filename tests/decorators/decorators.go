@@ -21,9 +21,10 @@ var (
 
 	/* HW */
 
-	GPU    = Label("GPU")
-	VGPU   = Label("VGPU")
-	DRAGPU = Label("DRA-GPU")
+	GPU        = Label("GPU")
+	VGPU       = Label("VGPU")
+	DRAGPU     = Label("DRA-GPU")
+	DRAVFIOGPU = Label("DRA-VFIO-GPU")
 	// DRACEX is CEX AP-queue passthrough via Kubernetes DRA.
 	// These tests require s390x and the CEX DRA driver; see TARGET sig-compute-dra-cex.
 	DRACEX          = Label("DRA-CEX")

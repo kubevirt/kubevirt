@@ -41,6 +41,7 @@ KUBEVIRT_WITH_SRIOV=${KUBEVIRT_WITH_SRIOV:-false}
 KUBEVIRT_WITH_VGPU_MDEV=${KUBEVIRT_WITH_VGPU_MDEV:-false}
 KUBEVIRT_USE_FAKE_VFIO=${KUBEVIRT_USE_FAKE_VFIO:-false}
 KUBEVIRT_USE_DRA_CPU=${KUBEVIRT_USE_DRA_CPU:-false}
+KUBEVIRT_USE_DRA_VFIO_GPU=${KUBEVIRT_USE_DRA_VFIO_GPU:-false}
 KUBEVIRT_DEPLOY_CDI=${KUBEVIRT_DEPLOY_CDI:-false}
 KUBEVIRT_DEPLOY_AAQ=${KUBEVIRT_DEPLOY_AAQ:-false}
 KUBEVIRT_CUSTOM_AAQ_VERSION=${KUBEVIRT_CUSTOM_AAQ_VERSION}
@@ -52,6 +53,7 @@ KUBVIRT_WITH_CNAO_SKIP_CONFIG=${KUBVIRT_WITH_CNAO_SKIP_CONFIG:-false}
 
 export KUBEVIRT_PROVIDER
 export KUBEVIRT_MEMORY_SIZE
+export KUBEVIRT_USE_DRA_VFIO_GPU
 
 # If on a developer setup, expose ocp on 8443, so that the openshift web console can be used (the port is important because of auth redirects)
 # http and https ports are accessed by testing framework and should not be randomized

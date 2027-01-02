@@ -167,6 +167,10 @@ case "$TARGET" in
   *sig-compute-dra-cex*)
     export KUBEVIRT_PROVIDER=${TARGET/-sig-compute-dra-cex/}
     ;;
+  *sig-compute-dra-vfio-gpu*)
+    export KUBEVIRT_PROVIDER=${TARGET/-sig-compute-dra-vfio-gpu/}
+    export KUBEVIRT_USE_DRA_VFIO_GPU=true
+    ;;
   *sig-compute-dra-gpu*)
     export KUBEVIRT_PROVIDER=${TARGET/-sig-compute-dra-gpu/}
     export KUBEVIRT_USE_FAKE_VFIO=true
@@ -283,7 +287,7 @@ set_lane_push_targets() {
     sig-compute-conformance)
       export PUSH_TARGETS="${BASE_PUSH_TARGETS} alpine-container-disk-demo alpine-ext-kernel-boot-demo alpine-with-test-tooling-container-disk disks-images-provider fedora-with-test-tooling-container-disk virt-exportproxy"
       ;;
-    sig-compute-dra-gpu)
+    sig-compute-dra-gpu|sig-compute-dra-vfio-gpu)
       export PUSH_TARGETS="${BASE_PUSH_TARGETS} alpine-container-disk-demo disks-images-provider virt-exportproxy"
       ;;
     sig-network-with-dnc)
@@ -315,7 +319,7 @@ if [ ! -d "kubevirtci/cluster-up/cluster/$KUBEVIRT_PROVIDER" ]; then
   exit 1
 fi
 
-if [[ $TARGET =~ vgpu.* ]]; then
+if [[ $TARGET =~ vgpu.* || $TARGET =~ sig-compute-dra-vfio-gpu ]]; then
   export KUBEVIRT_NUM_NODES=1
 else
   export KUBEVIRT_NUM_NODES=${KUBEVIRT_NUM_NODES:-2}
@@ -704,7 +708,7 @@ if [[ -z ${KUBEVIRT_E2E_FOCUS} && -z ${KUBEVIRT_E2E_SKIP} && -z ${label_filter} 
     label_filter='(sig-compute-migrations && !(GPU,VGPU)) && !(SEV, SEVES, secure-execution)'
   elif [[ $TARGET =~ sig-compute-serial ]]; then
     export KUBEVIRT_E2E_PARALLEL=false
-    label_filter='((sig-compute && Serial) && !(GPU,DRA-GPU,DRA-CPU,DRA-CEX,sig-compute-migrations) && !(SEV, SEVES, secure-execution))'
+    label_filter='((sig-compute && Serial) && !(GPU,DRA-GPU,DRA-VFIO-GPU,DRA-CPU,DRA-CEX,sig-compute-migrations) && !(SEV, SEVES, secure-execution))'
     if [[ "${KUBEVIRT_WITH_VGPU_MDEV}" != "true" ]]; then
       add_to_label_filter '(!VGPU)' '&&'
     fi
@@ -715,13 +719,16 @@ if [[ -z ${KUBEVIRT_E2E_FOCUS} && -z ${KUBEVIRT_E2E_SKIP} && -z ${label_filter} 
   elif [[ $TARGET =~ sig-compute-dra-cex ]]; then
     export KUBEVIRT_E2E_PARALLEL=false
     label_filter='(DRA-CEX)'
+  elif [[ $TARGET =~ sig-compute-dra-vfio-gpu ]]; then
+    export KUBEVIRT_E2E_PARALLEL=false
+    label_filter='(DRA-VFIO-GPU)'
   elif [[ $TARGET =~ sig-compute-dra-gpu ]]; then
     export KUBEVIRT_E2E_PARALLEL=false
     label_filter='(DRA-GPU)'
   elif [[ $TARGET =~ sig-compute-dra-cpu ]]; then
     label_filter='(DRA-CPU)'
   elif [[ $TARGET =~ sig-compute ]]; then
-    label_filter='(sig-compute && !(GPU,VGPU,sig-compute-migrations,sig-storage,DRA-GPU,DRA-CPU,DRA-CEX) && !(SEV, SEVES, secure-execution))'
+    label_filter='(sig-compute && !(GPU,VGPU,sig-compute-migrations,sig-storage,DRA-GPU,DRA-VFIO-GPU,DRA-CPU,DRA-CEX) && !(SEV, SEVES, secure-execution))'
   elif [[ $TARGET =~ sig-monitoring ]]; then
     label_filter='(sig-monitoring)'
   elif [[ $TARGET =~ sig-operator ]]; then
