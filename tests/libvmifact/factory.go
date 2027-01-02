@@ -51,6 +51,25 @@ func NewFedora(opts ...libvmi.Option) *kvirtv1.VirtualMachineInstance {
 	return libvmi.New(opts...)
 }
 
+// NewKernelBootFedora uses the matching kernel, initramfs and root disk from
+// the Fedora test-tooling image.
+func NewKernelBootFedora(opts ...libvmi.Option) *kvirtv1.VirtualMachineInstance {
+	console := "ttyS0"
+	if isARM64() {
+		console = "ttyAMA0"
+	} else if isS390X() {
+		console = "ttysclp0"
+	}
+	kernelOpts := []libvmi.Option{
+		libvmi.WithKernelBoot(
+			cd.ContainerDiskFor(cd.ContainerDiskFedoraTestTooling),
+			"/boot/vmlinuz", "/boot/initramfs",
+			"console="+console+" root=LABEL=fedora rootflags=subvol=root ro net.ifnames=0 biosdevname=0",
+		),
+	}
+	return NewFedora(append(kernelOpts, opts...)...)
+}
+
 // NewCirros instantiates a new CirrOS based VMI configuration.
 //
 // Deprecated: Use NewAlpine or NewAlpineWithTestTooling instead.
