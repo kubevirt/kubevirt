@@ -20,6 +20,7 @@
 package compute
 
 import (
+	"errors"
 	"fmt"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -28,12 +29,12 @@ import (
 )
 
 type WatchdogDomainConfigurator struct {
-	architecture string
+	model string
 }
 
-func NewWatchdogDomainConfigurator(architecture string) WatchdogDomainConfigurator {
+func NewWatchdogDomainConfigurator(model string) WatchdogDomainConfigurator {
 	return WatchdogDomainConfigurator{
-		architecture: architecture,
+		model: model,
 	}
 }
 
@@ -42,43 +43,25 @@ func (w WatchdogDomainConfigurator) Configure(vmi *v1.VirtualMachineInstance, do
 	if vmiWatchdog == nil {
 		return nil
 	}
-
-	var newWatchdogDevice api.Watchdog
-
-	switch w.architecture {
-	case "amd64":
-		if vmiWatchdog.I6300ESB == nil {
-			return fmt.Errorf("watchdog %s can't be mapped, no watchdog type specified", vmiWatchdog.Name)
-		}
-
-		newWatchdogDevice = newWatchdog(
-			vmiWatchdog.Name,
-			"i6300esb",
-			string(vmiWatchdog.I6300ESB.Action),
-		)
-	case "arm64":
-		return fmt.Errorf("watchdog is not supported on architecture ARM64")
-	case "s390x":
-		if vmiWatchdog.Diag288 == nil {
-			return fmt.Errorf("watchdog %s can't be mapped, no watchdog type specified", vmiWatchdog.Name)
-		}
-
-		newWatchdogDevice = newWatchdog(
-			vmiWatchdog.Name,
-			"diag288",
-			string(vmiWatchdog.Diag288.Action),
-		)
+	if w.model == "" {
+		return errors.New("watchdog is not supported on this architecture")
 	}
 
-	domain.Spec.Devices.Watchdogs = append(domain.Spec.Devices.Watchdogs, newWatchdogDevice)
+	var action v1.WatchdogAction
+	switch {
+	case w.model == "i6300esb" && vmiWatchdog.I6300ESB != nil:
+		action = vmiWatchdog.I6300ESB.Action
+	case w.model == "diag288" && vmiWatchdog.Diag288 != nil:
+		action = vmiWatchdog.Diag288.Action
+	default:
+		return fmt.Errorf("watchdog %q requires type %q", vmiWatchdog.Name, w.model)
+	}
+
+	domain.Spec.Devices.Watchdogs = append(domain.Spec.Devices.Watchdogs, api.Watchdog{
+		Alias:  api.NewUserDefinedAlias(vmiWatchdog.Name),
+		Model:  w.model,
+		Action: string(action),
+	})
 
 	return nil
-}
-
-func newWatchdog(name, model, action string) api.Watchdog {
-	return api.Watchdog{
-		Alias:  api.NewUserDefinedAlias(name),
-		Model:  model,
-		Action: action,
-	}
 }
