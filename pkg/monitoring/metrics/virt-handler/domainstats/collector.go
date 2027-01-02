@@ -34,14 +34,12 @@ const (
 )
 
 var (
+	// CPU, memory, vCPU, storage, and per-direction network series are exported
+	// by the observability controller. Keep node CPU affinity and the
+	// deprecated aggregate traffic counter, which that controller does not publish.
 	domainStatsResourceMetrics = []resourceMetrics{
-		memoryMetrics{},
-		cpuMetrics{},
-		vcpuMetrics{},
-		blockMetrics{},
 		networkMetrics{},
 		cpuAffinityMetrics{},
-		filesystemMetrics{},
 	}
 
 	Collector = operatormetrics.Collector{

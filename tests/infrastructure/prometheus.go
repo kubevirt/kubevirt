@@ -110,7 +110,7 @@ var _ = Describe("[sig-monitoring][rfe_id:3187][crit:medium][vendor:cnv-qe@redha
 		*/
 
 		By("creating a VMI in a user defined namespace")
-		vmi := libvmifact.NewGuestless()
+		vmi := libvmifact.NewGuestless(libnet.WithMasqueradeNetworking())
 		vmi.Namespace = testsuite.GetTestNamespace(vmi)
 		startVMI(vmi)
 
@@ -120,7 +120,7 @@ var _ = Describe("[sig-monitoring][rfe_id:3187][crit:medium][vendor:cnv-qe@redha
 			"name":      vmi.Name,
 		}
 		libmonitoring.WaitForMetricValueWithLabelsToBe(
-			virtClient, "kubevirt_vmi_memory_resident_bytes", labels, 0, ">=", 0,
+			virtClient, "kubevirt_vmi_network_traffic_bytes_total", labels, 0, ">=", 0,
 		)
 	})
 })
@@ -143,6 +143,7 @@ var _ = Describe(SIGSerial("[rfe_id:3187][crit:medium][vendor:cnv-qe@redhat.com]
 		// block device?
 		options := []libvmi.Option{
 			libvmi.WithEmptyDisk("testdisk", v1.VirtIO, resource.MustParse("1G")),
+			libnet.WithMasqueradeNetworking(),
 		}
 
 		if preferredNodeName != "" {
@@ -300,40 +301,6 @@ var _ = Describe(SIGSerial("[rfe_id:3187][crit:medium][vendor:cnv-qe@redhat.com]
 		}
 	})
 
-	DescribeTable("should include the storage metrics for a running VM", func(metricName, operator string) {
-		By("Checking the collected metrics")
-		for _, vmi := range preparedVMIs {
-			for _, vol := range vmi.Spec.Volumes {
-				Eventually(func(g Gomega) {
-					metricsPayload, err := libmonitoring.GetKubevirtVMMetrics(pod)
-					g.Expect(err).ToNot(HaveOccurred(), "should scrape the metrics endpoint")
-
-					fetcher := metricsutil.NewMetricsFetcher("")
-					fetcher.AddNameFilter(metricName)
-					fetcher.AddLabelFilter("name", vmi.Name, "drive", vol.Name)
-
-					metrics, err := fetcher.LoadMetrics(metricsPayload)
-					g.Expect(err).ToNot(HaveOccurred(), "should load metrics without error")
-
-					results := metrics[metricName]
-					g.Expect(results).ToNot(BeEmpty(), "Expected to find metric for VMI %s and disk %s", vmi.Name, vol.Name)
-
-					GinkgoLogr.Info("Metric value", "value", results[0].Value)
-					g.Expect(results[0].Value).To(BeNumerically(operator, 0.0))
-				}, 15*time.Second, 2*time.Second).Should(Succeed())
-			}
-		}
-	},
-		Entry("[test_id:4142] storage flush requests metric", "kubevirt_vmi_storage_flush_requests_total", ">="),
-		Entry("[test_id:4142] time spent on cache flushing metric", "kubevirt_vmi_storage_flush_times_seconds_total", ">="),
-		Entry("[test_id:4142] I/O read operations metric", "kubevirt_vmi_storage_iops_read_total", ">="),
-		Entry("[test_id:4142] I/O write operations metric", "kubevirt_vmi_storage_iops_write_total", ">="),
-		Entry("[test_id:4142] storage read operation time metric", "kubevirt_vmi_storage_read_times_seconds_total", ">="),
-		Entry("[test_id:4142] storage read traffic in bytes metric", "kubevirt_vmi_storage_read_traffic_bytes_total", ">="),
-		Entry("[test_id:4142] storage write operation time metric", "kubevirt_vmi_storage_write_times_seconds_total", ">="),
-		Entry("[test_id:4142] storage write traffic in bytes metric", "kubevirt_vmi_storage_write_traffic_bytes_total", ">="),
-	)
-
 	DescribeTable("should include metrics for a running VM", func(metricSubstring, operator string) {
 		Eventually(func(g Gomega) {
 			metricsPayload, err := libmonitoring.GetKubevirtVMMetrics(pod)
@@ -354,17 +321,13 @@ var _ = Describe(SIGSerial("[rfe_id:3187][crit:medium][vendor:cnv-qe@redhat.com]
 		}, 15*time.Second, 2*time.Second).Should(Succeed())
 	},
 		Entry("[test_id:4143] network metrics", "kubevirt_vmi_network_", ">="),
-		Entry("[test_id:4144] memory metrics", "kubevirt_vmi_memory", ">="),
-		Entry("[test_id:4553] vcpu wait", "kubevirt_vmi_vcpu_wait", "=="),
-		Entry("[test_id:4554] vcpu seconds", "kubevirt_vmi_vcpu_seconds_total", ">="),
-		Entry("[test_id:4556] vmi unused memory", "kubevirt_vmi_memory_unused_bytes", ">="),
 	)
 
 	It("[test_id:4147]should include kubernetes labels to VMI metrics", func() {
 		metricsPayload := scrapeVMMetrics(pod)
 
 		fetcher := metricsutil.NewMetricsFetcher("")
-		fetcher.AddNameFilter("kubevirt_vmi_vcpu_seconds_total")
+		fetcher.AddNameFilter("kubevirt_vmi_network_traffic_bytes_total")
 
 		metrics, err := fetcher.LoadMetrics(metricsPayload)
 		Expect(err).ToNot(HaveOccurred())
@@ -383,34 +346,6 @@ var _ = Describe(SIGSerial("[rfe_id:3187][crit:medium][vendor:cnv-qe@redhat.com]
 			}
 		}
 		Expect(containK8sLabel).To(BeTrue())
-	})
-
-	// explicit test swap metrics as test_id:4144 doesn't catch if they are missing
-	It("[test_id:4555]should include swap metrics", func() {
-		metricsPayload := scrapeVMMetrics(pod)
-
-		fetcher := metricsutil.NewMetricsFetcher("")
-		fetcher.AddNameFilter("kubevirt_vmi_memory_swap_")
-
-		metrics, err := fetcher.LoadMetrics(metricsPayload)
-		Expect(err).ToNot(HaveOccurred())
-		Expect(metrics).ToNot(BeEmpty(), "Expected at least one metric to be collected")
-
-		var in, out bool
-		for metricName := range metrics {
-			if in && out {
-				break
-			}
-			if strings.Contains(metricName, "swap_in") {
-				in = true
-			}
-			if strings.Contains(metricName, "swap_out") {
-				out = true
-			}
-		}
-
-		Expect(in).To(BeTrue())
-		Expect(out).To(BeTrue())
 	})
 }))
 

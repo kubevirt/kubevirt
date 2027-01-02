@@ -70,14 +70,8 @@ var _ = Describe("network metrics", func() {
 			crs := networkMetrics{}.Collect(vmiReport)
 			Expect(crs).To(ContainElement(testing.GomegaContainsCollectorResultMatcher(metric, expectedValue)))
 		},
-			Entry("kubevirt_vmi_network_receive_bytes_total", networkReceiveBytes, 1.0),
-			Entry("kubevirt_vmi_network_transmit_bytes_total", networkTransmitBytes, 2.0),
-			Entry("kubevirt_vmi_network_receive_packets_total", networkReceivePackets, 3.0),
-			Entry("kubevirt_vmi_network_transmit_packets_total", networkTransmitPackets, 4.0),
-			Entry("kubevirt_vmi_network_receive_errors_total", networkReceiveErrors, 5.0),
-			Entry("kubevirt_vmi_network_transmit_errors_total", networkTransmitErrors, 6.0),
-			Entry("kubevirt_vmi_network_receive_packets_dropped_total", networkReceivePacketsDropped, 7.0),
-			Entry("kubevirt_vmi_network_transmit_packets_dropped_total", networkTransmitPacketsDropped, 8.0),
+			Entry("kubevirt_vmi_network_traffic_bytes_total rx", networkTrafficBytesDeprecated, 1.0),
+			Entry("kubevirt_vmi_network_traffic_bytes_total tx", networkTrafficBytesDeprecated, 2.0),
 		)
 
 		It("result should be empty if stat not populated or set is false", func() {

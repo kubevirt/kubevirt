@@ -49,18 +49,22 @@ var _ = Describe("domain stats collector", func() {
 		vmiStats := []*VirtualMachineInstanceStats{
 			{
 				DomainStats: &stats.DomainStats{
-					Memory: &stats.DomainStatsMemory{
-						RSSSet: true,
-						RSS:    1,
-					},
+					Net: []stats.DomainStatsNet{{
+						NameSet:    true,
+						Name:       "vnet0",
+						RxBytesSet: true,
+						RxBytes:    1,
+					}},
 				},
 			},
 			{
 				DomainStats: &stats.DomainStats{
-					Memory: &stats.DomainStatsMemory{
-						RSSSet: true,
-						RSS:    2,
-					},
+					Net: []stats.DomainStatsNet{{
+						NameSet:    true,
+						Name:       "vnet0",
+						RxBytesSet: true,
+						RxBytes:    2,
+					}},
 				},
 			},
 		}
@@ -72,8 +76,8 @@ var _ = Describe("domain stats collector", func() {
 			}
 			crs := execDomainStatsCollector(concCollector, vmis)
 			Expect(crs).To(HaveLen(2))
-			Expect(crs).To(ContainElement(testing.GomegaContainsCollectorResultMatcher(memoryResident, kibibytesToBytes(1))))
-			Expect(crs).To(ContainElement(testing.GomegaContainsCollectorResultMatcher(memoryResident, kibibytesToBytes(2))))
+			Expect(crs).To(ContainElement(testing.GomegaContainsCollectorResultMatcher(networkTrafficBytesDeprecated, 1)))
+			Expect(crs).To(ContainElement(testing.GomegaContainsCollectorResultMatcher(networkTrafficBytesDeprecated, 2)))
 		})
 	})
 })
