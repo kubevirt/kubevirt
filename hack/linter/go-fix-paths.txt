@@ -1,5 +1,6 @@
-pkg/apimachinery/wait
-pkg/certificates/bootstrap
+pkg/apimachinery
+pkg/certificates
+pkg/checkpoint
 pkg/cloud-init
 pkg/config
 pkg/downwardmetrics

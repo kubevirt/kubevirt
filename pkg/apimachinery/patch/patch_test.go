@@ -35,7 +35,7 @@ var _ = Describe("PatchSet", func() {
 			`[{"op":"remove","path":"/abcd"}]`)))
 	})
 
-	DescribeTable("should generate correct patch add operation", func(v interface{}, expected string) {
+	DescribeTable("should generate correct patch add operation", func(v any, expected string) {
 		Expect(patch.New(patch.WithAdd("/abcd", v)).GeneratePayload()).To(Equal([]byte(
 			fmt.Sprintf(`[{"op":"add","path":"/abcd","value":%s}]`, expected),
 		)))
@@ -44,7 +44,7 @@ var _ = Describe("PatchSet", func() {
 		Entry("with nil value", nil, `null`),
 	)
 
-	DescribeTable("should generate correct patch replace operation", func(v interface{}, expected string) {
+	DescribeTable("should generate correct patch replace operation", func(v any, expected string) {
 		Expect(patch.New(patch.WithReplace("/abcd", v)).GeneratePayload()).To(Equal([]byte(
 			fmt.Sprintf(`[{"op":"replace","path":"/abcd","value":%s}]`, expected),
 		)))
@@ -53,7 +53,7 @@ var _ = Describe("PatchSet", func() {
 		Entry("with nil value", nil, `null`),
 	)
 
-	DescribeTable("should generate correct patch test operation", func(v interface{}, expected string) {
+	DescribeTable("should generate correct patch test operation", func(v any, expected string) {
 		Expect(patch.New(patch.WithTest("/abcd", v)).GeneratePayload()).To(Equal([]byte(
 			fmt.Sprintf(`[{"op":"test","path":"/abcd","value":%s}]`, expected),
 		)))

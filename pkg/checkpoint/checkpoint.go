@@ -27,9 +27,9 @@ import (
 type CheckpointManager interface {
 	// Retrieves checkpoint for given key. The value needs to be pointer to struct.
 	// os.ErrNotExist is returned if there is no checkpoint for given key.
-	Get(key string, value interface{}) error
+	Get(key string, value any) error
 	// Stores checkpoint for given key. The value needs to be pointer to struct.
-	Store(key string, value interface{}) error
+	Store(key string, value any) error
 	// os.ErrNotExist is returned if there is no checkpoint for given key.
 	Delete(key string) error
 }
