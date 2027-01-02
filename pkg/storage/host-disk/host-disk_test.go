@@ -45,5 +45,13 @@ var _ = Describe("HostDisk", func() {
 				Size: 64 << 20,
 			}}))
 		})
+
+		It("should round up a capacity that is not a whole number of bytes", func() {
+			vmi := libvmi.New(libvmi.WithHostDiskAndCapacity("create", "/data/create/my.img", v1.HostDiskExistsOrCreate, "1.1Gi"))
+
+			images := hostdisk.Images(vmi)
+			Expect(images).To(HaveLen(1))
+			Expect(images[0].Size).To(Equal(int64(1181116007)))
+		})
 	})
 })

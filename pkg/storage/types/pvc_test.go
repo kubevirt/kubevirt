@@ -23,8 +23,11 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	kubev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
+
+	virtv1 "kubevirt.io/api/core/v1"
 )
 
 var _ = Describe("PVC type test", func() {
@@ -98,4 +101,15 @@ var _ = Describe("PVC type test", func() {
 		})
 	})
 
+	DescribeTable("GetDiskCapacity should return the smaller of request and capacity", func(request, capacity string, expected int64) {
+		size := GetDiskCapacity(&virtv1.PersistentVolumeClaimInfo{
+			Requests: kubev1.ResourceList{kubev1.ResourceStorage: resource.MustParse(request)},
+			Capacity: kubev1.ResourceList{kubev1.ResourceStorage: resource.MustParse(capacity)},
+		})
+		Expect(size).To(HaveValue(Equal(expected)))
+	},
+		Entry("with whole bytes", "1Gi", "2Gi", int64(1073741824)),
+		Entry("with a request that is not a whole number of bytes", "1.1Gi", "2Gi", int64(1181116007)),
+		Entry("with a capacity that is not a whole number of bytes", "2Gi", "1.1Gi", int64(1181116007)),
+	)
 })

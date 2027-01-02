@@ -97,6 +97,13 @@ var _ = Describe("Creator", func() {
 			Expect(imagePath(images[2])).NotTo(BeAnExistingFile())
 		})
 
+		It("should not leave an empty image behind if the size is 0", func() {
+			img := image("volume1", 0)
+
+			Expect(creator.Create(libvmi.New(), []Image{img})).To(MatchError(ContainSubstring("greater than 0")))
+			Expect(imagePath(img)).NotTo(BeAnExistingFile())
+		})
+
 		It("should not subtract reserve if there is enough space for the requested size", func() {
 			img := image("volume1", size64Mi)
 
