@@ -72,9 +72,10 @@ func ImageBackedPVCImages(vmi *v1.VirtualMachineInstance) ([]Image, error) {
 			return nil, err
 		}
 		images = append(images, Image{
-			Dir:  volumepath.FilesystemDir(volume.Name),
-			Name: volumepath.FilesystemImageName,
-			Size: size,
+			Dir:         volumepath.FilesystemDir(volume.Name),
+			Name:        volumepath.FilesystemImageName,
+			Size:        size,
+			Preallocate: info.Preallocated,
 		})
 	}
 	return images, nil
