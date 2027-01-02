@@ -43,7 +43,7 @@ export IMAGE_PREFIX=''
 export IMAGE_PREFIX_ALT=''
 source hack/config-default.sh
 
-GINKGO_TESTS_IMAGE="${GINKGO_TESTS_IMAGE-quay.io/kubevirtci/ginkgo-tests:v20260708-fc5fb56}"
+GINKGO_TESTS_IMAGE="${GINKGO_TESTS_IMAGE-quay.io/kubevirtci/ginkgo-tests:v202611101645-0f94693}"
 
 export TIMESTAMP=${TIMESTAMP:-1}
 
@@ -68,6 +68,8 @@ usage: [NUM_TESTS=x] \
         NEW_TESTS            the json file containing the (textual) names of the
                              tests to run, according to what is shown in the
                              junit.xml file
+                             environment selection uses a companion file named
+                             <file_name>-labels.json when available
         TARGET_COMMIT_RANGE  the commit id to use when fetching the changed
                              test files
                              note: leaving TARGET_COMMIT_RANGE empty only works
@@ -109,7 +111,8 @@ function new_tests() {
         changed "${target_commit_range[@]}" \
         -p /kubevirt \
         -t tests/ \
-        -o /tmp/changed-tests.json > /dev/null 2>&1
+        -o /tmp/changed-tests.json \
+        -l /tmp/changed-tests-labels.json > /dev/null 2>&1
 
     echo "${tmp_dir}/changed-tests.json"
 }
@@ -131,6 +134,55 @@ function should_skip_test_run_due_to_too_many_tests() {
     tests_total_for_all_runs_estimate=$((tests_to_run_estimate * NUM_TESTS))
     echo -e "Estimates:\ttests_total_estimate: $tests_total_estimate\ttests_total_for_all_runs_estimate: $tests_total_for_all_runs_estimate"
     [ "$tests_total_for_all_runs_estimate" -gt $tests_total_estimate ]
+}
+
+function detect_environment_profile() {
+    local labels_file="$1"
+
+    if [[ ! -f "$labels_file" ]] || [[ ! -s "$labels_file" ]]; then
+        echo "base"
+        return
+    fi
+
+    local all_labels
+    all_labels=$(jq -r '[.[].labels[]?] | unique | .[]' "$labels_file") || return
+
+    if [[ -z "$all_labels" ]]; then
+        echo "base"
+        return
+    fi
+
+    local has_network=false
+    local has_vgpu=false
+    local has_dra_gpu=false
+    local has_dra_cpu=false
+    local label
+
+    while IFS= read -r label; do
+        case "$label" in
+            SRIOV|Multus|DRA-Network|in-place-hotplug-NICs|Istio)
+                has_network=true ;;
+            VGPU)
+                has_vgpu=true ;;
+            GPU|DRA-GPU)
+                has_dra_gpu=true ;;
+            DRA-CPU)
+                has_dra_cpu=true ;;
+        esac
+    done <<< "$all_labels"
+
+    # Select one environment; labels incompatible with it are filtered out below.
+    if $has_network; then
+        echo "network"
+    elif $has_vgpu; then
+        echo "vgpu"
+    elif $has_dra_gpu; then
+        echo "dra-gpu"
+    elif $has_dra_cpu; then
+        echo "dra-cpu"
+    else
+        echo "base"
+    fi
 }
 
 ginkgo_params=''
@@ -176,6 +228,10 @@ if [[ -z "${NEW_TESTS}" ]]; then
     exit 0
 fi
 
+LABELS_FILE="${NEW_TESTS%.json}-labels.json"
+ENVIRONMENT_PROFILE=$(detect_environment_profile "${LABELS_FILE}")
+echo "Environment profile: ${ENVIRONMENT_PROFILE}"
+
 tests_changed=$(jq '. | length' "${NEW_TESTS}")
 echo "Tests changed: ${tests_changed}"
 if ((tests_changed == 0)); then
@@ -198,9 +254,19 @@ if [[ -n ${PROW_JOB_ID:-} && ${JOB_TYPE} == "batch" ]]; then
   ginkgo_params="$ginkgo_params --fail-fast"
 fi
 
-# for some tests we need three nodes aka two nodes with cpu manager installed
-# TODO: check whether no test with label `RequiresTwoWorkerNodesWithCPUManager` is present, in that case use two nodes
-KUBEVIRT_NUM_NODES=3
+# SR-IOV migration and hotplug need two workers with configured VFs.
+# Preserve the previous node count when test labels are unavailable.
+if [[ ! -s "${LABELS_FILE}" ]]; then
+    KUBEVIRT_NUM_NODES=3
+elif jq -e '[.[].labels[]? | select(
+    . == "SRIOV" or
+    . == "requires-two-worker-nodes-with-cpu-manager" or
+    . == "requires-three-schedulable-nodes"
+)] | length > 0' "${LABELS_FILE}" > /dev/null 2>&1; then
+    KUBEVIRT_NUM_NODES=3
+else
+    KUBEVIRT_NUM_NODES=2
+fi
 
 trap '{ ret=$?; make cluster-down || true; exit $ret; }' EXIT SIGINT SIGTERM
 
@@ -252,15 +318,61 @@ add_feature_gate() {
 add_feature_gate "Plugins"
 add_feature_gate "OCIExport"
 
+case "$ENVIRONMENT_PROFILE" in
+  network)
+    export KUBEVIRT_WITH_DYN_NET_CTRL=true
+    export KUBEVIRT_DEPLOY_ISTIO=true
+    export KUBEVIRT_SECONDARY_IFACES_TO_IP=eth1
+    export KUBEVIRT_DEPLOY_NET_DRA_DRIVER=true
+    export KUBEVIRT_WITH_SRIOV=true
+    export KUBEVIRT_FUNC_TEST_SUITE_ARGS="${KUBEVIRT_FUNC_TEST_SUITE_ARGS:-} -emulated-sriov=true"
+    ;;
+  vgpu)
+    # The vGPU and fake VFIO setups use incompatible fake_pci modules.
+    export KUBEVIRT_WITH_VGPU_MDEV=true
+    export KUBEVIRT_FUNC_TEST_SUITE_ARGS="${KUBEVIRT_FUNC_TEST_SUITE_ARGS:-} -emulated-vgpu-mdev=true"
+    ;;
+  dra-gpu)
+    export KUBEVIRT_USE_FAKE_VFIO=true
+    export DRA_DRIVER_PROFILE=vfio-gpu
+    export FAKE_PCI_DEVICES=8
+    export DRA_DRIVER_NAME="vfio-gpu.example.com"
+    add_feature_gate "GPUsWithDRA"
+    ;;
+  dra-cpu)
+    export KUBEVIRT_USE_DRA_CPU=true
+    export KUBEVIRT_NUM_NUMA_NODES=2
+    export KUBEVIRT_NUM_VCPU=12
+    add_feature_gate "CPUsWithDRA"
+    ;;
+esac
+
 label_filter="${KUBEVIRT_LABEL_FILTER:-}"
 
-# skip certain tests on flake lane
-add_to_label_filter "(!(SRIOV,Multus,Windows,GPU,VGPU,in-place-hotplug-NICs,DRA-GPU,DRA-Network,DRA-CPU))" "&&"
+case "$ENVIRONMENT_PROFILE" in
+  network)
+    add_to_label_filter '(!(Windows,GPU,VGPU,DRA-GPU,DRA-CPU,migration-based-hotplug-NICs))' '&&'
+    ;;
+  vgpu)
+    add_to_label_filter '(!(SRIOV,Multus,Windows,GPU,in-place-hotplug-NICs,DRA-GPU,DRA-Network,DRA-CPU))' '&&'
+    add_to_label_filter '(!Istio)' '&&'
+    ;;
+  dra-gpu)
+    add_to_label_filter '(!(SRIOV,Multus,Windows,VGPU,in-place-hotplug-NICs,DRA-Network,DRA-CPU))' '&&'
+    add_to_label_filter '(!Istio)' '&&'
+    ;;
+  dra-cpu)
+    add_to_label_filter '(!(SRIOV,Multus,Windows,GPU,VGPU,in-place-hotplug-NICs,DRA-GPU,DRA-Network))' '&&'
+    add_to_label_filter '(!Istio)' '&&'
+    ;;
+  *)
+    add_to_label_filter '(!(SRIOV,Multus,Windows,GPU,VGPU,in-place-hotplug-NICs,DRA-GPU,DRA-Network,DRA-CPU))' '&&'
+    add_to_label_filter '(!Istio)' '&&'
+    ;;
+esac
 
 add_to_label_filter '(!QUARANTINE)' '&&'
 add_to_label_filter '(!no-flake-check)' '&&'
-# check-tests-for-flake does not support Istio tests, remove this filtering once it does.
-add_to_label_filter '(!Istio)' '&&'
 add_to_label_filter '(!requireHugepages1Gi)' '&&'
 add_to_label_filter '(!USB)' '&&'
 add_to_label_filter '(!requires-arm64)' '&&'
