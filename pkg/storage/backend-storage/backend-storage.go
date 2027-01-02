@@ -44,9 +44,8 @@ import (
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
 	storagetypes "kubevirt.io/kubevirt/pkg/storage/types"
-	"kubevirt.io/kubevirt/pkg/tpm"
-	"kubevirt.io/kubevirt/pkg/util"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/vmitrait"
 )
 
 const (
@@ -63,7 +62,7 @@ const (
 var ErrVMStatePVCNotFound = fmt.Errorf("virtualMachineState source PVC not found")
 
 func HasDeclarativeVMState(vmiSpec *corev1.VirtualMachineInstanceSpec) bool {
-	return util.HasDeclarativeVMStateSpec(vmiSpec)
+	return vmitrait.HasDeclarativeVMStateSpec(vmiSpec)
 }
 
 // ownerUIDForVMI returns the owning VM's UID, or the VMI's own UID for a standalone VMI with no owner.
@@ -389,7 +388,7 @@ func IsBackendStorageNeeded(obj interface{}) bool {
 			return false
 		}
 		return HasDeclarativeVMState(&obj.Spec.Template.Spec) ||
-			tpm.HasPersistentDevice(&obj.Spec.Template.Spec) ||
+			vmitrait.HasPersistentTPMDevice(&obj.Spec.Template.Spec) ||
 			HasPersistentEFI(&obj.Spec.Template.Spec) ||
 			cbt.HasCBTStateEnabled(obj.Status.ChangedBlockTracking)
 	case *snapshotv1.VirtualMachine:
@@ -398,11 +397,11 @@ func IsBackendStorageNeeded(obj interface{}) bool {
 		}
 		// CBT alone doesn't require backend storage restoration for snapshot VMs
 		return HasDeclarativeVMState(&obj.Spec.Template.Spec) ||
-			tpm.HasPersistentDevice(&obj.Spec.Template.Spec) ||
+			vmitrait.HasPersistentTPMDevice(&obj.Spec.Template.Spec) ||
 			HasPersistentEFI(&obj.Spec.Template.Spec)
 	case *corev1.VirtualMachineInstance:
 		return HasDeclarativeVMState(&obj.Spec) ||
-			tpm.HasPersistentDevice(&obj.Spec) ||
+			vmitrait.HasPersistentTPMDevice(&obj.Spec) ||
 			HasPersistentEFI(&obj.Spec) ||
 			cbt.HasCBTStateEnabled(obj.Status.ChangedBlockTracking)
 	default:
