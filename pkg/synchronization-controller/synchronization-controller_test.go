@@ -987,6 +987,72 @@ var _ = Describe("VMI status synchronization controller", func() {
 				Expect(err).ToNot(HaveOccurred())
 				verifyTarget(controller, targetVMI, localTCPConn.Addr().String())
 			})
+
+			It("clears SourceState/TargetState on the source after pushing a finished failure", func() {
+				now := metav1.Now()
+				sourceVMI.Status.MigrationState.Failed = true
+				sourceVMI.Status.MigrationState.Completed = true
+				sourceVMI.Status.MigrationState.EndTimestamp = &now
+				sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
+					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
+						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
+						MigrationUID: sourceTestMigrationUID,
+					},
+				}
+				sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
+					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
+						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
+						MigrationUID: targetTestMigrationUID,
+					},
+				}
+				_, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(sourceVMI.Namespace).Update(context.TODO(), sourceVMI, metav1.UpdateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(controller.vmiInformer.GetStore().Update(sourceVMI)).To(Succeed())
+
+				err = controller.handleSourceState(context.TODO(), sourceVMI.DeepCopy(), sourceMigration)
+				Expect(err).ToNot(HaveOccurred())
+
+				updatedSource, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(sourceVMI.Namespace).Get(context.TODO(), sourceVMI.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updatedSource.Status.MigrationState.SourceState).To(BeNil())
+				Expect(updatedSource.Status.MigrationState.TargetState).To(BeNil())
+				Expect(updatedSource.Status.MigrationState.Failed).To(BeTrue())
+				Expect(updatedSource.Status.MigrationState.EndTimestamp).ToNot(BeNil())
+
+				updatedTarget, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(targetVMI.Namespace).Get(context.TODO(), targetVMI.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updatedTarget.Status.MigrationState.EndTimestamp).ToNot(BeNil(), "peer must receive EndTimestamp before source clears")
+			})
+
+			It("clears SourceState/TargetState when failed and no peer connection remains", func() {
+				now := metav1.Now()
+				sourceMigration.Status.Phase = virtv1.MigrationFailed
+				sourceVMI.Status.MigrationState.Failed = true
+				sourceVMI.Status.MigrationState.Completed = true
+				sourceVMI.Status.MigrationState.EndTimestamp = &now
+				sourceVMI.Status.MigrationState.SourceState = &virtv1.VirtualMachineInstanceMigrationSourceState{
+					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
+						SyncAddress:  pointer.P(localTCPConn.Addr().String()),
+						MigrationUID: sourceTestMigrationUID,
+					},
+				}
+				// No TargetState SyncAddress -> no outbound connection.
+				sourceVMI.Status.MigrationState.TargetState = &virtv1.VirtualMachineInstanceMigrationTargetState{
+					VirtualMachineInstanceCommonMigrationState: virtv1.VirtualMachineInstanceCommonMigrationState{
+						MigrationUID: targetTestMigrationUID,
+					},
+				}
+				_, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(sourceVMI.Namespace).Update(context.TODO(), sourceVMI, metav1.UpdateOptions{})
+				Expect(err).ToNot(HaveOccurred())
+
+				err = controller.handleSourceState(context.TODO(), sourceVMI.DeepCopy(), sourceMigration)
+				Expect(err).ToNot(HaveOccurred())
+
+				updatedSource, err := virtfakeClient.KubevirtV1().VirtualMachineInstances(sourceVMI.Namespace).Get(context.TODO(), sourceVMI.Name, metav1.GetOptions{})
+				Expect(err).ToNot(HaveOccurred())
+				Expect(updatedSource.Status.MigrationState.SourceState).To(BeNil())
+				Expect(updatedSource.Status.MigrationState.TargetState).To(BeNil())
+			})
 		})
 
 		Context("handleTargetState", func() {
