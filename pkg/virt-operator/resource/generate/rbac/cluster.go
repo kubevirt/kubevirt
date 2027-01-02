@@ -82,6 +82,7 @@ const (
 	apiVMInstancesConsole                   = "virtualmachineinstances/console"
 	apiVMInstancesVNC                       = "virtualmachineinstances/vnc"
 	apiVMInstancesVNCScreenshot             = "virtualmachineinstances/vnc/screenshot"
+	apiVMInstancesScreenshot                = "virtualmachineinstances/screenshot"
 	apiVMInstancesPortForward               = "virtualmachineinstances/portforward"
 	apiVMInstancesVSOCK                     = "virtualmachineinstances/vsock"
 	apiVMInstancesPause                     = "virtualmachineinstances/pause"
@@ -201,6 +202,7 @@ func newAdminClusterRole() *rbacv1.ClusterRole {
 					apiVMInstancesConsole,
 					apiVMInstancesVNC,
 					apiVMInstancesVNCScreenshot,
+					apiVMInstancesScreenshot,
 					apiVMInstancesPortForward,
 					apiVMInstancesVSOCK,
 					apiVMInstancesGuestOSInfo,
