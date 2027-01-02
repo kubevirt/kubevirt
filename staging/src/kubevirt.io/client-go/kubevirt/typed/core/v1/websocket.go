@@ -31,6 +31,9 @@ import (
 
 const (
 	WebsocketMessageBufferSize = 10240
+
+	// maxDatagramSize fits any UDP datagram. Copying with a smaller buffer truncates or splits datagrams.
+	maxDatagramSize = 65535
 )
 
 func NewUpgrader() *websocket.Upgrader {
@@ -59,11 +62,11 @@ func Copy(dst *websocket.Conn, src *websocket.Conn) (int64, error) {
 }
 
 func CopyFrom(dst io.Writer, src *websocket.Conn) (written int64, err error) {
-	return io.Copy(dst, &binaryReader{conn: src})
+	return io.CopyBuffer(dst, &binaryReader{conn: src}, make([]byte, maxDatagramSize))
 }
 
 func CopyTo(dst *websocket.Conn, src io.Reader) (written int64, err error) {
-	return io.Copy(&binaryWriter{conn: dst}, src)
+	return io.CopyBuffer(&binaryWriter{conn: dst}, src, make([]byte, maxDatagramSize))
 }
 
 type binaryWriter struct {
@@ -85,6 +88,8 @@ type binaryReader struct {
 	reader io.Reader
 }
 
+// Read fills p with a single message, so that one message stays one datagram on UDP connections.
+// The rest of a message that does not fit is returned by the next calls.
 func (s *binaryReader) Read(p []byte) (int, error) {
 	var msgType int
 	var err error
@@ -101,11 +106,11 @@ func (s *binaryReader) Read(p []byte) (int, error) {
 
 		switch msgType {
 		case websocket.BinaryMessage:
-			n, readErr := s.reader.Read(p)
+			n, readErr := io.ReadFull(s.reader, p)
 			err = readErr
 			if err != nil {
 				s.reader = nil
-				if err == io.EOF {
+				if err == io.EOF || err == io.ErrUnexpectedEOF {
 					if n == 0 {
 						continue
 					} else {
