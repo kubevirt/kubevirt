@@ -35,6 +35,8 @@ import (
 	"k8s.io/client-go/util/flowcontrol"
 
 	"kubevirt.io/client-go/kubecli"
+
+	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
 const (
@@ -44,6 +46,7 @@ const (
 
 	namespacedResourceAttributesMinParts  = 9
 	namespacedResourceBaseAttributesParts = 7
+	clusterResourceAttributesParts        = 5
 )
 
 var noAuthEndpoints = map[string]struct{}{
@@ -204,6 +207,10 @@ func (a *authorizor) generateAccessReview(req *restful.Request) (*authv1.Subject
 		if err := addNamespacedResourceBaseAttributes(pathSplit, req.Request.Method, r); err != nil {
 			return nil, err
 		}
+	} else if len(pathSplit) == clusterResourceAttributesParts {
+		if err := addClusterResourceAttributes(pathSplit, req.Request.Method, r); err != nil {
+			return nil, err
+		}
 	} else {
 		return nil, fmt.Errorf("unknown api endpoint: %s", req.Request.URL.Path)
 	}
@@ -274,6 +281,32 @@ func addNamespacedResourceBaseAttributes(pathSplit []string, requestMethod strin
 		Group:     group,
 		Version:   version,
 		Resource:  resource,
+	}
+
+	return nil
+}
+
+func addClusterResourceAttributes(pathSplit []string, requestMethod string, r *authv1.SubjectAccessReview) error {
+	// URL example
+	// /apis/subresources.kubevirt.io/v1/pod-eviction-validate
+	group := pathSplit[2]
+	version := pathSplit[3]
+	resource := pathSplit[4]
+
+	if resource != components.PodEvictionValidateResource {
+		return fmt.Errorf("unknown resource type %s", resource)
+	}
+
+	verb, err := mapHttpVerbToRbacVerb(requestMethod, "")
+	if err != nil {
+		return err
+	}
+
+	r.Spec.ResourceAttributes = &authv1.ResourceAttributes{
+		Verb:     verb,
+		Group:    group,
+		Version:  version,
+		Resource: resource,
 	}
 
 	return nil

@@ -506,7 +506,7 @@ func (r *Reconciler) Sync(queue workqueue.TypedRateLimitingInterface[string]) (b
 		return false, err
 	}
 
-	err = r.createOrUpdateComponentsWithCertificates(queue)
+	err = r.createOrUpdateComponentsWithCertificates(queue, apiDeploymentsRolledOver)
 	if err != nil {
 		return false, err
 	}

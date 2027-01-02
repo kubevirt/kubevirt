@@ -21,10 +21,10 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
-func (r *Reconciler) createOrUpdateValidatingWebhookConfigurations(caBundle []byte) error {
+func (r *Reconciler) createOrUpdateValidatingWebhookConfigurations(caBundle []byte, apiDeploymentsRolledOver bool) error {
 
 	for _, webhook := range r.targetStrategy.ValidatingWebhookConfigurations() {
-		err := r.createOrUpdateValidatingWebhookConfiguration(webhook, caBundle)
+		err := r.createOrUpdateValidatingWebhookConfiguration(webhook, caBundle, apiDeploymentsRolledOver)
 		if err != nil {
 			return err
 		}
@@ -161,7 +161,7 @@ func (r *Reconciler) createMutatingWebhookConfiguration(webhook *admissionregist
 	return
 }
 
-func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admissionregistrationv1.ValidatingWebhookConfiguration, caBundle []byte) error {
+func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admissionregistrationv1.ValidatingWebhookConfiguration, caBundle []byte, apiDeploymentsRolledOver bool) error {
 	version, imageRegistry, id := getTargetVersionRegistryID(r.kv)
 
 	webhook = webhook.DeepCopy()
@@ -190,6 +190,7 @@ func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admis
 	}
 
 	certsMatch := true
+	podEvictionTargetsMatch := true
 	if exists {
 		for _, wh := range cachedWebhook.Webhooks {
 			if !reflect.DeepEqual(wh.ClientConfig.CABundle, caBundle) {
@@ -197,6 +198,14 @@ func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admis
 				break
 			}
 		}
+
+		// The new virt-api serves the pod eviction webhooks on a different path. Keep the
+		// webhooks pointing at their current target until the new virt-api is rolled out,
+		// otherwise evictions fail while the old virt-api pods are still running.
+		if !apiDeploymentsRolledOver {
+			keepPodEvictionWebhookTargets(webhook, cachedWebhook)
+		}
+		podEvictionTargetsMatch = podEvictionWebhookTargetsMatch(webhook, cachedWebhook)
 	}
 
 	if !exists {
@@ -220,7 +229,7 @@ func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admis
 
 	resourcemerge.EnsureObjectMeta(modified, &existingCopy.ObjectMeta, webhook.ObjectMeta)
 	// there was no change to metadata, the generation was right
-	if !*modified && existingCopy.ObjectMeta.Generation == expectedGeneration && certsMatch {
+	if !*modified && existingCopy.ObjectMeta.Generation == expectedGeneration && certsMatch && podEvictionTargetsMatch {
 		log.Log.V(4).Infof("validatingwebhookconfiguration %v is up-to-date", webhook.GetName())
 		return nil
 	}
@@ -240,6 +249,52 @@ func (r *Reconciler) createOrUpdateValidatingWebhookConfiguration(webhook *admis
 	SetGeneration(&r.kv.Status.Generations, webhook)
 	log.Log.V(2).Infof("validatingwebhoookconfiguration %v updated", webhook.Name)
 
+	return nil
+}
+
+// keepPodEvictionWebhookTargets sets the target of the pod eviction webhooks in desired to
+// the target they currently have in the cluster.
+func keepPodEvictionWebhookTargets(desired, current *admissionregistrationv1.ValidatingWebhookConfiguration) {
+	for i := range desired.Webhooks {
+		wh := &desired.Webhooks[i]
+		if !components.IsPodEvictionWebhook(wh.Name) {
+			continue
+		}
+		if currentWh := findValidatingWebhook(current, wh.Name); currentWh != nil && currentWh.ClientConfig.Service != nil {
+			wh.ClientConfig.Service = currentWh.ClientConfig.Service.DeepCopy()
+		}
+	}
+}
+
+// podEvictionWebhookTargetsMatch reports whether the pod eviction webhooks in desired and
+// current point at the same service and path. The port is not compared because the API
+// server defaults it.
+func podEvictionWebhookTargetsMatch(desired, current *admissionregistrationv1.ValidatingWebhookConfiguration) bool {
+	for _, wh := range desired.Webhooks {
+		if !components.IsPodEvictionWebhook(wh.Name) {
+			continue
+		}
+		currentWh := findValidatingWebhook(current, wh.Name)
+		if currentWh == nil || !serviceTargetsMatch(wh.ClientConfig.Service, currentWh.ClientConfig.Service) {
+			return false
+		}
+	}
+	return true
+}
+
+func serviceTargetsMatch(a, b *admissionregistrationv1.ServiceReference) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Namespace == b.Namespace && a.Name == b.Name && reflect.DeepEqual(a.Path, b.Path)
+}
+
+func findValidatingWebhook(config *admissionregistrationv1.ValidatingWebhookConfiguration, name string) *admissionregistrationv1.ValidatingWebhook {
+	for i := range config.Webhooks {
+		if config.Webhooks[i].Name == name {
+			return &config.Webhooks[i]
+		}
+	}
 	return nil
 }
 

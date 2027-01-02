@@ -662,6 +662,21 @@ func (app *virtAPIApp) composeSubresources() {
 			Returns(http.StatusBadRequest, httpStatusBadRequestMessage, "").
 			Returns(http.StatusInternalServerError, httpStatusInternalServerError, ""))
 
+		// The pod eviction admission webhook is served as part of the aggregated API
+		// and not as a plain webhook endpoint, so that it is protected by the
+		// authorizer filter. kube-apiserver reaches it by calling itself (the webhook
+		// points at the kubernetes.default service) and proxying the request to us
+		// with its front-proxy client certificate. See components.PodEvictionValidatePath.
+		subws.Route(subws.POST(definitions.SubResourcePath(components.PodEvictionValidateResource)).
+			To(func(request *restful.Request, response *restful.Response) {
+				validating_webhook.ServePodEvictionInterceptor(response.ResponseWriter, request.Request, app.clusterConfig, app.virtClient, app.k8sClient)
+			}).
+			Consumes(restful.MIME_JSON).
+			Operation(version.Version+"PodEvictionValidate").
+			Doc("Admission webhook for pod evictions. Only meant to be called by kube-apiserver.").
+			Returns(http.StatusOK, "OK", "").
+			Returns(http.StatusUnauthorized, "Unauthorized", ""))
+
 		// Return empty api resource list.
 		// K8s expects to be able to retrieve a resource list for each aggregated
 		// app in order to discover what resources it provides. Without returning
@@ -1061,9 +1076,12 @@ func (app *virtAPIApp) registerValidatingWebhooks(informers *webhooks.Informers)
 	http.HandleFunc(components.StatusValidatePath, func(w http.ResponseWriter, r *http.Request) {
 		validating_webhook.ServeStatusValidation(w, r, app.clusterConfig, app.virtClient, informers, app.kubeVirtServiceAccounts)
 	})
-	http.HandleFunc(components.PodEvictionValidatePath, func(w http.ResponseWriter, r *http.Request) {
-		validating_webhook.ServePodEvictionInterceptor(w, r, app.clusterConfig, app.virtClient, app.k8sClient)
-	})
+	// The pod eviction webhooks are served through the aggregated API, see
+	// composeSubresources. The legacy path is only kept while a KubeVirt deployment is in
+	// progress, because during an upgrade virt-operator keeps the webhooks pointing at it
+	// until the new virt-api is rolled out.
+	// TODO: remove once upgrades from versions using the legacy path are no longer supported.
+	http.HandleFunc(components.LegacyPodEvictionValidatePath, app.serveLegacyPodEvictionValidation)
 	http.HandleFunc(components.MigrationPolicyCreateValidatePath, func(w http.ResponseWriter, r *http.Request) {
 		validating_webhook.ServeMigrationPolicies(w, r, app.clusterConfig)
 	})
@@ -1073,6 +1091,22 @@ func (app *virtAPIApp) registerValidatingWebhooks(informers *webhooks.Informers)
 	http.HandleFunc(components.PluginValidatePath, func(w http.ResponseWriter, r *http.Request) {
 		validating_webhook.ServePlugins(w, r, app.clusterConfig)
 	})
+}
+
+// serveLegacyPodEvictionValidation serves the pod eviction webhook on its legacy path,
+// only while a KubeVirt deployment is in progress.
+func (app *virtAPIApp) serveLegacyPodEvictionValidation(w http.ResponseWriter, r *http.Request) {
+	if !isKubeVirtDeploymentInProgress(app.clusterConfig.GetConfigFromKubeVirtCR()) {
+		http.NotFound(w, r)
+		return
+	}
+	validating_webhook.ServePodEvictionInterceptor(w, r, app.clusterConfig, app.virtClient, app.k8sClient)
+}
+
+// isKubeVirtDeploymentInProgress returns true while virt-operator has not finished
+// deploying the target KubeVirt version.
+func isKubeVirtDeploymentInProgress(kv *v1.KubeVirt) bool {
+	return kv != nil && kv.Status.TargetDeploymentID != kv.Status.ObservedDeploymentID
 }
 
 func (app *virtAPIApp) registerMutatingWebhook(informers *webhooks.Informers) {

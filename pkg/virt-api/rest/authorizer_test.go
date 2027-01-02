@@ -33,6 +33,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/testing"
+
+	"kubevirt.io/kubevirt/pkg/virt-operator/resource/generate/components"
 )
 
 var _ = Describe("Authorizer", func() {
@@ -191,6 +193,66 @@ var _ = Describe("Authorizer", func() {
 
 			})
 
+			Context("with cluster-scoped pod eviction admission resource", func() {
+				allowed := func(allowed bool) func(review *authv1.SubjectAccessReview) (*authv1.SubjectAccessReview, error) {
+					return func(sar *authv1.SubjectAccessReview) (*authv1.SubjectAccessReview, error) {
+						Expect(sar.Spec.User).To(Equal("user"))
+						Expect(sar.Spec.Groups).To(Equal([]string{"userGroup"}))
+						Expect(sar.Spec.NonResourceAttributes).To(BeNil())
+						Expect(sar.Spec.ResourceAttributes).ToNot(BeNil())
+						Expect(sar.Spec.ResourceAttributes.Namespace).To(BeEmpty())
+						Expect(sar.Spec.ResourceAttributes.Name).To(BeEmpty())
+						Expect(sar.Spec.ResourceAttributes.Subresource).To(BeEmpty())
+						Expect(sar.Spec.ResourceAttributes.Verb).To(Equal("create"))
+						Expect(sar.Spec.ResourceAttributes.Group).To(Equal("subresources.kubevirt.io"))
+						Expect(sar.Spec.ResourceAttributes.Version).To(Equal("v1"))
+						Expect(sar.Spec.ResourceAttributes.Resource).To(Equal(components.PodEvictionValidateResource))
+						sar.Status.Allowed = allowed
+						sar.Status.Reason = "just because"
+						return sar, nil
+					}
+				}
+
+				BeforeEach(func() {
+					req.Request.Method = http.MethodPost
+					req.Request.URL.Path = components.PodEvictionValidatePath
+				})
+
+				It("should reject unauthenticated user", func() {
+					req.Request.TLS = nil
+
+					result, reason, err := app.Authorize(req)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(result).To(BeFalse())
+					Expect(reason).To(Equal("request is not authenticated"))
+				})
+
+				It("should reject if auth check fails", func() {
+					allowedFn = func(sar *authv1.SubjectAccessReview) (*authv1.SubjectAccessReview, error) {
+						return nil, errors.New("internal error")
+					}
+
+					result, _, err := app.Authorize(req)
+					Expect(err).To(HaveOccurred())
+					Expect(result).To(BeFalse())
+				})
+
+				It("should reject unauthorized user", func() {
+					allowedFn = allowed(false)
+					result, reason, err := app.Authorize(req)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(result).To(BeFalse())
+					Expect(reason).To(Equal("just because"))
+				})
+
+				It("should allow authorized user", func() {
+					allowedFn = allowed(true)
+					result, _, err := app.Authorize(req)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(result).To(BeTrue())
+				})
+			})
+
 			DescribeTable("should allow all users for info endpoints", func(path string) {
 				req.Request.TLS = nil
 				req.Request.URL.Path = path
@@ -266,6 +328,7 @@ var _ = Describe("Authorizer", func() {
 				Entry("invalid resource type", "/apis/subresources.kubevirt.io/v1alpha3/namespaces/default/madeupresource/testvmi/console"),
 				Entry("unknown namespaced resource endpoint", "/apis/subresources.kubevirt.io/v1/namespaces/default/madethisup/testvmi/console"),
 				Entry("unknown namespaced base resource endpoint", "/apis/subresources.kubevirt.io/v1/namespaces/default/madethisup"),
+				Entry("unknown cluster-scoped resource endpoint", "/apis/subresources.kubevirt.io/v1/madethisup"),
 			)
 		})
 	})

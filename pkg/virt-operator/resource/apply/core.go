@@ -393,7 +393,7 @@ func (r *Reconciler) cleanupExternalCACerts(configMap *corev1.ConfigMap) error {
 	return nil
 }
 
-func (r *Reconciler) createOrUpdateComponentsWithCertificates(queue workqueue.TypedRateLimitingInterface[string]) error {
+func (r *Reconciler) createOrUpdateComponentsWithCertificates(queue workqueue.TypedRateLimitingInterface[string], apiDeploymentsRolledOver bool) error {
 	caDuration := GetCADuration(r.kv.Spec.CertificateRotationStrategy.SelfSigned)
 	caExportDuration := GetCADuration(r.kv.Spec.CertificateRotationStrategy.SelfSigned)
 	caRenewBefore := GetCARenewBefore(r.kv.Spec.CertificateRotationStrategy.SelfSigned)
@@ -439,7 +439,7 @@ func (r *Reconciler) createOrUpdateComponentsWithCertificates(queue workqueue.Ty
 	}
 
 	// create/update ValidatingWebhookConfiguration
-	err = r.createOrUpdateValidatingWebhookConfigurations(caBundle)
+	err = r.createOrUpdateValidatingWebhookConfigurations(caBundle, apiDeploymentsRolledOver)
 	if err != nil {
 		return err
 	}
