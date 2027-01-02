@@ -590,8 +590,10 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				srcDV, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
-			destDV := createBlankDV(virtClient, ns, size)
 			vm := createVMWithDV(srcDV, volName)
+			srcPVC, err := virtClient.CoreV1().PersistentVolumeClaims(ns).Get(context.Background(), srcDV.Name, metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred())
+			destDV := createBlankDV(virtClient, ns, getTargetPVCSizeWithOverhead(srcPVC.Status.Capacity.Storage().String()))
 			By("Update volumes")
 			updateVMWithDV(vm, volName, destDV.Name)
 			Eventually(func() string {
@@ -1205,10 +1207,17 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 					sc = testSc
 					volumeMode = k8sv1.PersistentVolumeFilesystem
 				}
+				dstSize := "2Gi"
+				// For block to filesystem, 2Gi may not fit the source, use its real size
+				if srcBlock && !dstBlock {
+					rootPVC, err := virtClient.CoreV1().PersistentVolumeClaims(ns).Get(context.Background(), rootDV.Name, metav1.GetOptions{})
+					Expect(err).ToNot(HaveOccurred())
+					dstSize = getTargetPVCSizeWithOverhead(rootPVC.Status.Capacity.Storage().String())
+				}
 				dvRootDst := libdv.NewDataVolume(
 					libdv.WithBlankImageSource(),
 					libdv.WithStorage(libdv.StorageWithStorageClass(sc),
-						libdv.StorageWithVolumeSize("2Gi"),
+						libdv.StorageWithVolumeSize(dstSize),
 						libdv.StorageWithVolumeMode(volumeMode),
 						libdv.StorageWithAccessMode(k8sv1.ReadWriteOnce),
 					),
@@ -1219,7 +1228,7 @@ var _ = Describe(SIG("Volumes update with migration", decorators.RequiresTwoSche
 				dvHpDst := libdv.NewDataVolume(
 					libdv.WithBlankImageSource(),
 					libdv.WithStorage(libdv.StorageWithStorageClass(sc),
-						libdv.StorageWithVolumeSize("2Gi"),
+						libdv.StorageWithVolumeSize(dstSize),
 						libdv.StorageWithVolumeMode(volumeMode),
 						libdv.StorageWithAccessMode(k8sv1.ReadWriteOnce),
 					),

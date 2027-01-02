@@ -367,7 +367,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 				context.Background(), snapshot, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
-			snapshot = libstorage.WaitSnapshotSucceeded(virtClient, vm.Namespace, snapshot.Name)
+			snapshot = libstorage.WaitSnapshotReady(virtClient, vm.Namespace, snapshot.Name)
 			Expect(snapshot.Status.CreationTime).ToNot(BeNil())
 
 			By("the VM never left Running")
@@ -395,7 +395,7 @@ var _ = Describe(SIG("External VMSnapshot", func() {
 				context.Background(), snapshot, metav1.CreateOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
-			snapshot = libstorage.WaitSnapshotSucceeded(virtClient, vm.Namespace, snapshot.Name)
+			snapshot = libstorage.WaitSnapshotReady(virtClient, vm.Namespace, snapshot.Name)
 
 			By("the guest still answers")
 			Expect(console.RunCommand(vmi, "echo alive", 20*time.Second)).To(Succeed())
