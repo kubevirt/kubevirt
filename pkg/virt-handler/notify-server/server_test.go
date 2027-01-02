@@ -22,6 +22,7 @@ package eventsserver_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -32,6 +33,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/peer"
 	grpcstatus "google.golang.org/grpc/status"
 
 	k8sv1 "k8s.io/api/core/v1"
@@ -47,6 +49,20 @@ import (
 	"kubevirt.io/kubevirt/pkg/virt-handler/notify-server/auth"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 )
+
+type errorStore struct {
+	cache.Store
+}
+
+func (s *errorStore) GetByKey(_ string) (any, bool, error) {
+	return nil, false, errors.New("store error")
+}
+
+func authenticatedContext(vmi *v1.VirtualMachineInstance) context.Context {
+	return peer.NewContext(context.Background(), &peer.Peer{
+		AuthInfo: auth.AuthInfo{Identity: auth.IdentityFromVMI(vmi)},
+	})
+}
 
 var _ = Describe("RunServer", func() {
 	const testWatchInterval = 100 * time.Millisecond
@@ -302,4 +318,181 @@ var _ = Describe("Client identity", func() {
 		Expect(grpcstatus.Code(err)).To(Equal(codes.Unavailable))
 		Consistently(eventChan, settling).ShouldNot(Receive())
 	})
+})
+
+var _ = Describe("HandleDomainEvent", func() {
+	var (
+		notifyServer *eventsserver.Notify
+		eventChan    chan watch.Event
+		ctx          context.Context
+		vmi          *v1.VirtualMachineInstance
+	)
+
+	BeforeEach(func() {
+		vmi = v1.NewVMIReferenceWithUUID(metav1.NamespaceDefault, "test-domain", "1234")
+		ctx = authenticatedContext(vmi)
+		eventChan = make(chan watch.Event, 10)
+		notifyServer = eventsserver.NewNotify(eventChan, nil, nil)
+	})
+
+	DescribeTable("should push the correct event type to the channel",
+		func(eventType string, expectedType watch.EventType) {
+			domain := api.NewMinimalDomainWithNS(vmi.Namespace, vmi.Name)
+			domain.UID = vmi.UID
+			domain.Spec.Metadata.KubeVirt.UID = vmi.UID
+			domainJSON, err := json.Marshal(domain)
+			Expect(err).ToNot(HaveOccurred())
+
+			resp, err := notifyServer.HandleDomainEvent(ctx, &notifyv1.DomainEventRequest{
+				DomainJSON: domainJSON,
+				EventType:  eventType,
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(resp.Success).To(BeTrue())
+
+			var ev watch.Event
+			Eventually(eventChan).Should(Receive(&ev))
+			Expect(ev.Type).To(Equal(expectedType))
+			Expect(ev.Object.(*api.Domain).Name).To(Equal("test-domain"))
+		},
+		Entry("Added", string(watch.Added), watch.Added),
+		Entry("Modified", string(watch.Modified), watch.Modified),
+		Entry("Deleted", string(watch.Deleted), watch.Deleted),
+	)
+
+	DescribeTable("should acknowledge events without forwarding them",
+		func(makeRequest func() *notifyv1.DomainEventRequest) {
+			resp, err := notifyServer.HandleDomainEvent(ctx, makeRequest())
+			Expect(err).ToNot(HaveOccurred())
+			Expect(resp.Success).To(BeTrue())
+			Expect(eventChan).ShouldNot(Receive())
+		},
+		Entry("Error event", func() *notifyv1.DomainEventRequest {
+			domain := &api.Domain{}
+			domainJSON, err := json.Marshal(domain)
+			Expect(err).ToNot(HaveOccurred())
+
+			k8sStatus := &metav1.Status{Message: "domain crashed"}
+			statusJSON, err := json.Marshal(k8sStatus)
+			Expect(err).ToNot(HaveOccurred())
+
+			return &notifyv1.DomainEventRequest{
+				DomainJSON: domainJSON,
+				StatusJSON: statusJSON,
+				EventType:  string(watch.Error),
+			}
+		}),
+		Entry("unknown event type", func() *notifyv1.DomainEventRequest {
+			return &notifyv1.DomainEventRequest{EventType: "UnknownType"}
+		}),
+	)
+
+	DescribeTable("should return a gRPC status error for invalid domain events",
+		func(makeRequest func() *notifyv1.DomainEventRequest, expectedCode codes.Code, expectedMessage string) {
+			resp, err := notifyServer.HandleDomainEvent(ctx, makeRequest())
+			Expect(resp).To(BeNil())
+			Expect(err).To(HaveOccurred())
+			st, ok := grpcstatus.FromError(err)
+			Expect(ok).To(BeTrue())
+			Expect(st.Code()).To(Equal(expectedCode))
+			Expect(st.Message()).To(ContainSubstring(expectedMessage))
+		},
+		Entry("invalid DomainJSON", func() *notifyv1.DomainEventRequest {
+			return &notifyv1.DomainEventRequest{
+				DomainJSON: []byte("not valid json"),
+				EventType:  string(watch.Added),
+			}
+		}, codes.InvalidArgument, "unmarshal domain json"),
+		Entry("invalid StatusJSON", func() *notifyv1.DomainEventRequest {
+			domain := &api.Domain{}
+			domainJSON, err := json.Marshal(domain)
+			Expect(err).ToNot(HaveOccurred())
+
+			return &notifyv1.DomainEventRequest{
+				DomainJSON: domainJSON,
+				StatusJSON: []byte("not valid json"),
+				EventType:  string(watch.Error),
+			}
+		}, codes.InvalidArgument, "unmarshal status json"),
+		Entry("added event with no domain identity", func() *notifyv1.DomainEventRequest {
+			return &notifyv1.DomainEventRequest{EventType: string(watch.Added)}
+		}, codes.PermissionDenied, "does not belong to client"),
+	)
+})
+
+var _ = Describe("HandleK8SEvent", func() {
+	const startedReason = "Started"
+
+	var (
+		notifyServer *eventsserver.Notify
+		ctx          context.Context
+		fakeRecorder *record.FakeRecorder
+		vmiStore     cache.Store
+		vmi          *v1.VirtualMachineInstance
+	)
+
+	BeforeEach(func() {
+		vmi = v1.NewVMIReferenceWithUUID("test-ns", "test-vmi", "test-uid-123")
+		ctx = authenticatedContext(vmi)
+		fakeRecorder = record.NewFakeRecorder(10)
+		vmiStore = cache.NewStore(cache.MetaNamespaceKeyFunc)
+		Expect(vmiStore.Add(vmi)).To(Succeed())
+		notifyServer = eventsserver.NewNotify(nil, fakeRecorder, vmiStore)
+	})
+
+	makeEventJSON := func() []byte {
+		event := k8sv1.Event{
+			InvolvedObject: k8sv1.ObjectReference{
+				Name:      vmi.Name,
+				Namespace: vmi.Namespace,
+				UID:       vmi.UID,
+			},
+			Type:    k8sv1.EventTypeNormal,
+			Reason:  startedReason,
+			Message: "VM started",
+		}
+		data, err := json.Marshal(event)
+		Expect(err).ToNot(HaveOccurred())
+		return data
+	}
+
+	It("should record event when VMI exists and UID matches", func() {
+		resp, err := notifyServer.HandleK8SEvent(ctx, &notifyv1.K8SEventRequest{
+			EventJSON: makeEventJSON(),
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resp.Success).To(BeTrue())
+		Eventually(fakeRecorder.Events).Should(Receive(ContainSubstring(startedReason)))
+	})
+
+	DescribeTable("should return a gRPC status error",
+		func(makeEvent func() []byte, expectedCode codes.Code, expectedMessage string) {
+			resp, err := notifyServer.HandleK8SEvent(ctx, &notifyv1.K8SEventRequest{
+				EventJSON: makeEvent(),
+			})
+			Expect(resp).To(BeNil())
+			Expect(err).To(HaveOccurred())
+			st, ok := grpcstatus.FromError(err)
+			Expect(ok).To(BeTrue())
+			Expect(st.Code()).To(Equal(expectedCode))
+			Expect(st.Message()).To(ContainSubstring(expectedMessage))
+		},
+		Entry("invalid EventJSON", func() []byte {
+			return []byte("not valid json")
+		}, codes.InvalidArgument, "unmarshal k8s event"),
+		Entry("VMI does not exist in store", func() []byte {
+			Expect(vmiStore.Delete(vmi)).To(Succeed())
+			return makeEventJSON()
+		}, codes.NotFound, "VMI not found"),
+		Entry("stored VMI UID does not match the client VMI UID", func() []byte {
+			replacement := vmi.DeepCopy()
+			replacement.UID = "replacement-uid"
+			Expect(vmiStore.Update(replacement)).To(Succeed())
+			return makeEventJSON()
+		}, codes.NotFound, "VMI not found"),
+		Entry("store returns an error", func() []byte {
+			notifyServer = eventsserver.NewNotify(nil, fakeRecorder, &errorStore{Store: vmiStore})
+			return makeEventJSON()
+		}, codes.Internal, "failed to get VMI"),
+	)
 })
