@@ -20,6 +20,7 @@
 package vm
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -776,12 +777,24 @@ func (c *createVM) configDriveVolumeSource() (*v1.VolumeSource, error) {
 	}, nil
 }
 
+// yamlScalar quotes value when YAML would otherwise read it as something else.
+func yamlScalar(value string) string {
+	out, err := yaml.Marshal(value)
+	scalar := strings.TrimSuffix(string(out), "\n")
+	if err != nil || strings.Contains(scalar, "\n") {
+		// folded or block style would need indentation, a JSON string is a valid one-line YAML scalar
+		quoted, _ := json.Marshal(value)
+		return string(quoted)
+	}
+	return scalar
+}
+
 func (c *createVM) buildCloudInitConfig() (string, error) {
 	var config strings.Builder
 	config.WriteString(cloudInitConfigHeader)
 
 	if c.user != "" {
-		config.WriteString("\nuser: " + c.user)
+		config.WriteString("\nuser: " + yamlScalar(c.user))
 	}
 
 	if c.passwordFile != "" {
@@ -790,7 +803,7 @@ func (c *createVM) buildCloudInitConfig() (string, error) {
 			return "", params.FlagErr(PasswordFileFlag, "%w", err)
 		}
 		if password := strings.TrimSpace(string(data)); password != "" {
-			fmt.Fprintf(&config, "\npassword: %s\nchpasswd: { expire: False }", password)
+			fmt.Fprintf(&config, "\npassword: %s\nchpasswd: { expire: False }", yamlScalar(password))
 		}
 	}
 
