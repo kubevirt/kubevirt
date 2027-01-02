@@ -1,6 +1,8 @@
 package components
 
 import (
+	"slices"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -125,5 +127,16 @@ var _ = Describe("Handler DaemonSet", func() {
 		Expect(kubeletMount).NotTo(BeNil(), "kubelet volume mount should exist")
 		Expect(kubeletMount.MountPropagation).NotTo(BeNil())
 		Expect(*kubeletMount.MountPropagation).To(Equal(corev1.MountPropagationHostToContainer))
+	})
+
+	It("should set TerminationGracePeriodSeconds with padding over graceful-shutdown-seconds", func() {
+		ds := NewHandlerDaemonSet(config, "", "", "")
+		Expect(ds.Spec.Template.Spec.TerminationGracePeriodSeconds).To(HaveValue(Equal(int64(330))))
+
+		args := ds.Spec.Template.Spec.Containers[0].Args
+		idx := slices.Index(args, "--graceful-shutdown-seconds")
+		Expect(idx).To(BeNumerically(">=", 0), "--graceful-shutdown-seconds flag should be set")
+		Expect(idx + 1).To(BeNumerically("<", len(args)))
+		Expect(args[idx+1]).To(Equal("315"))
 	})
 })

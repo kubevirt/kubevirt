@@ -208,7 +208,7 @@ func NewHandlerDaemonSet(config *operatorutil.KubeVirtDeploymentConfig, productN
 	// before SIG_KILL
 	podGracePeriod := int64(330)
 	handlerGracePeriod := podGracePeriod - 15
-	podTemplateSpec.Spec.TerminationGracePeriodSeconds = &podGracePeriod
+	pod.TerminationGracePeriodSeconds = &podGracePeriod
 
 	container := &pod.Containers[0]
 	container.Command = []string{
