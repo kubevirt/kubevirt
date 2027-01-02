@@ -586,8 +586,10 @@ var _ = Describe(SIG("VirtualMachineState", func() {
 			Expect(newVM.Spec.Template.Spec.VirtualMachineState.Source.Name).ToNot(Equal(originalPVCName))
 
 			By("Starting the restored VM and verifying the cloned state is intact")
-			newVM.Spec.RunStrategy = pointer.P(v1.RunStrategyAlways)
-			newVM, err = virtClient.VirtualMachine(newVM.Namespace).Update(context.Background(), newVM, metav1.UpdateOptions{})
+			patchData, err := patch.New(patch.WithReplace("/spec/runStrategy", v1.RunStrategyAlways)).GeneratePayload()
+			Expect(err).ToNot(HaveOccurred())
+
+			newVM, err = virtClient.VirtualMachine(newVM.Namespace).Patch(context.Background(), newVM.Name, types.JSONPatchType, patchData, metav1.PatchOptions{})
 			Expect(err).ToNot(HaveOccurred())
 			Eventually(matcher.ThisVM(newVM)).WithTimeout(360 * time.Second).WithPolling(time.Second).Should(matcher.BeReady())
 			newVMI, err := virtClient.VirtualMachineInstance(newVM.Namespace).Get(context.Background(), newVM.Name, metav1.GetOptions{})
