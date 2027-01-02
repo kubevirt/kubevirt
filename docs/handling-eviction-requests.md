@@ -54,15 +54,13 @@ In case the pod is not a `virt-launcher` or a `hp-volume-` pod - the eviction re
 | LiveMigrateIfPossible | False             | False                        | True                          | 200 - Eviction granted                           |
 | External              | True/False        | True                         | False                         | 429 - Eviction denied (evacuation was triggered) |
 
-The webhook will approve additional eviction requests on a virt-launcher pod owned by a VMI which had previously been marked for evacuation:
+The webhook denies additional eviction requests on a virt-launcher pod owned by a VMI which is already marked for evacuation:
 
-| Eviction Strategy     | Is VMI migratable | Does Webhook approve eviction | Webhook Response       |
-|-----------------------|-------------------|-------------------------------|------------------------|
-| LiveMigrate           | True              | True                          | 200 - Eviction granted |
-| LiveMigrateIfPossible | True              | True                          | 200 - Eviction granted |
-| External              | True/False        | True                          | 200 - Eviction granted |
-
-In these cases, a PDB will protect the virt-launcher pod (see explanation bellow).
+| Eviction Strategy     | Is VMI migratable | Does Webhook approve eviction | Webhook Response                   |
+|-----------------------|-------------------|-------------------------------|------------------------------------|
+| LiveMigrate           | True              | False                         | 429 - Eviction denied (evacuation in progress) |
+| LiveMigrateIfPossible | True              | False                         | 429 - Eviction denied (evacuation in progress) |
+| External              | True/False        | False                         | 429 - Eviction denied (evacuation in progress) |
 
 > **Note**  
 > Since the webhook intercepts all eviction requests in the cluster, it is configured to be [ignored](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/#failure-policy) in case kube-api fails to get a response from it.
@@ -103,11 +101,11 @@ The eviction request's initiator will observe one of the following responses:
 
 For additional requests on virt-launcher pods owned by a VMI which had previously been marked for evacuation:
 
-| Eviction Strategy     | Is VMI migratable | Does Webhook approve eviction | Does PDB allow eviction | Final Response                |
-|-----------------------|-------------------|-------------------------------|-------------------------|-------------------------------|
-| LiveMigrate           | True              | True                          | False                   | 429 - Eviction blocked by PDB |
-| LiveMigrateIfPossible | True              | True                          | False                   | 429 - Eviction blocked by PDB |
-| External              | True/False        | True                          | False                   | 429 - Eviction blocked by PDB |
+| Eviction Strategy     | Is VMI migratable | Does Webhook approve eviction | Final Response                                 |
+|-----------------------|-------------------|-------------------------------|------------------------------------------------|
+| LiveMigrate           | True              | False                         | 429 - Eviction denied (evacuation in progress) |
+| LiveMigrateIfPossible | True              | False                         | 429 - Eviction denied (evacuation in progress) |
+| External              | True/False        | False                         | 429 - Eviction denied (evacuation in progress) |
 
 To summarize:
 1. The eviction request is granted only if both the webhook and the PDB allow them.
@@ -122,7 +120,7 @@ evicting pod default/virt-launcher-vm-cirros-wn5v4
 error when evicting pods/"virt-launcher-vm-cirros-wn5v4" -n "default" (will retry after 5s): admission webhook "virt-launcher-eviction-interceptor.kubevirt.io" denied the request: Eviction triggered evacuation of VMI "default/vm-cirros"
 ...
 evicting pod default/virt-launcher-vm-cirros-wn5v4
-error when evicting pods/"virt-launcher-vm-cirros-wn5v4" -n "default" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+error when evicting pods/"virt-launcher-vm-cirros-wn5v4" -n "default" (will retry after 5s): admission webhook "virt-launcher-eviction-interceptor.kubevirt.io" denied the request: Evacuation in progress: Eviction triggered evacuation of VMI "default/vm-cirros"
 ...
 evicting pod default/virt-launcher-vm-cirros-wn5v4
 pod/virt-launcher-vm-cirros-wn5v4 evicted
