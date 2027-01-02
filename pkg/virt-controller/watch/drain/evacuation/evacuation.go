@@ -121,11 +121,9 @@ func (c *EvacuationController) updateNode(_, curr any) {
 }
 
 func (c *EvacuationController) enqueueNode(obj any) {
-	logger := log.Log
-	node := obj.(*k8sv1.Node)
-	key, err := controller.KeyFunc(node)
+	key, err := controller.KeyFunc(obj)
 	if err != nil {
-		logger.Object(node).Reason(err).Error("Failed to extract key from node.")
+		log.Log.Reason(err).Error("Failed to extract key from node.")
 		return
 	}
 	c.Queue.Add(key)
