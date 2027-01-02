@@ -436,5 +436,10 @@ func (c *BaseController) checkLauncherClient(vmi *v1.VirtualMachineInstance) (bo
 		return true, fmt.Errorf("Can not update a VirtualMachineInstance with unresponsive command server.")
 	}
 
+	// The launcher socket exists, so virtqemud is up and has created its cache
+	// directory. Libvirt reads the capability cache on the first domain
+	// define, which happens after this. copyQEMUCapabilities decides for
+	// itself whether this VMI can still benefit, and never fails the sync.
+	c.copyQEMUCapabilities(vmi)
 	return false, nil
 }
