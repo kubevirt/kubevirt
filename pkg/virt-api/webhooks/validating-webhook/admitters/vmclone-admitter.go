@@ -35,6 +35,7 @@ import (
 	clonebase "kubevirt.io/api/clone"
 	clone "kubevirt.io/api/clone/v1beta1"
 
+	storageadmitters "kubevirt.io/kubevirt/pkg/storage/admitters"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 )
 
@@ -273,6 +274,16 @@ func validatePatches(vmClone *clone.VirtualMachineClone) []metav1.StatusCause {
 			causes = append(causes, metav1.StatusCause{
 				Type:    metav1.CauseTypeFieldValueInvalid,
 				Message: fmt.Sprintf("patch is not valid JSON (%s)", patch),
+				Field:   k8sfield.NewPath("spec").Child("patches").Index(i).String(),
+			})
+			continue
+		}
+
+		// Clone patches are passed on to the VirtualMachineRestore, so they must follow its rules
+		if err := storageadmitters.ValidateRestorePatch(patch); err != nil {
+			causes = append(causes, metav1.StatusCause{
+				Type:    metav1.CauseTypeFieldValueInvalid,
+				Message: err.Error(),
 				Field:   k8sfield.NewPath("spec").Child("patches").Index(i).String(),
 			})
 		}

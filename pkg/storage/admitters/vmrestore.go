@@ -182,43 +182,42 @@ func (admitter *VMRestoreAdmitter) Admit(ctx context.Context, ar *admissionv1.Ad
 }
 
 func (admitter *VMRestoreAdmitter) validatePatches(patches []string, field *k8sfield.Path) (causes []metav1.StatusCause) {
-	// Validate patches are either on labels/annotations or on elements under "/spec/" path only.
-	// Every entry is expected to be a single JSON patch operation, for example
-	// {"op": "replace", "path": "/metadata/name", "value": "someValue"}
 	for _, rawPatch := range patches {
-		var patchOp patch.PatchOperation
-		if err := json.Unmarshal([]byte(rawPatch), &patchOp); err != nil {
+		if err := ValidateRestorePatch(rawPatch); err != nil {
 			causes = append(causes, metav1.StatusCause{
 				Type:    metav1.CauseTypeFieldValueInvalid,
-				Message: fmt.Sprintf("patch is not a valid JSON patch operation: %s", rawPatch),
-				Field:   field.String(),
-			})
-			continue
-		}
-
-		if patchOp.Path == "" {
-			causes = append(causes, metav1.StatusCause{
-				Type:    metav1.CauseTypeFieldValueInvalid,
-				Message: fmt.Sprintf(`patch does not contain a "path": %s`, rawPatch),
-				Field:   field.String(),
-			})
-			continue
-		}
-
-		if strings.HasPrefix(patchOp.Path, "/metadata/labels/") || strings.HasPrefix(patchOp.Path, "/metadata/annotations/") {
-			continue
-		}
-
-		if !strings.HasPrefix(patchOp.Path, "/spec/") {
-			causes = append(causes, metav1.StatusCause{
-				Type:    metav1.CauseTypeFieldValueInvalid,
-				Message: fmt.Sprintf("patching is valid only for elements under /spec/ only: %s", rawPatch),
+				Message: err.Error(),
 				Field:   field.String(),
 			})
 		}
 	}
 
 	return causes
+}
+
+// ValidateRestorePatch checks that rawPatch is a patch a VirtualMachineRestore accepts.
+// Patches must be either on labels/annotations or on elements under "/spec/" path only.
+// Every entry is expected to be a single JSON patch operation, for example
+// {"op": "replace", "path": "/metadata/name", "value": "someValue"}
+func ValidateRestorePatch(rawPatch string) error {
+	var patchOp patch.PatchOperation
+	if err := json.Unmarshal([]byte(rawPatch), &patchOp); err != nil {
+		return fmt.Errorf("patch is not a valid JSON patch operation: %s", rawPatch)
+	}
+
+	if patchOp.Path == "" {
+		return fmt.Errorf(`patch does not contain a "path": %s`, rawPatch)
+	}
+
+	if strings.HasPrefix(patchOp.Path, "/metadata/labels/") || strings.HasPrefix(patchOp.Path, "/metadata/annotations/") {
+		return nil
+	}
+
+	if !strings.HasPrefix(patchOp.Path, "/spec/") {
+		return fmt.Errorf("patching is valid only for elements under /spec/ only: %s", rawPatch)
+	}
+
+	return nil
 }
 
 func (admitter *VMRestoreAdmitter) validateVolumeOverrides(ctx context.Context, vmRestore *snapshotv1.VirtualMachineRestore) (causes []metav1.StatusCause) {
