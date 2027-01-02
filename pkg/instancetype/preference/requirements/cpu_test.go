@@ -419,3 +419,18 @@ var _ = Describe("Preferences - Requirement - CPU", func() {
 		),
 	)
 })
+
+var _ = Describe("CPU requirements with unset topology fields", func() {
+	DescribeTable("should count a sockets-only VM", func(topology v1beta1.PreferredCPUTopology) {
+		preference := &v1beta1.VirtualMachinePreferenceSpec{
+			CPU:          &v1beta1.CPUPreferences{PreferredCPUTopology: &topology},
+			Requirements: &v1beta1.PreferenceRequirements{CPU: &v1beta1.CPUPreferenceRequirement{Guest: 2}},
+		}
+		vmi := &v1.VirtualMachineInstanceSpec{Domain: v1.DomainSpec{CPU: &v1.CPU{Sockets: 4}}}
+		_, err := requirements.New().Check(nil, preference, vmi)
+		Expect(err).ToNot(HaveOccurred())
+	},
+		Entry("any", v1beta1.Any),
+		Entry("spread", v1beta1.Spread),
+	)
+})
