@@ -178,7 +178,7 @@ var vmsAlerts = []promv1.Rule{
 			"or (vmi:kubevirt_vmi_swap_traffic_bytes:rate5m > 1048576)) and (vmi:kubevirt_vmi_memory_available_bytes:sum > 0)) " +
 			"* on(name, namespace) group_left(vm) " +
 			"topk by(name, namespace) (1, " +
-			"label_replace(label_replace(kubevirt_vmi_info{phase='running'}, 'vm', '$1', 'name', '(.+)'), 'name', '$1', 'vmi_pod', '(.+)')" +
+			withVMLabel("kubevirt_vmi_info{phase='running'}") +
 			"))",
 		),
 		For: ptr.To(promv1.Duration("5m")),
@@ -227,8 +227,8 @@ var vmsAlerts = []promv1.Rule{
 				"and (vmi:kubevirt_vmi_pgmajfaults:rate30m < 1) and (vmi:kubevirt_vmi_memory_available_bytes:sum > 0)) " +
 				"* on(name, namespace) group_left(vm) " +
 				"topk by(name, namespace) (1, " +
-				"label_replace(label_replace(kubevirt_vmi_info{phase='running'}, 'vm', '$1', 'name', '(.+)'), 'name', '$1', 'vmi_pod', '(.+)'))" +
-				")",
+				withVMLabel("kubevirt_vmi_info{phase='running'}") +
+				"))",
 		),
 		For: ptr.To(promv1.Duration("30m")),
 		Annotations: map[string]string{
