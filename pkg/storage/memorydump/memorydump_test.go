@@ -26,6 +26,7 @@ import (
 	"go.uber.org/mock/gomock"
 
 	k8score "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/tools/cache"
@@ -35,6 +36,8 @@ import (
 	"kubevirt.io/client-go/kubecli"
 	"kubevirt.io/client-go/kubevirt/fake"
 
+	"kubevirt.io/kubevirt/pkg/libvmi"
+	libvmistatus "kubevirt.io/kubevirt/pkg/libvmi/status"
 	"kubevirt.io/kubevirt/pkg/pointer"
 	"kubevirt.io/kubevirt/pkg/testutils"
 )
@@ -304,7 +307,26 @@ var _ = Describe("MemoryDump", func() {
 			Entry("while the dump runs", v1.MemoryDumpInProgress),
 		)
 	})
+
+	DescribeTable("should calculate the expected size from the guest memory", func(expected string, opts ...libvmi.Option) {
+		size := CalcExpectedSize(libvmi.New(opts...))
+		Expect(size.Cmp(resource.MustParse(expected))).To(BeZero(), "got %s, expected %s", size, expected)
+	},
+		Entry("when only guest memory is set", "2148Mi", libvmi.WithGuestMemory("2Gi")),
+		Entry("when the request is lower than guest memory", "2148Mi", libvmi.WithGuestMemory("2Gi"), libvmi.WithMemoryRequest("1Gi")),
+		Entry("when only a memory request is set", "1124Mi", libvmi.WithMemoryRequest("1Gi")),
+		Entry("when only a memory limit is set", "1124Mi", libvmi.WithMemoryLimit("1Gi")),
+		Entry("when memory is set without guest memory", "1124Mi", libvmi.WithHugepages("2Mi"), libvmi.WithMemoryRequest("1Gi")),
+		Entry("when current guest memory is higher than requested", "4196Mi", libvmi.WithGuestMemory("2Gi"), withCurrentGuestMemory("4Gi")),
+		Entry("when current guest memory is lower than requested", "4196Mi", libvmi.WithGuestMemory("4Gi"), withCurrentGuestMemory("2Gi")),
+	)
 })
+
+func withCurrentGuestMemory(memory string) libvmi.Option {
+	return libvmistatus.WithStatus(v1.VirtualMachineInstanceStatus{
+		Memory: &v1.MemoryStatus{GuestCurrent: pointer.P(resource.MustParse(memory))},
+	})
+}
 
 func deprecatedMemoryDumpVolume() v1.Volume {
 	return v1.Volume{
