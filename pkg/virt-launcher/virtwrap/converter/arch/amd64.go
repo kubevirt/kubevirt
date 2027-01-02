@@ -101,6 +101,10 @@ func (converterAMD64) SupportPCIePlacement() bool {
 	return true
 }
 
+func (converterAMD64) UseLaunchSecurity() bool {
+	return true
+}
+
 func (converterAMD64) IsMemfdSupported() bool {
 	return true
 }

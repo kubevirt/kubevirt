@@ -42,6 +42,7 @@ type Converter interface {
 	ShouldVerboseLogsBeEnabled() bool
 	SupportPCIHole64Disabling() bool
 	SupportPCIePlacement() bool
+	UseLaunchSecurity() bool
 	IsMemfdSupported() bool
 }
 
