@@ -796,7 +796,10 @@ func HandleHTTPGetRequest(client kubecli.KubevirtClient, vmexport *exportv1.Virt
 	httpClient := GetHTTPClientFn(transport, insecure)
 
 	// Generate and do the request
-	req, _ := http.NewRequest("GET", downloadUrl, nil)
+	req, err := http.NewRequest("GET", downloadUrl, nil)
+	if err != nil {
+		return nil, err
+	}
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}

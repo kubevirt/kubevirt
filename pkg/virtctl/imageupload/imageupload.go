@@ -424,7 +424,10 @@ func ConstructUploadProxyPathAsync(uploadProxyURL, token string, insecure bool) 
 
 	// Attempt to discover async URL
 	client := GetHTTPClientFn(insecure)
-	req, _ := http.NewRequest("HEAD", u.String(), nil)
+	req, err := http.NewRequest("HEAD", u.String(), nil)
+	if err != nil {
+		return "", err
+	}
 	req.Header.Add("Authorization", "Bearer "+token)
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
