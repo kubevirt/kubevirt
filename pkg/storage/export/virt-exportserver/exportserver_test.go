@@ -29,8 +29,6 @@ import (
 	"iter"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -59,20 +57,14 @@ func successHandler(w http.ResponseWriter, req *http.Request) {
 	w.Write([]byte("OK"))
 }
 
-func newTestServer(token string) *exportServer {
+type testComponent []Route
+
+func (c testComponent) Routes() []Route {
+	return c
+}
+
+func newTestServer(token string, components ...Component) *exportServer {
 	config := ExportServerConfig{
-		ArchiveHandler: func(string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
-		DirHandler: func(string, string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
-		FileHandler: func(string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
-		GzipHandler: func(string) http.Handler {
-			return http.HandlerFunc(successHandler)
-		},
 		VmHandler: func([]export.VolumeInfo, func() (string, error), func() (*v1.ConfigMap, error)) http.Handler {
 			return http.HandlerFunc(successHandler)
 		},
@@ -82,11 +74,8 @@ func newTestServer(token string) *exportServer {
 		TokenGetter: func() (string, error) {
 			return token, nil
 		},
-		PermissionChecker: func(string) bool {
-			return true
-		},
 	}
-	s, err := NewExportServer(config)
+	s, err := NewExportServer(config, components...)
 	Expect(err).ToNot(HaveOccurred())
 	return s
 }
@@ -131,13 +120,28 @@ func (f *fakeNBDSource) Read(_ context.Context, exportName string, offset, lengt
 }
 
 var _ = Describe("exportserver", func() {
-	DescribeTable("should handle", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should serve a component's route only to callers holding the token", func(target, header string, expected int) {
+		es := newTestServer("foo", testComponent{{Pattern: "/component", Handler: http.HandlerFunc(successHandler)}})
+		es.Paths = &export.ServerPaths{}
+		es.initHandler()
+
+		req := httptest.NewRequest(http.MethodGet, target, http.NoBody)
+		req.Header.Set("x-kubevirt-export-token", header)
+		rec := httptest.NewRecorder()
+		es.handler.ServeHTTP(rec, req)
+
+		Expect(rec.Code).To(Equal(expected))
+	},
+		Entry("token in the header", "/component", "foo", http.StatusOK),
+		Entry("token in the query", "/component?x-kubevirt-export-token=foo", "", http.StatusOK),
+		Entry("wrong token in the header", "/component", "bar", http.StatusUnauthorized),
+		Entry("wrong token in the query", "/component?x-kubevirt-export-token=bar", "", http.StatusUnauthorized),
+	)
+
+	DescribeTable("should handle", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -155,45 +159,20 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(string(out)).To(Equal("OK"))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/internal/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/internal/manifest/secret",
 		),
 	)
 
-	DescribeTable("should handle (query param version)", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should handle (query param version)", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -210,45 +189,20 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(string(out)).To(Equal("OK"))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/internal/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/internal/manifest/secret",
 		),
 	)
 
-	DescribeTable("should fail bad token", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should fail bad token", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -262,45 +216,20 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.StatusCode).To(Equal(http.StatusUnauthorized))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/external/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/external/manifest/secret",
 		),
 	)
 
-	DescribeTable("should fail bad token (query param version)", func(vmURI string, vi *export.VolumeInfo, uri string) {
+	DescribeTable("should fail bad token (query param version)", func(vmURI, uri string) {
 		token := "foo"
 		es := newTestServer(token)
 		es.Paths = &export.ServerPaths{VMURI: vmURI}
-		if vi != nil {
-			es.Paths.Volumes = []export.VolumeInfo{*vi}
-		}
 		es.initHandler()
 
 		httpServer := httptest.NewServer(es.handler)
@@ -313,34 +242,12 @@ var _ = Describe("exportserver", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.StatusCode).To(Equal(http.StatusUnauthorized))
 	},
-		Entry("archive URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", ArchiveURI: "/volume/v1/disk.tar.gz"},
-			"/volume/v1/disk.tar.gz",
-		),
-		Entry("dir URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", DirURI: "/volume/v1/dir/"},
-			"/volume/v1/dir/",
-		),
-		Entry("raw URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawURI: "/volume/v1/disk.img"},
-			"/volume/v1/disk.img",
-		),
-		Entry("raw gz URI",
-			"",
-			&export.VolumeInfo{Path: "/tmp", RawGzURI: "/volume/v1/disk.img.gz"},
-			"/volume/v1/disk.img.gz",
-		),
 		Entry("VM definition URI",
 			"/manifest",
-			nil,
 			"/external/manifest",
 		),
 		Entry("Token Secret URI",
 			"/manifest/secret",
-			nil,
 			"/internal/manifest/secret",
 		),
 	)
@@ -417,7 +324,8 @@ var _ = Describe("exportserver", func() {
 			Expect(err).ToNot(HaveOccurred())
 			handler := vmHandler([]export.VolumeInfo{}, getBasePath, getCaConfigMap)
 			handler.ServeHTTP(resp, req)
-			Expect(resp.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(resp.Code).To(BeEquivalentTo(http.StatusMethodNotAllowed))
+			Expect(resp.Header().Get("Allow")).To(Equal(http.MethodGet))
 		},
 			Entry("POST", "POST"),
 			Entry("PUT", "PUT"),
@@ -872,7 +780,8 @@ var _ = Describe("exportserver", func() {
 			Expect(err).ToNot(HaveOccurred())
 			handler := secretHandler(tokenGetter)
 			handler.ServeHTTP(resp, req)
-			Expect(resp.Code).To(BeEquivalentTo(http.StatusBadRequest))
+			Expect(resp.Code).To(BeEquivalentTo(http.StatusMethodNotAllowed))
+			Expect(resp.Header().Get("Allow")).To(Equal(http.MethodGet))
 		},
 			Entry("POST", "POST"),
 			Entry("PUT", "PUT"),
@@ -1145,83 +1054,6 @@ var _ = Describe("exportserver", func() {
 		})
 	})
 
-	Context("dirHandler symlink safety", func() {
-		It("should serve files within the mount root", func() {
-			root := GinkgoT().TempDir()
-			Expect(os.WriteFile(filepath.Join(root, "hello.txt"), []byte("hello"), 0644)).To(Succeed())
-
-			req := httptest.NewRequest(http.MethodGet, "/volumes/pvc/dir/hello.txt", nil)
-			rec := httptest.NewRecorder()
-			dirHandler("/volumes/pvc/dir/", root).ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusOK))
-			Expect(rec.Body.String()).To(Equal("hello"))
-		})
-
-		It("should block symlinks pointing outside the mount root", func() {
-			root := GinkgoT().TempDir()
-			outside := GinkgoT().TempDir()
-			Expect(os.WriteFile(filepath.Join(outside, "secret"), []byte("ESCAPED"), 0600)).To(Succeed())
-			Expect(os.Symlink(filepath.Join(outside, "secret"), filepath.Join(root, "escape-link"))).To(Succeed())
-
-			req := httptest.NewRequest(http.MethodGet, "/volumes/pvc/dir/escape-link", nil)
-			rec := httptest.NewRecorder()
-			dirHandler("/volumes/pvc/dir/", root).ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusNotFound))
-		})
-
-		It("should allow symlinks that stay within the mount root", func() {
-			root := GinkgoT().TempDir()
-			Expect(os.MkdirAll(filepath.Join(root, "subdir"), 0755)).To(Succeed())
-			Expect(os.WriteFile(filepath.Join(root, "subdir", "data.txt"), []byte("internal"), 0644)).To(Succeed())
-			Expect(os.Symlink("subdir/data.txt", filepath.Join(root, "internal-link"))).To(Succeed())
-
-			req := httptest.NewRequest(http.MethodGet, "/volumes/pvc/dir/internal-link", nil)
-			rec := httptest.NewRecorder()
-			dirHandler("/volumes/pvc/dir/", root).ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusOK))
-			Expect(rec.Body.String()).To(Equal("internal"))
-		})
-
-		It("should block path traversal via dot-dot segments", func() {
-			root := GinkgoT().TempDir()
-			outside := GinkgoT().TempDir()
-			Expect(os.WriteFile(filepath.Join(outside, "secret"), []byte("ESCAPED"), 0600)).To(Succeed())
-
-			req := httptest.NewRequest(http.MethodGet, "/volumes/pvc/dir/../../"+filepath.Base(outside)+"/secret", nil)
-			rec := httptest.NewRecorder()
-			dirHandler("/volumes/pvc/dir/", root).ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusNotFound))
-			Expect(rec.Body.String()).ToNot(ContainSubstring("ESCAPED"))
-		})
-
-		It("should block symlink to absolute path outside root", func() {
-			root := GinkgoT().TempDir()
-			Expect(os.Symlink("/etc/hostname", filepath.Join(root, "host-link"))).To(Succeed())
-
-			req := httptest.NewRequest(http.MethodGet, "/volumes/pvc/dir/host-link", nil)
-			rec := httptest.NewRecorder()
-			dirHandler("/volumes/pvc/dir/", root).ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusNotFound))
-		})
-
-		It("should serve the root directory listing", func() {
-			root := GinkgoT().TempDir()
-			Expect(os.WriteFile(filepath.Join(root, "file.txt"), []byte("content"), 0644)).To(Succeed())
-
-			req := httptest.NewRequest(http.MethodGet, "/volumes/pvc/dir/", nil)
-			rec := httptest.NewRecorder()
-			dirHandler("/volumes/pvc/dir/", root).ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusOK))
-			Expect(rec.Body.String()).To(ContainSubstring("file.txt"))
-		})
-	})
-
 	Context("buildServer", func() {
 		var (
 			server      *exportServer
@@ -1245,43 +1077,6 @@ var _ = Describe("exportserver", func() {
 			Expect(srv.TLSConfig.MinVersion).To(Equal(uint16(tls.VersionTLS12)))
 			Expect(srv.TLSConfig.ClientCAs).To(BeNil())
 			Expect(srv.TLSConfig.ClientAuth).To(Equal(tls.NoClientCert))
-		})
-	})
-
-	Context("gzipHandler", func() {
-		It("should set X-Decompressed-Content-Length header", func() {
-			f, err := os.CreateTemp(GinkgoT().TempDir(), "disk*.img")
-			Expect(err).ToNot(HaveOccurred())
-			data := []byte("decompressed content for testing")
-			_, err = f.Write(data)
-			Expect(err).ToNot(HaveOccurred())
-			Expect(f.Close()).To(Succeed())
-
-			handler := gzipHandler(f.Name())
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/disk.img.gz", http.NoBody)
-			handler.ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusOK))
-			Expect(rec.Header().Get("X-Decompressed-Content-Length")).To(Equal(fmt.Sprintf("%d", len(data))))
-		})
-
-		It("should reject non-GET requests", func() {
-			handler := gzipHandler("/nonexistent")
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, "/disk.img.gz", http.NoBody)
-			handler.ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusBadRequest))
-		})
-
-		It("should return 500 for nonexistent file", func() {
-			handler := gzipHandler("/nonexistent/disk.img")
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/disk.img.gz", http.NoBody)
-			handler.ServeHTTP(rec, req)
-
-			Expect(rec.Code).To(Equal(http.StatusInternalServerError))
 		})
 	})
 
