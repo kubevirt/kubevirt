@@ -1781,6 +1781,62 @@ var _ = Describe("Snapshot controlleer", func() {
 				Expect(*contentDeletes).To(Equal(1))
 			})
 
+			DescribeTable("should record on deadline failure", func(progressing snapshotv1.Condition, addSource bool, expectedMessage string) {
+				vmSnapshot := createVMSnapshotInProgress()
+				vmSnapshot.Spec.FailureDeadline = &metav1.Duration{Duration: -time.Minute}
+				vmSnapshot.Status.Conditions = []snapshotv1.Condition{
+					progressing,
+					newReadyCondition(corev1.ConditionFalse, "Not ready"),
+				}
+				if addSource {
+					vmSource.Add(createVM())
+				}
+				addVirtualMachineSnapshot(vmSnapshot)
+
+				failure := newFailureCondition(corev1.ConditionTrue, vmSnapshotDeadlineExceededError)
+				failure.Message = expectedMessage
+				updatedSnapshot := vmSnapshot.DeepCopy()
+				updatedSnapshot.Status.Phase = snapshotv1.Failed
+				updatedSnapshot.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionFalse, "Operation failed"),
+					newReadyCondition(corev1.ConditionFalse, "Not ready"),
+					failure,
+				}
+				updateStatusCalls := expectVMSnapshotUpdateStatus(vmSnapshotClient, updatedSnapshot)
+
+				controller.processVMSnapshotWorkItem()
+				Expect(*updateStatusCalls).To(Equal(1))
+			},
+				Entry("the reason the source could not be locked",
+					newProgressingCondition(corev1.ConditionFalse, "Source not locked source default/testvm volume not bound: alpine-dv"), true,
+					"snapshot deadline exceeded: Source not locked source default/testvm volume not bound: alpine-dv"),
+				Entry("that the source does not exist",
+					newProgressingCondition(corev1.ConditionFalse, "Source does not exist"), false,
+					"snapshot deadline exceeded: Source does not exist"),
+				Entry("no blocker if the snapshot was progressing",
+					newProgressingCondition(corev1.ConditionTrue, "Source locked and operation in progress"), true,
+					""),
+			)
+
+			It("should keep the recorded blocker once failed", func() {
+				failure := newFailureCondition(corev1.ConditionTrue, vmSnapshotDeadlineExceededError)
+				failure.Message = "snapshot deadline exceeded: Source not locked source default/testvm volume not bound: alpine-dv"
+				vmSnapshot := createVMSnapshotInProgress()
+				vmSnapshot.Status.Phase = snapshotv1.Failed
+				vmSnapshot.Status.Conditions = []snapshotv1.Condition{
+					newProgressingCondition(corev1.ConditionFalse, "Operation failed"),
+					newReadyCondition(corev1.ConditionFalse, "Not ready"),
+					failure,
+				}
+				vmSource.Add(createVM())
+				addVirtualMachineSnapshot(vmSnapshot)
+
+				updateStatusCalls := expectVMSnapshotUpdateStatus(vmSnapshotClient, vmSnapshot)
+
+				controller.processVMSnapshotWorkItem()
+				Expect(*updateStatusCalls).To(BeZero())
+			})
+
 			It("should fail an External snapshot whose overlays closed before it captured", func() {
 				// The overlays hold the base images still, so once they are gone
 				// the capture cannot be retried and the deadline is moot.

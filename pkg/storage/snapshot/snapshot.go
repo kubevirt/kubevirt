@@ -203,6 +203,20 @@ func (ctrl *VMSnapshotController) vmSnapshotFailure(
 	return vmSnapshotOverlaysGoneEarlyError, true, nil
 }
 
+// vmSnapshotBlocker returns what last kept an unfinished snapshot from progressing.
+// It is empty if status.error is set, since that outlives the failure on its own.
+func vmSnapshotBlocker(vmSnapshot *snapshotv1.VirtualMachineSnapshot) string {
+	if !vmSnapshotProgressing(vmSnapshot) || vmSnapshotError(vmSnapshot) != nil {
+		return ""
+	}
+	for _, condition := range vmSnapshot.Status.Conditions {
+		if condition.Type == snapshotv1.ConditionProgressing && condition.Status == corev1.ConditionFalse {
+			return condition.Reason
+		}
+	}
+	return ""
+}
+
 func GetVMSnapshotContentName(vmSnapshot *snapshotv1.VirtualMachineSnapshot) string {
 	if vmSnapshot.Status != nil && vmSnapshot.Status.VirtualMachineSnapshotContentName != nil {
 		return *vmSnapshot.Status.VirtualMachineSnapshotContentName
@@ -952,8 +966,12 @@ func (ctrl *VMSnapshotController) updateSnapshotStatus(vmSnapshot *snapshotv1.Vi
 
 	// terminal phase 1 - failed
 	if failed {
+		failureCondition := newFailureCondition(corev1.ConditionTrue, failureReason)
+		if blocker := vmSnapshotBlocker(vmSnapshotCpy); blocker != "" && failureReason == vmSnapshotDeadlineExceededError {
+			failureCondition.Message = fmt.Sprintf("%s: %s", failureReason, blocker)
+		}
 		vmSnapshotCpy.Status.Phase = snapshotv1.Failed
-		updateSnapshotCondition(vmSnapshotCpy, newFailureCondition(corev1.ConditionTrue, failureReason))
+		updateSnapshotCondition(vmSnapshotCpy, failureCondition)
 		updateSnapshotCondition(vmSnapshotCpy, newProgressingCondition(corev1.ConditionFalse, "Operation failed"))
 		// terminal phase 2 - succeeded
 	} else if vmSnapshotSucceeded(vmSnapshotCpy) || vmSnapshotCpy.Status.CreationTime != nil {
