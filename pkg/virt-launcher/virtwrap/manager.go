@@ -1933,6 +1933,10 @@ func (l *LibvirtDomainManager) syncDisks(
 ) error {
 	logger := log.Log.Object(vmi)
 
+	for _, volumeName := range alignHotplugDiskTargets(spec.Devices.Disks, domain.Spec.Devices.Disks) {
+		logger.Infof("Keeping attached hotplug disk %s at its domain target", volumeName)
+	}
+
 	// Look up all the disks to detach
 	for _, detachDisk := range getDetachedDisks(spec.Devices.Disks, domain.Spec.Devices.Disks) {
 		volumeName := detachDisk.Alias.GetName()
@@ -2278,9 +2282,9 @@ func checkIfDiskReadyToUseFunc(filename string) (bool, error) {
 }
 
 func getDetachedDisks(oldDisks, newDisks []api.Disk) []api.Disk {
-	newDiskMap := make(map[string]api.Disk)
+	newDiskMap := make(map[string][]api.Disk)
 	for _, disk := range newDisks {
-		newDiskMap[disk.Target.Device] = disk
+		newDiskMap[disk.Target.Device] = append(newDiskMap[disk.Target.Device], disk)
 	}
 	res := make([]api.Disk, 0)
 	for _, oldDisk := range oldDisks {
@@ -2291,12 +2295,62 @@ func getDetachedDisks(oldDisks, newDisks []api.Disk) []api.Disk {
 		if oldDisk.Target.Bus != "" && oldDisk.Target.Bus != v1.DiskBusVirtio && oldDisk.Target.Bus != v1.DiskBusSCSI {
 			continue
 		}
-		if _, ok := newDiskMap[oldDisk.Target.Device]; !ok {
-			// This disk got detached, add it to the list
+		if !containsSameVolume(newDiskMap[oldDisk.Target.Device], oldDisk) {
+			// This disk got detached, or its target was given to another volume
 			res = append(res, oldDisk)
 		}
 	}
 	return res
+}
+
+// containsSameVolume reports whether disks contains a disk backed by the same
+// volume as disk. Disks without an alias are treated as the same volume.
+func containsSameVolume(disks []api.Disk, disk api.Disk) bool {
+	for _, d := range disks {
+		if d.Alias == nil || disk.Alias == nil || d.Alias.GetName() == disk.Alias.GetName() {
+			return true
+		}
+	}
+	return false
+}
+
+// alignHotplugDiskTargets keeps hotplug disks that are already attached to the
+// domain at their domain target and address, and returns the names of the
+// volumes it changed.
+//
+// The converter derives hotplug disk targets from the VMI status, which can lag
+// behind the domain. If a volume is attached before its target is recorded in
+// the status, and another hotplug volume is removed from the spec at the same
+// time, the converter can give the attached volume the removed volume's target.
+// Matching disks only by target would then detach the attached volume and leave
+// the removed one in the domain.
+func alignHotplugDiskTargets(oldDisks, newDisks []api.Disk) []string {
+	attached := make(map[string]api.Disk)
+	for _, disk := range oldDisks {
+		if disk.Alias == nil || disk.Alias.GetName() == "" || !disksource.Resolve(disk).IsHotplugDisk() {
+			continue
+		}
+		attached[disk.Alias.GetName()] = disk
+	}
+	var aligned []string
+	for i := range newDisks {
+		newDisk := &newDisks[i]
+		if newDisk.Alias == nil || !disksource.Resolve(*newDisk).IsHotplugDisk() {
+			continue
+		}
+		oldDisk, ok := attached[newDisk.Alias.GetName()]
+		if !ok || oldDisk.Target.Bus != newDisk.Target.Bus || oldDisk.Target.Device == newDisk.Target.Device {
+			continue
+		}
+		newDisk.Target.Device = oldDisk.Target.Device
+		newDisk.Address = nil
+		if oldDisk.Address != nil {
+			address := *oldDisk.Address
+			newDisk.Address = &address
+		}
+		aligned = append(aligned, newDisk.Alias.GetName())
+	}
+	return aligned
 }
 
 func getAttachedDisks(oldDisks, newDisks []api.Disk) []api.Disk {
