@@ -31,6 +31,7 @@ go_test(
         "portforward_vsock_test.go",
         "ports_test.go",
         "proxy_flags_test.go",
+        "tcp_test.go",
     ],
     embed = [":go_default_library"],
     race = "on",
