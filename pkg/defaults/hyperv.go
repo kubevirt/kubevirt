@@ -186,7 +186,30 @@ func SetHypervFeatureDependencies(spec *v1.VirtualMachineInstanceSpec) error {
 		setEVMCSDependency(spec)
 	}
 
+	setSyNICTimerClockDependency(spec)
+
 	return nil
+}
+
+// libvirt >= 11.9.0 rejects 'stimer' without the 'hypervclock' timer (hv-stimer requires hv-time).
+// An explicit user setting, even "present: false", is left untouched.
+func setSyNICTimerClockDependency(spec *v1.VirtualMachineInstanceSpec) {
+	if spec.Domain.Features == nil || spec.Domain.Features.Hyperv == nil {
+		return
+	}
+	syNICTimer := spec.Domain.Features.Hyperv.SyNICTimer
+	if syNICTimer == nil || (syNICTimer.Enabled != nil && !*syNICTimer.Enabled) {
+		return
+	}
+	if spec.Domain.Clock == nil {
+		spec.Domain.Clock = &v1.Clock{}
+	}
+	if spec.Domain.Clock.Timer == nil {
+		spec.Domain.Clock.Timer = &v1.Timer{}
+	}
+	if spec.Domain.Clock.Timer.Hyperv == nil {
+		spec.Domain.Clock.Timer.Hyperv = &v1.HypervTimer{}
+	}
 }
 
 func setEVMCSDependency(spec *v1.VirtualMachineInstanceSpec) {
