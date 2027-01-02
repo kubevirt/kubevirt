@@ -65,6 +65,7 @@ Index of all documentation files under docs/, grouped by directory.
 - [devel/migration-premigration-hooks.md](docs/devel/migration-premigration-hooks.md)
 - [devel/olm-integration.md](docs/devel/olm-integration.md)
 - [devel/virtual-machine.md](docs/devel/virtual-machine.md)
+- [devel/vm-controller-synchronizers.md](docs/devel/vm-controller-synchronizers.md)
 - [devel/vm-monitoring.md](docs/devel/vm-monitoring.md)
 
 ## docs/network
