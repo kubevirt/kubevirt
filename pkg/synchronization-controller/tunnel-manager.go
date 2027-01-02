@@ -22,6 +22,7 @@ package synchronization
 import (
 	"crypto/tls"
 	"fmt"
+	"maps"
 	"net"
 	"strings"
 	"sync"
@@ -475,9 +476,7 @@ func peerHost(addr string) string {
 
 func copyPortMap(in map[int]int) map[int]int {
 	out := make(map[int]int, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
+	maps.Copy(out, in)
 	return out
 }
 
