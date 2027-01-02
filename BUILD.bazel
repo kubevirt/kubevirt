@@ -379,6 +379,13 @@ image_push(
     repository = "kubevirt/fedora-with-test-tooling-container-disk",
 )
 
+# image_push(
+#     name = "push-fedora-with-kernel-boot",
+#     image = "//containerimages:fedora-kernel-boot",
+#     registry = "quay.io",
+#     repository = "kubevirt/fedora-kernel-boot",
+# )
+
 image_push(
     name = "push-alpine-with-test-tooling-container-disk",
     image = "//containerimages:alpine-with-test-tooling",
