@@ -828,29 +828,12 @@ func (t *vmRestoreTarget) updateRestorePVCWithBackendLabel(backendVolumeName str
 			// Check the label rather than comparing the restore PVC name against the original:
 			// with the InPlace policy both share the same name from the start, and the restore PVC
 			// is created without the backend label.
-			if restorePVC.Labels[backendstorage.PVCPrefix] == t.vmRestore.Spec.Target.Name {
+			targetName := t.vmRestore.Spec.Target.Name
+			if name, found := backendstorage.VMINameForPVC(restorePVC); found && name == targetName {
 				return true, nil
 			}
 
-			// Patch restore PVC with backend label
-			patchSet := patch.New()
-			if restorePVC.Labels == nil {
-				patchSet.AddOption(patch.WithAdd("/metadata/labels", map[string]string{
-					backendstorage.PVCPrefix: t.vmRestore.Spec.Target.Name,
-				}))
-			} else {
-				updatedLabels := make(map[string]string, len(restorePVC.Labels))
-				for k, v := range restorePVC.Labels {
-					updatedLabels[k] = v
-				}
-				updatedLabels[backendstorage.PVCPrefix] = t.vmRestore.Spec.Target.Name
-
-				patchSet.AddOption(
-					patch.WithTest("/metadata/labels", restorePVC.Labels),
-					patch.WithReplace("/metadata/labels", updatedLabels),
-				)
-			}
-			patchBytes, err := patchSet.GeneratePayload()
+			patchBytes, err := backendstorage.PVCLabelPatch(restorePVC, targetName).GeneratePayload()
 			if err != nil {
 				return false, err
 			}
@@ -1733,6 +1716,9 @@ func CreateRestorePVCDef(restorePVCName string, volumeSnapshot *vsv1.VolumeSnaps
 		}
 	}
 
+	if _, backend := pvc.Labels[backendstorage.PVCPrefix]; backend {
+		delete(pvc.Annotations, kubevirtv1.OwnerVMINameAnnotation)
+	}
 	for _, prefix := range restoreAnnotationsToDelete {
 		for anno := range pvc.Annotations {
 			if strings.HasPrefix(anno, prefix) && anno != contentTypeAnnotation {

@@ -22,10 +22,12 @@ package backendstorage
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/api/validate/content"
 
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 
@@ -259,10 +261,14 @@ var _ = Describe("Backend Storage", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(targetPVC.Labels).To(HaveKeyWithValue("persistent-state-for", vmiName))
 		})
-		It("Should keep a source-adopted PVC after migration success", func() {
+		DescribeTable("should move the backend label from an adopted source to the migration target", func(name string) {
+			vmi.Name = name
+			migration.Spec.VMIName = name
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			sourcePVC.OwnerReferences = nil
+			meta := PVCMetadataForVMI(name)
+			sourcePVC.Labels, sourcePVC.Annotations = meta.Labels, meta.Annotations
 			sourcePVC, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Update(context.TODO(), sourcePVC, k8smetav1.UpdateOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(pvcStore.Update(sourcePVC)).To(Succeed())
@@ -272,7 +278,18 @@ var _ = Describe("Backend Storage", func() {
 			sourcePVC, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(sourcePVC.Labels).NotTo(HaveKey("persistent-state-for"))
-		})
+			Expect(sourcePVC.Annotations).NotTo(HaveKey(virtv1.OwnerVMINameAnnotation))
+			Expect(pvcStore.Update(sourcePVC)).To(Succeed())
+
+			target, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), targetPVCName, k8smetav1.GetOptions{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(content.IsLabelValue(target.Labels[PVCPrefix])).To(BeEmpty())
+			Expect(pvcStore.Update(target)).To(Succeed())
+			Expect(PVCForVMI(pvcStore, vmi)).To(Equal(target))
+		},
+			Entry("with a short name", vmiName),
+			Entry("with a long name", strings.Repeat("a", 64)),
+		)
 		It("Should keep a PVC owned by something other than this VMI after migration success", func() {
 			sourcePVC, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), sourcePVCName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
@@ -425,11 +442,37 @@ var _ = Describe("Backend Storage", func() {
 				},
 			}
 
-			pvc, err := backendStorage.createPVC(vmi, map[string]string{})
+			pvc, err := backendStorage.CreatePVCForVMI(vmi)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(pvc).NotTo(BeNil())
 			Expect(pvc.Labels).To(HaveKeyWithValue(storagetypes.LabelApplyStorageProfile, "true"))
 		})
+
+		DescribeTable("should create and find a backend PVC with a valid label", func(length int) {
+			vmi := libvmi.New(libvmi.WithNamespace(nsName), libvmi.WithName(strings.Repeat("a", length)), libvmi.WithTPM(true))
+			pvc, err := backendStorage.CreatePVCForVMI(vmi)
+			Expect(err).NotTo(HaveOccurred())
+			label := pvc.Labels[PVCPrefix]
+			Expect(label).NotTo(BeEmpty())
+			Expect(content.IsLabelValue(label)).To(BeEmpty())
+			Expect(pvc.GenerateName).To(HavePrefix(PVCPrefix + "-"))
+			Expect(len(pvc.GenerateName)).To(BeNumerically("<=", content.DNS1123SubdomainMaxLength))
+			Expect(pvcStore.Add(pvc)).To(Succeed())
+			Expect(PVCForVMI(pvcStore, vmi)).To(Equal(pvc))
+
+			if length <= content.LabelValueMaxLength {
+				Expect(label).To(Equal(vmi.Name))
+			} else {
+				// A different VM can have the shortened label as its actual name.
+				other := libvmi.New(libvmi.WithNamespace(nsName), libvmi.WithName(label))
+				Expect(PVCForVMI(pvcStore, other)).To(BeNil())
+			}
+		},
+			Entry("at the label limit", 63),
+			Entry("one character over the label limit", 64),
+			Entry("when the PVC prefix would exceed the name limit", 240),
+			Entry("at the VM name limit", 253),
+		)
 
 		It("Should create a PVC with overhead if CBT is enabled for the VM", func() {
 			vmi := &virtv1.VirtualMachineInstance{
@@ -444,7 +487,7 @@ var _ = Describe("Backend Storage", func() {
 				},
 			}
 
-			pvc, err := backendStorage.createPVC(vmi, map[string]string{})
+			pvc, err := backendStorage.CreatePVCForVMI(vmi)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(pvc).NotTo(BeNil())
 			pvcSize := resource.MustParse(PVCSize)
@@ -454,43 +497,41 @@ var _ = Describe("Backend Storage", func() {
 	})
 
 	Context("Legacy PVCs", func() {
-		var k8sClient *k8sfake.Clientset
-
-		const (
-			nsName  = "testns"
-			vmiName = "testvmi"
-			pvcName = "persistent-state-for-" + vmiName
-		)
-
-		BeforeEach(func() {
-			k8sClient = k8sfake.NewSimpleClientset()
+		DescribeTable("should label an existing PVC without changing its name", func(vmiName string) {
+			const nsName = "testns"
+			pvcName := "persistent-state-for-" + vmiName
+			k8sClient := k8sfake.NewSimpleClientset()
 			virtClient.EXPECT().CoreV1().Return(k8sClient.CoreV1()).AnyTimes()
 			legacyPVC := &v1.PersistentVolumeClaim{
 				ObjectMeta: k8smetav1.ObjectMeta{
-					Name:      pvcName,
-					Namespace: nsName,
+					Name:            pvcName,
+					Namespace:       nsName,
+					ResourceVersion: "1",
 				},
 			}
 			pvc, err := k8sClient.CoreV1().PersistentVolumeClaims(nsName).Create(context.TODO(), legacyPVC, k8smetav1.CreateOptions{})
 			Expect(err).NotTo(HaveOccurred())
-			err = pvcStore.Add(pvc)
-			Expect(err).NotTo(HaveOccurred())
-		})
+			Expect(pvcStore.Add(pvc)).To(Succeed())
 
-		It("Should get labelled by CreatePVCForVMI when called with a KubeVirt client", func() {
 			vmi := &virtv1.VirtualMachineInstance{
 				ObjectMeta: k8smetav1.ObjectMeta{
 					Name:      vmiName,
 					Namespace: nsName,
 				},
 			}
-			pvc, err := backendStorage.CreatePVCForVMI(vmi)
+			pvc, err = backendStorage.CreatePVCForVMI(vmi)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(pvc).NotTo(BeNil())
+			Expect(pvc.Name).To(Equal(pvcName))
 			pvc, err = k8sClient.CoreV1().PersistentVolumeClaims(nsName).Get(context.TODO(), pvcName, k8smetav1.GetOptions{})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(pvc.Labels).To(HaveKeyWithValue(PVCPrefix, vmiName))
-		})
+			Expect(content.IsLabelValue(pvc.Labels[PVCPrefix])).To(BeEmpty())
+			name, found := VMINameForPVC(pvc)
+			Expect(found).To(BeTrue())
+			Expect(name).To(Equal(vmiName))
+		},
+			Entry("with a short name", "testvmi"),
+			Entry("with a long name", strings.Repeat("a", 64)),
+		)
 	})
 	Context("IsBackendStorageNeeded", func() {
 		var vm *virtv1.VirtualMachine

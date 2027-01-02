@@ -731,6 +731,33 @@ var _ = Describe("VirtualMachineInstance watcher", func() {
 		When("backend storage no RWX support", func() {
 			var vmi *virtv1.VirtualMachineInstance
 
+			It("should start a long-named VMI when its persistent TPM claim is observed", func() {
+				vmi = newPendingVirtualMachine(strings.Repeat("a", 64))
+				vmi.Spec.Domain.Devices.TPM = &virtv1.TPMDevice{Persistent: new(true)}
+				addVirtualMachine(vmi)
+				kvCR := testutils.GetFakeKubeVirtClusterConfig(kvStore)
+				kvCR.Spec.Configuration.VMStateStorageClass = "testsc"
+				testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kvCR)
+
+				sanityExecute()
+				pvcs, err := kubeClient.CoreV1().PersistentVolumeClaims(vmi.Namespace).List(context.Background(), metav1.ListOptions{})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(pvcs.Items).To(HaveLen(1))
+				pvc := &pvcs.Items[0]
+				// The fake client doesn't generate names or bind claims.
+				pvc.Name = "persistent-state-for-test"
+				pvc.Status.Phase = k8sv1.ClaimBound
+				Expect(controller.pvcIndexer.Add(pvc)).To(Succeed())
+				controller.addPVC(pvc)
+
+				sanityExecute()
+				testutils.ExpectEvent(recorder, kvcontroller.SuccessfulCreatePodReason)
+				expectMatchingPodCreation(vmi, HaveField("Spec.Volumes", ContainElement(And(
+					HaveField("Name", "vm-state"),
+					HaveField("PersistentVolumeClaim.ClaimName", pvc.Name),
+				))))
+			})
+
 			DescribeTable("should create a corresponding RWO PVC on VMI creation", func(alterVMI func(*virtv1.VirtualMachineInstance)) {
 				vmi = newPendingVirtualMachine("testvmi")
 				alterVMI(vmi)

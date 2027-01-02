@@ -48,7 +48,7 @@ func (c *Controller) addPVC(obj any) {
 	if pvc.DeletionTimestamp != nil {
 		return
 	}
-	persistentStateFor, exists := pvc.Labels[backendstorage.PVCPrefix]
+	persistentStateFor, exists := backendstorage.VMINameForPVC(pvc)
 	if exists {
 		vmiKey := controller.NamespacedKey(pvc.Namespace, persistentStateFor)
 		c.pvcExpectations.CreationObserved(vmiKey)

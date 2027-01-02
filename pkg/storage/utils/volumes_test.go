@@ -214,4 +214,19 @@ var _ = Describe("getBackendPVCName", func() {
 		_, err := getBackendPVCName(vm, virtClient)
 		Expect(err).To(MatchError(ErrNoBackendPVC))
 	})
+
+	It("distinguishes a long VM name from a VM named like its shortened label", func() {
+		longName := strings.Repeat("a", 64)
+		meta := backendstorage.PVCMetadataForVMI(longName)
+		meta.Name = "long-name-pvc"
+		_, err := k8sClient.CoreV1().PersistentVolumeClaims("").Create(context.TODO(),
+			&k8sv1.PersistentVolumeClaim{ObjectMeta: meta}, metav1.CreateOptions{})
+		Expect(err).NotTo(HaveOccurred())
+
+		vm := &v1.VirtualMachine{ObjectMeta: metav1.ObjectMeta{Name: longName}}
+		Expect(getBackendPVCName(vm, virtClient)).To(Equal(meta.Name))
+		vm.Name = meta.Labels[backendstorage.PVCPrefix]
+		_, err = getBackendPVCName(vm, virtClient)
+		Expect(err).To(MatchError(ErrNoBackendPVC))
+	})
 })

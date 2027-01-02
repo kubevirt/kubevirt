@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/openshift/library-go/pkg/build/naming"
@@ -133,12 +134,18 @@ func getBackendPVCName(obj metav1.Object, client kubecli.KubevirtClient) (string
 	if client == nil {
 		return "", fmt.Errorf("no client provided")
 	}
+	meta := backendstorage.PVCMetadataForVMI(obj.GetName())
 	pvcs, err := client.CoreV1().PersistentVolumeClaims(obj.GetNamespace()).List(context.Background(), metav1.ListOptions{
-		LabelSelector: fmt.Sprintf("%s=%s", backendstorage.PVCPrefix, obj.GetName()),
+		LabelSelector: metav1.FormatLabelSelector(&metav1.LabelSelector{MatchLabels: meta.Labels}),
 	})
 	if err != nil {
 		return "", err
 	}
+	// A shortened label may also be another VM's literal name.
+	pvcs.Items = slices.DeleteFunc(pvcs.Items, func(pvc k8sv1.PersistentVolumeClaim) bool {
+		name, _ := backendstorage.VMINameForPVC(&pvc)
+		return name != obj.GetName()
+	})
 	switch len(pvcs.Items) {
 	case 1:
 		return pvcs.Items[0].Name, nil
