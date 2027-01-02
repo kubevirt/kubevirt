@@ -1,71 +1,28 @@
-# VMI Networking
-Before we explain how KubeVirt performs VM networking configuration, it is
-paramount we separate the pod networking configuration and the  VM networking
-configuration concepts. The underlying configuration of the pod network
-interface is out of the scope of this document; Kubernetes is responsible to
-set up pod networking according to its configuration, via [CNI](https://www.cni.dev/). It is safe to
-assume it will simply plug a configured network interface into the pod, and
-through it, the pod connects to the outside world.
+# VMI Network Binding Mechanisms
 
-The relevant part for KubeVirt is VM networking configuration, which will be
-casually referred to as `binding` throughout this developer's guide.
+This document details the built-in **binding mechanisms** — how KubeVirt wires a
+VM's network interface to the pod interface and generates the resulting
+hypervisor configuration. It focuses on the `bridge` and `masquerade` bindings.
 
-## VMI networking configuration
-In this section we'll explain how VM networking is configured. In order to
-follow the principle of least privilege (where each component is limited
-to only its required privileges), the configuration of a KubeVirt VM interfaces
-is split into two distinct phases:
-- [privileged networking configuration](#privileged-vmi-networking-configuration): occurs in the virt-handler process
-- [unprivileged networking configuration](#unprivileged-vmi-networking-configuration): occurs in the virt-launcher process
+For the end-to-end picture — how a VM's networking request flows from the spec,
+through the pod, to libvirt, and what the other network sources and binding types
+are — start with the [networking overview](networking-overview.md).
 
-### Privileged VMI networking configuration
-Virt-handler is a trusted component of KubeVirt; it runs on a privileged
-daemonset. It is responsible for creating & configuring any required network
-infrastructure (or configuration) required by the
-[binding mechanisms](#binding-mechanisms).
+## How binding is applied: two phases
 
-It is important to refer that while this step is performed by virt-handler, it
-is performed in the *target* virt-launcher's net namespace.
+To follow the principle of least privilege, binding is split into two phases
+(described in full in the [overview](networking-overview.md)). The sections below
+refer to them as "phase 1" and "phase 2":
 
-The first action done in the privileged VMI networking configuration is to
-identify the correct [binding mechanism](#binding-mechanisms) to use.
-Once identified, the following operations are performed, in this order:
-
-1. Discover the pod network interface: gather information about the pod
-   interface required by the binding mechanism. The gathered information
-   includes:
-   - IP address
-   - Routes (**only** bridge)
-   - Gateway (**only** bridge)
-   - MAC address (**only** bridge)
-   - Link MTU
-
-2. Persist the interface state to the file system:
-   - Pod interface cache: records the interface state for virt-handler state
-     tracking (applies to all bindings).
-   - DHCP interface cache: stores the interface configuration for the in-pod
-     DHCP server (applies to bridge binding only).
-
-3. Prepare the pod network interfaces: use the information gathered above to
-   perform actions specific to each binding mechanism.
-   See each binding mechanism section for more details.
-
-### Unprivileged VMI networking configuration
-The virt-launcher is an untrusted component of KubeVirt (since it wraps the
-libvirt process that will run third party workloads). As a result, it must be
-run with as little privileges as required. The only networking-related
-capability required by virt-launcher is `CAP_NET_BIND_SERVICE`, which allows
-the in-pod DHCP server to bind to a privileged port.
-
-In this second phase, virt-launcher generates the VM's domain configuration
-based on the selected binding mechanism and interface information read from
-netlink. It also starts an in-pod DHCP server — for bridge binding, it serves
-the configuration written by virt-handler in phase 1; for masquerade binding,
-it serves addressing derived from the configured CIDR.
-
-The domain configuration is specific to each
-[binding mechanism](#binding-mechanisms), as each leads to a different
-hypervisor configuration.
+- **Phase 1 — privileged (virt-handler).** Runs inside the *target*
+  virt-launcher's network namespace. It discovers the pod interface (IP and MTU,
+  plus MAC, routes, and gateway for bridge binding), persists that state to the
+  pod-interface cache (all bindings) and the DHCP cache (bridge only), and creates
+  the in-pod infrastructure each binding needs.
+- **Phase 2 — unprivileged (virt-launcher).** Generates the VM's domain
+  configuration for the selected binding and starts the in-pod DHCP server when
+  needed. Its only networking capability is `CAP_NET_BIND_SERVICE`, so the DHCP
+  server can bind a privileged port.
 
 ## Binding Mechanisms
 A binding mechanism specifies how to wire the VM network interface to the pod
@@ -113,8 +70,8 @@ As can be seen in the diagram above, there are three actors at play: CNI,
 libvirt, and DHCP. For completeness sake, let's add one more actor that is
 implicit in the picture: KubeVirt.
 
-As indicated in [the introduction](#vmi-networking), the pod networking
-configuration step - performed by CNI - is out of scope of this guide. The
+As indicated in the [overview](networking-overview.md#how-a-pod-gets-networking-cni),
+the pod networking configuration step - performed by CNI - is out of scope of this guide. The
 focus will be instead on how KubeVirt performs bridge binding.
 
 The bridge binding starts by reading the pod networking interface configured by
