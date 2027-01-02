@@ -100,7 +100,7 @@ func ValidationErrorsToAdmissionResponse(errs []error) *admissionv1.AdmissionRes
 }
 
 func ValidateSchema(gvk schema.GroupVersionKind, data []byte) *admissionv1.AdmissionResponse {
-	in := map[string]interface{}{}
+	in := map[string]any{}
 	err := json.Unmarshal(data, &in)
 	if err != nil {
 		return ToAdmissionResponseError(err)
@@ -126,7 +126,7 @@ func ValidateRequestResource(request v1.GroupVersionResource, group string, reso
 }
 
 func ValidateStatus(data []byte) *admissionv1.AdmissionResponse {
-	in := map[string]interface{}{}
+	in := map[string]any{}
 	err := json.Unmarshal(data, &in)
 	if err != nil {
 		return ToAdmissionResponseError(err)
