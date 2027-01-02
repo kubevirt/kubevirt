@@ -36,7 +36,6 @@ import (
 	backupv1 "kubevirt.io/api/backup/v1beta1"
 	virtv1 "kubevirt.io/api/core/v1"
 
-	"kubevirt.io/kubevirt/pkg/apimachinery"
 	"kubevirt.io/kubevirt/pkg/controller"
 	backendstorage "kubevirt.io/kubevirt/pkg/storage/backend-storage"
 	"kubevirt.io/kubevirt/pkg/storage/cbt"
@@ -144,30 +143,9 @@ func (s *VMBackupSource) ConfigurePod(pod *corev1.Pod) {
 		Value: nbdSocketPath,
 	})
 
-	s.configurePodAffinity(pod)
+	pod.Spec.NodeSelector = map[string]string{corev1.LabelHostname: s.vmi.Status.NodeName}
 	s.configurePodTolerations(pod)
 	s.configurePodNBDVolume(pod)
-}
-
-func (s *VMBackupSource) configurePodAffinity(pod *corev1.Pod) {
-	if pod.Spec.Affinity == nil {
-		pod.Spec.Affinity = &corev1.Affinity{}
-	}
-	if pod.Spec.Affinity.PodAffinity == nil {
-		pod.Spec.Affinity.PodAffinity = &corev1.PodAffinity{}
-	}
-	pod.Spec.Affinity.PodAffinity.RequiredDuringSchedulingIgnoredDuringExecution = append(
-		pod.Spec.Affinity.PodAffinity.RequiredDuringSchedulingIgnoredDuringExecution,
-		corev1.PodAffinityTerm{
-			LabelSelector: &metav1.LabelSelector{
-				MatchLabels: map[string]string{
-					virtv1.AppLabel:                      "virt-launcher",
-					virtv1.VirtualMachineInstanceIDLabel: apimachinery.CalculateVirtualMachineInstanceID(s.vmi.Name),
-				},
-			},
-			TopologyKey: corev1.LabelHostname,
-		},
-	)
 }
 
 func (s *VMBackupSource) configurePodTolerations(pod *corev1.Pod) {

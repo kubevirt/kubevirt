@@ -505,6 +505,10 @@ func relabelWithoutCategories(path string) error {
 	if err != nil {
 		return err
 	}
+	if ctx["level"] == "s0" {
+		// Filesystems that don't store SELinux labels refuse to set even the one they report.
+		return nil
+	}
 	ctx["level"] = "s0"
 	return selinux.SetFileLabel(path, ctx.Get())
 }

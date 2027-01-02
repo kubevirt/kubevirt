@@ -4696,18 +4696,20 @@ var _ = Describe("Template", func() {
 			Entry("on a root virt-launcher", func() *v1.VirtualMachineInstance {
 				return api.NewMinimalVMI("fake-vmi")
 			}, &k8sv1.PodSecurityContext{
-				RunAsUser: new(int64),
-				FSGroup:   new(int64(util.NonRootUID)),
+				RunAsUser:           new(int64),
+				FSGroup:             new(int64(util.NonRootUID)),
+				SELinuxChangePolicy: new(k8sv1.SELinuxChangePolicyRecursive),
 			}),
 			Entry("on a non-root virt-launcher", func() *v1.VirtualMachineInstance {
 				vmi := api.NewMinimalVMI("fake-vmi")
 				vmi.Status.RuntimeUser = uint64(nonRootUser)
 				return vmi
 			}, &k8sv1.PodSecurityContext{
-				RunAsUser:    &nonRootUser,
-				RunAsGroup:   &nonRootUser,
-				RunAsNonRoot: new(true),
-				FSGroup:      &nonRootUser,
+				RunAsUser:           &nonRootUser,
+				RunAsGroup:          &nonRootUser,
+				RunAsNonRoot:        new(true),
+				FSGroup:             &nonRootUser,
+				SELinuxChangePolicy: new(k8sv1.SELinuxChangePolicyRecursive),
 			}),
 			Entry("on a virtiofs vmi", func() *v1.VirtualMachineInstance {
 				nonRootUser := util.NonRootUID
@@ -4718,10 +4720,11 @@ var _ = Describe("Template", func() {
 				}}
 				return vmi
 			}, &k8sv1.PodSecurityContext{
-				RunAsUser:    &nonRootUser,
-				RunAsGroup:   &nonRootUser,
-				RunAsNonRoot: new(true),
-				FSGroup:      &nonRootUser,
+				RunAsUser:           &nonRootUser,
+				RunAsGroup:          &nonRootUser,
+				RunAsNonRoot:        new(true),
+				FSGroup:             &nonRootUser,
+				SELinuxChangePolicy: new(k8sv1.SELinuxChangePolicyRecursive),
 			}),
 		)
 

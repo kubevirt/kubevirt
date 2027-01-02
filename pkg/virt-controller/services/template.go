@@ -426,6 +426,10 @@ func computePodSecurityContext(vmi *v1.VirtualMachineInstance, seccomp *k8sv1.Se
 	}
 	psc.SeccompProfile = seccomp
 
+	// Kubelet may mount the volumes of a pod with SELinux options with a fixed context, and
+	// virt-launcher then can't relabel files that it shares with other pods.
+	psc.SELinuxChangePolicy = new(k8sv1.SELinuxChangePolicyRecursive)
+
 	return psc
 }
 
