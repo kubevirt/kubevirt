@@ -24,7 +24,6 @@ import (
 	. "github.com/onsi/gomega"
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	k8smetav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 )
@@ -127,8 +126,8 @@ var _ = Describe("PodSelectors", func() {
 		var vm = v1.VirtualMachine{}
 		BeforeEach(func() {
 			vm = v1.VirtualMachine{
-				TypeMeta:   k8smetav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "VirtualMachine"},
-				ObjectMeta: k8smetav1.ObjectMeta{Name: "testvm"}}
+				APIVersion: v1.GroupVersion.String(), Kind: "VirtualMachine",
+				Name: "testvm"}
 		})
 
 		It("should fail if both Running and RunStrategy are defined", func() {

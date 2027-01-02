@@ -23,7 +23,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
+
 	"net/http"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -48,14 +49,14 @@ var _ = Describe("async", func() {
 		}
 		resp := &http.Response{
 			Header: http.Header{},
-			Body:   ioutil.NopCloser(bytes.NewReader(body)),
+			Body:   io.NopCloser(bytes.NewReader(body)),
 		}
 		if len(body) < 2 {
 			return resp
 		}
 		// Find content-type on the fly
 		switch {
-		case json.Unmarshal(body, new(interface{})) == nil:
+		case json.Unmarshal(body, new(any)) == nil:
 			resp.Header.Set("Content-Type", "application/json")
 		default:
 			resp.Header.Set("Content-Type", "text/plain")

@@ -553,5 +553,5 @@ var _ = Describe("Kubevirt VirtualMachineInstance Client", func() {
 })
 
 func NewVMIList(vms ...v1.VirtualMachineInstance) *v1.VirtualMachineInstanceList {
-	return &v1.VirtualMachineInstanceList{TypeMeta: k8smetav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "VirtualMachineInstanceList"}, Items: vms}
+	return &v1.VirtualMachineInstanceList{APIVersion: v1.GroupVersion.String(), Kind: "VirtualMachineInstanceList", Items: vms}
 }

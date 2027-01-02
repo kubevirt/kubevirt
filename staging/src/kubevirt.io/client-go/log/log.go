@@ -134,7 +134,7 @@ func MakeLogger(logger klog.Logger) *FilteredLogger {
 
 type NullLogger struct{}
 
-func (n NullLogger) Log(params ...interface{}) error { return nil }
+func (n NullLogger) Log(params ...any) error { return nil }
 
 var loggers = make(map[string]*FilteredLogger)
 var defaultComponent = ""
@@ -184,19 +184,19 @@ func (e LogError) Error() string {
 	return e.message
 }
 
-func (l FilteredLogger) msg(msg interface{}) {
+func (l FilteredLogger) msg(msg any) {
 	l.log(3, "msg", msg)
 }
 
-func (l FilteredLogger) msgf(msg string, args ...interface{}) {
+func (l FilteredLogger) msgf(msg string, args ...any) {
 	l.log(3, "msg", fmt.Sprintf(msg, args...))
 }
 
-func (l FilteredLogger) Log(params ...interface{}) error {
+func (l FilteredLogger) Log(params ...any) error {
 	return l.log(2, params...)
 }
 
-func (l FilteredLogger) log(skipFrames int, params ...interface{}) error {
+func (l FilteredLogger) log(skipFrames int, params ...any) error {
 	// messages should be logged if any of these conditions are met:
 	// The log filtering level is info and verbosity checks match
 	// The log message priority is warning or higher
@@ -205,7 +205,7 @@ func (l FilteredLogger) log(skipFrames int, params ...interface{}) error {
 		(l.currentVerbosityLevel <= l.verbosityLevel)) {
 		now := time.Now().UTC()
 		_, fileName, lineNumber, _ := runtime.Caller(skipFrames)
-		logParams := make([]interface{}, 0, 8)
+		logParams := make([]any, 0, 8)
 
 		logParams = append(logParams,
 			"level", LogLevelNames[l.currentLogLevel],
@@ -221,7 +221,7 @@ func (l FilteredLogger) log(skipFrames int, params ...interface{}) error {
 	return nil
 }
 
-func (l FilteredVerbosityLogger) Log(params ...interface{}) error {
+func (l FilteredVerbosityLogger) Log(params ...any) error {
 	return l.filteredLogger.log(2, params...)
 }
 
@@ -236,7 +236,7 @@ func (l FilteredVerbosityLogger) Info(msg string) {
 	l.filteredLogger.Level(INFO).log(2, "msg", msg)
 }
 
-func (l FilteredVerbosityLogger) Infof(msg string, args ...interface{}) {
+func (l FilteredVerbosityLogger) Infof(msg string, args ...any) {
 	l.filteredLogger.Level(INFO).log(2, "msg", fmt.Sprintf(msg, args...))
 }
 
@@ -261,7 +261,7 @@ func (l FilteredLogger) Object(obj LoggableObject) *FilteredLogger {
 	uid := obj.GetObjectMeta().GetUID()
 	kind := obj.GetObjectKind().GroupVersionKind().Kind
 
-	logParams := make([]interface{}, 0)
+	logParams := make([]any, 0)
 	if namespace != "" {
 		logParams = append(logParams, "namespace", namespace)
 	}
@@ -273,12 +273,12 @@ func (l FilteredLogger) Object(obj LoggableObject) *FilteredLogger {
 	return &l
 }
 
-func (l FilteredLogger) With(obj ...interface{}) *FilteredLogger {
+func (l FilteredLogger) With(obj ...any) *FilteredLogger {
 	l.logger = klog.With(l.logger, obj...)
 	return &l
 }
 
-func (l *FilteredLogger) with(obj ...interface{}) *FilteredLogger {
+func (l *FilteredLogger) with(obj ...any) *FilteredLogger {
 	l.logger = klog.With(l.logger, obj...)
 	return l
 }
@@ -329,7 +329,7 @@ func (l FilteredLogger) Info(msg string) {
 	l.Level(INFO).msg(msg)
 }
 
-func (l FilteredLogger) Infof(msg string, args ...interface{}) {
+func (l FilteredLogger) Infof(msg string, args ...any) {
 	l.Level(INFO).msgf(msg, args...)
 }
 
@@ -337,7 +337,7 @@ func (l FilteredLogger) Warning(msg string) {
 	l.Level(WARNING).msg(msg)
 }
 
-func (l FilteredLogger) Warningf(msg string, args ...interface{}) {
+func (l FilteredLogger) Warningf(msg string, args ...any) {
 	l.Level(WARNING).msgf(msg, args...)
 }
 
@@ -345,7 +345,7 @@ func (l FilteredLogger) Error(msg string) {
 	l.Level(ERROR).msg(msg)
 }
 
-func (l FilteredLogger) Errorf(msg string, args ...interface{}) {
+func (l FilteredLogger) Errorf(msg string, args ...any) {
 	l.Level(ERROR).msgf(msg, args...)
 }
 
@@ -354,7 +354,7 @@ func (l FilteredLogger) Critical(msg string) {
 	panic(msg)
 }
 
-func (l FilteredLogger) Criticalf(msg string, args ...interface{}) {
+func (l FilteredLogger) Criticalf(msg string, args ...any) {
 	l.Level(FATAL).msgf(msg, args...)
 }
 

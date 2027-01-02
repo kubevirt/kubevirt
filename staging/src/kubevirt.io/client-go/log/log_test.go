@@ -34,18 +34,16 @@ import (
 
 	kitlog "github.com/go-kit/log"
 
-	v12 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 )
 
 var logCalled bool = false
-var logParams []interface{} = make([]interface{}, 0)
+var logParams []any = make([]any, 0)
 
 type MockLogger struct {
 }
 
-func (l MockLogger) Log(params ...interface{}) error {
+func (l MockLogger) Log(params ...any) error {
 	logCalled = true
 	logParams = append(logParams, params)
 	return nil
@@ -62,7 +60,7 @@ func assert(t *testing.T, condition bool, failMessage string) {
 func setUp() {
 	defaultComponent = "test"
 	logCalled = false
-	logParams = make([]interface{}, 0)
+	logParams = make([]any, 0)
 }
 
 func tearDown() {
@@ -113,7 +111,7 @@ func TestComponent(t *testing.T) {
 
 	assert(t, len(logParams) == 1, "Expected 1 log line")
 
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
 	assert(t, logEntry[6].(string) == "component", "Logged line is not expected format")
 	assert(t, logEntry[7].(string) == "test", "Component was not logged")
@@ -129,11 +127,11 @@ func TestWith(t *testing.T) {
 
 	assert(t, len(logParams) == 2, "Expected 2 log lines")
 
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[8].(string) == "arg1", "Custom With() field was not logged")
 	assert(t, logEntry[9].(string) == "val1", "Custom With() field was not logged")
 
-	logEntry = logParams[1].([]interface{})
+	logEntry = logParams[1].([]any)
 	assert(t, logEntry[8].(string) == "arg2", "Custom With() was not logged")
 	assert(t, logEntry[9].(string) == "val2", "Custom With() was not logged")
 
@@ -243,7 +241,7 @@ func TestInfoMessage(t *testing.T) {
 	log := MakeLogger(MockLogger{})
 	log.SetLogLevel(INFO)
 	log.Level(INFO).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 	assert(t, logEntry[1].(string) == LogLevelNames[INFO], "Logged line was not infoLevel level")
 	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
@@ -257,7 +255,7 @@ func TestWarningMessage(t *testing.T) {
 	log := MakeLogger(MockLogger{})
 	log.SetLogLevel(WARNING)
 	log.Level(WARNING).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 	assert(t, logEntry[1].(string) == LogLevelNames[WARNING], "Logged line was not warningLevel level")
 	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
@@ -271,7 +269,7 @@ func TestErrorMessage(t *testing.T) {
 	log := MakeLogger(MockLogger{})
 	log.SetLogLevel(ERROR)
 	log.Level(ERROR).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 	assert(t, logEntry[1].(string) == LogLevelNames[ERROR], "Logged line was not errorLevel level")
 	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
@@ -285,7 +283,7 @@ func TestCriticalMessage(t *testing.T) {
 	log := MakeLogger(MockLogger{})
 	log.SetLogLevel(FATAL)
 	log.Level(FATAL).Log("test", "message")
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 	assert(t, logEntry[1].(string) == LogLevelNames[FATAL], "Logged line was not fatalLevel level")
 	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
@@ -324,7 +322,7 @@ func TestMultipleLevels(t *testing.T) {
 	// change levels more than once
 	log.Level(WARNING).Level(INFO).Level(WARNING).msg("test")
 
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 	assert(t, logEntry[1].(string) == LogLevelNames[WARNING], "Logged line was not of level warningLevel")
 	assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
@@ -353,7 +351,7 @@ func TestLogVerbosity(t *testing.T) {
 	assert(t, !log.V(2).Verbosity(3), "Verbosity is lower")
 
 	log.V(2).Log("msg", "test")
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[4].(string) == "pos", "Logged line did not contain pos")
 	assert(t, strings.HasPrefix(logEntry[5].(string), "log_test.go"), "Logged line referenced wrong module")
 	tearDown()
@@ -364,7 +362,7 @@ func TestErrWithMsgf(t *testing.T) {
 	log := MakeLogger(MockLogger{})
 	log.Reason(fmt.Errorf("testerror")).msgf("%s", "test")
 
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	assert(t, logEntry[8].(string) == "reason", "Logged line did not contain message header")
 	assert(t, logEntry[9].(error).Error() == "testerror", "Logged line did not contain message header")
 	assert(t, logEntry[10].(string) == "msg", "Logged line did not contain message header")
@@ -404,10 +402,10 @@ func TestObjectLogging(t *testing.T) {
 				tc.configure(log)
 			}
 
-			vm := v1.VirtualMachineInstance{ObjectMeta: v12.ObjectMeta{Namespace: "test"}}
+			vm := v1.VirtualMachineInstance{Namespace: "test"}
 			tc.logFunc(log, &vm)
 
-			logEntry := logParams[0].([]interface{})
+			logEntry := logParams[0].([]any)
 			assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 			assert(t, logEntry[1].(string) == LogLevelNames[INFO], "Logged line was not of level infoLevel")
 			assert(t, logEntry[2].(string) == "timestamp", "Logged line is not expected format")
@@ -432,7 +430,7 @@ func TestObjectContextLeakage(t *testing.T) {
 	}
 
 	vm := v1.VirtualMachineInstance{
-		ObjectMeta: v12.ObjectMeta{Name: "leak-test"},
+		Name: "leak-test",
 	}
 
 	// Simulate logging with verbosity in different orders.
@@ -449,7 +447,7 @@ func TestObjectContextLeakage(t *testing.T) {
 	log.Error("post-check")
 	assert(t, logCalled, "Expected post-check log to reach logger")
 	assert(t, len(logParams) == 1, fmt.Sprintf("Expected 1 log entry, got %d", len(logParams)))
-	logEntry := logParams[0].([]interface{})
+	logEntry := logParams[0].([]any)
 	for _, item := range logEntry {
 		if s, ok := item.(string); ok {
 			assert(t, s != "leak-test", fmt.Sprintf("Unexpected object context on base logger: %v", logEntry))
@@ -507,13 +505,13 @@ func TestInfofVerbosity(t *testing.T) {
 	log.V(2).Infof("This should be logged: verbosity %d", 2)
 	assert(t, logCalled, "V(2).Infof() should log when verbosity level is 2")
 
-	logEntry := logParams[len(logParams)-1].([]interface{})
+	logEntry := logParams[len(logParams)-1].([]any)
 	assert(t, logEntry[0].(string) == "level", "Logged line did not have level entry")
 	assert(t, logEntry[1].(string) == LogLevelNames[INFO], "Logged line was not INFO level")
 
 	warningLog := log.Level(WARNING)
 	logCalled = false
-	logParams = make([]interface{}, 0)
+	logParams = make([]any, 0)
 	warningLog.V(3).Infof("This should not be logged: verbosity %d", 3)
 	assert(t, !logCalled, "V(3).Infof() should not log when verbosity level is 2, even after Level(WARNING)")
 

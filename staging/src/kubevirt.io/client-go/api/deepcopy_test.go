@@ -13,10 +13,10 @@ import (
 
 var _ = Describe("Generated deepcopy functions", func() {
 
-	var structs []interface{}
+	var structs []any
 	BeforeEach(func() {
 
-		structs = []interface{}{
+		structs = []any{
 			&v1.CloudInitNoCloudSource{},
 			&v1.DomainSpec{},
 			&v1.ResourceRequirements{},
