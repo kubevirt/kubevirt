@@ -250,6 +250,7 @@ var _ = Describe("Migration watcher", func() {
 			storageClassInformer,
 			storageProfileInformer,
 			migrationPolicyInformer,
+			namespaceInformer,
 			resourceQuotaInformer,
 			kubevirtInformer,
 			recorder,

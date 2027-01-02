@@ -794,6 +794,7 @@ func (vca *VirtControllerApp) initCommon() {
 		vca.storageClassInformer,
 		vca.storageProfileInformer,
 		vca.migrationPolicyInformer,
+		vca.namespaceInformer,
 		vca.resourceQuotaInformer,
 		vca.kubeVirtInformer,
 		vca.vmiRecorder,

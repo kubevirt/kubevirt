@@ -131,6 +131,7 @@ type Controller struct {
 	storageClassStore                 cache.Store
 	storageProfileStore               cache.Store
 	migrationPolicyStore              cache.Store
+	namespaceStore                    cache.Store
 	kubevirtStore                     cache.Store
 	resourceQuotaIndexer              cache.Indexer
 	recorder                          record.EventRecorder
@@ -161,6 +162,7 @@ func NewController(templateService templateService,
 	storageClassInformer cache.SharedIndexInformer,
 	storageProfileInformer cache.SharedIndexInformer,
 	migrationPolicyInformer cache.SharedIndexInformer,
+	namespaceInformer cache.SharedIndexInformer,
 	resourceQuotaInformer cache.SharedIndexInformer,
 	kubevirtInformer cache.SharedIndexInformer,
 	recorder record.EventRecorder,
@@ -185,6 +187,7 @@ func NewController(templateService templateService,
 		storageProfileStore:     storageProfileInformer.GetStore(),
 		resourceQuotaIndexer:    resourceQuotaInformer.GetIndexer(),
 		migrationPolicyStore:    migrationPolicyInformer.GetStore(),
+		namespaceStore:          namespaceInformer.GetStore(),
 		kubevirtStore:           kubevirtInformer.GetStore(),
 		recorder:                recorder,
 		clientset:               clientset,
@@ -210,6 +213,7 @@ func NewController(templateService templateService,
 			storageClassInformer.HasSynced() &&
 			storageProfileInformer.HasSynced() &&
 			migrationPolicyInformer.HasSynced() &&
+			namespaceInformer.HasSynced() &&
 			pvcInformer.HasSynced() &&
 			nodeInformer.HasSynced()
 	}
@@ -2707,9 +2711,16 @@ func getCPUVendorLabelKey(labels map[string]string) string {
 }
 
 func (c *Controller) resolveMigrationConfig(vmi *virtv1.VirtualMachineInstance) (*virtv1.VMIMConfigurationOptions, *v1alpha1.MigrationPolicy, error) {
-	vmiNamespace, err := c.clientset.CoreV1().Namespaces().Get(context.Background(), vmi.Namespace, v1.GetOptions{})
+	obj, exists, err := c.namespaceStore.GetByKey(vmi.Namespace)
 	if err != nil {
 		return nil, nil, err
+	}
+	if !exists {
+		return nil, nil, fmt.Errorf("namespace %q not found in cache", vmi.Namespace)
+	}
+	vmiNamespace, ok := obj.(*k8sv1.Namespace)
+	if !ok {
+		return nil, nil, fmt.Errorf("unexpected object type in namespace store for %q: %T", vmi.Namespace, obj)
 	}
 
 	// Initialize using the base defaults from KubeVirt CR
