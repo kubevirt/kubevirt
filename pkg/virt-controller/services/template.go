@@ -785,7 +785,7 @@ func (t *TemplateService) renderLaunchManifest(vmi *v1.VirtualMachineInstance, i
 			SchedulerName:                 vmi.Spec.SchedulerName,
 			Tolerations:                   vmi.Spec.Tolerations,
 			TopologySpreadConstraints:     vmi.Spec.TopologySpreadConstraints,
-			ResourceClaims:                drautil.PodResourceClaimsForVMI(vmi, cpusFromDRA),
+			ResourceClaims:                drautil.PodResourceClaimsForVMI(vmi, cpusFromDRA, containers),
 		},
 	}
 
