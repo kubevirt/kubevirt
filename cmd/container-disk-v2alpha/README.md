@@ -33,36 +33,31 @@ the container image as the disk's source name.
 Example: Create a KubeVirt VMI definition with container backed ephemeral disk.
 
 ```
-cat << END > vm.yaml
+cat << END > vmi.yaml
 apiVersion: kubevirt.io/v1
-kind: VirtualMachine
+kind: VirtualMachineInstance
 metadata:
-  creationTimestamp: null
-  name: vm-ephemeral
+  name: vmi-ephemeral
 spec:
   domain:
     devices:
       disks:
-      - disk:
+      - name: containerdisk
+        disk:
           bus: virtio
-        name: containerdisk
-        volumeName: registryvolume
-    machine:
-      type: ""
     resources:
       requests:
         memory: 64M
   terminationGracePeriodSeconds: 0
   volumes:
-  - name: registryvolume
+  - name: containerdisk
     containerDisk:
       image: kubevirt/cirros-container-disk-demo:devel
-status: {}
 END
 ```
 
 After creating the VMI definition, starting the VMI is as simple starting a pod.
 
 ```
-kubectl create -f vm.yaml
+kubectl create -f vmi.yaml
 ```

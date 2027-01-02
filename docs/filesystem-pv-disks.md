@@ -57,16 +57,24 @@ required PV, this claim is then used as a disk source for a virtual disk.
 An example:
 
 ```yaml
-kind: VMI
+apiVersion: kubevirt.io/v1
+kind: VirtualMachineInstance
+metadata:
+  name: vmi-fs-pv
 spec:
   domain:
     devices:
       disks:
-      - name: root-disk
-        volumeName: my-fs-store
+      - name: my-fs-store
+        disk:
+          bus: virtio
+    resources:
+      requests:
+        memory: 64M
   volumes:
   - name: my-fs-store
-    persistentVolumeClaim: my-fs-claim
+    persistentVolumeClaim:
+      claimName: my-fs-claim
 ```
 
 Here the user attaches the PersistentVolumeClaim `my-fs-claim` as a disk to a
