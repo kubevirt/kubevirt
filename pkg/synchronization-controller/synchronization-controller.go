@@ -959,7 +959,8 @@ func (s *SynchronizationController) getMigrationIDFromUID(migrationUID types.UID
 }
 
 func (s *SynchronizationController) getOutboundSourceConnection(vmi *virtv1.VirtualMachineInstance, migrationState *virtv1.VirtualMachineInstanceMigrationState) (*SynchronizationConnection, error) {
-	if migrationState.TargetState == nil || migrationState.TargetState.SyncAddress == nil || *migrationState.TargetState.SyncAddress == "" {
+	if migrationState == nil || migrationState.TargetState == nil ||
+		migrationState.TargetState.SyncAddress == nil || *migrationState.TargetState.SyncAddress == "" {
 		return nil, nil
 	}
 	migrationID, err := s.resolveSourceOutboundMigrationID(migrationState)
@@ -988,7 +989,8 @@ func (s *SynchronizationController) resolveSourceOutboundMigrationID(migrationSt
 }
 
 func (s *SynchronizationController) getOutboundTargetConnection(vmi *virtv1.VirtualMachineInstance, migrationState *virtv1.VirtualMachineInstanceMigrationState) (*SynchronizationConnection, error) {
-	if migrationState.SourceState == nil || migrationState.SourceState.SyncAddress == nil || *migrationState.SourceState.SyncAddress == "" {
+	if migrationState == nil || migrationState.SourceState == nil ||
+		migrationState.SourceState.SyncAddress == nil || *migrationState.SourceState.SyncAddress == "" {
 		return nil, nil
 	}
 	// A decentralized source can publish its state before the target state exists (an

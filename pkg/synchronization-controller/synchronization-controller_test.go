@@ -2801,3 +2801,26 @@ func verifyVolumes(result []virtv1.StorageMigratedVolumeInfo, expectedLen int, v
 		}
 	}
 }
+
+var _ = Describe("rebuilding connections without a migration state", func() {
+	rebuild := func(migration *virtv1.VirtualMachineInstanceMigration) error {
+		vmiInformer, _ := testutils.NewFakeInformerFor(&virtv1.VirtualMachineInstance{})
+		migrationInformer, _ := testutils.NewFakeInformerWithIndexersFor(&virtv1.VirtualMachineInstanceMigration{}, virtcontroller.GetVirtualMachineInstanceMigrationInformerIndexers())
+		c, err := NewSynchronizationController(nil, vmiInformer, migrationInformer, nil, nil, nil, nil, nil, "0.0.0.0", 9187, "127.0.0.1", nil)
+		Expect(err).ToNot(HaveOccurred())
+		vmi := libvmi.New(libvmi.WithNamespace("default")) // no status.migrationState yet
+		Expect(vmiInformer.GetStore().Add(vmi)).To(Succeed())
+		migration.Spec.VMIName = vmi.Name
+		migration.Namespace = vmi.Namespace
+		Expect(migrationInformer.GetStore().Add(migration)).To(Succeed())
+		return c.rebuildConnectionsAndUpdateSyncAddress()
+	}
+
+	It("should skip a pending source migration without migrationState", func() {
+		Expect(rebuild(createSourceMigration("id", "", "127.0.0.1:1", "default"))).To(Succeed())
+	})
+
+	It("should skip a pending target migration without migrationState", func() {
+		Expect(rebuild(createTargetMigration("id", "", "default"))).To(Succeed())
+	})
+})
