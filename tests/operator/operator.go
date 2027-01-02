@@ -37,7 +37,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -133,7 +132,9 @@ const (
 var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func() {
 
 	var originalKv *v1.KubeVirt
-	var originalOperatorVersion string
+	var originalOperatorImage string
+	var operatorInstallationChanged bool
+	var testingManifestsDir string
 	var err error
 	var workDir string
 
@@ -148,44 +149,54 @@ var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func(
 
 		originalKv = libkubevirt.GetCurrentKv(virtClient)
 
-		// save the operator sha
-		_, _, _, _, version := parseOperatorImage()
-		const errFmt = "version %s is expected to end with %s suffix"
-		const prefix = ":"
-		Expect(strings.HasPrefix(version, prefix)).To(BeTrue(), fmt.Sprintf(errFmt, version, prefix))
-		originalOperatorVersion = strings.TrimPrefix(version, prefix)
+		_, originalOperatorImage, _, _, _ = parseOperatorImage()
 	})
 
 	BeforeEach(func() {
 		workDir = GinkgoT().TempDir()
+		operatorInstallationChanged = false
+		testingManifestsDir = ""
 
 		verifyOperatorWebhookCertificate()
 	})
 
 	AfterEach(func() {
-		deleteAllKvAndWait(true, originalKv.Name)
+		if err := InterceptGomegaFailure(func() {
+			deleteAllKvAndWait(true, originalKv.Name)
 
-		kvs := libkubevirt.GetKvList(virtClient)
-		if len(kvs) == 0 {
-			By("Re-creating the original KV to stabilize")
-			createKv(copyOriginalKv(originalKv))
+			if operatorInstallationChanged {
+				By("Restoring the original virt-operator installation")
+				installOperator(flags.OperatorManifestPath)
+
+				By("Restoring testing manifests")
+				_, stderr, err := clientcmd.RunCommand(metav1.NamespaceNone, "kubectl", "apply", "-R", "-f", testingManifestsDir)
+				Expect(err).ToNot(HaveOccurred(), "failed to restore testing manifests: "+stderr)
+			}
+
+			operator, _, _, _, _ := parseOperatorImage()
+			modified := patchOperatorImage(operator, originalOperatorImage)
+
+			kvs := libkubevirt.GetKvList(virtClient)
+			if len(kvs) == 0 {
+				By("Re-creating the original KV to stabilize")
+				createKv(copyOriginalKv(originalKv))
+			} else if modified {
+				// make sure we wait until redeploymemt started
+				waitForUpdateCondition(originalKv)
+			}
+
+			By("Waiting for original KV to stabilize")
+			testsuite.EnsureKubevirtReadyWithTimeout(originalKv, 420*time.Second)
+			allKvInfraPodsAreReady(originalKv)
+
+			// ensure that the state is fully restored after destructive tests
+			verifyOperatorWebhookCertificate()
+
+			_, err = virtClient.AppsV1().DaemonSets(flags.KubeVirtInstallNamespace).Get(context.Background(), "disks-images-provider", metav1.GetOptions{})
+			Expect(err).ToNot(HaveOccurred(), "")
+		}); err != nil {
+			AbortSuite(fmt.Sprintf("Failed to restore the original KubeVirt installation: %v", err))
 		}
-
-		modified := patchOperator(nil, &originalOperatorVersion)
-		if modified {
-			// make sure we wait until redeploymemt started
-			waitForUpdateCondition(originalKv)
-		}
-
-		By("Waiting for original KV to stabilize")
-		testsuite.EnsureKubevirtReadyWithTimeout(originalKv, 420*time.Second)
-		allKvInfraPodsAreReady(originalKv)
-
-		// ensure that the state is fully restored after destructive tests
-		verifyOperatorWebhookCertificate()
-
-		_, err = virtClient.AppsV1().DaemonSets(flags.KubeVirtInstallNamespace).Get(context.Background(), "disks-images-provider", metav1.GetOptions{})
-		Expect(err).ToNot(HaveOccurred(), "")
 	})
 
 	It("[test_id:1746]should have created and available condition", func() {
@@ -688,7 +699,6 @@ var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func(
 				By(fmt.Sprintf("Using user defined tag %s for previous kubevirt", previousImageTag))
 			}
 
-			testingManifestsDir := ""
 			if updateOperator {
 				testingManifestsDir = testsuite.TestingInfrastructureManifestsDir()
 				Expect(testingManifestsDir).NotTo(BeEmpty(),
@@ -729,6 +739,8 @@ var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func(
 			eventuallyDeploymentNotFound(virtControllerDepName)
 
 			if updateOperator {
+				// Cleanup must restore both manifests even if a deletion or installation fails.
+				operatorInstallationChanged = true
 				By("Deleting testing manifests")
 				_, stderr, err := clientcmd.RunCommand(metav1.NamespaceNone, "kubectl", "delete", "-R", "-f", testingManifestsDir)
 				Expect(err).ToNot(HaveOccurred(), "failed to delete testing manifests: "+stderr)
@@ -869,6 +881,7 @@ var _ = Describe("[sig-operator]Operator", Serial, decorators.SigOperator, func(
 				By("Re-installing testing manifests")
 				_, stderr, err := clientcmd.RunCommand(metav1.NamespaceNone, "kubectl", "apply", "-R", "-f", testingManifestsDir)
 				Expect(err).ToNot(HaveOccurred(), "failed to re-install the testing manifests: "+stderr)
+				operatorInstallationChanged = false
 			} else {
 				By("Updating KubeVirt object With current tag")
 				patches := patch.New(
@@ -2825,7 +2838,7 @@ func patchKVComponentConfig(kvName string, toChange, origField *v1.ComponentConf
 }
 
 func patchOperator(newImageName, version *string) bool {
-	operator, oldImage, registry, oldImageName, oldVersion := parseOperatorImage()
+	operator, _, registry, oldImageName, oldVersion := parseOperatorImage()
 	if newImageName == nil {
 		// keep old prefix
 		newImageName = &oldImageName
@@ -2839,18 +2852,18 @@ func patchOperator(newImageName, version *string) bool {
 	}
 	newImage := fmt.Sprintf("%s/%s%s", registry, *newImageName, *version)
 
-	if oldImage == newImage {
+	return patchOperatorImage(operator, newImage)
+}
+
+func patchOperatorImage(operator *appsv1.Deployment, newImage string) bool {
+	container := operator.Spec.Template.Spec.Containers[0]
+	if container.Image == newImage {
 		return false
 	}
 
-	operator.Spec.Template.Spec.Containers[0].Image = newImage
-	idx := -1
-	var env k8sv1.EnvVar
-	for idx, env = range operator.Spec.Template.Spec.Containers[0].Env {
-		if env.Name == util.VirtOperatorImageEnvName {
-			break
-		}
-	}
+	idx := slices.IndexFunc(container.Env, func(env k8sv1.EnvVar) bool {
+		return env.Name == util.VirtOperatorImageEnvName
+	})
 	Expect(idx).To(BeNumerically(">=", 0), "virt-operator image name environment variable is not found")
 
 	path := fmt.Sprintf("/spec/template/spec/containers/0/env/%d/value", idx)
