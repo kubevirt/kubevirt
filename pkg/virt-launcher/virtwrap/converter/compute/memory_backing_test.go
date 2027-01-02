@@ -32,6 +32,13 @@ import (
 
 var _ = Describe("MemoryBackingConfigurator", func() {
 	const memfdSupported = true
+	sharedTransparentBacking := &api.MemoryBacking{
+		Access:       &api.MemoryBackingAccess{Mode: "shared"},
+		Source:       &api.MemoryBackingSource{Type: "memfd"},
+		Locked:       &api.Locked{},
+		Allocation:   &api.MemoryAllocation{Mode: api.MemoryAllocationModeImmediate},
+		NoSharePages: &api.NoSharePages{},
+	}
 
 	DescribeTable("should configure memory backing",
 		func(vmi *v1.VirtualMachineInstance, isMemfdSupported bool, expectedMemoryBacking *api.MemoryBacking) {
@@ -56,6 +63,18 @@ var _ = Describe("MemoryBackingConfigurator", func() {
 			&api.MemoryBacking{
 				HugePages: &api.HugePages{},
 				Source:    &api.MemoryBackingSource{Type: "memfd"},
+			},
+		),
+		Entry("transparent hugepages",
+			libvmi.New(
+				libvmi.WithHugepages("2Mi"),
+				libvmi.WithHugepagesMode(v1.HugepagesModeTransparent),
+			),
+			memfdSupported,
+			&api.MemoryBacking{
+				Locked:       &api.Locked{},
+				Allocation:   &api.MemoryAllocation{Mode: api.MemoryAllocationModeImmediate},
+				NoSharePages: &api.NoSharePages{},
 			},
 		),
 		Entry("hugepages with memfd annotation false",
@@ -96,11 +115,40 @@ var _ = Describe("MemoryBackingConfigurator", func() {
 				Source:    &api.MemoryBackingSource{Type: "memfd"},
 			},
 		),
+		Entry("transparent hugepages with virtiofs",
+			libvmi.New(
+				libvmi.WithHugepages("2Mi"),
+				libvmi.WithHugepagesMode(v1.HugepagesModeTransparent),
+				libvmi.WithFilesystemPVC("test-pvc"),
+			),
+			memfdSupported,
+			sharedTransparentBacking,
+		),
+		Entry("transparent hugepages with passt",
+			libvmi.New(
+				libvmi.WithHugepagesMode(v1.HugepagesModeTransparent),
+				libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithPasstBinding())),
+			),
+			memfdSupported,
+			sharedTransparentBacking,
+		),
 		Entry("hugepages without memfd support",
 			libvmi.New(libvmi.WithHugepages("2Mi")),
 			!memfdSupported,
 			&api.MemoryBacking{
 				HugePages: &api.HugePages{},
+			},
+		),
+		Entry("transparent hugepages without memfd support",
+			libvmi.New(
+				libvmi.WithHugepages("2Mi"),
+				libvmi.WithHugepagesMode(v1.HugepagesModeTransparent),
+			),
+			!memfdSupported,
+			&api.MemoryBacking{
+				Locked:       &api.Locked{},
+				Allocation:   &api.MemoryAllocation{Mode: api.MemoryAllocationModeImmediate},
+				NoSharePages: &api.NoSharePages{},
 			},
 		),
 		Entry("virtiofs without memfd support",

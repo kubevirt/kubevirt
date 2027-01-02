@@ -255,26 +255,27 @@ func setDefaultPullPoliciesOnContainerDisks(spec *v1.VirtualMachineInstanceSpec)
 }
 
 func setGuestMemory(spec *v1.VirtualMachineInstanceSpec) {
-	if spec.Domain.Memory != nil &&
-		spec.Domain.Memory.Guest != nil {
-		return
-	}
-
 	if spec.Domain.Memory == nil {
 		spec.Domain.Memory = &v1.Memory{}
 	}
+	spec.Domain.Memory.Guest = GuestMemory(spec)
+}
 
+// GuestMemory returns the guest memory that defaulting would select without modifying the spec.
+func GuestMemory(spec *v1.VirtualMachineInstanceSpec) *resource.Quantity {
 	switch {
+	case spec.Domain.Memory != nil && spec.Domain.Memory.Guest != nil:
+		return spec.Domain.Memory.Guest
 	case !spec.Domain.Resources.Requests.Memory().IsZero():
-		spec.Domain.Memory.Guest = spec.Domain.Resources.Requests.Memory()
+		return spec.Domain.Resources.Requests.Memory()
 	case !spec.Domain.Resources.Limits.Memory().IsZero():
-		spec.Domain.Memory.Guest = spec.Domain.Resources.Limits.Memory()
-	case spec.Domain.Memory.Hugepages != nil:
+		return spec.Domain.Resources.Limits.Memory()
+	case spec.Domain.Memory != nil && spec.Domain.Memory.Hugepages != nil:
 		if hugepagesSize, err := resource.ParseQuantity(spec.Domain.Memory.Hugepages.PageSize); err == nil {
-			spec.Domain.Memory.Guest = &hugepagesSize
+			return &hugepagesSize
 		}
 	}
-
+	return nil
 }
 
 func setDefaultResourceRequests(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {
