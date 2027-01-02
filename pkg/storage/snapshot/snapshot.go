@@ -21,6 +21,7 @@ package snapshot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -294,7 +295,10 @@ func (ctrl *VMSnapshotController) updateVMSnapshot(vmSnapshot *snapshotv1.Virtua
 					// create content if does not exist
 					if content == nil {
 						if err := ctrl.createContent(vmSnapshot); err != nil {
-							return 0, err
+							if !errors.Is(err, errCPUAndMemoryNotReadyForSnapshot) {
+								return 0, err
+							}
+							retry = snapshotRetryInterval
 						}
 					}
 				}

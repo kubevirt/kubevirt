@@ -156,6 +156,16 @@ func (s *vmSnapshotSource) Lock() (bool, error) {
 	if s.Locked() {
 		return true, nil
 	}
+	if s.Online() {
+		vmi, exists, err := s.controller.getVMI(s.vm)
+		if err != nil {
+			return false, err
+		}
+		if exists && !cpuAndMemoryReadyForSnapshot(vmi) {
+			s.state.lockMsg = "Source not locked: CPU or memory hotplug is in progress"
+			return false, nil
+		}
+	}
 
 	pvcNames, err := s.pvcNames()
 	if err != nil {
@@ -306,12 +316,15 @@ func (s *vmSnapshotSource) verifyVolumes(pvcNames []string) error {
 }
 
 func (s *vmSnapshotSource) getVMRevision() (*snapshotv1.VirtualMachine, error) {
-	vmi, exists, err := s.controller.getVMI(s.vm)
+	vmi, err := s.controller.Client.VirtualMachineInstance(s.vm.Namespace).Get(context.Background(), s.vm.Name, metav1.GetOptions{})
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
-		return nil, fmt.Errorf("can't get vm revision, vmi doesn't exist")
+	if !metav1.IsControlledBy(vmi, s.vm) {
+		return nil, fmt.Errorf("VMI %s/%s is not owned by the snapshot source", vmi.Namespace, vmi.Name)
+	}
+	if !cpuAndMemoryReadyForSnapshot(vmi) {
+		return nil, errCPUAndMemoryNotReadyForSnapshot
 	}
 
 	crName := vmi.Status.VirtualMachineRevisionName
@@ -332,6 +345,12 @@ func (s *vmSnapshotSource) getVMRevision() (*snapshotv1.VirtualMachine, error) {
 	err = json.Unmarshal(cr.Data.Raw, vmRevision)
 	if err != nil {
 		return nil, err
+	}
+	if vmRevision.Spec.Template == nil {
+		return nil, fmt.Errorf("boot revision %s/%s has no VM template", cr.Namespace, cr.Name)
+	}
+	if vmi.IsRunning() && vmRevision.Spec.Instancetype == nil {
+		captureAppliedCPUAndMemory(&vmRevision.Spec, vmi)
 	}
 	return vmRevision, nil
 }
