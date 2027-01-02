@@ -5323,51 +5323,19 @@ var CRDsValidation map[string]string = map[string]string{
                     Defaults to 2.
                   pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                   x-kubernetes-int-or-string: true
-                ewmaAlpha:
-                  anyOf:
-                  - type: integer
-                  - type: string
-                  description: |-
-                    EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-                    observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-                    the estimate would never incorporate new samples. Higher values weight recent samples
-                    more heavily.
-                    Defaults to 0.4.
-                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                  x-kubernetes-int-or-string: true
-                patienceWindowDecayFactor:
-                  anyOf:
-                  - type: integer
-                  - type: string
-                  description: |-
-                    PatienceWindowDecayFactor is the factor by which the relaxation patience window is
-                    multiplied after each best-remaining-bytes relaxation step.
-                    Defaults to 0.5.
-                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                  x-kubernetes-int-or-string: true
-                precopyPossibleFactor:
-                  anyOf:
-                  - type: integer
-                  - type: string
-                  description: |-
-                    PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-                    MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-                    Defaults to 1.5.
-                  pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                  x-kubernetes-int-or-string: true
                 searchLocalMinima:
                   description: |-
-                    SearchLocalMinima controls whether convergence actions are delayed until remaining bytes
-                    reach a local minimum near the best observed value. When false, actions may trigger
-                    as soon as a stall is detected.
+                    SearchLocalMinima controls whether convergence actions wait for remaining bytes
+                    to approach the minimum within the sliding window. When false, actions may
+                    trigger as soon as a stall is detected.
                     Defaults to true.
                   type: boolean
                 stallMargin:
                   description: |-
-                    StallMargin is the fractional tolerance, expressed as a percentage, used when
-                    comparing remaining migration bytes against the best observed value to detect stalls
-                    and local minima. A stall is reported when remaining bytes stay above
-                    (1 - StallMargin/100) of the outside-window minimum.
+                    StallMargin is the percentage tolerance for detecting stalls and choosing switchover.
+                    A stall is detected when remaining bytes are at least (1 - StallMargin/100) of the
+                    minimum outside the window. Switchover qualifies at or below (1 + StallMargin/100)
+                    of the minimum inside the window when local minimum search is enabled.
                     Defaults to 4.
                   format: int64
                   maximum: 100
@@ -5375,17 +5343,11 @@ var CRDsValidation map[string]string = map[string]string{
                   type: integer
                 stallProgressTimeout:
                   description: |-
-                    StallProgressTimeout is the duration in seconds of the sliding window used to track
-                    minimum remaining-bytes and detect when migration progress has stalled.
+                    StallProgressTimeout is the duration in seconds of the sliding window used to
+                    detect stalled migration progress and select local minima for switchover. Smaller
+                    values reduce total migration time while potentially increasing downtime. Similarly,
+                    larger values increase total migration time but could reduce downtime.
                     Defaults to 40.
-                  format: int64
-                  minimum: 0
-                  type: integer
-                switchoverTimeout:
-                  description: |-
-                    SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-                    switchover to complete after being triggered before the migration is aborted.
-                    Defaults to 60.
                   format: int64
                   minimum: 0
                   type: integer
@@ -17598,51 +17560,19 @@ var CRDsValidation map[string]string = map[string]string{
                             Defaults to 2.
                           pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                           x-kubernetes-int-or-string: true
-                        ewmaAlpha:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-                            observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-                            the estimate would never incorporate new samples. Higher values weight recent samples
-                            more heavily.
-                            Defaults to 0.4.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        patienceWindowDecayFactor:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            PatienceWindowDecayFactor is the factor by which the relaxation patience window is
-                            multiplied after each best-remaining-bytes relaxation step.
-                            Defaults to 0.5.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        precopyPossibleFactor:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-                            MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-                            Defaults to 1.5.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
                         searchLocalMinima:
                           description: |-
-                            SearchLocalMinima controls whether convergence actions are delayed until remaining bytes
-                            reach a local minimum near the best observed value. When false, actions may trigger
-                            as soon as a stall is detected.
+                            SearchLocalMinima controls whether convergence actions wait for remaining bytes
+                            to approach the minimum within the sliding window. When false, actions may
+                            trigger as soon as a stall is detected.
                             Defaults to true.
                           type: boolean
                         stallMargin:
                           description: |-
-                            StallMargin is the fractional tolerance, expressed as a percentage, used when
-                            comparing remaining migration bytes against the best observed value to detect stalls
-                            and local minima. A stall is reported when remaining bytes stay above
-                            (1 - StallMargin/100) of the outside-window minimum.
+                            StallMargin is the percentage tolerance for detecting stalls and choosing switchover.
+                            A stall is detected when remaining bytes are at least (1 - StallMargin/100) of the
+                            minimum outside the window. Switchover qualifies at or below (1 + StallMargin/100)
+                            of the minimum inside the window when local minimum search is enabled.
                             Defaults to 4.
                           format: int64
                           maximum: 100
@@ -17650,17 +17580,11 @@ var CRDsValidation map[string]string = map[string]string{
                           type: integer
                         stallProgressTimeout:
                           description: |-
-                            StallProgressTimeout is the duration in seconds of the sliding window used to track
-                            minimum remaining-bytes and detect when migration progress has stalled.
+                            StallProgressTimeout is the duration in seconds of the sliding window used to
+                            detect stalled migration progress and select local minima for switchover. Smaller
+                            values reduce total migration time while potentially increasing downtime. Similarly,
+                            larger values increase total migration time but could reduce downtime.
                             Defaults to 40.
-                          format: int64
-                          minimum: 0
-                          type: integer
-                        switchoverTimeout:
-                          description: |-
-                            SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-                            switchover to complete after being triggered before the migration is aborted.
-                            Defaults to 60.
                           format: int64
                           minimum: 0
                           type: integer
@@ -18477,51 +18401,19 @@ var CRDsValidation map[string]string = map[string]string{
                             Defaults to 2.
                           pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                           x-kubernetes-int-or-string: true
-                        ewmaAlpha:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            EwmaAlpha is the smoothing factor for the exponentially weighted moving average of
-                            observed migration bandwidth. Must be in the range (0, 1]; zero is invalid because
-                            the estimate would never incorporate new samples. Higher values weight recent samples
-                            more heavily.
-                            Defaults to 0.4.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        patienceWindowDecayFactor:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            PatienceWindowDecayFactor is the factor by which the relaxation patience window is
-                            multiplied after each best-remaining-bytes relaxation step.
-                            Defaults to 0.5.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
-                        precopyPossibleFactor:
-                          anyOf:
-                          - type: integer
-                          - type: string
-                          description: |-
-                            PrecopyPossibleFactor is the maximum factor by which estimated downtime may exceed
-                            MaxDowntime while still attempting a soft stop-and-copy instead of aborting the migration.
-                            Defaults to 1.5.
-                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
-                          x-kubernetes-int-or-string: true
                         searchLocalMinima:
                           description: |-
-                            SearchLocalMinima controls whether convergence actions are delayed until remaining bytes
-                            reach a local minimum near the best observed value. When false, actions may trigger
-                            as soon as a stall is detected.
+                            SearchLocalMinima controls whether convergence actions wait for remaining bytes
+                            to approach the minimum within the sliding window. When false, actions may
+                            trigger as soon as a stall is detected.
                             Defaults to true.
                           type: boolean
                         stallMargin:
                           description: |-
-                            StallMargin is the fractional tolerance, expressed as a percentage, used when
-                            comparing remaining migration bytes against the best observed value to detect stalls
-                            and local minima. A stall is reported when remaining bytes stay above
-                            (1 - StallMargin/100) of the outside-window minimum.
+                            StallMargin is the percentage tolerance for detecting stalls and choosing switchover.
+                            A stall is detected when remaining bytes are at least (1 - StallMargin/100) of the
+                            minimum outside the window. Switchover qualifies at or below (1 + StallMargin/100)
+                            of the minimum inside the window when local minimum search is enabled.
                             Defaults to 4.
                           format: int64
                           maximum: 100
@@ -18529,17 +18421,11 @@ var CRDsValidation map[string]string = map[string]string{
                           type: integer
                         stallProgressTimeout:
                           description: |-
-                            StallProgressTimeout is the duration in seconds of the sliding window used to track
-                            minimum remaining-bytes and detect when migration progress has stalled.
+                            StallProgressTimeout is the duration in seconds of the sliding window used to
+                            detect stalled migration progress and select local minima for switchover. Smaller
+                            values reduce total migration time while potentially increasing downtime. Similarly,
+                            larger values increase total migration time but could reduce downtime.
                             Defaults to 40.
-                          format: int64
-                          minimum: 0
-                          type: integer
-                        switchoverTimeout:
-                          description: |-
-                            SwitchoverTimeout is the duration in seconds allowed for a stop-and-copy or post-copy
-                            switchover to complete after being triggered before the migration is aborted.
-                            Defaults to 60.
                           format: int64
                           minimum: 0
                           type: integer

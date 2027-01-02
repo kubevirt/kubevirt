@@ -100,8 +100,6 @@ type migrationMonitor struct {
 
 	// deadline in seconds for the end-to-end migration to complete
 	acceptableCompletionTime int64
-	// deadline in seconds for switchover to post-copy or stop-and-copy; initialized as the same value as acceptableCompletionTime
-	switchOverDeadline int64
 	// timestamp in unix nano migration began
 	start int64
 	// most recent iteration record (remaining bytes, time elapsed) as reported by QEMU
@@ -476,17 +474,10 @@ func newMigrationMonitor(vmi *v1.VirtualMachineInstance, l *LibvirtDomainManager
 
 	if stallDetectorEnabled {
 		monitor.iterationCh = make(chan int, 16)
-		monitor.switchOverDeadline = monitor.acceptableCompletionTime
-		monitor.stallDetector = &stallDetector{
-			stallDetectorOptions:    *options.StallDetectorOptions,
-			maxDowntimeMs:           options.MaxDowntimeMs,
-			allowPostCopy:           allowPostCopy,
-			allowWorkloadDisruption: options.AllowWorkloadDisruption,
-			hasVFIO:                 vmitrait.HasVFIO(vmi),
-		}
+		monitor.stallDetector = newStallDetector(options, allowPostCopy, vmitrait.HasVFIO(vmi))
 		monitor.logger.V(3).Infof(
 			"initialized migration monitor: stallDetection=%t progressTimeout=%ds completionTimeoutPerGiB=%d maxDowntimeMs=%d allowPostCopy=%t allowWorkloadDisruption=%t "+
-				"stallMargin=%d%% stallProgressTimeout=%ds switchoverTimeout=%ds preCopyPossibleFactor=%g patienceWindowDecayFactor=%g bandwidthEWMAAlpha=%g searchLocalMinima=%t completionTimeoutFactor=%g",
+				"stallMargin=%d%% stallProgressTimeout=%ds searchLocalMinima=%t completionTimeoutFactor=%g",
 			stallDetectorEnabled,
 			options.ProgressTimeout,
 			options.CompletionTimeoutPerGiB,
@@ -495,10 +486,6 @@ func newMigrationMonitor(vmi *v1.VirtualMachineInstance, l *LibvirtDomainManager
 			options.AllowWorkloadDisruption,
 			options.StallDetectorOptions.StallMargin,
 			options.StallDetectorOptions.StallProgressTimeout,
-			options.StallDetectorOptions.SwitchoverTimeout,
-			options.StallDetectorOptions.PrecopyPossibleFactor.AsApproximateFloat64(),
-			options.StallDetectorOptions.PatienceWindowDecayFactor.AsApproximateFloat64(),
-			options.StallDetectorOptions.EwmaAlpha.AsApproximateFloat64(),
 			options.StallDetectorOptions.SearchLocalMinima,
 			options.StallDetectorOptions.CompletionTimeoutFactor.AsApproximateFloat64(),
 		)
@@ -604,17 +591,8 @@ func (m *migrationMonitor) shouldTriggerTimeout(elapsedNs int64, logger *log.Fil
 	}
 
 	elapsedSeconds := elapsedNs / int64(time.Second)
-	if !m.stallDetectionEnabled {
-		return elapsedSeconds > m.acceptableCompletionTime
-	}
-
-	if m.isPausedMigration() {
-		logger.V(4).Infof("shouldTriggerTimeout: elapsedSeconds=%ds acceptableCompletionTime=%ds paused=true", elapsedSeconds, m.acceptableCompletionTime)
-		return elapsedSeconds > m.acceptableCompletionTime
-	}
-
-	logger.V(4).Infof("shouldTriggerTimeout: elapsedSeconds=%ds switchOverDeadline=%ds paused=false", elapsedSeconds, m.switchOverDeadline)
-	return elapsedSeconds > m.switchOverDeadline
+	logger.V(4).Infof("shouldTriggerTimeout: elapsedSeconds=%ds acceptableCompletionTime=%ds paused=true", elapsedSeconds, m.acceptableCompletionTime)
+	return elapsedSeconds > m.acceptableCompletionTime
 }
 
 func (m *migrationMonitor) shouldAssistMigrationToComplete(elapsedNs int64, logger *log.FilteredLogger) bool {
@@ -645,7 +623,7 @@ func (m *migrationMonitor) isAbortInProgress() bool {
 	return migration.AbortStatus != "" && migration.AbortStatus != string(v1.MigrationAbortFailed)
 }
 
-func (m *migrationMonitor) processCompletionTimeouts(dom cli.VirDomain, elapsedNs int64, estimatedDowntimeMs uint32, logger *log.FilteredLogger) {
+func (m *migrationMonitor) processCompletionTimeouts(dom cli.VirDomain, elapsedNs int64, estimatedDowntimeMs uint64, logger *log.FilteredLogger) {
 	sd := m.stallDetector
 
 	if !m.shouldTriggerTimeout(elapsedNs, logger) {
@@ -656,16 +634,16 @@ func (m *migrationMonitor) processCompletionTimeouts(dom cli.VirDomain, elapsedN
 		return
 	}
 
-	if sd.ewmaBandwidthBps == 0 {
+	if estimatedDowntimeMs == 0 {
 		// In a typical migration, this case should not be possible.
-		logger.Error("aborting migration due to illegal state: value of ewmaBandwidthBps not set!")
+		logger.Error("aborting migration due to illegal state: value of estimatedDowntimeMs not set!")
 		m.l.cancelMigration(m.vmi)
 		return
 	}
 
 	elapsedSeconds := elapsedNs / int64(time.Second)
 
-	if !m.stallDetector.switchoverInitiated && m.iterationRecord.iterationNumber > 1 {
+	if m.iterationRecord.iterationNumber > 1 {
 
 		// safety guard that protects against triggering a switch-over during a network drop
 		completable := sd.canFinishByDeadline(elapsedSeconds, m.scaledCompletionDeadlineSeconds(m.acceptableCompletionTime), estimatedDowntimeMs, logger)
@@ -677,10 +655,8 @@ func (m *migrationMonitor) processCompletionTimeouts(dom cli.VirDomain, elapsedN
 				return
 			}
 			m.l.updateVMIMigrationMode(v1.MigrationPostCopy)
-			sd.switchoverInitiated = true
 			return
 		}
-		switchoverTimeout := sd.stallDetectorOptions.SwitchoverTimeout
 		if m.options.AllowWorkloadDisruption && completable {
 			logger.Infof("completion timeout reached: setting max downtime to %dms to force switchover", migrationutils.QEMUMaxMigrationDowntimeMS)
 			if err := dom.MigrateSetMaxDowntime(migrationutils.QEMUMaxMigrationDowntimeMS, 0); err != nil {
@@ -688,8 +664,6 @@ func (m *migrationMonitor) processCompletionTimeouts(dom cli.VirDomain, elapsedN
 				return
 			}
 			m.acceptableCompletionTime = m.scaledCompletionDeadlineSeconds(m.acceptableCompletionTime)
-			m.switchOverDeadline = elapsedSeconds + switchoverTimeout
-			sd.switchoverInitiated = true
 			return
 		}
 
@@ -702,11 +676,8 @@ func (m *migrationMonitor) processCompletionTimeouts(dom cli.VirDomain, elapsedN
 func (m *migrationMonitor) triggerConvergenceAction(dom cli.VirDomain, action convergenceAction, reason string, logger *log.FilteredLogger) {
 	sd := m.stallDetector
 
-	sd.switchoverInitiated = true
-
 	switch action {
 	case actionNothing:
-		sd.switchoverInitiated = false
 		logger.V(3).Infof("convergence action is nothing because: %s", reason)
 	case actionAbort:
 		logger.Warningf("aborting migration: %s", reason)
@@ -714,34 +685,30 @@ func (m *migrationMonitor) triggerConvergenceAction(dom cli.VirDomain, action co
 	case actionPostCopy:
 		logger.Infof("starting post copy mode for migration: %s", reason)
 		if err := dom.MigrateStartPostCopy(0); err != nil {
-			sd.switchoverInitiated = false
 			logger.Reason(err).Error("failed to start post migration")
 			return
 		}
 		m.l.updateVMIMigrationMode(v1.MigrationPostCopy)
-	case actionHardStopAndCopy, actionSoftStopAndCopy:
-		now := time.Now().UTC().UnixNano()
-		elapsedSeconds := (now - m.start) / int64(time.Second)
-		switchoverTimeout := sd.stallDetectorOptions.SwitchoverTimeout
-
-		var downtime uint64
-		if action == actionHardStopAndCopy {
-			downtime = migrationutils.QEMUMaxMigrationDowntimeMS
-			logger.Infof("forcing switchover by setting max downtime to %dms: %s", downtime, reason)
-		} else {
-			downtime = m.options.MaxDowntimeMs
-			logger.Infof("max downtime set to %dms: %s", downtime, reason)
-		}
-
-		if err := dom.MigrateSetMaxDowntime(downtime, 0); err != nil {
-			sd.switchoverInitiated = false
-			logger.Reason(err).Error("setting max downtime failed")
+	case actionStopAndCopy:
+		// TODO: make this hypervisor agnostic
+		if err := dom.MigrateSetMaxDowntime(migrationutils.QEMUMaxMigrationDowntimeMS, 0); err != nil {
+			logger.Reason(err).Error("failed to start stop-and-copy")
 			return
 		}
-
-		// since stop-and-copy is not guaranteed to start immediately (or ever), a "switch-over" deadline is needed
-		m.switchOverDeadline = elapsedSeconds + switchoverTimeout
-
+	case actionUpdateSetMaxDowntime:
+		if err := dom.MigrateSetMaxDowntime(sd.maxDowntimeMs, 0); err != nil {
+			logger.Reason(err).Error("setting target downtime failed")
+			return
+		}
+	case actionUpdateSetLocalMinTargetDowntime:
+		localMinimum, exists := sd.localMinimumWindow.minimum()
+		if !exists {
+			logger.Error("illegal state: expected local minimum window to exist but it doesnt")
+		}
+		if err := dom.MigrateSetMaxDowntime(sd.targetDowntime(localMinimum.value), 0); err != nil {
+			logger.Reason(err).Error("setting target downtime failed")
+			return
+		}
 	default:
 		logger.Error("unknown convergence action")
 	}
@@ -772,12 +739,9 @@ func (m *migrationMonitor) reconcilePauseState(dom cli.VirDomain, logger *log.Fi
 
 func (m *migrationMonitor) handleStallDetection(dom cli.VirDomain, stats *libvirt.DomainJobInfo, elapsedNs int64, isIterationBoundary bool, logger *log.FilteredLogger) {
 
-	// This stall detection mechanism implements VEP 248. In each iteration, pre-copy tries to transfer VM state data (i.e.
-	// memory) from source to target. Multiple iterations are required because as the VM transfers data it is
-	// actively dirtying new memory. For high-dirty rate VMs with a large writable working set, we would never
-	// converge. Stall detection tracks how many bytes are left and if with in a progress timeout window we make
-	// little to no progress we are stalled. Then the goal is to manually force trigger switch-over at a local minima
-	// of remaining bytes. See VEP for more details.
+	// VEP 248 detects a stall by comparing remaining bytes at iteration boundaries
+	// with the minimum outside the progress window. After stall, the minimum
+	// inside that window guides switchover timing.
 	sd := m.stallDetector
 
 	if !sd.initialMaxDowntimeSet {
@@ -796,37 +760,36 @@ func (m *migrationMonitor) handleStallDetection(dom cli.VirDomain, stats *libvir
 
 	if !m.isAbortInProgress() {
 		if stats != nil && stats.Type == libvirt.DOMAIN_JOB_UNBOUNDED &&
-			stats.DataRemainingSet && stats.TimeElapsedSet && stats.MemIterationSet {
+			stats.DataRemainingSet && stats.DowntimeSet && stats.TimeElapsedSet && stats.MemIterationSet {
 			// the value in m.iterationRecord is accurate only when (1) we are the start an iteration or (2) if the
 			//  VM is paused or (3) if the VM is in post-copy.
 			if isIterationBoundary {
+				// This logic is only triggered during iteration boundaries in pre-copy.
 				m.iterationRecord.remainingBytes = stats.DataRemaining
+				m.iterationRecord.estimatedDowntimeMs = stats.Downtime
 				m.iterationRecord.elapsedMs = stats.TimeElapsed
 				m.iterationRecord.iterationNumber = stats.MemIteration
 				// Iteration 0/1 are setup and first bulk copy. Defer stall actions until dirty-rate data exists.
 				if stats.MemIteration > 1 {
 					logger.V(4).Info("processing migration iteration boundary for stall detection")
 					if stalled := sd.processStallDetectionIteration(m.iterationRecord, logger); stalled {
-						estimatedDowntimeMs := sd.estimateDowntimeMs(m.iterationRecord, logger)
-						action, reason := sd.decideAction(m.iterationRecord, estimatedDowntimeMs, m.start, m.acceptableCompletionTime, logger)
+						action, reason := sd.decideAction(m.iterationRecord, m.start, m.acceptableCompletionTime, logger)
 						m.triggerConvergenceAction(dom, action, reason, logger)
 					}
 				}
 			} else if m.isPausedMigration() || m.isMigrationPostCopy() {
 				m.iterationRecord.remainingBytes = stats.DataRemaining
+				m.iterationRecord.estimatedDowntimeMs = stats.Downtime
 				m.iterationRecord.elapsedMs = stats.TimeElapsed
 				m.iterationRecord.iterationNumber = stats.MemIteration
-			} else if stats.MemBpsSet {
-				sd.updateBandwidthEstimate(stats.MemBps, logger)
 			}
 		} else if stats == nil {
 			logger.V(3).Info("skipping actions for stall detection due to missing job stats")
 		} else {
-			logger.V(3).Infof("skipping actions for stall detection due to missing stats data: DataRemainingSet=%t, TimeElapsedSet=%t, MemIterationSet=%t, MemBpsSet=%t", stats.DataRemainingSet, stats.TimeElapsedSet, stats.MemIterationSet, stats.MemBpsSet)
+			logger.V(3).Infof("skipping actions for stall detection due to missing stats data: DataRemainingSet=%t, DowntimeSet=%t, TimeElapsedSet=%t, MemIterationSet=%t", stats.DataRemainingSet, stats.TimeElapsedSet, stats.MemIterationSet, stats.DowntimeSet)
 		}
 
-		estimatedDowntimeMs := sd.estimateDowntimeMs(m.iterationRecord, logger)
-		m.processCompletionTimeouts(dom, elapsedNs, estimatedDowntimeMs, logger)
+		m.processCompletionTimeouts(dom, elapsedNs, m.iterationRecord.estimatedDowntimeMs, logger)
 	}
 }
 

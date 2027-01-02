@@ -4940,30 +4940,10 @@ func (in *StallDetectorOptions) DeepCopyInto(out *StallDetectorOptions) {
 		*out = new(int64)
 		**out = **in
 	}
-	if in.EwmaAlpha != nil {
-		in, out := &in.EwmaAlpha, &out.EwmaAlpha
-		x := (*in).DeepCopy()
-		*out = &x
-	}
 	if in.StallProgressTimeout != nil {
 		in, out := &in.StallProgressTimeout, &out.StallProgressTimeout
 		*out = new(int64)
 		**out = **in
-	}
-	if in.SwitchoverTimeout != nil {
-		in, out := &in.SwitchoverTimeout, &out.SwitchoverTimeout
-		*out = new(int64)
-		**out = **in
-	}
-	if in.PrecopyPossibleFactor != nil {
-		in, out := &in.PrecopyPossibleFactor, &out.PrecopyPossibleFactor
-		x := (*in).DeepCopy()
-		*out = &x
-	}
-	if in.PatienceWindowDecayFactor != nil {
-		in, out := &in.PatienceWindowDecayFactor, &out.PatienceWindowDecayFactor
-		x := (*in).DeepCopy()
-		*out = &x
 	}
 	if in.SearchLocalMinima != nil {
 		in, out := &in.SearchLocalMinima, &out.SearchLocalMinima

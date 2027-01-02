@@ -1113,11 +1113,7 @@
         "experimental": {
           "stallDetector": {
             "stallMargin": -11,
-            "ewmaAlpha": "0",
             "stallProgressTimeout": -20,
-            "switchoverTimeout": -17,
-            "precopyPossibleFactor": "0",
-            "patienceWindowDecayFactor": "0",
             "searchLocalMinima": true,
             "completionTimeoutFactor": "0"
           },
