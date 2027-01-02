@@ -277,6 +277,8 @@ const (
 	//
 	// FirmwareAutoSelection uses libvirt's firmware auto-selection feature for
 	// EFI Secure Boot instead of hardcoded OVMF firmware paths.
+	// On amd64 without SMM, it requires QEMU uefi-vars support, libvirt varstore
+	// support, and compatible edk2 firmware and enrolled-key descriptors.
 	FirmwareAutoSelection = "FirmwareAutoSelection"
 
 	// Owner: @aseeef

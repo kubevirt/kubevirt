@@ -2750,7 +2750,7 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			})
 		})
 
-		It("should still require SMM for amd64 EFI with SecureBoot", func() {
+		It("should require firmware auto-selection for amd64 SecureBoot without SMM", func() {
 			vmi.Spec.Architecture = "amd64"
 			vmi.Spec.Domain.Firmware = &v1.Firmware{
 				Bootloader: &v1.Bootloader{
@@ -2762,8 +2762,26 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 
 			causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
 			Expect(causes).To(HaveLen(1))
-			Expect(causes[0].Message).To(ContainSubstring("SecureBoot requires SMM"))
+			Expect(causes[0].Message).To(ContainSubstring("FirmwareAutoSelection feature gate is required"))
 		})
+
+		DescribeTable("should accept amd64 SecureBoot without SMM when firmware auto-selection is enabled",
+			func(features *v1.Features, secureBoot *bool) {
+				enableFeatureGates(featuregate.FirmwareAutoSelection)
+				vmi.Spec.Architecture = "amd64"
+				vmi.Spec.Domain.Features = features
+				vmi.Spec.Domain.Firmware = &v1.Firmware{
+					Bootloader: &v1.Bootloader{EFI: &v1.EFI{SecureBoot: secureBoot}},
+				}
+
+				causes := ValidateVirtualMachineInstanceSpec(k8sfield.NewPath("fake"), &vmi.Spec, config)
+				Expect(causes).To(BeEmpty())
+			},
+			Entry("features absent", nil, new(true)),
+			Entry("SMM absent", &v1.Features{}, new(true)),
+			Entry("SMM explicitly disabled", &v1.Features{SMM: &v1.FeatureState{Enabled: new(false)}}, new(true)),
+			Entry("SecureBoot defaults to enabled", nil, nil),
+		)
 
 		It("should reject SecureBoot on unsupported architectures", func() {
 			enableFeatureGates(featuregate.MultiArchitecture)

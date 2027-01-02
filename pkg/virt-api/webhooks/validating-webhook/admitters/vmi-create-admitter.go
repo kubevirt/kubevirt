@@ -1637,11 +1637,11 @@ func validateDomainSpec(field *k8sfield.Path, spec *v1.DomainSpec, arch string, 
 		sbField := field.Child("firmware", "bootloader", "efi", "secureBoot")
 		switch arch {
 		case "amd64", "":
-			if !smmFeatureEnabled(spec.Features) && !tdxEnabled {
+			if !smmFeatureEnabled(spec.Features) && !tdxEnabled && !config.FirmwareAutoSelectionEnabled() {
 				causes = append(causes, metav1.StatusCause{
 					Type:    metav1.CauseTypeFieldValueInvalid,
-					Message: fmt.Sprintf("%s has EFI SecureBoot enabled. SecureBoot requires SMM, which is currently disabled.", field.String()),
-					Field:   field.String(),
+					Message: fmt.Sprintf("%s feature gate is required for amd64 Secure Boot without SMM", featuregate.FirmwareAutoSelection),
+					Field:   sbField.String(),
 				})
 			}
 		case "arm64":

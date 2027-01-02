@@ -124,9 +124,18 @@ func (o OSDomainConfigurator) configureEFI(vmi *v1.VirtualMachineInstance, domai
 		domain.Spec.OS.BootLoader = nil
 		switch vmi.Spec.Architecture {
 		case "amd64":
-			domain.Spec.OS.NVRam = &api.NVRam{
-				Format: "raw",
-				NVRam:  nvramPath(vmi),
+			features := vmi.Spec.Domain.Features
+			if features != nil && features.SMM != nil && (features.SMM.Enabled == nil || *features.SMM.Enabled) {
+				domain.Spec.OS.NVRam = &api.NVRam{
+					Format: "raw",
+					NVRam:  nvramPath(vmi),
+				}
+			} else {
+				varsPath := filepath.Join(util.PathForNVram(vmi), vmi.Name+"_VARS.json")
+				if util.HasDeclarativeVMState(vmi) {
+					varsPath = util.VMStateCanonicalEFIVarsPath()
+				}
+				domain.Spec.OS.VarStore = &api.VarStore{Path: varsPath}
 			}
 		case "arm64":
 			// Use the existing EFI backend-storage mount instead of libvirt's

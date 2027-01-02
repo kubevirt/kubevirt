@@ -168,6 +168,7 @@ var _ = Describe("OS Domain Configurator", func() {
 
 		It("should use firmware auto-selection when enabled", func() {
 			vmi := libvmi.New(withEFIBootloader(true), libvmi.WithArchitecture("amd64"))
+			vmi.Spec.Domain.Features = &v1.Features{SMM: &v1.FeatureState{Enabled: new(true)}}
 			var domain api.Domain
 			autoSelectConfig := &compute.EFIConfiguration{
 				SecureLoader:              true,
@@ -193,6 +194,36 @@ var _ = Describe("OS Domain Configurator", func() {
 			Expect(domain).To(Equal(expectedDomain))
 		})
 
+		DescribeTable("should use varstore for amd64 Secure Boot without SMM",
+			func(features *v1.Features, declarative bool, secureBoot *bool) {
+				vmi := libvmi.New(withEFIBootloader(true), libvmi.WithArchitecture("amd64"))
+				vmi.Spec.Domain.Features = features
+				vmi.Spec.Domain.Firmware.Bootloader.EFI.SecureBoot = secureBoot
+				expectedPath := filepath.Join(util.PathForNVram(vmi), vmi.Name+"_VARS.json")
+				if declarative {
+					withVMState()(vmi)
+					expectedPath = util.VMStateCanonicalEFIVarsPath()
+				}
+				var domain api.Domain
+				autoSelectConfig := &compute.EFIConfiguration{
+					SecureLoader:              true,
+					UsesFirmwareAutoSelection: true,
+				}
+
+				Expect(compute.NewOSDomainConfigurator(!smbiosEnabled, autoSelectConfig).Configure(vmi, &domain)).To(Succeed())
+
+				Expect(domain.Spec.OS.Firmware).To(Equal("efi"))
+				Expect(domain.Spec.OS.BootLoader).To(BeNil())
+				Expect(domain.Spec.OS.NVRam).To(BeNil())
+				Expect(domain.Spec.OS.VarStore).To(Equal(&api.VarStore{Path: expectedPath}))
+			},
+			Entry("features absent", nil, false, new(true)),
+			Entry("SMM absent", &v1.Features{}, false, new(true)),
+			Entry("SMM disabled", &v1.Features{SMM: &v1.FeatureState{Enabled: new(false)}}, false, new(true)),
+			Entry("Secure Boot defaults to enabled", nil, false, nil),
+			Entry("declarative VM state", nil, true, new(true)),
+		)
+
 		It("should use firmware auto-selection without NVRAM for ARM64", func() {
 			vmi := libvmi.New(
 				withEFIBootloader(true),
@@ -216,6 +247,7 @@ var _ = Describe("OS Domain Configurator", func() {
 		DescribeTable("should select the NVRAM path based on the declarative virtualMachineState API",
 			func(option libvmi.Option, expectedNVRam func(*v1.VirtualMachineInstance) string) {
 				vmi := libvmi.New(withEFIBootloader(true), libvmi.WithArchitecture("amd64"), option)
+				vmi.Spec.Domain.Features = &v1.Features{SMM: &v1.FeatureState{}}
 				var domain api.Domain
 				autoSelectConfig := &compute.EFIConfiguration{
 					SecureLoader:              true,
