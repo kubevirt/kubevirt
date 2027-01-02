@@ -85,7 +85,7 @@ func setErrorPolicy(diskDevice *v1.Disk, disk *api.Disk) error {
 	return nil
 }
 
-func convert_v1_BlockSize_To_api_BlockIO(
+func convertV1BlockSizeToAPIBlockIO(
 	source *v1.Disk, disk *api.Disk, arch string, detectOptimalBlockIO OptimalBlockIODetectFunc,
 ) error {
 	if source.BlockSize == nil {
@@ -97,7 +97,8 @@ func convert_v1_BlockSize_To_api_BlockIO(
 			(blockSize.Logical > maxCustomBlockSizeS390x || blockSize.Physical > maxCustomBlockSizeS390x) {
 			return fmt.Errorf(
 				"custom block size (logical=%d, physical=%d) exceeds the maximum supported size of %d for architecture %s",
-				blockSize.Logical, blockSize.Physical, maxCustomBlockSizeS390x, arch)
+				blockSize.Logical, blockSize.Physical, maxCustomBlockSizeS390x, arch,
+			)
 		}
 		disk.BlockIO = &api.BlockIO{
 			LogicalBlockSize:  blockSize.Logical,
@@ -227,6 +228,9 @@ func getOptimalBlockIOForFile(path string) (*api.BlockIO, error) {
 	if err := unix.Statfs(path, &statfs); err != nil {
 		return nil, fmt.Errorf("failed to stat file %v: %v", path, err)
 	}
+	if statfs.Bsize < 0 {
+		return nil, fmt.Errorf("invalid block size %d for file %v", statfs.Bsize, path)
+	}
 	blockSize := uint(statfs.Bsize)
 	return &api.BlockIO{
 		LogicalBlockSize:   blockSize,
@@ -249,7 +253,7 @@ func (n *deviceNamer) getExistingTargetValue(key string) (string, bool) {
 	return "", false
 }
 
-func makeDeviceName(diskName string, bus v1.DiskBus, prefixMap map[string]deviceNamer) (string, int) {
+func makeDeviceName(diskName string, bus v1.DiskBus, prefixMap map[string]deviceNamer) (deviceName string, index int) {
 	prefix := getPrefixFromBus(bus)
 	if _, ok := prefixMap[prefix]; !ok {
 		// This should never happen since the prefix map is populated from all disks.
@@ -349,7 +353,7 @@ func assignDiskIOThread(
 	autoThreads int,
 	currentDedicatedThread, currentAutoThread uint,
 	useSupplementalPool bool,
-) (uint, uint) {
+) (dedicatedThread, autoThread uint) {
 	if apiDisk.Target.Bus == v1.DiskBusVirtio {
 		// if using supplementalPool, always assign the entire pool
 		if useSupplementalPool {
