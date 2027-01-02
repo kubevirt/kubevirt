@@ -113,6 +113,21 @@ var _ = Describe("MSHV GetMemoryOverhead calculation", func() {
 		})
 	})
 
+	When("the vmi sets guest memory and no memory request", func() {
+		It("should count the guest memory's page tables as a request's", func() {
+			guest := resource.MustParse("8Gi")
+			vmi.Spec.Domain.Memory = &v1.Memory{Guest: &guest}
+			withRequest := vmi.DeepCopy()
+			withRequest.Spec.Domain.Resources.Requests[k8sv1.ResourceMemory] = guest
+			delete(vmi.Spec.Domain.Resources.Requests, k8sv1.ResourceMemory)
+
+			overhead := mshv.NewMshvHypervisorBackend().GetMemoryOverhead(vmi, "amd64", nil)
+
+			expected := mshv.NewMshvHypervisorBackend().GetMemoryOverhead(withRequest, "amd64", nil)
+			Expect(overhead.Value()).To(Equal(expected.Value()))
+		})
+	})
+
 	When("the vmi requests cpu resource", func() {
 		DescribeTable("should adjust overhead", func(requests, limits string, coresMultiplier int) {
 			vmi.Spec.Domain.Resources.Requests[k8sv1.ResourceCPU] = resource.MustParse(requests)

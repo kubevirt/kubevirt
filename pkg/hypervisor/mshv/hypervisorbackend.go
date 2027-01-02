@@ -69,6 +69,10 @@ func (k *MshvHypervisorBackend) GetVirtType() string {
 func (k *MshvHypervisorBackend) GetMemoryOverhead(vmi *v1.VirtualMachineInstance, cpuArch string, additionalOverheadRatio *string) resource.Quantity {
 	domain := vmi.Spec.Domain
 	vmiMemoryReq := domain.Resources.Requests.Memory()
+	// A VMI can set its guest memory and no memory request
+	if vmiMemoryReq.IsZero() && domain.Memory != nil && domain.Memory.Guest != nil {
+		vmiMemoryReq = domain.Memory.Guest
+	}
 
 	overhead := *resource.NewScaledQuantity(0, resource.Kilo)
 
