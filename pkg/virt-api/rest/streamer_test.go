@@ -93,12 +93,12 @@ var _ = Describe("Streamer", func() {
 		streamer = &Streamer{
 			dialer: directDialer,
 			streamToClient: func(clientSocket *websocket.Conn, serverConn net.Conn, result chan<- streamFuncResult) {
-				result <- nil
 				streamToClientCalled <- struct{}{}
+				result <- nil
 			},
 			streamToServer: func(clientSocket *websocket.Conn, serverConn net.Conn, result chan<- streamFuncResult) {
-				result <- nil
 				streamToServerCalled <- struct{}{}
+				result <- nil
 			},
 		}
 
@@ -257,8 +257,8 @@ var _ = Describe("Streamer", func() {
 			defer GinkgoRecover()
 			Expect(clientSocket).NotTo(BeNil())
 			Expect(serverConn).NotTo(BeNil())
-			result <- nil
 			streamToClientCalled <- struct{}{}
+			result <- nil
 		}
 		var wg sync.WaitGroup
 		wg.Add(1)
@@ -279,8 +279,8 @@ var _ = Describe("Streamer", func() {
 			defer GinkgoRecover()
 			Expect(clientSocket).NotTo(BeNil())
 			Expect(serverConn).NotTo(BeNil())
-			result <- nil
 			streamToServerCalled <- struct{}{}
+			result <- nil
 		}
 		var wg sync.WaitGroup
 		wg.Add(1)
@@ -396,8 +396,8 @@ var _ = Describe("Streamer", func() {
 			serverConn.SetReadDeadline(time.Now().Add(defaultTestTimeout))
 			_, err := serverConn.Read([]byte{})
 			Expect(err).To(Equal(io.ErrClosedPipe))
-			result <- nil
 			streamToServerCalled <- struct{}{}
+			result <- nil
 		}
 		srv, ws, _, err := testWebsocketDial(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 			defer GinkgoRecover()
@@ -413,8 +413,8 @@ var _ = Describe("Streamer", func() {
 	It("returns the first stream result/error if streamToClient terminates", func() {
 		testErrStreamEnded := goerrors.New("stream ended")
 		streamer.streamToClient = func(clientSocket *websocket.Conn, serverConn net.Conn, result chan<- streamFuncResult) {
-			result <- testErrStreamEnded
 			streamToClientCalled <- struct{}{}
+			result <- testErrStreamEnded
 		}
 		streamer.streamToServer = func(clientSocket *websocket.Conn, serverConn net.Conn, result chan<- streamFuncResult) {
 			streamToServerCalled <- struct{}{}
@@ -443,8 +443,8 @@ var _ = Describe("Streamer", func() {
 			result <- nil
 		}
 		streamer.streamToServer = func(clientSocket *websocket.Conn, serverConn net.Conn, result chan<- streamFuncResult) {
-			result <- testErrStreamEnded
 			streamToServerCalled <- struct{}{}
+			result <- testErrStreamEnded
 		}
 		var wg sync.WaitGroup
 		wg.Add(1)
