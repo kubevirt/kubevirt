@@ -34,6 +34,7 @@ import (
 	authclientv1 "k8s.io/client-go/kubernetes/typed/authorization/v1"
 	"k8s.io/client-go/util/flowcontrol"
 
+	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/kubecli"
 )
 
@@ -69,12 +70,6 @@ var noAuthEndpoints = map[string]struct{}{
 	"/start-profiler": {},
 	"/stop-profiler":  {},
 	"/dump-profiler":  {},
-	"/apis/subresources.kubevirt.io/v1/start-cluster-profiler":       {},
-	"/apis/subresources.kubevirt.io/v1/stop-cluster-profiler":        {},
-	"/apis/subresources.kubevirt.io/v1/dump-cluster-profiler":        {},
-	"/apis/subresources.kubevirt.io/v1alpha3/start-cluster-profiler": {},
-	"/apis/subresources.kubevirt.io/v1alpha3/stop-cluster-profiler":  {},
-	"/apis/subresources.kubevirt.io/v1alpha3/dump-cluster-profiler":  {},
 }
 
 type VirtApiAuthorizor interface {
@@ -204,11 +199,42 @@ func (a *authorizor) generateAccessReview(req *restful.Request) (*authv1.Subject
 		if err := addNamespacedResourceBaseAttributes(pathSplit, req.Request.Method, r); err != nil {
 			return nil, err
 		}
+	} else if version, resource, ok := clusterProfilerResource(req.Request.URL.Path); ok {
+		verb, err := mapHttpVerbToRbacVerb(req.Request.Method, "")
+		if err != nil {
+			return nil, err
+		}
+		r.Spec.ResourceAttributes = &authv1.ResourceAttributes{
+			Group:    v1.SubresourceGroupName,
+			Version:  version,
+			Resource: resource,
+			Verb:     verb,
+		}
 	} else {
 		return nil, fmt.Errorf("unknown api endpoint: %s", req.Request.URL.Path)
 	}
 
 	return r, nil
+}
+
+func clusterProfilerResource(path string) (version, resource string, ok bool) {
+	suffix, ok := strings.CutPrefix(path, "/apis/"+v1.SubresourceGroupName+"/")
+	if !ok {
+		return "", "", false
+	}
+	version, resource, ok = strings.Cut(suffix, "/")
+	if !ok {
+		return "", "", false
+	}
+	switch resource {
+	case "start-cluster-profiler", "stop-cluster-profiler", "dump-cluster-profiler":
+		for _, groupVersion := range v1.SubresourceGroupVersions {
+			if version == groupVersion.Version {
+				return version, resource, true
+			}
+		}
+	}
+	return "", "", false
 }
 
 func addNamespacedResourceAttributes(pathSplit []string, requestMethod string, r *authv1.SubjectAccessReview) error {
