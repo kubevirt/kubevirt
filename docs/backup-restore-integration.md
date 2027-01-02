@@ -515,34 +515,30 @@ We have made if possible for our partners to test their compatibility automatica
 Please refer to [partner-compatibility-testing](https://github.com/kubevirt/kubevirt-velero-plugin/blob/main/partner-compatibility-testing.md) for more information.
 
 ### Manually
-As an alternative you can run yourselves the following scenarios with this given manifests:
-All the manifests are at: [https://github.com/kubevirt/kubevirt-velero-plugin/tree/main/tests/manifests](https://github.com/kubevirt/kubevirt-velero-plugin/tree/main/tests/manifests)
-You will need to replace manually the storageClassName in each yaml with the storageclass you have in your cluster
-`$kubectl get storageclass`
-or you can use the following command instead of each apply in the tests descriptions:
-`$cat <YAML_PATH> | sed 's/{{KVP_STORAGE_CLASS}}/<DESIRED_STORAGE_CLASS>/g' | kubectl create -n <NAMESPACE> -f -`
+Run the following scenarios from the [`tests/manifests` directory](https://github.com/kubevirt/kubevirt-velero-plugin/tree/main/tests/manifests) of a kubevirt-velero-plugin checkout. Use a dedicated namespace for each scenario.
 
-`vmtr_from_vm.yaml` contains a `{{KVP_NAMESPACE}}` placeholder (not `{{KVP_STORAGE_CLASS}}`) in `spec.virtualMachineRef.namespace`, which must be substituted with `<NAMESPACE>` before applying it:
-`$cat tests/manifests/vmtr_from_vm.yaml | sed 's/{{KVP_NAMESPACE}}/<NAMESPACE>/g' | kubectl create -n <NAMESPACE> -f -`
+List available storage classes with `kubectl get storageclass`. In manifests containing `{{KVP_STORAGE_CLASS}}`, replace the placeholder with your chosen storage class before applying them. You can also substitute it as you apply a manifest:
+
+`$sed 's/{{KVP_STORAGE_CLASS}}/<DESIRED_STORAGE_CLASS>/g' <YAML_PATH> | kubectl apply -n <NAMESPACE> -f -`
 
 #### Stopped VM with DataVolume and DataVolumeTemplate
 Create namespace
 `$kubectl create ns <NAMESPACE>`
 
 Apply blank datavolume and wait for it to be Succeeded:
-`$kubectl apply -f -n <NAMESPACE> blank_datavolume.yaml`
+`$kubectl apply -n <NAMESPACE> -f blank_datavolume.yaml`
 
 Apply VM yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vm_with_dv_and_dvtemplate.yaml`
+`$kubectl apply -n <NAMESPACE> -f vm_with_dv_and_dvtemplate.yaml`
 
 Write some data. Example:
 Access to the VM console
-`$virtctl console test-vm-with-dv-and-dvtemplate`
+`$virtctl -n <NAMESPACE> console test-vm-with-dv-and-dvtemplate`
 In the console
 `$echo "testing" > test.txt`
 
 Stop VM and wait for it to be Stopped
-`$virtctl stop test-vm-with-dv-and-dvtemplate`
+`$virtctl -n <NAMESPACE> stop test-vm-with-dv-and-dvtemplate`
 
 Create backup for the namespace, wait for it to complete successfully.
 
@@ -562,18 +558,18 @@ Start VM and wait for it to be Running. Verify data exists.
 Create namespace
 `$kubectl create ns <NAMESPACE>`
 
-Create ImportVolumeSource 
-`$kubectl apply -f -n <NAMESPACE> volume_import_source.yaml`
+Create the DataVolume that populates the `test-pvc` claim and wait for it to reach `Succeeded`:
+`$kubectl apply -n <NAMESPACE> -f dv_for_pvc.yaml`
 
-Create PVC populated by the ImportVolumeSource
-`$kubectl apply -f -n <NAMESPACE> import_populator_pvc.yaml`
+Delete the DataVolume while retaining its PVC, then check that `test-pvc` is still `Bound`:
+`$kubectl delete -n <NAMESPACE> datavolume test-pvc --cascade=orphan`
 
 Apply VM yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vm_with_pvc.yaml`
+`$kubectl apply -n <NAMESPACE> -f vm_with_pvc.yaml`
 
 Write some data. Example:
 Access to the VM console
-`$virtctl console test-vm-with-pvc`
+`$virtctl -n <NAMESPACE> console test-vm-with-pvc`
 In the console
 `$echo "testing" > test.txt`
 
@@ -592,13 +588,13 @@ Create namespace
 `$kubectl create ns <NAMESPACE>`
 
 Apply VM yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vm_for_hotplug.yaml`
+`$kubectl apply -n <NAMESPACE> -f vm_for_hotplug.yaml`
 
 Apply DV manifest and wait for it to be succeeded:
-`$kubectl apply -f -n <NAMESPACE> blank_datavolume.yaml`
+`$kubectl apply -n <NAMESPACE> -f blank_datavolume.yaml`
 
 Dynamically attach a volume to the running VM.
-`$virtctl addvolume test-vm-for-hotplug --volume-name=test-dv`
+`$virtctl -n <NAMESPACE> addvolume test-vm-for-hotplug --volume-name=test-dv`
 Wait to see the attached volume in the VMI volumes and disks lists(vmi.Spec.Volumes, vmi.Spec.Domain.Devices.Disks)
 
 Create backup for the namespace, wait for it to complete successfully.
@@ -616,15 +612,16 @@ Create namespace
 `$kubectl create ns <NAMESPACE>`
 
 Apply ConfigMap
-`$kubectl apply -f -n <NAMESPACE> configmap.yaml`
+`$kubectl apply -n <NAMESPACE> -f configmap.yaml`
 
 Apply Secret
-`$kubectl apply -f -n <NAMESPACE> secret.yaml`
+`$kubectl apply -n <NAMESPACE> -f secret.yaml`
 
 Apply VM yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vm_with_different_volume_types.yaml`
+`$kubectl apply -n <NAMESPACE> -f vm_with_different_volume_types.yaml`
 
-Stop VM and wait for it to be Stopped
+Stop VM and wait for it to be Stopped:
+`$virtctl -n <NAMESPACE> stop test-vm-with-different-volume-types`
 
 Create backup for the namespace, wait for it to complete successfully.
 
@@ -644,11 +641,11 @@ Start VM and wait for it to be Running.
 Create namespace
 `$kubectl create ns <NAMESPACE>`
 
-Apply AccessCredential
-`$kubectl apply -f -n <NAMESPACE> accessCredentialsSecret.yaml`
+Apply the Secret referenced by the VM's access credentials:
+`$kubectl apply -n <NAMESPACE> -f accessCredentialsSecret.yaml`
 
 Apply VM yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vm_with_access_credentials.yaml`
+`$kubectl apply -n <NAMESPACE> -f vm_with_access_credentials.yaml`
 
 Create backup for the namespace, wait for it to complete successfully.
 
@@ -658,7 +655,7 @@ Create restore from the backup and wait for completion.
 
 Check DV reaches succeeded state right away.
 
-Check AccessCredential exists
+Check that the `test-access-credentials-secret` Secret exists.
 
 Check VM is Running.
 
@@ -667,14 +664,15 @@ Create namespace
 `$kubectl create ns <NAMESPACE>`
 
 Apply Instancetype
-`$kubectl apply -f -n <NAMESPACE> instancetype.yaml`
+`$kubectl apply -n <NAMESPACE> -f instancetype.yaml`
 
 Apply Preference
-`$kubectl apply -f -n <NAMESPACE> preference.yaml`
+`$kubectl apply -n <NAMESPACE> -f preference.yaml`
 
 Apply VM yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vm_with_instancetype_and_preference.yaml`
-Check revision names updated in VM spec (vm.Spec.Instancetype.RevisionName, vm.Spec.Preference.RevisionName)
+`$kubectl apply -n <NAMESPACE> -f vm_with_instancetype_and_preference.yaml`
+
+Check that both ControllerRevision names are set in the VM status: `status.instancetypeRef.controllerRevisionRef.name` and `status.preferenceRef.controllerRevisionRef.name`.
 
 Create backup for the namespace, wait for it to complete successfully.
 
@@ -689,10 +687,10 @@ Create namespace
 `$kubectl create ns <NAMESPACE>`
 
 Apply DV yaml and wait for it to reach Succeeded state
-`$kubectl apply -f -n <NAMESPACE> dv-with-guest-agent-image.yaml`
+`$kubectl apply -n <NAMESPACE> -f dv_with_guest_agent_image.yaml`
 
 Apply VMI yaml and wait for it to be Running:
-`$kubectl apply -f -n <NAMESPACE> vmi_with_dv.yaml`
+`$kubectl apply -n <NAMESPACE> -f vmi_with_dv.yaml`
 Make sure you see in the VMI conditions `AgentConnected`
 
 Create backup for the namespace, wait for it to complete successfully.
@@ -711,16 +709,20 @@ Backup and restore of a VirtualMachineTemplate works the same regardless of how 
 
 VirtualMachineTemplates (`template.kubevirt.io/v1beta1`) come out of the box with KubeVirt and are enabled by default; no separate component needs to be installed.
 
+Use a snapshot-capable StorageClass with `Immediate` volume binding. The source VM is halted, so its DataVolume cannot populate if the storage class waits for a consumer.
+
 Create namespace
 `$kubectl create ns <NAMESPACE>`
 
 Apply VM yaml and wait for its DataVolume to reach Succeeded state:
 `$kubectl apply -n <NAMESPACE> -f vm_for_template.yaml`
 
-Apply the VirtualMachineTemplateRequest and wait for it to become Ready:
-`$kubectl apply -n <NAMESPACE> -f vmtr_from_vm.yaml`
+Replace `{{KVP_NAMESPACE}}` in the VirtualMachineTemplateRequest's `spec.virtualMachineRef.namespace` with `<NAMESPACE>`. Apply the request and wait for it to become Ready:
+`$sed 's/{{KVP_NAMESPACE}}/<NAMESPACE>/g' vmtr_from_vm.yaml | kubectl apply -n <NAMESPACE> -f -`
 
 Take the produced template name from `vmtr.status.templateRef.name` and the golden image name from `vmt.spec.virtualMachine.spec.dataVolumeTemplates[0].spec.source.pvc.name`.
+
+Wait for the golden image DataVolume to reach `Succeeded`.
 
 Create backup for the namespace, wait for it to complete successfully.
 
