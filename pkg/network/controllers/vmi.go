@@ -22,9 +22,8 @@ package controllers
 import (
 	"fmt"
 
-	k8scorev1 "k8s.io/api/core/v1"
-
 	networkv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
+	k8scorev1 "k8s.io/api/core/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -167,7 +166,7 @@ func filterUnspecifiedSpecIfaces(
 }
 
 // calculateDRAIfaceStatuses preserves existing DRA interface statuses and adds
-// the pod-status info source once the resource claim is present on the pod.
+// the pod-status info source once the resource claim is present on the pod spec.
 //
 // Unlike the Multus path, pod-status is only added, never removed: DRA network
 // devices are not hot-pluggable, so a claim present on the pod stays for the
@@ -206,15 +205,10 @@ func calculateDRAIfaceStatuses(
 	return interfaceStatuses
 }
 
-// resourceClaimsOnPod returns the set of pod resource-claim names whose
-// ResourceClaim object has been generated for the pod. A nil ResourceClaimName
-// means no claim was created, so the entry is ignored.
 func resourceClaimsOnPod(pod *k8scorev1.Pod) map[string]bool {
 	claims := map[string]bool{}
-	for _, claimStatus := range pod.Status.ResourceClaimStatuses {
-		if claimStatus.ResourceClaimName != nil {
-			claims[claimStatus.Name] = true
-		}
+	for _, claim := range pod.Spec.ResourceClaims {
+		claims[claim.Name] = true
 	}
 	return claims
 }
