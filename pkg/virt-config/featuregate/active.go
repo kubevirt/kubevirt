@@ -184,15 +184,6 @@ const (
 	// HypervisorConfigurations field in KubeVirtConfiguration.
 	ConfigurableHypervisor = "ConfigurableHypervisor"
 
-	// Owner: sig-compute / @MarSik
-	// Alpha: v1.8.0
-	// Beta: v1.9.0
-	//
-	// RebootPolicy enables setting the RebootPolicy field on VMI's DomainSpec
-	// which allows terminating the VMI on guest reboot instead of silently rebooting,
-	// enabling the VM controller to recreate the VMI with updated configuration.
-	RebootPolicy = "RebootPolicy"
-
 	// Owner: sig-compute / @0xFelix
 	// Template enables the deployment of virt-template components by virt-operator.
 	// Alpha: v1.8.0
@@ -379,7 +370,6 @@ func init() {
 	RegisterFeatureGate(FeatureGate{Name: ConfigurableHypervisor, State: Alpha})
 	RegisterFeatureGate(FeatureGate{Name: IncrementalBackupGate, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: OfflineIncrementalBackupGate, State: Alpha})
-	RegisterFeatureGate(FeatureGate{Name: RebootPolicy, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: Template, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: ContainerPathVolumesGate, State: Beta})
 	RegisterFeatureGate(FeatureGate{Name: ReservedOverheadMemlock, State: Alpha})
