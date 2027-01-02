@@ -426,6 +426,17 @@ func (ctrl *VMCloneController) verifySnapshotReady(vmClone *clone.VirtualMachine
 	snapshot := obj.(*snapshotv1.VirtualMachineSnapshot)
 	log.Log.Object(vmClone).Infof("found snapshot %s for clone %s", snapshot.Name, vmClone.Name)
 
+	// Failed is terminal, the snapshot will never become ready
+	if snapshot.Status != nil && snapshot.Status.Phase == snapshotv1.Failed {
+		syncInfo.isCloneFailing = true
+		syncInfo.event = SnapshotFailed
+		syncInfo.reason = fmt.Sprintf("snapshot %s failed", snapshot.Name)
+		if statusErr := snapshot.Status.Error; statusErr != nil && statusErr.Message != nil {
+			syncInfo.reason += ": " + *statusErr.Message
+		}
+		return nil, syncInfo
+	}
+
 	if !virtsnapshot.VmSnapshotReady(snapshot) {
 		log.Log.Object(vmClone).V(defaultVerbosityLevel).Infof("snapshot %s for clone %s is not ready to use yet", snapshot.Name, vmClone.Name)
 		return snapshot, syncInfo
