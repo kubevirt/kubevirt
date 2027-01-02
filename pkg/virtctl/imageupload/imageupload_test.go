@@ -515,6 +515,20 @@ var _ = Describe("ImageUpload", func() {
 
 	Context("Successful upload to PVC", func() {
 
+		DescribeTable("should accept --uploadproxy-url without a scheme", func(host, suffix string) {
+			testInit(http.StatusOK)
+			// The test certificate is only valid for example.com and the loopback IPs
+			server.Client().Transport.(*http.Transport).TLSClientConfig.ServerName = "example.com"
+			hostPort := strings.Replace(strings.TrimPrefix(server.URL, "https://"), "127.0.0.1", host, 1)
+			cmd := testing.NewRepeatableVirtctlCommand(commandName, "--pvc-name", targetName, "--pvc-size", pvcSize,
+				"--uploadproxy-url", hostPort+suffix, "--insecure", "--image-path", imagePath)
+			Expect(cmd()).To(Succeed())
+		},
+			Entry("with an IP address", "127.0.0.1", ""),
+			Entry("with a hostname", "localhost", ""),
+			Entry("with a URL in the query", "127.0.0.1", "?upstream=https://example.com"),
+		)
+
 		It("PVC does not exist deprecated args", func() {
 			testInit(http.StatusOK)
 			cmd := testing.NewRepeatableVirtctlCommand(commandName, "--pvc-name", targetName, "--pvc-size", pvcSize,

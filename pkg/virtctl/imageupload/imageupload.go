@@ -30,6 +30,7 @@ import (
 	"os"
 	"path"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -346,13 +347,12 @@ func (c *command) run(args []string) error {
 		}
 	}
 
-	u, err := url.Parse(c.uploadProxyURL)
-	if err != nil {
-		return err
-	}
-
-	if u.Scheme == "" {
+	// url.Parse takes the host of "host:port" for a scheme, or fails on an IP address
+	if !regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`).MatchString(c.uploadProxyURL) {
 		c.uploadProxyURL = fmt.Sprintf("https://%s", c.uploadProxyURL)
+	}
+	if _, err := url.Parse(c.uploadProxyURL); err != nil {
+		return err
 	}
 
 	c.cmd.Printf("Uploading data to %s\n", c.uploadProxyURL)
