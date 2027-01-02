@@ -68,6 +68,12 @@ func (mutator *CloneCreateMutator) Mutate(ar *admissionv1.AdmissionReview) *admi
 		return webhookutils.ToAdmissionResponseError(err)
 	}
 
+	if vmCloneOrig.Spec.Source == nil {
+		return &admissionv1.AdmissionResponse{
+			Allowed: true,
+		}
+	}
+
 	vmClone := vmCloneOrig.DeepCopy()
 
 	mutateClone(vmClone, mutator.targetSuffix)
@@ -95,6 +101,10 @@ func (mutator *CloneCreateMutator) Mutate(ar *admissionv1.AdmissionReview) *admi
 }
 
 func mutateClone(vmClone *clone.VirtualMachineClone, targetSuffix string) {
+	if vmClone.Spec.Source == nil {
+		return
+	}
+
 	if vmClone.Spec.Target == nil {
 		vmClone.Spec.Target = generateDefaultTarget(&vmClone.Spec, targetSuffix)
 	} else if vmClone.Spec.Target.Name == "" {

@@ -114,6 +114,30 @@ var _ = Describe("Clone mutating webhook", func() {
 			},
 		))
 	})
+
+	// Raw JSON is used because the Go type always serializes spec.source.
+	DescribeTable("should allow clones without a source", func(rawClone string) {
+		admissionReview := &admissionv1.AdmissionReview{
+			Request: &admissionv1.AdmissionRequest{
+				Operation: admissionv1.Create,
+				Resource: metav1.GroupVersionResource{
+					Group:    clonebase.GroupName,
+					Resource: clonebase.ResourceVMClonePlural,
+				},
+				Object: runtime.RawExtension{
+					Raw: []byte(rawClone),
+				},
+			},
+		}
+
+		resp := mutators.NewCloneCreateMutatorWithTargetSuffix("12345").Mutate(admissionReview)
+
+		Expect(resp.Allowed).To(BeTrue())
+		Expect(resp.Patch).To(BeNil())
+	},
+		Entry("when source is omitted", `{"apiVersion":"clone.kubevirt.io/v1beta1","kind":"VirtualMachineClone","metadata":{"name":"clone-test","namespace":"default"},"spec":{}}`),
+		Entry("when target is set without a source", `{"apiVersion":"clone.kubevirt.io/v1beta1","kind":"VirtualMachineClone","metadata":{"name":"clone-test","namespace":"default"},"spec":{"target":{}}}`),
+	)
 })
 
 type option func(vmClone *clone.VirtualMachineClone)

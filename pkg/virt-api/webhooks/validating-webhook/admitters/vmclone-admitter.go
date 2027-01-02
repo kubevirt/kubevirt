@@ -93,11 +93,11 @@ func (admitter *VirtualMachineCloneAdmitter) Admit(ctx context.Context, ar *admi
 		causes = append(causes, newCauses...)
 	}
 
-	if newCauses := validateSourceAndTargetKind(vmClone); newCauses != nil {
+	if newCauses := validateSource(vmClone); newCauses != nil {
 		causes = append(causes, newCauses...)
 	}
 
-	if newCauses := validateSource(vmClone); newCauses != nil {
+	if newCauses := validateSourceAndTargetKind(vmClone); newCauses != nil {
 		causes = append(causes, newCauses...)
 	}
 
@@ -167,7 +167,7 @@ func validateSourceAndTargetKind(vmClone *clone.VirtualMachineClone) []metav1.St
 	supportedSourceTypes := []string{virtualMachineKind, virtualMachineSnapshotKind}
 	supportedTargetTypes := []string{virtualMachineKind}
 
-	if !slices.Contains(supportedSourceTypes, vmClone.Spec.Source.Kind) {
+	if vmClone.Spec.Source != nil && !slices.Contains(supportedSourceTypes, vmClone.Spec.Source.Kind) {
 		causes = []metav1.StatusCause{{
 			Type:    metav1.CauseTypeFieldValueInvalid,
 			Message: "Source kind is not supported",
