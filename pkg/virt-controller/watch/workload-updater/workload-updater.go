@@ -52,7 +52,7 @@ const (
 )
 
 // time to wait before re-enqueing when outdated VMIs are still detected
-const periodicReEnqueueIntervalSeconds = 30
+const periodicReEnqueueInterval = 30 * time.Second
 
 // ensures we don't execute more than once every 5 seconds
 const defaultThrottleInterval = 5 * time.Second
@@ -508,7 +508,7 @@ func (c *WorkloadUpdateController) sync(kv *virtv1.KubeVirt) error {
 	// until all VMIs are updated. Watching all VMI activity is chatty for this controller
 	// when we don't need to be that efficent in how quickly the updates are being processed.
 	if len(data.evictOutdatedVMIs) != 0 || len(data.migratableOutdatedVMIs) != 0 || len(data.abortChangeVMIs) != 0 {
-		c.queue.AddAfter(key, periodicReEnqueueIntervalSeconds)
+		c.queue.AddAfter(key, periodicReEnqueueInterval)
 	}
 
 	// Randomizes list so we don't always re-attempt the same vmis in

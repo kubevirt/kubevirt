@@ -494,6 +494,55 @@ var _ = Describe("Workload Updater", func() {
 			Expect(evictionCount).To(Equal(batchDeletions * 2))
 		})
 
+		DescribeTable("should periodically re-enqueue with a 30s delay when pending work remains", func(setup func(*v1.KubeVirt), expectReEnqueue bool) {
+			queue := &recordingWorkQueue{MockWorkQueue: testutils.NewMockWorkQueue(controller.queue)}
+			controller.queue = queue
+			defer queue.ShutDown()
+
+			kv := newKubeVirt(0)
+			setup(kv)
+			addKubeVirt(kv)
+
+			sanityExecute()
+
+			if expectReEnqueue {
+				Expect(queue.addAfterDurations).To(Equal([]time.Duration{30 * time.Second}))
+			} else {
+				Expect(queue.addAfterDurations).To(BeEmpty())
+			}
+		},
+			Entry("when migration concurrency limit is reached", func(kv *v1.KubeVirt) {
+				outdatedCount := 1
+				kv.Status.OutdatedVirtualMachineInstanceWorkloads = &outdatedCount
+				kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate}
+
+				limit := int(virtconfig.ParallelMigrationsPerClusterDefault)
+				for i := range limit {
+					controller.migrationIndexer.Add(newMigration(fmt.Sprintf("vmim-running-%d", i), fmt.Sprintf("other-vmi-%d", i), v1.MigrationRunning))
+				}
+				vmi := newVirtualMachineInstance("testvm-waiting-migration", true, "madeup")
+				controller.vmiStore.Add(vmi)
+				waitForNumberOfInstancesOnVMIInformerCache(controller, 1)
+			}, true),
+			Entry("when waiting for the next eviction batch interval", func(kv *v1.KubeVirt) {
+				outdatedCount := 1
+				kv.Status.OutdatedVirtualMachineInstanceWorkloads = &outdatedCount
+				kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodEvict}
+				controller.lastDeletionBatch = time.Now()
+
+				vmi := newVirtualMachineInstance("testvm-waiting-eviction", false, "madeup")
+				controller.vmiStore.Add(vmi)
+				waitForNumberOfInstancesOnVMIInformerCache(controller, 1)
+			}, true),
+			Entry("when no pending work remains", func(kv *v1.KubeVirt) {
+				kv.Spec.WorkloadUpdateStrategy.WorkloadUpdateMethods = []v1.WorkloadUpdateMethod{v1.WorkloadUpdateMethodLiveMigrate, v1.WorkloadUpdateMethodEvict}
+
+				vmi := newVirtualMachineInstance("testvm-up-to-date", true, expectedImage)
+				controller.vmiStore.Add(vmi)
+				waitForNumberOfInstancesOnVMIInformerCache(controller, 1)
+			}, false),
+		)
+
 	})
 
 	Context("LiveUpdate features", func() {
@@ -826,4 +875,14 @@ func newMigration(name string, vmi string, phase v1.VirtualMachineInstanceMigrat
 	migration.Spec.VMIName = vmi
 	migration.Namespace = k8sv1.NamespaceDefault
 	return migration
+}
+
+type recordingWorkQueue struct {
+	*testutils.MockWorkQueue[string]
+	addAfterDurations []time.Duration
+}
+
+func (q *recordingWorkQueue) AddAfter(item string, duration time.Duration) {
+	q.addAfterDurations = append(q.addAfterDurations, duration)
+	q.MockWorkQueue.AddAfter(item, duration)
 }
