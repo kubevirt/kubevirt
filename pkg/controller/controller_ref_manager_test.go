@@ -56,12 +56,10 @@ func newControllerRef(controller metav1.Object) *metav1.OwnerReference {
 
 func newVirtualMachine(virtualmachineName string, label map[string]string, owner metav1.Object) *virtv1.VirtualMachineInstance {
 	vmi := &virtv1.VirtualMachineInstance{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      virtualmachineName,
-			Labels:    label,
-			Namespace: metav1.NamespaceDefault,
-		},
-		Spec: virtv1.VirtualMachineInstanceSpec{},
+		Name:      virtualmachineName,
+		Labels:    label,
+		Namespace: metav1.NamespaceDefault,
+		Spec:      virtv1.VirtualMachineInstanceSpec{},
 	}
 	if owner != nil {
 		vmi.OwnerReferences = []metav1.OwnerReference{*newControllerRef(owner)}
@@ -90,8 +88,8 @@ func TestClaimVirtualMachineInstance(t *testing.T) {
 			claimed:         []*virtv1.VirtualMachineInstance{newVirtualMachine("virtualmachine1", productionLabel, nil)},
 		},
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			now := metav1.Now()
 			controller.DeletionTimestamp = &now
 			return test{
@@ -106,8 +104,8 @@ func TestClaimVirtualMachineInstance(t *testing.T) {
 			}
 		}(),
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			now := metav1.Now()
 			controller.DeletionTimestamp = &now
 			return test{
@@ -138,8 +136,8 @@ func TestClaimVirtualMachineInstance(t *testing.T) {
 			}
 		}(),
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			return test{
 				name: "Controller releases claimed virtualmachines when selector doesn't match",
 				manager: NewVirtualMachineControllerRefManager(&FakeVirtualMachineControl{},
@@ -152,8 +150,8 @@ func TestClaimVirtualMachineInstance(t *testing.T) {
 			}
 		}(),
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			virtualmachineToDelete1 := newVirtualMachine("virtualmachine1", productionLabel, &controller)
 			virtualmachineToDelete2 := newVirtualMachine("virtualmachine2", productionLabel, nil)
 			now := metav1.Now()
@@ -185,10 +183,8 @@ func TestClaimVirtualMachineInstance(t *testing.T) {
 
 func newDataVolume(name string, owner metav1.Object) *cdiv1.DataVolume {
 	dataVolume := &cdiv1.DataVolume{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: metav1.NamespaceDefault,
-		},
+		Name:      name,
+		Namespace: metav1.NamespaceDefault,
 	}
 	if owner != nil {
 		dataVolume.OwnerReferences = []metav1.OwnerReference{*newControllerRef(owner)}
@@ -208,8 +204,8 @@ func TestClaimDataVolume(t *testing.T) {
 	}
 	var tests = []test{
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			now := metav1.Now()
 			controller.DeletionTimestamp = &now
 			return test{
@@ -224,8 +220,8 @@ func TestClaimDataVolume(t *testing.T) {
 			}
 		}(),
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			now := metav1.Now()
 			controller.DeletionTimestamp = &now
 			return test{
@@ -256,8 +252,8 @@ func TestClaimDataVolume(t *testing.T) {
 			}
 		}(),
 		func() test {
-			controller := v1.ReplicationController{}
-			controller.UID = types.UID(controllerUID)
+			controller := v1.ReplicationController{
+				UID: types.UID(controllerUID)}
 			datavolumeToDelete1 := newDataVolume("datavolume1", &controller)
 			datavolumeToDelete2 := newDataVolume("datavolume2", nil)
 			now := metav1.Now()

@@ -2,6 +2,7 @@ pkg/apimachinery/wait
 pkg/certificates/bootstrap
 pkg/cloud-init
 pkg/config
+pkg/controller
 pkg/downwardmetrics
 pkg/dra
 pkg/ephemeral-disk
