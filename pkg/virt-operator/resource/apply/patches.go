@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -268,6 +269,8 @@ func getHash(customizations v1.CustomizeComponents) (string, error) {
 	// reason: sha1 is not used for encryption but for creating a hash value
 	hasher := sha1.New()
 
+	// Sort a copy, the patches have to be applied in the order the user wrote them.
+	customizations.Patches = slices.Clone(customizations.Patches)
 	sort.SliceStable(customizations.Patches, func(i, j int) bool {
 		return len(customizations.Patches[i].Patch) < len(customizations.Patches[j].Patch)
 	})

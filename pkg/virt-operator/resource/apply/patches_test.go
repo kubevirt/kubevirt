@@ -288,3 +288,15 @@ var _ = Describe("Patches", func() {
 	})
 
 })
+
+var _ = Describe("customizeComponents patch order", func() {
+	It("should apply patches in the order the user wrote them", func() {
+		first := v1.CustomizeComponentsPatch{ResourceName: "x", Patch: `{"metadata":{"annotations":{"a":"first-and-longer"}}}`}
+		second := v1.CustomizeComponentsPatch{ResourceName: "x", Patch: `{"metadata":{"annotations":{"a":"2"}}}`}
+		cc := v1.CustomizeComponents{Patches: []v1.CustomizeComponentsPatch{first, second}}
+		c, err := NewCustomizer(cc)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(c.GetPatches()).To(HaveExactElements(first, second))
+		Expect(cc.Patches[0]).To(Equal(first), "the caller's slice was reordered")
+	})
+})
