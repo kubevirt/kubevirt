@@ -283,6 +283,26 @@ var _ = Describe("Backup", func() {
 				]`))
 			})
 
+			It("should preserve case in backup and checkpoint XML passed to BackupBegin", func() {
+				expectBaseRedefinition()
+				mixedCaseName := "MyBackup-CaseTest"
+				backupOptions.BackupName = mixedCaseName
+
+				var capturedBackupXML, capturedCheckpointXML string
+				mockDomain.EXPECT().BackupBegin(gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(backupXML, checkpointXML string, _ libvirt.DomainBackupBeginFlags) error {
+						capturedBackupXML = backupXML
+						capturedCheckpointXML = checkpointXML
+						return nil
+					})
+				mockDomain.EXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(runningBackupJob, nil)
+
+				Expect(manager.BackupVirtualMachine(vmi, backupOptions)).To(Succeed())
+				Expect(capturedCheckpointXML).To(ContainSubstring(mixedCaseName))
+				Expect(capturedBackupXML).To(ContainSubstring(`mode="push"`))
+				Expect(capturedBackupXML).To(ContainSubstring(mixedCaseName))
+			})
+
 			It("should back up in full only the disks that lost the base bitmap", func() {
 				expectBaseRedefinition("vdb")
 				domainBackup := captureBackupXML()
@@ -556,7 +576,7 @@ var _ = Describe("Backup", func() {
 			domainBackup, domainCheckpoint, volumesInfo := generateDomainBackup(disks, backupOptions, tempDir, nbdSocketPath, sets.New("vda"), nil)
 
 			Expect(domainBackup).ToNot(BeNil())
-			Expect(domainBackup.Mode).To(Equal(string(backupv1.PushMode)))
+			Expect(domainBackup.Mode).To(Equal("push"))
 			Expect(domainBackup.Incremental).To(BeNil())
 			Expect(domainBackup.BackupDisks).ToNot(BeNil())
 			Expect(domainBackup.BackupDisks.Disks).To(HaveLen(1))
@@ -592,7 +612,7 @@ var _ = Describe("Backup", func() {
 
 			Expect(domainCheckpoint).ToNot(BeNil())
 			Expect(domainBackup).ToNot(BeNil())
-			Expect(domainBackup.Mode).To(Equal(string(backupv1.PullMode)))
+			Expect(domainBackup.Mode).To(Equal("pull"))
 			Expect(domainBackup.Server).To(Equal(&api.DomainBackupServer{
 				Transport: api.BackupUnixTransport,
 				Socket:    nbdSocketPath,

@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/opencontainers/selinux/go-selinux"
@@ -228,7 +227,7 @@ func (m *StorageManager) backup(vmi *v1.VirtualMachineInstance, backupOptions *b
 		})
 	}
 
-	if err := dom.BackupBegin(strings.ToLower(string(backupXML)), strings.ToLower(string(checkpointXML)), 0); err != nil {
+	if err := dom.BackupBegin(string(backupXML), string(checkpointXML), 0); err != nil {
 		return err
 	}
 	m.metadataCache.Backup.WithSafeBlock(func(backupMetadata *api.BackupMetadata, _ bool) {
@@ -252,9 +251,20 @@ func trackedDisks(vmi *v1.VirtualMachineInstance, disks []api.Disk) sets.Set[str
 	return tracked
 }
 
+func libvirtBackupMode(mode backupv1.BackupMode) string {
+	switch mode {
+	case backupv1.PushMode:
+		return "push"
+	case backupv1.PullMode:
+		return "pull"
+	default:
+		return ""
+	}
+}
+
 func generateDomainBackup(disks []api.Disk, backupOptions *backupv1.BackupOptions, backupPath, nbdSocketPath string, tracked, disksWithoutBitmap sets.Set[string]) (*api.DomainBackup, *api.DomainCheckpoint, []v1.VirtualMachineInstanceBackupVolumeInfo) {
 	domainBackup := &api.DomainBackup{
-		Mode: string(backupOptions.Mode),
+		Mode: libvirtBackupMode(backupOptions.Mode),
 	}
 	incremental := isIncrementalBackup(backupOptions)
 	if backupOptions.Mode == backupv1.PullMode {
