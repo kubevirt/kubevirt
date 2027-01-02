@@ -68,6 +68,8 @@ type SocketDevicePlugin struct {
 	p             PermissionManager
 	healthChecks  bool
 	hostRootMount string
+	// healthy is the last health reported to ListAndWatch. Start resets it; after that only the health check touches it.
+	healthy bool
 }
 
 func (dpi *SocketDevicePlugin) Start(stop <-chan struct{}) (err error) {
@@ -75,6 +77,7 @@ func (dpi *SocketDevicePlugin) Start(stop <-chan struct{}) (err error) {
 	dpi.stop = stop
 	dpi.done = make(chan struct{})
 	dpi.deregistered = make(chan struct{})
+	dpi.resetHealth()
 
 	err = dpi.cleanup()
 	if err != nil {
@@ -165,6 +168,14 @@ func (dpi *SocketDevicePlugin) setSocketDirectoryPermissions() error {
 	return nil
 }
 
+// applyPermissions hands the socket and its directory over to the non-root user consumers run as.
+func (dpi *SocketDevicePlugin) applyPermissions() error {
+	if err := dpi.setSocketDirectoryPermissions(); err != nil {
+		return err
+	}
+	return dpi.setSocketPermissions()
+}
+
 func NewSocketDevicePlugin(socketName, socketDir, socket string, maxDevices int, executor selinux.Executor, p PermissionManager, useHostRootMount bool) (*SocketDevicePlugin, error) {
 	socketRoot := "/"
 	if useHostRootMount {
@@ -187,6 +198,8 @@ func NewSocketDevicePlugin(socketName, socketDir, socket string, maxDevices int,
 		executor:     executor,
 		p:            p,
 		healthChecks: true,
+		// Must match the initial Healthy state of devs, or the first unhealthy report is deduplicated away.
+		healthy: true,
 	}
 
 	for i := range maxDevices {
@@ -196,10 +209,7 @@ func NewSocketDevicePlugin(socketName, socketDir, socket string, maxDevices int,
 			Health: pluginapi.Healthy,
 		})
 	}
-	if err := dpi.setSocketDirectoryPermissions(); err != nil {
-		return dpi, err
-	}
-	if err := dpi.setSocketPermissions(); err != nil {
+	if err := dpi.applyPermissions(); err != nil {
 		return dpi, err
 	}
 
@@ -211,6 +221,15 @@ func NewOptionalSocketDevicePlugin(socketName, socketDir, socket string, maxDevi
 	dpi, _ := NewSocketDevicePlugin(socketName, socketDir, socket, maxDevices, executor, p, useHostRootMount)
 	dpi.healthChecks = false
 	return dpi
+}
+
+// resetHealth restores the health the constructor sets. The device controller re-runs Start on the same object,
+// so the health a previous run left behind would otherwise be advertised by the next one.
+func (dpi *SocketDevicePlugin) resetHealth() {
+	dpi.healthy = true
+	for _, dev := range dpi.devs {
+		dev.Health = pluginapi.Healthy
+	}
 }
 
 // Register registers the device plugin for the given resourceName with Kubelet.
@@ -252,15 +271,52 @@ func (dpi *SocketDevicePlugin) Allocate(ctx context.Context, r *pluginapi.Alloca
 	return &response, nil
 }
 
+// sendHealthUpdate reports a health change to ListAndWatch; unchanged health is not resent, as every send blocks the draining of the fsnotify queue.
 func (dpi *SocketDevicePlugin) sendHealthUpdate(healthy bool) {
-	if !dpi.healthChecks {
+	if !dpi.healthChecks || healthy == dpi.healthy {
 		return
 	}
+	dpi.healthy = healthy
 	if healthy {
+		log.DefaultLogger().Infof("monitored device %s became healthy", dpi.socketName)
 		dpi.health <- deviceHealth{Health: pluginapi.Healthy}
 	} else {
+		log.DefaultLogger().Infof("monitored device %s became unhealthy", dpi.socketName)
 		dpi.health <- deviceHealth{Health: pluginapi.Unhealthy}
 	}
+}
+
+// reconcileDeviceHealth (re-)arms the watch on the device's directory and reports its health from the filesystem,
+// not from events, which can be missed or dropped. A missing directory or socket is unhealthy, not fatal.
+// Any other failure is returned, so that the device controller restarts the plugin with backoff: no later event would trigger a retry.
+func (dpi *SocketDevicePlugin) reconcileDeviceHealth(watcher *fsnotify.Watcher, deviceDir, devicePath string) error {
+	logger := log.DefaultLogger()
+
+	// Watch before checking for existence to avoid races. Replaces the watch of a recreated directory; a no-op for a live one.
+	if err := watcher.Add(deviceDir); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("failed to add the device root path to the watcher: %v", err)
+		}
+		logger.Warningf("device directory '%s' is not present, waiting for it to be created.", deviceDir)
+		dpi.sendHealthUpdate(false)
+		return nil
+	}
+	if _, err := os.Stat(devicePath); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("could not stat the device: %v", err)
+		}
+		logger.Warningf("device '%s' is not present, the device plugin can't expose it.", dpi.socketName)
+		dpi.sendHealthUpdate(false)
+		return nil
+	}
+	logger.Infof("device '%s' is present.", devicePath)
+
+	// Apply permissions before reporting healthy, so that a newly scheduled consumer never finds a socket it cannot open.
+	if err := dpi.applyPermissions(); err != nil {
+		return fmt.Errorf("failed to set permissions for socket device %s: %v", dpi.socketName, err)
+	}
+	dpi.sendHealthUpdate(true)
+	return nil
 }
 
 func (dpi *SocketDevicePlugin) healthCheck() error {
@@ -274,26 +330,17 @@ func (dpi *SocketDevicePlugin) healthCheck() error {
 	deviceDir := filepath.Join(dpi.socketRoot, dpi.socketDir)
 	devicePath := filepath.Join(deviceDir, dpi.socket)
 
-	// Start watching the files before we check for their existence to avoid races
-	err = watcher.Add(deviceDir)
-	if err != nil {
-		return fmt.Errorf("failed to add the device root path to the watcher: %v", err)
+	// deviceDir (typically a systemd RuntimeDirectory=) dies with service restarts, so watch its stable parent to re-arm on recreation; a missing parent is fatal.
+	if err := watcher.Add(filepath.Dir(deviceDir)); err != nil {
+		return fmt.Errorf("failed to add the parent of the device root path to the watcher: %v", err)
 	}
 
-	_, err = os.Stat(devicePath)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("could not stat the device: %v", err)
-		}
-		logger.Warningf("device '%s' is not present, the device plugin can't expose it.", dpi.socketName)
-		dpi.sendHealthUpdate(false)
+	if err := dpi.reconcileDeviceHealth(watcher, deviceDir, devicePath); err != nil {
+		return err
 	}
-	logger.Infof("device '%s' is present.", devicePath)
 
-	err = watcher.Add(deviceDir)
-
-	if err != nil {
-		return fmt.Errorf("failed to add the device-plugin kubelet path to the watcher: %v", err)
+	if err := watcher.Add(filepath.Dir(dpi.socketPath)); err != nil {
+		return fmt.Errorf("failed to add the kubelet device-plugin directory to the watcher: %v", err)
 	}
 	_, err = os.Stat(dpi.socketPath)
 	if err != nil {
@@ -306,24 +353,27 @@ func (dpi *SocketDevicePlugin) healthCheck() error {
 			return nil
 		case err := <-watcher.Errors:
 			logger.Reason(err).Errorf("error watching devices and device plugin directory")
+			// The kernel drops events on queue overflow, so re-check the filesystem instead of trusting events.
+			// This cannot loop back here: watcher.Add failures are returned synchronously, never sent to watcher.Errors.
+			if dpi.healthChecks {
+				if err := dpi.reconcileDeviceHealth(watcher, deviceDir, devicePath); err != nil {
+					return err
+				}
+			}
 		case event := <-watcher.Events:
 			logger.V(4).Infof("health Event: %v", event)
-			if event.Name == devicePath && dpi.healthChecks {
-				// Health in this case is if the device path actually exists
-				if event.Op == fsnotify.Create {
-					logger.Infof("monitored device %s appeared", dpi.socketName)
-					dpi.sendHealthUpdate(true)
-					if err := dpi.setSocketDirectoryPermissions(); err != nil {
-						logger.Warningf("failed to set directory permissions for socket device %s", dpi.socketName)
+			if (event.Name == devicePath || event.Name == deviceDir) && dpi.healthChecks {
+				// Health in this case is if the device path actually exists.
+				// Only these ops are handled: reacting to the Chmod from applying permissions would loop.
+				if event.Has(fsnotify.Create) {
+					if err := dpi.reconcileDeviceHealth(watcher, deviceDir, devicePath); err != nil {
+						return err
 					}
-					if err := dpi.setSocketPermissions(); err != nil {
-						logger.Warningf("failed to set socket permissions for socket device %s", dpi.socketName)
-					}
-				} else if (event.Op == fsnotify.Remove) || (event.Op == fsnotify.Rename) {
-					logger.Infof("monitored device %s disappeared", dpi.socketName)
+				} else if event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename) {
+					logger.Infof("monitored device %s disappeared: %s was removed", dpi.socketName, event.Name)
 					dpi.sendHealthUpdate(false)
 				}
-			} else if event.Name == dpi.socketPath && event.Op == fsnotify.Remove {
+			} else if event.Name == dpi.socketPath && event.Has(fsnotify.Remove) {
 				logger.Infof("device socket file for device %s was removed, kubelet probably restarted.", dpi.socketName)
 				return nil
 			}
