@@ -54,6 +54,11 @@ func NewKvmVirtRuntime(podIsoDetector isolation.PodIsolationDetector, logger *lo
 	}
 }
 
+// GetHypervFeatures probes KVM for supported Hyper-V enlightenments on amd64.
+func (k *KvmVirtRuntime) GetHypervFeatures() []string {
+	return getHypervFeatures()
+}
+
 func (k *KvmVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) error {
 	if !vmitrait.HasVFIO(vmi) && !vmi.IsRealtimeEnabled() && !util.IsSEVVMI(vmi) && !vmitrait.RequiresLockingMemory(vmi) {
 		return nil

@@ -1,4 +1,4 @@
-//go:build arm64
+//go:build !amd64
 
 /*
  * This file is part of the KubeVirt project
@@ -19,9 +19,8 @@
  *
  */
 
-package nodelabeller
+package kvm
 
-func getCapLabels() []string {
-	exposedCaps := []string{}
-	return exposedCaps
+func getHypervFeatures() []string {
+	return []string{}
 }

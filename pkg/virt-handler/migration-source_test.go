@@ -52,6 +52,7 @@ import (
 	virtcontroller "kubevirt.io/kubevirt/pkg/controller"
 	controllertesting "kubevirt.io/kubevirt/pkg/controller/testing"
 	diskutils "kubevirt.io/kubevirt/pkg/ephemeral-disk-utils"
+	"kubevirt.io/kubevirt/pkg/hypervisor"
 	"kubevirt.io/kubevirt/pkg/libvmi"
 	libvmistatus "kubevirt.io/kubevirt/pkg/libvmi/status"
 	"kubevirt.io/kubevirt/pkg/safepath"
@@ -194,6 +195,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			domainInformer,
 			config,
 			mockIsolationDetector,
+			hypervisor.GetVirtRuntime(mockIsolationDetector, config.GetHypervisor().Name),
 			migrationProxy,
 			"/tmp/%d",
 			&netStatStub{},

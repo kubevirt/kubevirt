@@ -44,6 +44,21 @@ func (p processStub) Pid() int           { return p.pid }
 func (p processStub) PPid() int          { return p.ppid }
 func (p processStub) Executable() string { return p.binary }
 
+var _ = Describe("MSHV Hyper-V features", func() {
+	It("reports all Hyper-V enlightenments without runtime dependencies", func() {
+		runtime := mshv.NewMshvVirtRuntime(nil, nil)
+		features := runtime.GetHypervFeatures()
+		expected := []string{
+			"base", "time", "vpindex", "tlbflush", "ipi", "synic", "synic2",
+			"frequencies", "reset", "runtime", "synictimer", "reenlightenment",
+		}
+		Expect(features).To(ConsistOf(expected))
+
+		features[0] = "changed"
+		Expect(runtime.GetHypervFeatures()).To(ConsistOf(expected))
+	})
+})
+
 var _ = Describe("MSHV AdjustResources", func() {
 	var (
 		ctrl                  *gomock.Controller

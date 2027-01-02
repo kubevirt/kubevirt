@@ -3,6 +3,8 @@ load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "go_default_library",
     srcs = [
+        "hyperv_amd64.go",
+        "hyperv_other.go",
         "hypervisorbackend.go",
         "realtime.go",
         "runtime.go",
@@ -31,6 +33,7 @@ go_library(
 go_test(
     name = "go_default_test",
     srcs = [
+        "hyperv_amd64_test.go",
         "hypervisorbackend_test.go",
         "kvm_suite_test.go",
         "realtime_test.go",

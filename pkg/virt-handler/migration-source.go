@@ -82,6 +82,7 @@ func NewMigrationSourceController(
 	domainInformer cache.SharedInformer,
 	clusterConfig *virtconfig.ClusterConfig,
 	podIsolationDetector isolation.PodIsolationDetector,
+	virtRuntime hypervisor.VirtRuntime,
 	migrationProxy proxyManager,
 	virtLauncherFSRunDirPattern string,
 	netStat netstat,
@@ -109,7 +110,7 @@ func NewMigrationSourceController(
 		virtLauncherFSRunDirPattern,
 		netStat,
 		hypervisor.NewHypervisorNodeInformation(hypervisorName),
-		hypervisor.GetVirtRuntime(podIsolationDetector, hypervisorName),
+		virtRuntime,
 		pluginStore,
 	)
 	if err != nil {

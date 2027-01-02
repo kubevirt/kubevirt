@@ -51,6 +51,11 @@ func NewMshvVirtRuntime(podIsoDetector isolation.PodIsolationDetector, logger *l
 	}
 }
 
+// GetHypervFeatures advertises all known Hyper-V enlightenments without probing MSHV.
+func (m *MshvVirtRuntime) GetHypervFeatures() []string {
+	return common.AllHypervFeatures()
+}
+
 func (m *MshvVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) error {
 	if !vmitrait.HasVFIO(vmi) && !vmi.IsRealtimeEnabled() && !util.IsSEVVMI(vmi) && !vmitrait.RequiresLockingMemory(vmi) {
 		return nil

@@ -233,6 +233,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			domainInformer,
 			config,
 			mockIsolationDetector,
+			hypervisor.GetVirtRuntime(mockIsolationDetector, config.GetHypervisor().Name),
 			migrationProxy,
 			"/tmp/%d",
 			nil, // capabilities
