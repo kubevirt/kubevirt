@@ -1061,9 +1061,9 @@ func (c *Controller) createTargetPod(migration *virtv1.VirtualMachineInstanceMig
 		if migration.IsDecentralizedTarget() {
 			nodeSelectors, err = getNodeSelectorsFromVMIMigrationSourceState(vmi.Status.MigrationState.SourceState)
 		} else {
-			node, err := c.getNodeForVMI(vmi)
-			if err != nil {
-				return err
+			node, getErr := c.getNodeForVMI(vmi)
+			if getErr != nil {
+				return getErr
 			}
 			nodeSelectors, err = prepareNodeSelectorForHostCpuModel(node, templatePod, sourcePod.Spec.NodeSelector)
 		}
