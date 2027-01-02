@@ -515,6 +515,21 @@ var _ = Describe("ImageUpload", func() {
 
 	Context("Successful upload to PVC", func() {
 
+		It("should send the image once with --retry=0", func() {
+			testInit(http.StatusOK)
+			posts := 0
+			server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					posts++
+				}
+				w.WriteHeader(http.StatusOK)
+			}))
+			cmd := testing.NewRepeatableVirtctlCommand(commandName, "--pvc-name", targetName, "--pvc-size", pvcSize,
+				"--uploadproxy-url", server.URL, "--insecure", "--image-path", imagePath, "--retry=0")
+			Expect(cmd()).To(Succeed())
+			Expect(posts).To(Equal(1), "command reported success without uploading")
+		})
+
 		It("PVC does not exist deprecated args", func() {
 			testInit(http.StatusOK)
 			cmd := testing.NewRepeatableVirtctlCommand(commandName, "--pvc-name", targetName, "--pvc-size", pvcSize,

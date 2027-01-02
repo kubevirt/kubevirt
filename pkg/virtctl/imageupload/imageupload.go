@@ -496,7 +496,8 @@ func (c *command) uploadData(initToken string, file *os.File) error {
 	maxTokenRefreshes := 3
 	token := initToken
 
-	for retry < c.uploadRetries {
+	// --retry counts attempts, but one upload is always made
+	for retry == 0 || retry < c.uploadRetries {
 		req, reqErr := c.newUploadRequest(token, reader, length)
 		if reqErr != nil {
 			return reqErr
@@ -534,7 +535,7 @@ func (c *command) uploadData(initToken string, file *os.File) error {
 	bar.Finish()
 	c.cmd.Println()
 
-	if err != nil && retry == c.uploadRetries {
+	if err != nil && retry >= c.uploadRetries {
 		return fmt.Errorf("error uploading image after %d retries: %w", c.uploadRetries, err)
 	}
 
