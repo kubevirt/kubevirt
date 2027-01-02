@@ -28,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/equality"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/serializer"
 	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
 
 	"kubevirt.io/api/core"
@@ -35,6 +36,7 @@ import (
 
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
 	"kubevirt.io/client-go/kubecli"
+	generatedscheme "kubevirt.io/client-go/kubevirt/scheme"
 
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
 )
@@ -124,11 +126,14 @@ func (admitter *VMSnapshotAdmitter) Admit(ctx context.Context, ar *admissionv1.A
 		return webhookutils.ToAdmissionResponseError(fmt.Errorf("snapshot feature gate not enabled"))
 	}
 
-	vmSnapshot := &snapshotv1.VirtualMachineSnapshot{}
-	// TODO ideally use UniversalDeserializer here
-	err := json.Unmarshal(ar.Request.Object.Raw, vmSnapshot)
+	obj, _, err := serializer.NewCodecFactory(generatedscheme.Scheme).UniversalDeserializer().Decode(ar.Request.Object.Raw, nil, nil)
 	if err != nil {
 		return webhookutils.ToAdmissionResponseError(err)
+	}
+
+	vmSnapshot, ok := obj.(*snapshotv1.VirtualMachineSnapshot)
+	if !ok {
+		return webhookutils.ToAdmissionResponseError(fmt.Errorf("unexpected object type %T", obj))
 	}
 
 	var causes []metav1.StatusCause

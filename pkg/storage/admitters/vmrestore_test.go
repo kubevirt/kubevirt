@@ -741,6 +741,8 @@ var _ = Describe("Validating VirtualMachineRestore Admitter", func() {
 })
 
 func createRestoreAdmissionReview(restore *snapshotv1.VirtualMachineRestore) *admissionv1.AdmissionReview {
+	restore.APIVersion = "snapshot.kubevirt.io/v1beta1"
+	restore.Kind = "VirtualMachineRestore"
 	bytes, _ := json.Marshal(restore)
 
 	ar := &admissionv1.AdmissionReview{
@@ -761,6 +763,11 @@ func createRestoreAdmissionReview(restore *snapshotv1.VirtualMachineRestore) *ad
 }
 
 func createRestoreUpdateAdmissionReview(old, current *snapshotv1.VirtualMachineRestore) *admissionv1.AdmissionReview {
+	old.APIVersion = "snapshot.kubevirt.io/v1beta1"
+	old.Kind = "VirtualMachineRestore"
+
+	current.APIVersion = "snapshot.kubevirt.io/v1beta1"
+	current.Kind = "VirtualMachineRestore"
 	oldBytes, _ := json.Marshal(old)
 	currentBytes, _ := json.Marshal(current)
 

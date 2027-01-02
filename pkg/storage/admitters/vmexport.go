@@ -27,12 +27,14 @@ import (
 	admissionv1 "k8s.io/api/admission/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/serializer"
 	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
 
 	"kubevirt.io/api/backup"
 	virt "kubevirt.io/api/core"
 	exportv1 "kubevirt.io/api/export/v1"
 	"kubevirt.io/api/snapshot"
+	generatedscheme "kubevirt.io/client-go/kubevirt/scheme"
 	templateapi "kubevirt.io/virt-template-api/core"
 
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
@@ -70,11 +72,16 @@ func (admitter *VMExportAdmitter) Admit(_ context.Context, ar *admissionv1.Admis
 		return webhookutils.ToAdmissionResponseError(fmt.Errorf("unexpected resource %+v", ar.Request.Resource))
 	}
 
-	vmExport := &exportv1.VirtualMachineExport{}
-	// TODO ideally use UniversalDeserializer here
-	err := json.Unmarshal(ar.Request.Object.Raw, vmExport)
+	obj, _, err := serializer.NewCodecFactory(generatedscheme.Scheme).UniversalDeserializer().Decode(ar.Request.Object.Raw, nil, nil)
 	if err != nil {
 		return webhookutils.ToAdmissionResponseError(err)
+	}
+
+	vmExport, ok := obj.(*exportv1.VirtualMachineExport)
+	if !ok {
+		return webhookutils.ToAdmissionResponseError(
+			fmt.Errorf("unexpected object type %T", obj),
+		)
 	}
 
 	var causes []metav1.StatusCause

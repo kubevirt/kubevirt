@@ -305,6 +305,9 @@ var _ = Describe("Validating VirtualMachineExport Admitter", func() {
 })
 
 func createExportAdmissionReview(export *exportv1.VirtualMachineExport) *admissionv1.AdmissionReview {
+	export.APIVersion = "export.kubevirt.io/v1"
+	export.Kind = "VirtualMachineExport"
+
 	bytes, _ := json.Marshal(export)
 
 	ar := &admissionv1.AdmissionReview{
@@ -325,6 +328,11 @@ func createExportAdmissionReview(export *exportv1.VirtualMachineExport) *admissi
 }
 
 func createExportUpdateAdmissionReview(old, current *exportv1.VirtualMachineExport) *admissionv1.AdmissionReview {
+	old.APIVersion = "export.kubevirt.io/v1"
+	old.Kind = "VirtualMachineExport"
+
+	current.APIVersion = "export.kubevirt.io/v1"
+	current.Kind = "VirtualMachineExport"
 	oldBytes, _ := json.Marshal(old)
 	currentBytes, _ := json.Marshal(current)
 

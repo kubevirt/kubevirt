@@ -28,6 +28,7 @@ import (
 	admissionv1 "k8s.io/api/admission/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/serializer"
 	k8sfield "k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/client-go/tools/cache"
 
@@ -35,6 +36,7 @@ import (
 
 	snapshotv1 "kubevirt.io/api/snapshot/v1beta1"
 	"kubevirt.io/client-go/kubecli"
+	generatedscheme "kubevirt.io/client-go/kubevirt/scheme"
 
 	"kubevirt.io/kubevirt/pkg/apimachinery/patch"
 	webhookutils "kubevirt.io/kubevirt/pkg/util/webhooks"
@@ -71,11 +73,14 @@ func (admitter *VMRestoreAdmitter) Admit(ctx context.Context, ar *admissionv1.Ad
 		return webhookutils.ToAdmissionResponseError(fmt.Errorf("Snapshot/Restore feature gate not enabled"))
 	}
 
-	vmRestore := &snapshotv1.VirtualMachineRestore{}
-	// TODO ideally use UniversalDeserializer here
-	err := json.Unmarshal(ar.Request.Object.Raw, vmRestore)
+	obj, _, err := serializer.NewCodecFactory(generatedscheme.Scheme).UniversalDeserializer().Decode(ar.Request.Object.Raw, nil, nil)
 	if err != nil {
 		return webhookutils.ToAdmissionResponseError(err)
+	}
+
+	vmRestore, ok := obj.(*snapshotv1.VirtualMachineRestore)
+	if !ok {
+		return webhookutils.ToAdmissionResponseError(fmt.Errorf("unexpected object type %T", obj))
 	}
 
 	var causes []metav1.StatusCause
