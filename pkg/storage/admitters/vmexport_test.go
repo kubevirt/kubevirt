@@ -305,26 +305,26 @@ var _ = Describe("Validating VirtualMachineExport Admitter", func() {
 })
 
 func createExportAdmissionReview(export *exportv1.VirtualMachineExport) *admissionv1.AdmissionReview {
-    export.APIVersion = "export.kubevirt.io/v1"
-    export.Kind = "VirtualMachineExport"
+	export.APIVersion = "export.kubevirt.io/v1"
+	export.Kind = "VirtualMachineExport"
 
-    bytes, _ := json.Marshal(export)
+	bytes, _ := json.Marshal(export)
 
-    ar := &admissionv1.AdmissionReview{
-        Request: &admissionv1.AdmissionRequest{
-            Operation: admissionv1.Create,
-            Namespace: "foo",
-            Resource: metav1.GroupVersionResource{
-                Group:    "export.kubevirt.io",
-                Resource: "virtualmachineexports",
-            },
-            Object: runtime.RawExtension{
-                Raw: bytes,
-            },
-        },
-    }
+	ar := &admissionv1.AdmissionReview{
+		Request: &admissionv1.AdmissionRequest{
+			Operation: admissionv1.Create,
+			Namespace: "foo",
+			Resource: metav1.GroupVersionResource{
+				Group:    "export.kubevirt.io",
+				Resource: "virtualmachineexports",
+			},
+			Object: runtime.RawExtension{
+				Raw: bytes,
+			},
+		},
+	}
 
-    return ar
+	return ar
 }
 
 func createExportUpdateAdmissionReview(old, current *exportv1.VirtualMachineExport) *admissionv1.AdmissionReview {
