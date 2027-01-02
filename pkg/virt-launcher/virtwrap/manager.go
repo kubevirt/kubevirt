@@ -3461,7 +3461,7 @@ func (l *LibvirtDomainManager) BackupVirtualMachine(vmi *v1.VirtualMachineInstan
 	case backupv1.Abort:
 		return l.storageManager.AbortVirtualMachineBackup(vmi, backupOptions)
 	default:
-		return fmt.Errorf("recieved unknown backup command")
+		return fmt.Errorf("received unknown backup command")
 	}
 }
 

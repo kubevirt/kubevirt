@@ -137,7 +137,7 @@ func RelabelFilesUnprivileged(continueOnError bool, files ...*safepath.Path) err
 			if !continueOnError {
 				return err
 			} else {
-				log.DefaultLogger().Reason(err).Errorf("Relabeling a file faild, continuing since selinux is permissive.")
+				log.DefaultLogger().Reason(err).Errorf("Relabeling a file failed, continuing since selinux is permissive.")
 			}
 		}
 	}

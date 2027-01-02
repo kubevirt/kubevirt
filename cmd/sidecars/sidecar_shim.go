@@ -296,7 +296,7 @@ func main() {
 
 	socketPath, err := getSocketPath()
 	if err != nil {
-		log.Log.Reason(err).Errorf("Enviroment error")
+		log.Log.Reason(err).Errorf("Environment error")
 		os.Exit(1)
 	}
 
