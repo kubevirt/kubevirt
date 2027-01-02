@@ -380,21 +380,35 @@ func formatDomainIOThreadSupplementalPin(cpuPool VCPUPool, vmi *v12.VirtualMachi
 		return 0, fmt.Errorf("domain is missing IOThreads")
 	}
 
+	cpuSets, err := SupplementalIOThreadCPUSets(cpuPool, vmi)
+	if err != nil {
+		return 0, err
+	}
+	for i, cpuSet := range cpuSets {
+		appendDomainIOThreadPin(domain, uint32(i+1), cpuSet)
+	}
+	return len(cpuSets), nil
+}
+
+// SupplementalIOThreadCPUSets allocates a CPU from cpuPool for each supplemental
+// pool IOThread of the VMI. Element i is the cpuset of IOThread i+1.
+func SupplementalIOThreadCPUSets(cpuPool VCPUPool, vmi *v12.VirtualMachineInstance) ([]string, error) {
 	supplementalThreads := iothreads.SupplementalPoolThreadCount(vmi)
 	if supplementalThreads == 0 {
-		return 0, fmt.Errorf("domain is missing supplemental pool IOThreads")
+		return nil, fmt.Errorf("domain is missing supplemental pool IOThreads")
 	}
 
+	cpuSets := make([]string, 0, supplementalThreads)
 	for i := 1; i <= supplementalThreads; i++ {
 		// The cpus for the iothreads are additionally allocated and aren't part of the cpu set dedicated to the vcpus threads
 		availableThread, err := cpuPool.FitThread()
 		if err != nil {
 			err = fmt.Errorf("no CPU allocated for the iothread: %w", err)
-			return 0, err
+			return nil, err
 		}
-		appendDomainIOThreadPin(domain, uint32(i), fmt.Sprintf("%d", availableThread))
+		cpuSets = append(cpuSets, fmt.Sprintf("%d", availableThread))
 	}
-	return supplementalThreads, nil
+	return cpuSets, nil
 }
 
 func FormatDomainIOThreadPin(vmi *v12.VirtualMachineInstance, domain *api.Domain, emulatorThreadsCPUSet string, cpuset []int) error {
@@ -402,23 +416,35 @@ func FormatDomainIOThreadPin(vmi *v12.VirtualMachineInstance, domain *api.Domain
 		return fmt.Errorf("domain is missing IOThreads")
 	}
 
+	cpuSets, err := IOThreadCPUSets(vmi, int(domain.Spec.IOThreads.IOThreads), emulatorThreadsCPUSet, cpuset)
+	if err != nil {
+		return err
+	}
+	for i, cpuSet := range cpuSets {
+		appendDomainIOThreadPin(domain, uint32(i+1), cpuSet)
+	}
+	return nil
+}
+
+// IOThreadCPUSets returns the cpusets to pin the auto/shared IOThreads of the
+// VMI to. Element i is the cpuset of IOThread i+1.
+func IOThreadCPUSets(vmi *v12.VirtualMachineInstance, numIOThreads int, emulatorThreadsCPUSet string, cpuset []int) ([]string, error) {
 	// This is consistent with previous kubevirt behavior, but may not be a real libvirt restriction
 	if iothreads.SupplementalPoolThreadCount(vmi) > 0 {
-		return fmt.Errorf("domain has supplemental pool IOThreads and attempted to pin auto/shared IOThreads")
+		return nil, fmt.Errorf("domain has supplemental pool IOThreads and attempted to pin auto/shared IOThreads")
 	}
 
-	numIOThreads := int(domain.Spec.IOThreads.IOThreads)
 	vcpus := int(hardware.GetNumberOfVCPUs(vmi.Spec.Domain.CPU))
 
+	var cpuSets []string
 	switch {
 	case vmi.IsCPUDedicated() && vmi.Spec.Domain.CPU.IsolateEmulatorThread:
 		// pin the IOThread on the same pCPU as the emulator thread
-		appendDomainIOThreadPin(domain, uint32(1), emulatorThreadsCPUSet)
+		cpuSets = append(cpuSets, emulatorThreadsCPUSet)
 	case numIOThreads >= vcpus:
 		// pin an IOThread on a CPU
 		for thread := 1; thread <= numIOThreads; thread++ {
-			cpuset := fmt.Sprintf("%d", cpuset[thread%vcpus])
-			appendDomainIOThreadPin(domain, uint32(thread), cpuset)
+			cpuSets = append(cpuSets, fmt.Sprintf("%d", cpuset[thread%vcpus]))
 		}
 	default:
 		// the following will pin IOThreads to a set of cpus of a balanced size
@@ -436,11 +462,11 @@ func FormatDomainIOThreadPin(vmi *v12.VirtualMachineInstance, domain *api.Domain
 			}
 			end := curr + remainder
 			slice := strings.Trim(strings.Join(strings.Fields(fmt.Sprint(cpuset[curr:end+1])), ","), "[]")
-			appendDomainIOThreadPin(domain, uint32(thread), slice)
+			cpuSets = append(cpuSets, slice)
 			curr = end + 1
 		}
 	}
-	return nil
+	return cpuSets, nil
 }
 
 func FormatEmulatorThreadPin(cpuPool VCPUPool, vmiAnnotations map[string]string, vCPUs int64) (string, error) {
