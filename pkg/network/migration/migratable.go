@@ -30,7 +30,6 @@ import (
 
 type networkConfigProvider interface {
 	GetNetworkBindings() map[string]v1.InterfaceBindingPlugin
-	NetworkDevicesWithDRAGateEnabled() bool
 }
 
 func VerifyVMIMigratable(vmi *v1.VirtualMachineInstance, configProvider networkConfigProvider) error {
@@ -39,7 +38,7 @@ func VerifyVMIMigratable(vmi *v1.VirtualMachineInstance, configProvider networkC
 		return nil
 	}
 
-	if configProvider.NetworkDevicesWithDRAGateEnabled() && usesResourceClaim(vmi) {
+	if usesResourceClaim(vmi) {
 		return errors.New("cannot migrate VMI whose DRA network is backed by a ResourceClaim; use a ResourceClaimTemplate instead")
 	}
 

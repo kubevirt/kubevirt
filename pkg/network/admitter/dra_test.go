@@ -33,29 +33,13 @@ import (
 )
 
 var _ = Describe("Validate network DRA", func() {
-	It("should reject DRA network when feature gate is disabled", func() {
+	It("should accept valid DRA network", func() {
 		vmi := libvmi.New(
 			libvmi.WithInterface(libvmi.NewInterface("dra-net", libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
 			libvmi.WithNetwork(libvmi.DRANetwork("dra-net", "claim1", "vf")),
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)
 		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
-		causes := validator.Validate()
-		expectedCauses := []metav1.StatusCause{{
-			Type:    metav1.CauseTypeFieldValueInvalid,
-			Message: "vmi.spec.networks contains DRA networks but NetworkDevicesWithDRA feature gate is not enabled",
-			Field:   "fake.networks",
-		}}
-		Expect(causes).To(Equal(expectedCauses))
-	})
-
-	It("should accept valid DRA network when feature gate is enabled", func() {
-		vmi := libvmi.New(
-			libvmi.WithInterface(libvmi.NewInterface("dra-net", libvmi.WithBindingPlugin(v1.PluginBinding{Name: "netbinding"}))),
-			libvmi.WithNetwork(libvmi.DRANetwork("dra-net", "claim1", "vf")),
-			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
-		)
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
 		causes := validator.Validate()
 		Expect(causes).To(BeEmpty())
 	})
@@ -66,7 +50,7 @@ var _ = Describe("Validate network DRA", func() {
 			libvmi.WithNetwork(network),
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		Expect(validator.Validate()).To(Equal([]metav1.StatusCause{expectedCause}))
 	},
 		Entry("empty claimName", libvmi.DRANetwork("dra-net", "", "vf"), metav1.StatusCause{
@@ -94,7 +78,7 @@ var _ = Describe("Validate network DRA", func() {
 			libvmi.WithNetwork(libvmi.DRANetwork("dra-net-2", "claim1", "vf")),
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		causes := validator.Validate()
 		expectedCauses := []metav1.StatusCause{{
 			Type:    metav1.CauseTypeFieldValueDuplicate,
@@ -112,7 +96,7 @@ var _ = Describe("Validate network DRA", func() {
 			libvmi.WithNetwork(libvmi.DRANetwork("dra-net", "claim1", "vf")),
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		Expect(validator.Validate()).To(BeEmpty())
 	})
 
@@ -125,7 +109,7 @@ var _ = Describe("Validate network DRA", func() {
 				libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 			)
 
-			validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+			validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 			causes := validator.Validate()
 			Expect(causes).To(ContainElement(HaveField("Message", `DRA network "dra-net" requires a binding plugin interface`)))
 		},
@@ -144,7 +128,7 @@ var _ = Describe("Validate network DRA", func() {
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)
 
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		causes := validator.Validate()
 		Expect(causes).To(BeEmpty())
 	})
@@ -154,7 +138,7 @@ var _ = Describe("Validate network DRA", func() {
 			libvmi.WithNetwork(libvmi.DRANetwork("dra-net", "claim1", "vf")),
 			libvmi.WithResourceClaim(v1.VirtualMachineInstanceResourceClaim{Name: "claim1", ResourceClaimName: new("claim1")}),
 		)
-		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{networkDRAEnabled: true})
+		validator := admitter.NewValidator(k8sfield.NewPath("fake"), &vmi.Spec, stubClusterConfigChecker{})
 		causes := validator.Validate()
 		expectedCauses := []metav1.StatusCause{{
 			Type:    metav1.CauseTypeFieldValueRequired,

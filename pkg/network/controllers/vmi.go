@@ -22,9 +22,8 @@ package controllers
 import (
 	"fmt"
 
-	k8scorev1 "k8s.io/api/core/v1"
-
 	networkv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
+	k8scorev1 "k8s.io/api/core/v1"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -33,36 +32,23 @@ import (
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 )
 
-type clusterConfigProvider interface {
-	NetworkDevicesWithDRAGateEnabled() bool
-}
+type VMIStatusUpdater struct{}
 
-type VMIStatusUpdater struct {
-	clusterConfigProvider clusterConfigProvider
-}
-
-func NewVMIStatusUpdater(clusterConfigProvider clusterConfigProvider) VMIStatusUpdater {
-	return VMIStatusUpdater{clusterConfigProvider: clusterConfigProvider}
-}
-
-func (v VMIStatusUpdater) Update(vmi *v1.VirtualMachineInstance, pod *k8scorev1.Pod) error {
+func (VMIStatusUpdater) Update(vmi *v1.VirtualMachineInstance, pod *k8scorev1.Pod) error {
 	var interfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 
 	networkStatuses := multus.NetworkStatusesFromPod(pod)
 
 	interfaceStatuses = append(interfaceStatuses, calculatePrimaryIfaceStatus(vmi, networkStatuses)...)
 
-	networkDRAEnabled := v.clusterConfigProvider.NetworkDevicesWithDRAGateEnabled()
-	secondaryIfaceStatuses, err := calculateSecondaryIfaceStatuses(vmi, networkStatuses, networkDRAEnabled)
+	secondaryIfaceStatuses, err := calculateSecondaryIfaceStatuses(vmi, networkStatuses)
 	if err != nil {
 		return err
 	}
 
 	interfaceStatuses = append(interfaceStatuses, secondaryIfaceStatuses...)
 
-	// Preserve DRA resource-claim interface statuses regardless of the gate;
-	// the pod-status info source is only added while the gate is enabled.
-	interfaceStatuses = append(interfaceStatuses, calculateDRAIfaceStatuses(vmi, pod, networkDRAEnabled)...)
+	interfaceStatuses = append(interfaceStatuses, calculateDRAIfaceStatuses(vmi, pod)...)
 
 	// Preserve interfaces discovered by the virt-handler which are not specified in the VMI.Spec.
 	interfaceStatuses = append(interfaceStatuses, filterUnspecifiedSpecIfaces(vmi.Status.Interfaces, vmi.Spec.Networks)...)
@@ -100,7 +86,6 @@ func calculatePrimaryIfaceStatus(
 func calculateSecondaryIfaceStatuses(
 	vmi *v1.VirtualMachineInstance,
 	networkStatuses []networkv1.NetworkStatus,
-	networkDRAEnabled bool,
 ) ([]v1.VirtualMachineInstanceNetworkInterface, error) {
 	var interfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 
@@ -116,30 +101,20 @@ func calculateSecondaryIfaceStatuses(
 		_, exists := networkStatusesByPodIfaceName[podIfaceName]
 		switch {
 		case exists && vmiIfaceStatus == nil:
-			infoSource := vmispec.InfoSourceMultusStatus
-			if networkDRAEnabled {
-				infoSource = vmispec.AddInfoSource(infoSource, vmispec.InfoSourcePodStatus)
-			}
 			interfaceStatuses = append(interfaceStatuses, v1.VirtualMachineInstanceNetworkInterface{
 				Name:             network.Name,
-				InfoSource:       infoSource,
+				InfoSource:       vmispec.NewInfoSource(vmispec.InfoSourceMultusStatus, vmispec.InfoSourcePodStatus),
 				PodInterfaceName: podIfaceName,
 			})
 		case exists && vmiIfaceStatus != nil:
 			updatedIfaceStatus := *vmiIfaceStatus
 			updatedIfaceStatus.InfoSource = vmispec.AddInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourceMultusStatus)
-			if networkDRAEnabled {
-				updatedIfaceStatus.InfoSource = vmispec.AddInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
-			} else {
-				// Clean a pod-status left over from when the gate was enabled.
-				updatedIfaceStatus.InfoSource = vmispec.RemoveInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
-			}
+			updatedIfaceStatus.InfoSource = vmispec.AddInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
 			updatedIfaceStatus.PodInterfaceName = podIfaceName
 			interfaceStatuses = append(interfaceStatuses, updatedIfaceStatus)
 		case !exists && vmiIfaceStatus != nil:
 			updatedIfaceStatus := *vmiIfaceStatus
 			updatedIfaceStatus.InfoSource = vmispec.RemoveInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourceMultusStatus)
-			// Remove pod-status unconditionally so it is cleaned even after the gate is disabled.
 			updatedIfaceStatus.InfoSource = vmispec.RemoveInfoSource(updatedIfaceStatus.InfoSource, vmispec.InfoSourcePodStatus)
 			updatedIfaceStatus.PodInterfaceName = podIfaceName
 			interfaceStatuses = append(interfaceStatuses, updatedIfaceStatus)
@@ -167,7 +142,7 @@ func filterUnspecifiedSpecIfaces(
 }
 
 // calculateDRAIfaceStatuses preserves existing DRA interface statuses and adds
-// the pod-status info source once the resource claim is present on the pod.
+// the pod-status info source once the resource claim is present on the pod spec.
 //
 // Unlike the Multus path, pod-status is only added, never removed: DRA network
 // devices are not hot-pluggable, so a claim present on the pod stays for the
@@ -175,7 +150,6 @@ func filterUnspecifiedSpecIfaces(
 func calculateDRAIfaceStatuses(
 	vmi *v1.VirtualMachineInstance,
 	pod *k8scorev1.Pod,
-	networkDRAEnabled bool,
 ) []v1.VirtualMachineInstanceNetworkInterface {
 	var interfaceStatuses []v1.VirtualMachineInstanceNetworkInterface
 
@@ -186,7 +160,7 @@ func calculateDRAIfaceStatuses(
 		}
 
 		ifaceStatus := vmispec.LookupInterfaceStatusByName(vmi.Status.Interfaces, network.Name)
-		claimOnPod := networkDRAEnabled && claimsOnPod[network.ResourceClaim.ClaimName]
+		claimOnPod := claimsOnPod[network.ResourceClaim.ClaimName]
 
 		switch {
 		case ifaceStatus != nil:
@@ -206,15 +180,10 @@ func calculateDRAIfaceStatuses(
 	return interfaceStatuses
 }
 
-// resourceClaimsOnPod returns the set of pod resource-claim names whose
-// ResourceClaim object has been generated for the pod. A nil ResourceClaimName
-// means no claim was created, so the entry is ignored.
 func resourceClaimsOnPod(pod *k8scorev1.Pod) map[string]bool {
 	claims := map[string]bool{}
-	for _, claimStatus := range pod.Status.ResourceClaimStatuses {
-		if claimStatus.ResourceClaimName != nil {
-			claims[claimStatus.Name] = true
-		}
+	for _, claim := range pod.Spec.ResourceClaims {
+		claims[claim.Name] = true
 	}
 	return claims
 }

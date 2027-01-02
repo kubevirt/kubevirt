@@ -31,16 +31,11 @@ func TestAdmitter(t *testing.T) {
 
 type stubClusterConfigChecker struct {
 	bridgeBindingOnPodNetEnabled bool
-	networkDRAEnabled            bool
 	portRangesSpecGateEnabled    bool
 }
 
 func (s stubClusterConfigChecker) IsBridgeInterfaceOnPodNetworkEnabled() bool {
 	return s.bridgeBindingOnPodNetEnabled
-}
-
-func (s stubClusterConfigChecker) NetworkDevicesWithDRAGateEnabled() bool {
-	return s.networkDRAEnabled
 }
 
 func (s stubClusterConfigChecker) PortRangesSpecGateEnabled() bool {
