@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 )
 
 var Testdata = `[
@@ -292,8 +292,8 @@ var Testdataexpected = `{
    "Load": null
  }`
 
-func LoadStats() ([]libvirt.DomainStats, error) {
-	ret := []libvirt.DomainStats{}
+func LoadStats() ([]lv.DomainStats, error) {
+	ret := []lv.DomainStats{}
 	dec := json.NewDecoder(strings.NewReader(Testdata))
 	err := dec.Decode(&ret)
 	return ret, err

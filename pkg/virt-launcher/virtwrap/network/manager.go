@@ -20,7 +20,7 @@
 package network
 
 import (
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -30,9 +30,9 @@ import (
 )
 
 type domainClient interface {
-	AttachDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error
-	UpdateDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error
-	DetachDeviceFlags(xml string, flags libvirt.DomainDeviceModifyFlags) error
+	AttachDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error
+	UpdateDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error
+	DetachDeviceFlags(xml string, flags lv.DomainDeviceModifyFlags) error
 	Free() error
 }
 

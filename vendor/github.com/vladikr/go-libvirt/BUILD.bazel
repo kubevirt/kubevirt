@@ -1,0 +1,17 @@
+load("@io_bazel_rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "go_default_library",
+    srcs = [
+        "client.go",
+        "doc.go",
+        "events.go",
+        "methods.go",
+        "procs.go",
+        "types.go",
+        "xdr.go",
+    ],
+    importmap = "kubevirt.io/kubevirt/vendor/github.com/vladikr/go-libvirt",
+    importpath = "github.com/vladikr/go-libvirt",
+    visibility = ["//visibility:public"],
+)

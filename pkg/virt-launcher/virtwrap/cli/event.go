@@ -21,22 +21,20 @@ package cli
 
 import (
 	"fmt"
-
-	"libvirt.org/go/libvirt"
 )
 
 type DomainEventDeviceRemoved struct {
 	connection     Connection
 	domain         VirDomain
 	registrationID int
-	callback       libvirt.DomainEventDeviceRemovedCallback
+	callback       DeviceRemovedEventCallback
 	eventChan      <-chan interface{}
 }
 
 func NewDomainEventDeviceRemoved(
 	connection Connection,
 	domain VirDomain,
-	callback libvirt.DomainEventDeviceRemovedCallback, eventChan <-chan interface{}) *DomainEventDeviceRemoved {
+	callback DeviceRemovedEventCallback, eventChan <-chan interface{}) *DomainEventDeviceRemoved {
 
 	return &DomainEventDeviceRemoved{
 		connection: connection,

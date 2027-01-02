@@ -25,7 +25,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
-	"libvirt.org/go/libvirt"
+
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 	api2 "kubevirt.io/client-go/api"
@@ -56,7 +57,7 @@ var _ = Describe("getBlockResizeArgs", func() {
 		rszArgs, ok := getBlockResizeArgs(disk, ds)
 		Expect(ok).To(BeTrue())
 		Expect(rszArgs.size).To(Equal(uint64(0)))
-		Expect(rszArgs.flags).To(Equal(libvirt.DOMAIN_BLOCK_RESIZE_BYTES | libvirt.DOMAIN_BLOCK_RESIZE_CAPACITY))
+		Expect(rszArgs.flags).To(Equal(lv.DOMAIN_BLOCK_RESIZE_BYTES | lv.DOMAIN_BLOCK_RESIZE_CAPACITY))
 	})
 
 	It("should return false for overlay on block with no disk info", func() {
@@ -83,7 +84,7 @@ var _ = Describe("getBlockResizeArgs", func() {
 		rszArgs, ok := getBlockResizeArgs(disk, ds)
 		Expect(ok).To(BeTrue())
 		Expect(rszArgs.size).To(BeNumerically(">", 0))
-		Expect(rszArgs.flags).To(Equal(libvirt.DOMAIN_BLOCK_RESIZE_BYTES))
+		Expect(rszArgs.flags).To(Equal(lv.DOMAIN_BLOCK_RESIZE_BYTES))
 	})
 
 	It("should return false for file backed disk when source does not exist", func() {
@@ -200,7 +201,7 @@ var _ = Describe("expandDisksOnline", func() {
 		vmi := pvcBackedVMI("disk0")
 
 		mockLibvirt.DomainEXPECT().BlockResize("/dev/vda", uint64(0),
-			libvirt.DOMAIN_BLOCK_RESIZE_BYTES|libvirt.DOMAIN_BLOCK_RESIZE_CAPACITY).Times(1).Return(nil)
+			lv.DOMAIN_BLOCK_RESIZE_BYTES|lv.DOMAIN_BLOCK_RESIZE_CAPACITY).Times(1).Return(nil)
 
 		manager.expandDisksOnline(mockLibvirt.VirtDomain, domain, vmi)
 

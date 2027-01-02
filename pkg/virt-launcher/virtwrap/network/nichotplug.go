@@ -25,7 +25,7 @@ import (
 	"fmt"
 	"strings"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	v1 "kubevirt.io/api/core/v1"
 	"kubevirt.io/client-go/log"
@@ -50,7 +50,7 @@ type virtIOInterfaceManager struct {
 
 const (
 	libvirtInterfaceLinkStateDown         = "down"
-	affectDeviceLiveAndConfigLibvirtFlags = libvirt.DOMAIN_DEVICE_MODIFY_LIVE | libvirt.DOMAIN_DEVICE_MODIFY_CONFIG
+	affectDeviceLiveAndConfigLibvirtFlags = lv.DOMAIN_DEVICE_MODIFY_LIVE | lv.DOMAIN_DEVICE_MODIFY_CONFIG
 )
 
 func newVirtIOInterfaceManager(
@@ -242,7 +242,7 @@ func WithNetworkIfacesResources(
 			}
 		}()
 
-		domainSpecWithoutIfacePlaceholders, domErr := util.GetDomainSpecWithFlags(dom, libvirt.DOMAIN_XML_INACTIVE)
+		domainSpecWithoutIfacePlaceholders, domErr := util.GetDomainSpecWithFlags(dom, lv.DOMAIN_XML_INACTIVE)
 		if domErr != nil {
 			return nil, domErr
 		}

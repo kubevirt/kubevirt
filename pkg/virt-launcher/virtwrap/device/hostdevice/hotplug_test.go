@@ -26,7 +26,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"libvirt.org/go/libvirt"
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/api"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/device/hostdevice"
@@ -279,7 +279,7 @@ type deviceDetacherStub struct {
 	fail bool
 }
 
-func (d deviceDetacherStub) DetachDeviceFlags(data string, flags libvirt.DomainDeviceModifyFlags) error {
+func (d deviceDetacherStub) DetachDeviceFlags(data string, flags lv.DomainDeviceModifyFlags) error {
 	if d.fail {
 		return fmt.Errorf("detach device error")
 	}
@@ -290,7 +290,7 @@ type deviceAttacherStub struct {
 	fail bool
 }
 
-func (d deviceAttacherStub) AttachDeviceFlags(data string, flags libvirt.DomainDeviceModifyFlags) error {
+func (d deviceAttacherStub) AttachDeviceFlags(data string, flags lv.DomainDeviceModifyFlags) error {
 	if d.fail {
 		return fmt.Errorf("attach device error")
 	}

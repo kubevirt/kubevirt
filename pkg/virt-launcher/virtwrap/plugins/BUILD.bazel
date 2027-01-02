@@ -18,6 +18,7 @@ go_library(
         "//pkg/plugins/cel:go_default_library",
         "//pkg/util/net/grpc:go_default_library",
         "//pkg/virt-launcher/virtwrap/api:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
         "//pkg/virt-launcher/virtwrap/converter/translate:go_default_library",
         "//pkg/virt-launcher/virtwrap/plugins/cel:go_default_library",
         "//staging/src/kubevirt.io/api/core/v1:go_default_library",
@@ -26,7 +27,6 @@ go_library(
         "//vendor/google.golang.org/grpc:go_default_library",
         "//vendor/google.golang.org/grpc/status:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/util/wait:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
         "//vendor/libvirt.org/go/libvirtxml:go_default_library",
     ],
 )
@@ -48,6 +48,7 @@ go_test(
     deps = [
         "//pkg/hooks/plugins/v1alpha1:go_default_library",
         "//pkg/virt-launcher/virtwrap/api:go_default_library",
+        "//pkg/virt-launcher/virtwrap/cli/lv:go_default_library",
         "//staging/src/kubevirt.io/api/core/v1:go_default_library",
         "//staging/src/kubevirt.io/api/plugin/v1alpha1:go_default_library",
         "//staging/src/kubevirt.io/client-go/testutils:go_default_library",
@@ -57,6 +58,5 @@ go_test(
         "//vendor/google.golang.org/grpc/codes:go_default_library",
         "//vendor/google.golang.org/grpc/status:go_default_library",
         "//vendor/k8s.io/apimachinery/pkg/apis/meta/v1:go_default_library",
-        "//vendor/libvirt.org/go/libvirt:go_default_library",
     ],
 )

@@ -36,7 +36,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"libvirt.org/go/libvirt"
+
+	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/cli/lv"
 
 	api2 "kubevirt.io/client-go/api"
 
@@ -114,7 +115,7 @@ var _ = Describe("Notify", func() {
 		metadataCache := func() *metadata.Cache { return metadata.NewCache("1234") }
 
 		Context("server", func() {
-			DescribeTable("should accept Domain notify events", func(state libvirt.DomainState, event libvirt.DomainEventType, kubevirtState api.LifeCycle, kubeEventType watch.EventType) {
+			DescribeTable("should accept Domain notify events", func(state lv.DomainState, event lv.DomainEventType, kubevirtState api.LifeCycle, kubeEventType watch.EventType) {
 				domain := api.NewMinimalDomainWithUUID("test", "1234")
 				x, err := xml.Marshal(domain.Spec)
 				Expect(err).ToNot(HaveOccurred())
@@ -122,9 +123,9 @@ var _ = Describe("Notify", func() {
 				mockLibvirt.DomainEXPECT().GetState().Return(state, -1, nil)
 				mockLibvirt.DomainEXPECT().Free()
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
-				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &libvirt.DomainEventLifecycle{Event: event}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &lv.DomainEventLifecycle{Event: event}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
 
 				var eventReceived watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&eventReceived))
@@ -134,11 +135,11 @@ var _ = Describe("Notify", func() {
 				Expect(equality.Semantic.DeepEqual(domain.Spec, newDomain.Spec)).To(BeTrue())
 				Expect(eventReceived.Type).To(Equal(kubeEventType))
 			},
-				Entry("modified for crashed VMIs", libvirt.DOMAIN_CRASHED, libvirt.DOMAIN_EVENT_CRASHED, api.Crashed, watch.Modified),
-				Entry("modified for stopped VMIs with shutoff reason", libvirt.DOMAIN_SHUTOFF, libvirt.DOMAIN_EVENT_SHUTDOWN, api.Shutoff, watch.Modified),
-				Entry("modified for stopped VMIs with stopped reason", libvirt.DOMAIN_SHUTOFF, libvirt.DOMAIN_EVENT_STOPPED, api.Shutoff, watch.Modified),
-				Entry("modified for running VMIs", libvirt.DOMAIN_RUNNING, libvirt.DOMAIN_EVENT_STARTED, api.Running, watch.Modified),
-				Entry("added for defined VMIs", libvirt.DOMAIN_SHUTOFF, libvirt.DOMAIN_EVENT_DEFINED, api.Shutoff, watch.Added),
+				Entry("modified for crashed VMIs", lv.DOMAIN_CRASHED, lv.DOMAIN_EVENT_CRASHED, api.Crashed, watch.Modified),
+				Entry("modified for stopped VMIs with shutoff reason", lv.DOMAIN_SHUTOFF, lv.DOMAIN_EVENT_SHUTDOWN, api.Shutoff, watch.Modified),
+				Entry("modified for stopped VMIs with stopped reason", lv.DOMAIN_SHUTOFF, lv.DOMAIN_EVENT_STOPPED, api.Shutoff, watch.Modified),
+				Entry("modified for running VMIs", lv.DOMAIN_RUNNING, lv.DOMAIN_EVENT_STARTED, api.Running, watch.Modified),
+				Entry("added for defined VMIs", lv.DOMAIN_SHUTOFF, lv.DOMAIN_EVENT_DEFINED, api.Shutoff, watch.Added),
 			)
 
 			It("should not send watch.Error event on libvirt reconnect", func() {
@@ -190,10 +191,10 @@ var _ = Describe("Notify", func() {
 				x, err := xml.Marshal(domain.Spec)
 				Expect(err).ToNot(HaveOccurred())
 
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, -1, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, -1, nil)
 				mockLibvirt.DomainEXPECT().Free()
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
-				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 
 				// Exercises the reconnect handler's code path when domainCache is non-nil.
 				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
@@ -210,11 +211,11 @@ var _ = Describe("Notify", func() {
 		It("should receive a delete event when a VirtualMachineInstance is undefined",
 			func() {
 				mockLibvirt.DomainEXPECT().Free()
-				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return("", libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_NOSTATE, -1, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return("", lv.Error{Code: lv.ERR_NO_DOMAIN})
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_NOSTATE, -1, lv.Error{Code: lv.ERR_NO_DOMAIN})
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
 
-				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &libvirt.DomainEventLifecycle{Event: libvirt.DOMAIN_EVENT_UNDEFINED}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
+				e.eventCallback(mockLibvirt.VirtConnection, util.NewDomainFromName("test", "1234"), libvirtEvent{Event: &lv.DomainEventLifecycle{Event: lv.DOMAIN_EVENT_UNDEFINED}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
 
 				var event watch.Event
 				Eventually(eventChan).Within(2 * time.Second).Should(Receive(&event))
@@ -229,12 +230,12 @@ var _ = Describe("Notify", func() {
 		It("should not set DeletionTimestamp for stopped/migrated event when domain is already gone", func() {
 			ctrl := gomock.NewController(GinkgoT())
 			mockLib := testing.NewLibvirt(ctrl)
-			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN}).AnyTimes()
+			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN}).AnyTimes()
 
 			domain := util.NewDomainFromName("test", "1234")
-			e.eventCallback(mockLib.VirtConnection, domain, libvirtEvent{Event: &libvirt.DomainEventLifecycle{
-				Event:  libvirt.DOMAIN_EVENT_STOPPED,
-				Detail: int(libvirt.DOMAIN_EVENT_STOPPED_MIGRATED),
+			e.eventCallback(mockLib.VirtConnection, domain, libvirtEvent{Event: &lv.DomainEventLifecycle{
+				Event:  lv.DOMAIN_EVENT_STOPPED,
+				Detail: int(lv.DOMAIN_EVENT_STOPPED_MIGRATED),
 			}}, client, deleteNotificationSent, nil, nil, nil, nil, metadataCache(), false)
 
 			Expect(domain.Status.Reason).To(Equal(api.ReasonNonExistent))
@@ -245,17 +246,17 @@ var _ = Describe("Notify", func() {
 		It("should not set DeletionTimestamp for Job Completed event when domain is already gone", func() {
 			ctrl := gomock.NewController(GinkgoT())
 			mockLib := testing.NewLibvirt(ctrl)
-			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN}).AnyTimes()
+			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN}).AnyTimes()
 
 			mc := metadataCache()
 			mc.Migration.Store(api.MigrationMetadata{UID: "test-migration-uid"})
 
 			domain := util.NewDomainFromName("test", "1234")
 			e.eventCallback(mockLib.VirtConnection, domain, libvirtEvent{
-				JobCompletedEvent: &libvirt.DomainEventJobCompleted{
-					Info: libvirt.DomainJobInfo{
-						Type:      libvirt.DOMAIN_JOB_COMPLETED,
-						Operation: libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
+				JobCompletedEvent: &lv.DomainEventJobCompleted{
+					Info: lv.DomainJobInfo{
+						Type:      lv.DOMAIN_JOB_COMPLETED,
+						Operation: lv.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
 					},
 				},
 			}, client, deleteNotificationSent, nil, nil, nil, nil, mc, false)
@@ -271,9 +272,9 @@ var _ = Describe("Notify", func() {
 				x, err := xml.Marshal(domain.Spec)
 				Expect(err).ToNot(HaveOccurred())
 				mockLibvirt.DomainEXPECT().Free()
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, -1, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, -1, nil)
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
-				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 
 				interfaceStatus := []api.InterfaceStatus{
 					{
@@ -297,9 +298,9 @@ var _ = Describe("Notify", func() {
 				x, err := xml.Marshal(domain.Spec)
 				Expect(err).ToNot(HaveOccurred())
 				mockLibvirt.DomainEXPECT().Free()
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, -1, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, -1, nil)
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
-				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 
 				guestOsName := "TestGuestOS"
 				osInfoStatus := api.GuestOSInfo{
@@ -321,9 +322,9 @@ var _ = Describe("Notify", func() {
 				x, err := xml.Marshal(domain.Spec)
 				Expect(err).ToNot(HaveOccurred())
 				mockLibvirt.DomainEXPECT().Free()
-				mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_RUNNING, -1, nil)
+				mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_RUNNING, -1, nil)
 				mockLibvirt.DomainEXPECT().GetName().Return("test", nil).AnyTimes()
-				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+				mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 
 				fsFrozenStatus := "frozen"
 				fsFreezeStatus := api.FSFreeze{
@@ -340,10 +341,10 @@ var _ = Describe("Notify", func() {
 			})
 
 		It("should consolidate I/O error status and Agent updates into a single watch event", func() {
-			faultDisk := []libvirt.DomainDiskError{
+			faultDisk := []lv.DomainDiskError{
 				{
 					Disk:  "vda",
-					Error: libvirt.DOMAIN_DISK_ERROR_NO_SPACE,
+					Error: lv.DOMAIN_DISK_ERROR_NO_SPACE,
 				},
 			}
 			domain := api.NewMinimalDomain("test")
@@ -354,9 +355,9 @@ var _ = Describe("Notify", func() {
 			ctrl := gomock.NewController(GinkgoT())
 			mockLibvirt := testing.NewLibvirt(ctrl)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(mockLibvirt.VirtDomain, nil).AnyTimes()
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_IOERROR), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_IOERROR), nil)
 			mockLibvirt.DomainEXPECT().Free()
-			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 			mockLibvirt.DomainEXPECT().GetDiskErrors(uint32(0)).Return(faultDisk, nil)
 
 			vmi := api2.NewMinimalVMI("test-vmi")
@@ -378,10 +379,10 @@ var _ = Describe("Notify", func() {
 		})
 
 		It("should process job completion event even if the domain is paused due to an I/O error", func() {
-			faultDisk := []libvirt.DomainDiskError{
+			faultDisk := []lv.DomainDiskError{
 				{
 					Disk:  "vda",
-					Error: libvirt.DOMAIN_DISK_ERROR_NO_SPACE,
+					Error: lv.DOMAIN_DISK_ERROR_NO_SPACE,
 				},
 			}
 			domain := api.NewMinimalDomain("test")
@@ -389,24 +390,24 @@ var _ = Describe("Notify", func() {
 			x, err := xml.Marshal(domain.Spec)
 			Expect(err).ToNot(HaveOccurred())
 
-			domainJobInfo := libvirt.DomainJobInfo{
-				Type:      libvirt.DOMAIN_JOB_COMPLETED,
-				Operation: libvirt.DOMAIN_JOB_OPERATION_BACKUP,
+			domainJobInfo := lv.DomainJobInfo{
+				Type:      lv.DOMAIN_JOB_COMPLETED,
+				Operation: lv.DOMAIN_JOB_OPERATION_BACKUP,
 			}
 			ctrl := gomock.NewController(GinkgoT())
 			mockLibvirt := testing.NewLibvirt(ctrl)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(mockLibvirt.VirtDomain, nil).AnyTimes()
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_IOERROR), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_IOERROR), nil)
 			mockLibvirt.DomainEXPECT().Free()
-			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 			mockLibvirt.DomainEXPECT().GetDiskErrors(uint32(0)).Return(faultDisk, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DomainGetJobStatsFlags(0)).Return(&libvirt.DomainJobInfo{Type: libvirt.DOMAIN_JOB_NONE}, nil)
-			mockLibvirt.DomainEXPECT().GetJobStats(libvirt.DOMAIN_JOB_STATS_COMPLETED|libvirt.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&domainJobInfo, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DomainGetJobStatsFlags(0)).Return(&lv.DomainJobInfo{Type: lv.DOMAIN_JOB_NONE}, nil)
+			mockLibvirt.DomainEXPECT().GetJobStats(lv.DOMAIN_JOB_STATS_COMPLETED|lv.DOMAIN_JOB_STATS_KEEP_COMPLETED).Return(&domainJobInfo, nil)
 
 			metadataCache := metadata.NewCache("")
 			metadataCache.Backup.Store(api.BackupMetadata{Name: "test-backup", JobStarted: true})
 			libvirtEvent := libvirtEvent{
-				JobCompletedEvent: &libvirt.DomainEventJobCompleted{
+				JobCompletedEvent: &lv.DomainEventJobCompleted{
 					Info: domainJobInfo,
 				},
 			}
@@ -421,8 +422,8 @@ var _ = Describe("Notify", func() {
 		})
 
 		It("should convert and persist completed migration stats", func() {
-			domainJobInfo := libvirt.DomainJobInfo{
-				Operation:   libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
+			domainJobInfo := lv.DomainJobInfo{
+				Operation:   lv.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
 				DowntimeSet: true,
 				Downtime:    150,
 			}
@@ -439,8 +440,8 @@ var _ = Describe("Notify", func() {
 		})
 
 		It("should not persist stats without a reported downtime", func() {
-			domainJobInfo := libvirt.DomainJobInfo{
-				Operation: libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
+			domainJobInfo := lv.DomainJobInfo{
+				Operation: lv.DOMAIN_JOB_OPERATION_MIGRATION_OUT,
 			}
 			metadataCache := metadata.NewCache("")
 			metadataCache.Migration.Store(api.MigrationMetadata{UID: "migration-1"})
@@ -454,7 +455,7 @@ var _ = Describe("Notify", func() {
 		It("should not persist stats without migration metadata", func() {
 			metadataCache := metadata.NewCache("")
 
-			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
+			storeCompletedMigrationStats(&lv.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
 
 			_, exists := metadataCache.CompletedMigration.Load()
 			Expect(exists).To(BeFalse())
@@ -465,7 +466,7 @@ var _ = Describe("Notify", func() {
 		) {
 			metadataCache := metadata.NewCache("")
 			metadataCache.Migration.Store(captured)
-			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: stats.DowntimeSet, Downtime: stats.Downtime}, metadataCache)
+			storeCompletedMigrationStats(&lv.DomainJobInfo{DowntimeSet: stats.DowntimeSet, Downtime: stats.Downtime}, metadataCache)
 			// A cache update after the outgoing snapshot was taken must not change the association.
 			metadataCache.Migration.Store(api.MigrationMetadata{UID: "migration-2"})
 			domain := api.NewMinimalDomain("test")
@@ -511,7 +512,7 @@ var _ = Describe("Notify", func() {
 			metadataCache := metadata.NewCache("")
 			migration := api.MigrationMetadata{UID: "migration-1"}
 			metadataCache.Migration.Store(migration)
-			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
+			storeCompletedMigrationStats(&lv.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
 			domain := api.NewMinimalDomain("test")
 			domain.Spec.Metadata.KubeVirt.Migration = &migration
 			applyCompletedMigrationStats(domain, metadataCache)
@@ -538,7 +539,7 @@ var _ = Describe("Notify", func() {
 			domain.Status.CompletedMigrationStats = &stats
 			ctrl := gomock.NewController(GinkgoT())
 			mockLib := testing.NewLibvirt(ctrl)
-			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN})
+			mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN})
 
 			e.eventCallback(mockLib.VirtConnection, domain, libvirtEvent{}, client, deleteNotificationSent,
 				nil, nil, nil, nil, metadataCache, false)
@@ -561,12 +562,12 @@ var _ = Describe("Notify", func() {
 			start := metav1.NewTime(time.Unix(100, 0))
 			end := metav1.NewTime(time.Unix(200, 0))
 			metadataCache.Migration.Store(api.MigrationMetadata{UID: "migration-1", StartTimestamp: &start})
-			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
+			storeCompletedMigrationStats(&lv.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
 			x, err := xml.Marshal(api.NewMinimalDomain("test").Spec)
 			Expect(err).ToNot(HaveOccurred())
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTOFF, int(libvirt.DOMAIN_SHUTOFF_MIGRATED), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTOFF, int(lv.DOMAIN_SHUTOFF_MIGRATED), nil)
 			mockLibvirt.DomainEXPECT().Free()
-			mockLibvirt.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).DoAndReturn(func(_ libvirt.DomainXMLFlags) (string, error) {
+			mockLibvirt.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).DoAndReturn(func(_ lv.DomainXMLFlags) (string, error) {
 				metadataCache.Migration.WithSafeBlock(func(migration *api.MigrationMetadata, _ bool) {
 					migration.EndTimestamp = &end
 				})
@@ -594,13 +595,13 @@ var _ = Describe("Notify", func() {
 			mockLib := testing.NewLibvirt(ctrl)
 			if domainMissing {
 				mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).
-					Return(nil, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN}).Times(2)
+					Return(nil, lv.Error{Code: lv.ERR_NO_DOMAIN}).Times(2)
 			} else {
 				x, err := xml.Marshal(api.NewMinimalDomain("test").Spec)
 				Expect(err).ToNot(HaveOccurred())
 				mockLib.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(mockLib.VirtDomain, nil).Times(2)
-				mockLib.DomainEXPECT().GetState().Return(libvirt.DOMAIN_SHUTOFF, int(libvirt.DOMAIN_SHUTOFF_MIGRATED), nil).Times(2)
-				mockLib.DomainEXPECT().GetXMLDesc(libvirt.DomainXMLFlags(0)).Return(string(x), xmlError).Times(2)
+				mockLib.DomainEXPECT().GetState().Return(lv.DOMAIN_SHUTOFF, int(lv.DOMAIN_SHUTOFF_MIGRATED), nil).Times(2)
+				mockLib.DomainEXPECT().GetXMLDesc(lv.DomainXMLFlags(0)).Return(string(x), xmlError).Times(2)
 				mockLib.DomainEXPECT().Free().Times(2)
 			}
 			metadataCache := metadata.NewCache("1234")
@@ -611,7 +612,7 @@ var _ = Describe("Notify", func() {
 			metadataCache.Migration.Store(api.MigrationMetadata{
 				UID: "migration-1", StartTimestamp: &start, Mode: v1.MigrationPreCopy,
 			})
-			storeCompletedMigrationStats(&libvirt.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
+			storeCompletedMigrationStats(&lv.DomainJobInfo{DowntimeSet: true, Downtime: 150}, metadataCache)
 			// Reproduce JOB_COMPLETED arriving before the result writer, without timing-dependent goroutines.
 			metadataCache.Migration.WithSafeBlock(func(migration *api.MigrationMetadata, _ bool) {
 				migration.EndTimestamp = &end
@@ -643,7 +644,7 @@ var _ = Describe("Notify", func() {
 				current, _ := metadataCache.Migration.Load()
 				Expect(current).To(Equal(expected))
 			}
-			if notification.Event != nil && notification.Event.Event == libvirt.DOMAIN_EVENT_UNDEFINED {
+			if notification.Event != nil && notification.Event.Event == lv.DOMAIN_EVENT_UNDEFINED {
 				Expect(domain.DeletionTimestamp).ToNot(BeNil())
 				Expect(deleteNotificationSent).To(HaveLen(1))
 			} else {
@@ -653,21 +654,21 @@ var _ = Describe("Notify", func() {
 		},
 			Entry("metadata notification with the domain present", false, nil, libvirtEvent{}, false),
 			Entry("metadata notification after the domain disappeared", true, nil, libvirtEvent{}, false),
-			Entry("XML temporarily unavailable", false, libvirt.Error{Code: libvirt.ERR_OPERATION_INVALID}, libvirtEvent{}, false),
-			Entry("domain disappears before XML is read", false, libvirt.Error{Code: libvirt.ERR_NO_DOMAIN}, libvirtEvent{}, false),
+			Entry("XML temporarily unavailable", false, lv.Error{Code: lv.ERR_OPERATION_INVALID}, libvirtEvent{}, false),
+			Entry("domain disappears before XML is read", false, lv.Error{Code: lv.ERR_NO_DOMAIN}, libvirtEvent{}, false),
 			Entry("preserve failure result fields", false, nil, libvirtEvent{}, true),
 			Entry("delayed job-completed notification", true, nil, libvirtEvent{
-				JobCompletedEvent: &libvirt.DomainEventJobCompleted{
-					Info: libvirt.DomainJobInfo{Operation: libvirt.DOMAIN_JOB_OPERATION_MIGRATION_OUT},
+				JobCompletedEvent: &lv.DomainEventJobCompleted{
+					Info: lv.DomainJobInfo{Operation: lv.DOMAIN_JOB_OPERATION_MIGRATION_OUT},
 				},
 			}, false),
 			Entry("stopped-migrated notification", true, nil, libvirtEvent{
-				Event: &libvirt.DomainEventLifecycle{
-					Event: libvirt.DOMAIN_EVENT_STOPPED, Detail: int(libvirt.DOMAIN_EVENT_STOPPED_MIGRATED),
+				Event: &lv.DomainEventLifecycle{
+					Event: lv.DOMAIN_EVENT_STOPPED, Detail: int(lv.DOMAIN_EVENT_STOPPED_MIGRATED),
 				},
 			}, false),
 			Entry("final undefined notification", true, nil, libvirtEvent{
-				Event: &libvirt.DomainEventLifecycle{Event: libvirt.DOMAIN_EVENT_UNDEFINED},
+				Event: &lv.DomainEventLifecycle{Event: lv.DOMAIN_EVENT_UNDEFINED},
 			}, false),
 		)
 	})
@@ -723,10 +724,10 @@ var _ = Describe("Notify", func() {
 		})
 
 		It("Should generate a k8s event on IO errors", func() {
-			faultDisk := []libvirt.DomainDiskError{
+			faultDisk := []lv.DomainDiskError{
 				{
 					Disk:  "vda",
-					Error: libvirt.DOMAIN_DISK_ERROR_NO_SPACE,
+					Error: lv.DOMAIN_DISK_ERROR_NO_SPACE,
 				},
 			}
 			domain := api.NewMinimalDomain("test")
@@ -737,9 +738,9 @@ var _ = Describe("Notify", func() {
 			ctrl := gomock.NewController(GinkgoT())
 			mockLibvirt := testing.NewLibvirt(ctrl)
 			mockLibvirt.ConnectionEXPECT().LookupDomainByName(gomock.Any()).Return(mockLibvirt.VirtDomain, nil).AnyTimes()
-			mockLibvirt.DomainEXPECT().GetState().Return(libvirt.DOMAIN_PAUSED, int(libvirt.DOMAIN_PAUSED_IOERROR), nil)
+			mockLibvirt.DomainEXPECT().GetState().Return(lv.DOMAIN_PAUSED, int(lv.DOMAIN_PAUSED_IOERROR), nil)
 			mockLibvirt.DomainEXPECT().Free()
-			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(libvirt.DomainXMLFlags(0))).Return(string(x), nil)
+			mockLibvirt.DomainEXPECT().GetXMLDesc(gomock.Eq(lv.DomainXMLFlags(0))).Return(string(x), nil)
 			mockLibvirt.DomainEXPECT().GetDiskErrors(uint32(0)).Return(faultDisk, nil)
 
 			vmi := api2.NewMinimalVMI("fake-vmi")
@@ -762,7 +763,7 @@ var _ = Describe("Notify", func() {
 
 				cache := metadata.NewCache("")
 
-				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
+				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(lv.DOMAIN_EVENT_CRASHED_PANICKED), false)
 
 				Expect(panicInfo).ToNot(BeNil())
 				Expect(panicInfo.Type).To(Equal("unknown"))
@@ -776,7 +777,7 @@ var _ = Describe("Notify", func() {
 
 				cache := metadata.NewCache("")
 
-				e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
+				e.handleGuestPanicEvent(client, vmi, cache, int(lv.DOMAIN_EVENT_CRASHED_PANICKED), false)
 
 				handled, exists := cache.GuestPanicHandled.Load()
 				Expect(exists).To(BeTrue())
@@ -791,7 +792,7 @@ var _ = Describe("Notify", func() {
 
 				cache := metadata.NewCache("")
 
-				e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_CRASHLOADED), false)
+				e.handleGuestPanicEvent(client, vmi, cache, int(lv.DOMAIN_EVENT_CRASHED_CRASHLOADED), false)
 
 				_, exists := cache.GuestPanicHandled.Load()
 				Expect(exists).To(BeFalse())
@@ -799,7 +800,7 @@ var _ = Describe("Notify", func() {
 
 			It("should return nil when VMI is nil", func() {
 				cache := metadata.NewCache("")
-				panicInfo := e.handleGuestPanicEvent(client, nil, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
+				panicInfo := e.handleGuestPanicEvent(client, nil, cache, int(lv.DOMAIN_EVENT_CRASHED_PANICKED), false)
 				Expect(panicInfo).To(BeNil())
 			})
 
@@ -812,7 +813,7 @@ var _ = Describe("Notify", func() {
 				cache := metadata.NewCache("")
 				cache.GuestPanicHandled.Set(true)
 
-				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(libvirt.DOMAIN_EVENT_CRASHED_PANICKED), false)
+				panicInfo := e.handleGuestPanicEvent(client, vmi, cache, int(lv.DOMAIN_EVENT_CRASHED_PANICKED), false)
 				Expect(panicInfo).To(BeNil())
 			})
 		})
