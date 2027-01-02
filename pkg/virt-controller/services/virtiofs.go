@@ -10,6 +10,7 @@ import (
 	"kubevirt.io/kubevirt/pkg/config"
 	"kubevirt.io/kubevirt/pkg/storage/virtiofs"
 	"kubevirt.io/kubevirt/pkg/util"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 func generateVirtioFSContainers(vmi *v1.VirtualMachineInstance, image string, config clusterConfigProvider) []k8sv1.Container {
@@ -31,6 +32,10 @@ func generateVirtioFSContainers(vmi *v1.VirtualMachineInstance, image string, co
 			}
 			resources := virtiofs.ResourcesForVirtioFSContainer(vmi.IsCPUDedicated(), vmi.IsCPUDedicated() || vmi.WantsToHaveQOSGuaranteed(), config)
 			container := generateContainerFromVolume(&volume, image, resources, config.GetImagePullPolicy())
+			// The pod-level MCS workaround only visits regular containers.
+			if config.IsFeatureGateEnabled(featuregate.DockerSELinuxMCSWorkaround) {
+				generateContainerSecurityContext(config.GetSELinuxLauncherType(), &container)
+			}
 			containers = append(containers, container)
 
 		}
@@ -62,7 +67,8 @@ func virtioFSMountPoint(volume *v1.Volume) string {
 
 func generateContainerFromVolume(volume *v1.Volume, image string, resources k8sv1.ResourceRequirements, imagePullPolicy k8sv1.PullPolicy) k8sv1.Container {
 
-	socketPathArg := fmt.Sprintf("--socket-path=%s", virtiofs.VirtioFSSocketPath(volume.Name))
+	socketPath := virtiofs.VirtioFSSocketPath(volume.Name)
+	socketPathArg := fmt.Sprintf("--socket-path=%s", socketPath)
 	sourceArg := fmt.Sprintf("--shared-dir=%s", virtioFSMountPoint(volume))
 
 	args := []string{socketPathArg, sourceArg, "--sandbox=none", "--cache=auto"}
@@ -110,10 +116,11 @@ func generateContainerFromVolume(volume *v1.Volume, image string, resources k8sv
 	}
 
 	return k8sv1.Container{
-		Name:            fmt.Sprintf("virtiofs-%s", volume.Name),
+		Name:            virtiofs.ContainerName(volume.Name),
 		Image:           image,
 		ImagePullPolicy: imagePullPolicy,
-		Command:         []string{"/usr/libexec/virtiofsd"},
+		RestartPolicy:   new(k8sv1.ContainerRestartPolicyAlways),
+		Command:         virtiofs.VirtiofsdCommand(socketPath),
 		Args:            args,
 		VolumeMounts:    volumeMounts,
 		Resources:       resources,

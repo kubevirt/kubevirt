@@ -124,6 +124,33 @@ var _ = Describe("Controller", func() {
 				Expect(controller.IsPodReady(pod)).To(BeFalse())
 			})
 
+			DescribeTable("should check virtiofs sidecar readiness before handoff", func(status k8sv1.ContainerStatus, ready bool) {
+				pod := &k8sv1.Pod{
+					Status: k8sv1.PodStatus{
+						Phase: k8sv1.PodRunning,
+						InitContainerStatuses: []k8sv1.ContainerStatus{
+							{Name: "virtiofs-config", Ready: true},
+							status,
+						},
+					},
+				}
+				Expect(controller.IsPodReady(pod)).To(Equal(ready))
+			},
+				Entry("all virtiofs sidecars are ready", k8sv1.ContainerStatus{Name: "virtiofs-data", Ready: true}, true),
+				Entry("a virtiofs sidecar reports ready after a restart", k8sv1.ContainerStatus{
+					Name: "virtiofs-data", Ready: true, RestartCount: 1,
+				}, false),
+				Entry("a virtiofs sidecar is running but unready", k8sv1.ContainerStatus{
+					Name:  "virtiofs-data",
+					State: k8sv1.ContainerState{Running: &k8sv1.ContainerStateRunning{}},
+				}, false),
+				Entry("a virtiofs sidecar is in a crash loop", k8sv1.ContainerStatus{
+					Name:  "virtiofs-data",
+					State: k8sv1.ContainerState{Waiting: &k8sv1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+				}, false),
+				Entry("an unrelated init container is unready", k8sv1.ContainerStatus{Name: "other-sidecar"}, true),
+			)
+
 			It("should return false if the pod is being deleted", func() {
 				pod := &k8sv1.Pod{
 					ObjectMeta: metav1.ObjectMeta{
