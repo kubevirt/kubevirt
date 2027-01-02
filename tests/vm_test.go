@@ -956,6 +956,9 @@ var _ = Describe("[rfe_id:1177][crit:medium][vendor:cnv-qe@redhat.com][level:com
 				))
 			}, 2*time.Minute, 1*time.Second).Should(Succeed())
 
+			By("Waiting for VMI to be running")
+			Eventually(ThisVMIWith(vm.Namespace, vm.Name), 360*time.Second, 1*time.Second).Should(BeInPhase(v1.Running))
+
 			err = virtClient.VirtualMachine(testsuite.GetTestNamespace(vm)).Delete(context.Background(), vm.Name, metav1.DeleteOptions{})
 			Expect(err).ToNot(HaveOccurred())
 
@@ -1009,6 +1012,9 @@ var _ = Describe("[rfe_id:1177][crit:medium][vendor:cnv-qe@redhat.com][level:com
 				g.Expect(vm.Status.InstancetypeRef.ControllerRevisionRef).ToNot(BeNil())
 				g.Expect(vm.Status.InstancetypeRef.ControllerRevisionRef.Name).ToNot(BeEmpty())
 			}, 2*time.Minute, 1*time.Second).Should(Succeed())
+
+			By("Waiting for VMI to be running")
+			Eventually(ThisVMIWith(vm.Namespace, vm.Name), 360*time.Second, 1*time.Second).Should(BeInPhase(v1.Running))
 
 			vm, err = virtClient.VirtualMachine(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
 			Expect(err).ToNot(HaveOccurred())
