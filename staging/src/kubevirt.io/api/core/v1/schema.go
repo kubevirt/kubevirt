@@ -861,6 +861,12 @@ type DiskTarget struct {
 }
 
 type LaunchSecurity struct {
+	// Name of the LaunchData CR that carries the launch-time values for this VMI.
+	// When set, virt-controller blocks virt-launcher pod creation until a LaunchData
+	// CR with this name exists in the VMI namespace. The field is set at creation
+	// time and cannot be mutated afterwards.
+	// +optional
+	LaunchDataRef string `json:"launchDataRef,omitempty"`
 	// AMD Secure Encrypted Virtualization (SEV).
 	SEV *SEV `json:"sev,omitempty"`
 	// AMD SEV-SNP flags defined by the SEV-SNP specifications.

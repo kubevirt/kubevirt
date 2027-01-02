@@ -34,6 +34,10 @@ func (c *FakeKubevirtV1) KubeVirts(namespace string) v1.KubeVirtInterface {
 	return newFakeKubeVirts(c, namespace)
 }
 
+func (c *FakeKubevirtV1) LaunchDatas(namespace string) v1.LaunchDataInterface {
+	return newFakeLaunchDatas(c, namespace)
+}
+
 func (c *FakeKubevirtV1) VirtualMachines(namespace string) v1.VirtualMachineInterface {
 	return newFakeVirtualMachines(c, namespace)
 }

@@ -16,7 +16,12 @@
 
 package util
 
-import v1 "kubevirt.io/api/core/v1"
+import (
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	v1 "kubevirt.io/api/core/v1"
+)
 
 // Check if a VMI spec requests AMD SEV
 func IsSEVVMI(vmi *v1.VirtualMachineInstance) bool {
@@ -80,4 +85,32 @@ func LaunchSecurityTypes(launchSec *v1.LaunchSecurity) []string {
 	}
 
 	return types
+}
+
+// LaunchDataRef returns the name of the LaunchData CR referenced by the VMI
+// and true when the reference is set. Returns ("", false) otherwise.
+func LaunchDataRef(vmi *v1.VirtualMachineInstance) (string, bool) {
+	launchSecurity := vmi.Spec.Domain.LaunchSecurity
+	if launchSecurity == nil || launchSecurity.LaunchDataRef == "" {
+		return "", false
+	}
+	return launchSecurity.LaunchDataRef, true
+}
+
+// OwningVirtualMachine returns the controller ownerReference of obj when it
+// references a KubeVirt VirtualMachine, and false otherwise.
+//
+// Only the controller reference counts: an object may carry several
+// ownerReferences, but at most one with Controller set, and that is the one
+// that binds a VMI or a LaunchData to its VirtualMachine.
+func OwningVirtualMachine(obj metav1.Object) (*metav1.OwnerReference, bool) {
+	ref := metav1.GetControllerOfNoCopy(obj)
+	if ref == nil || ref.Kind != v1.VirtualMachineGroupVersionKind.Kind {
+		return nil, false
+	}
+	gv, err := schema.ParseGroupVersion(ref.APIVersion)
+	if err != nil || gv.Group != v1.VirtualMachineGroupVersionKind.Group {
+		return nil, false
+	}
+	return ref, true
 }

@@ -9,6 +9,7 @@ go_library(
         "generated_expansion.go",
         "kubevirt.go",
         "kubevirt_expansion.go",
+        "launchdata.go",
         "streamer.go",
         "virtualmachine.go",
         "virtualmachine_expansion.go",

@@ -118,6 +118,10 @@ func (config *ClusterConfig) ARM64SecureBootEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.ARM64SecureBoot)
 }
 
+func (config *ClusterConfig) InjectLaunchDataEnabled() bool {
+	return config.IsFeatureGateEnabled(featuregate.InjectLaunchData)
+}
+
 func (config *ClusterConfig) DockerSELinuxMCSWorkaroundEnabled() bool {
 	return config.IsFeatureGateEnabled(featuregate.DockerSELinuxMCSWorkaround)
 }

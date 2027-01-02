@@ -504,6 +504,11 @@ func (in I6300ESBWatchdog) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in InitDataSpec) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.InitDataSpec"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in InitrdInfo) OpenAPIModelName() string {
 	return "io.kubevirt.api.core.v1.InitrdInfo"
 }
@@ -641,6 +646,21 @@ func (in KubeVirtStatus) OpenAPIModelName() string {
 // OpenAPIModelName returns the OpenAPI model name for this type.
 func (in KubeVirtWorkloadUpdateStrategy) OpenAPIModelName() string {
 	return "io.kubevirt.api.core.v1.KubeVirtWorkloadUpdateStrategy"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in LaunchData) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.LaunchData"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in LaunchDataList) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.LaunchDataList"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
+func (in LaunchDataSpec) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.LaunchDataSpec"
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.

@@ -3110,6 +3110,69 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 		})
 	})
 
+	Context("with a LaunchData reference", func() {
+		launchDataRefField := k8sfield.NewPath("spec", "domain", "launchSecurity", "launchDataRef")
+
+		newVMIWithLaunchDataRef := func(ownerReferences ...metav1.OwnerReference) *v1.VirtualMachineInstance {
+			vmi := api.NewMinimalVMI("testvmi")
+			vmi.OwnerReferences = ownerReferences
+			vmi.Spec.Domain.LaunchSecurity = &v1.LaunchSecurity{
+				LaunchDataRef: "testvmi-launchdata",
+				TDX:           &v1.TDX{},
+			}
+			return vmi
+		}
+
+		vmOwner := metav1.OwnerReference{
+			APIVersion: v1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+			Kind:       v1.VirtualMachineGroupVersionKind.Kind,
+			Name:       "testvmi",
+			UID:        "6f1c2a3e-8b4d-4e5f-9a0b-1c2d3e4f5a6b",
+			Controller: pointer.P(true),
+		}
+
+		It("should accept a VMI owned by a VirtualMachine", func() {
+			Expect(validateLaunchDataRefOwner(launchDataRefField, newVMIWithLaunchDataRef(vmOwner))).To(BeEmpty())
+		})
+
+		It("should not require an owner when the VMI does not set launchDataRef", func() {
+			vmi := newVMIWithLaunchDataRef()
+			vmi.Spec.Domain.LaunchSecurity.LaunchDataRef = ""
+
+			Expect(validateLaunchDataRefOwner(launchDataRefField, vmi)).To(BeEmpty())
+		})
+
+		DescribeTable("should reject a VMI that is not owned by a VirtualMachine",
+			func(ownerReferences ...metav1.OwnerReference) {
+				causes := validateLaunchDataRefOwner(launchDataRefField, newVMIWithLaunchDataRef(ownerReferences...))
+
+				Expect(causes).To(HaveLen(1))
+				Expect(causes[0].Field).To(Equal(launchDataRefField.String()))
+				Expect(causes[0].Message).To(ContainSubstring("can only be set on a VMI owned by a VirtualMachine"))
+			},
+			Entry("for a standalone VMI"),
+			Entry("for a VMI owned by a VirtualMachineInstanceReplicaSet", metav1.OwnerReference{
+				APIVersion: v1.VirtualMachineInstanceReplicaSetGroupVersionKind.GroupVersion().String(),
+				Kind:       v1.VirtualMachineInstanceReplicaSetGroupVersionKind.Kind,
+				Name:       "testvmi-rs",
+				UID:        "2b7e9d41-0c3f-4a6e-b8d2-5f1a7c9e3d0b",
+				Controller: pointer.P(true),
+			}),
+		)
+
+		It("should reject a standalone VMI on create", func() {
+			ar, err := newAdmissionReviewForVMICreation(newVMIWithLaunchDataRef())
+			Expect(err).ToNot(HaveOccurred())
+
+			resp := vmiCreateAdmitter.Admit(context.Background(), ar)
+			Expect(resp.Allowed).To(BeFalse())
+			Expect(resp.Result.Details.Causes).To(ContainElement(SatisfyAll(
+				HaveField("Field", launchDataRefField.String()),
+				HaveField("Message", ContainSubstring("can only be set on a VMI owned by a VirtualMachine")),
+			)))
+		})
+	})
+
 	Context("with Intel TDX LaunchSecurity", func() {
 		var vmi *v1.VirtualMachineInstance
 

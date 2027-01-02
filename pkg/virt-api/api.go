@@ -1073,6 +1073,9 @@ func (app *virtAPIApp) registerValidatingWebhooks(informers *webhooks.Informers)
 	http.HandleFunc(components.PluginValidatePath, func(w http.ResponseWriter, r *http.Request) {
 		validating_webhook.ServePlugins(w, r, app.clusterConfig)
 	})
+	http.HandleFunc(components.LaunchDataValidatePath, func(w http.ResponseWriter, r *http.Request) {
+		validating_webhook.ServeLaunchData(w, r, app.clusterConfig)
+	})
 }
 
 func (app *virtAPIApp) registerMutatingWebhook(informers *webhooks.Informers) {
