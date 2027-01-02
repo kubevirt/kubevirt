@@ -37,9 +37,11 @@ import (
 
 	v1 "kubevirt.io/api/core/v1"
 
+	"kubevirt.io/kubevirt/pkg/defaults"
 	"kubevirt.io/kubevirt/pkg/downwardmetrics"
 	draadmitter "kubevirt.io/kubevirt/pkg/dra/admitter"
 	"kubevirt.io/kubevirt/pkg/hooks"
+	"kubevirt.io/kubevirt/pkg/hugepages"
 	netadmitter "kubevirt.io/kubevirt/pkg/network/admitter"
 	"kubevirt.io/kubevirt/pkg/network/vmispec"
 	storageadmitters "kubevirt.io/kubevirt/pkg/storage/admitters"
@@ -294,6 +296,7 @@ func ValidateVirtualMachineInstanceSpec(field *k8sfield.Path, spec *v1.VirtualMa
 	causes = append(causes, validatePanicDevices(field, spec, config)...)
 	causes = append(causes, validateRebootPolicy(field, spec, config)...)
 	causes = append(causes, validateReservedOverheadMemlock(field, spec, config)...)
+	causes = append(causes, validateHugepagesMode(field, spec, config)...)
 	causes = append(causes, validateServiceAccountName(field, spec)...)
 	causes = append(causes, validateEmulationPolicy(field, spec, config)...)
 	causes = append(causes, validateVirtualMachineState(field, spec, config)...)
@@ -1207,6 +1210,10 @@ func validateGuestMemoryLimit(field *k8sfield.Path, spec *v1.VirtualMachineInsta
 func validateHugepagesMemoryRequests(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec) []metav1.StatusCause {
 	var causes []metav1.StatusCause
 	if spec.Domain.Memory == nil || spec.Domain.Memory.Hugepages == nil {
+		return causes
+	}
+	// Transparent memory is validated against the effective guest size, not a static page size.
+	if hugepages.IsTransparent(spec.Domain.Memory.Hugepages) {
 		return causes
 	}
 	hugepagesSize, err := resource.ParseQuantity(spec.Domain.Memory.Hugepages.PageSize)
@@ -2328,6 +2335,40 @@ func validateReservedOverheadMemlock(field *k8sfield.Path, spec *v1.VirtualMachi
 			Field:   field.Child("domain", "memory", "reservedOverhead").String(),
 		})
 		return causes
+	}
+
+	return causes
+}
+
+func validateHugepagesMode(field *k8sfield.Path, spec *v1.VirtualMachineInstanceSpec, config *virtconfig.ClusterConfig) []metav1.StatusCause {
+	if spec.Domain.Memory == nil || spec.Domain.Memory.Hugepages == nil {
+		return nil
+	}
+
+	hp := spec.Domain.Memory.Hugepages
+	modeField := field.Child("domain", "memory", "hugepages", "mode")
+
+	causes := hugepages.ValidateMode(modeField.String(), hp.Mode, config.THPMemoryBackingEnabled())
+	if len(causes) != 0 || !hugepages.IsTransparent(hp) {
+		return causes
+	}
+
+	memory := defaults.GuestMemory(spec)
+	if memory == nil || memory.Sign() <= 0 {
+		return []metav1.StatusCause{{
+			Type:    metav1.CauseTypeFieldValueInvalid,
+			Message: "A positive guest memory size should be provided via guest, memory request, memory limit or hugepages.pageSize",
+			Field:   field.Child("domain", "memory").String(),
+		}}
+	}
+	cpu := spec.Domain.CPU
+	if cpu != nil && cpu.NUMA != nil && cpu.NUMA.GuestMappingPassthrough != nil &&
+		(memory.Value()%hugepages.TransparentNUMAAlignment != 0 || memory.CmpInt64(memory.Value()) != 0) {
+		causes = append(causes, metav1.StatusCause{
+			Type:    metav1.CauseTypeFieldValueInvalid,
+			Message: fmt.Sprintf("Guest memory %s must be a multiple of 1Mi for NUMA passthrough with transparent hugepages", memory),
+			Field:   field.Child("domain", "memory").String(),
+		})
 	}
 
 	return causes

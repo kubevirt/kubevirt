@@ -631,6 +631,16 @@ spec:
                             type: object
                         type: object
                     type: object
+                  hugepages:
+                    description: Hugepages configures defaults for VMIs that request
+                      hugepages.
+                    properties:
+                      defaultMode:
+                        description: |-
+                          DefaultMode applies when a VMI requests hugepages without specifying a mode.
+                          Defaults to static. The transparent mode requires the THPMemoryBacking feature gate.
+                        type: string
+                    type: object
                   hypervisors:
                     description: Hypervisors holds information regarding the hypervisor
                       configurations supported on this cluster.
@@ -5263,6 +5273,16 @@ spec:
                                 type: object
                             type: object
                         type: object
+                    type: object
+                  hugepages:
+                    description: Hugepages configures defaults for VMIs that request
+                      hugepages.
+                    properties:
+                      defaultMode:
+                        description: |-
+                          DefaultMode applies when a VMI requests hugepages without specifying a mode.
+                          Defaults to static. The transparent mode requires the THPMemoryBacking feature gate.
+                        type: string
                     type: object
                   hypervisors:
                     description: Hypervisors holds information regarding the hypervisor

@@ -484,6 +484,11 @@ func (in Hugepages) OpenAPIModelName() string {
 }
 
 // OpenAPIModelName returns the OpenAPI model name for this type.
+func (in HugepagesConfiguration) OpenAPIModelName() string {
+	return "io.kubevirt.api.core.v1.HugepagesConfiguration"
+}
+
+// OpenAPIModelName returns the OpenAPI model name for this type.
 func (in HyperVPassthrough) OpenAPIModelName() string {
 	return "io.kubevirt.api.core.v1.HyperVPassthrough"
 }

@@ -26,6 +26,7 @@ import (
 	"slices"
 	"strconv"
 
+	"kubevirt.io/kubevirt/pkg/hugepages"
 	kvtls "kubevirt.io/kubevirt/pkg/util/tls"
 	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 
@@ -88,6 +89,7 @@ func (admitter *KubeVirtUpdateAdmitter) Admit(ctx context.Context, ar *admission
 		&newKV.Spec.Configuration,
 	)...)
 	results = append(results, validateEmulationPolicy(&newKV.Spec.Configuration)...)
+	results = append(results, validateHugepagesConfiguration(&newKV.Spec.Configuration)...)
 
 	if !equality.Semantic.DeepEqual(currKV.Spec.Configuration.TLSConfiguration, newKV.Spec.Configuration.TLSConfiguration) {
 		if newKV.Spec.Configuration.TLSConfiguration != nil {
@@ -654,6 +656,14 @@ func validateDecentralizedLiveMigrationDatapath(config *v1.KubeVirtConfiguration
 		Field:   "spec.configuration.migrations.decentralizedLiveMigrationDatapath",
 		Message: fmt.Sprintf("decentralizedLiveMigrationDatapath=Proxy requires the %s feature gate", featuregate.CrossClusterMigrationProxy),
 	}}
+}
+
+func validateHugepagesConfiguration(config *v1.KubeVirtConfiguration) []metav1.StatusCause {
+	if config.Hugepages == nil {
+		return nil
+	}
+	return hugepages.ValidateMode("spec.configuration.hugepages.defaultMode", config.Hugepages.DefaultMode,
+		hasFeatureGateEnabled(config, featuregate.THPMemoryBacking))
 }
 
 func validateEmulationPolicy(config *v1.KubeVirtConfiguration) []metav1.StatusCause {

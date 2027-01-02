@@ -35,11 +35,13 @@ import (
 	netvmispec "kubevirt.io/kubevirt/pkg/network/vmispec"
 	storagevmispec "kubevirt.io/kubevirt/pkg/storage/vmispec"
 	virtconfig "kubevirt.io/kubevirt/pkg/virt-config"
+	"kubevirt.io/kubevirt/pkg/virt-config/featuregate"
 )
 
 // ClusterConfigProvider is the cluster configuration the defaults pipeline
 // needs. *virtconfig.ClusterConfig satisfies it.
 type ClusterConfigProvider interface {
+	GetConfig() *v1.KubeVirtConfiguration
 	GetMachineType(arch string) string
 	GetDefaultArchitecture() string
 	GetCPUModel() string
@@ -211,6 +213,7 @@ func setDefaultHypervFeatureDependencies(spec *v1.VirtualMachineInstanceSpec) {
 func SetDefaultVirtualMachineInstanceSpec(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) error {
 	setDefaultArchitecture(clusterConfig, spec)
 	setDefaultMachineType(clusterConfig, spec)
+	setDefaultHugepagesMode(clusterConfig, spec)
 	setDefaultResourceRequests(clusterConfig, spec)
 	setGuestMemory(spec)
 	SetDefaultGuestCPUTopology(spec)
@@ -221,6 +224,22 @@ func SetDefaultVirtualMachineInstanceSpec(clusterConfig ClusterConfigProvider, s
 	}
 	storagevmispec.SetDefaultVolumeDisk(spec)
 	return nil
+}
+
+func setDefaultHugepagesMode(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {
+	memory := spec.Domain.Memory
+	if memory == nil || memory.Hugepages == nil || memory.Hugepages.Mode != nil {
+		return
+	}
+	config := clusterConfig.GetConfig()
+	if config.Hugepages == nil || config.Hugepages.DefaultMode == nil {
+		return
+	}
+	mode := *config.Hugepages.DefaultMode
+	if mode == v1.HugepagesModeTransparent && !featuregate.IsEnabled(featuregate.THPMemoryBacking, config.DeveloperConfiguration) {
+		return
+	}
+	memory.Hugepages.Mode = new(mode)
 }
 
 func setDefaultEvictionStrategy(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {
@@ -255,26 +274,27 @@ func setDefaultPullPoliciesOnContainerDisks(spec *v1.VirtualMachineInstanceSpec)
 }
 
 func setGuestMemory(spec *v1.VirtualMachineInstanceSpec) {
-	if spec.Domain.Memory != nil &&
-		spec.Domain.Memory.Guest != nil {
-		return
-	}
-
 	if spec.Domain.Memory == nil {
 		spec.Domain.Memory = &v1.Memory{}
 	}
+	spec.Domain.Memory.Guest = GuestMemory(spec)
+}
 
+// GuestMemory returns the guest memory that defaulting would select without modifying the spec.
+func GuestMemory(spec *v1.VirtualMachineInstanceSpec) *resource.Quantity {
 	switch {
+	case spec.Domain.Memory != nil && spec.Domain.Memory.Guest != nil:
+		return spec.Domain.Memory.Guest
 	case !spec.Domain.Resources.Requests.Memory().IsZero():
-		spec.Domain.Memory.Guest = spec.Domain.Resources.Requests.Memory()
+		return spec.Domain.Resources.Requests.Memory()
 	case !spec.Domain.Resources.Limits.Memory().IsZero():
-		spec.Domain.Memory.Guest = spec.Domain.Resources.Limits.Memory()
-	case spec.Domain.Memory.Hugepages != nil:
+		return spec.Domain.Resources.Limits.Memory()
+	case spec.Domain.Memory != nil && spec.Domain.Memory.Hugepages != nil:
 		if hugepagesSize, err := resource.ParseQuantity(spec.Domain.Memory.Hugepages.PageSize); err == nil {
-			spec.Domain.Memory.Guest = &hugepagesSize
+			return &hugepagesSize
 		}
 	}
-
+	return nil
 }
 
 func setDefaultResourceRequests(clusterConfig ClusterConfigProvider, spec *v1.VirtualMachineInstanceSpec) {

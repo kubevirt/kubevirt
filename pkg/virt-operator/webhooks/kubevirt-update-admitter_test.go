@@ -357,6 +357,26 @@ var _ = Describe("Validating KubeVirtUpdate Admitter", func() {
 		),
 	)
 
+	DescribeTable("validateHugepagesConfiguration", func(mode *v1.HugepagesMode, enabled, valid bool) {
+		config := &v1.KubeVirtConfiguration{Hugepages: &v1.HugepagesConfiguration{DefaultMode: mode}}
+		if enabled {
+			config.DeveloperConfiguration = &v1.DeveloperConfiguration{FeatureGates: []string{featuregate.THPMemoryBacking}}
+		}
+		causes := validateHugepagesConfiguration(config)
+		if valid {
+			Expect(causes).To(BeEmpty())
+		} else {
+			Expect(causes).To(HaveLen(1))
+			Expect(causes[0].Field).To(Equal("spec.configuration.hugepages.defaultMode"))
+		}
+	},
+		Entry("unset", nil, false, true),
+		Entry("static without the gate", new(v1.HugepagesModeStatic), false, true),
+		Entry("transparent without the gate", new(v1.HugepagesModeTransparent), false, false),
+		Entry("transparent with the gate", new(v1.HugepagesModeTransparent), true, true),
+		Entry("unknown mode", new(v1.HugepagesMode("unknown")), true, false),
+	)
+
 	DescribeTable("validateEmulationPolicy", func(kvSpec v1.KubeVirtSpec, expectError bool) {
 		causes := validateEmulationPolicy(&kvSpec.Configuration)
 		if expectError {

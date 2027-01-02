@@ -359,6 +359,9 @@
           ]
         }
       },
+      "hugepages": {
+        "defaultMode": "defaultModeValue"
+      },
       "autoCPULimitNamespaceLabelSelector": {
         "matchLabels": {
           "matchLabelsKey": "matchLabelsValue"
