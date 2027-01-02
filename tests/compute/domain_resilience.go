@@ -29,6 +29,7 @@ import (
 
 	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "kubevirt.io/api/core/v1"
 
@@ -55,6 +56,17 @@ var _ = Describe(SIG("Domain resilience", func() {
 		vmi, err = virtClient().VirtualMachineInstance(namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
 		Expect(err).ToNot(HaveOccurred())
 		nodeName := vmi.Status.NodeName
+
+		// The deleted pod can stay Ready while it terminates, so wait for a pod with another UID.
+		expectVirtHandlerReplaced := func(oldUID types.UID) {
+			GinkgoHelper()
+			Eventually(func() (*k8sv1.Pod, error) {
+				return libnode.GetVirtHandlerPod(virtClient(), nodeName)
+			}).WithTimeout(120 * time.Second).WithPolling(2 * time.Second).Should(And(
+				HaveField("UID", Not(Equal(oldUID))),
+				matcher.HaveConditionTrue(k8sv1.PodReady),
+			))
+		}
 
 		By("Finding the launcher pod and its socket path")
 		launcherPod, err := libpod.GetPodByVirtualMachineInstance(vmi, namespace)
@@ -84,9 +96,7 @@ var _ = Describe(SIG("Domain resilience", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		By("Waiting for the new virt-handler pod to be ready")
-		Eventually(func() (*k8sv1.Pod, error) {
-			return libnode.GetVirtHandlerPod(virtClient(), nodeName)
-		}).WithTimeout(120 * time.Second).WithPolling(2 * time.Second).Should(matcher.HaveConditionTrue(k8sv1.PodReady))
+		expectVirtHandlerReplaced(virtHandlerPod.UID)
 
 		By("Verifying the VMI is still running - Unknown domain status prevented spurious deletion")
 		currentVMI, err := virtClient().VirtualMachineInstance(namespace).Get(context.Background(), vmi.Name, metav1.GetOptions{})
@@ -110,9 +120,7 @@ var _ = Describe(SIG("Domain resilience", func() {
 		Expect(err).ToNot(HaveOccurred())
 		err = virtClient().CoreV1().Pods(virtHandlerPod.Namespace).Delete(context.Background(), virtHandlerPod.Name, metav1.DeleteOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		Eventually(func() (*k8sv1.Pod, error) {
-			return libnode.GetVirtHandlerPod(virtClient(), nodeName)
-		}).WithTimeout(120 * time.Second).WithPolling(2 * time.Second).Should(matcher.HaveConditionTrue(k8sv1.PodReady))
+		expectVirtHandlerReplaced(virtHandlerPod.UID)
 
 		By("Pausing the VMI to prove virt-handler resumes active domain processing")
 		err = virtClient().VirtualMachineInstance(namespace).Pause(context.Background(), vmi.Name, &v1.PauseOptions{})
