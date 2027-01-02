@@ -22,6 +22,7 @@ package upgrade_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -468,5 +469,94 @@ var _ = Describe("ControllerRevision upgrades", func() {
 
 		// Verify that the upgrade actually happened
 		Expect(vm.Status.InstancetypeRef.ControllerRevisionRef.Name).ToNot(Equal(instancetypeCR.Name))
+	})
+})
+
+var _ = Describe("ControllerRevision upgrade collisions", func() {
+	setup := func(crName string) (*virtv1.VirtualMachine, *fakeclientset.Clientset, *k8sfake.Clientset, func() error) {
+		informer, _ := testutils.NewFakeInformerFor(&appsv1.ControllerRevision{})
+		virtClient := kubecli.NewMockKubevirtClient(gomock.NewController(GinkgoT()))
+		vmClient := fakeclientset.NewSimpleClientset()
+		k8sClient := k8sfake.NewSimpleClientset()
+		virtClient.EXPECT().AppsV1().Return(k8sClient.AppsV1()).AnyTimes()
+		virtClient.EXPECT().VirtualMachine(k8sv1.NamespaceDefault).
+			Return(vmClient.KubevirtV1().VirtualMachines(k8sv1.NamespaceDefault)).AnyTimes()
+
+		vm := libvmi.NewVirtualMachine(libvmi.New(libvmi.WithNamespace(k8sv1.NamespaceDefault)), libvmi.WithInstancetype("foo"))
+		cr, err := revision.CreateControllerRevision(vm, &instancetypev1beta1.VirtualMachineInstancetype{
+			Name: "foo", Namespace: vm.Namespace, UID: "uid", Generation: 1,
+		})
+		Expect(err).ToNot(HaveOccurred())
+		cr.Data.Raw, err = json.Marshal(cr.Data.Object)
+		Expect(err).ToNot(HaveOccurred())
+		if crName != "" {
+			cr.Name = crName
+		}
+		delete(cr.Labels, instancetypeapi.ControllerRevisionObjectVersionLabel)
+		_, err = k8sClient.AppsV1().ControllerRevisions(vm.Namespace).Create(context.Background(), cr, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(informer.GetStore().Add(cr)).To(Succeed())
+		vm.Status.InstancetypeRef = &virtv1.InstancetypeStatusRef{ControllerRevisionRef: &virtv1.ControllerRevisionRef{Name: cr.Name}}
+		vm, err = vmClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		u := upgrade.New(informer.GetStore(), virtClient)
+		return vm, vmClient, k8sClient, func() error { return u.Upgrade(vm.DeepCopy()) }
+	}
+
+	listCRs := func(k8sClient *k8sfake.Clientset) []appsv1.ControllerRevision {
+		GinkgoHelper()
+		crs, err := k8sClient.AppsV1().ControllerRevisions(k8sv1.NamespaceDefault).List(context.Background(), metav1.ListOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		return crs.Items
+	}
+
+	getStatusRef := func(vmClient *fakeclientset.Clientset, name string) *virtv1.InstancetypeStatusRef {
+		GinkgoHelper()
+		vm, err := vmClient.KubevirtV1().VirtualMachines(k8sv1.NamespaceDefault).Get(context.Background(), name, metav1.GetOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		return vm.Status.InstancetypeRef
+	}
+
+	It("should upgrade an unlabeled revision that has the default name", func() {
+		vm, vmClient, k8sClient, run := setup("")
+		Expect(run()).To(Succeed())
+
+		crs := listCRs(k8sClient)
+		Expect(crs).To(HaveLen(1))
+		Expect(crs[0].Name).To(Equal(vm.Status.InstancetypeRef.ControllerRevisionRef.Name))
+		Expect(crs[0].Labels).To(HaveKeyWithValue(
+			instancetypeapi.ControllerRevisionObjectVersionLabel, instancetypeapi.LatestVersion,
+		))
+		Expect(getStatusRef(vmClient, vm.Name)).To(Equal(vm.Status.InstancetypeRef))
+	})
+
+	It("should succeed on retry after a failed status patch", func() {
+		const legacyName = "legacy-name"
+		vm, vmClient, k8sClient, run := setup(legacyName)
+		failed := false
+		vmClient.PrependReactor("patch", "virtualmachines", func(testing.Action) (bool, runtime.Object, error) {
+			if failed {
+				return false, nil, nil
+			}
+			failed = true
+			return true, nil, errors.New("conflict")
+		})
+		Expect(run()).ToNot(Succeed())
+		Expect(getStatusRef(vmClient, vm.Name).ControllerRevisionRef.Name).To(Equal(legacyName))
+
+		var leftover appsv1.ControllerRevision
+		Expect(listCRs(k8sClient)).To(ConsistOf(
+			HaveField("Name", legacyName),
+			HaveField("Name", Not(Equal(legacyName))),
+		))
+		for _, cr := range listCRs(k8sClient) {
+			if cr.Name != legacyName {
+				leftover = cr
+			}
+		}
+
+		Expect(run()).To(Succeed())
+		Expect(listCRs(k8sClient)).To(ConsistOf(leftover), "the leftover CR should be reused and the legacy CR deleted")
+		Expect(getStatusRef(vmClient, vm.Name).ControllerRevisionRef.Name).To(Equal(leftover.Name))
 	})
 })

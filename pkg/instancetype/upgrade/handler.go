@@ -21,8 +21,11 @@ package upgrade
 
 import (
 	"context"
+	"fmt"
+	"maps"
 
 	appsv1 "k8s.io/api/apps/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/cache"
@@ -159,8 +162,13 @@ func (u *upgrader) upgradeControllerRevision(
 		return nil, err
 	}
 
+	// The name is unchanged when only the labels are out of date, so update the CR in place
+	if newCR.Name == original.Name {
+		return nil, u.relabelControllerRevision(original, newCR.Labels)
+	}
+
 	// Recreate the CR with the now upgraded runtime.Object
-	newCR, err = u.virtClient.AppsV1().ControllerRevisions(vm.Namespace).Create(context.Background(), newCR, metav1.CreateOptions{})
+	newCR, err = u.createOrReuseControllerRevision(newCR)
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +180,37 @@ func (u *upgrader) upgradeControllerRevision(
 	)
 
 	return newCR, nil
+}
+
+func (u *upgrader) relabelControllerRevision(cr *appsv1.ControllerRevision, labels map[string]string) error {
+	updated := cr.DeepCopy()
+	if updated.Labels == nil {
+		updated.Labels = map[string]string{}
+	}
+	maps.Copy(updated.Labels, labels)
+	_, err := u.virtClient.AppsV1().ControllerRevisions(cr.Namespace).Update(context.Background(), updated, metav1.UpdateOptions{})
+	return err
+}
+
+// createOrReuseControllerRevision reuses the CR left behind by an upgrade that failed after creating it
+func (u *upgrader) createOrReuseControllerRevision(cr *appsv1.ControllerRevision) (*appsv1.ControllerRevision, error) {
+	client := u.virtClient.AppsV1().ControllerRevisions(cr.Namespace)
+	created, err := client.Create(context.Background(), cr, metav1.CreateOptions{})
+	if !k8serrors.IsAlreadyExists(err) {
+		return created, err
+	}
+	existing, err := client.Get(context.Background(), cr.Name, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	equal, err := revision.Compare(cr, existing)
+	if err != nil {
+		return nil, err
+	}
+	if !equal {
+		return nil, fmt.Errorf("found existing ControllerRevision with unexpected data: %s", cr.Name)
+	}
+	return existing, nil
 }
 
 func IsObjectLatestVersion(cr *appsv1.ControllerRevision) bool {
