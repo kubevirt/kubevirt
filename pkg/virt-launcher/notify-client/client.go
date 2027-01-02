@@ -50,6 +50,7 @@ type libvirtEvent struct {
 	Event             *libvirt.DomainEventLifecycle
 	AgentEvent        *libvirt.DomainEventAgentLifecycle
 	JobCompletedEvent *libvirt.DomainEventJobCompleted
+	RebootEvent       bool
 }
 
 func NewNotifier(client notifierClient) *Notifier {
@@ -148,6 +149,18 @@ func (e *eventCaller) handleGuestPanicEvent(client *Notifier, vmi *v1.VirtualMac
 	return panicInfo
 }
 
+func (e *eventCaller) handleGuestRebootEvent(client *Notifier, vmi *v1.VirtualMachineInstance) {
+	if vmi == nil {
+		log.Log.Warning("Guest reboot detected but VMI is nil, cannot emit K8s event")
+		return
+	}
+
+	if err := client.SendK8sEvent(vmi, k8sv1.EventTypeNormal, "GuestRebooted",
+		"VirtualMachineInstance rebooted by guest OS"); err != nil {
+		log.Log.Reason(err).Warningf("Failed to send guest reboot event")
+	}
+}
+
 func (e *eventCaller) eventCallback(c cli.Connection, domain *api.Domain, libvirtEvent libvirtEvent, client *Notifier, events chan watch.Event,
 	interfaceStatus []api.InterfaceStatus, osInfo *api.GuestOSInfo, vmi *v1.VirtualMachineInstance, fsFreezeStatus *api.FSFreeze,
 	metadataCache *metadata.Cache, nonRoot bool) {
@@ -157,6 +170,12 @@ func (e *eventCaller) eventCallback(c cli.Connection, domain *api.Domain, libvir
 			domain.Status.GuestPanicInfo = panicInfo
 			domain.Status.PanicCount++
 		}
+	}
+
+	// Emit the K8s event before the domain lookup, which may fail while
+	// the guest is mid-reboot.
+	if libvirtEvent.RebootEvent {
+		e.handleGuestRebootEvent(client, vmi)
 	}
 
 	d, err := c.LookupDomainByName(util.DomainFromNamespaceName(domain.ObjectMeta.Namespace, domain.ObjectMeta.Name))
@@ -397,6 +416,24 @@ func registerLibvirtCallbacks(eventChan chan libvirtEvent, metadataCache *metada
 	err = domainConn.DomainEventJobCompletedRegister(domainEventJobCompletedCallback)
 	if err != nil {
 		log.Log.Reason(err).Errorf("failed to register event job completed callback with libvirt")
+		return err
+	}
+
+	domainEventRebootCallback := func(c *libvirt.Connect, d *libvirt.Domain) {
+		log.Log.Infof("Domain Reboot event received")
+		name, err := d.GetName()
+		if err != nil {
+			log.Log.Reason(err).Info(cantDetermineLibvirtDomainName)
+		}
+		select {
+		case eventChan <- libvirtEvent{RebootEvent: true, Domain: name}:
+		default:
+			log.Log.Infof(libvirtEventChannelFull)
+		}
+	}
+	err = domainConn.DomainEventRebootRegister(domainEventRebootCallback)
+	if err != nil {
+		log.Log.Reason(err).Errorf("failed to register reboot event callback with libvirt")
 		return err
 	}
 
