@@ -2722,6 +2722,191 @@ var _ = Describe("VirtualMachine", func() {
 			sanityExecute(vm)
 		})
 
+		Context("DataVolume Ownership Protection", func() {
+			createKubeVirtConfigWithDVOP := func(enableFeatureGate bool) *v1.KubeVirt {
+				kv := &v1.KubeVirt{
+					Spec: v1.KubeVirtSpec{
+						Configuration: v1.KubeVirtConfiguration{},
+					},
+				}
+				if enableFeatureGate {
+					kv.Spec.Configuration.DeveloperConfiguration = &v1.DeveloperConfiguration{
+						FeatureGates: []string{featuregate.DataVolumeOwnershipProtection},
+					}
+				}
+				return kv
+			}
+
+			setOwnershipProtectionGate := func(enable bool) {
+				kv := createKubeVirtConfigWithDVOP(enable)
+				testutils.UpdateFakeKubeVirtClusterConfig(kvStore, kv)
+			}
+
+			newVMWithDataVolumeTemplate := func() *v1.VirtualMachine {
+				vm, _ := watchtesting.DefaultVirtualMachine(false)
+				vm.Spec.Template.Spec.Volumes = append(vm.Spec.Template.Spec.Volumes, v1.Volume{
+					Name: "test1",
+					VolumeSource: v1.VolumeSource{
+						DataVolume: &v1.DataVolumeSource{
+							Name: "dv1",
+						},
+					},
+				})
+				vm.Spec.DataVolumeTemplates = append(vm.Spec.DataVolumeTemplates, v1.DataVolumeTemplateSpec{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "dv1",
+						Namespace: vm.Namespace,
+					},
+				})
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Create(context.TODO(), vm, metav1.CreateOptions{})
+				Expect(err).To(Succeed())
+				addVirtualMachine(vm)
+				return vm
+			}
+
+			newDataVolume := func(vm *v1.VirtualMachine, ownerRefs ...metav1.OwnerReference) *cdiv1.DataVolume {
+				return &cdiv1.DataVolume{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:            "dv1",
+						Namespace:       vm.Namespace,
+						Labels:          map[string]string{},
+						OwnerReferences: ownerRefs,
+					},
+					Status: cdiv1.DataVolumeStatus{
+						Phase: cdiv1.Succeeded,
+					},
+				}
+			}
+
+			// Any unexpected DataVolume patch (adoption or release) fails the test via the default cdiClient reactor
+			expectDataVolumeAdoption := func(vm *v1.VirtualMachine, dv *cdiv1.DataVolume) *bool {
+				patched := false
+				cdiClient.Fake.PrependReactor("patch", "datavolumes", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
+					patch, ok := action.(testing.PatchAction)
+					Expect(ok).To(BeTrue())
+					Expect(patch.GetName()).To(Equal(dv.Name))
+					Expect(string(patch.GetPatch())).To(ContainSubstring(string(vm.UID)))
+					Expect(string(patch.GetPatch())).To(ContainSubstring("ownerReferences"))
+					patched = true
+					return true, dv, nil
+				})
+				return &patched
+			}
+
+			expectFailureCondition := func(vm *v1.VirtualMachine, message string) {
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).To(Succeed())
+				cond := virtcontroller.NewVirtualMachineConditionManager().GetCondition(vm, v1.VirtualMachineFailure)
+				Expect(cond).To(Not(BeNil()))
+				Expect(*cond).To(gstruct.MatchFields(gstruct.IgnoreExtras, gstruct.Fields{
+					"Type":    Equal(v1.VirtualMachineFailure),
+					"Reason":  Equal("FailedCreate"),
+					"Message": ContainSubstring(message),
+					"Status":  Equal(k8sv1.ConditionTrue),
+				}))
+				testutils.ExpectEvent(recorder, DataVolumeNotOwnedByVM)
+			}
+
+			expectNoFailureCondition := func(vm *v1.VirtualMachine) {
+				vm, err := virtFakeClient.KubevirtV1().VirtualMachines(vm.Namespace).Get(context.TODO(), vm.Name, metav1.GetOptions{})
+				Expect(err).To(Succeed())
+				cond := virtcontroller.NewVirtualMachineConditionManager().GetCondition(vm, v1.VirtualMachineFailure)
+				Expect(cond).To(BeNil())
+			}
+
+			It("should not adopt a DataVolume that was not created from the VM's DataVolumeTemplate when feature gate is enabled", func() {
+				setOwnershipProtectionGate(true)
+				vm := newVMWithDataVolumeTemplate()
+				standaloneDV := newDataVolume(vm)
+				Expect(controller.dataVolumeStore.Add(standaloneDV)).To(Succeed())
+
+				sanityExecute(vm)
+
+				expectFailureCondition(vm, "requested DataVolume dv1 already exists as standalone one")
+			})
+
+			It("should adopt a DataVolume when feature gate is disabled", func() {
+				setOwnershipProtectionGate(false)
+				vm := newVMWithDataVolumeTemplate()
+				standaloneDV := newDataVolume(vm)
+				Expect(controller.dataVolumeStore.Add(standaloneDV)).To(Succeed())
+
+				patched := expectDataVolumeAdoption(vm, standaloneDV)
+
+				sanityExecute(vm)
+
+				Expect(*patched).To(BeTrue(), "expected DataVolume to be patched with ownerReference")
+				expectNoFailureCondition(vm)
+			})
+
+			It("should not adopt an orphan DataVolume even if it is labeled with the VM's UID when feature gate is enabled", func() {
+				setOwnershipProtectionGate(true)
+				vm := newVMWithDataVolumeTemplate()
+				dv := newDataVolume(vm)
+				dv.Labels[v1.CreatedByLabel] = string(vm.UID)
+				Expect(controller.dataVolumeStore.Add(dv)).To(Succeed())
+
+				sanityExecute(vm)
+
+				expectFailureCondition(vm, "requested DataVolume dv1 already exists as standalone one")
+			})
+
+			It("should keep an unlabeled DataVolume already owned by the VM when feature gate is enabled", func() {
+				setOwnershipProtectionGate(true)
+				vm := newVMWithDataVolumeTemplate()
+				dv := newDataVolume(vm, *metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind))
+				Expect(controller.dataVolumeStore.Add(dv)).To(Succeed())
+
+				sanityExecute(vm)
+
+				expectNoFailureCondition(vm)
+			})
+
+			It("should reject a DataVolume owned by a VM with the same name but a different UID when feature gate is enabled", func() {
+				setOwnershipProtectionGate(true)
+				vm := newVMWithDataVolumeTemplate()
+				oldVM := vm.DeepCopy()
+				oldVM.UID = "old-vm-uid"
+				dv := newDataVolume(vm, *metav1.NewControllerRef(oldVM, v1.VirtualMachineGroupVersionKind))
+				Expect(controller.dataVolumeStore.Add(dv)).To(Succeed())
+
+				sanityExecute(vm)
+
+				expectFailureCondition(vm, fmt.Sprintf("requested DataVolume dv1 is owned by another VM %s", vm.Name))
+			})
+
+			It("should use the controller reference when a DataVolume has multiple owner references and feature gate is enabled", func() {
+				setOwnershipProtectionGate(true)
+				vm := newVMWithDataVolumeTemplate()
+				otherOwner := metav1.OwnerReference{
+					APIVersion: "v1",
+					Kind:       "ConfigMap",
+					Name:       "other-owner",
+					UID:        "other-owner-uid",
+				}
+				dv := newDataVolume(vm, otherOwner, *metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind))
+				Expect(controller.dataVolumeStore.Add(dv)).To(Succeed())
+
+				sanityExecute(vm)
+
+				expectNoFailureCondition(vm)
+			})
+
+			It("should reject a DataVolume with only non-controller owner references when feature gate is enabled", func() {
+				setOwnershipProtectionGate(true)
+				vm := newVMWithDataVolumeTemplate()
+				nonControllerRef := *metav1.NewControllerRef(vm, v1.VirtualMachineGroupVersionKind)
+				isController := false
+				nonControllerRef.Controller = &isController
+				dv := newDataVolume(vm, nonControllerRef)
+				Expect(controller.dataVolumeStore.Add(dv)).To(Succeed())
+
+				sanityExecute(vm)
+
+				expectFailureCondition(vm, "requested DataVolume dv1 already exists as standalone one")
+			})
+		})
+
 		It("should detect that it has nothing to do beside updating the status", func() {
 			vm, vmi := watchtesting.DefaultVirtualMachine(true)
 

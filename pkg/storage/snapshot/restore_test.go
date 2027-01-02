@@ -21,6 +21,7 @@ package snapshot
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -30,6 +31,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
+	jsonpatch "gopkg.in/evanphx/json-patch.v4"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	storagev1 "k8s.io/api/storage/v1"
@@ -345,6 +347,14 @@ var _ = Describe("Restore controller", func() {
 			key, err := virtcontroller.KeyFunc(r)
 			Expect(err).ToNot(HaveOccurred())
 			controller.vmRestoreQueue.Add(key)
+		}
+
+		enableDataVolumeOwnershipProtection := func() {
+			controller.ClusterConfig, _, _ = testutils.NewFakeClusterConfigUsingKVConfig(&kubevirtv1.KubeVirtConfiguration{
+				DeveloperConfiguration: &kubevirtv1.DeveloperConfiguration{
+					FeatureGates: []string{featuregate.DataVolumeOwnershipProtection},
+				},
+			})
 		}
 
 		Context("with initialized snapshot and content", func() {
@@ -1676,6 +1686,45 @@ var _ = Describe("Restore controller", func() {
 					Expect(err).ShouldNot(HaveOccurred())
 					Expect(res).To(BeTrue())
 				})
+
+				Context("with DataVolumeOwnershipProtection feature gate enabled", func() {
+					BeforeEach(func() {
+						enableDataVolumeOwnershipProtection()
+					})
+
+					It("should make the target VM own an existing restore DataVolume after updating the VM", func() {
+						Expect(vm.UID).ToNot(BeEmpty())
+						addRestoreVolumes(true, cdiv1.Succeeded)
+						obj, exists, err := controller.DataVolumeInformer.GetStore().GetByKey(cacheKeyFunc(testNamespace, "restore-uid-disk1"))
+						Expect(err).ToNot(HaveOccurred())
+						Expect(exists).To(BeTrue())
+						dv := obj.(*cdiv1.DataVolume)
+						dv.Annotations = map[string]string{RestoreNameAnnotation: r.Name}
+						dv.Labels = map[string]string{"existing": "label"}
+						otherOwner := metav1.OwnerReference{APIVersion: "v1", Kind: "ConfigMap", Name: "other-owner", UID: "other-owner-uid"}
+						dv.OwnerReferences = []metav1.OwnerReference{otherOwner}
+						Expect(controller.DataVolumeInformer.GetStore().Update(dv)).To(Succeed())
+						addVirtualMachineRestore(r)
+
+						Expect(controller.VMInformer.GetStore().Add(vm)).To(Succeed())
+						updatedVM := vm.DeepCopy()
+						updatedVM.Annotations = map[string]string{lastRestoreAnnotation: "restore-uid"}
+						updatedVM.Spec.DataVolumeTemplates[0].Name = "restore-uid-disk1"
+						updatedVM.Spec.Template.Spec.Volumes[0].DataVolume.Name = "restore-uid-disk1"
+						updateVMCalls := expectVMUpdate(kubevirtClient, updatedVM)
+
+						ownedDV := dv.DeepCopy()
+						ownedDV.Labels[kubevirtv1.CreatedByLabel] = string(vm.UID)
+						ownedDV.OwnerReferences = []metav1.OwnerReference{otherOwner, *metav1.NewControllerRef(vm, kubevirtv1.VirtualMachineGroupVersionKind)}
+						patchDVCalls := expectDataVolumeMergePatch(cdiClient, dv, ownedDV)
+
+						res, err := targetVM.Reconcile()
+						Expect(err).ShouldNot(HaveOccurred())
+						Expect(res).To(BeTrue())
+						Expect(*updateVMCalls).To(Equal(1))
+						Expect(*patchDVCalls).To(Equal(1))
+					})
+				})
 			})
 
 			Context("reconcileBackendVolume", func() {
@@ -2293,6 +2342,72 @@ var _ = Describe("Restore controller", func() {
 					Expect(*createVMCalls).To(Equal(1))
 					Expect(*pvcUpdateCalls).To(Equal(1))
 					Expect(*updateStatusCalls).To(Equal(1))
+				})
+
+				It("should make the new VM own the restore DataVolume when DataVolumeOwnershipProtection is enabled", func() {
+					enableDataVolumeOwnershipProtection()
+					sc.Spec.Source.VirtualMachine.Spec.RunStrategy = pointer.P(kubevirtv1.RunStrategyAlways)
+					Expect(controller.VMSnapshotContentInformer.GetStore().Update(sc)).To(Succeed())
+					By("Creating new VM")
+					newVM := createVirtualMachine(testNamespace, newVMName)
+					newVM.UID = newVMUID
+
+					By("Creating VM restore")
+					vmRestore := createRestoreWithOwner()
+					vmRestore.Spec.Target.Name = newVM.Name
+					addVolumeRestores(vmRestore)
+					addVirtualMachineRestore(vmRestore)
+
+					By("Creating PVC")
+					for _, pvc := range getRestorePVCs(vmRestore) {
+						pvc.Status.Phase = corev1.ClaimBound
+						Expect(controller.PVCInformer.GetStore().Add(&pvc)).To(Succeed())
+					}
+
+					Expect(vmRestore.Status.Restores).To(HaveLen(1))
+					restoreDVName := restoreDVName(vmRestore, vmRestore.Status.Restores[0].VolumeName, "")
+					vmRestore.Status.Restores[0].DataVolumeName = pointer.P(restoreDVName)
+					expectPVCUpdates(k8sClient, vmRestore)
+
+					By("Creating the restore DataVolume before the new VM exists")
+					restoreDV := &cdiv1.DataVolume{
+						ObjectMeta: metav1.ObjectMeta{
+							Name:        restoreDVName,
+							Namespace:   testNamespace,
+							Labels:      map[string]string{},
+							Annotations: map[string]string{RestoreNameAnnotation: vmRestore.Name},
+						},
+						Status: cdiv1.DataVolumeStatus{
+							Phase: cdiv1.Succeeded,
+						},
+					}
+					Expect(controller.DataVolumeInformer.GetStore().Add(restoreDV)).To(Succeed())
+
+					By("Making sure right VM create occurs")
+					newVM.Spec.RunStrategy = pointer.P(kubevirtv1.RunStrategyHalted)
+					newVM.Spec.DataVolumeTemplates[0].Name = restoreDVName
+					newVM.Spec.Template.Spec.Volumes[0].DataVolume.Name = restoreDVName
+					newVM.Annotations = map[string]string{lastRestoreAnnotation: "restore-uid"}
+					createVMCalls := expectVMCreate(kubevirtClient, newVM, newVMUID)
+
+					By("Making sure the restore DataVolume is owned by the new VM")
+					ownedDV := restoreDV.DeepCopy()
+					ownedDV.Labels[kubevirtv1.CreatedByLabel] = string(newVMUID)
+					ownedDV.OwnerReferences = []metav1.OwnerReference{*metav1.NewControllerRef(newVM, kubevirtv1.VirtualMachineGroupVersionKind)}
+					patchDVCalls := expectDataVolumeMergePatch(cdiClient, restoreDV, ownedDV)
+
+					updatedVMRestore := vmRestore.DeepCopy()
+					updatedVMRestore.Status.Conditions = []snapshotv1.Condition{
+						newProgressingCondition(corev1.ConditionTrue, "Updating target spec"),
+						newReadyCondition(corev1.ConditionFalse, "Waiting for target update"),
+					}
+					updatedVMRestore.ResourceVersion = "1"
+					expectVMRestoreUpdateStatus(kubevirtClient, updatedVMRestore)
+
+					By("Running the controller")
+					controller.processVMRestoreWorkItem()
+					Expect(*createVMCalls).To(Equal(1))
+					Expect(*patchDVCalls).To(Equal(1))
 				})
 
 				It("should own the vmrestore after creation of new target", func() {
@@ -3344,6 +3459,29 @@ func expectDataVolumePatch(client *cdifake.Clientset, orig, newObj *cdiv1.DataVo
 			Expect(err).NotTo(HaveOccurred())
 			return false, nil, err
 		}
+
+		Expect(patched).To(Equal(newObj))
+
+		calls++
+
+		return true, patched, nil
+	})
+	return &calls
+}
+
+func expectDataVolumeMergePatch(client *cdifake.Clientset, orig, newObj *cdiv1.DataVolume) *int {
+	calls := 0
+	client.Fake.PrependReactor("patch", "datavolumes", func(action testing.Action) (handled bool, obj runtime.Object, err error) {
+		patch, ok := action.(testing.PatchAction)
+		Expect(ok).To(BeTrue())
+		Expect(patch.GetPatchType()).To(Equal(types.MergePatchType))
+
+		originalBytes, err := json.Marshal(orig)
+		Expect(err).ToNot(HaveOccurred())
+		patchedBytes, err := jsonpatch.MergePatch(originalBytes, patch.GetPatch())
+		Expect(err).ToNot(HaveOccurred())
+		patched := &cdiv1.DataVolume{}
+		Expect(json.Unmarshal(patchedBytes, patched)).To(Succeed())
 
 		Expect(patched).To(Equal(newObj))
 

@@ -8,6 +8,7 @@ go_library(
         "configuration.go",
         "datavolume.go",
         "declarative-hotplug.go",
+        "dv_ownership.go",
         "events.go",
         "export.go",
         "framework.go",

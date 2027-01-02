@@ -116,6 +116,10 @@ const (
 	// SourcePVCNotAvailabe is added in an event when the source PVC of a valid
 	// clone Datavolume doesn't exist
 	SourcePVCNotAvailabe = "SourcePVCNotAvailabe"
+
+	// DataVolumeNotOwnedByVM is added in an event when a VM's DVTemplate attempts to create
+	// a DataVolume that already exists and is not already owned by the VM.
+	DataVolumeNotOwnedByVM = "DataVolumeNotOwnedByVM"
 )
 
 const (
@@ -434,7 +438,20 @@ func (c *Controller) execute(key string) error {
 	}
 
 	if len(dataVolumes) != 0 {
-		dataVolumes, err = cm.ClaimMatchedDataVolumes(dataVolumes)
+		match := func(obj metav1.Object) bool {
+			if !c.clusterConfig.DataVolumeOwnershipProtectionEnabled() {
+				return true
+			}
+			// Orphan DataVolumes are never adopted. The component that creates a DataVolume for
+			// this VM sets the VM controller reference itself: the VM controller when creating it
+			// from DataVolumeTemplates, and the restore controller right after creating or updating
+			// the restored VM. DataVolumes this VM already controls are kept, including the ones
+			// adopted before the feature gate was enabled, since ClaimMatchedDataVolumes would
+			// otherwise release them.
+			controllerRef := metav1.GetControllerOf(obj)
+			return controllerRef != nil && controllerRef.UID == vm.UID
+		}
+		dataVolumes, err = cm.ClaimMatchedDataVolumes(dataVolumes, match)
 		if err != nil {
 			return err
 		}
@@ -512,6 +529,21 @@ func (c *Controller) authorizeDataVolume(vm *virtv1.VirtualMachine, dataVolume *
 	return nil
 }
 
+func (c *Controller) checkDataVolumeOwnership(vm *virtv1.VirtualMachine, curDataVolume *cdiv1.DataVolume) error {
+	controllerRef := metav1.GetControllerOf(curDataVolume)
+	if controllerRef == nil {
+		c.recorder.Eventf(vm, k8score.EventTypeWarning, DataVolumeNotOwnedByVM, "requested DataVolume %s already exists as standalone one", curDataVolume.Name)
+		return fmt.Errorf("requested DataVolume %s already exists as standalone one", curDataVolume.Name)
+	}
+
+	if controllerRef.UID != vm.UID {
+		c.recorder.Eventf(vm, k8score.EventTypeWarning, DataVolumeNotOwnedByVM, "requested DataVolume %s is owned by another VM %s", curDataVolume.Name, controllerRef.Name)
+		return fmt.Errorf("requested DataVolume %s is owned by another VM %s", curDataVolume.Name, controllerRef.Name)
+	}
+
+	return nil
+}
+
 func (c *Controller) handleDataVolumes(vm *virtv1.VirtualMachine) (bool, error) {
 	ready := true
 	vmKey, err := controller.KeyFunc(vm)
@@ -557,6 +589,13 @@ func (c *Controller) handleDataVolumes(vm *virtv1.VirtualMachine) (bool, error) 
 			}
 			c.recorder.Eventf(vm, k8score.EventTypeNormal, SuccessfulDataVolumeCreateReason, "Created DataVolume %s", curDataVolume.Name)
 		} else {
+			if c.clusterConfig.DataVolumeOwnershipProtectionEnabled() {
+				err := c.checkDataVolumeOwnership(vm, curDataVolume)
+				if err != nil {
+					return false, err
+				}
+			}
+
 			switch curDataVolume.Status.Phase {
 			case cdiv1.Succeeded, cdiv1.WaitForFirstConsumer, cdiv1.PendingPopulation:
 				continue

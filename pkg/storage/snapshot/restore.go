@@ -1141,11 +1141,58 @@ func (t *vmRestoreTarget) reconcileSpec(restoredVM *kubevirtv1.VirtualMachine) (
 		return false, err
 	}
 
+	if err = t.updateRestoreDataVolumeOwnership(); err != nil {
+		return false, err
+	}
+
 	if err = t.updateRestorePVCOwnership(); err != nil {
 		return false, err
 	}
 
 	return true, nil
+}
+
+// updateRestoreDataVolumeOwnership sets the restored VM as the controller owner of the DataVolumes created by this
+// restore, and sets the kubevirt.io/created-by label to the VM UID. The restored DataVolumes then have the same
+// ownership metadata as the DataVolumes that the VM controller creates from DataVolumeTemplates.
+// This is needed because, with DataVolume ownership protection enabled, the VM controller does not adopt
+// DataVolumes without a controller owner, and the restored DataVolumes are created before the VM is created or
+// updated, so they cannot get the owner reference at creation time.
+func (t *vmRestoreTarget) updateRestoreDataVolumeOwnership() error {
+	if !t.controller.ClusterConfig.DataVolumeOwnershipProtectionEnabled() || !t.Exists() {
+		return nil
+	}
+	for _, dvt := range t.vm.Spec.DataVolumeTemplates {
+		dv, err := t.controller.getDV(t.vm.Namespace, dvt.Name)
+		if err != nil {
+			return err
+		}
+		// Skip DataVolumes that were not created by this restore, such as a standalone DataVolume
+		// with a conflicting name, and DataVolumes that already have a controller owner.
+		if dv == nil ||
+			dv.Annotations[RestoreNameAnnotation] != t.vmRestore.Name ||
+			metav1.GetControllerOf(dv) != nil {
+			continue
+		}
+
+		// A merge patch replaces the whole ownerReferences list, so keep the existing ones.
+		// Labels are merged, so other labels on the DataVolume are kept.
+		ownerRefs := append([]metav1.OwnerReference{}, dv.OwnerReferences...)
+		ownerRefs = append(ownerRefs, *metav1.NewControllerRef(t.vm, kubevirtv1.VirtualMachineGroupVersionKind))
+		patchBytes, err := json.Marshal(map[string]interface{}{
+			"metadata": map[string]interface{}{
+				"labels":          map[string]string{kubevirtv1.CreatedByLabel: string(t.vm.UID)},
+				"ownerReferences": ownerRefs,
+			},
+		})
+		if err != nil {
+			return err
+		}
+		if _, err = t.controller.Client.CdiClient().CdiV1beta1().DataVolumes(dv.Namespace).Patch(context.Background(), dv.Name, types.MergePatchType, patchBytes, metav1.PatchOptions{}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (t *vmRestoreTarget) updateRestorePVCOwnership() error {
