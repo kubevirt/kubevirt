@@ -247,6 +247,8 @@ var _ = Describe("VM Stats Collector", func() {
 			Entry("with a cluster instance type which no longer exists expect <other>", "VirtualMachineClusterInstancetype", "ci-gone", "<other>"),
 			Entry("with lowercase instance type expect the same behavior", "virtualmachineinstancetype", "i-managed", "i-managed"),
 			Entry("with lowercase cluster instance type expect the same behavior", "virtualmachineclusterinstancetype", "ci-managed", "ci-managed"),
+			Entry("with the default (empty) kind", "", "ci-managed", "ci-managed"),
+			Entry("with the plural kind", "virtualmachineclusterinstancetypes", "ci-managed", "ci-managed"),
 		)
 
 		DescribeTable("should show preference value correctly", func(preferenceAnnotationKey, preferenceName, expected string) {
