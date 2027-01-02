@@ -1554,6 +1554,62 @@ var _ = Describe("Validating VM Admitter", func() {
 		}, false),
 	)
 
+	DescribeTable("should warn when vmcoreinfo is requested on s390x through the VM admitter", func(spec v1.VirtualMachineInstanceSpec, expectWarning bool) {
+		enableFeatureGate(featuregate.VMCoreInfo)
+		DeferCleanup(disableFeatureGates)
+
+		vm := &v1.VirtualMachine{
+			Spec: v1.VirtualMachineSpec{
+				RunStrategy: pointer.P(v1.RunStrategyHalted),
+				Template: &v1.VirtualMachineInstanceTemplateSpec{
+					Spec: spec,
+				},
+			},
+		}
+
+		resp := admitVm(vmsAdmitter, vm)
+		Expect(resp.Allowed).To(BeTrue())
+		if expectWarning {
+			Expect(resp.Warnings).To(ContainElement(ContainSubstring("vmcoreinfo device is not supported on s390x")))
+		} else {
+			Expect(resp.Warnings).NotTo(ContainElement(ContainSubstring("vmcoreinfo device is not supported on s390x")))
+		}
+	},
+		Entry("s390x with vmcoreinfo explicitly enabled", v1.VirtualMachineInstanceSpec{
+			Architecture: "s390x",
+			Domain:       v1.DomainSpec{Features: &v1.Features{Vmcoreinfo: &v1.FeatureState{Enabled: new(true)}}},
+		}, true),
+		Entry("s390x with vmcoreinfo explicitly disabled", v1.VirtualMachineInstanceSpec{
+			Architecture: "s390x",
+			Domain:       v1.DomainSpec{Features: &v1.Features{Vmcoreinfo: &v1.FeatureState{Enabled: new(false)}}},
+		}, false),
+		Entry("amd64 with vmcoreinfo explicitly enabled", v1.VirtualMachineInstanceSpec{
+			Architecture: "amd64",
+			Domain:       v1.DomainSpec{Features: &v1.Features{Vmcoreinfo: &v1.FeatureState{Enabled: new(true)}}},
+		}, false),
+	)
+
+	It("should reject a VM requesting vmcoreinfo when the feature gate is disabled", func() {
+		vm := &v1.VirtualMachine{
+			Spec: v1.VirtualMachineSpec{
+				RunStrategy: pointer.P(v1.RunStrategyHalted),
+				Template: &v1.VirtualMachineInstanceTemplateSpec{
+					Spec: v1.VirtualMachineInstanceSpec{
+						Domain: v1.DomainSpec{Features: &v1.Features{
+							Vmcoreinfo: &v1.FeatureState{Enabled: new(true)},
+						}},
+					},
+				},
+			},
+		}
+
+		resp := admitVm(vmsAdmitter, vm)
+		Expect(resp.Allowed).To(BeFalse())
+		Expect(resp.Result.Details.Causes).To(ContainElement(WithTransform(
+			func(c metav1.StatusCause) string { return c.Message },
+			ContainSubstring(fmt.Sprintf("%s feature gate is not enabled", featuregate.VMCoreInfo)))))
+	})
+
 	It("should reject request when Discontinued feature is used", func() {
 		const fgName = "test-discontinued"
 		const fgMessage = "FG is discontinued"

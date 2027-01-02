@@ -1270,6 +1270,60 @@ var _ = Describe("Validating VMICreate Admitter", func() {
 			Entry("arm64 with ACPI explicitly disabled", "arm64", new(false), false),
 		)
 
+		DescribeTable("should warn when vmcoreinfo is requested on s390x", func(arch string, vmcoreinfo *v1.FeatureState, expectWarning bool) {
+			enableFeatureGates(featuregate.VMCoreInfo)
+			vmi.Spec.Architecture = arch
+			vmi.Spec.Domain.Features = &v1.Features{Vmcoreinfo: vmcoreinfo}
+
+			ar, err := newAdmissionReviewForVMICreation(vmi)
+			Expect(err).NotTo(HaveOccurred())
+
+			resp := vmiCreateAdmitter.Admit(context.Background(), ar)
+			Expect(resp.Allowed).To(BeTrue())
+			if expectWarning {
+				Expect(resp.Warnings).To(ContainElement(ContainSubstring("vmcoreinfo device is not supported on s390x")))
+			} else {
+				Expect(resp.Warnings).NotTo(ContainElement(ContainSubstring("vmcoreinfo device is not supported on s390x")))
+			}
+		},
+			Entry("s390x with vmcoreinfo explicitly enabled", "s390x", &v1.FeatureState{Enabled: new(true)}, true),
+			Entry("s390x with vmcoreinfo enabled by default", "s390x", &v1.FeatureState{}, true),
+			Entry("s390x with vmcoreinfo explicitly disabled", "s390x", &v1.FeatureState{Enabled: new(false)}, false),
+			Entry("amd64 with vmcoreinfo explicitly enabled", "amd64", &v1.FeatureState{Enabled: new(true)}, false),
+		)
+
+		Context("with the VMCoreInfo feature gate", func() {
+			newVMIWithVMCoreInfo := func(vmcoreinfo *v1.FeatureState) *v1.VirtualMachineInstance {
+				vmi := api.NewMinimalVMI("testvmi")
+				vmi.Spec.Domain.Features = &v1.Features{Vmcoreinfo: vmcoreinfo}
+				return vmi
+			}
+
+			It("should reject a request when the gate is disabled", func() {
+				causes := ValidateVirtualMachineInstanceSpec(
+					k8sfield.NewPath("spec"), &newVMIWithVMCoreInfo(&v1.FeatureState{}).Spec, config)
+
+				Expect(causes).To(HaveLen(1))
+				Expect(causes[0].Field).To(Equal("spec.domain.features.vmcoreinfo"))
+				Expect(causes[0].Message).To(ContainSubstring(
+					fmt.Sprintf("%s feature gate is not enabled", featuregate.VMCoreInfo)))
+			})
+
+			It("should accept an explicit opt-out when the gate is disabled", func() {
+				causes := ValidateVirtualMachineInstanceSpec(
+					k8sfield.NewPath("spec"), &newVMIWithVMCoreInfo(&v1.FeatureState{Enabled: new(false)}).Spec, config)
+				Expect(causes).To(BeEmpty())
+			})
+
+			It("should accept a request when the gate is enabled", func() {
+				enableFeatureGates(featuregate.VMCoreInfo)
+
+				causes := ValidateVirtualMachineInstanceSpec(
+					k8sfield.NewPath("spec"), &newVMIWithVMCoreInfo(&v1.FeatureState{}).Spec, config)
+				Expect(causes).To(BeEmpty())
+			})
+		})
+
 		DescribeTable("should only warn about disabling ACPI on amd64 for BIOS boot guests", func(firmware *v1.Firmware, expectWarning bool) {
 			spec := &v1.VirtualMachineInstanceSpec{
 				Architecture: "amd64",

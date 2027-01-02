@@ -71,6 +71,11 @@ func (converterARM64) HasVMPort() bool {
 	return false
 }
 
+func (converterARM64) HasVMCoreInfo() bool {
+	// The arm64 virt machine provides fw_cfg.
+	return true
+}
+
 func (converterARM64) SupportPCIHole64Disabling() bool {
 	return false
 }

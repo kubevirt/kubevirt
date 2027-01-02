@@ -277,3 +277,11 @@ func (c *offlineConfig) GetPermittedHostDevices() *v1.PermittedHostDevices {
 func (c *offlineConfig) IsSerialConsoleLogDisabled() bool {
 	return c.config.VirtualMachineOptions != nil && c.config.VirtualMachineOptions.DisableSerialConsoleLog != nil
 }
+
+func (c *offlineConfig) IsVMCoreInfoDisabled() bool {
+	return c.config.VirtualMachineOptions != nil && c.config.VirtualMachineOptions.DisableVMCoreInfo != nil
+}
+
+func (c *offlineConfig) VMCoreInfoEnabled() bool {
+	return c.IsFeatureGateEnabled(featuregate.VMCoreInfo)
+}

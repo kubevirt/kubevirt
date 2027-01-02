@@ -278,6 +278,9 @@
             },
             "pvspinlock": {
               "enabled": true
+            },
+            "vmcoreinfo": {
+              "enabled": true
             }
           },
           "devices": {

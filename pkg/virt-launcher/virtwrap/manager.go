@@ -1686,6 +1686,7 @@ func (l *LibvirtDomainManager) generateConverterContext(vmi *v1.VirtualMachineIn
 		EphemeraldiskCreator:      l.ephemeralDiskCreator,
 		FreePageReporting:         isFreePageReportingEnabled(false, vmi),
 		SerialConsoleLog:          isSerialConsoleLogEnabled(false, vmi),
+		VMCoreInfoEnabled:         isVMCoreInfoEnabled(vmi),
 		HypervisorName:            l.hypervisorName,
 	}
 
@@ -1790,6 +1791,15 @@ func isFreePageReportingEnabled(clusterFreePageReportingDisabled bool, vmi *v1.V
 
 func isSerialConsoleLogEnabled(clusterSerialConsoleLogDisabled bool, vmi *v1.VirtualMachineInstance) bool {
 	return (vmi.Spec.Domain.Devices.LogSerialConsole != nil && *vmi.Spec.Domain.Devices.LogSerialConsole) || (vmi.Spec.Domain.Devices.LogSerialConsole == nil && !clusterSerialConsoleLogDisabled)
+}
+
+func isVMCoreInfoEnabled(vmi *v1.VirtualMachineInstance) bool {
+	features := vmi.Spec.Domain.Features
+	if features == nil || features.Vmcoreinfo == nil {
+		return false
+	}
+
+	return features.Vmcoreinfo.Enabled == nil || *features.Vmcoreinfo.Enabled
 }
 
 func (l *LibvirtDomainManager) SyncVMI(vmi *v1.VirtualMachineInstance, allowEmulation bool, options *cmdv1.VirtualMachineOptions) (*api.DomainSpec, error) {

@@ -36,6 +36,7 @@ type Converter interface {
 	SupportCPUHotplug() bool
 	IsSMBiosNeeded() bool
 	HasVMPort() bool
+	HasVMCoreInfo() bool
 	TransitionalModelType(useVirtioTransitional bool) string
 	IsROMTuningSupported() bool
 	RequiresMPXCPUValidation() bool

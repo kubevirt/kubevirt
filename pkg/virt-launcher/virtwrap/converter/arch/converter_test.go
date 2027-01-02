@@ -44,4 +44,12 @@ var _ = Describe("Arch Converter", func() {
 			Expect(ac.IsUSBNeeded(vmi)).To(BeTrue())
 		})
 	})
+
+	DescribeTable("HasVMCoreInfo", func(arch string, expected bool) {
+		Expect(NewConverter(arch).HasVMCoreInfo()).To(Equal(expected))
+	},
+		Entry("amd64", "amd64", true),
+		Entry("arm64", "arm64", true),
+		Entry("s390x", "s390x", false),
+	)
 })

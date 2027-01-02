@@ -360,6 +360,7 @@ type Features struct {
 	KVM        *FeatureKVM        `xml:"kvm,omitempty"`
 	PVSpinlock *FeaturePVSpinlock `xml:"pvspinlock,omitempty"`
 	PMU        *FeatureState      `xml:"pmu,omitempty"`
+	VMCoreInfo *FeatureState      `xml:"vmcoreinfo,omitempty"`
 	VMPort     *FeatureState      `xml:"vmport,omitempty"`
 }
 
