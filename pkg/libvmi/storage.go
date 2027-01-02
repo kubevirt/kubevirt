@@ -334,6 +334,12 @@ func WithDiskBootOrder(order uint) DiskOption {
 	}
 }
 
+func WithDiskSerial(serial string) DiskOption {
+	return func(d *v1.Disk) {
+		d.Serial = serial
+	}
+}
+
 func WithDiskErrorPolicy(policy v1.DiskErrorPolicy) DiskOption {
 	return func(d *v1.Disk) {
 		d.ErrorPolicy = &policy

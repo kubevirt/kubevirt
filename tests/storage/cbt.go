@@ -29,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	k8sv1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/rand"
@@ -54,6 +55,7 @@ import (
 	"kubevirt.io/kubevirt/tests/libnamespace"
 	"kubevirt.io/kubevirt/tests/libpod"
 	"kubevirt.io/kubevirt/tests/libstorage"
+	"kubevirt.io/kubevirt/tests/libvmifact"
 	"kubevirt.io/kubevirt/tests/libvmops"
 	"kubevirt.io/kubevirt/tests/libwait"
 	"kubevirt.io/kubevirt/tests/testsuite"
@@ -382,6 +384,87 @@ var _ = Describe(SIG("CBT", func() {
 		Entry("Filesystem", k8sv1.PersistentVolumeFilesystem),
 		Entry("Block", decorators.RequiresBlockStorage, k8sv1.PersistentVolumeBlock),
 	)
+
+	Context("with a block PVC that is expanded", decorators.RequiresVolumeExpansion, decorators.RequiresBlockStorage, func() {
+		const diskSerial = "expanded"
+
+		createVM := func() *v1.VirtualMachine {
+			sc, found := libstorage.GetRWOBlockStorageClass()
+			Expect(found).To(BeTrue(), "Expected a block storage class to be available")
+			Expect(volumeExpansionAllowed(sc)).To(BeTrue(), "Expected storage class %s to allow volume expansion", sc)
+
+			dv := libdv.NewDataVolume(
+				libdv.WithRegistryURLSource(cd.DataVolumeImportUrlForContainerDisk(cd.ContainerDiskAlpineTestTooling)),
+				libdv.WithNamespace(testsuite.GetTestNamespace(nil)),
+				libdv.WithStorage(
+					libdv.StorageWithStorageClass(sc),
+					libdv.StorageWithVolumeSize(cd.AlpineVolumeSize),
+					libdv.StorageWithBlockVolumeMode(),
+				),
+			)
+			vm := libvmi.NewVirtualMachine(
+				libvmi.New(
+					libvmi.WithNamespace(dv.Namespace),
+					libvmi.WithMemoryRequest("256Mi"),
+					libvmi.WithInterface(libvmi.NewInterface(v1.DefaultPodNetwork().Name, libvmi.WithMasqueradeBinding())),
+					libvmi.WithNetwork(v1.DefaultPodNetwork()),
+					libvmi.WithDataVolume("disk0", dv.Name, libvmi.WithDiskSerial(diskSerial)),
+					libvmi.WithCloudInitNoCloud(libvmifact.WithDummyCloudForFastBoot()),
+				),
+				libvmi.WithDataVolumeTemplate(dv),
+				libvmi.WithLabels(cbt.CBTLabel),
+				libvmi.WithRunStrategy(v1.RunStrategyAlways),
+			)
+
+			vm, err := virtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			Eventually(ThisVM(vm)).WithTimeout(300 * time.Second).WithPolling(time.Second).Should(BeReady())
+			libstorage.WaitForCBTEnabled(virtClient, vm.Namespace, vm.Name)
+			return vm
+		}
+
+		expandPVC := func(vm *v1.VirtualMachine) resource.Quantity {
+			pvcName := storagetypes.PVCNameFromVirtVolume(&vm.Spec.Template.Spec.Volumes[0])
+			pvc, err := virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Get(context.Background(), pvcName, metav1.GetOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			newSize := pvc.Status.Capacity[k8sv1.ResourceStorage]
+			newSize.Add(resource.MustParse("1Gi"))
+			patchData, err := patch.New(patch.WithAdd("/spec/resources/requests/storage", newSize)).GeneratePayload()
+			Expect(err).ShouldNot(HaveOccurred())
+			_, err = virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Patch(context.Background(), pvcName, types.JSONPatchType, patchData, metav1.PatchOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			Eventually(func() int64 {
+				pvc, err := virtClient.CoreV1().PersistentVolumeClaims(vm.Namespace).Get(context.Background(), pvcName, metav1.GetOptions{})
+				Expect(err).ShouldNot(HaveOccurred())
+				capacity := pvc.Status.Capacity[k8sv1.ResourceStorage]
+				return capacity.Value()
+			}, 360*time.Second, 2*time.Second).Should(BeNumerically(">=", newSize.Value()))
+			return newSize
+		}
+
+		expectGuestSize := func(vm *v1.VirtualMachine, size resource.Quantity) {
+			vmi, err := virtClient.VirtualMachineInstance(vm.Namespace).Get(context.Background(), vm.Name, metav1.GetOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			vmi = libwait.WaitUntilVMIReady(vmi, console.LoginToAlpine)
+			Eventually(func() error {
+				return console.RunCommand(vmi,
+					fmt.Sprintf("[ $(lsblk /dev/disk/by-id/virtio-%s -b -d -n -o SIZE) -ge %d ]", diskSerial, size.Value()),
+					30*time.Second)
+			}, 360*time.Second, 5*time.Second).Should(Succeed())
+		}
+
+		It("should show the guest the new size while the VM is running", func() {
+			vm := createVM()
+			newSize := expandPVC(vm)
+			expectGuestSize(vm, newSize)
+		})
+
+		It("should show the guest the new size after the VM was off", func() {
+			vm := libvmops.StopVirtualMachine(createVM())
+			newSize := expandPVC(vm)
+			expectGuestSize(libvmops.StartVirtualMachine(vm), newSize)
+		})
+	})
 
 	It("should persist CBT data across restart", func() {
 		runCBTPersistenceTest(virtClient, "restart")

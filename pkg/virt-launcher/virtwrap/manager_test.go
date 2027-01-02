@@ -38,7 +38,6 @@ import (
 	"libvirt.org/go/libvirt"
 
 	"kubevirt.io/kubevirt/pkg/storage/volumepath"
-	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/disksource"
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/network"
 
 	k8sv1 "k8s.io/api/core/v1"
@@ -4771,44 +4770,6 @@ var _ = Describe("Manager helper functions", func() {
 
 	})
 
-	Context("isPVCBacked", func() {
-		It("should return true when volume has PersistentVolumeClaimInfo", func() {
-			vmi := &v1.VirtualMachineInstance{
-				Status: v1.VirtualMachineInstanceStatus{
-					VolumeStatus: []v1.VolumeStatus{
-						{
-							Name:                      "pvc-disk",
-							PersistentVolumeClaimInfo: &v1.PersistentVolumeClaimInfo{},
-						},
-					},
-				},
-			}
-			Expect(isPVCBacked("pvc-disk", vmi)).To(BeTrue())
-		})
-
-		It("should return false when volume has no PersistentVolumeClaimInfo", func() {
-			vmi := &v1.VirtualMachineInstance{
-				Status: v1.VirtualMachineInstanceStatus{
-					VolumeStatus: []v1.VolumeStatus{
-						{
-							Name: "containerdisk",
-						},
-					},
-				},
-			}
-			Expect(isPVCBacked("containerdisk", vmi)).To(BeFalse())
-		})
-
-		It("should return false when volume is not found", func() {
-			vmi := &v1.VirtualMachineInstance{
-				Status: v1.VirtualMachineInstanceStatus{
-					VolumeStatus: []v1.VolumeStatus{},
-				},
-			}
-			Expect(isPVCBacked("nonexistent", vmi)).To(BeFalse())
-		})
-	})
-
 	Context("expandDiskImageOffline preallocation flag", func() {
 		const (
 			volumeName = "pvc-disk"
@@ -4862,123 +4823,6 @@ var _ = Describe("Manager helper functions", func() {
 
 			Expect(capturedArgs).To(ConsistOf("resize", "--preallocation=off", imagePath, strconv.FormatInt(newSize, 10)))
 		})
-	})
-
-	Context("possibleGuestSize", func() {
-
-		var properDisk api.Disk
-		var fakePercentFloat float64
-
-		BeforeEach(func() {
-			fakePercentFloat = 0.7648
-			fakePercent := v1.Percent(fmt.Sprint(fakePercentFloat))
-			fakeCapacity := int64(2345 * 3456) // We need (1-0.7648)*fakeCapacity to be > 1MiB and misaligned
-
-			properDisk = api.Disk{
-				FilesystemOverhead: &fakePercent,
-				Capacity:           &fakeCapacity,
-				Alias:              api.NewUserDefinedAlias("test-disk"),
-			}
-		})
-
-		It("should return correct value for file backed disk", func() {
-			ds := disksource.Resolve(properDisk)
-			size, ok := possibleGuestSize(properDisk, ds)
-			Expect(ok).To(BeTrue())
-
-			expectedSize := int64((1 - fakePercentFloat) * float64(*properDisk.Capacity))
-			expectedSize = expectedSize - expectedSize%(1024*1024)
-			Expect(size).To(Equal(expectedSize))
-		})
-
-		It("should return (0, true) for a direct block device", func() {
-			disk := api.Disk{Source: api.DiskSource{Dev: "/dev/vda"}}
-			ds := disksource.Resolve(disk)
-			size, ok := possibleGuestSize(disk, ds)
-			Expect(ok).To(BeTrue())
-			Expect(size).To(Equal(int64(0)))
-		})
-
-		It("should return (0, false) for a datastore backed block device with unreachable backend", func() {
-			disk := api.Disk{
-				Source: api.DiskSource{
-					File: "/test/overlay.qcow2",
-					DataStore: &api.DataStore{
-						Type:   "block",
-						Source: &api.DiskSource{Dev: "/dev/nonexistent"},
-					},
-				},
-			}
-			ds := disksource.Resolve(disk)
-			_, ok := possibleGuestSize(disk, ds)
-			Expect(ok).To(BeFalse())
-		})
-
-		It("should apply filesystem overhead for datastore backed file", func() {
-			fakePercentFloat := 0.05
-			fakePercent := v1.Percent(fmt.Sprint(fakePercentFloat))
-			fakeCapacity := int64(100 * 1024 * 1024)
-			disk := api.Disk{
-				FilesystemOverhead: &fakePercent,
-				Capacity:           &fakeCapacity,
-				Source: api.DiskSource{
-					File: "/test/overlay.qcow2",
-					DataStore: &api.DataStore{
-						Type:   "file",
-						Source: &api.DiskSource{File: "/test/disk.img"},
-					},
-				},
-			}
-			ds := disksource.Resolve(disk)
-			Expect(ds.BackendIsBlock()).To(BeFalse())
-			Expect(ds.HasOverlay()).To(BeTrue())
-			size, ok := possibleGuestSize(disk, ds)
-			Expect(ok).To(BeTrue())
-			expectedSize := int64((1 - fakePercentFloat) * float64(fakeCapacity))
-			expectedSize = expectedSize - expectedSize%(1024*1024)
-			Expect(size).To(Equal(expectedSize))
-		})
-
-		DescribeTable("should not be ok when", func(createDisk func() api.Disk) {
-			disk := createDisk()
-			ds := disksource.Resolve(disk)
-			_, ok := possibleGuestSize(disk, ds)
-			Expect(ok).To(BeFalse())
-		},
-			Entry("disk capacity is nil", func() api.Disk {
-				disk := properDisk
-				disk.Capacity = nil
-				return disk
-			}),
-			Entry("filesystem overhead is nil", func() api.Disk {
-				disk := properDisk
-				disk.FilesystemOverhead = nil
-				return disk
-			}),
-			Entry("filesystem overhead is invalid float", func() api.Disk {
-				disk := properDisk
-				badPercent := v1.Percent("3.14") // Must be between 0 and 1
-				disk.FilesystemOverhead = &badPercent
-				return disk
-			}),
-			Entry("filesystem overhead is non-float", func() api.Disk {
-				disk := properDisk
-				fakePercent := v1.Percent("abcdefg")
-				disk.FilesystemOverhead = &fakePercent
-				return disk
-			}),
-			Entry("dataStore backed block device with unreachable backend", func() api.Disk {
-				return api.Disk{
-					Source: api.DiskSource{
-						File: "/test/overlay.qcow2",
-						DataStore: &api.DataStore{
-							Type:   "block",
-							Source: &api.DiskSource{Dev: "/dev/nonexistent"},
-						},
-					},
-				}
-			}),
-		)
 	})
 })
 
@@ -5237,35 +5081,6 @@ var _ = Describe("calculateHotplugPortCountV2", func() {
 		Entry("with 3G memory and 12 ports in use", uint64(3*gb), 12, 6),
 		Entry("with 3G memory and 16 ports in use", uint64(3*gb), 16, 6),
 	)
-})
-
-var _ = Describe("shouldExpandOffline", func() {
-	It("should return false for a direct block device", func() {
-		disk := api.Disk{
-			Source: api.DiskSource{
-				Dev: "/dev/vda",
-			},
-		}
-		Expect(shouldExpandOffline(disk)).To(BeFalse())
-	})
-
-	It("should return false for a datastore backed block device", func() {
-		disk := api.Disk{
-			Source: api.DiskSource{
-				File: "/test/overlay.qcow2",
-				DataStore: &api.DataStore{
-					Type: "block",
-					Format: &api.DataStoreFormat{
-						Type: "raw",
-					},
-					Source: &api.DiskSource{
-						Dev: "/dev/vda",
-					},
-				},
-			},
-		}
-		Expect(shouldExpandOffline(disk)).To(BeFalse())
-	})
 })
 
 func newVMI(namespace, name string) *v1.VirtualMachineInstance {

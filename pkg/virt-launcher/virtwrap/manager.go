@@ -1402,15 +1402,6 @@ func pathExists(path string) (bool, error) {
 	}
 }
 
-func isPVCBacked(volumeName string, vmi *v1.VirtualMachineInstance) bool {
-	for _, vs := range vmi.Status.VolumeStatus {
-		if vs.Name == volumeName && vs.PersistentVolumeClaimInfo != nil {
-			return true
-		}
-	}
-	return false
-}
-
 func isPVCPreallocated(volumeName string, vmi *v1.VirtualMachineInstance) bool {
 	for _, vs := range vmi.Status.VolumeStatus {
 		if vs.Name == volumeName && vs.PersistentVolumeClaimInfo != nil {
@@ -1423,21 +1414,34 @@ func isPVCPreallocated(volumeName string, vmi *v1.VirtualMachineInstance) bool {
 func expandDiskImagesOffline(vmi *v1.VirtualMachineInstance, domain *api.Domain) {
 	logger := log.Log.Object(vmi)
 	for _, disk := range domain.Spec.Devices.Disks {
-		volumeName := disk.Alias.GetName()
-		if !isPVCBacked(volumeName, vmi) {
+		pvc := expandablePVC(disk, vmi)
+		if pvc == nil {
 			continue
 		}
-		if shouldExpandOffline(disk) {
-			ds := disksource.Resolve(disk)
-			possibleGuestSize, ok := possibleGuestSize(disk, ds)
-			if !ok {
-				logger.Errorf("Failed to get possible guest size from disk")
-				continue
-			}
-			err := expandDiskImageOffline(ds.SourcePath(), possibleGuestSize, isPVCPreallocated(volumeName, vmi))
-			if err != nil {
-				logger.Reason(err).Errorf("failed to expand disk image %v at boot", disk)
-			}
+		capacity := storagetypes.GetDiskCapacity(pvc)
+		if capacity == nil {
+			continue
+		}
+		volumeName := disk.Alias.GetName()
+		ds := disksource.Resolve(disk)
+		if ds.BackendIsBlock() && !ds.HasOverlay() {
+			continue
+		}
+		size, err := sizeLimit(ds, *capacity, pvc.FilesystemOverhead)
+		if err != nil {
+			logger.Reason(err).Warningf("skipping expansion of disk %s at boot", volumeName)
+			continue
+		}
+		info, err := osdisk.GetDiskInfo(ds.SourcePath())
+		if err != nil {
+			logger.Reason(err).Warningf("skipping expansion of disk %s at boot", volumeName)
+			continue
+		}
+		if size <= info.VirtualSize {
+			continue
+		}
+		if err := expandDiskImageOffline(ds.SourcePath(), size, isPVCPreallocated(volumeName, vmi)); err != nil {
+			logger.Reason(err).Errorf("failed to expand disk image %v at boot", disk)
 		}
 	}
 }
@@ -1473,91 +1477,6 @@ func expandDiskImageOffline(imagePath string, size int64, preallocated bool) err
 		return fmt.Errorf("expanding image failed with error: %v, output: %s", err, out)
 	}
 	return nil
-}
-
-func possibleGuestSize(disk api.Disk, dt disksource.ResolvedDiskSource) (int64, bool) {
-	if dt.BackendIsBlock() {
-		if !dt.HasOverlay() {
-			return 0, true
-		}
-		diskInfo, err := osdisk.GetDiskInfo(dt.BackendPath())
-		if err != nil {
-			log.DefaultLogger().Reason(err).Error("Failed to get block device size")
-			return 0, false
-		}
-		return diskInfo.VirtualSize, true
-	}
-
-	if disk.Capacity == nil {
-		log.DefaultLogger().V(3).Infof("No disk capacity for disk %s, skipping expansion", disk.Alias.GetName())
-		return 0, false
-	}
-	if disk.FilesystemOverhead == nil {
-		log.DefaultLogger().Errorf("No filesystem overhead found for disk %v", disk)
-		return 0, false
-	}
-
-	filesystemOverhead, err := strconv.ParseFloat(string(*disk.FilesystemOverhead), 64)
-	if err != nil {
-		log.DefaultLogger().Reason(err).Error("Failed to parse filesystem overhead as float")
-		return 0, false
-	}
-	if filesystemOverhead < 0 || filesystemOverhead > 1 {
-		log.DefaultLogger().Errorf("Invalid filesystem overhead %f (must be between 0 and 1)", filesystemOverhead)
-		return 0, false
-	}
-
-	preferredSize := *disk.Capacity
-	usableSize, err := getUsableDiskSize(dt.BackendPath())
-	if err != nil {
-		log.DefaultLogger().Reason(err).Infof("Failed to get total usable space, using disk capacity instead")
-		usableSize = preferredSize
-	}
-	preferredSize = min(usableSize, preferredSize)
-
-	size := int64((1 - filesystemOverhead) * float64(preferredSize))
-	size = disksize.AlignImageSizeTo1MiB(size, log.DefaultLogger())
-	if size == 0 {
-		return 0, false
-	}
-	return size, true
-}
-
-func getUsableDiskSize(path string) (int64, error) {
-	var statfs syscall.Statfs_t
-	err := syscall.Statfs(path, &statfs)
-	if err != nil {
-		return int64(-1), err
-	}
-
-	availableSize := int64(statfs.Bavail) * int64(statfs.Bsize)
-
-	var stat syscall.Stat_t
-	err = syscall.Stat(path, &stat)
-	if err != nil {
-		return int64(-1), err
-	}
-	actualSize := stat.Blocks * syscall.S_BLKSIZE
-
-	return actualSize + availableSize, nil
-}
-
-func shouldExpandOffline(disk api.Disk) bool {
-	ds := disksource.Resolve(disk)
-	if ds.BackendIsBlock() {
-		// Block devices don't need to be expanded
-		return false
-	}
-	diskInfo, err := osdisk.GetDiskInfo(ds.BackendPath())
-	if err != nil {
-		log.DefaultLogger().Reason(err).Warning("Failed to get image info")
-		return false
-	}
-	possibleGuestSize, ok := possibleGuestSize(disk, ds)
-	if !ok || possibleGuestSize <= diskInfo.VirtualSize {
-		return false
-	}
-	return true
 }
 
 func (l *LibvirtDomainManager) getGPUDevices(vmi *v1.VirtualMachineInstance) ([]api.HostDevice, error) {
@@ -2015,7 +1934,7 @@ func (l *LibvirtDomainManager) syncDisks(
 
 	// An overlaid disk expands against the scratch volume, not the base image.
 	if !storage.OverlaysActive(l.metadataCache) {
-		l.expandDisksOnline(dom, domain, vmi)
+		l.expandDisksOnline(dom, spec, vmi)
 	}
 
 	return nil
