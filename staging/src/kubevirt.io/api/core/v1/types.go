@@ -3962,7 +3962,7 @@ type DeveloperConfiguration struct {
 	// This option has no effect on VMIs that request dedicated CPUs. More information at:
 	// https://kubevirt.io/user-guide/operations/node_overcommit/#node-cpu-allocation-ratio
 	// Defaults to 10
-	CPUAllocationRatio int `json:"cpuAllocationRatio,omitempty"`
+	CPUAllocationRatio float64 `json:"cpuAllocationRatio,omitempty"`
 	// Allow overriding the automatically determined minimum TSC frequency of the cluster
 	// and fixate the minimum to this frequency.
 	MinimumClusterTSCFrequency *int64            `json:"minimumClusterTSCFrequency,omitempty"`

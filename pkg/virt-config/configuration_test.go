@@ -235,7 +235,7 @@ var _ = Describe("test configuration", func() {
 		Entry("when negative, GetMemoryOvercommit should return the default", -150, virtconfig.DefaultMemoryOvercommit),
 	)
 
-	DescribeTable(" when CPUAllocationRatio", func(value int, result int) {
+	DescribeTable(" when CPUAllocationRatio", func(value float64, result float64) {
 		clusterConfig, _, _ := testutils.NewFakeClusterConfigUsingKVConfig(&v1.KubeVirtConfiguration{
 			DeveloperConfiguration: &v1.DeveloperConfiguration{
 				CPUAllocationRatio: value,
@@ -245,6 +245,7 @@ var _ = Describe("test configuration", func() {
 	},
 
 		Entry("when set, GetCPUAllocationRatio should return the value", 150, 150),
+		Entry("when set to a non-integer, GetCPUAllocationRatio should return the value", 1.5, 1.5),
 		Entry("when unset, GetCPUAllocationRatio should return the default", 0, virtconfig.DefaultCPUAllocationRatio),
 		Entry("when negative, GetCPUAllocationRatio should return the default", -150, virtconfig.DefaultCPUAllocationRatio),
 	)

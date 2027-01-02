@@ -511,7 +511,7 @@ func validateConfig(config *v1.KubeVirtConfiguration) error {
 	}
 
 	if config.DeveloperConfiguration.CPUAllocationRatio <= 0 {
-		return fmt.Errorf("invalid cpu allocation ratio in ConfigMap: %d", config.DeveloperConfiguration.CPUAllocationRatio)
+		return fmt.Errorf("invalid cpu allocation ratio in ConfigMap: %v", config.DeveloperConfiguration.CPUAllocationRatio)
 	}
 
 	if toleration := config.DeveloperConfiguration.LessPVCSpaceToleration; toleration < 0 || toleration > 100 {
