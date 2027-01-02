@@ -253,7 +253,7 @@ import (
 
 Here are some important but short conventions. If you want to learn more
 about conventions in detail take a look at the [detailed
-coding conventions](#detailed-coding-conventions).
+coding conventions](#overview-of-the-most-important-conventions).
 
 - [Write elegant, cohesive and easily readable code](#write-elegant-cohesive-and-easily-readable-code)
 - [Avoid nesting and complexity by using early returns](#avoid-nesting-and-complexity-by-using-early-returns)

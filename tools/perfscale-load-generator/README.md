@@ -27,7 +27,7 @@ Deleting a workload requires an explicit request by the user.  Run the same comm
 ```
 
 ## Workload
-There is an example of the workload configuration in [kubevirt-density.yaml](tools/perfscale-load-generator/examples/workload/kubevirt-density/kubevirt-density.yaml)
+There is an example of the workload configuration in [kubevirt-burst-100.yaml](examples/workload/kubevirt-density/kubevirt-burst-100.yaml)
 
 The workload configuration parameters are defined as follows:
 ```
