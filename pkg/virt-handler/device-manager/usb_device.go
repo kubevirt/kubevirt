@@ -586,6 +586,11 @@ func discoverAllowedUSBDevices(usbs []v1.USBHostDevice) map[string][]*PluginDevi
 				resourceName)
 			continue
 		}
+		// no selectors match "all of nothing" forever
+		if len(usbConfig.Selectors) == 0 {
+			log.Log.Warningf("Skipping %s: no USB selectors", resourceName)
+			continue
+		}
 		index := 0
 		usbdevs, foundAll := localDevices.fetch(usbConfig.Selectors)
 		for foundAll {
