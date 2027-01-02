@@ -269,12 +269,10 @@ func makeHVFeatureLabelTable(vmiFeatures *v1.Features) []hvFeatureLabel {
 			Label:   "reset",
 		},
 		{
-			// TODO: SyNIC depends on vp-index on QEMU level. We should enforce this constraint.
 			Feature: hyperv.SyNIC,
 			Label:   "synic",
 		},
 		{
-			// TODO: SyNICTimer depends on SyNIC and Relaxed. We should enforce this constraint.
 			Feature: syNICTimer,
 			Label:   "synictimer",
 		},
