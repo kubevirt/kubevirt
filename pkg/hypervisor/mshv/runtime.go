@@ -39,24 +39,22 @@ import (
 var ListProcesses = ps.Processes
 
 type MshvVirtRuntime struct {
-	podIsolationDetector isolation.PodIsolationDetector
-	logger               *log.FilteredLogger
+	logger *log.FilteredLogger
 	MshvHypervisorBackend
 }
 
-func NewMshvVirtRuntime(podIsoDetector isolation.PodIsolationDetector, logger *log.FilteredLogger) *MshvVirtRuntime {
+func NewMshvVirtRuntime(logger *log.FilteredLogger) *MshvVirtRuntime {
 	return &MshvVirtRuntime{
-		podIsolationDetector: podIsoDetector,
-		logger:               logger,
+		logger: logger,
 	}
 }
 
-func (m *MshvVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration) error {
+func (m *MshvVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config *v1.KubeVirtConfiguration, detector isolation.PodIsolationDetector) error {
 	if !vmitrait.HasVFIO(vmi) && !vmi.IsRealtimeEnabled() && !util.IsSEVVMI(vmi) && !vmitrait.RequiresLockingMemory(vmi) {
 		return nil
 	}
 
-	isolationResult, err := m.podIsolationDetector.Detect(vmi)
+	isolationResult, err := detector.Detect(vmi)
 	if err != nil {
 		return err
 	}
@@ -99,7 +97,7 @@ func (m *MshvVirtRuntime) AdjustResources(vmi *v1.VirtualMachineInstance, config
 	return nil
 }
 
-func (m *MshvVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain) error {
+func (m *MshvVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgroupManager cgroup.Manager, domain *api.Domain, detector isolation.PodIsolationDetector) error {
 	if vmi.IsCPUDedicated() && vmi.Spec.Domain.CPU.IsolateEmulatorThread {
 		err := m.configureHousekeepingCgroup(vmi, cgroupManager, domain)
 		if err != nil {
@@ -110,7 +108,7 @@ func (m *MshvVirtRuntime) HandleHousekeeping(vmi *v1.VirtualMachineInstance, cgr
 	// Configure vcpu scheduler for realtime workloads and affine PIT thread for dedicated CPU
 	if vmi.IsRealtimeEnabled() && !vmi.IsRunning() && !vmi.IsFinal() {
 		m.logger.Object(vmi).Info("Configuring vcpus for real time workloads")
-		if err := m.configureVCPUScheduler(vmi); err != nil {
+		if err := m.configureVCPUScheduler(vmi, detector); err != nil {
 			return err
 		}
 	}

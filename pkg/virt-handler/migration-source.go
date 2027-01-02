@@ -109,7 +109,7 @@ func NewMigrationSourceController(
 		virtLauncherFSRunDirPattern,
 		netStat,
 		hypervisor.NewHypervisorNodeInformation(hypervisorName),
-		hypervisor.GetVirtRuntime(podIsolationDetector, hypervisorName),
+		hypervisor.GetVirtRuntime(hypervisorName),
 		pluginStore,
 	)
 	if err != nil {
@@ -383,9 +383,9 @@ func (c *MigrationSourceController) isSourceOfMigration(vmi *v1.VirtualMachineIn
 		vmi.Status.MigrationState.SourceNode == c.host
 }
 
-func (c *MigrationSourceController) handleSourceMigrationProxy(vmi *v1.VirtualMachineInstance) error {
+func (c *MigrationSourceController) handleSourceMigrationProxy(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
 
-	res, err := c.podIsolationDetector.Detect(vmi)
+	res, err := detector.Detect(vmi)
 	if err != nil {
 		return err
 	}
@@ -410,7 +410,7 @@ func (c *MigrationSourceController) handleSourceMigrationProxy(vmi *v1.VirtualMa
 	return nil
 }
 
-func (c *MigrationSourceController) migrateVMI(vmi *v1.VirtualMachineInstance, domain *api.Domain) error {
+func (c *MigrationSourceController) migrateVMI(vmi *v1.VirtualMachineInstance, domain *api.Domain, detector isolation.PodIsolationDetector) error {
 	shouldReturn, err := c.checkLauncherClient(vmi)
 	if shouldReturn {
 		return err
@@ -432,7 +432,7 @@ func (c *MigrationSourceController) migrateVMI(vmi *v1.VirtualMachineInstance, d
 		return nil
 	}
 
-	err = c.handleSourceMigrationProxy(vmi)
+	err = c.handleSourceMigrationProxy(vmi, detector)
 	if errors.Is(err, errWaitingForTargetPorts) {
 		c.logger.Object(vmi).V(4).Info("waiting for target node to publish migration ports")
 		c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), 1*time.Second)
@@ -505,7 +505,9 @@ func (c *MigrationSourceController) migrateVMI(vmi *v1.VirtualMachineInstance, d
 
 	vmiCopy := vmi.DeepCopy()
 
-	if err = c.passtRepairHandler.HandleMigrationSource(vmi, c.passtSocketDirOnHostForVMI); err != nil {
+	if err = c.passtRepairHandler.HandleMigrationSource(vmi, func(sourceVMI *v1.VirtualMachineInstance) (string, error) {
+		return c.passtSocketDirOnHostForVMI(sourceVMI, detector)
+	}); err != nil {
 		c.logger.Object(vmi).Warningf("failed to call passt-repair for migration source, %v", err)
 	}
 
@@ -538,7 +540,7 @@ func (c *MigrationSourceController) processVMI(vmi *v1.VirtualMachineInstance, d
 		return nil
 	}
 
-	return c.migrateVMI(vmi, domain)
+	return c.migrateVMI(vmi, domain, isolation.NewCachedPodIsolationDetector(c.podIsolationDetector))
 }
 
 func (c *MigrationSourceController) handleMigrationAbort(vmi *v1.VirtualMachineInstance, domain *api.Domain, client cmdclient.LauncherClient) error {

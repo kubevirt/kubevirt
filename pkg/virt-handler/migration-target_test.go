@@ -344,7 +344,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 
 		// since a random port is generated, we have to create the proxy
 		// here in order to know what port will be in the update.
-		err = controller.handleTargetMigrationProxy(vmi)
+		err = controller.handleTargetMigrationProxy(vmi, controller.podIsolationDetector)
 		Expect(err).NotTo(HaveOccurred())
 
 		destSrcPorts := controller.migrationProxy.GetTargetListenerPorts(string(vmi.UID))
@@ -972,7 +972,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			Expect(err).NotTo(HaveOccurred())
 			GinkgoT().Cleanup(func() { socket.Close() })
 
-			Expect(controller.handleTargetMigrationProxy(vmi)).To(Succeed())
+			Expect(controller.handleTargetMigrationProxy(vmi, controller.podIsolationDetector)).To(Succeed())
 			proxyKey := string(decentralizedSourceVMIUID)
 			Expect(controller.migrationProxy.GetTargetListenerPorts(proxyKey)).NotTo(BeEmpty())
 
@@ -1038,7 +1038,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			Expect(err).NotTo(HaveOccurred())
 			GinkgoT().Cleanup(func() { socket.Close() })
 
-			Expect(controller.handleTargetMigrationProxy(vmi)).To(Succeed())
+			Expect(controller.handleTargetMigrationProxy(vmi, controller.podIsolationDetector)).To(Succeed())
 			proxyKey := migrationProxyKey(vmi)
 			Expect(controller.migrationProxy.GetTargetListenerPorts(proxyKey)).NotTo(BeEmpty())
 			return proxyKey
@@ -1061,7 +1061,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			launcherClients := controller.launcherClients.(*launcherclients.MockLauncherClientManager)
 			launcherClients.UnResponsive = true
 
-			err, skipExpectations := controller.processVMI(vmi)
+			err, skipExpectations := controller.processVMI(vmi, controller.podIsolationDetector)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(skipExpectations).To(BeTrue(), "decentralized abort must take the prepared-target early return")
 		})
@@ -1086,7 +1086,7 @@ var _ = Describe("VirtualMachineInstance migration target", func() {
 			launcherClients := controller.launcherClients.(*launcherclients.MockLauncherClientManager)
 			launcherClients.UnResponsive = true
 
-			err, skipExpectations := controller.processVMI(vmi)
+			err, skipExpectations := controller.processVMI(vmi, controller.podIsolationDetector)
 			Expect(err).To(MatchError(ContainSubstring("unresponsive command server")))
 			Expect(skipExpectations).To(BeFalse(), "centralized abort must not take the prepared-target early return")
 		})

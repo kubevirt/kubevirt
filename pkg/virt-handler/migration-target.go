@@ -138,7 +138,7 @@ func NewMigrationTargetController(
 		virtLauncherFSRunDirPattern,
 		netStat,
 		hypervisor.NewHypervisorNodeInformation(hypervisorName),
-		hypervisor.GetVirtRuntime(podIsolationDetector, hypervisorName),
+		hypervisor.GetVirtRuntime(hypervisorName),
 		pluginStore,
 	)
 	if err != nil {
@@ -288,7 +288,7 @@ func abortInProgress(vmi *v1.VirtualMachineInstance) bool {
 	return migrationState != nil && migrationState.AbortRequested && !isMigrationDone(migrationState)
 }
 
-func (c *MigrationTargetController) updateStatus(vmi *v1.VirtualMachineInstance, domain *api.Domain) (error, bool) {
+func (c *MigrationTargetController) updateStatus(vmi *v1.VirtualMachineInstance, domain *api.Domain, detector isolation.PodIsolationDetector) (error, bool) {
 	if migrations.MigrationFailed(vmi) {
 		c.logger.Object(vmi).V(4).Info("migration has failed, nothing to report on the target node")
 		return nil, false
@@ -312,7 +312,7 @@ func (c *MigrationTargetController) updateStatus(vmi *v1.VirtualMachineInstance,
 
 		// adjust QEMU process memlock limits in order to enable old virt-launcher pod's to
 		// perform host-devices hotplug post migration.
-		if err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig()); err != nil {
+		if err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig(), detector); err != nil {
 			c.recorder.Event(vmi, k8sv1.EventTypeWarning, err.Error(), "Failed to update target node qemu memory limits during live migration")
 		}
 	}
@@ -393,7 +393,7 @@ func (c *MigrationTargetController) updateStatus(vmi *v1.VirtualMachineInstance,
 	// If the migrated VMI requires dedicated CPUs, report the new pod CPU set to the source node
 	// via the VMI migration status in order to patch the domain pre migration
 	if vmi.IsCPUDedicated() {
-		err := c.reportDedicatedCPUSetForMigratingVMI(vmi)
+		err := c.reportDedicatedCPUSetForMigratingVMI(vmi, detector)
 		if err != nil {
 			return err, false
 		}
@@ -543,7 +543,8 @@ func (c *MigrationTargetController) sync(vmi *v1.VirtualMachineInstance, domain 
 		vmi.Status.MigrationState.Completed = true
 	}
 
-	syncErr, skipSyncExpectations := c.processVMI(vmi)
+	syncDetector := isolation.NewCachedPodIsolationDetector(c.podIsolationDetector)
+	syncErr, skipSyncExpectations := c.processVMI(vmi, syncDetector)
 	if syncErr != nil {
 		c.recorder.Event(vmi, k8sv1.EventTypeWarning, v1.SyncFailed.String(), syncErr.Error())
 		// `syncErr` will be propagated anyway, and it will be logged in `re-enqueueing`
@@ -551,7 +552,7 @@ func (c *MigrationTargetController) sync(vmi *v1.VirtualMachineInstance, domain 
 		c.logger.Object(vmi).Reason(syncErr).Error("Synchronizing the VirtualMachineInstance failed.")
 	}
 
-	updateErr, skipUpdateExpectations := c.updateStatus(vmi, domain)
+	updateErr, skipUpdateExpectations := c.updateStatus(vmi, domain, syncDetector)
 	if updateErr != nil {
 		c.logger.Object(vmi).Reason(updateErr).Error("Updating the migration status failed.")
 		return updateErr
@@ -651,8 +652,8 @@ func migrationProxyKey(vmi *v1.VirtualMachineInstance) string {
 	return string(vmi.UID)
 }
 
-func (c *MigrationTargetController) handleTargetMigrationProxy(vmi *v1.VirtualMachineInstance) error {
-	res, err := c.podIsolationDetector.Detect(vmi)
+func (c *MigrationTargetController) handleTargetMigrationProxy(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
+	res, err := detector.Detect(vmi)
 	if err != nil {
 		return err
 	}
@@ -695,7 +696,7 @@ func replaceMigratedVolumesStatus(vmi *v1.VirtualMachineInstance) {
 	}
 }
 
-func (c *MigrationTargetController) syncVolumes(vmi *v1.VirtualMachineInstance) error {
+func (c *MigrationTargetController) syncVolumes(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
 	// The VolumeStatus is used to retrieve additional information for the volume handling.
 	// For example, for filesystem PVC, the information is used to create a right size image.
 	// In the case of migrated volumes, we need to replace the original volume information with the
@@ -719,7 +720,7 @@ func (c *MigrationTargetController) syncVolumes(vmi *v1.VirtualMachineInstance) 
 
 	// Mount hotplug disks
 	if attachmentPodUID := vmi.Status.MigrationState.TargetAttachmentPodUID; attachmentPodUID != "" {
-		cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation())
+		cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation(), detector)
 		if err != nil {
 			return err
 		}
@@ -742,7 +743,7 @@ func (c *MigrationTargetController) unmountVolumes(vmi *v1.VirtualMachineInstanc
 
 	// Unmount all hotplug volumes
 	if attachmentPodUID := vmi.Status.MigrationState.TargetAttachmentPodUID; attachmentPodUID != "" {
-		cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation())
+		cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation(), c.podIsolationDetector)
 		if err != nil {
 			return err
 		}
@@ -758,7 +759,7 @@ func (c *MigrationTargetController) unmountVolumes(vmi *v1.VirtualMachineInstanc
 // It returns an error and a boolean indicating whether the caller should skip setting
 // expectations (true when processVMI has nothing left to do and the controller should
 // remain responsive to external events without blocking on expectation satisfaction).
-func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (error, bool) {
+func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) (error, bool) {
 	if migrationNeedsFinalization(vmi.Status.MigrationState) {
 		c.logger.Object(vmi).V(4).Info("finalize migration")
 		return c.finalizeMigration(vmi), false
@@ -834,7 +835,7 @@ func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (
 		}
 	}
 
-	err = c.syncVolumes(vmi)
+	err = c.syncVolumes(vmi, detector)
 	if goerror.Is(err, containerdisk.ErrWaitingForDisks) {
 		c.logger.Object(vmi).V(4).Info("waiting for container disks to become ready")
 		c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
@@ -850,11 +851,11 @@ func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (
 		return err, false
 	}
 
-	if err := c.setupNetwork(vmi, netsetup.FilterNetsForMigrationTarget(vmi), c.netConf); err != nil {
+	if err := c.setupNetwork(vmi, netsetup.FilterNetsForMigrationTarget(vmi), c.netConf, detector); err != nil {
 		return fmt.Errorf("failed to configure vmi network for migration target: %w", err), false
 	}
 
-	if err := c.setupDevicesOwnerships(vmi, c.recorder); err != nil {
+	if err := c.setupDevicesOwnerships(vmi, c.recorder, detector); err != nil {
 		if goerror.Is(err, ErrWaitingForVirtioFSSocket) {
 			c.logger.Object(vmi).V(4).Infof("waiting for virtiofs socket to be created")
 			c.queue.AddAfter(controller.VirtualMachineInstanceKey(vmi), time.Second*1)
@@ -871,7 +872,9 @@ func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (
 	}
 	options.PluginsJson = pluginsJSON
 
-	if err = c.passtRepairHandler.HandleMigrationTarget(vmi, c.passtSocketDirOnHostForVMI); err != nil {
+	if err = c.passtRepairHandler.HandleMigrationTarget(vmi, func(targetVMI *v1.VirtualMachineInstance) (string, error) {
+		return c.passtSocketDirOnHostForVMI(targetVMI, detector)
+	}); err != nil {
 		c.logger.Object(vmi).Warningf("failed to call passt-repair for migration target, %v", err)
 	}
 
@@ -879,11 +882,11 @@ func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (
 		return fmt.Errorf("syncing migration target failed: %v", err), false
 	}
 
-	if err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig()); err != nil {
+	if err := c.hypervisorRuntime.AdjustResources(vmi, c.clusterConfig.GetConfig(), detector); err != nil {
 		return fmt.Errorf("failed to adjust resources on migration target: %w", err), false
 	}
 
-	err = c.handleTargetMigrationProxy(vmi)
+	err = c.handleTargetMigrationProxy(vmi, detector)
 	if err != nil {
 		return fmt.Errorf("failed to handle post sync migration proxy: %v", err), false
 	}
@@ -893,8 +896,8 @@ func (c *MigrationTargetController) processVMI(vmi *v1.VirtualMachineInstance) (
 	return nil, false
 }
 
-func (c *MigrationTargetController) reportDedicatedCPUSetForMigratingVMI(vmi *v1.VirtualMachineInstance) error {
-	cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation())
+func (c *MigrationTargetController) reportDedicatedCPUSetForMigratingVMI(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
+	cgroupManager, err := c.getCgroupManager(vmi, c.host, c.hypervisorNodeInfo, c.clusterConfig.AllowEmulation(), detector)
 	if err != nil {
 		return err
 	}

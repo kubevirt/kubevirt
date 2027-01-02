@@ -216,7 +216,7 @@ var _ = Describe("VirtualMachineInstance", func() {
 			container_disk.NewMounter(mockIsolationDetector, checkpoint.NewSimpleCheckpointManager(GinkgoT().TempDir(), GinkgoT().TempDir()), config),
 			mockHotplugVolumeMounter,
 		)
-		controller.getCgroupManager = func(_ *v1.VirtualMachineInstance, _ string, _ hypervisor.HypervisorNodeInformation, _ bool) (cgroup.Manager, error) {
+		controller.getCgroupManager = func(_ *v1.VirtualMachineInstance, _ string, _ hypervisor.HypervisorNodeInformation, _ bool, _ isolation.PodIsolationDetector) (cgroup.Manager, error) {
 			return mockCgroupManager, nil
 		}
 		arbiter = newTestArbiter(controller.BaseController, map[role]vmiController{roleVM: controller})
@@ -942,6 +942,41 @@ var _ = Describe("VirtualMachineInstance", func() {
 			))
 			Expect(updatedVMI.Status.MigrationMethod).To(Equal(v1.LiveMigration))
 			Expect(updatedVMI.Status.Interfaces).To(BeEmpty())
+		})
+
+		It("should detect the virt-launcher pod at most once per sync loop", func() {
+			spyDetector := &countingIsolationDetector{delegate: controller.podIsolationDetector}
+			controller.podIsolationDetector = spyDetector
+			controller.getCgroupManager = func(vmi *v1.VirtualMachineInstance, _ string, _ hypervisor.HypervisorNodeInformation, _ bool, detector isolation.PodIsolationDetector) (cgroup.Manager, error) {
+				if _, err := detector.Detect(vmi); err != nil {
+					return nil, err
+				}
+				return mockCgroupManager, nil
+			}
+
+			vmi := clientgoapi.NewMinimalVMI("testvmi")
+			vmi.UID = vmiTestUUID
+			vmi.ObjectMeta.ResourceVersion = "1"
+			vmi.Status.Phase = v1.Running
+			vmi = addActivePods(vmi, podTestUUID, host)
+
+			domain := api.NewMinimalDomainWithUUID("testvmi", vmiTestUUID)
+			domain.Status.Status = api.Running
+
+			addVMI(vmi, domain)
+
+			client.EXPECT().SyncVirtualMachine(vmi, gomock.Any()).Times(2)
+			mockHotplugVolumeMounter.EXPECT().Mount(gomock.Any(), mockCgroupManager).Return(nil).Times(2)
+			mockHotplugVolumeMounter.EXPECT().Unmount(gomock.Any(), mockCgroupManager).Return(nil).Times(2)
+
+			sanityExecute()
+			Expect(spyDetector.calls).To(Equal(1))
+
+			key, err := virtcontroller.KeyFunc(vmi)
+			Expect(err).ToNot(HaveOccurred())
+			controller.queue.Add(key)
+			sanityExecute()
+			Expect(spyDetector.calls).To(Equal(2))
 		})
 
 		It("should add guest agent condition when sees the channel connected", func() {
@@ -4418,4 +4453,18 @@ func withDiskVolume(vmi *v1.VirtualMachineInstance, volumeStatus *v1.VolumeStatu
 			Hotpluggable: true,
 		},
 	})
+}
+
+type countingIsolationDetector struct {
+	delegate isolation.PodIsolationDetector
+	calls    int
+}
+
+func (c *countingIsolationDetector) Detect(vm *v1.VirtualMachineInstance) (isolation.IsolationResult, error) {
+	c.calls++
+	return c.delegate.Detect(vm)
+}
+
+func (c *countingIsolationDetector) DetectForSocket(socket string) (isolation.IsolationResult, error) {
+	return c.delegate.DetectForSocket(socket)
 }

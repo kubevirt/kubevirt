@@ -140,8 +140,8 @@ func (c *BaseController) prepareNetwork(vmi *v1.VirtualMachineInstance, res isol
 	return nil
 }
 
-func (c *BaseController) nonRootSetup(vmi *v1.VirtualMachineInstance) error {
-	res, err := c.podIsolationDetector.Detect(vmi)
+func (c *BaseController) nonRootSetup(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) error {
+	res, err := detector.Detect(vmi)
 	if err != nil {
 		return err
 	}

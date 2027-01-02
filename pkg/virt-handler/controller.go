@@ -327,8 +327,8 @@ func (c *BaseController) configureVirtioFS(vmi *v1.VirtualMachineInstance, isola
 	return nil
 }
 
-func (c *BaseController) setupDevicesOwnerships(vmi *v1.VirtualMachineInstance, recorder record.EventRecorder) error {
-	isolationRes, err := c.podIsolationDetector.Detect(vmi)
+func (c *BaseController) setupDevicesOwnerships(vmi *v1.VirtualMachineInstance, recorder record.EventRecorder, detector isolation.PodIsolationDetector) error {
+	isolationRes, err := detector.Detect(vmi)
 	if err != nil {
 		return fmt.Errorf(failedDetectIsolationFmt, err)
 	}
@@ -358,7 +358,7 @@ func (c *BaseController) setupDevicesOwnerships(vmi *v1.VirtualMachineInstance, 
 	}
 
 	if vmitrait.IsNonRoot(vmi) {
-		if err := c.nonRootSetup(vmi); err != nil {
+		if err := c.nonRootSetup(vmi, detector); err != nil {
 			return err
 		}
 	}
@@ -370,12 +370,12 @@ func (c *BaseController) setupDevicesOwnerships(vmi *v1.VirtualMachineInstance, 
 	return nil
 }
 
-func (c *BaseController) setupNetwork(vmi *v1.VirtualMachineInstance, networks []v1.Network, netConf netconf) error {
+func (c *BaseController) setupNetwork(vmi *v1.VirtualMachineInstance, networks []v1.Network, netConf netconf, detector isolation.PodIsolationDetector) error {
 	if len(networks) == 0 {
 		return nil
 	}
 
-	isolationRes, err := c.podIsolationDetector.Detect(vmi)
+	isolationRes, err := detector.Detect(vmi)
 	if err != nil {
 		return fmt.Errorf(failedDetectIsolationFmt, err)
 	}
@@ -415,8 +415,8 @@ func isMigrationInProgress(vmi *v1.VirtualMachineInstance, domain *api.Domain) b
 	return false
 }
 
-func (c *BaseController) passtSocketDirOnHostForVMI(vmi *v1.VirtualMachineInstance) (string, error) {
-	path, err := c.podIsolationDetector.Detect(vmi)
+func (c *BaseController) passtSocketDirOnHostForVMI(vmi *v1.VirtualMachineInstance, detector isolation.PodIsolationDetector) (string, error) {
+	path, err := detector.Detect(vmi)
 	if err != nil {
 		return "", err
 	}
