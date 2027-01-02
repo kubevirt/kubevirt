@@ -562,6 +562,13 @@ func (ctrl *VMCloneController) verifyRestoreReady(vmClone *clone.VirtualMachineC
 	restore := obj.(*snapshotv1.VirtualMachineRestore)
 	log.Log.Object(vmClone).Infof("found target restore %s for clone %s", restore.Name, vmClone.Name)
 
+	if virtsnapshot.VmRestoreFailed(restore) {
+		syncInfo.isCloneFailing = true
+		syncInfo.event = RestoreFailed
+		syncInfo.reason = getRestoreFailureReason(restore, vmClone)
+		return syncInfo
+	}
+
 	if virtsnapshot.VmRestoreProgressing(restore) {
 		log.Log.Object(vmClone).V(defaultVerbosityLevel).Infof("restore %s for clone %s is not ready to use yet", restore.Name, vmClone.Name)
 		return syncInfo
@@ -572,6 +579,17 @@ func (ctrl *VMCloneController) verifyRestoreReady(vmClone *clone.VirtualMachineC
 	syncInfo.targetVMName = restore.Spec.Target.Name
 
 	return syncInfo
+}
+
+func getRestoreFailureReason(restore *snapshotv1.VirtualMachineRestore, vmClone *clone.VirtualMachineClone) string {
+	if restore.Status != nil {
+		for _, cond := range restore.Status.Conditions {
+			if cond.Type == snapshotv1.ConditionFailure && cond.Reason != "" {
+				return cond.Reason
+			}
+		}
+	}
+	return fmt.Sprintf("restore %s for clone %s failed", restore.Name, vmClone.Name)
 }
 
 func (ctrl *VMCloneController) verifyVmReady(vmClone *clone.VirtualMachineClone, syncInfo syncInfoType) syncInfoType {

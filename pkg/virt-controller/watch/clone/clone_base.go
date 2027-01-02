@@ -33,6 +33,7 @@ const (
 	SnapshotReady         Event = "SnapshotReady"
 	RestoreCreated        Event = "RestoreCreated"
 	RestoreCreationFailed Event = "RestoreCreationFailed"
+	RestoreFailed         Event = "RestoreFailed"
 	RestoreReady          Event = "RestoreReady"
 	TargetVMCreated       Event = "TargetVMCreated"
 	PVCBound              Event = "PVCBound"
