@@ -510,8 +510,7 @@ func relabelWithoutCategories(path string) error {
 }
 
 func isLibvirtCheckpointInvalidError(err error) bool {
-	var libvirtErr libvirt.Error
-	if errors.As(err, &libvirtErr) {
+	if libvirtErr, ok := errors.AsType[libvirt.Error](err); ok {
 		switch libvirtErr.Code {
 		case libvirt.ERR_INVALID_DOMAIN_CHECKPOINT,
 			libvirt.ERR_NO_DOMAIN_CHECKPOINT,

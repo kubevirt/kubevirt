@@ -35,7 +35,6 @@ import (
 	"go.uber.org/mock/gomock"
 	"libvirt.org/go/libvirt"
 
-	k8sv1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "kubevirt.io/api/core/v1"
@@ -142,7 +141,7 @@ var _ = Describe("External snapshot", func() {
 		refJSON, err := json.Marshal(reference)
 		Expect(err).ToNot(HaveOccurred())
 		vmi.Annotations = map[string]string{storagetypes.OverlaySnapshotReferenceAnnotation: string(refJSON)}
-		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "snap-scratch-content"}, Type: func() *v1.UtilityVolumeType { v := v1.SnapshotOverlay; return &v }()}}
+		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content", ClaimName: "snap-scratch-content", Type: func() *v1.UtilityVolumeType { v := v1.SnapshotOverlay; return &v }()}}
 
 		mockConn.EXPECT().LookupDomainByName(domainName).Return(mockDomain, nil).AnyTimes()
 		mockDomain.EXPECT().Free().Return(nil).AnyTimes()
@@ -613,7 +612,7 @@ var _ = Describe("Snapshot overlay commit", func() {
 		refJSON, err := json.Marshal(reference)
 		Expect(err).ToNot(HaveOccurred())
 		vmi.Annotations = map[string]string{storagetypes.OverlaySnapshotReferenceAnnotation: string(refJSON)}
-		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "snap-scratch-content"}, Type: func() *v1.UtilityVolumeType { v := v1.SnapshotOverlay; return &v }()}}
+		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content", ClaimName: "snap-scratch-content", Type: func() *v1.UtilityVolumeType { v := v1.SnapshotOverlay; return &v }()}}
 		mountDir := overlayVolumeMountDir
 		overlayVolumeMountDir = func(string) string { return overlayDir }
 		DeferCleanup(func() { overlayVolumeMountDir = mountDir })
@@ -1271,7 +1270,7 @@ var _ = Describe("Overlay usage monitor", func() {
 		refJSON, err := json.Marshal(reference)
 		Expect(err).ToNot(HaveOccurred())
 		vmi.Annotations = map[string]string{storagetypes.OverlaySnapshotReferenceAnnotation: string(refJSON)}
-		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content", PersistentVolumeClaimVolumeSource: k8sv1.PersistentVolumeClaimVolumeSource{ClaimName: "snap-scratch-content"}, Type: func() *v1.UtilityVolumeType { v := v1.SnapshotOverlay; return &v }()}}
+		vmi.Spec.UtilityVolumes = []v1.UtilityVolume{{Name: "snap-scratch-content", ClaimName: "snap-scratch-content", Type: func() *v1.UtilityVolumeType { v := v1.SnapshotOverlay; return &v }()}}
 
 		// A commit the monitor starts is held at its first call, so the phase and
 		// the message it claimed with stay put for the spec to read.

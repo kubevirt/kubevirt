@@ -23,8 +23,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	v1 "kubevirt.io/api/core/v1"
 
 	"libvirt.org/go/libvirtxml"
@@ -45,7 +43,7 @@ var _ = Describe("CEL Type System", func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		vmi = &v1.VirtualMachineInstance{
-			ObjectMeta: metav1.ObjectMeta{Name: "test-vmi"},
+			Name: "test-vmi",
 		}
 		domain = &libvirtxml.Domain{Type: "kvm", Name: "test-vm"}
 	})

@@ -59,8 +59,8 @@ func GetEvaluator() *Evaluator {
 
 func NewEvaluator() (*Evaluator, error) {
 	env, err := celutil.NewBaseEnv(
-		celutil.WithNativeTypes(reflect.TypeOf(&libvirtxml.Domain{}),
-			reflect.TypeOf(&v1.VirtualMachineInstance{})),
+		celutil.WithNativeTypes(reflect.TypeFor[*libvirtxml.Domain](),
+			reflect.TypeFor[*v1.VirtualMachineInstance]()),
 		celutil.WithContainer("libvirtxml"),
 		celutil.WithCustomTypeProvider(func(wrap types.Provider) types.Provider { return &sparseProvider{delegate: wrap} }),
 		celutil.WithVariable("vmi", cel.ObjectType("v1.VirtualMachineInstance")),

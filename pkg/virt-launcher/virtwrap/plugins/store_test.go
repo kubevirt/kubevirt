@@ -23,8 +23,6 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	pluginv1alpha1 "kubevirt.io/api/plugin/v1alpha1"
 
 	"kubevirt.io/kubevirt/pkg/virt-launcher/virtwrap/plugins"
@@ -37,7 +35,7 @@ var _ = Describe("Plugin store", func() {
 
 	It("should store and retrieve plugins", func() {
 		pluginList := []pluginv1alpha1.Plugin{
-			{ObjectMeta: metav1.ObjectMeta{Name: "stored-plugin"}},
+			{Name: "stored-plugin"},
 		}
 		plugins.SetPlugins(pluginList)
 		defer plugins.SetPlugins(nil)
