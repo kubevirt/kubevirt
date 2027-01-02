@@ -302,10 +302,10 @@ func (r *Reconciler) createOrUpdateCertificateSecrets(queue workqueue.TypedRateL
 
 	for _, secret := range r.targetStrategy.CertificateSecrets() {
 
-		// The CA certificate needs to be handled separately and before other secrets, and ignore export CA
+		// CA and operator certificates are reconciled before publishing webhook CA bundles.
 		switch secret.Name {
 		// TODO drop "kubevirt-backup-ca" after v1.10, once the previous release no longer ships it
-		case components.KubeVirtCASecretName, components.KubeVirtExportCASecretName, "kubevirt-backup-ca":
+		case components.KubeVirtCASecretName, components.KubeVirtExportCASecretName, components.VirtOperatorCertSecretName, "kubevirt-backup-ca":
 			continue
 		}
 
@@ -438,8 +438,39 @@ func (r *Reconciler) createOrUpdateComponentsWithCertificates(queue workqueue.Ty
 		return err
 	}
 
+	// On fresh installation, provision the certificate before enabling
+	// admission. For rotation to a different CA, first stage overlapping
+	// trust in the existing operator webhook without changing its behavior.
+	operatorTrustStaged := false
+	for _, secret := range r.targetStrategy.CertificateSecrets() {
+		if secret.Name != components.VirtOperatorCertSecretName {
+			continue
+		}
+		cached, exists, err := r.getSecret(secret)
+		if err != nil {
+			return err
+		}
+		if exists && certificationNeedsRotation(cached, certDuration, caCert, certRenewBefore, caRenewBefore) {
+			old, loadErr := components.LoadCertificates(cached)
+			if loadErr != nil || old.Leaf.CheckSignatureFrom(caCert.Leaf) != nil {
+				operatorTrustStaged, err = r.stageOperatorWebhookTrust(cert.EncodeCertPEM(caCert.Leaf))
+				if err != nil {
+					return err
+				}
+			}
+		}
+		if _, err := r.createOrUpdateCertificateSecret(queue, caCert, secret, certDuration, certRenewBefore, caRenewBefore); err != nil {
+			return err
+		}
+	}
+	if operatorTrustStaged {
+		// Leave the overlapping bundle in place for this pass. The standard
+		// bundle and webhook metadata are reconciled on a later pass.
+		queue.AddAfter(r.kvKey, certRenewBefore.Duration)
+	}
+
 	// create/update ValidatingWebhookConfiguration
-	err = r.createOrUpdateValidatingWebhookConfigurations(caBundle)
+	err = r.createOrUpdateValidatingWebhookConfigurations(caBundle, operatorTrustStaged)
 	if err != nil {
 		return err
 	}
